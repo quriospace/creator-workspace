@@ -6,10 +6,13 @@ const fail = message => {
   process.exit(1);
 };
 
-const migrationPath = "supabase/migrations/20261128130000_workspace_backend_v1.sql";
+const migrationPath = "supabase/migrations/20261129150622_workspace_backend_v1.sql";
+const demoMigrationPath = "supabase/migrations/20261129162000_workspace_demo_access_v1.sql";
+const optimizedPolicyPath = "supabase/migrations/20261129162200_optimize_demo_membership_policy.sql";
 const testPath = "supabase/tests/rls_schema.test.sql";
+const eventTestPath = "supabase/tests/event_trigger.test.sql";
 const readmePath = "governance/BACKEND_STANDARD.md";
-for (const file of [migrationPath, testPath, readmePath]) {
+for (const file of [migrationPath, demoMigrationPath, optimizedPolicyPath, testPath, eventTestPath, readmePath]) {
   if (!existsSync(file)) fail("Missing " + file);
 }
 
@@ -22,7 +25,18 @@ for (const table of expectedTables) {
 if (!sql.includes("owner_id = (select auth.uid())")) fail("App records must be scoped to auth.uid().");
 if (!sql.includes("m.app_id = app_records.app_id")) fail("App records must be scoped to app_id membership.");
 if (!sql.includes("with check (") || !sql.includes("for update")) fail("Update policies must include WITH CHECK.");
-if (/encrypted_password|password_hash|service_role_key|service_role\s*[:=]/i.test(sql)) fail("Credentials or privileged keys must never be stored in this migration.");
+if (/encrypted_password|password_hash|service_role_key|service_role\\s*[:=]/i.test(sql)) fail("Credentials or privileged keys must never be stored in this migration.");
+
+const demoSql = readFileSync(demoMigrationPath, "utf8").toLowerCase();
+const optimizedSql = readFileSync(optimizedPolicyPath, "utf8").toLowerCase();
+if (!demoSql.includes("demo_enabled boolean not null default false")) fail("Demo access must be opt-in by default.");
+if (!demoSql.includes("is_anonymous")) fail("Demo membership must require an anonymous identity.");
+if (!demoSql.includes("revoke execute on function public.rls_auto_enable()")) fail("RLS helper execution must be restricted.");
+if (!demoSql.includes("app_memberships_user_id_idx")) fail("Membership lookup index is missing.");
+if (!optimizedSql.includes("(select auth.jwt() ->> 'is_anonymous')")) fail("Demo policy must cache the JWT lookup.");
+
 const tests = readFileSync(testPath, "utf8").toLowerCase();
 if (!tests.includes("select plan(10)") || !tests.includes("select * from finish()")) fail("pgTAP schema test is incomplete.");
-console.log("Backend contract valid: 5 tables, RLS enabled, owner/app scope and pgTAP schema checks present.");
+const eventTest = readFileSync(eventTestPath, "utf8").toLowerCase();
+if (!eventTest.includes("rls auto-enable event trigger did not enable row-level security")) fail("Event-trigger regression test is missing.");
+console.log("Backend contract valid: workspace schema, RLS, opt-in anonymous demo policy, ACL hardening and regression checks present.");
