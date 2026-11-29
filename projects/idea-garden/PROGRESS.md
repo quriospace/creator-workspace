@@ -1,7 +1,7 @@
 # Idea Garden — progress
 
 ## Current state
-The sample app and its development database schema are implemented. The app is registered with demo access enabled in the development database. Public anonymous sign-in remains intentionally disabled pending CAPTCHA/Auth configuration.
+The sample app and development database schema are implemented. The app is registered with demo access enabled in the development database. The Cloudflare branch preview is connected to the development backend, while public anonymous sign-in remains gated pending CAPTCHA/Auth configuration.
 
 ## Current version
 0.1.0
@@ -20,14 +20,14 @@ The sample app and its development database schema are implemented. The app is r
 - RLS helper direct execution revoked for anon, authenticated and service_role.
 - Membership lookup index created.
 - Event-trigger smoke test passed.
-- Synthetic two-user RLS test passed: each visitor sees only their own records and cannot update another visitor's record.
+- Synthetic two-user RLS test passed: each visitor sees only their own records, cannot update another visitor's record, and cannot self-enroll in a non-demo app.
 - Supabase security advisor returns no findings.
+- Cloudflare preview build succeeded with the Supabase development URL, publishable key and app ID configured.
 
 ## Remaining
 - Enable anonymous Auth and configure Supabase CAPTCHA with Cloudflare Turnstile.
-- Add preview-only Supabase and Turnstile public variables after CAPTCHA is configured.
-- Run fresh CI and a successful Cloudflare preview build.
-- Verify full browser sign-in and CRUD against two real temporary demo identities.
+- Add the Turnstile site key to the Cloudflare Preview environment after Auth CAPTCHA is configured.
+- Run fresh GitHub Actions CI and verify full browser sign-in/CRUD with two real temporary demo identities.
 - Add a version tag and portfolio release entry after the PR is reviewed and merged.
 
 ## Next step
