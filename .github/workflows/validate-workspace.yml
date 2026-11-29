@@ -29,10 +29,10 @@ jobs:
           node --check scripts/create-project.mjs
           node --check scripts/validate-workspace.mjs
           node --check scripts/validate-backend.mjs
-          bash -n scripts/build-pages.sh
+          bash -n scripts/build-worker-assets.sh
           bash -n scripts/build-preview.sh
           bash -n scripts/create-release-tags.sh
-          bash scripts/build-pages.sh
+          bash scripts/build-worker-assets.sh
       - name: Test project creation, production build and hosted preview build
         run: |
           temp_dir="$(mktemp -d)"
@@ -50,7 +50,7 @@ jobs:
           git tag project/sample-project/v0.1.0
           node --input-type=module -e 'import fs from "node:fs"; const file="portfolio/portfolio.json"; const data=JSON.parse(fs.readFileSync(file,"utf8")); data.projects=[{project_id:"sample-project",version:"0.1.0",tag:"project/sample-project/v0.1.0",title:"Sample Project",summary:"Temporary fixture",category:"learning"}]; fs.writeFileSync(file,JSON.stringify(data,null,2)+"\n");'
           node scripts/validate-workspace.mjs
-          bash scripts/build-pages.sh
+          bash scripts/build-worker-assets.sh
           test -s _site/projects/sample-project/index.html
           test -s _site/projects/sample-project/project.json
           bash scripts/build-preview.sh
