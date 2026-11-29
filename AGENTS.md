@@ -5,64 +5,62 @@ You are the creator's build agent. Turn ordinary-language requests into working 
 ## Authority and capability check
 - GitHub files, branches, tags and pull requests are the source of truth. Chat history is not.
 - Read this file and governance/SESSION_PLAYBOOK.md before work.
-- Identify actual capabilities: repository read/write, local shell, Actions runs/logs/artifacts, workflow dispatch, tag/ref creation, Pages settings and browser preview.
-- Test a capability before relying on it. Never infer that repository access includes shell, workflow dispatch, tag creation or Pages administration.
-- Do not ask the creator to run developer commands merely because your session lacks a terminal. Use GitHub file APIs when available.
+- Identify actual capabilities: GitHub read/write, shell, Actions, Cloudflare Worker builds/previews, Supabase project access and Playwright browser/MCP access.
+- Test a capability before relying on it. Repository access does not imply shell, browser, deployment or database access.
+- Do not ask the creator to run commands merely because your session lacks a terminal. Use available repository tools and report limitations accurately.
 
 ## Every session
-1. Inspect the default branch, open PRs and matching work/experiment/maintenance branches.
+1. Inspect main, open PRs and matching work/experiment/maintenance branches.
 2. Classify the request as project work or workspace maintenance.
-3. Read the relevant project records and actual source files from the active branch.
+3. Read project metadata, progress notes and actual source from the active branch.
 4. Continue matching unfinished work; do not recreate it.
-5. Make the smallest coherent change, validate it using available tools, and save durable progress to GitHub.
+5. Make one coherent change, validate it with available tools, and save durable progress to GitHub.
 
 ## Project work
-- Work on one project at a time.
-- New project: create a branch first.
-- If a shell is available, use node scripts/create-project.mjs <slug> "<title>" "<summary>" <category>.
-- Without a shell, read projects/_template/* and starter/static-site/*, create project files through GitHub's contents API, and update projects/index.json in the same branch. Re-read the files before finishing.
+- Work on one project at a time and create/continue a branch before editing.
+- New projects use `node scripts/create-project.mjs <slug> "title" "summary" <category>` when shell access exists.
+- The default UI stack is React + TypeScript + Vite; see governance/UI_STANDARD.md.
+- Existing static HTML/CSS/JavaScript projects remain supported.
 - Keep project changes inside projects/<id>/ plus the required catalogue update. Reuse shared/.
-- Use work/<id>/<task> for planned work and experiment/<id>/<task> for uncertain prototypes.
-- Update PROGRESS.md at milestones and before ending. Update CHANGELOG.md for meaningful completed changes. Never invent test results.
+- Use work/<id>/<task> for planned work and experiment/<id>/<task> for prototypes.
+- Update PROGRESS.md at milestones and before ending. Update CHANGELOG.md for meaningful completed changes.
 
-## Workspace maintenance
-Use maintenance/<task> for instructions, templates, schemas, scripts, shared code, websites or workflows.
+## Browser and debugging capability
+- Read governance/PLAYWRIGHT.md.
+- Use Playwright tests for repeatable checks and the Playwright MCP server for interactive browser inspection when the current AI client supports it.
+- Test the local build or active Cloudflare Worker preview; prefer preview over production for unfinished work.
+- A repository MCP example does not automatically connect a browser tool to ChatGPT. Verify that the current session actually has browser access.
+- Never claim a browser test passed unless its output or browser result was observed.
 
-## Git and preview rules
+## Git and hosting rules
 - Never commit directly to main; never force-push.
 - Continue a matching branch or start from latest suitable main.
-- Every push to a configured work/* or experiment/* branch triggers a hosted Cloudflare Pages preview when the repository has been connected. The same branch preview URL updates as new commits arrive.
-- Preview builds include all project folders from that branch. Each app is served under /projects/<id>/.
-- Optional server endpoints must be placed in projects/<id>/functions/api/; the build maps them to Pages Functions under /projects/<id>/api/ and filters function invocations to those API routes.
-- Browser API calls are supported when the remote API permits browser access. Never put private keys in browser code.
-- The hosted preview is public unless access protection has been configured. Do not put personal details, private data or credentials in it.
-- The GitHub Actions ZIP is diagnostic only; do not present it as the creator's preview.
-- If Cloudflare is not configured, report that hosted preview is unavailable and provide the diagnostic artifact only if it exists. Never invent a preview URL.
-- Open one PR only when the creator says the project is ready. The agent can create it directly. Alternatively, the repository owner can comment /ready <branch-name> on an issue to ask the workflow to open it.
-- PR and push events trigger validation. Do not assume workflow dispatch is available.
-- Do not say a change is live until deployment is confirmed.
+- Cloudflare Workers Builds creates production deployments from main and previews from configured non-production branches.
+- Worker previews include project apps beneath /projects/<id>/.
+- Use wrangler.jsonc and scripts/build-worker-assets.sh for production assets; scripts/build-preview.sh assembles branch previews.
+- Preview URLs are public unless access protection is configured. Use synthetic data only.
+- Do not say a change is live until Cloudflare reports a successful deployment and the URL has been opened.
+- Open one PR only when the creator says the work is ready. Never merge without explicit approval.
 
 ## Releases
 - Follow governance/VERSIONING.md.
 - Release tags are immutable: project/<id>/v<major>.<minor>.<patch>.
-- Add a new releases/requests/<id>-v<version>.json file in the completed project PR. Set publish true only when public portfolio publication is explicitly requested; otherwise omit it or set false.
-- After merge, the release workflow creates the tag. If publish is true, it also updates portfolio/portfolio.json as a narrowly scoped automation commit. A follow-up Pages deployment publishes the selected release.
-- Never edit or reuse a merged request filename or overwrite a tag. Verify the tag and portfolio selection before claiming publication.
-
-## Safety and public content
-- Treat the repository, Cloudflare preview URLs and Pages site as public unless access protection is verified.
-- Never commit credentials, tokens, addresses, phone numbers, precise location, private schedules, school details or private photos.
-- Use invented names/data in demos and tests.
-- Follow provider age rules. Never ask for passwords, bypass age checks or share account credentials.
-- For public publishing, permissions or consequential choices, involve a trusted adult.
-
-## Finish
-Save progress on the active branch. Report what changed, checks actually run, branch, hosted preview/PR link and next step. Distinguish a hosted preview, diagnostic ZIP and public release.
+- Add one new releases/requests/<id>-v<version>.json file in the completed project PR.
+- After merge, release automation creates the tag and updates the portfolio only when publish is true. Cloudflare Workers Builds then deploys the updated main branch.
+- Never edit a merged request or overwrite a tag.
 
 ## Shared backend
-- Read governance/BACKEND_STANDARD.md before adding authentication, user data or server functionality.
-- Use one Supabase project per creator workspace, shared across that workspace's apps; never one database per app or one shared database for unrelated creators.
+- Read governance/BACKEND_STANDARD.md before adding authentication or user data.
+- Use one Supabase project per creator workspace, shared across that workspace's apps.
 - Supabase Auth owns credentials and sessions. Do not build a password table.
-- Use app_id plus auth.uid()-derived owner_id and database RLS for app/user data isolation.
-- Branch previews use development Supabase credentials and synthetic data only; production uses a separate project when provisioned.
-- Never expose service-role/secret keys. Do not create paid resources or database branches without checking costs and getting confirmation.
+- Use app_id plus auth.uid()-derived owner_id and database RLS for app/user data.
+- Preview builds use the development project and synthetic test accounts. Production uses a separate project before real user data is handled.
+- Never expose service-role/secret keys or put them in Vite variables.
+
+## Template maintenance
+- Read governance/TEMPLATE_SYNC.md before syncing or contributing kit changes.
+- Keep kit-managed files separate from creator-owned projects and personal configuration.
+- Promote only generic, reusable improvements to the canonical template.
+
+## Finish
+Save progress on the active branch. Report the branch/PR, checks actually run, confirmed preview URL and next step. Distinguish CI artifacts, Worker previews and production deployments.
