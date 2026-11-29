@@ -1,47 +1,25 @@
 # Supabase workspace backend
 
-This directory contains the versioned database contract for the Creator Workspace Kit.
+This directory contains the versioned database contract for the Creator Workspace Kit. Read `governance/BACKEND_STANDARD.md` and `governance/PLATFORM_CONTRACT.md` before connecting an app.
 
-- `migrations/`: schema changes applied to each workspace's Supabase project.
-- `tests/`: pgTAP checks for the shared schema and RLS enablement.
+- `migrations/`: applied/base schema history.
+- `pending/`: reviewed SQL proposals not yet applied or promoted to migration history.
+- `seeds/`: trusted-admin seed data for explicit sample apps.
+- `tests/`: schema/security smoke tests and manual isolation checklists.
 
-Read [Workspace Backend Standard](../governance/BACKEND_STANDARD.md) before provisioning or connecting an app.
+## Existing development project
+The base workspace schema has been applied to development. The demo-access/security proposal in `pending/workspace_demo_access_v1.sql` is not applied. It adds opt-in anonymous demo membership, revokes direct execution of the RLS auto-enable SECURITY DEFINER helper, and adds the membership user index.
 
-## Current provisioning status
+Do not apply pending SQL until reviewed by a trusted adult. After approval, promote it to a timestamped migration using the Supabase CLI migration workflow, apply it to development, then run tests and advisors.
 
-The repository defines the backend but does not contain a project URL, key, password or project reference. Create a development project through the Supabase dashboard with trusted-adult oversight, then apply the migration. Do not commit `.env` files or credentials.
+## Idea Garden demo setup
+1. Apply the reviewed pending migration to development.
+2. Run `seeds/idea_garden.sql` as a trusted project administrator.
+3. Enable anonymous sign-ins in Supabase Auth.
+4. Configure Supabase Auth CAPTCHA using Cloudflare Turnstile; keep the secret only in Supabase Auth settings.
+5. Set preview-only Supabase URL, publishable key, app ID and Turnstile site key in Cloudflare.
+6. Verify with two separate browser contexts using `tests/demo_access_review.md` before public access.
 
-## Initial setup
+Anonymous identities cannot be recovered after browser data is cleared. Supabase does not automatically clean them up. Review a cleanup schedule with the workspace owner; never put real personal data in the demo.
 
-1. Create one development project in the workspace owner's Supabase organization.
-2. Apply the SQL migration in `migrations/` using the Supabase SQL editor or Supabase CLI migration workflow.
-3. Invite the initial user through **Authentication → Users**; public sign-up remains disabled.
-4. Add that user's Auth UUID to `public.workspace_admins` in the SQL editor.
-5. Register app IDs in `public.workspace_apps` and grant user access in `public.app_memberships`.
-6. Run the pgTAP tests in `tests/` against development.
-7. Configure Cloudflare preview environment variables with the development project URL and publishable key only.
-
-Example app registration (run as a trusted project administrator):
-
-```sql
-insert into public.workspace_apps (id, name, description)
-values ('planet-quiz', 'Planet Quiz', 'A sample learning app')
-on conflict (id) do update
-set name = excluded.name, description = excluded.description, is_enabled = true;
-
-insert into public.app_memberships (app_id, user_id, role)
-values ('planet-quiz', '<AUTH_USER_UUID>', 'member')
-on conflict (app_id, user_id) do update set role = excluded.role;
-```
-
-## Client configuration
-
-Browser applications may use only the Supabase project URL and publishable key. RLS is the security boundary. Never expose a secret/service-role key, database password or management token in frontend code, GitHub, a preview build or a chat.
-
-Use the app's stable project ID as `app_id`. The authenticated user's ID must come from the verified Supabase session (`auth.uid()`), not from a client-supplied owner field.
-
-## Limits and cost notes
-
-The Supabase Free plan currently allows up to two active projects per organization, 500 MB database size per project, 5 GB egress, 1 GB file storage, 50,000 monthly active users and 500,000 Edge Function invocations. Free projects may pause after seven days of inactivity. Limits and pricing can change; check the dashboard before provisioning. A second production project is a separate resource and must be checked for cost before creation.
-
-Supabase development branches can incur compute charges. Do not create them for routine previews without checking the cost first.
+Only Supabase URL and publishable key may appear in browser code. Never commit .env files, service-role/secret keys, passwords or management tokens.
