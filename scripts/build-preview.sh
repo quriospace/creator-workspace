@@ -16,7 +16,7 @@ for project_dir in projects/*; do
 
   if [ -f "$project_dir/package.json" ] && [ -f "$project_dir/vite.config.ts" ]; then
     build_dir="$PWD/_preview/.build/$project_id"
-    npx vite build --root "$PWD/_preview/projects/$project_id" \
+    npx vite build "$PWD/_preview/projects/$project_id" \
       --config "$PWD/_preview/projects/$project_id/vite.config.ts" \
       --outDir "$build_dir"
     cp "$project_dir/project.json" "$build_dir/project.json"
