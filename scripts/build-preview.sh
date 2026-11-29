@@ -29,6 +29,7 @@ for project_dir in projects/*; do
     npx vite build --root "$PWD/_preview/projects/$project_id" \
       --config "$PWD/_preview/projects/$project_id/vite.config.ts" \
       --outDir "$build_dir"
+    cp "$project_dir/project.json" "$build_dir/project.json"
     rm -rf "_preview/projects/$project_id"
     mkdir -p "_preview/projects/$project_id"
     cp -R "$build_dir/." "_preview/projects/$project_id/"
