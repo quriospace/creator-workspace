@@ -17,9 +17,9 @@ export default defineConfig({
     { name: "chromium", use: { ...devices["Desktop Chrome"] } }
   ],
   webServer: externalBaseURL ? undefined : {
-    command: "python3 -m http.server 4173 --bind 127.0.0.1",
+    command: "npm run build:preview && python3 -m http.server 4173 --bind 127.0.0.1 --directory _site",
     url: "http://127.0.0.1:4173",
     reuseExistingServer: !process.env.CI,
-    timeout: 30_000
+    timeout: 120_000
   }
 });
