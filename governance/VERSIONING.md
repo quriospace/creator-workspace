@@ -14,7 +14,7 @@ Do not version every commit. A version is a completed milestone.
 4. Include publish: true only if this release should appear on the public portfolio. Omit it or set false for a tagged release that is not selected publicly.
 5. Open one PR. After review, the owner merges it.
 6. The release workflow creates immutable tag project/<id>/v<version> on the merge commit.
-7. If publish is true, the workflow updates portfolio/portfolio.json to select this tag and triggers a follow-up Pages deployment. This portfolio-only update is an automation exception; it does not alter project source or rewrite history.
+7. If publish is true, the workflow updates portfolio/portfolio.json to select this tag and triggers a Cloudflare Workers Builds deployment from main. This portfolio-only update is an automation exception; it does not alter project source or rewrite history.
 8. Verify the tag, portfolio selection and deployment before claiming publication.
 
 Requests are append-only. Never edit, rename or delete a merged request, and never reuse a version tag. The workflow refuses to overwrite an existing tag. A correction requires a new patch version and request file.
