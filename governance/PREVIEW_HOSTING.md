@@ -2,7 +2,7 @@
 
 ## Hosting standard
 
-Use one Cloudflare Worker with Static Assets for the workspace portfolio and project releases. GitHub is the source of truth; Cloudflare Workers Builds handles automatic production deployments and isolated branch previews. Do not configure a parallel GitHub Pages or Cloudflare Pages deployment.
+Use one Cloudflare Worker with Static Assets for the workspace portfolio and project releases. GitHub is the source of truth; Cloudflare Workers Builds handles production deployments and explicitly requested branch previews. Do not configure a parallel GitHub Pages or Cloudflare Pages deployment.
 
 The Worker uses `wrangler.jsonc` and serves the generated `_site/` directory. Production assets are built from immutable project release tags. Branch previews are built from the current branch's project files.
 
@@ -11,9 +11,7 @@ The Worker uses `wrangler.jsonc` and serves the generated `_site/` directory. Pr
 The repository is connected to Cloudflare Workers Builds:
 - Production branch: `main`
 - Worker: `creator-workspace-kit`
-- Branch previews: enabled
-- Preview deploy command: `npx wrangler preview`
-- Production deploy command: `npx wrangler deploy`
+- Preview builds are configured separately from production.
 
 Set the build commands in Cloudflare Workers Builds (root directory `/`):
 
@@ -25,17 +23,25 @@ Set the build commands in Cloudflare Workers Builds (root directory `/`):
 - Build command: `npm install --no-package-lock --no-audit --no-fund && npm run build:preview`
 - Deploy command: `npx wrangler preview`
 
-Keep previews enabled. Cloudflare posts preview URLs and build status to pull requests. Subsequent pushes update the branch preview; the immutable deployment URL identifies one exact build.
+## On-demand preview policy
 
-A trusted adult should review the hosting configuration before changing production deployment settings. Do not share Cloudflare credentials or tokens with an AI session.
+Do not build a Cloudflare preview for every intermediate commit. Configure the preview branch entry to disable automatic builds (`auto_build: false`) while retaining the preview itself. Then use the repository workflow `.github/workflows/deploy-preview.yml` to request a preview at a deliberate checkpoint.
 
-## Build behavior
+The workflow is manually dispatched from GitHub Actions:
+1. Select **Deploy Cloudflare branch preview**.
+2. Select the branch to preview (not `main`).
+3. Choose `yes` to confirm the preview request.
+4. Check the resulting Cloudflare build status and open the generated preview URL before testing.
 
-- `npm run build:worker` creates `_site/` from the portfolio and exact immutable project tags.
-- `npm run build:preview` creates `_site/` from the current branch, including project source changes not yet released.
-- React projects are compiled with Vite; legacy HTML/CSS/JavaScript projects remain supported.
-- Projects are served under `/projects/<project-id>/`.
-- Server-side API routes are not part of this static starter yet. Use Supabase directly for client-safe data access; add a dedicated Worker entrypoint and tests before introducing custom server endpoints.
+The workflow requires these GitHub repository settings:
+- Secret `CLOUDFLARE_API_TOKEN`: a user-scoped Cloudflare API token with Workers CI Write permission.
+- Variable `CLOUDFLARE_ACCOUNT_ID`: the Cloudflare account ID.
+- Variable `CLOUDFLARE_WORKER_TAG`: the Worker's system-generated script tag, not its display name.
+- Variable `CLOUDFLARE_PREVIEW_TRIGGER_ID`: the UUID of the non-production preview build trigger.
+
+The Cloudflare Builds API requires a user-scoped token; an account-owned token is not accepted for these endpoints. Keep the token in GitHub Actions secrets. Never paste it into chat, commit it, or expose it in workflow output. A trusted adult should create and configure the token and GitHub secret. Do not put production credentials in the preview workflow.
+
+This workflow only queues the build. A successful queue response is not proof of a successful build or a usable preview. Verify Cloudflare's final build status and open the preview URL.
 
 ## Environment variables
 
@@ -46,10 +52,18 @@ React/Vite projects read browser configuration at build time:
 
 Set the URL and publishable key separately in the Production and Preview build environments. Use the development Supabase project and synthetic test users for previews. Use a separate production project before handling real user data. `VITE_*` values are bundled into browser JavaScript; never put secret/service-role keys in them.
 
-## Preview rules
+## Build behavior
+
+- `npm run build:worker` creates `_site/` from the portfolio and exact immutable project tags.
+- `npm run build:preview` creates `_site/` from the current branch, including project source changes not yet released.
+- React projects are compiled with Vite; legacy HTML/CSS/JavaScript projects remain supported.
+- Projects are served under `/projects/<project-id>/`.
+- Server-side API routes are not part of this static starter yet. Use Supabase directly for client-safe data access; add a dedicated Worker entrypoint and tests before introducing custom server endpoints.
+
+## Preview safety
 
 - Preview URLs are public unless access protection is configured.
 - Use synthetic data only.
 - Do not put personal information, credentials or private files in the repository or preview.
 - Do not claim a preview is available until Cloudflare reports a successful build and its URL has been opened.
-- GitHub Actions artifacts are diagnostic only, not the creator-facing preview.
+- GitHub Actions preview artifacts are diagnostic only; they are not deployed Worker previews.
