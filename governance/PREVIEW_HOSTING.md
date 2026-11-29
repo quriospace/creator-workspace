@@ -37,7 +37,7 @@ The workflow requires these GitHub repository settings:
 - Secret `CLOUDFLARE_API_TOKEN`: a user-scoped Cloudflare API token with Workers CI Write permission.
 - Variable `CLOUDFLARE_ACCOUNT_ID`: the Cloudflare account ID.
 - Variable `CLOUDFLARE_WORKER_TAG`: the Worker's system-generated script tag, not its display name.
-- Variable `CLOUDFLARE_PREVIEW_TRIGGER_ID`: the UUID of the non-production preview build trigger.
+- Variable `CLOUDFLARE_PREVIEW_ID`: the ID of the existing non-production preview entry (not a trigger UUID).
 
 The Cloudflare Builds API requires a user-scoped token; an account-owned token is not accepted for these endpoints. Keep the token in GitHub Actions secrets. Never paste it into chat, commit it, or expose it in workflow output. A trusted adult should create and configure the token and GitHub secret. Do not put production credentials in the preview workflow.
 
