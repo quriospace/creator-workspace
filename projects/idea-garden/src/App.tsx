@@ -2,7 +2,10 @@ import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { backendConfigured, supabase, turnstileSiteKey } from "./lib/supabase";
-import { createIdea, deleteIdea, joinEnabledDemoApp, listIdeas, updateIdea, type Idea, type IdeaStatus, type IdeaRecord } from "./lib/workspace-data";
+import { createWorkspaceRecord, deleteWorkspaceRecord, joinEnabledDemoApp, listWorkspaceRecords, startAnonymousDemo, updateWorkspaceRecord, type WorkspaceRecord } from "./lib/workspace-data";
+type IdeaStatus = "new" | "in_progress" | "done";
+type Idea = { title: string; description: string; status: IdeaStatus };
+type IdeaRecord = WorkspaceRecord<Idea>;
 
 declare global {
   interface Window {
@@ -29,7 +32,7 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  const refresh = useCallback(async () => setIdeas(await listIdeas()), []);
+  const refresh = useCallback(async () => setIdeas(await listWorkspaceRecords<Idea>()), []);
   useEffect(() => {
     if (!turnstileSiteKey) return;
     let script = document.querySelector<HTMLScriptElement>('script[data-turnstile="true"]');
@@ -65,7 +68,7 @@ export default function App() {
         if (sessionError) throw sessionError;
         if (data.session) {
           await joinEnabledDemoApp();
-          const rows = await listIdeas();
+          const rows = await listWorkspaceRecords<Idea>();
           if (active) { setSession(data.session); setIdeas(rows); }
         }
       } catch (e) {
@@ -78,11 +81,10 @@ export default function App() {
     if (!supabase || !captcha) return;
     setBusy(true); setError("");
     try {
-      const { data, error: authError } = await supabase.auth.signInAnonymously({ options: { captchaToken: captcha } });
-      if (authError) throw authError;
-      if (!data.session) throw new Error("The demo session could not be started.");
+      const newSession = await startAnonymousDemo(captcha);
+      if (!newSession) throw new Error("The demo session could not be started.");
       await joinEnabledDemoApp();
-      setSession(data.session);
+      setSession(newSession);
       await refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not start the demo.");
@@ -92,26 +94,26 @@ export default function App() {
   async function addIdea(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (!title.trim()) return;
     setBusy(true); setError("");
-    try { await createIdea({ title: title.trim(), description: description.trim(), status: "new" }); setTitle(""); setDescription(""); await refresh(); }
+    try { await createWorkspaceRecord(crypto.randomUUID(), { title: title.trim(), description: description.trim(), status: "new" }); setTitle(""); setDescription(""); await refresh(); }
     catch (e) { setError(e instanceof Error ? e.message : "Could not save the idea."); }
     finally { setBusy(false); }
   }
   async function setStatus(row: IdeaRecord, status: IdeaStatus) {
     setBusy(true); setError("");
-    try { await updateIdea(row.id, { ...row.payload, status }); await refresh(); }
+    try { await updateWorkspaceRecord(row.id, { ...row.payload, status }); await refresh(); }
     catch (e) { setError(e instanceof Error ? e.message : "Could not update the idea."); }
     finally { setBusy(false); }
   }
   async function saveEdit(row: IdeaRecord) {
     if (!editTitle.trim()) return;
     setBusy(true); setError("");
-    try { await updateIdea(row.id, { ...row.payload, title: editTitle.trim(), description: editDescription.trim() }); setEditId(null); await refresh(); }
+    try { await updateWorkspaceRecord(row.id, { ...row.payload, title: editTitle.trim(), description: editDescription.trim() }); setEditId(null); await refresh(); }
     catch (e) { setError(e instanceof Error ? e.message : "Could not save changes."); }
     finally { setBusy(false); }
   }
   async function remove(row: IdeaRecord) {
     setBusy(true); setError("");
-    try { await deleteIdea(row.id); await refresh(); }
+    try { await deleteWorkspaceRecord(row.id); await refresh(); }
     catch (e) { setError(e instanceof Error ? e.message : "Could not remove the idea."); }
     finally { setBusy(false); }
   }
