@@ -21,7 +21,7 @@ for (const item of manifest.projects) {
   const projectConfig = path.join(destination, "vite.config.ts");
   if (existsSync(projectConfig) && existsSync(path.join(destination, "package.json"))) {
     const buildDir = path.resolve("_site", ".build", item.project_id);
-    execFileSync("npx", ["vite", "build", "--root", destination, "--config", projectConfig, "--outDir", buildDir], { stdio: "inherit" });
+    execFileSync("npx", ["vite", "build", destination, "--config", projectConfig, "--outDir", buildDir], { stdio: "inherit" });
     cpSync(path.join(destination, "project.json"), path.join(buildDir, "project.json"));
     rmSync(destination, { recursive: true, force: true });
     mkdirSync(destination, { recursive: true });
