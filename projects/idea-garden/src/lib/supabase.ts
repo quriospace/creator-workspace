@@ -6,4 +6,8 @@ export const turnstileSiteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY || "";
 export const supabase = url && publishableKey
   ? createClient(url, publishableKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } })
   : null;
+export function getSupabase() {
+  if (!supabase) throw new Error("Supabase is not configured for this project.");
+  return supabase;
+}
 export const backendConfigured = Boolean(supabase);
