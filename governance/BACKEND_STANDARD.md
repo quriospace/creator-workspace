@@ -1,51 +1,52 @@
 # Workspace Backend Standard v1
 
+Read this alongside [the Platform Contract](PLATFORM_CONTRACT.md). Supabase is the default optional backend, not a mandatory dependency for every project.
+
 ## Provider responsibilities
-- GitHub is the source of truth for application code, SQL migrations, configuration and release history.
-- Cloudflare Workers Static Assets and Workers Builds provide production hosting and branch previews.
-- Supabase provides one shared backend per creator workspace: Auth, PostgreSQL, Row Level Security (RLS), and later Edge Functions.
-- Each independent creator/workspace owns its own Supabase organization and project. Never point unrelated template users at one shared database.
+- GitHub is the source of truth for code, SQL migrations, configuration and release history.
+- Cloudflare Workers Static Assets and Workers Builds provide hosting and branch previews.
+- Supabase provides one shared backend per creator workspace: Auth, PostgreSQL, RLS and later Edge Functions.
+- Each independent creator/workspace owns its own Supabase project. Never point unrelated template users at one shared database.
 
 ## Environment model
-1. Use the existing free Supabase project as the development/test backend for the initial kit.
-2. Create a separate production project before apps handle real user data. Check current free limits and inactivity behavior before provisioning.
-3. Apply committed migrations to development first. Avoid database branches for routine previews because they may incur compute charges.
-4. Configure `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in Cloudflare Workers Builds Preview and Production environments. These values are browser-visible.
-5. Never place service-role keys, secret keys, passwords, tokens or real user records in Git, browser code, PR previews or ChatGPT messages.
+1. Use a development Supabase project for development and synthetic test data.
+2. Create a separate production project before apps handle real user data. Check current free limits and cost before provisioning.
+3. Apply reviewed, committed migrations to development first. Do not create database branches for routine previews without checking cost.
+4. Configure `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` and project-specific `VITE_SUPABASE_APP_ID` in Cloudflare environments. These values are browser-visible.
+5. Never place service-role/secret keys, passwords, tokens or real user records in Git, browser code, PR previews or chat.
 
 ## Identity and data model
-- Supabase Auth owns credentials, password hashes, sessions, email verification and recovery. Do not create a password/credentials table.
-- `profiles` stores non-secret profile fields keyed by the Auth user UUID.
-- `workspace_apps` is the allowlisted app registry.
+- Supabase Auth owns credentials, password hashes, sessions, email verification and recovery. Never create a password table.
+- `profiles` stores non-secret profile fields keyed by Auth user UUID.
+- `workspace_apps` is the allowlisted app registry. Demo access is off by default.
 - `workspace_admins` identifies workspace administrators.
 - `app_memberships` grants a user access to an app.
-- `app_records` stores user-owned JSON records with both `app_id` and `owner_id`.
+- `app_records` stores JSON records with both `app_id` and `owner_id`.
+- RLS is the authorization boundary. Hiding UI controls is not authorization.
 
-The database enforces app membership and row ownership with RLS. Hiding UI elements is not authorization.
+## Standard client contract
+New React/Vite projects inherit a Supabase client factory and typed workspace-data helpers from the starter. Use stable project ID as `app_id`. The authenticated user's ID must come from the Supabase session, not a client-supplied form field.
 
-## Initial onboarding
-1. Apply migrations from `supabase/migrations/` to the development project.
-2. Invite test users through Supabase Auth; keep public signup disabled initially.
-3. Register apps in `workspace_apps` and assign test memberships.
-4. Test with invented users and data only.
+Use `app_records` for small app-specific JSON records with a documented payload shape. Add dedicated tables and migrations when relational constraints, reporting or query volume justify them. Static projects should not import Supabase or require environment variables.
 
-## App integration contract
-Every app uses the same Supabase project URL and publishable key, then accesses only its own `app_id`. The authenticated session is the source of identity; never trust an arbitrary owner_id from a form.
-
-The React starter includes a Supabase client factory. Copy `.env.example` to `.env.local` for local work. Set `VITE_SUPABASE_APP_ID` to the project's stable ID. All `VITE_*` values are embedded in browser code; never put privileged secrets in them.
-
-Apps should use stable IDs from `projects/<id>/project.json`. Keep app-specific data in `app_records.payload` with a documented JSON shape per app. Prefer dedicated tables and migrations when an app's data becomes relational or needs stronger constraints.
+## Authentication modes
+- `none`: default. No authentication or backend configuration.
+- `supabase-auth`: project-specific permanent identity flow; public registration is not enabled by default.
+- `supabase-anonymous-demo`: optional one-click, per-visitor temporary identity for a designated demo app only.
+- Never use a shared public username/password. Never store passwords in project tables.
+- Anonymous users use the Postgres `authenticated` role. RLS must use explicit ownership and app membership checks; use the `is_anonymous` JWT claim where policy intent distinguishes temporary users.
+- Public anonymous sign-in requires CAPTCHA protection (Cloudflare Turnstile is the workspace default). The secret belongs only in Supabase Auth settings. The public site key may be a Vite variable.
+- Anonymous identities cannot be recovered after the browser session is lost. Supabase does not automatically clean them up; document and review a cleanup process before public rollout.
 
 ## Preview and production
-- Cloudflare Worker branch previews use the development Supabase project and synthetic test accounts only.
+- Cloudflare branch previews use the development project and synthetic test identities only.
 - Production apps use a separate Supabase project before real user data is stored.
 - Do not copy production data into development.
-- Configure Supabase Auth redirect URLs for the intended origins; avoid broad wildcard redirects.
-- A branch preview is public unless hosting access protection is configured.
+- Configure narrow Auth redirect URLs for intended origins. Preview URLs are public unless access protection is configured.
 
 ## Validation and release
 - Review migrations before applying them.
-- Run pgTAP against the development project after migration.
-- Test actual cross-user, cross-app and unauthorized access behavior.
-- Use Supabase advisors after schema changes.
-- A successful repository CI check is not proof that a live Supabase project or Worker deployment is configured.
+- Run pgTAP/schema checks and the event-trigger smoke test against development.
+- Test actual cross-user and cross-app access with two independent identities; a schema smoke test alone is insufficient.
+- Run Supabase security and performance advisors after schema changes.
+- Distinguish repository validation from live database verification.

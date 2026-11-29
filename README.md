@@ -1,33 +1,28 @@
 # Creator Workspace Kit
 
-An agent-first GitHub template for building, previewing and publishing small creator projects.
+An agent-first GitHub template for building, previewing and publishing creator projects.
 
 ## Start here
 1. Use **Use this template** to create an independent repository.
 2. Read `AGENTS.md` and `governance/SESSION_PLAYBOOK.md` in your AI coding session.
-3. Connect the repository to GitHub and Cloudflare Workers Builds. Follow `governance/PREVIEW_HOSTING.md`.
-4. Describe an idea in ordinary language. The agent works on a branch, uses Playwright to inspect the app when browser tooling is available, and saves changes through GitHub.
-5. Push to a `work/<id>/<task>` or `experiment/<id>/<task>` branch to create a Worker preview. Open one PR when the work is ready.
-6. Merge a reviewed release request to create an immutable project tag and publish only when explicitly selected.
+3. Describe an idea in ordinary language. The agent inspects project needs, builds on a branch, tests with Playwright when available and opens one review PR.
+4. Use the Cloudflare Worker preview to review unfinished work; merge only after review and explicit approval.
+5. Resume later from GitHub project metadata, progress notes, branches and PRs.
 
-## Standard stack
-- New interactive projects: React + TypeScript + Vite.
-- Existing static HTML/CSS/JavaScript projects remain supported.
-- Hosting and branch previews: Cloudflare Workers Static Assets and Workers Builds.
-- Shared backend: Supabase Auth, PostgreSQL and Row Level Security.
-- Browser automation: Playwright test runner and optional Playwright MCP server for AI clients that support MCP.
+## Standard platform
+- **GitHub:** source of truth, project folders, branches, PRs, releases and history.
+- **Cloudflare Workers:** one hosting and preview system for the portfolio and projects.
+- **React + TypeScript + Vite:** default for interactive projects; static HTML/CSS/JS remains supported.
+- **Playwright:** standard browser test runner; optional Playwright MCP for interactive AI browser inspection.
+- **Supabase:** optional shared workspace identity/database service with Auth, PostgreSQL and RLS. No shared database between unrelated creators.
 
-## Included
-- Agent instructions and session-resume workflow
-- Project metadata, templates, schemas and creation/build scripts
-- Shared Supabase backend conventions and migration
-- Playwright browser tests and interactive browser capability instructions
-- Cloudflare Worker build/deploy configuration
-- Release tagging and template contribution/synchronization guidance
+These are standardized interfaces and safe defaults, not mandatory dependencies for every project. See `governance/PLATFORM_CONTRACT.md`.
 
-## Core rules
-- `main` is approved history. Never work or commit directly on it.
-- A PR represents a coherent, completed change.
-- Project releases point to immutable tags, not branches.
-- Template-generated repositories are independent; updates do not sync automatically. Follow `governance/TEMPLATE_SYNC.md`.
-- Keep credentials and personal data out of Git and public previews. Use a trusted adult for cloud-account permissions and public deployment.
+## Sample project
+`projects/idea-garden/` demonstrates CRUD, per-visitor anonymous demo identity, Supabase persistence, RLS membership, Cloudflare preview hosting and Playwright coverage. Live demo login remains gated until the development Supabase migration, anonymous Auth and Turnstile CAPTCHA are reviewed and configured.
+
+## Safety and governance
+- Never commit directly to `main`; use branches and PRs.
+- Preview data must be synthetic. Keep secrets and personal data out of Git and browser builds.
+- Public authentication, live database migrations, account permissions and production deployment require trusted-adult review.
+- Template-generated repositories are independent; updates flow through reviewed PRs.
