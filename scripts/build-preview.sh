@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-npm install --no-package-lock --no-audit --no-fund
 node scripts/validate-workspace.mjs
 rm -rf _preview
 mkdir -p _preview/projects _preview/shared
