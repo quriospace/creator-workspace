@@ -1,4 +1,14 @@
 {
   "schema_version": 1,
-  "projects": []
+  "projects": [
+    {
+      "id": "idea-garden",
+      "title": "Idea Garden",
+      "summary": "A private garden for collecting ideas, growing them through stages and keeping them saved between visits.",
+      "category": "creative",
+      "status": "building",
+      "current_version": "0.1.0",
+      "framework": "react-vite"
+    }
+  ]
 }
