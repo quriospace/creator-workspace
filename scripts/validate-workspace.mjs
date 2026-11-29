@@ -19,7 +19,14 @@ for (const entry of registry.projects) {
   if (!validId(entry.id) || seen.has(entry.id)) fail("Invalid or duplicate project ID: " + entry.id);
   seen.add(entry.id);
   const dir = path.join("projects", entry.id);
-  for (const file of ["project.json", "README.md", "PROGRESS.md", "CHANGELOG.md", "index.html", "styles.css", "app.js"]) {
+  for (const file of ["project.json", "README.md", "PROGRESS.md", "CHANGELOG.md"]) {
+    if (!existsSync(path.join(dir, file))) fail(dir + " is missing " + file);
+  }
+  const isReactVite = existsSync(path.join(dir, "package.json")) && existsSync(path.join(dir, "vite.config.ts"));
+  const appFiles = isReactVite
+    ? ["index.html", "src/main.tsx", "src/App.tsx", "src/styles.css"]
+    : ["index.html", "styles.css", "app.js"];
+  for (const file of appFiles) {
     if (!existsSync(path.join(dir, file))) fail(dir + " is missing " + file);
   }
   const project = readJson(path.join(dir, "project.json"));
