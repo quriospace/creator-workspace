@@ -14,16 +14,6 @@ for project_dir in projects/*; do
   mkdir -p "_preview/projects/$project_id"
   cp -R "$project_dir/." "_preview/projects/$project_id/"
 
-  if [ -d "$project_dir/functions" ]; then
-    outside_api="$(find "$project_dir/functions" -type f ! -path "$project_dir/functions/api/*" -print -quit)"
-    if [ -n "$outside_api" ]; then
-      echo "Functions must be placed under $project_dir/functions/api/ (found $outside_api)"
-      exit 1
-    fi
-    mkdir -p "_preview/functions/projects/$project_id"
-    cp -R "$project_dir/functions/." "_preview/functions/projects/$project_id/"
-  fi
-
   if [ -f "$project_dir/package.json" ] && [ -f "$project_dir/vite.config.ts" ]; then
     build_dir="$PWD/_preview/.build/$project_id"
     npx vite build --root "$PWD/_preview/projects/$project_id" \
@@ -64,6 +54,6 @@ main{background:white;padding:32px;border-radius:18px}li{margin:18px 0}a{color:#
 Path("_preview/index.html").write_text(page, encoding="utf-8")
 PY
 
-# Cloudflare Workers Builds uses the same Wrangler assets directory for production and preview.
+# Wrangler uses _site for both production and preview builds.
 rm -rf _site
 cp -R _preview _site
