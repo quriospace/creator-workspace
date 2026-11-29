@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "template_repository": "dhairyagupta0103/creator-workspace-kit",
+  "template_version": "0.1.0",
+  "template_commit": null,
+  "managed_paths": [
+    "AGENTS.md",
+    "governance/",
+    "schemas/",
+    "scripts/",
+    "starter/",
+    "shared/",
+    "supabase/",
+    "tests/",
+    ".github/workflows/",
+    "package.json",
+    "playwright.config.ts",
+    "wrangler.jsonc"
+  ],
+  "creator_owned_paths": [
+    "projects/",
+    "portfolio/portfolio.json",
+    "creator/preferences.json"
+  ]
+}
