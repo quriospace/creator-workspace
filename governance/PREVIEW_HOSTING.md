@@ -1,47 +1,55 @@
-# Hosted branch previews
+# Cloudflare Workers hosting and previews
 
-## Recommended provider
+## Hosting standard
 
-Use Cloudflare Pages Git integration for hosted previews. It can build custom branches and generate a separate preview URL without changing the production deployment. A branch preview updates when new commits are pushed to that branch.
+Use one Cloudflare Worker with Static Assets for the workspace portfolio and project releases. GitHub is the source of truth; Cloudflare Workers Builds handles automatic production deployments and isolated branch previews. Do not configure a parallel GitHub Pages or Cloudflare Pages deployment.
 
-A trusted adult should own and configure the hosting account and authorize the GitHub repository. Follow the provider's age and account rules; do not share passwords or tokens with an AI agent.
+The Worker uses `wrangler.jsonc` and serves the generated `_site/` directory. Production assets are built from immutable project release tags. Branch previews are built from the current branch's project files.
 
-## One-time setup
+## Existing Git connection
 
-1. In Cloudflare, create a Pages project and connect this GitHub repository using the Git integration.
-2. Set the build command to: bash scripts/build-preview.sh
-3. Set the build output directory to: _preview
-4. Set the Node.js version environment variable to 22.
-5. In branch controls, allow the workspace branches named work/* and experiment/* as preview branches. Keep main as the production branch, or choose a dedicated placeholder branch if the Pages production URL is not wanted.
-6. Confirm that a test branch gets a preview URL on the pages.dev domain and that a new commit updates that branch's preview.
-7. Keep preview URLs public unless a trusted adult deliberately configures access protection.
+The repository is connected to Cloudflare Workers Builds:
+- Production branch: `main`
+- Worker: `creator-workspace-kit`
+- Branch previews: enabled
+- Preview deploy command: `npx wrangler preview`
+- Production deploy command: `npx wrangler deploy`
 
-Cloudflare Pages preview URLs use a provider-controlled pages.dev hostname, separate from the GitHub Pages production site's origin. Do not replace this with a folder under the same github.io site: different folders on the same hostname are not separate browser origins.
+Set the build commands in Cloudflare Workers Builds (root directory `/`):
 
-## What gets built
+**Production**
+- Build command: `npm install --no-package-lock --no-audit --no-fund && npm run build:worker`
+- Deploy command: `npx wrangler deploy`
 
-The script assembles all projects from the current branch:
-- The workspace launcher is at the preview root.
-- Each app is served at /projects/<project-id>/.
-- Shared browser utilities are copied to /shared/.
-- Optional server functions from projects/<project-id>/functions/api/ are copied to the Pages Functions route prefix /projects/<project-id>/api/.
+**Preview**
+- Build command: `npm install --no-package-lock --no-audit --no-fund && npm run build:preview`
+- Deploy command: `npx wrangler preview`
 
-A preview contains the branch's current code, not a screenshot or a ZIP. Keep personal information, credentials and private data out of the repository and preview. A public repository means its branches and preview deployments may be discoverable.
+Keep previews enabled. Cloudflare posts preview URLs and build status to pull requests. Subsequent pushes update the branch preview; the immutable deployment URL identifies one exact build.
 
-## Runtime support
+A trusted adult should review the hosting configuration before changing production deployment settings. Do not share Cloudflare credentials or tokens with an AI session.
 
-- Static: HTML, CSS, JavaScript and assets.
-- API client: browser-side calls to APIs that permit browser access. Any key embedded in browser code is public.
-- Server endpoints: put Pages Functions under projects/<project-id>/functions/api/. The build maps them beneath /projects/<project-id>/api/ and generates a route filter so ordinary static assets are not sent through Functions. Configure separate preview and production secrets in the provider's environment settings, never in Git or browser code. Use test data and preview-only credentials.
+## Build behavior
 
-Cloudflare Pages Functions can run server-side code without a dedicated server, and the provider supports environment-specific bindings and secrets. See the official [Functions guide](https://developers.cloudflare.com/pages/functions/) and [Bindings guide](https://developers.cloudflare.com/pages/functions/bindings/).
+- `npm run build:worker` creates `_site/` from the portfolio and exact immutable project tags.
+- `npm run build:preview` creates `_site/` from the current branch, including project source changes not yet released.
+- React projects are compiled with Vite; legacy HTML/CSS/JavaScript projects remain supported.
+- Projects are served under `/projects/<project-id>/`.
+- Optional API routes are placed under `projects/<id>/functions/api/`; they are copied to the Worker build's project API path for later server integration.
 
-The diagnostic ZIP produced by GitHub Actions is a fallback for agent inspection. It is not the hosted preview.
+## Environment variables
 
-## Troubleshooting
+React/Vite projects read browser configuration at build time:
+- `VITE_SUPABASE_URL`
+- `VITE_SUPABASE_PUBLISHABLE_KEY`
+- `VITE_SUPABASE_APP_ID` (project-specific)
 
-If no hosted URL appears, check the Pages Git integration, branch-control allowlist, build output directory and latest deployment log in the provider dashboard. Do not claim a hosted preview exists until its URL is visible and the app has been opened successfully.
+Set the URL and publishable key separately in the Production and Preview build environments. Use the development Supabase project and synthetic test users for previews. Use a separate production project before handling real user data. `VITE_*` values are bundled into browser JavaScript; never put secret/service-role keys in them.
 
-## Supabase backend
+## Preview rules
 
-The shared backend standard is documented in governance/BACKEND_STANDARD.md. Branch previews must use the development Supabase project and synthetic accounts only. Configure only the project URL and publishable key as browser-visible settings. Production uses a separate Supabase project and separate environment variables. Do not put secrets in Git, preview artifacts or browser code.
+- Preview URLs are public unless access protection is configured.
+- Use synthetic data only.
+- Do not put personal information, credentials or private files in the repository or preview.
+- Do not claim a preview is available until Cloudflare reports a successful build and its URL has been opened.
+- GitHub Actions artifacts are diagnostic only, not the creator-facing preview.
