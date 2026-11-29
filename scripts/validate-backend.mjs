@@ -8,7 +8,7 @@ const fail = message => {
 
 const migrationPath = "supabase/migrations/20261129150622_workspace_backend_v1.sql";
 const demoMigrationPath = "supabase/migrations/20261129161621_workspace_demo_access_v1.sql";
-const optimizedPolicyPath = "supabase/migrations/20261129161657_optimize_demo_membership_policy.sql";
+const optimizedPolicyPath = "supabase/migrations/20261129161824_optimize_demo_membership_policy.sql";
 const testPath = "supabase/tests/rls_schema.test.sql";
 const eventTestPath = "supabase/tests/event_trigger.test.sql";
 const readmePath = "governance/BACKEND_STANDARD.md";
@@ -33,7 +33,7 @@ if (!demoSql.includes("demo_enabled boolean not null default false")) fail("Demo
 if (!demoSql.includes("is_anonymous")) fail("Demo membership must require an anonymous identity.");
 if (!demoSql.includes("revoke execute on function public.rls_auto_enable()")) fail("RLS helper execution must be restricted.");
 if (!demoSql.includes("app_memberships_user_id_idx")) fail("Membership lookup index is missing.");
-if (!optimizedSql.includes("(select auth.jwt() ->> 'is_anonymous')")) fail("Demo policy must cache the JWT lookup.");
+if (!optimizedSql.includes("((select auth.jwt()) ->> 'is_anonymous')")) fail("Demo policy must cache the JWT lookup.");
 
 const tests = readFileSync(testPath, "utf8").toLowerCase();
 if (!tests.includes("select plan(10)") || !tests.includes("select * from finish()")) fail("pgTAP schema test is incomplete.");
