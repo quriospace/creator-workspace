@@ -16,9 +16,7 @@ for (const item of manifest.projects) {
   const destination = path.join("_site", "projects", item.project_id);
   mkdirSync(destination, { recursive: true });
   const prefix = "projects/" + item.project_id + "/";
-  const archive = execFileSync("git", ["archive", "--format=tar", item.tag,
-    prefix + "index.html", prefix + "styles.css", prefix + "app.js", prefix + "project.json",
-    prefix + "assets", prefix + "src", prefix + "vite.config.ts", prefix + "tsconfig.json", prefix + "package.json"]);
+  const archive = execFileSync("git", ["archive", "--format=tar", item.tag, prefix]);
   execFileSync("tar", ["-x", "-C", destination, "--strip-components=2"], { input: archive });
   const projectConfig = path.join(destination, "vite.config.ts");
   if (existsSync(projectConfig) && existsSync(path.join(destination, "package.json"))) {
