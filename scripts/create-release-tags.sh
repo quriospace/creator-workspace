@@ -80,6 +80,6 @@ if [ "$portfolio_changed" = "true" ]; then
   if ! git diff --cached --quiet; then
     git commit -m "chore: publish selected project releases"
     git push origin HEAD:main
-    echo "Portfolio update pushed. The Pages deployment workflow will run after this workflow completes."
+    echo "Portfolio update pushed. Cloudflare Workers Builds will deploy the updated main branch."
   fi
 fi
