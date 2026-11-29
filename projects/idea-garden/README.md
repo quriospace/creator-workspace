@@ -4,20 +4,19 @@ A sample workspace app demonstrating React + TypeScript + Vite, Cloudflare branc
 
 ## Try it
 
-Each visitor receives a separate temporary Supabase identity. There is no shared username or password. Ideas are private to that identity and persist while its browser session remains available.
+Each visitor will receive a separate temporary Supabase identity. There is no shared username or password. Ideas are private to that identity and persist while its browser session remains available.
 
-Anonymous sign-in stays disabled until the workspace owner enables it in Supabase Auth and configures CAPTCHA with Cloudflare Turnstile. The preview intentionally shows a setup notice until the preview environment and Auth settings are ready.
+The branch preview is connected to the workspace development Supabase project, but anonymous sign-in remains unavailable until the workspace owner enables it in Supabase Auth and configures CAPTCHA with Cloudflare Turnstile. Until then, the app shows a disabled demo-login state.
 
 ## Configure
 
-Copy `.env.example` to `.env.local`. Configure these public values in the Cloudflare Preview environment:
+Copy `.env.example` to `.env.local`. The branch preview already has these public values configured:
 
 - `VITE_SUPABASE_URL`
 - `VITE_SUPABASE_PUBLISHABLE_KEY`
 - `VITE_SUPABASE_APP_ID=idea-garden`
-- `VITE_TURNSTILE_SITE_KEY`
 
-The matching Turnstile secret belongs only in Supabase Auth CAPTCHA settings. Never put it in Git, Vite variables or chat.
+After creating the Turnstile widget and configuring Supabase Auth CAPTCHA, add `VITE_TURNSTILE_SITE_KEY` to the Cloudflare Preview environment. The matching Turnstile secret belongs only in Supabase Auth CAPTCHA settings. Never put it in Git, Vite variables or chat.
 
 ## Data and safety
 
@@ -30,4 +29,4 @@ The matching Turnstile secret belongs only in Supabase Auth CAPTCHA settings. Ne
 
 ## Current setup state
 
-The development database has the demo-access migration applied and the `idea-garden` app registry entry enabled. The RLS helper ACL is hardened and the membership lookup index exists. Anonymous Auth and Supabase CAPTCHA are still disabled/not configured, so the sample does not yet accept public demo sign-ins.
+The development database has the demo-access migration applied and the `idea-garden` app registry entry enabled. The RLS helper ACL is hardened, the membership lookup index exists, and synthetic two-user isolation checks pass. The Cloudflare branch preview has the public Supabase URL, publishable key and app ID configured. Anonymous Auth and Supabase CAPTCHA are still disabled/not configured, so public demo sign-ins remain blocked.
