@@ -10,7 +10,8 @@
     "test:e2e:ui": "playwright test --ui",
     "build:worker": "bash scripts/build-worker-assets.sh",
     "build:preview": "bash scripts/build-preview.sh",
-    "playwright:mcp": "npx -y @playwright/mcp@latest --headless"
+    "playwright:mcp": "npx -y @playwright/mcp@latest --headless",
+    "build:test-site": "bash scripts/build-test-site.sh"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.57.4",
