@@ -33,6 +33,7 @@ jobs:
           node --check scripts/validate-backend.mjs
           bash -n scripts/build-worker-assets.sh
           bash -n scripts/build-preview.sh
+          bash -n scripts/build-test-site.sh
           bash -n scripts/create-release-tags.sh
           bash scripts/build-worker-assets.sh
       - name: Test project creation, production build and hosted preview build
