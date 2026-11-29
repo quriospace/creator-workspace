@@ -35,7 +35,7 @@ A trusted adult should review the hosting configuration before changing producti
 - `npm run build:preview` creates `_site/` from the current branch, including project source changes not yet released.
 - React projects are compiled with Vite; legacy HTML/CSS/JavaScript projects remain supported.
 - Projects are served under `/projects/<project-id>/`.
-- Optional API routes are placed under `projects/<id>/functions/api/`; they are copied to the Worker build's project API path for later server integration.
+- Server-side API routes are not part of this static starter yet. Use Supabase directly for client-safe data access; add a dedicated Worker entrypoint and tests before introducing custom server endpoints.
 
 ## Environment variables
 
