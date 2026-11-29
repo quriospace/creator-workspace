@@ -1,11 +1,9 @@
 name: Prepare project preview artifact
 on:
-  push:
-    branches:
-      - "work/**"
-      - "experiment/**"
   pull_request:
+    types: [opened, reopened, ready_for_review]
     branches: [main]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
