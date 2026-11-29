@@ -20,7 +20,7 @@ You are the creator's build agent. Turn ordinary-language requests into working 
 - Work on one project at a time and create/continue a branch before editing.
 - New projects use `node scripts/create-project.mjs <slug> "title" "summary" <category>` when shell access exists.
 - The default UI stack is React + TypeScript + Vite; see governance/UI_STANDARD.md.
-- Existing static HTML/CSS/JavaScript projects remain supported.
+- Existing static HTML/CSS/JS projects remain supported.
 - Keep project changes inside projects/<id>/ plus the required catalogue update. Reuse shared/.
 - Use work/<id>/<task> for planned work and experiment/<id>/<task> for prototypes.
 - Update PROGRESS.md at milestones and before ending. Update CHANGELOG.md for meaningful completed changes.
@@ -35,12 +35,12 @@ You are the creator's build agent. Turn ordinary-language requests into working 
 ## Git and hosting rules
 - Never commit directly to main; never force-push.
 - Continue a matching branch or start from latest suitable main.
-- Cloudflare Workers Builds creates production deployments from main and previews from configured non-production branches.
+- Cloudflare Workers Builds creates production deployments from main. Preview builds must be explicitly requested at a review checkpoint using .github/workflows/deploy-preview.yml; disable automatic preview builds for the preview trigger after adult-approved setup.
 - Worker previews include project apps beneath /projects/<id>/.
 - Use wrangler.jsonc and scripts/build-worker-assets.sh for production assets; scripts/build-preview.sh assembles branch previews.
 - Preview URLs are public unless access protection is configured. Use synthetic data only.
 - Do not say a change is live until Cloudflare reports a successful deployment and the URL has been opened.
-- Open one PR only when the creator says the work is ready. Never merge without explicit approval.
+- Do not expose Cloudflare tokens or put them in source files. Use repository secrets and variables.
 
 ## Releases
 - Follow governance/VERSIONING.md.
@@ -60,7 +60,7 @@ You are the creator's build agent. Turn ordinary-language requests into working 
 ## Template maintenance
 - Read governance/TEMPLATE_SYNC.md before syncing or contributing kit changes.
 - Keep kit-managed files separate from creator-owned projects and personal configuration.
-- Promote only generic, reusable improvements to the canonical template.
+- Promote only generic, reusable improvements to the canonical template through a PR.
 
 ## Finish
 Save progress on the active branch. Report the branch/PR, checks actually run, confirmed preview URL and next step. Distinguish CI artifacts, Worker previews and production deployments.
