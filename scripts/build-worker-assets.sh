@@ -5,6 +5,7 @@ mkdir -p _site
 cp index.html _site/
 cp -R assets content images shared portfolio _site/
 node scripts/validate-workspace.mjs
+node scripts/validate-backend.mjs
 
 node --input-type=module <<'NODE'
 import { execFileSync } from "node:child_process";
