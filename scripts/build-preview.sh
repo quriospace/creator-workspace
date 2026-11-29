@@ -2,6 +2,7 @@
 set -euo pipefail
 
 node scripts/validate-workspace.mjs
+node scripts/validate-backend.mjs
 rm -rf _preview
 mkdir -p _preview/projects _preview/shared
 cp -R shared/. _preview/shared/
