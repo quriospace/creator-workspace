@@ -16,12 +16,19 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Install browser tooling
+        run: |
+          npm install --no-package-lock
+          npx playwright install --with-deps chromium
       - name: Validate current workspace
-        run: |\n          node scripts/validate-workspace.mjs\n          node scripts/validate-backend.mjs
+        run: |
+          node scripts/validate-workspace.mjs
+          node scripts/validate-backend.mjs
       - name: Check scripts and build
         run: |
           node --check scripts/create-project.mjs
-          node --check scripts/validate-workspace.mjs\n          node --check scripts/validate-backend.mjs
+          node --check scripts/validate-workspace.mjs
+          node --check scripts/validate-backend.mjs
           bash -n scripts/build-pages.sh
           bash -n scripts/build-preview.sh
           bash -n scripts/create-release-tags.sh
@@ -97,6 +104,14 @@ jobs:
             echo "Expected an existing tag on a different commit to be rejected."
             exit 1
           fi
+      - name: Run Playwright browser tests
+        run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-report-${{ github.sha }}
+          path: test-results/
+          retention-days: 14
       - uses: actions/upload-artifact@v4
         with:
           name: workspace-pages-preview-${{ github.sha }}
