@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
+
+npm install --no-package-lock --no-audit --no-fund
 node scripts/validate-workspace.mjs
 rm -rf _preview
 mkdir -p _preview/projects _preview/shared _preview/functions
@@ -11,16 +13,29 @@ for project_dir in projects/*; do
   [ "$project_id" = "_template" ] && continue
   mkdir -p "_preview/projects/$project_id"
   cp -R "$project_dir/." "_preview/projects/$project_id/"
+
   if [ -d "$project_dir/functions" ]; then
     outside_api="$(find "$project_dir/functions" -type f ! -path "$project_dir/functions/api/*" -print -quit)"
     if [ -n "$outside_api" ]; then
-      echo "Pages Functions must be placed under $project_dir/functions/api/ (found $outside_api)"
+      echo "Functions must be placed under $project_dir/functions/api/ (found $outside_api)"
       exit 1
     fi
     mkdir -p "_preview/functions/projects/$project_id"
     cp -R "$project_dir/functions/." "_preview/functions/projects/$project_id/"
   fi
+
+  if [ -f "$project_dir/package.json" ] && [ -f "$project_dir/vite.config.ts" ]; then
+    build_dir="$PWD/_preview/.build/$project_id"
+    npx vite build --root "$PWD/_preview/projects/$project_id" \
+      --config "$PWD/_preview/projects/$project_id/vite.config.ts" \
+      --outDir "$build_dir"
+    rm -rf "_preview/projects/$project_id"
+    mkdir -p "_preview/projects/$project_id"
+    cp -R "$build_dir/." "_preview/projects/$project_id/"
+  fi
 done
+
+rm -rf _preview/.build
 
 if find _preview/functions -type f -print -quit | grep -q .; then
   cat > _preview/_routes.json <<'JSON'
@@ -42,7 +57,7 @@ for metadata_path in sorted(Path("_preview/projects").glob("*/project.json")):
         raise SystemExit(f"Invalid project ID: {project_id}")
     title = escape(str(project.get("title", project_id)))
     summary = escape(str(project.get("summary", "")))
-    href = f"projects/{project_id}/index.html"
+    href = f"projects/{project_id}/"
     cards.append(f'<li><a href="{escape(href, quote=True)}">{title}</a><p>{summary}</p></li>')
 
 page = """<!doctype html>
@@ -53,3 +68,7 @@ main{background:white;padding:32px;border-radius:18px}li{margin:18px 0}a{color:#
 </style></head><body><main><h1>Workspace Preview</h1><p>Unreleased branch preview. Changes here are not part of the public portfolio.</p><ul>""" + "".join(cards) + """</ul></main></body></html>"""
 Path("_preview/index.html").write_text(page, encoding="utf-8")
 PY
+
+# Cloudflare Workers Builds uses the same Wrangler assets directory for production and preview.
+rm -rf _site
+cp -R _preview _site
