@@ -4,7 +4,7 @@ set -euo pipefail
 npm install --no-package-lock --no-audit --no-fund
 node scripts/validate-workspace.mjs
 rm -rf _preview
-mkdir -p _preview/projects _preview/shared _preview/functions
+mkdir -p _preview/projects _preview/shared
 cp -R shared/. _preview/shared/
 
 for project_dir in projects/*; do
@@ -37,12 +37,6 @@ for project_dir in projects/*; do
 done
 
 rm -rf _preview/.build
-
-if find _preview/functions -type f -print -quit | grep -q .; then
-  cat > _preview/_routes.json <<'JSON'
-{"version":1,"include":["/projects/*/api","/projects/*/api/*"],"exclude":[]}
-JSON
-fi
 
 python3 - <<'PY'
 from html import escape
