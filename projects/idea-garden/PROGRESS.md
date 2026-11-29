@@ -22,7 +22,7 @@ The sample app and development database schema are implemented. The app is regis
 - Event-trigger smoke test passed.
 - Synthetic two-user RLS test passed: each visitor sees only their own records, cannot update another visitor's record, and cannot self-enroll in a non-demo app.
 - Supabase security advisor returns no findings.
-- Cloudflare preview build succeeded with the sample project and backend validation; a rebuild is queued after adding the preview-only Supabase public settings and updating the CAPTCHA-gated login state.
+- Cloudflare preview build passed with the sample project, backend validation and preview-only Supabase public settings; the CAPTCHA-gated login state is shown until Auth/CAPTCHA is enabled.
 
 ## Remaining
 - Enable anonymous Auth and configure Supabase CAPTCHA with Cloudflare Turnstile.
