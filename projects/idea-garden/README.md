@@ -1,14 +1,17 @@
 # Idea Garden
 
-A sample workspace app demonstrating React + TypeScript + Vite, Cloudflare preview hosting, Playwright, Supabase anonymous demo identity, app membership and user-isolated PostgreSQL records.
+A sample workspace app demonstrating React + TypeScript + Vite, Cloudflare branch previews, Playwright, Supabase Auth anonymous demo identities, app membership and user-isolated PostgreSQL records.
 
 ## Try it
-The app offers one-click demo identity. Each visitor gets a separate temporary Supabase user; there is no shared username or password. Ideas are private to that identity and persist while its browser session remains available.
 
-Anonymous sign-in is unavailable until the workspace owner enables it in Supabase Auth, configures Supabase CAPTCHA with Cloudflare Turnstile and supplies the public Turnstile site key. This prevents an unprotected anonymous-signup endpoint.
+Each visitor receives a separate temporary Supabase identity. There is no shared username or password. Ideas are private to that identity and persist while its browser session remains available.
+
+Anonymous sign-in stays disabled until the workspace owner enables it in Supabase Auth and configures CAPTCHA with Cloudflare Turnstile. The preview intentionally shows a setup notice until the preview environment and Auth settings are ready.
 
 ## Configure
-Copy `.env.example` to `.env.local` locally. Configure in the Cloudflare Preview environment:
+
+Copy `.env.example` to `.env.local`. Configure these public values in the Cloudflare Preview environment:
+
 - `VITE_SUPABASE_URL`
 - `VITE_SUPABASE_PUBLISHABLE_KEY`
 - `VITE_SUPABASE_APP_ID=idea-garden`
@@ -17,6 +20,7 @@ Copy `.env.example` to `.env.local` locally. Configure in the Cloudflare Preview
 The matching Turnstile secret belongs only in Supabase Auth CAPTCHA settings. Never put it in Git, Vite variables or chat.
 
 ## Data and safety
+
 - Records use `app_records` with `app_id=idea-garden`.
 - RLS checks authenticated user ID and app membership on every operation.
 - Demo membership can be self-created only by an anonymous identity and only when the app registry explicitly enables `demo_enabled`.
@@ -25,4 +29,5 @@ The matching Turnstile secret belongs only in Supabase Auth CAPTCHA settings. Ne
 - Supabase does not automatically clean up anonymous users; review cleanup before public rollout.
 
 ## Current setup state
-App code and pending SQL/seed scripts are in this PR. The development database has not received the demo-access migration, and anonymous Auth/CAPTCHA have not been enabled. The app therefore shows a setup notice until approved and configured.
+
+The development database has the demo-access migration applied and the `idea-garden` app registry entry enabled. The RLS helper ACL is hardened and the membership lookup index exists. Anonymous Auth and Supabase CAPTCHA are still disabled/not configured, so the sample does not yet accept public demo sign-ins.
