@@ -10,13 +10,7 @@ Supabase is the standard shared backend for projects that need identity or persi
 - The default starter UI does not import the helpers. Projects without a backend can omit Supabase environment values.
 - Helpers are copy-forward snapshots. Update the starter first, then copy reviewed changes into existing projects.
 
-## Provider responsibilities
-
-- GitHub owns code, SQL migrations, configuration and release history.
-- GitHub Environments own build-time public configuration for Development and Production.
-- Cloudflare Workers Static Assets hosts the portfolio and projects.
-- GitHub Actions + Wrangler perform production deployments and deliberate branch Previews.
-- Supabase provides one shared backend per creator workspace: Auth, PostgreSQL, RLS and later Edge Functions.
+The repository and hosting responsibilities are defined in the [platform contract](PLATFORM_CONTRACT.md). This guide covers Supabase-specific rules.
 
 ## Environment model
 

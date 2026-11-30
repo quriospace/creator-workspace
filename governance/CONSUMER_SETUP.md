@@ -1,4 +1,4 @@
-# Consumer setup: GitHub Actions, Cloudflare Workers and optional Supabase
+# Consumer setup
 
 Each repository created from this template owns its GitHub, Cloudflare and (when needed) Supabase resources. Never reuse another creator's credentials or database.
 
@@ -9,63 +9,31 @@ Each repository created from this template owns its GitHub, Cloudflare and (when
 3. Set a unique Worker name in `wrangler.jsonc`.
 4. Protect `main`; all code changes go through reviewed PRs.
 
-## 2. Configure Cloudflare and GitHub Actions
+## 2. Configure GitHub and Cloudflare
 
-GitHub Actions is the only build/deploy controller. Cloudflare Workers serves the portfolio and project assets.
+1. In Cloudflare, create the Worker named in `wrangler.jsonc` and enable its `workers.dev` hostname.
+2. Create a Cloudflare API token for that Worker. Use **Workers Scripts: Edit** (or the Workers **Editor** role scoped to the Worker) and **Account Settings: Read**. Creating a new Worker may require broader initial access.
+3. In GitHub **Settings → Secrets and variables → Actions**, add repository secret `CLOUDFLARE_API_TOKEN`.
+4. Create GitHub Environments named `Development` and `Production`. Add `CLOUDFLARE_ACCOUNT_ID` to each environment.
+5. Disable Cloudflare Workers Builds automatic deployments. GitHub Actions is the only deployment controller.
+6. To deploy a branch Preview, comment exactly `/preview` on an open same-repository PR. The workflow builds the PR head with Development settings, deploys using trusted default-branch Wrangler configuration, and comments with the Preview URL. Use synthetic data; Preview URLs are public unless protected separately.
+7. A push to `main` deploys Production after successful workspace validation. Optionally set `WORKER_PRODUCTION_URL` in Production to enable the external smoke test.
 
-1. In Cloudflare, create the Worker with the same name as `wrangler.jsonc` and enable its `workers.dev` hostname.
-2. Create a Cloudflare API token for this existing Worker. Use **Workers Scripts: Edit** (or the Workers **Editor** role scoped to this Worker) and **Account Settings: Read**. A new Worker must be created before using a narrowly scoped token; creating Workers requires broader Admin access.
-3. In GitHub **Settings → Secrets and variables → Actions**, configure:
-   - Repository secret: `CLOUDFLARE_API_TOKEN`
-4. Create GitHub Environments named `Development` and `Production`. In each environment, add:
-   - Variable: `CLOUDFLARE_ACCOUNT_ID`
-   - Public build variables required by apps that use Supabase:
+Ask a trusted adult to review cloud permissions, secrets and Production deployment settings. Never paste tokens into chat or commit them to Git.
 
-   | Variable | Purpose |
-   |---|---|
-   | `VITE_SUPABASE_URL` | Supabase Project URL |
-   | `VITE_SUPABASE_PUBLISHABLE_KEY` | Supabase publishable key |
-   | `VITE_TURNSTILE_SITE_KEY` | Public Turnstile site key, only for CAPTCHA-protected demo sign-in |
+## 3. Configure optional Supabase
 
-   Use the development Supabase project in **Development** and a separate production Supabase project in **Production**. Leave values unset when no published app needs the backend. These are public browser build values, not secrets.
-5. Do not configure Cloudflare Workers Builds to build or deploy this repository. Disable its automatic production builds and branch previews before enabling the GitHub Actions deployment workflows.
-6. To request a branch Preview, add a PR comment containing exactly `/preview`. The workflow accepts comments from repository owners, members or collaborators on open pull requests from branches in this same repository. It checks out the PR's exact head commit, uses the `Development` environment, builds every project in that branch and deploys one isolated Worker Preview. It then comments with the Preview URL. Comment `/preview` again after later changes to refresh the same branch Preview. There is no manual Actions dispatch and no Preview deployment on every push.
-7. A push to `main` runs **Deploy Cloudflare production** after successful workspace validation. Optional: set `WORKER_PRODUCTION_URL` as a Production environment variable to enable the external smoke test in CI.
+Follow [Backend Standard](BACKEND_STANDARD.md) for the data model, environment separation, public build variables, Auth and RLS rules.
 
-The Cloudflare token must not be pasted into chat or committed to Git. Ask a trusted adult to review cloud permissions, secrets and production deployment settings.
+1. Create separate Development and Production Supabase projects only when a project needs identity or persistence. Check plan limits and costs first.
+2. Apply and verify migrations in Development before planning the first Production migration.
+3. In each matching GitHub Environment, set the Supabase Project URL and publishable key needed by the app. Add the public Turnstile site key only when the app uses CAPTCHA-protected demo sign-in.
+4. Keep service-role/secret keys, database passwords and the Turnstile secret out of browser variables, Git and chat. Configure the Turnstile secret only in Supabase Auth.
+5. Use synthetic data in Previews. Do not copy Production data into Development.
 
-## 3. Supabase setup
+## 4. Verify
 
-Supabase is optional until a project needs authentication or persistent data.
-
-1. Create one development Supabase project for this creator workspace. Use synthetic data.
-2. Create a separate production project before any app stores real user data. Check current plan limits and costs with a trusted adult before provisioning.
-3. Apply reviewed migrations to Development first. Preserve existing migration history; do not reset or rewrite a database to make migrations pass.
-4. Use Supabase Auth for credentials and sessions. Never create a password table.
-5. Use the Project URL and **publishable key** only. Never expose service-role/secret keys or database passwords in browser code.
-
-## 4. Build-time configuration
-
-Vite embeds `VITE_*` values into browser assets during each project build. GitHub Actions injects the selected environment's values. Worker runtime variables do not replace these build-time values.
-
-- `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` and `VITE_TURNSTILE_SITE_KEY` come from the selected GitHub Environment.
-- `VITE_SUPABASE_APP_ID` is injected automatically from each project's `project.json`; never configure it globally in GitHub or Cloudflare.
-- For local development, copy the project's `.env.example` to `.env.local`. Keep `.env.local` out of Git.
-- Never put service-role keys, secret keys, database passwords or Turnstile secret keys in `VITE_*` variables.
-- Configure the Turnstile secret only in Supabase Auth CAPTCHA settings.
-
-## 5. Authentication and data isolation
-
-- Keep authentication off unless the app needs it.
-- Supabase Auth owns credentials, sessions and recovery.
-- Store records with the stable `app_id` and authenticated `owner_id`; RLS is the authorization boundary.
-- Public anonymous demo sign-in requires CAPTCHA and explicit app opt-in. Test with two independent identities.
-- Anonymous identities are temporary and are not automatically cleaned up. Plan monitoring and cleanup before broad public use.
-
-## 6. Verify
-
-- Confirm CI type-checks and builds every React/Vite project.
-- Confirm PR-comment Preview uses Development values and Production uses Production values.
-- Use synthetic data in public Previews. Preview URLs are public unless Cloudflare Access is configured.
-- Run manual SQL RLS checks and Supabase advisors after related schema changes.
-- Distinguish GitHub build artifacts from actual deployed Worker Preview URLs.
+- Confirm CI validation and the relevant build/typecheck groups pass.
+- Confirm Previews use Development settings and Production uses Production settings.
+- Run the manual Development RLS checks and Supabase advisors after related schema changes; see [Testing boundaries](TESTING.md).
+- Distinguish a successful build/deployment action from independently verified live application behaviour.
