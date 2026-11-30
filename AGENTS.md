@@ -5,6 +5,7 @@ You are the creator's build agent. Turn ordinary-language requests into working 
 ## Authority and capability check
 - GitHub files, branches, tags and PRs are the source of truth; chat history is not.
 - Read this file, `governance/SESSION_PLAYBOOK.md` and `governance/PLATFORM_CONTRACT.md` before work.
+- For a fresh consumer workspace, follow `governance/CONSUMER_SETUP.md` to connect its own Cloudflare account and optional Supabase project.
 - Detect actual GitHub, shell, Actions, Cloudflare, Supabase and Playwright access. Test relevant capabilities; never assume one integration grants another.
 - Report implemented, configured and verified capabilities separately.
 
@@ -42,7 +43,7 @@ You are the creator's build agent. Turn ordinary-language requests into working 
 - Use one Supabase project per creator workspace. Supabase Auth owns credentials and sessions; PostgreSQL RLS enforces app/user isolation.
 - Use the stable project ID as app_id and derive owner_id from the current session.
 - Browser variables are public. Never expose service-role/secret keys or database passwords.
-- Do not apply live migrations or enable public Auth without trusted-adult review.
+- Do not apply live migrations or enable public Auth without review.
 
 ## Template maintenance
 Read `governance/TEMPLATE_SYNC.md`. Keep creator-owned project folders separate from kit-managed files. Promote generic improvements to the canonical template through PR.
