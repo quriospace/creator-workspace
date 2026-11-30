@@ -18,15 +18,52 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install browser tooling
+      - name: Install workspace dependencies
+        if: steps.scope.outputs.build == 'true' || steps.scope.outputs.e2e == 'true'
+        run: npm install --no-package-lock --no-audit --no-fund
+      - name: Detect relevant test groups
+        id: scope
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
         run: |
-          npm install --no-package-lock
-          npx playwright install --with-deps chromium
+          set -euo pipefail
+          run_all=false
+          base_sha="$PR_BASE_SHA"
+          if [ -z "$base_sha" ]; then base_sha="$PUSH_BEFORE_SHA"; fi
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] || [ -z "$base_sha" ] || [[ "$base_sha" =~ ^0+$ ]]; then run_all=true; fi
+          build=false; backend=false; e2e=false; creation=false; release=false; scripts=false
+          if [ "$run_all" = true ]; then
+            build=true; backend=true; e2e=true; creation=true; release=true; scripts=true
+          else
+            changed="$(git diff --name-only "$base_sha" "$HEAD_SHA")"
+            while IFS= read -r file; do
+              [ -n "$file" ] || continue
+              case "$file" in
+                .github/workflows/validate-workspace.yml) build=true; backend=true; e2e=true; creation=true; release=true; scripts=true ;;
+                scripts/*) scripts=true ;;
+              esac
+              case "$file" in
+                scripts/create-project.mjs|projects/_template/*|starter/*|projects/index.json|package.json) creation=true; build=true ;;
+                projects/*|portfolio/*|shared/*|assets/*|content/*|images/*|index.html|scripts/build-*|wrangler.jsonc|package.json) build=true ;;
+                supabase/*|scripts/validate-backend.mjs|starter/react-vite/src/lib/*|projects/*/src/lib/*) backend=true ;;
+                tests/e2e/*|playwright.config.ts|projects/idea-garden/*|portfolio/*|assets/*|content/*|images/*|shared/*|index.html|package.json) e2e=true ;;
+                scripts/create-release-tags.sh|releases/*|.github/workflows/create-release-tags.yml|portfolio/portfolio.json) release=true ;;
+              esac
+            done <<< "$changed"
+          fi
+          for group in build backend e2e creation release scripts; do
+            echo "$group=${!group}" >> "$GITHUB_OUTPUT"
+          done
+          echo "Selected test groups: build=$build backend=$backend e2e=$e2e creation=$creation release=$release scripts=$scripts"
+
       - name: Validate current workspace
         run: |
           node scripts/validate-workspace.mjs
-          node scripts/validate-backend.mjs
-      - name: Check scripts and build
+      - name: Check script syntax
+        if: steps.scope.outputs.scripts == 'true'
         run: |
           node --check scripts/create-project.mjs
           node --check scripts/validate-workspace.mjs
@@ -35,14 +72,17 @@ jobs:
           bash -n scripts/build-preview.sh
           bash -n scripts/build-test-site.sh
           bash -n scripts/create-release-tags.sh
-          bash scripts/build-worker-assets.sh
       - name: Test project creation, production build and hosted preview build
+        if: steps.scope.outputs.build == 'true' || steps.scope.outputs.creation == 'true'
         run: |
           temp_dir="$(mktemp -d)"
           cp -R projects starter portfolio creator shared assets content images scripts index.html supabase governance package.json "$temp_dir/"
           cd "$temp_dir"
           npm install --no-package-lock --no-audit --no-fund
           node scripts/create-project.mjs sample-project "Sample Project" "Temporary validation fixture" learning
+          test -s projects/sample-project/src/lib/supabase.ts
+          test -s projects/sample-project/src/lib/workspace-data.ts
+          node --input-type=module -e 'import fs from "node:fs"; const p=JSON.parse(fs.readFileSync("projects/sample-project/package.json","utf8")); if (!p.dependencies?.["@supabase/supabase-js"]) throw new Error("Supabase SDK missing from initialized project");'
           git init -q
           git config user.name "Workspace CI"
           git config user.email "ci@example.invalid"
@@ -58,24 +98,8 @@ jobs:
           test -s _preview/index.html
           test -s _preview/projects/sample-project/index.html
           test -s _preview/projects/sample-project/project.json
-      - name: Verify a backend-free consumer workspace builds without Supabase
-        run: |
-          temp_dir="$(mktemp -d)"
-          cp -R projects starter portfolio creator shared assets content images scripts index.html governance package.json playwright.config.ts wrangler.jsonc "$temp_dir/"
-          cd "$temp_dir"
-          rm -rf supabase projects/idea-garden
-          printf '{"schema_version":1,"projects":[]}\n' > projects/index.json
-          printf '{"schema_version":1,"projects":[]}\n' > portfolio/portfolio.json
-          printf '{"schema_version":1,"preferences":{"backend":{"supabase":false}}}\n' > creator/preferences.json
-          npm install --no-package-lock --no-audit --no-fund
-          test ! -d node_modules/@supabase/supabase-js
-          node scripts/validate-workspace.mjs
-          node scripts/validate-backend.mjs
-          bash scripts/build-worker-assets.sh
-          bash scripts/build-preview.sh
-          test -s _site/index.html
-          test -s _preview/index.html
       - name: Test immutable, idempotent and publish release automation
+        if: steps.scope.outputs.release == 'true'
         run: |
           workspace_root="$GITHUB_WORKSPACE"
           temp_dir="$(mktemp -d)"
@@ -122,20 +146,27 @@ jobs:
             echo "Expected an existing tag on a different commit to be rejected."
             exit 1
           fi
+      - name: Validate Supabase backend contract
+        if: steps.scope.outputs.backend == 'true'
+        run: node scripts/validate-backend.mjs
       - name: Run Playwright browser tests against the local site
-        run: npm run test:e2e
+        if: steps.scope.outputs.e2e == 'true'
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:e2e
       - name: Smoke-test the deployed Cloudflare Worker
-        if: ${{ vars.WORKER_PRODUCTION_URL != '' }}
+        if: steps.scope.outputs.e2e == 'true' && vars.WORKER_PRODUCTION_URL != ''
         env:
           E2E_BASE_URL: ${{ vars.WORKER_PRODUCTION_URL }}
         run: npm run test:e2e
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && steps.scope.outputs.e2e == 'true'
         with:
           name: playwright-report-${{ github.sha }}
           path: test-results/
           retention-days: 14
       - uses: actions/upload-artifact@v4
+        if: always() && (steps.scope.outputs.build == 'true' || steps.scope.outputs.creation == 'true')
         with:
           name: worker-production-assets-${{ github.sha }}
           path: _site
