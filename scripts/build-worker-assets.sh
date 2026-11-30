@@ -21,6 +21,7 @@ for (const item of manifest.projects) {
   execFileSync("tar", ["-x", "-C", destination, "--strip-components=2"], { input: archive });
   const projectConfig = path.join(destination, "vite.config.ts");
   if (existsSync(projectConfig) && existsSync(path.join(destination, "package.json"))) {
+    execFileSync("npm", ["install", "--prefix", destination, "--no-package-lock", "--no-audit", "--no-fund"], { stdio: "inherit" });
     const buildDir = path.resolve("_site", ".build", item.project_id);
     execFileSync("npx", ["vite", "build", destination, "--config", projectConfig, "--outDir", buildDir], { stdio: "inherit" });
     cpSync(path.join(destination, "project.json"), path.join(buildDir, "project.json"));
