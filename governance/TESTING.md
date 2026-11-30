@@ -1,6 +1,6 @@
 # Testing boundaries
 
-CI always runs the fast workspace-structure validator. More expensive checks run only when related files change.
+CI always runs fast workspace-structure and starter-file checks. The first PR run compares the full PR with its base; subsequent pushes compare only changes since the previous validation run. More expensive checks run only when related files change.
 
 | Test group | Trigger paths | What it checks |
 |---|---|---|
@@ -11,7 +11,7 @@ CI always runs the fast workspace-structure validator. More expensive checks run
 | Playwright browser tests | E2E specs/config, Idea Garden UI, portfolio and root UI assets | Local portfolio and Idea Garden UI; two-browser isolation test mocks the Supabase HTTP boundary |
 | Release automation | Release helper, requests, release workflow and portfolio manifest | Immutable/idempotent tag and publish-request behavior |
 
-Documentation-only changes run only the fast workspace-structure validator and starter-file sanity checks. A manual `workflow_dispatch` runs every group. When adding a test suite, update this table and its matcher in `.github/workflows/validate-workspace.yml`.
+Documentation-only commits after the initial PR validation run only the fast workspace-structure and starter-file checks. A manual `workflow_dispatch` runs every group. When adding a test suite, update this table and its matcher in `.github/workflows/validate-workspace.yml`.
 
 ## Tests intentionally separate from CI
 
