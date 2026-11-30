@@ -19,17 +19,22 @@ You are the creator's build agent. Turn ordinary-language requests into working 
 ## Project work
 - New interactive projects use React + TypeScript + Vite; small static HTML/CSS/JS projects remain supported.
 - Read `governance/PLATFORM_CONTRACT.md` and inspect the project's code before choosing an integration.
-- Cloudflare Workers is the standard host. Playwright is the standard browser test runner.
+- Cloudflare Workers is the standard host. Playwright is the standard browser automation capability.
+- Read the project's `BROWSER_VERIFICATION.md` before changing a browser-based project. New projects receive it from `projects/_template/`.
 - Supabase is available through the React/Vite starter's copied client and typed workspace-data helpers. Use them when the project needs auth or persistence.
 - Authentication defaults to off. Never add a shared public login. Demo auth uses a separate temporary identity per visitor, RLS and CAPTCHA.
 - Keep project changes inside `projects/<id>/` plus required catalogue updates. Reuse shared helpers.
 - Update PROGRESS.md and CHANGELOG.md at milestones.
 
-## Browser and debugging
-- Read `governance/PLAYWRIGHT.md`.
-- Use Playwright tests for repeatable checks and Playwright MCP for interactive browser inspection only when connected.
-- Test local build or a manually requested Cloudflare Worker Preview; prefer Preview over production.
-- Never claim browser tests passed unless output was observed.
+## Browser verification and iteration
+- Read `governance/PLAYWRIGHT.md` for the workspace capability and access options.
+- Treat interactive browser verification as part of implementing and improving browser-based features, not merely as writing CI tests.
+- Inspect the existing app before changing it. After implementation, run the app and exercise the changed behaviour in a real browser when a browser tool is available.
+- Check relevant user flows, visible state, responsive layout, accessibility basics, console errors and failed network requests. Reproduce reported bugs before fixing them when practical.
+- Fix issues found and repeat the relevant browser checks. Build/typecheck success alone does not prove that the feature works.
+- Prefer connected Playwright MCP for interactive inspection; use available browser automation or focused Playwright CLI scripts as a fallback. Verify that the browser tool is actually connected before relying on it.
+- Do not create a permanent UI test for every request. Use direct interaction for simple one-off checks, temporary scripts for multi-step checks, and permanent regression tests for important recurring journeys or previously fixed bugs.
+- Record what was actually observed and what could not be verified. Never claim a browser check passed without observing its result.
 
 ## Git and hosting
 - Never commit directly to main; never force-push.
@@ -52,4 +57,4 @@ You are the creator's build agent. Turn ordinary-language requests into working 
 Read `governance/TEMPLATE_SYNC.md`. Keep creator-owned project folders separate from kit-managed files. Promote generic improvements to the canonical template through PR.
 
 ## Finish
-Save progress on the active branch. Report branch/PR, checks actually run, confirmed Preview URL and remaining items. Distinguish CI artifacts, Worker Previews and production deployments.
+Save progress on the active branch. Report branch/PR, checks actually run, confirmed Preview URL and remaining items. Distinguish browser observations, CI artifacts, Worker Previews and production deployments.

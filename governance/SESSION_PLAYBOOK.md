@@ -1,7 +1,7 @@
 # Session playbook
 
 ## 1. Verify tools
-Check actual access to GitHub read/write, Actions, Cloudflare Worker Previews, Supabase and Playwright browser/MCP tools. Test relevant capabilities. Repository access does not imply deployment or database access.
+Check actual access to GitHub read/write, Actions, Cloudflare Worker Previews, Supabase and browser automation (Playwright MCP or another browser tool). Test relevant capabilities. Repository access does not imply deployment, database or interactive browser access. A sample MCP config is not proof of a connected server.
 
 ## 2. Recover state
 Inspect main, open PRs and matching work/experiment/maintenance branches. Read project metadata, PROGRESS.md, CHANGELOG.md and source from the active branch. Branches and files outrank chat history.
@@ -16,13 +16,19 @@ Inspect main, open PRs and matching work/experiment/maintenance branches. Read p
 Read `governance/PLATFORM_CONTRACT.md` and inspect project requirements and code.
 - Start with the standard React/Vite starter for interactive projects; keep small static projects simple.
 - Cloudflare Workers is the standard host.
-- Playwright is the standard browser test runner; Playwright MCP is optional interactive browser access when actually connected.
+- Browser automation is a standard development capability for browser-based projects. Read `governance/PLAYWRIGHT.md` and the project's `BROWSER_VERIFICATION.md`; Playwright MCP is preferred for interactive inspection when actually connected.
 - Supabase is the standard shared backend when a project needs identity or persistent data. Start with the copied starter client/data helpers.
 - Authentication defaults to off. Anonymous demo auth requires a dedicated app, isolated identity, RLS membership policy and CAPTCHA.
 - Do not provision a provider or enable public authentication merely because helper files are present.
 
-## 5. Build and validate
-Use fast checks during development and full CI at review checkpoints. Every React/Vite project build runs TypeScript checks before Vite. For backend work, review migrations, run schema tests, verify two-user isolation and run Supabase advisors. Never claim an unobserved test passed.
+## 5. Implement and verify iteratively
+- Inspect the current behaviour before editing; do not assume the existing implementation is correct or broken.
+- Define observable acceptance outcomes for the requested change, then implement the smallest coherent change.
+- For browser-based changes, use the browser verification loop in `BROWSER_VERIFICATION.md`: run the app, interact with the actual UI, inspect results and relevant console/network errors, fix issues and repeat.
+- Prefer Playwright MCP for interactive exploration when connected. If unavailable, use the Playwright CLI/test runner or another available browser tool. If no interactive browser is available, say so and use the strongest available checks without pretending the UI was exercised.
+- Use direct interaction for simple one-off checks. Temporary scripts are appropriate for complex task-specific flows. Add permanent UI regression tests only for critical/repeated behaviour, security boundaries or bugs worth guarding against.
+- Use fast checks during development and full CI at review checkpoints. Every React/Vite project build runs TypeScript checks before Vite. For backend work, review migrations, run schema tests, verify two-user isolation and run Supabase advisors.
+- Build/typecheck/CI success is not a substitute for observing user-visible behaviour. Never claim an unobserved test passed.
 
 ## 6. Preview and release
 - Cloudflare Workers Static Assets is the single hosting target; do not add parallel Pages/GitHub Pages deployment.
@@ -38,4 +44,4 @@ Use fast checks during development and full CI at review checkpoints. Every Reac
 Get trusted-adult review before changing cloud account permissions, enabling public authentication, applying live database migrations, creating resources, configuring secrets or deploying public production changes. Never ask for secrets in chat or commit them.
 
 ## 8. Save and report
-Update progress/changelog at milestones. Report branch, PR, checks actually run, confirmed Preview URL and remaining blockers. Separate implemented code, configured services and verified live behavior.
+Update progress/changelog at milestones. Report branch, PR, checks actually run, confirmed Preview URL and remaining blockers. Separate code/build results, interactive browser observations, configured services and verified live behaviour.

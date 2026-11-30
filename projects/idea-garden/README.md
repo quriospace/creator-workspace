@@ -29,7 +29,20 @@ For local development, copy `.env.example` to `.env.local` and use a dedicated d
 - The app registry enables demo access for Idea Garden only.
 - Each visitor sees only their own records; this is not a shared collaboration board.
 
-## Verification and release
+## Session-driven browser verification
+
+Read `BROWSER_VERIFICATION.md` for the project-level verification contract. For this demo, a session should be able to:
+
+1. Open the current app and inspect the empty state before changing the UI.
+2. Add an invented idea through the form and verify that it appears in the list.
+3. Edit or complete an idea and verify the visible state updates.
+4. Reload the page and check the expected persistence for the current browser identity.
+5. Check a narrow viewport and inspect console/network errors when changing the UI.
+6. If a bug is reported, reproduce it through the UI, make a focused fix and repeat the same steps.
+
+Use the connected Playwright MCP for interactive work when available. If it is unavailable, use another browser tool or a focused Playwright CLI script; say clearly if no browser interaction was possible. These checks can be performed without adding a permanent test file.
+
+## Repeatable tests, data boundaries and release
 
 - `tests/e2e/idea-garden-isolation.spec.ts` uses two independent Playwright browser contexts with separate Auth sessions. It verifies create/read privacy and persistence after reload. Supabase HTTP requests are mocked for deterministic UI testing.
 - Database isolation is covered separately by the synthetic two-user SQL RLS test and policy review. The Playwright mock test does not claim to validate the live Supabase service.
