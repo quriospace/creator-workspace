@@ -72,7 +72,7 @@ jobs:
           preview_name="pr-${PR_NUMBER}-$(printf '%s' "$PR_HEAD_REF" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9-]/-/g' | sed 's/--*/-/g' | cut -c1-40)"
           output="$(npx wrangler preview --name "$preview_name" --message "PR #$PR_NUMBER commit $GITHUB_SHA" --json)"
           printf '%s\n' "$output"
-          preview_url="$(printf '%s' "$output" | jq -er '.preview_url // .preview.urls[0] // .preview.url // .preview_urls[0] // .url')"
+          preview_url="$(printf '%s' "$output" | jq -er '[.. | strings | select(test("^https://[^/]+\\.workers\\.dev/?$"))][0]')"
           echo "preview_url=$preview_url" >> "$GITHUB_OUTPUT"
           echo "preview_name=$preview_name" >> "$GITHUB_OUTPUT"
       - name: Comment with Preview URL
