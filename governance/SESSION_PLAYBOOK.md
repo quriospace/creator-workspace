@@ -34,7 +34,7 @@ Read `governance/PLATFORM_CONTRACT.md` and inspect project requirements and code
 ## 6. Preview and release
 - Cloudflare Workers Static Assets is the single hosting target; do not add parallel Pages/GitHub Pages deployment.
 - When a PR branch is ready for human review, post a PR comment containing exactly `/preview`. This is the only Preview trigger; do not use workflow dispatch or deploy on every push.
-- The workflow accepts the command only on an open same-repository PR and from an owner, member or collaborator. It builds the exact PR head without deployment credentials, then deploys the static artifact using trusted default-branch Wrangler configuration and the Development GitHub Environment.
+- The workflow accepts the command only on an open same-repository PR and from an owner, member or collaborator. It builds the exact PR head without deployment credentials, then deploys the static artifact using trusted default-branch Wrangler configuration and repository-level deployment configuration. Neither Preview job attaches a GitHub Environment.
 - Comment `/preview` again after later changes to refresh the branch Preview. Verify the URL and commit shown in the response.
 - Branch Previews use Development values and synthetic data only. Preview URLs are public unless Cloudflare Access is configured.
 - GitHub Actions artifacts are not deployed Previews.
