@@ -15,6 +15,7 @@ Inspect main, open PRs and matching work/experiment/maintenance branches. Read p
 ## 4. Choose integrations based on project needs
 Read `governance/PLATFORM_CONTRACT.md` and inspect project requirements and code.
 - Start with the standard React/Vite starter for interactive projects; keep small static projects simple.
+- For a new project, use `projects/_template/` and the appropriate starter as the canonical source. `scripts/create-project.mjs` is an optional convenience, not a required execution path; choose an available mechanism that preserves the same project metadata, catalogue, documentation and starter structure.
 - Cloudflare Workers is the standard host.
 - Browser automation is a standard development capability for browser-based projects. Read `governance/PLAYWRIGHT.md` and the project's `BROWSER_VERIFICATION.md`; Playwright MCP is preferred for interactive inspection when actually connected.
 - Supabase is the standard shared backend when a project needs identity or persistent data. Start with the copied starter client/data helpers.
