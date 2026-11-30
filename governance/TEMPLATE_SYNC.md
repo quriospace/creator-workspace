@@ -2,9 +2,9 @@
 
 ## Source of truth
 
-`dhairyagupta0103/creator-workspace-kit` is the canonical template repository. A repository created with GitHub's **Use this template** feature is an independent repository, not an automatically synchronized fork. New template releases do not flow into repositories already created from it.
+The canonical template repository is the `template_repository` value in the consumer's `kit/manifest.json`. A repository created with GitHub's **Use this template** feature is an independent repository, not an automatically synchronized fork. New template releases do not flow into repositories already created from it.
 
-The consumer repository records its baseline in `kit/manifest.json`:
+After creating a consumer repository, replace the manifest's `template_repository` placeholder with the canonical template's `OWNER/REPOSITORY`. The consumer repository records its baseline in `kit/manifest.json`:
 - canonical template repository
 - template version
 - last synchronized template commit
