@@ -48,20 +48,20 @@ jobs:
             base_sha="$PUSH_BEFORE_SHA"
           fi
           if [ "$EVENT_NAME" = "workflow_dispatch" ] || [ -z "$base_sha" ] || [[ "$base_sha" =~ ^0+$ ]]; then run_all=true; fi
-          build=false; backend=false; e2e=false; creation=false; release=false; scripts=false
+          build=false; backend=false; e2e=false; release=false; scripts=false
           if [ "$run_all" = true ]; then
-            build=true; backend=true; e2e=true; creation=true; release=true; scripts=true
+            build=true; backend=true; e2e=true; release=true; scripts=true
           else
             echo "Comparing changed paths from $base_sha to $HEAD_SHA"
             changed="$(git diff --name-only "$base_sha" "$HEAD_SHA")"
             while IFS= read -r file; do
               [ -n "$file" ] || continue
               case "$file" in
-                .github/workflows/validate-workspace.yml) build=true; backend=true; e2e=true; creation=true; release=true; scripts=true ;;
+                .github/workflows/validate-workspace.yml) build=true; backend=true; e2e=true; release=true; scripts=true ;;
                 scripts/*) scripts=true ;;
               esac
               case "$file" in
-                scripts/create-project.mjs|projects/_template/*|starter/*|projects/index.json|package.json) creation=true; build=true ;;
+                scripts/create-project.mjs|projects/_template/*|starter/*|projects/index.json|package.json) build=true ;;
                 projects/*|portfolio/*|shared/*|assets/*|content/*|images/*|index.html|scripts/build-*|wrangler.jsonc|package.json) build=true ;;
                 supabase/*|scripts/validate-backend.mjs|starter/react-vite/src/lib/*|projects/*/src/lib/*) backend=true ;;
                 tests/e2e/*|playwright.config.ts|projects/idea-garden/*|portfolio/*|assets/*|content/*|images/*|shared/*|index.html|package.json) e2e=true ;;
@@ -69,13 +69,13 @@ jobs:
               esac
             done <<< "$changed"
           fi
-          for group in build backend e2e creation release scripts; do
+          for group in build backend e2e release scripts; do
             echo "$group=${!group}" >> "$GITHUB_OUTPUT"
           done
-          echo "Selected test groups: build=$build backend=$backend e2e=$e2e creation=$creation release=$release scripts=$scripts"
+          echo "Selected test groups: build=$build backend=$backend e2e=$e2e release=$release scripts=$scripts"
 
       - name: Install workspace dependencies
-        if: steps.scope.outputs.build == 'true' || steps.scope.outputs.e2e == 'true'
+        if: steps.scope.outputs.e2e == 'true'
         run: npm install --no-package-lock --no-audit --no-fund
 
       - name: Validate current workspace
@@ -91,7 +91,7 @@ jobs:
           bash -n scripts/build-test-site.sh
           bash -n scripts/create-release-tags.sh
       - name: Test project creation, TypeScript checks and production/preview builds
-        if: steps.scope.outputs.build == 'true' || steps.scope.outputs.creation == 'true'
+        if: steps.scope.outputs.build == 'true'
         run: |
           temp_dir="$(mktemp -d)"
           cp -R projects starter portfolio creator shared assets content images scripts index.html supabase governance package.json .gitignore "$temp_dir/"
@@ -189,12 +189,6 @@ jobs:
         with:
           name: playwright-report-${{ github.sha }}
           path: test-results/
-          retention-days: 14
-      - uses: actions/upload-artifact@v4
-        if: always() && (steps.scope.outputs.build == 'true' || steps.scope.outputs.creation == 'true')
-        with:
-          name: worker-production-assets-${{ github.sha }}
-          path: _site
           retention-days: 14
       - name: Check starter files
         run: |
