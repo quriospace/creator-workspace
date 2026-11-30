@@ -10,7 +10,7 @@ const migrationPath = "supabase/migrations/20261129150622_workspace_backend_v1.s
 const demoMigrationPath = "supabase/migrations/20261129161621_workspace_demo_access_v1.sql";
 const optimizedPolicyPath = "supabase/migrations/20261129161824_optimize_demo_membership_policy.sql";
 const testPath = "supabase/tests/rls_schema.test.sql";
-const eventTestPath = "supabase/tests/event_trigger.test.sql";
+const eventTestPath = "supabase/tests/rls_event_trigger_smoke.sql";
 const isolationTestPath = "supabase/tests/rls_isolation_manual.sql";
 const readmePath = "governance/BACKEND_STANDARD.md";
 for (const file of [migrationPath, demoMigrationPath, optimizedPolicyPath, testPath, eventTestPath, isolationTestPath, readmePath]) {
@@ -39,7 +39,7 @@ if (!optimizedSql.includes("((select auth.jwt()) ->> 'is_anonymous')")) fail("De
 const tests = readFileSync(testPath, "utf8").toLowerCase();
 if (!tests.includes("select plan(10)") || !tests.includes("select * from finish()")) fail("pgTAP schema test is incomplete.");
 const eventTest = readFileSync(eventTestPath, "utf8").toLowerCase();
-if (!eventTest.includes("rls auto-enable event trigger did not enable row-level security")) fail("Event-trigger regression test is missing.");
+if (!eventTest.includes("rls event trigger did not enable row security")) fail("Event-trigger regression test is missing.");
 const isolationTest = readFileSync(isolationTestPath, "utf8").toLowerCase();
 if (!isolationTest.includes("visitor b cannot update visitor a record") || !isolationTest.includes("disabled demo app unexpectedly allowed self-enrollment")) fail("Two-user and demo opt-in regression test is missing.");
 console.log("Backend contract valid: workspace schema, RLS, opt-in anonymous demo policy, ACL hardening and regression checks present.");
