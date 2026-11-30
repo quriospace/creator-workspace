@@ -1,10 +1,14 @@
 # Workspace Backend Standard v1
 
-Read this alongside [the Platform Contract](PLATFORM_CONTRACT.md). Supabase is the default optional backend, not a mandatory dependency for every project.
+Supabase is the standard shared backend for projects that need identity or persistent data. It is available by default through the React/Vite starter helpers, but projects do not need to configure or use it unless their requirements call for it.
 
-## Workspace opt-in
+## Reusable client and data helpers
 
-Supabase validation is enabled only when `creator/preferences.json` contains `preferences.backend.supabase: true`. The template sets this to `true` because Idea Garden uses the backend. A backend-free consumer may set it to `false`, remove the sample/backend files and omit all Supabase credentials; validation and builds then skip Supabase requirements. Keep `@supabase/supabase-js` in the individual app package only when that app imports the Supabase helpers.
+- `starter/react-vite/src/lib/supabase.ts` creates the Supabase client from the public project URL and publishable key.
+- `starter/react-vite/src/lib/workspace-data.ts` provides typed helpers for anonymous demo sign-in, app membership and app-scoped records.
+- Project initialization copies both files into each new React/Vite project. The starter package includes `@supabase/supabase-js`, so the helpers are ready for use and type-checking.
+- The default starter UI does not import the helpers. Projects without a backend do not need Supabase environment variables or a configured Supabase project.
+- Helpers are copy-forward snapshots. Update the starter first, then copy reviewed changes into existing projects; do not create runtime imports from one project into another.
 
 ## Provider responsibilities
 - GitHub is the source of truth for code, SQL migrations, configuration and release history.
@@ -16,7 +20,7 @@ Supabase validation is enabled only when `creator/preferences.json` contains `pr
 1. Use a development Supabase project for development and synthetic test data.
 2. Create a separate production project before apps handle real user data. Check current free limits and cost before provisioning.
 3. Apply reviewed, committed migrations to development first. Do not create database branches for routine previews without checking cost.
-4. Configure `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` and project-specific `VITE_SUPABASE_APP_ID` in Cloudflare environments. These values are browser-visible.
+4. Configure `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` and the project's stable `VITE_SUPABASE_APP_ID` in Cloudflare build environments only when that project uses Supabase.
 5. Never place service-role/secret keys, passwords, tokens or real user records in Git, browser code, PR previews or chat.
 
 ## Identity and data model
@@ -28,15 +32,10 @@ Supabase validation is enabled only when `creator/preferences.json` contains `pr
 - `app_records` stores JSON records with both `app_id` and `owner_id`.
 - RLS is the authorization boundary. Hiding UI controls is not authorization.
 
-## Standard client contract
-New React/Vite projects inherit a Supabase client factory and typed workspace-data helpers from the starter. Use stable project ID as `app_id`. The authenticated user's ID must come from the Supabase session, not a client-supplied form field.
-
-Use `app_records` for small app-specific JSON records with a documented payload shape. Add dedicated tables and migrations when relational constraints, reporting or query volume justify them. Static projects should not import Supabase or require environment variables.
-
-## Authentication modes
-- `none`: default. No authentication or backend configuration.
-- `supabase-auth`: project-specific permanent identity flow; public registration is not enabled by default.
-- `supabase-anonymous-demo`: optional one-click, per-visitor temporary identity for a designated demo app only.
+## Authentication patterns
+- Projects that do not need accounts use no authentication.
+- Permanent user accounts use Supabase Auth; public registration is not enabled by default.
+- Anonymous demo identity is a separate, temporary pattern for a designated demo app only.
 - Never use a shared public username/password. Never store passwords in project tables.
 - Anonymous users use the Postgres `authenticated` role. RLS must use explicit ownership and app membership checks; use the `is_anonymous` JWT claim where policy intent distinguishes temporary users.
 - Public anonymous sign-in requires CAPTCHA protection (Cloudflare Turnstile is the workspace default). The secret belongs only in Supabase Auth settings. The public site key may be a Vite variable.
@@ -49,8 +48,7 @@ Use `app_records` for small app-specific JSON records with a documented payload 
 - Configure narrow Auth redirect URLs for intended origins. Preview URLs are public unless access protection is configured.
 
 ## Validation and release
-- Review migrations before applying them.
-- Run pgTAP/schema checks and the event-trigger smoke test against development.
-- Test actual cross-user and cross-app access with two independent identities; a schema smoke test alone is insufficient.
+- Run backend contract checks when Supabase migrations, policies, helper files or backend configuration change; see [Testing boundaries](TESTING.md).
+- Run the event-trigger smoke test and synthetic two-user RLS test against the development database when their related SQL changes. These are manual database tests, not CI tests.
 - Run Supabase security and performance advisors after schema changes.
-- Distinguish repository validation from live database verification.
+- Distinguish repository validation, mocked browser coverage and live database verification.
