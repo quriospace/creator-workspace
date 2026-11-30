@@ -124,6 +124,8 @@ async function plantIdea(page: Page, title: string, description: string) {
   await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
 }
 
+test.skip(Boolean(process.env.E2E_BASE_URL), "This mocked-backend isolation test runs only against the local preview test site.");
+
 test("two independent browser sessions can create and read only their own ideas", async ({ browser }) => {
   const rows: GardenRow[] = [];
   const gardenA = await openGarden(browser, USERS.a, rows);
