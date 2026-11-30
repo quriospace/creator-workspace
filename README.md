@@ -7,13 +7,13 @@ An agent-first GitHub template for building, previewing and publishing creator p
 2. Follow [consumer setup](governance/CONSUMER_SETUP.md) to connect your own Cloudflare hosting and, only if needed, Supabase backend.
 3. Read `AGENTS.md` and `governance/SESSION_PLAYBOOK.md` in your AI coding session.
 4. Describe an idea in ordinary language. The agent inspects project needs, builds on a branch, tests with Playwright when available and opens one review PR.
-5. When the branch is ready for review, run the manual Cloudflare Preview workflow; merge only after review and explicit approval.
-6. Resume later from GitHub project metadata, progress notes, branches and PRs.
+5. When the PR branch is ready for review, add a PR comment containing exactly `/preview`. The workflow deploys that PR branch to an isolated Cloudflare Preview and comments with its URL.
+6. Merge only after review and explicit approval. Resume later from GitHub project metadata, progress notes, branches and PRs.
 
 ## Standard platform
 - **GitHub:** source of truth, project folders, branches, PRs, releases and GitHub Actions environments.
 - **Cloudflare Workers:** one hosting and Preview system for the portfolio and projects.
-- **GitHub Actions + Wrangler:** centralized configuration, production deployment and deliberate branch Previews.
+- **GitHub Actions + Wrangler:** centralized configuration, production deployment and deliberate branch Previews. The sole Preview trigger is the `/preview` PR comment.
 - **React + TypeScript + Vite:** default for interactive projects; static HTML/CSS/JS remains supported.
 - **Playwright:** standard browser test runner; optional Playwright MCP for interactive AI browser inspection.
 - **Supabase:** optional shared workspace identity/database service with Auth, PostgreSQL and RLS. No shared database between unrelated creators.
