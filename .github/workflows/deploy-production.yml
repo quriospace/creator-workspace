@@ -5,12 +5,14 @@ on:
     types: [completed]
     branches: [main]
 permissions:
-  contents: write
+  contents: read
 concurrency:
   group: cloudflare-production
   cancel-in-progress: false
 jobs:
   create-release-tags:
+    permissions:
+      contents: write
     if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' }}
     runs-on: ubuntu-latest
     steps:
@@ -26,6 +28,8 @@ jobs:
           GITHUB_EVENT_BEFORE="$before" bash scripts/create-release-tags.sh
 
   build:
+    permissions:
+      contents: read
     if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' }}
     runs-on: ubuntu-latest
     env:
@@ -52,6 +56,8 @@ jobs:
           retention-days: 1
 
   deploy:
+    permissions:
+      contents: read
     needs: [create-release-tags, build]
     if: ${{ needs.create-release-tags.result == 'success' && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
