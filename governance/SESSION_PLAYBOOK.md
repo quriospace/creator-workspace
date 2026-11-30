@@ -12,14 +12,14 @@ Inspect main, open PRs and matching work/experiment/maintenance branches. Read p
 - Continue a matching branch or create work/<id>/<task>, experiment/<id>/<task> or maintenance/<task> from a suitable base.
 - Never commit directly to main or force-push.
 
-## 4. Choose capabilities
-Read `governance/PLATFORM_CONTRACT.md` and the project's `capabilities` declaration.
+## 4. Choose integrations based on project needs
+Read `governance/PLATFORM_CONTRACT.md` and inspect the project's requirements and code.
 - Start with the standard React/Vite starter for interactive projects; keep small static projects simple.
 - Cloudflare Workers is the standard host and preview route.
 - Playwright is the standard browser test runner; Playwright MCP is optional interactive browser access when actually connected.
-- Supabase is optional and shared per creator workspace. Use the starter client/data helpers; do not invent a separate auth/data scheme without a documented reason.
+- Supabase is the standard shared backend when the project needs identity or persistent data. Start with the copied starter client/data helpers.
 - Authentication defaults to off. Anonymous demo auth requires a dedicated app, isolated identity, RLS membership policy and CAPTCHA.
-- Do not provision services or enable public auth merely because a capability exists.
+- Do not provision a provider or enable public authentication merely because the helper files are present.
 
 ## 5. Build and validate
 Use fast checks during development and full CI at review checkpoints. Run local project build/typecheck and Playwright tests when available. For backend work, review migrations, run schema tests, verify two-user isolation and run Supabase advisors. Never claim an unobserved test passed.
