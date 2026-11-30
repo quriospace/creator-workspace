@@ -8,6 +8,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 jobs:
   validate:
     runs-on: ubuntu-latest
@@ -24,12 +25,22 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PUSH_BEFORE_SHA: ${{ github.event.before }}
+          PR_ACTION: ${{ github.event.action }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_REF: ${{ github.head_ref }}
+          RUN_ID: ${{ github.run_id }}
+          GH_TOKEN: ${{ github.token }}
           HEAD_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
           run_all=false
           base_sha="$PR_BASE_SHA"
-          if [ -z "$base_sha" ]; then base_sha="$PUSH_BEFORE_SHA"; fi
+          if [ "$EVENT_NAME" = "pull_request" ] && [ "$PR_ACTION" = "synchronize" ]; then
+            previous_sha="$(gh api -f branch="$HEAD_REF" -F per_page=50 "repos/$GITHUB_REPOSITORY/actions/workflows/validate-workspace.yml/runs" | jq -r --argjson current "$RUN_ID" --argjson pr "$PR_NUMBER" '[.workflow_runs[] | select(.id < $current and any(.pull_requests[]?; .number == $pr))] | sort_by(.id) | last | .head_sha // empty')"
+            if [ -n "$previous_sha" ]; then base_sha="$previous_sha"; fi
+          elif [ "$EVENT_NAME" != "pull_request" ]; then
+            base_sha="$PUSH_BEFORE_SHA"
+          fi
           if [ "$EVENT_NAME" = "workflow_dispatch" ] || [ -z "$base_sha" ] || [[ "$base_sha" =~ ^0+$ ]]; then run_all=true; fi
           build=false; backend=false; e2e=false; creation=false; release=false; scripts=false
           if [ "$run_all" = true ]; then
