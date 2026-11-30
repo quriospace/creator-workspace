@@ -35,16 +35,18 @@ The separate manual workflow `.github/workflows/deploy-preview.yml` is optional.
 
 Use the native Workers Builds branch-preview integration unless there is a specific reason to use that manual trigger.
 
-## 3. Decide whether the project needs Supabase
+## 3. Use Supabase only when a project needs it
 
-Supabase is optional. Static projects and projects with no user-specific persistence do not need a Supabase project or environment variables. The template includes Supabase for the Idea Garden sample, so a consumer that does not want any backend should disable it before removing the sample/backend files: set `creator/preferences.json` to `{"schema_version":1,"preferences":{"backend":{"supabase":false}}}`, remove `projects/idea-garden` and its entry from `projects/index.json`, remove `supabase/`, and remove any Supabase environment variables from Cloudflare. The backend validator and both build paths then skip backend checks. App dependencies are installed per project, so a backend-free project does not install the Supabase SDK.
+The React/Vite starter already contains the Supabase client and typed workspace-data helpers in `src/lib/`. Project initialization copies these helpers and the Supabase SDK dependency into each new React/Vite project. A session can use them when the project needs authentication or persistence; there is no workspace opt-in switch or project capability flag.
+
+Projects that do not use Supabase can leave the helpers unused, omit Supabase environment variables and avoid provisioning a Supabase project. The default starter UI does not import the helpers. The shared `supabase/` directory contains workspace migrations and SQL checks; it may be removed from a consumer workspace that will not use the backend.
 
 For apps that need sign-in or persistent user data, create a separate Supabase project for this workspace. Do not point unrelated creators or consumer repositories at one shared database.
 
 1. Create a Supabase project in your own Supabase organization. Choose a region and database password; store the password in a password manager, not in Git or chat.
 2. Start with a development project and synthetic data. Create a separate production project before storing real user data.
 3. Install the Supabase CLI using the [official CLI instructions](https://supabase.com/docs/guides/cli).
-4. If this repository does not yet contain `supabase/config.toml`, run `supabase init` from the repository root. Preserve the existing `supabase/migrations/` files.
+4. If this repository does not yet contain `supabase/config.toml`, run `supabase init` from the repository root. Preserve existing migration files.
 5. Authenticate locally with `supabase login`, then link the development project:
 
    ```sh
@@ -53,10 +55,10 @@ For apps that need sign-in or persistent user data, create a separate Supabase p
    supabase db push
    ```
 
-   Review the dry-run output before applying migrations. These migrations create the shared workspace tables and Row Level Security (RLS) policies. If the target database already contains schema or migration history, stop and reconcile it first; do not reset or rewrite an existing database to make the command pass.
+   Review the dry-run output before applying migrations. If the target database already contains schema or migration history, stop and reconcile it first; do not reset or rewrite an existing database to make the command pass.
 
-6. Only when using the Idea Garden sample, apply `supabase/seeds/idea_garden.sql` after reviewing it. It registers that sample app and enables its demo access. Do not seed it for unrelated apps.
-7. In the Supabase dashboard, copy the Project URL and **publishable key** from the project's API settings. Do not use a secret/service-role key in browser code.
+6. Only when using Idea Garden, apply `supabase/seeds/idea_garden.sql` after reviewing it.
+7. Use the Project URL and **publishable key** from Supabase API settings. Never use a secret/service-role key in browser code.
 
 ## 4. Configure app environment variables
 
@@ -77,7 +79,7 @@ For local development, copy the app's `.env.example` to `.env.local` and fill in
 
 ## 5. Configure authentication only when the app needs it
 
-Authentication defaults to off. Enable only the method declared in the project's `capabilities` metadata.
+Configure only the authentication method the project actually needs.
 
 ### Permanent user accounts
 
@@ -101,8 +103,8 @@ Anonymous users are temporary identities, not recoverable accounts. Supabase doe
 
 - Confirm the Worker production build and at least one non-main branch preview succeed.
 - Confirm Preview points to the development Supabase project and Production points to the separate production project.
-- Run the repository validation and Playwright tests.
-- Run the SQL schema/RLS checks against the intended development database and verify that two users cannot read or change each other's records.
+- Run only the relevant test groups for the files changed; see [Testing boundaries](TESTING.md).
+- Run the SQL event-trigger and synthetic two-user RLS checks against the intended development database and verify that two users cannot read or change each other's records.
 - Review Supabase security and performance advisors after schema changes.
 - Use synthetic data in public previews. Do not store real user data until production configuration, access policies, backup and recovery expectations have been reviewed.
 
