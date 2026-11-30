@@ -58,6 +58,7 @@ jobs:
               [ -n "$file" ] || continue
               case "$file" in
                 .github/workflows/validate-workspace.yml) build=true; backend=true; e2e=true; release=true; scripts=true ;;
+                .github/workflows/preview-projects.yml) build=true ;;
                 scripts/*) scripts=true ;;
               esac
               case "$file" in
