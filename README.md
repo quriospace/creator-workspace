@@ -20,6 +20,9 @@ An agent-first GitHub template for building, previewing and publishing creator p
 
 These are standardized interfaces and safe defaults, not mandatory dependencies for every project. See `governance/PLATFORM_CONTRACT.md`.
 
+## Releases
+A release PR contains the project version and changelog update, an append-only release request, and the portfolio selection when publication is requested. The merge is approval. After validation, automation creates the immutable version tag and deploys the reviewed selection; it does not push an extra portfolio commit.
+
 ## Sample project
 `projects/idea-garden/` demonstrates per-visitor anonymous Auth, Turnstile CAPTCHA, Supabase persistence, RLS-protected CRUD and branch Previews. The development Preview uses synthetic data. A tag-only `0.1.0` release request is included; Idea Garden is not yet selected for the public portfolio.
 
