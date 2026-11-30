@@ -6,6 +6,12 @@ const fail = message => {
   process.exit(1);
 };
 
+const preferences = JSON.parse(readFileSync("creator/preferences.json", "utf8")).preferences ?? {};
+if (preferences.backend?.supabase !== true) {
+  console.log("Supabase capability disabled: backend migrations and tests are not required.");
+  process.exit(0);
+}
+
 const migrationPath = "supabase/migrations/20261129150622_workspace_backend_v1.sql";
 const demoMigrationPath = "supabase/migrations/20261129161621_workspace_demo_access_v1.sql";
 const optimizedPolicyPath = "supabase/migrations/20261129161824_optimize_demo_membership_policy.sql";
