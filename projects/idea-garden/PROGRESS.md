@@ -1,7 +1,7 @@
 # Idea Garden — progress
 
 ## Current state
-The app is implemented and running in the Cloudflare branch preview. Supabase anonymous Auth and Turnstile CAPTCHA are configured for the development project and preview build. A tag-only release request is included in the workspace PR; the app is not yet selected for the public portfolio.
+The app is implemented and running in the Cloudflare branch preview. Supabase anonymous Auth and Turnstile CAPTCHA are configured for the development project and preview build. A tag-only release request is included in the workspace PR; the app is not selected for the public portfolio.
 
 ## Version
 0.1.0 — release requested; tag is created only after the request reaches `main`.
@@ -14,19 +14,17 @@ The app is implemented and running in the Cloudflare branch preview. Supabase an
 - Shared workspace data contract and RLS ownership/membership policies.
 - Development schema migrations, RLS helper ACL hardening and event-trigger smoke test.
 - Synthetic two-user RLS regression test passed.
+- Added Playwright coverage using two independent browser contexts and isolated Auth sessions. The test creates one idea per context, verifies cross-context invisibility, reloads both contexts and verifies persistence.
 
-## Live development verification
-- Two anonymous Auth identities and two Idea Garden memberships are present.
-- One saved Garden record was present at the latest database audit, owned by one identity.
-- Creator reports testing the app in two browsers. Complete one final cross-browser check with a distinct record in each browser, then verify each browser sees only its own record.
-- RLS policies inspected: record read/insert/update/delete require the current user to own the record and hold app membership; membership self-enrollment requires an anonymous JWT and an enabled demo app.
-- Security advisor warnings for anonymous-access policies are expected to require careful review because anonymous Auth users use the `authenticated` role. No evidence of cross-user access was observed in the policy definitions, but the real-browser isolation check remains outstanding.
-- Performance advisor reports only the expected unused membership lookup index.
+## Verification boundaries
+- The Playwright isolation test mocks the Supabase HTTP boundary. It verifies app-level session scoping, UI CRUD and reload behavior deterministically; it does not claim to exercise the live Supabase service.
+- Database isolation is covered separately by the synthetic two-user RLS test and policy review.
+- Two real anonymous Auth identities and two Idea Garden memberships are present in the development project; one saved Garden record was present at the latest database audit.
+- Live CAPTCHA-protected sign-in is not automated by the current Playwright test. A true live-backend browser test would need a dedicated test Auth/CAPTCHA setup, not a bypass in the public preview.
 - Latest full GitHub Actions validation on the current PR head remains outstanding.
 
 ## Next
-1. Complete the two-browser record isolation check.
-2. Run GitHub Actions → Validate workspace on the final PR head.
-3. Review the PR description and final file diff.
-4. After merge, confirm the immutable `project/idea-garden/v0.1.0` tag was created.
-5. Keep the app off the public portfolio until a separate public-release decision, adult review, abuse/cleanup plan and production configuration are complete.
+1. Run the updated Playwright suite and full GitHub Actions validation on the final PR head.
+2. Review the PR description and final file diff.
+3. After merge, confirm the immutable `project/idea-garden/v0.1.0` tag was created.
+4. Keep the app off the public portfolio until a separate public-release decision, trusted-adult review, abuse/cleanup plan and production configuration are complete.
