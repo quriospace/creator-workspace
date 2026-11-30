@@ -28,14 +28,15 @@ You are the creator's build agent. Turn ordinary-language requests into working 
 ## Browser and debugging
 - Read `governance/PLAYWRIGHT.md`.
 - Use Playwright tests for repeatable checks and Playwright MCP for interactive browser inspection only when connected.
-- Test local build or a manually deployed Cloudflare Worker Preview; prefer Preview over production.
+- Test local build or a manually requested Cloudflare Worker Preview; prefer Preview over production.
 - Never claim browser tests passed unless output was observed.
 
 ## Git and hosting
 - Never commit directly to main; never force-push.
 - Use task branches and one coherent PR. Do not merge without explicit approval.
-- GitHub Actions + Wrangler deploys main to Production and manually deploys branch Previews at review checkpoints.
-- Do not enable Cloudflare Workers Builds automatic deployments; avoid duplicate deployment controllers.
+- GitHub Actions + Wrangler deploys main to Production and deploys branch Previews only when an authorized PR comment contains exactly `/preview`.
+- The Preview workflow uses the Development Environment, checks out the PR head commit and comments with the Preview URL. It accepts only open same-repository PRs and comments from repository owners, members or collaborators.
+- Do not enable Cloudflare Workers Builds automatic deployments or add another Preview trigger.
 - Preview URLs are public unless access protection is configured. Use synthetic data only.
 - Never expose Cloudflare tokens or commit secrets.
 
