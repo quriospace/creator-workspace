@@ -2,10 +2,7 @@ name: Deploy Cloudflare branch preview
 on:
   issue_comment:
     types: [created]
-permissions:
-  contents: read
-  issues: write
-  pull-requests: write
+permissions: {}
 concurrency:
   group: cloudflare-preview-pr-${{ github.event.issue.number }}
   cancel-in-progress: true
@@ -16,6 +13,9 @@ jobs:
           github.event.comment.body == '/preview' &&
           contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
     env:
       VITE_SUPABASE_URL: ${{ vars.DEVELOPMENT_VITE_SUPABASE_URL }}
       VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.DEVELOPMENT_VITE_SUPABASE_PUBLISHABLE_KEY }}
@@ -47,6 +47,7 @@ jobs:
         with:
           ref: ${{ steps.pr.outputs.head_sha }}
           fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -63,6 +64,10 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
     env:
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
       WRANGLER_SEND_METRICS: "false"
@@ -71,6 +76,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           name: preview-assets-${{ github.run_id }}
@@ -83,6 +89,20 @@ jobs:
       - name: Validate repository deployment configuration
         run: |
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Missing repository variable CLOUDFLARE_ACCOUNT_ID"; exit 1; }
+      - name: Write fixed trusted Wrangler configuration
+        run: |
+          cat > wrangler.jsonc <<'EOF'
+          {
+            "$schema": "node_modules/wrangler/config-schema.json",
+            "name": "creator-workspace-kit",
+            "compatibility_date": "2026-11-29",
+            "assets": {
+              "directory": "./_site",
+              "binding": "ASSETS",
+              "not_found_handling": "404-page"
+            }
+          }
+          EOF
       - name: Deploy the already-built PR assets
         id: preview
         env:
@@ -122,6 +142,9 @@ jobs:
     if: failure()
     needs: [build, deploy]
     runs-on: ubuntu-latest
+    permissions:
+      issues: write
+      pull-requests: write
     steps:
       - uses: actions/github-script@v7
         with:
