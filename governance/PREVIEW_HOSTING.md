@@ -23,7 +23,7 @@ Preview URLs are public unless Cloudflare Access is configured; use synthetic da
 
 - The Preview workflow uses the `Development` Environment secret `CLOUDFLARE_API_TOKEN` and variable `CLOUDFLARE_ACCOUNT_ID`.
 - Production uses the `Production` Environment secret `CLOUDFLARE_API_TOKEN` and variable `CLOUDFLARE_ACCOUNT_ID`.
-- Production builds read `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` and optional `VITE_TURNSTILE_SITE_KEY` from repository-level Actions variables. The `Development` Environment defines the same names to override them for Preview builds.
+- Production builds read `PRODUCTION_VITE_SUPABASE_URL`, `PRODUCTION_VITE_SUPABASE_PUBLISHABLE_KEY` and optional `PRODUCTION_VITE_TURNSTILE_SITE_KEY` from repository-level Actions variables. Preview builds read `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` and optional `VITE_TURNSTILE_SITE_KEY` from the `Development` Environment. The distinct names prevent Preview builds from falling back to Production configuration.
 - The Production build job has no Cloudflare credentials. The separate deployment job installs Wrangler before the token is exposed and provides `CLOUDFLARE_API_TOKEN` only to the deployment step.
 - The project build script injects `VITE_SUPABASE_APP_ID` from project metadata. Never configure a global app ID. Vite variables are embedded in browser assets at build time, not Worker runtime variables. Never put service-role keys, database passwords or Turnstile secret keys in browser variables.
 
