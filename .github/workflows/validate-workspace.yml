@@ -36,7 +36,7 @@ jobs:
           run_all=false
           base_sha="$PR_BASE_SHA"
           if [ "$EVENT_NAME" = "pull_request" ] && [ "$PR_ACTION" = "synchronize" ]; then
-            previous_sha="$(gh api -f branch="$HEAD_REF" -F per_page=50 "repos/$GITHUB_REPOSITORY/actions/workflows/validate-workspace.yml/runs" | jq -r --argjson current "$RUN_ID" --argjson pr "$PR_NUMBER" '[.workflow_runs[] | select(.id < $current and any(.pull_requests[]?; .number == $pr))] | sort_by(.id) | last | .head_sha // empty')"
+            previous_sha="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/validate-workspace.yml/runs" -f branch="$HEAD_REF" -F per_page=50 | jq -r --argjson current "$RUN_ID" --argjson pr "$PR_NUMBER" '[.workflow_runs[] | select(.id < $current and any(.pull_requests[]?; .number == $pr))] | sort_by(.id) | last | .head_sha // empty')"
             if [ -n "$previous_sha" ]; then base_sha="$previous_sha"; fi
           elif [ "$EVENT_NAME" != "pull_request" ]; then
             base_sha="$PUSH_BEFORE_SHA"
