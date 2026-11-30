@@ -1,4 +1,8 @@
 {
   "schema_version": 1,
-  "preferences": {}
+  "preferences": {
+    "backend": {
+      "supabase": true
+    }
+  }
 }
