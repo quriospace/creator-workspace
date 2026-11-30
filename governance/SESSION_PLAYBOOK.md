@@ -26,9 +26,10 @@ Use fast checks during development and full CI at review checkpoints. Every Reac
 
 ## 6. Preview and release
 - Cloudflare Workers Static Assets is the single hosting target; do not add parallel Pages/GitHub Pages deployment.
-- Run the GitHub Actions **Deploy Cloudflare branch preview** workflow manually when the branch is ready for human review. It builds all projects in that branch and deploys one isolated Preview.
-- Do not trigger a Preview for every intermediate commit.
-- Branch Previews use Development environment values and synthetic data only. Verify the final deployment URL.
+- When a PR branch is ready for human review, the session may trigger its Preview by posting a PR comment containing exactly `/preview`. This is the only Preview trigger; do not use workflow dispatch or deploy on every push.
+- The workflow accepts the command only on an open same-repository PR and from an owner, member or collaborator. It deploys the PR head commit using the Development GitHub Environment and comments with the resulting Preview URL.
+- Comment `/preview` again after later changes to refresh the branch Preview. Verify the URL and commit shown in the response.
+- Branch Previews use Development values and synthetic data only. Preview URLs are public unless Cloudflare Access is configured.
 - GitHub Actions artifacts are not deployed Previews.
 - Open one PR for a coherent completed task. Do not merge without explicit approval.
 - Follow `governance/VERSIONING.md` for releases.
