@@ -19,7 +19,7 @@ An agent-first GitHub template for building, previewing and publishing creator p
 These are standardized interfaces and safe defaults, not mandatory dependencies for every project. See `governance/PLATFORM_CONTRACT.md`.
 
 ## Sample project
-`projects/idea-garden/` demonstrates CRUD, per-visitor anonymous demo identity, Supabase persistence, RLS membership, Cloudflare preview hosting and Playwright coverage. Live demo login remains gated until the development Supabase migration, anonymous Auth and Turnstile CAPTCHA are reviewed and configured.
+`projects/idea-garden/` demonstrates per-visitor anonymous Auth, Turnstile CAPTCHA, Supabase persistence, RLS-protected CRUD and Cloudflare branch previews. The development preview is configured and has been exercised in two browsers. A tag-only `0.1.0` release request is included; Idea Garden is not yet selected for the public portfolio.
 
 ## Safety and governance
 - Never commit directly to `main`; use branches and PRs.
