@@ -2,7 +2,7 @@
 
 This directory contains the versioned database contract for the Creator Workspace Kit. Read `governance/BACKEND_STANDARD.md` and `governance/PLATFORM_CONTRACT.md` before connecting an app.
 
-- `migrations/`: committed schema and policy history.
+- `migrations/`: committed schema and policy history; see [migration history notes](migrations/README.md) before changing applied files.
 - `seeds/`: trusted-admin seed data for explicit sample apps.
 - `tests/`: schema/security checks and manual isolation procedures.
 
@@ -30,7 +30,7 @@ The development preview is configured with:
 
 The Turnstile secret belongs only in Supabase Auth CAPTCHA settings. Never commit it or put it in a browser variable.
 
-Use `tests/demo_access_review.md` for final two-browser isolation verification. Two anonymous identities and memberships are present in development; one Garden record was present at the last audit, so create a separate test record in each browser and verify each can only see its own record before considering public release.
+The owner has manually exercised the demo in two browsers. Automated Playwright coverage also checks two independent browser contexts against a mocked Supabase boundary; the synthetic SQL test separately checks database RLS isolation. These tests cover different layers and should not be described as a live end-to-end CAPTCHA/Supabase browser test.
 
 Anonymous identities cannot be recovered after browser data is cleared. Supabase does not automatically clean them up. Review abuse controls and a cleanup schedule before a public launch; use invented ideas only.
 
