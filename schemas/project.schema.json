@@ -50,37 +50,6 @@
     "updated_at": {
       "type": "string"
     },
-    "capabilities": {
-      "type": "object",
-      "properties": {
-        "hosting": {
-          "enum": [
-            "cloudflare-workers",
-            "none"
-          ]
-        },
-        "browser_tests": {
-          "type": "boolean"
-        },
-        "auth": {
-          "enum": [
-            "none",
-            "supabase-anonymous-demo",
-            "supabase-auth"
-          ]
-        },
-        "database": {
-          "enum": [
-            "none",
-            "supabase-postgres"
-          ]
-        },
-        "demo_login": {
-          "type": "boolean"
-        }
-      },
-      "additionalProperties": false
-    },
     "framework": {
       "type": "string"
     }
