@@ -2,24 +2,36 @@
 
 This directory contains the versioned database contract for the Creator Workspace Kit. Read `governance/BACKEND_STANDARD.md` and `governance/PLATFORM_CONTRACT.md` before connecting an app.
 
-- `migrations/`: applied/base schema history.
-- `pending/`: reviewed SQL proposals not yet applied or promoted to migration history.
+- `migrations/`: committed schema and policy history.
 - `seeds/`: trusted-admin seed data for explicit sample apps.
-- `tests/`: schema/security smoke tests and manual isolation checklists.
+- `tests/`: schema/security checks and manual isolation procedures.
 
-## Existing development project
-The base workspace schema has been applied to development. The demo-access/security proposal in `pending/workspace_demo_access_v1.sql` is not applied. It adds opt-in anonymous demo membership, revokes direct execution of the RLS auto-enable SECURITY DEFINER helper, and adds the membership user index.
+## Development project status
 
-Do not apply pending SQL until reviewed by a trusted adult. After approval, promote it to a timestamped migration using the Supabase CLI migration workflow, apply it to development, then run tests and advisors.
+The development Supabase project has the workspace schema and demo-access policies applied. The applied migrations are:
 
-## Idea Garden demo setup
-1. Apply the reviewed pending migration to development.
-2. Run `seeds/idea_garden.sql` as a trusted project administrator.
-3. Enable anonymous sign-ins in Supabase Auth.
-4. Configure Supabase Auth CAPTCHA using Cloudflare Turnstile; keep the secret only in Supabase Auth settings.
-5. Set preview-only Supabase URL, publishable key, app ID and Turnstile site key in Cloudflare.
-6. Verify with two separate browser contexts using `tests/demo_access_review.md` before public access.
+- `20261129150622_workspace_backend_v1`
+- `20261129161621_workspace_demo_access_v1`
+- `20261129161657_optimize_demo_membership_policy`
+- `20261129161716_optimize_demo_membership_policy`
+- `20261129161824_optimize_demo_membership_policy`
 
-Anonymous identities cannot be recovered after browser data is cleared. Supabase does not automatically clean them up. Review a cleanup schedule with the workspace owner; never put real personal data in the demo.
+The `idea-garden` app registry entry is seeded with demo access enabled. Direct execution of the RLS auto-enable helper is revoked from client roles; the event trigger remains installed.
 
-Only Supabase URL and publishable key may appear in browser code. Never commit .env files, service-role/secret keys, passwords or management tokens.
+These changes apply to the development project only. Review migrations with a trusted adult before applying them to any other environment. Do not use production data in previews.
+
+## Idea Garden demo configuration
+
+The development preview is configured with:
+
+- Supabase anonymous sign-in enabled.
+- Supabase Auth CAPTCHA configured with Cloudflare Turnstile.
+- Public Supabase URL, publishable key, app ID and Turnstile sitekey supplied as preview build variables.
+
+The Turnstile secret belongs only in Supabase Auth CAPTCHA settings. Never commit it or put it in a browser variable.
+
+Use `tests/demo_access_review.md` for final two-browser isolation verification. Two anonymous identities and memberships are present in development; one Garden record was present at the last audit, so create a separate test record in each browser and verify each can only see its own record before considering public release.
+
+Anonymous identities cannot be recovered after browser data is cleared. Supabase does not automatically clean them up. Review abuse controls and a cleanup schedule before a public launch; use invented ideas only.
+
+Only the Supabase URL, publishable key and Turnstile sitekey may appear in browser code. Never commit .env files, service-role/secret keys, passwords or management tokens.
