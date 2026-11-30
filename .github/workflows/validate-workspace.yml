@@ -65,7 +65,7 @@ jobs:
                 projects/*|portfolio/*|shared/*|assets/*|content/*|images/*|index.html|scripts/build-*|wrangler.jsonc|package.json) build=true ;;
                 supabase/*|scripts/validate-backend.mjs|starter/react-vite/src/lib/*|projects/*/src/lib/*) backend=true ;;
                 tests/e2e/*|playwright.config.ts|projects/idea-garden/*|portfolio/*|assets/*|content/*|images/*|shared/*|index.html|package.json) e2e=true ;;
-                scripts/create-release-tags.sh|releases/*|.github/workflows/create-release-tags.yml|portfolio/portfolio.json) release=true ;;
+                scripts/create-release-tags.sh|releases/*|.github/workflows/deploy-production.yml|portfolio/portfolio.json) release=true ;;
               esac
             done <<< "$changed"
           fi
@@ -153,6 +153,8 @@ jobs:
           git commit -m "add public fixture project"
           before_public="$(git rev-parse HEAD)"
           printf '{"project_id":"public-project","version":"0.4.0","publish":true}\n' > releases/requests/public-project-v0.4.0.json
+          jq --arg id "public-project" --arg tag "project/public-project/v0.4.0" --arg title "Public Sample" --arg summary "Published fixture" --arg category "learning" '.projects=[{project_id:$id,version:"0.4.0",tag:$tag,title:$title,summary:$summary,category:$category,featured:false}]' portfolio/portfolio.json > portfolio/portfolio.tmp
+          mv portfolio/portfolio.tmp portfolio/portfolio.json
           git add .
           git commit -m "request public fixture release"
           after_public="$(git rev-parse HEAD)"
