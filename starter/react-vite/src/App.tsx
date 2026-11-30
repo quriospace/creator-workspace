@@ -1,5 +1,3 @@
-import { supabaseConfigured } from "./lib/supabase";
-
 export default function App() {
   return (
     <main className="page">
@@ -9,9 +7,6 @@ export default function App() {
       <section className="panel" aria-live="polite">
         <h2>Your project is ready</h2>
         <p>Build your idea here. This starter uses React, TypeScript and Vite.</p>
-        <p className="status">
-          Backend: {supabaseConfigured ? "Supabase settings detected" : "Not configured yet"}
-        </p>
       </section>
     </main>
   );
