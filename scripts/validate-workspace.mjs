@@ -49,7 +49,14 @@ for (const item of portfolio.projects) {
   if (item.tag !== tag) fail("Expected portfolio tag " + tag);
   if (!item.title || !item.summary || !item.category) fail("Portfolio entry needs title, summary and category.");
   try { execFileSync("git", ["cat-file", "-e", tag + ":projects/" + item.project_id + "/index.html"], { stdio: "ignore" }); }
-  catch { fail("Tag does not contain project files: " + tag); }
+  catch {
+    const requestFile = path.join("releases", "requests", item.project_id + "-v" + item.version + ".json");
+    if (!existsSync(requestFile)) fail("Tag does not contain project files and no matching release request exists: " + tag);
+    const request = readJson(requestFile);
+    if (request.project_id !== item.project_id || request.version !== item.version || request.publish !== true) {
+      fail("Missing tag is allowed only for a matching publish:true request in this change: " + tag);
+    }
+  }
 }
 for (const entry of readdirSync("projects", { withFileTypes: true }).filter(item => item.isDirectory() && item.name !== "_template")) {
   if (!seen.has(entry.name)) fail("Unregistered project folder: " + entry.name);
