@@ -31,7 +31,8 @@ For local development, copy `.env.example` to `.env.local` and use a dedicated d
 
 ## Verification and release
 
-- Development Supabase schema, RLS helper hardening and synthetic two-user isolation checks are recorded in `supabase/tests/`.
-- Two real anonymous identities and two memberships have been observed in the development database. One Garden record was present at the last audit; complete a two-browser create/read isolation check before release.
+- `tests/e2e/idea-garden-isolation.spec.ts` uses two independent Playwright browser contexts with separate Auth sessions. It verifies create/read privacy and persistence after reload. Supabase HTTP requests are mocked for deterministic UI testing.
+- Database isolation is covered separately by the synthetic two-user SQL RLS test and policy review. The Playwright mock test does not claim to validate the live Supabase service.
+- Live CAPTCHA-protected sign-in is not automated in this suite; that requires a dedicated test Auth/CAPTCHA environment rather than a CAPTCHA bypass in the public preview.
 - Run the full GitHub Actions validation workflow on the final PR head.
 - Release request `releases/requests/idea-garden-v0.1.0.json` requests an immutable version tag only. It does not add Idea Garden to the public portfolio. Public selection requires a separate, explicitly reviewed publish request.
