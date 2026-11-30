@@ -41,16 +41,34 @@ jobs:
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
           fetch-depth: 0
+      - name: Check that this is still the latest validated main commit
+        id: freshness
+        env:
+          VALIDATED_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          git fetch origin main
+          current_main="$(git rev-parse origin/main)"
+          if [ "$current_main" = "$VALIDATED_SHA" ]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+            echo "Skipping stale validation for $VALIDATED_SHA; main is now $current_main."
+          fi
       - uses: actions/setup-node@v4
+        if: steps.freshness.outputs.deploy == 'true'
         with:
           node-version: 22
       - name: Validate deployment configuration
+        if: steps.freshness.outputs.deploy == 'true'
         run: |
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing Production environment secret CLOUDFLARE_API_TOKEN"; exit 1; }
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Missing Production environment variable CLOUDFLARE_ACCOUNT_ID"; exit 1; }
       - name: Install workspace dependencies
+        if: steps.freshness.outputs.deploy == 'true'
         run: npm install --no-package-lock --no-audit --no-fund
       - name: Build published project releases
+        if: steps.freshness.outputs.deploy == 'true'
         run: npm run build:worker
       - name: Deploy production Worker
+        if: steps.freshness.outputs.deploy == 'true'
         run: npx --yes wrangler@4.136.3 deploy
