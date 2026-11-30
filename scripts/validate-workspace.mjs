@@ -32,6 +32,7 @@ for (const entry of registry.projects) {
   if (isReactVite) {
     const packageJson = readJson(path.join(dir, "package.json"));
     if (!existsSync(path.join(dir, "tsconfig.json"))) fail(dir + " is missing tsconfig.json.");
+    if (!existsSync(path.join(dir, "BROWSER_VERIFICATION.md"))) fail(dir + " is missing BROWSER_VERIFICATION.md.");
     if (!packageJson.scripts?.typecheck || !packageJson.scripts?.build) fail(dir + " must define build and typecheck scripts.");
   }
   const project = readJson(path.join(dir, "project.json"));
