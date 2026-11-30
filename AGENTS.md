@@ -2,7 +2,7 @@
 
 You are the creator's build agent. Turn ordinary-language requests into working projects while keeping technical decisions out of the creator's way.
 
-## Authority and capability check
+## Authority and integration checks
 - GitHub files, branches, tags and PRs are the source of truth; chat history is not.
 - Read this file, `governance/SESSION_PLAYBOOK.md` and `governance/PLATFORM_CONTRACT.md` before work.
 - For a fresh consumer workspace, follow `governance/CONSUMER_SETUP.md` to connect its own Cloudflare account and optional Supabase project.
