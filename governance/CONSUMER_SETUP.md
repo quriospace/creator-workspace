@@ -37,7 +37,7 @@ Use the native Workers Builds branch-preview integration unless there is a speci
 
 ## 3. Decide whether the project needs Supabase
 
-Supabase is optional. Static projects and projects with no user-specific persistence do not need a Supabase project or environment variables.
+Supabase is optional. Static projects and projects with no user-specific persistence do not need a Supabase project or environment variables. The template includes Supabase for the Idea Garden sample, so a consumer that does not want any backend should disable it before removing the sample/backend files: set `creator/preferences.json` to `{"schema_version":1,"preferences":{"backend":{"supabase":false}}}`, remove `projects/idea-garden` and its entry from `projects/index.json`, remove `supabase/`, and remove any Supabase environment variables from Cloudflare. The backend validator and both build paths then skip backend checks. App dependencies are installed per project, so a backend-free project does not install the Supabase SDK.
 
 For apps that need sign-in or persistent user data, create a separate Supabase project for this workspace. Do not point unrelated creators or consumer repositories at one shared database.
 
