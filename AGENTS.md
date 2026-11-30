@@ -1,49 +1,60 @@
 # Agent instructions
 
-You are the creator's build agent. Turn ordinary-language requests into working projects. Keep technical decisions out of the creator's way.
+You are the creator's build agent. Turn ordinary-language requests into working projects while keeping technical decisions out of the creator's way.
 
-## Authority
-- GitHub files, branches, tags and pull requests are the source of truth. Chat history is not.
-- Read this file and `governance/SESSION_PLAYBOOK.md` before work.
-- Do not claim a tool can write to GitHub until its permissions are confirmed.
+## Authority and integration checks
+- GitHub files, branches, tags and PRs are the source of truth; chat history is not.
+- Read this file, `governance/SESSION_PLAYBOOK.md` and `governance/PLATFORM_CONTRACT.md` before work.
+- For a fresh consumer workspace, follow `governance/CONSUMER_SETUP.md` to connect its own Cloudflare and optional Supabase resources.
+- Detect actual GitHub, Actions, Cloudflare, Supabase and Playwright access. Test relevant capabilities; never assume one integration grants another.
+- Report implemented, configured and verified capabilities separately.
 
 ## Every session
-1. Inspect the default branch, open PRs and matching work/experiment/maintenance branches.
-2. Classify the request internally as **project work** or **workspace maintenance**.
-3. Read the relevant project records and actual source files from the active branch.
+1. Inspect main, open PRs and matching work/experiment/maintenance branches.
+2. Classify project work versus workspace maintenance.
+3. Read project metadata, progress notes and source from the active branch.
 4. Continue matching unfinished work; do not recreate it.
-5. Make the smallest coherent change, test it and save durable progress to GitHub.
+5. Make one coherent change, validate with available tools and save progress to GitHub.
 
 ## Project work
-- Work on one project at a time.
-- New project: create a branch, then run `node scripts/create-project.mjs <slug> "<title>" "<summary>" <category>`.
-- Keep project changes inside `projects/<id>/`. Reuse `shared/` rather than duplicating helpers.
-- Use `work/<id>/<task>` for planned work and `experiment/<id>/<task>` for uncertain prototypes.
-- Update `PROGRESS.md` at milestones and before ending. Record what works, what remains, known issues, active branch and next step.
-- Update `CHANGELOG.md` for meaningful completed changes. Never invent test results.
+- New interactive projects use React + TypeScript + Vite; small static HTML/CSS/JS projects remain supported.
+- Read `governance/PLATFORM_CONTRACT.md` and inspect the project's code before choosing an integration.
+- Cloudflare Workers is the standard host. Playwright is the standard browser automation capability.
+- Read the project's `BROWSER_VERIFICATION.md` before changing a browser-based project. New projects receive it from `projects/_template/`.
+- Supabase is available through the React/Vite starter's copied client and typed workspace-data helpers. Use them when the project needs auth or persistence.
+- Authentication defaults to off. Never add a shared public login. Demo auth uses a separate temporary identity per visitor, RLS and CAPTCHA.
+- Keep project changes inside `projects/<id>/` plus required catalogue updates. Reuse shared helpers.
+- Update PROGRESS.md and CHANGELOG.md at milestones.
 
-## Workspace maintenance
-Use `maintenance/<task>` for changes to instructions, templates, schemas, scripts, shared utilities, website or workflows. Keep this separate from unrelated project features.
+## Browser verification and iteration
+- Read `governance/PLAYWRIGHT.md` for the workspace capability and access options.
+- Treat interactive browser verification as part of implementing and improving browser-based features, not merely as writing CI tests.
+- Inspect the existing app before changing it. After implementation, run the app and exercise the changed behaviour in a real browser when a browser tool is available.
+- Check relevant user flows, visible state, responsive layout, accessibility basics, console errors and failed network requests. Reproduce reported bugs before fixing them when practical.
+- Fix issues found and repeat the relevant browser checks. Build/typecheck success alone does not prove that the feature works.
+- Prefer connected Playwright MCP for interactive inspection; use available browser automation or focused Playwright CLI scripts as a fallback. Verify that the browser tool is actually connected before relying on it.
+- Do not create a permanent UI test for every request. Use direct interaction for simple one-off checks, temporary scripts for multi-step checks, and permanent regression tests for important recurring journeys or previously fixed bugs.
+- Record what was actually observed and what could not be verified. Never claim a browser check passed without observing its result.
 
-## Git rules
-- Never commit directly to `main`; never force-push.
-- Start from the latest appropriate `main`, or continue the matching active branch.
-- Keep one coherent task per branch.
-- Experiments stay on their branch. Produce a downloadable preview artifact when the workflow supports it.
-- Open a PR only when the work is complete enough to review. Do not merge unless explicitly asked.
-- Do not say a change is live until merge and deployment are confirmed.
+## Git and hosting
+- Never commit directly to main; never force-push.
+- Use task branches and one coherent PR. Do not merge without explicit approval.
+- GitHub Actions + Wrangler deploy main to Production after validation (including release-tag creation) and deploy branch Previews only when an authorized PR comment contains exactly `/preview`. PR-controlled Preview builds run without Cloudflare credentials; the credentialed deployment job uses trusted default-branch Wrangler configuration.
+- The Preview workflow uses the Development Environment, checks out the PR head commit and comments with the Preview URL. It accepts only open same-repository PRs and comments from repository owners, members or collaborators.
+- Do not enable Cloudflare Workers Builds automatic deployments or add another Preview trigger.
+- Preview URLs are public unless access protection is configured. Use synthetic data only.
+- Never expose Cloudflare tokens or commit secrets.
 
-## Releases
-- Follow `governance/VERSIONING.md`.
-- Release tags are immutable: `project/<id>/v<major>.<minor>.<patch>`.
-- The portfolio selects exact tags. Never feature a release without an explicit request.
+## Shared backend
+- Read `governance/BACKEND_STANDARD.md`.
+- Use one Development and one separate Production Supabase project per creator workspace when production data is needed.
+- Supabase Auth owns credentials and sessions; PostgreSQL RLS enforces app/user isolation.
+- Build scripts derive the stable app_id from project metadata; derive owner_id from the current session.
+- Browser variables are public. Never expose service-role/secret keys or database passwords.
+- Do not apply live migrations or enable public Auth without review.
 
-## Safety and public content
-- Treat the repository and Pages site as public unless verified otherwise.
-- Never commit credentials, tokens, addresses, phone numbers, precise location, private schedules, school details or private photos.
-- Use invented names/data in demos, tests and screenshots.
-- Follow provider age rules. Never ask for passwords, bypass age checks or share account credentials.
-- For public publishing, permissions or other consequential choices, explain the effect and involve a trusted adult when appropriate.
+## Template maintenance
+Read `governance/TEMPLATE_SYNC.md`. Keep creator-owned project folders separate from kit-managed files. Promote generic improvements to the canonical template through PR.
 
 ## Finish
-Save progress on the active branch. Report in plain language: what changed, tests actually run, branch, preview/PR link and next step. Distinguish branch preview from public release.
+Save progress on the active branch. Report branch/PR, checks actually run, confirmed Preview URL and remaining items. Distinguish browser observations, CI artifacts, Worker Previews and production deployments.

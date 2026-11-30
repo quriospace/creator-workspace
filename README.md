@@ -1,30 +1,33 @@
 # Creator Workspace Kit
 
-A GitHub template for a small, single-creator workspace. Use it with an AI coding session to build static websites, browser games and learning projects.
+An agent-first GitHub template for building, previewing and publishing creator projects.
 
 ## Start here
-1. Use **Use this template** to create your own repository. Keep it private while setting up if you do not want unfinished work public.
-2. Read `AGENTS.md` and follow it in your coding session.
-3. Connect your own GitHub repository to an AI tool that is allowed to read and write it. Confirm its permissions; do not assume every ChatGPT connection can commit.
-4. Create a project on a new branch: `node scripts/create-project.mjs <slug> "<title>" "<summary>" <category>`.
-5. Build, preview and save progress. Open a pull request only when the work is ready.
-6. After merging, create a version tag. Add that exact tag to `portfolio/portfolio.json` only when you want to publish it.
+1. Use **Use this template** to create an independent repository.
+2. Follow [consumer setup](governance/CONSUMER_SETUP.md) to connect your own Cloudflare hosting and, only if needed, Supabase backend.
+3. Read `AGENTS.md` and `governance/SESSION_PLAYBOOK.md` in your AI coding session.
+4. Describe an idea in ordinary language. The agent inspects project needs, builds on a branch, interactively verifies browser behaviour when browser access is available, and opens one review PR.
+5. When the PR branch is ready for review, add a PR comment containing exactly `/preview`. The workflow deploys that PR branch to an isolated Cloudflare Preview and comments with its URL.
+6. Merge only after review and explicit approval. Resume later from GitHub project metadata, progress notes, branches and PRs.
 
-## What is included
-- Agent/session instructions and project workflow
-- Project templates, metadata schemas and creation/validation scripts
-- A simple public portfolio launcher
-- GitHub Actions for validation, branch previews and Pages publishing
+## Standard platform
+- **GitHub:** source of truth, project folders, branches, PRs, releases and GitHub Actions environments.
+- **Cloudflare Workers:** one hosting and Preview system for the portfolio and projects.
+- **GitHub Actions + Wrangler:** centralized configuration, production deployment and deliberate branch Previews. The sole Preview trigger is the `/preview` PR comment.
+- **React + TypeScript + Vite:** default for interactive projects; static HTML/CSS/JS remains supported.
+- **Playwright:** browser automation for session-time interaction, debugging and verification, plus a selective repeatable test suite. Playwright MCP is preferred for interactive AI browser inspection when connected.
+- **Supabase:** optional shared workspace identity/database service with Auth, PostgreSQL and RLS. No shared database between unrelated creators.
 
-## Rules
-- `main` is approved history. Never work or commit directly on it.
-- A pull request is for completed work, not an unfinished experiment.
-- Portfolio entries point to immutable release tags, never branches.
-- GitHub Pages is public. A hidden portfolio entry does **not** hide its source from a public repository.
-- Keep credentials, personal details and private material out of Git.
+These are standardized interfaces and safe defaults, not mandatory dependencies for every project. See `governance/PLATFORM_CONTRACT.md`.
 
-## First setup
-In repository Settings → Pages, set the publishing source to **GitHub Actions**. Review workflow permissions and branch protection with a trusted adult/administrator where appropriate. The included site publishes on pushes to `main`.
+## Releases
+A release PR contains the project version and changelog update, an append-only release request, and the portfolio selection when publication is requested. The merge is approval. After validation, automation creates the immutable version tag and deploys the reviewed selection; it does not push an extra portfolio commit.
 
-## Scope
-This kit is intentionally static and free to host on GitHub Pages. It does not provide accounts, a database, private previews, a backend or paid AI access. Follow GitHub and AI-provider age requirements; never bypass them or share credentials.
+## Sample project
+`projects/idea-garden/` demonstrates per-visitor anonymous Auth, Turnstile CAPTCHA, Supabase persistence, RLS-protected CRUD, branch Previews and a documented browser-verification workflow. The development Preview uses synthetic data. A tag-only `0.1.0` release request is included; Idea Garden is not yet selected for the public portfolio.
+
+## Safety and governance
+- Never commit directly to `main`; use branches and PRs.
+- Preview data must be synthetic. Keep secrets and personal data out of Git and browser builds.
+- Public authentication, live database migrations, account permissions and production deployment require review before activation.
+- Template-generated repositories are independent; updates flow through reviewed PRs.

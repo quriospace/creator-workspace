@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "id": "idea-garden",
+  "title": "Idea Garden",
+  "summary": "A private idea board demonstrating per-visitor demo identity and user-isolated data.",
+  "category": "creative",
+  "current_version": "0.1.0",
+  "status": "building",
+  "framework": "react-vite"
+}

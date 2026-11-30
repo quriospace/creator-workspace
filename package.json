@@ -1,0 +1,29 @@
+{
+  "name": "creator-workspace-kit",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Agent-first creator workspace template",
+  "scripts": {
+    "test:e2e": "playwright test",
+    "test:e2e:headed": "playwright test --headed",
+    "test:e2e:ui": "playwright test --ui",
+    "build:worker": "bash scripts/build-worker-assets.sh",
+    "build:preview": "bash scripts/build-preview.sh",
+    "playwright:mcp": "npx -y @playwright/mcp@latest --headless",
+    "build:test-site": "bash scripts/build-test-site.sh"
+  },
+  "dependencies": {
+    "react": "^19.1.1",
+    "react-dom": "^19.1.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.56.1",
+    "@types/react": "^19.1.16",
+    "@types/react-dom": "^19.1.9",
+    "@vitejs/plugin-react": "^5.0.4",
+    "typescript": "^5.9.3",
+    "vite": "^7.1.12",
+    "wrangler": "^4.136.3"
+  }
+}

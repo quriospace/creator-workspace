@@ -1,0 +1,11 @@
+node_modules/
+dist/
+_site/
+_preview/
+.wrangler/
+.dev.vars*
+.env
+.env.*
+!.env.example
+playwright-report/
+test-results/

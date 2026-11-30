@@ -1,31 +1,147 @@
-name: Prepare project preview
+name: Deploy Cloudflare branch preview
 on:
-  push:
-    branches:
-      - "work/**"
-      - "experiment/**"
-  pull_request:
-    branches: [main]
-permissions:
-  contents: read
+  issue_comment:
+    types: [created]
+permissions: {}
+concurrency:
+  group: cloudflare-preview-pr-${{ github.event.issue.number }}
+  cancel-in-progress: true
 jobs:
-  preview:
+  build:
+    if: >-
+      ${{ github.event.issue.pull_request &&
+          github.event.comment.body == '/preview' &&
+          contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    env:
+      VITE_SUPABASE_URL: ${{ vars.DEVELOPMENT_VITE_SUPABASE_URL }}
+      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.DEVELOPMENT_VITE_SUPABASE_PUBLISHABLE_KEY }}
+      VITE_TURNSTILE_SITE_KEY: ${{ vars.DEVELOPMENT_VITE_TURNSTILE_SITE_KEY }}
+    outputs:
+      head_sha: ${{ steps.pr.outputs.head_sha }}
+      head_ref: ${{ steps.pr.outputs.head_ref }}
     steps:
-      - uses: actions/checkout@v4
-      - name: Package project folders
-        run: |
-          mkdir -p preview/projects
-          for project in projects/*; do
-            [ -d "$project" ] || continue
-            slug="$(basename "$project")"
-            [ "$slug" = "_template" ] && continue
-            cp -R "$project" "preview/projects/$slug"
-          done
-          cp -R shared preview/shared
-          zip -r project-preview.zip preview
+      - name: Resolve trusted same-repository PR head
+        id: pr
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const number = context.issue.number;
+            const { data: pr } = await github.rest.pulls.get({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: number
+            });
+            if (pr.state !== "open") throw new Error("The pull request must be open.");
+            if (!pr.head.repo || pr.head.repo.full_name !== context.repo.owner + "/" + context.repo.repo) {
+              throw new Error("Preview deployment is limited to branches in this repository.");
+            }
+            core.setOutput("head_sha", pr.head.sha);
+            core.setOutput("head_ref", pr.head.ref);
+            core.setOutput("pr_number", String(number));
+      - name: Check out the exact PR commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.pr.outputs.head_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install workspace dependencies
+        run: npm install --no-package-lock --no-audit --no-fund
+      - name: Build Preview assets without deployment credentials
+        run: npm run build:preview
       - uses: actions/upload-artifact@v4
         with:
-          name: project-preview-${{ github.sha }}
-          path: project-preview.zip
-          retention-days: 14
+          name: preview-assets-${{ github.run_id }}
+          path: _site
+          if-no-files-found: error
+          retention-days: 1
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - name: Check out trusted deployment configuration
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: preview-assets-${{ github.run_id }}
+          path: _site
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Wrangler before exposing deployment credentials
+        run: npm install --no-save --no-package-lock --no-audit --no-fund wrangler@4.136.3
+      - name: Validate repository deployment configuration
+        run: |
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Missing repository variable CLOUDFLARE_ACCOUNT_ID"; exit 1; }
+      - name: Deploy the already-built PR assets
+        id: preview
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          PR_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          set -euo pipefail
+          set +e
+          output="$(./node_modules/.bin/wrangler preview --name "pr-$PR_NUMBER" --message "PR #$PR_NUMBER commit \${{ needs.build.outputs.head_sha }}" --json 2>&1)"
+          status=$?
+          set -e
+          printf '%s\n' "$output"
+          if [ "$status" -ne 0 ]; then exit "$status"; fi
+          json="$(printf '%s\n' "$output" | sed -n '/^{/,$p')"
+          preview_url="$(printf '%s\n' "$json" | jq -er '.preview.urls[0]')"
+          echo "preview_url=$preview_url" >> "$GITHUB_OUTPUT"
+      - name: Comment with Preview URL
+        uses: actions/github-script@v7
+        env:
+          PREVIEW_URL: ${{ steps.preview.outputs.preview_url }}
+          HEAD_SHA: ${{ needs.build.outputs.head_sha }}
+          HEAD_REF: ${{ needs.build.outputs.head_ref }}
+        with:
+          script: |
+            const body = [
+              "### Cloudflare branch Preview is ready",
+              "",
+              "- Branch: `" + process.env.HEAD_REF + "`",
+              "- Commit: `" + process.env.HEAD_SHA.slice(0, 12) + "`",
+              "- Preview: " + process.env.PREVIEW_URL,
+              "",
+              "The PR build ran without deployment credentials; the deployment job used trusted default-branch Wrangler configuration. Use synthetic data only. Comment `/preview` again after later changes to refresh it."
+            ].join("\n");
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body
+            });
+  report-failure:
+    if: failure()
+    needs: [build, deploy]
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body: "The Cloudflare Preview request failed. See the **Deploy Cloudflare branch preview** workflow run for details."
+            });

@@ -1,11 +1,14 @@
 name: Validate workspace
 on:
   pull_request:
+    types: [opened, reopened, ready_for_review, synchronize]
     branches: [main]
   push:
     branches: [main]
+  workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 jobs:
   validate:
     runs-on: ubuntu-latest
@@ -16,20 +19,89 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Detect relevant test groups
+        id: scope
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          run_all=false
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            run_all=true
+          elif [ "$EVENT_NAME" = "pull_request" ]; then
+            base_sha="$PR_BASE_SHA"
+            head_sha="$PR_HEAD_SHA"
+            if [ -z "$base_sha" ] || [ -z "$head_sha" ]; then run_all=true; fi
+          else
+            base_sha="$PUSH_BEFORE_SHA"
+            head_sha="$HEAD_SHA"
+            if [ -z "$base_sha" ] || [[ "$base_sha" =~ ^0+$ ]]; then run_all=true; fi
+          fi
+
+          build=false; backend=false; e2e=false; release=false; scripts=false
+          if [ "$run_all" = true ]; then
+            build=true; backend=true; e2e=true; release=true; scripts=true
+          else
+            echo "Comparing changed paths from $base_sha to $head_sha"
+            changed="$(git diff --name-only "$base_sha" "$head_sha")"
+            while IFS= read -r file; do
+              [ -n "$file" ] || continue
+              case "$file" in
+                .github/workflows/validate-workspace.yml) build=true; backend=true; e2e=true; release=true; scripts=true ;;
+                .github/workflows/preview-projects.yml) build=true ;;
+                scripts/*) scripts=true ;;
+              esac
+              case "$file" in
+                scripts/create-project.mjs|projects/_template/*|starter/*|projects/index.json|package.json) build=true ;;
+                projects/*|portfolio/*|shared/*|assets/*|content/*|images/*|index.html|scripts/build-*|wrangler.jsonc|package.json) build=true ;;
+                supabase/*|scripts/validate-backend.mjs|starter/react-vite/src/lib/*|projects/*/src/lib/*) backend=true ;;
+                tests/e2e/*|playwright.config.ts|projects/idea-garden/*|portfolio/*|assets/*|content/*|images/*|shared/*|index.html|package.json) e2e=true ;;
+                scripts/create-release-tags.sh|releases/*|.github/workflows/deploy-production.yml|portfolio/portfolio.json) release=true ;;
+              esac
+            done <<< "$changed"
+          fi
+          for group in build backend e2e release scripts; do
+            echo "$group=${!group}" >> "$GITHUB_OUTPUT"
+          done
+          echo "Selected test groups: build=$build backend=$backend e2e=$e2e release=$release scripts=$scripts"
+
+      - name: Install workspace dependencies
+        if: steps.scope.outputs.e2e == 'true'
+        run: npm install --no-package-lock --no-audit --no-fund
+
       - name: Validate current workspace
         run: node scripts/validate-workspace.mjs
-      - name: Check scripts and build
+      - name: Check script syntax
+        if: steps.scope.outputs.scripts == 'true'
         run: |
           node --check scripts/create-project.mjs
           node --check scripts/validate-workspace.mjs
-          bash -n scripts/build-pages.sh
-          bash scripts/build-pages.sh
-      - name: Test project creation and release assembly
+          node --check scripts/validate-backend.mjs
+          bash -n scripts/build-worker-assets.sh
+          bash -n scripts/build-preview.sh
+          bash -n scripts/build-test-site.sh
+          bash -n scripts/create-release-tags.sh
+      - name: Test project creation, TypeScript checks and production/preview builds
+        if: steps.scope.outputs.build == 'true'
         run: |
           temp_dir="$(mktemp -d)"
-          cp -R projects starter portfolio creator shared assets content images scripts index.html "$temp_dir/"
+          cp -R projects starter portfolio creator shared assets content images scripts index.html supabase governance package.json .gitignore "$temp_dir/"
           cd "$temp_dir"
+          npm install --no-package-lock --no-audit --no-fund
           node scripts/create-project.mjs sample-project "Sample Project" "Temporary validation fixture" learning
+          test -s projects/sample-project/README.md
+          grep -q "Runtime files" projects/sample-project/README.md
+          test -s projects/sample-project/tsconfig.json
+          test -s projects/sample-project/src/lib/supabase.ts
+          test -s projects/sample-project/src/lib/workspace-data.ts
+          node --input-type=module -e 'import fs from "node:fs"; const p=JSON.parse(fs.readFileSync("projects/sample-project/package.json","utf8")); if (!p.dependencies?.["@supabase/supabase-js"]) throw new Error("Supabase SDK missing from initialized project");'
+          npm install --prefix projects/sample-project --no-package-lock --no-audit --no-fund
+          npm run typecheck --prefix projects/sample-project
           git init -q
           git config user.name "Workspace CI"
           git config user.email "ci@example.invalid"
@@ -38,18 +110,88 @@ jobs:
           git tag project/sample-project/v0.1.0
           node --input-type=module -e 'import fs from "node:fs"; const file="portfolio/portfolio.json"; const data=JSON.parse(fs.readFileSync(file,"utf8")); data.projects=[{project_id:"sample-project",version:"0.1.0",tag:"project/sample-project/v0.1.0",title:"Sample Project",summary:"Temporary fixture",category:"learning"}]; fs.writeFileSync(file,JSON.stringify(data,null,2)+"\n");'
           node scripts/validate-workspace.mjs
-          bash scripts/build-pages.sh
+          bash scripts/build-worker-assets.sh
           test -s _site/projects/sample-project/index.html
           test -s _site/projects/sample-project/project.json
+          bash scripts/build-preview.sh
+          test -s _preview/index.html
+          test -s _preview/projects/sample-project/index.html
+          test -s _preview/projects/sample-project/project.json
+      - name: Test immutable, idempotent and publish release automation
+        if: steps.scope.outputs.release == 'true'
+        run: |
+          workspace_root="$GITHUB_WORKSPACE"
+          temp_dir="$(mktemp -d)"
+          cd "$temp_dir"
+          git init -q
+          git config user.name "Workspace CI"
+          git config user.email "ci@example.invalid"
+          mkdir -p projects/sample-project portfolio
+          printf '{"id":"sample-project","current_version":"1.2.3","title":"Sample","summary":"Test","category":"learning"}\n' > projects/sample-project/project.json
+          printf '{"schema_version":1,"projects":[]}\n' > portfolio/portfolio.json
+          git add .
+          git commit -m "fixture project"
+          before="$(git rev-parse HEAD)"
+          mkdir -p releases/requests
+          printf '{"project_id":"sample-project","version":"1.2.3"}\n' > releases/requests/sample-project-v1.2.3.json
+          git add .
+          git commit -m "request fixture release"
+          after="$(git rev-parse HEAD)"
+          git init --bare -q "$temp_dir/remote.git"
+          git remote add origin "$temp_dir/remote.git"
+          git push -q origin HEAD:main
+          GITHUB_EVENT_BEFORE="$before" GITHUB_SHA="$after" bash "$workspace_root/scripts/create-release-tags.sh"
+          git --git-dir="$temp_dir/remote.git" show-ref --verify --quiet refs/tags/project/sample-project/v1.2.3
+          GITHUB_EVENT_BEFORE="$before" GITHUB_SHA="$after" bash "$workspace_root/scripts/create-release-tags.sh"
+          mkdir -p projects/public-project
+          printf '{"id":"public-project","current_version":"0.4.0","title":"Public Sample","summary":"Published fixture","category":"learning"}\n' > projects/public-project/project.json
+          git add .
+          git commit -m "add public fixture project"
+          before_public="$(git rev-parse HEAD)"
+          printf '{"project_id":"public-project","version":"0.4.0","publish":true}\n' > releases/requests/public-project-v0.4.0.json
+          jq --arg id "public-project" --arg tag "project/public-project/v0.4.0" --arg title "Public Sample" --arg summary "Published fixture" --arg category "learning" '.projects=[{project_id:$id,version:"0.4.0",tag:$tag,title:$title,summary:$summary,category:$category,featured:false}]' portfolio/portfolio.json > portfolio/portfolio.tmp
+          mv portfolio/portfolio.tmp portfolio/portfolio.json
+          git add .
+          git commit -m "request public fixture release"
+          after_public="$(git rev-parse HEAD)"
+          git push -q origin HEAD:main
+          GITHUB_EVENT_BEFORE="$before_public" GITHUB_SHA="$after_public" bash "$workspace_root/scripts/create-release-tags.sh"
+          git --git-dir="$temp_dir/remote.git" show-ref --verify --quiet refs/tags/project/public-project/v0.4.0
+          git --git-dir="$temp_dir/remote.git" show main:portfolio/portfolio.json | jq -e '.projects[] | select(.project_id == "public-project" and .tag == "project/public-project/v0.4.0")' >/dev/null
+          GITHUB_EVENT_BEFORE="$before_public" GITHUB_SHA="$after_public" bash "$workspace_root/scripts/create-release-tags.sh"
+          printf 'retry fixture\n' > retry.txt
+          git add retry.txt
+          git commit -m "later commit"
+          later="$(git rev-parse HEAD)"
+          if GITHUB_EVENT_BEFORE="$before_public" GITHUB_SHA="$later" bash "$workspace_root/scripts/create-release-tags.sh"; then
+            echo "Expected an existing tag on a different commit to be rejected."
+            exit 1
+          fi
+      - name: Validate Supabase backend contract
+        if: steps.scope.outputs.backend == 'true'
+        run: node scripts/validate-backend.mjs
+      - name: Run Playwright browser tests against the local site
+        if: steps.scope.outputs.e2e == 'true'
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:e2e
+      - name: Smoke-test the deployed Cloudflare Worker
+        if: steps.scope.outputs.e2e == 'true' && vars.WORKER_PRODUCTION_URL != ''
+        env:
+          E2E_BASE_URL: ${{ vars.WORKER_PRODUCTION_URL }}
+        run: npm run test:e2e
       - uses: actions/upload-artifact@v4
+        if: always() && steps.scope.outputs.e2e == 'true'
         with:
-          name: workspace-pages-preview-${{ github.sha }}
-          path: _site
+          name: playwright-report-${{ github.sha }}
+          path: test-results/
           retention-days: 14
       - name: Check starter files
         run: |
-          test -s starter/static-site/index.html
-          test -s starter/static-site/styles.css
-          test -s starter/static-site/app.js
+          test -s starter/react-vite/index.html
+          test -s starter/react-vite/src/main.tsx
+          test -s starter/react-vite/src/App.tsx
+          test -s starter/react-vite/vite.config.ts
+          test -s starter/react-vite/tsconfig.json
           test -s projects/_template/project.json
           test -s portfolio/portfolio.json
