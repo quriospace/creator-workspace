@@ -17,7 +17,7 @@ export default defineConfig({
     { name: "chromium", use: { ...devices["Desktop Chrome"] } }
   ],
   webServer: externalBaseURL ? undefined : {
-    command: "npm run build:test-site && python3 -m http.server 4173 --bind 127.0.0.1 --directory _site",
+    command: "VITE_SUPABASE_URL=https://test-project.supabase.co VITE_SUPABASE_PUBLISHABLE_KEY=playwright-public-test-key VITE_SUPABASE_APP_ID=idea-garden npm run build:test-site && python3 -m http.server 4173 --bind 127.0.0.1 --directory _site",
     url: "http://127.0.0.1:4173",
     reuseExistingServer: !process.env.CI,
     timeout: 120_000
