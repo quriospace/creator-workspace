@@ -120,7 +120,7 @@ export default function App() {
   const count = (status: IdeaStatus) => ideas.filter(item => item.payload.status === status).length;
 
   return <main className="shell">
-    <header className="topbar"><a className="brand" href="./"><span className="brand-mark">✳</span> idea garden</a><span className="privacy-pill">Your ideas stay yours</span></header>
+    <header className="topbar"><a className="brand" href="./"><span className="brand-mark">✳</span> idea garden</a><div className="topbar-right"><span className="preview-check">PREVIEW CHECK · PR #2</span><span className="privacy-pill">Your ideas stay yours</span></div></header>
     <section className="hero"><div><p className="eyebrow">A LITTLE SPACE TO GROW BIG THOUGHTS</p><h1>Every great thing<br/><em>starts as an idea.</em></h1><p className="hero-text">Plant a thought, give it room to grow, and watch what it becomes.</p></div><div className="hero-art" aria-hidden="true"><span className="sun"/><span className="stem"/><span className="leaf leaf-one"/><span className="leaf leaf-two"/><span className="flower">✿</span></div></section>
     {!backendConfigured ? <section className="setup panel"><span className="setup-icon">✧</span><h2>The garden is being prepared</h2><p>Connect this preview to the workspace Supabase development project and configure Turnstile to open a private demo garden.</p><p className="muted">No shared login is used. Your own temporary demo identity will be created when setup is complete.</p></section>
     : !session ? <section className="login panel"><p className="eyebrow">READY WHEN YOU ARE</p><h2>Open your own garden</h2><p>Start a private demo session. No email or password needed.</p>
