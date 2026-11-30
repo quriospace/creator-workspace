@@ -7,7 +7,7 @@ This contract standardizes tools and project structure while keeping integration
 | Area | Standard | Contract |
 |---|---|---|
 | Source and history | GitHub | One repository per creator workspace; project folders, branches, PRs and immutable release tags |
-| Hosting and deployment | Cloudflare Workers Static Assets + GitHub Actions/Wrangler | One Worker per workspace; main deploys production, branch Previews are manually triggered |
+| Hosting and deployment | Cloudflare Workers Static Assets + GitHub Actions/Wrangler | One Worker per workspace; main deploys production, PR comment `/preview` triggers branch Previews |
 | UI framework | React + TypeScript + Vite | Default for interactive projects; plain HTML/CSS/JS remains valid for static pages and small experiences |
 | Browser automation | Playwright | Shared runner for repeatable browser tests; Playwright MCP is optional interactive AI browser access |
 | Identity and data | Supabase Auth + PostgreSQL + RLS | Shared backend per creator workspace, available to projects that need sign-in or persistent user data |
@@ -41,5 +41,5 @@ This contract standardizes tools and project structure while keeping integration
 2. Detect available integrations and verify access; repository access does not imply browser, deployment or database access.
 3. Use the copied starter helpers first when a project needs Supabase.
 4. Derive the app ID from project metadata during each build.
-5. Use the Development GitHub Environment for manually triggered branch Previews and Production for main deployments.
+5. Use the Development GitHub Environment for PR-comment branch Previews and Production for main deployments.
 6. Report implemented, configured, verified and pending work separately.
