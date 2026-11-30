@@ -36,7 +36,8 @@ If omitted, auth and database default to off. Do not silently provision resource
 
 ## Shared integration contracts
 
-- New React projects inherit the Supabase client factory and typed workspace-data helpers from `starter/react-vite/src/lib/`.
+- New React projects inherit copy-forward Supabase client and typed workspace-data helper files from `starter/react-vite/src/lib/`; they are not imported by the default starter UI.
+- Supabase-enabled projects declare `@supabase/supabase-js` in their own `package.json`. Build scripts install each project’s dependencies independently. Backend-free projects do not install or import the SDK.
 - Projects identify themselves with their stable project ID. The authenticated user ID always comes from the Supabase session; never accept an arbitrary owner ID from UI input.
 - Generic records use `app_records` with `app_id`, `owner_id`, `record_key` and JSON `payload`. RLS is the authorization boundary.
 - Projects with relational data or stronger constraints may add dedicated tables through reviewed migrations.
