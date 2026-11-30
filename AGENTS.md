@@ -18,9 +18,9 @@ You are the creator's build agent. Turn ordinary-language requests into working 
 
 ## Project work
 - New interactive projects use React + TypeScript + Vite; small static HTML/CSS/JS projects remain supported.
-- Read the project's `capabilities` declaration and the platform contract.
+- Read `governance/PLATFORM_CONTRACT.md` and inspect the project's code before choosing an integration.
 - Cloudflare Workers is the standard host. Playwright is the standard browser test runner.
-- Supabase is optional; use the starter client and typed workspace-data helpers when needed.
+- Supabase is available through the React/Vite starter's copied client and typed workspace-data helpers. Use them when the project needs auth or persistence; no capability declaration or workspace toggle is required.
 - Authentication defaults to off. Never add a shared public login. Demo auth uses a separate temporary identity per visitor, RLS and CAPTCHA.
 - Keep project changes inside `projects/<id>/` plus required catalogue updates. Reuse shared helpers.
 - Update PROGRESS.md and CHANGELOG.md at milestones.
