@@ -1,34 +1,32 @@
 # Idea Garden — progress
 
 ## Current state
-The sample app and development database schema are implemented. The app is registered with demo access enabled in the development database. The Cloudflare branch preview is connected to the development backend, while public anonymous sign-in remains gated pending CAPTCHA/Auth configuration.
+The app is implemented and running in the Cloudflare branch preview. Supabase anonymous Auth and Turnstile CAPTCHA are configured for the development project and preview build. A tag-only release request is included in the workspace PR; the app is not yet selected for the public portfolio.
 
-## Current version
-0.1.0
+## Version
+0.1.0 — release requested; tag is created only after the request reaches `main`.
 
-## Implemented in code
-- React + TypeScript + Vite app shell and project capability declaration.
-- Idea create, edit, stage changes and delete flows.
-- Supabase session restoration and per-user record persistence helpers.
-- Anonymous demo sign-in gated on a CAPTCHA token.
-- Setup, loading, empty and error states.
-- Playwright checks for preview rendering and no shared login.
+## Implemented
+- React + TypeScript + Vite app with create, edit, stage changes and delete flows.
+- Supabase session restoration and per-user record persistence.
+- Turnstile-protected anonymous sign-in with one temporary identity per browser session.
+- Loading, empty, setup and error states.
+- Shared workspace data contract and RLS ownership/membership policies.
+- Development schema migrations, RLS helper ACL hardening and event-trigger smoke test.
+- Synthetic two-user RLS regression test passed.
 
-## Implemented in development
-- Workspace schema migration applied.
-- Demo access migration applied; app registry entry enabled.
-- RLS helper direct execution revoked for anon, authenticated and service_role.
-- Membership lookup index created.
-- Event-trigger smoke test passed.
-- Synthetic two-user RLS test passed: each visitor sees only their own records, cannot update another visitor's record, and cannot self-enroll in a non-demo app.
-- Supabase security advisor returns no findings.
-- Cloudflare preview build passed with the sample project, backend validation and preview-only Supabase public settings; the CAPTCHA-gated login state is shown until Auth/CAPTCHA is enabled.
+## Live development verification
+- Two anonymous Auth identities and two Idea Garden memberships are present.
+- One saved Garden record was present at the latest database audit, owned by one identity.
+- Creator reports testing the app in two browsers. Complete one final cross-browser check with a distinct record in each browser, then verify each browser sees only its own record.
+- RLS policies inspected: record read/insert/update/delete require the current user to own the record and hold app membership; membership self-enrollment requires an anonymous JWT and an enabled demo app.
+- Security advisor warnings for anonymous-access policies are expected to require careful review because anonymous Auth users use the `authenticated` role. No evidence of cross-user access was observed in the policy definitions, but the real-browser isolation check remains outstanding.
+- Performance advisor reports only the expected unused membership lookup index.
+- Latest full GitHub Actions validation on the current PR head remains outstanding.
 
-## Remaining
-- Enable anonymous Auth and configure Supabase CAPTCHA with Cloudflare Turnstile.
-- Add the Turnstile site key to the Cloudflare Preview environment after Auth CAPTCHA is configured.
-- Run fresh GitHub Actions CI and verify full browser sign-in/CRUD with two real temporary demo identities.
-- Add a version tag and portfolio release entry after the PR is reviewed and merged.
-
-## Next step
-Complete CAPTCHA/Auth settings and then verify the public demo end-to-end before release.
+## Next
+1. Complete the two-browser record isolation check.
+2. Run GitHub Actions → Validate workspace on the final PR head.
+3. Review the PR description and final file diff.
+4. After merge, confirm the immutable `project/idea-garden/v0.1.0` tag was created.
+5. Keep the app off the public portfolio until a separate public-release decision, adult review, abuse/cleanup plan and production configuration are complete.
