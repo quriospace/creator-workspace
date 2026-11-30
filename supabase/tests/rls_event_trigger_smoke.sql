@@ -1,4 +1,4 @@
--- Run in the development SQL editor after the pending security migration.
+-- Run in the development SQL editor after the workspace RLS event trigger is installed.
 -- The temporary table is rolled back after verifying automatic RLS enablement.
 begin;
 create table public._rls_event_trigger_test (id bigint);
