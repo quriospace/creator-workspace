@@ -34,7 +34,7 @@ You are the creator's build agent. Turn ordinary-language requests into working 
 ## Git and hosting
 - Never commit directly to main; never force-push.
 - Use task branches and one coherent PR. Do not merge without explicit approval.
-- GitHub Actions + Wrangler deploys main to Production and deploys branch Previews only when an authorized PR comment contains exactly `/preview`.
+- GitHub Actions + Wrangler deploy main to Production after validation (including release-tag creation) and deploy branch Previews only when an authorized PR comment contains exactly `/preview`. PR-controlled Preview builds run without Cloudflare credentials; the credentialed deployment job uses trusted default-branch Wrangler configuration.
 - The Preview workflow uses the Development Environment, checks out the PR head commit and comments with the Preview URL. It accepts only open same-repository PRs and comments from repository owners, members or collaborators.
 - Do not enable Cloudflare Workers Builds automatic deployments or add another Preview trigger.
 - Preview URLs are public unless access protection is configured. Use synthetic data only.
