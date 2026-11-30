@@ -2,6 +2,10 @@
 
 Read this alongside [the Platform Contract](PLATFORM_CONTRACT.md). Supabase is the default optional backend, not a mandatory dependency for every project.
 
+## Workspace opt-in
+
+Supabase validation is enabled only when `creator/preferences.json` contains `preferences.backend.supabase: true`. The template sets this to `true` because Idea Garden uses the backend. A backend-free consumer may set it to `false`, remove the sample/backend files and omit all Supabase credentials; validation and builds then skip Supabase requirements. Keep `@supabase/supabase-js` in the individual app package only when that app imports the Supabase helpers.
+
 ## Provider responsibilities
 - GitHub is the source of truth for code, SQL migrations, configuration and release history.
 - Cloudflare Workers Static Assets and Workers Builds provide hosting and branch previews.
