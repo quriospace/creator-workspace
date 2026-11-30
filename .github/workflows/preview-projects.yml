@@ -89,21 +89,6 @@ jobs:
       - name: Validate repository deployment configuration
         run: |
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Missing repository variable CLOUDFLARE_ACCOUNT_ID"; exit 1; }
-      - name: Write fixed trusted Wrangler configuration
-        run: |
-          cat > wrangler.jsonc <<'EOF'
-          {
-            "$schema": "node_modules/wrangler/config-schema.json",
-            "name": "creator-workspace-kit",
-            "compatibility_date": "2026-11-29",
-            "previews": {},
-            "assets": {
-              "directory": "./_site",
-              "binding": "ASSETS",
-              "not_found_handling": "404-page"
-            }
-          }
-          EOF
       - name: Deploy the already-built PR assets
         id: preview
         env:
