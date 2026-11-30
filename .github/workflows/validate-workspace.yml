@@ -68,6 +68,7 @@ jobs:
           printf '{"schema_version":1,"projects":[]}\n' > portfolio/portfolio.json
           printf '{"schema_version":1,"preferences":{"backend":{"supabase":false}}}\n' > creator/preferences.json
           npm install --no-package-lock --no-audit --no-fund
+          test ! -d node_modules/@supabase/supabase-js
           node scripts/validate-workspace.mjs
           node scripts/validate-backend.mjs
           bash scripts/build-worker-assets.sh
