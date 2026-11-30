@@ -11,7 +11,7 @@ CI always runs the fast workspace-structure validator. More expensive checks run
 | Playwright browser tests | E2E specs/config, Idea Garden UI, portfolio and root UI assets | Local portfolio and Idea Garden UI; two-browser isolation test mocks the Supabase HTTP boundary |
 | Release automation | Release helper, requests, release workflow and portfolio manifest | Immutable/idempotent tag and publish-request behavior |
 
-Documentation-only changes run only the workspace-structure validator. A manual `workflow_dispatch` runs every group. When adding a test suite, update this table and its matcher in `.github/workflows/validate-workspace.yml`.
+Documentation-only changes run only the fast workspace-structure validator and starter-file sanity checks. A manual `workflow_dispatch` runs every group. When adding a test suite, update this table and its matcher in `.github/workflows/validate-workspace.yml`.
 
 ## Tests intentionally separate from CI
 
