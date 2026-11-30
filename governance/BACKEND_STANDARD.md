@@ -16,11 +16,12 @@ The repository and hosting responsibilities are defined in the [platform contrac
 
 1. Use a Development Supabase project for development and synthetic Preview data.
 2. Create a separate Production project before apps handle real user data. Check plan limits and cost before provisioning.
-3. Store `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` and optional `VITE_TURNSTILE_SITE_KEY` as variables in the matching GitHub Environment.
-4. The build scripts inject each project's stable `VITE_SUPABASE_APP_ID` from `project.json`; do not configure it in GitHub or Cloudflare.
-5. These Vite variables are embedded in browser assets. Never expose service-role/secret keys, database passwords or Turnstile secret keys.
-6. Local development uses the project's ignored `.env.local` file.
-7. Do not create database branches for routine previews without checking cost.
+3. Store Production `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` and optional `VITE_TURNSTILE_SITE_KEY` as repository-level GitHub Actions variables. The credential-free Production build reads these values without accessing the Production Environment.
+4. Store the Development versions of those same variables in the `Development` GitHub Environment. Environment-level values override repository-level values for Preview builds.
+5. The build scripts inject each project's stable `VITE_SUPABASE_APP_ID` from `project.json`; do not configure it in GitHub or Cloudflare.
+6. These Vite variables are embedded in browser assets. Never expose service-role/secret keys, database passwords or Turnstile secret keys.
+7. Local development uses the project's ignored `.env.local` file.
+8. Do not create database branches for routine previews without checking cost.
 
 ## Identity and data model
 
