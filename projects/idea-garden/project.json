@@ -6,12 +6,5 @@
   "category": "creative",
   "current_version": "0.1.0",
   "status": "building",
-  "framework": "react-vite",
-  "capabilities": {
-    "hosting": "cloudflare-workers",
-    "browser_tests": true,
-    "auth": "supabase-anonymous-demo",
-    "database": "supabase-postgres",
-    "demo_login": true
-  }
+  "framework": "react-vite"
 }
