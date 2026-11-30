@@ -26,13 +26,13 @@ Use fast checks during development and full CI at review checkpoints. Every Reac
 
 ## 6. Preview and release
 - Cloudflare Workers Static Assets is the single hosting target; do not add parallel Pages/GitHub Pages deployment.
-- When a PR branch is ready for human review, the session may trigger its Preview by posting a PR comment containing exactly `/preview`. This is the only Preview trigger; do not use workflow dispatch or deploy on every push.
-- The workflow accepts the command only on an open same-repository PR and from an owner, member or collaborator. It deploys the PR head commit using the Development GitHub Environment and comments with the resulting Preview URL.
+- When a PR branch is ready for human review, post a PR comment containing exactly `/preview`. This is the only Preview trigger; do not use workflow dispatch or deploy on every push.
+- The workflow accepts the command only on an open same-repository PR and from an owner, member or collaborator. It builds the exact PR head without deployment credentials, then deploys the static artifact using trusted default-branch Wrangler configuration and the Development GitHub Environment.
 - Comment `/preview` again after later changes to refresh the branch Preview. Verify the URL and commit shown in the response.
 - Branch Previews use Development values and synthetic data only. Preview URLs are public unless Cloudflare Access is configured.
 - GitHub Actions artifacts are not deployed Previews.
 - Open one PR for a coherent completed task. Do not merge without explicit approval.
-- Follow `governance/VERSIONING.md` for releases.
+- Follow `governance/VERSIONING.md` for releases. The release PR contains the version/changelog update, append-only request, and (only when publishing) portfolio selection. Merge is approval; automation tags and deploys the reviewed commit without a follow-up bot commit.
 
 ## 7. Security and adult review
 Get trusted-adult review before changing cloud account permissions, enabling public authentication, applying live database migrations, creating resources, configuring secrets or deploying public production changes. Never ask for secrets in chat or commit them.
