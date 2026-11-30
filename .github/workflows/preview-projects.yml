@@ -96,6 +96,7 @@ jobs:
             "$schema": "node_modules/wrangler/config-schema.json",
             "name": "creator-workspace-kit",
             "compatibility_date": "2026-11-29",
+            "previews": {},
             "assets": {
               "directory": "./_site",
               "binding": "ASSETS",
@@ -110,8 +111,12 @@ jobs:
           PR_NUMBER: ${{ github.event.issue.number }}
         run: |
           set -euo pipefail
-          output="$(./node_modules/.bin/wrangler preview --name "pr-$PR_NUMBER" --message "PR #$PR_NUMBER commit ${{ needs.build.outputs.head_sha }}" --json)"
+          set +e
+          output="$(./node_modules/.bin/wrangler preview --name "pr-$PR_NUMBER" --message "PR #$PR_NUMBER commit \${{ needs.build.outputs.head_sha }}" --json 2>&1)"
+          status=$?
+          set -e
           printf '%s\n' "$output"
+          if [ "$status" -ne 0 ]; then exit "$status"; fi
           json="$(printf '%s\n' "$output" | sed -n '/^{/,$p')"
           preview_url="$(printf '%s\n' "$json" | jq -er '.preview.urls[0]')"
           echo "preview_url=$preview_url" >> "$GITHUB_OUTPUT"
