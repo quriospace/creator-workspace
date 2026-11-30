@@ -4,10 +4,11 @@ An agent-first GitHub template for building, previewing and publishing creator p
 
 ## Start here
 1. Use **Use this template** to create an independent repository.
-2. Read `AGENTS.md` and `governance/SESSION_PLAYBOOK.md` in your AI coding session.
-3. Describe an idea in ordinary language. The agent inspects project needs, builds on a branch, tests with Playwright when available and opens one review PR.
-4. Use the Cloudflare Worker preview to review unfinished work; merge only after review and explicit approval.
-5. Resume later from GitHub project metadata, progress notes, branches and PRs.
+2. Follow [consumer setup](governance/CONSUMER_SETUP.md) to connect your own Cloudflare hosting and, only if needed, Supabase backend.
+3. Read `AGENTS.md` and `governance/SESSION_PLAYBOOK.md` in your AI coding session.
+4. Describe an idea in ordinary language. The agent inspects project needs, builds on a branch, tests with Playwright when available and opens one review PR.
+5. Use the Cloudflare Worker preview to review unfinished work; merge only after review and explicit approval.
+6. Resume later from GitHub project metadata, progress notes, branches and PRs.
 
 ## Standard platform
 - **GitHub:** source of truth, project folders, branches, PRs, releases and history.
@@ -24,5 +25,5 @@ These are standardized interfaces and safe defaults, not mandatory dependencies 
 ## Safety and governance
 - Never commit directly to `main`; use branches and PRs.
 - Preview data must be synthetic. Keep secrets and personal data out of Git and browser builds.
-- Public authentication, live database migrations, account permissions and production deployment require trusted-adult review.
+- Public authentication, live database migrations, account permissions and production deployment require review before activation.
 - Template-generated repositories are independent; updates flow through reviewed PRs.
