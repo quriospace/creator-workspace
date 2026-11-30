@@ -17,8 +17,9 @@ GitHub Actions is the only build/deploy controller. Cloudflare Workers serves th
 2. Create a Cloudflare API token for this existing Worker. Use **Workers Scripts: Edit** (or the Workers **Editor** role scoped to this Worker) and **Account Settings: Read**. A new Worker must be created before using a narrowly scoped token; creating Workers requires broader Admin access.
 3. In GitHub **Settings → Secrets and variables → Actions**, configure:
    - Repository secret: `CLOUDFLARE_API_TOKEN`
-   - Repository variable: `CLOUDFLARE_ACCOUNT_ID`
-4. Create GitHub Environments named `Development` and `Production`. In each environment, add the public build variables required by apps that use Supabase:
+4. Create GitHub Environments named `Development` and `Production`. In each environment, add:
+   - Variable: `CLOUDFLARE_ACCOUNT_ID`
+   - Public build variables required by apps that use Supabase:
 
    | Variable | Purpose |
    |---|---|
@@ -28,8 +29,8 @@ GitHub Actions is the only build/deploy controller. Cloudflare Workers serves th
 
    Use the development Supabase project in **Development** and a separate production Supabase project in **Production**. Leave values unset when no published app needs the backend. These are public browser build values, not secrets.
 5. Do not configure Cloudflare Workers Builds to build or deploy this repository. Disable its automatic production builds and branch previews before enabling the GitHub Actions deployment workflows.
-6. A push to `main` runs **Deploy Cloudflare production**. For a deliberate preview, open **Actions → Deploy Cloudflare branch preview**, select the work branch, confirm `yes`, and run it. It builds every project in that branch and deploys one isolated Worker Preview.
-7. Optional: set repository variable `WORKER_PRODUCTION_URL` to the production Worker HTTPS URL to enable the external smoke test in CI.
+6. To request a branch Preview, add a PR comment containing exactly `/preview`. The workflow accepts comments from repository owners, members or collaborators on open pull requests from branches in this same repository. It checks out the PR's exact head commit, uses the `Development` environment, builds every project in that branch and deploys one isolated Worker Preview. It then comments with the Preview URL. Comment `/preview` again after later changes to refresh the same branch Preview. There is no manual Actions dispatch and no Preview deployment on every push.
+7. A push to `main` runs **Deploy Cloudflare production** after successful workspace validation. Optional: set `WORKER_PRODUCTION_URL` as a Production environment variable to enable the external smoke test in CI.
 
 The Cloudflare token must not be pasted into chat or committed to Git. Ask a trusted adult to review cloud permissions, secrets and production deployment settings.
 
@@ -64,7 +65,7 @@ Vite embeds `VITE_*` values into browser assets during each project build. GitHu
 ## 6. Verify
 
 - Confirm CI type-checks and builds every React/Vite project.
-- Confirm manual Preview uses Development values and Production uses Production values.
+- Confirm PR-comment Preview uses Development values and Production uses Production values.
 - Use synthetic data in public Previews. Preview URLs are public unless Cloudflare Access is configured.
 - Run manual SQL RLS checks and Supabase advisors after related schema changes.
 - Distinguish GitHub build artifacts from actual deployed Worker Preview URLs.
