@@ -1,25 +1,23 @@
 name: Deploy Cloudflare branch preview
 on:
-  workflow_dispatch:
-    inputs:
-      confirm_preview:
-        description: "Deploy a public Cloudflare Preview for the selected branch?"
-        required: true
-        type: choice
-        options:
-          - "no"
-          - "yes"
+  issue_comment:
+    types: [created]
 
 permissions:
   contents: read
+  issues: write
+  pull-requests: read
 
 concurrency:
-  group: cloudflare-preview-${{ github.ref }}
+  group: cloudflare-preview-pr-${{ github.event.issue.number }}
   cancel-in-progress: true
 
 jobs:
   preview:
-    if: ${{ inputs.confirm_preview == 'yes' && github.ref_name != 'main' }}
+    if: >-
+      ${{ github.event.issue.pull_request &&
+          github.event.comment.body == '/preview' &&
+          contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) }}
     runs-on: ubuntu-latest
     environment: Development
     env:
@@ -30,8 +28,29 @@ jobs:
       VITE_TURNSTILE_SITE_KEY: ${{ vars.VITE_TURNSTILE_SITE_KEY }}
       WRANGLER_SEND_METRICS: "false"
     steps:
-      - uses: actions/checkout@v4
+      - name: Resolve trusted same-repository PR head
+        id: pr
+        uses: actions/github-script@v7
         with:
+          script: |
+            const number = context.issue.number;
+            const { data: pr } = await github.rest.pulls.get({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: number
+            });
+            if (pr.state !== "open") throw new Error("The pull request must be open.");
+            if (!pr.head.repo || pr.head.repo.full_name !== context.repo.owner + "/" + context.repo.repo) {
+              throw new Error("Preview deployment is limited to branches in this repository.");
+            }
+            core.setOutput("head_sha", pr.head.sha);
+            core.setOutput("head_ref", pr.head.ref);
+            core.setOutput("pr_number", String(number));
+            core.setOutput("head_repo", pr.head.repo.full_name);
+      - name: Check out the exact PR commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.pr.outputs.head_sha }}
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
@@ -39,28 +58,56 @@ jobs:
       - name: Validate deployment configuration
         run: |
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing repository secret CLOUDFLARE_API_TOKEN"; exit 1; }
-          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Missing repository variable CLOUDFLARE_ACCOUNT_ID"; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Missing Development environment variable CLOUDFLARE_ACCOUNT_ID"; exit 1; }
       - name: Install workspace dependencies
         run: npm install --no-package-lock --no-audit --no-fund
-      - name: Build and deploy this branch's complete workspace Preview
+      - name: Build and deploy the PR branch Preview
         id: preview
+        env:
+          PR_NUMBER: ${{ steps.pr.outputs.pr_number }}
+          PR_HEAD_REF: ${{ steps.pr.outputs.head_ref }}
         run: |
           set -euo pipefail
           npm run build:preview
-          output="$(npx wrangler preview --json)"
+          preview_name="pr-${PR_NUMBER}-$(printf '%s' "$PR_HEAD_REF" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9-]/-/g' | sed 's/--*/-/g' | cut -c1-40)"
+          output="$(npx wrangler preview --name "$preview_name" --message "PR #$PR_NUMBER commit $GITHUB_SHA" --json)"
           printf '%s\n' "$output"
-          preview_url="$(printf '%s' "$output" | jq -er '.preview.urls[0]')"
+          preview_url="$(printf '%s' "$output" | jq -er '.preview_url // .preview.urls[0] // .preview.url // .preview_urls[0] // .url')"
           echo "preview_url=$preview_url" >> "$GITHUB_OUTPUT"
-      - name: Report Preview URL
+          echo "preview_name=$preview_name" >> "$GITHUB_OUTPUT"
+      - name: Comment with Preview URL
+        uses: actions/github-script@v7
         env:
           PREVIEW_URL: ${{ steps.preview.outputs.preview_url }}
-        run: |
-          {
-            echo "### Cloudflare branch Preview deployed"
-            echo
-            echo "- Branch: `$GITHUB_REF_NAME`"
-            echo "- Commit: `$GITHUB_SHA`"
-            echo "- Preview: $PREVIEW_URL"
-            echo
-            echo "This Preview contains every project present in this branch. It uses Development environment values and must contain synthetic data only."
-          } >> "$GITHUB_STEP_SUMMARY"
+          PREVIEW_NAME: ${{ steps.preview.outputs.preview_name }}
+          HEAD_SHA: ${{ steps.pr.outputs.head_sha }}
+          HEAD_REF: ${{ steps.pr.outputs.head_ref }}
+        with:
+          script: |
+            const body = [
+              "### Cloudflare branch Preview is ready",
+              "",
+              "- Branch: `" + process.env.HEAD_REF + "`",
+              "- Commit: `" + process.env.HEAD_SHA.slice(0, 12) + "`",
+              "- Preview: " + process.env.PREVIEW_URL,
+              "- Preview name: `" + process.env.PREVIEW_NAME + "`",
+              "",
+              "This Preview contains every project in the PR branch and uses Development environment values. Use synthetic data only. Comment `/preview` again after later changes to refresh it."
+            ].join("\n");
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body
+            });
+      - name: Report deployment failure on the PR
+        if: failure()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body: "The Cloudflare Preview request failed. See the **Deploy Cloudflare branch preview** workflow run for the failing step and logs."
+            });
