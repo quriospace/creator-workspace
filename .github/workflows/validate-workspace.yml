@@ -58,6 +58,22 @@ jobs:
           test -s _preview/index.html
           test -s _preview/projects/sample-project/index.html
           test -s _preview/projects/sample-project/project.json
+      - name: Verify a backend-free consumer workspace builds without Supabase
+        run: |
+          temp_dir="$(mktemp -d)"
+          cp -R projects starter portfolio creator shared assets content images scripts index.html governance package.json playwright.config.ts wrangler.jsonc "$temp_dir/"
+          cd "$temp_dir"
+          rm -rf supabase projects/idea-garden
+          printf '{"schema_version":1,"projects":[]}\n' > projects/index.json
+          printf '{"schema_version":1,"projects":[]}\n' > portfolio/portfolio.json
+          printf '{"schema_version":1,"preferences":{"backend":{"supabase":false}}}\n' > creator/preferences.json
+          npm install --no-package-lock --no-audit --no-fund
+          node scripts/validate-workspace.mjs
+          node scripts/validate-backend.mjs
+          bash scripts/build-worker-assets.sh
+          bash scripts/build-preview.sh
+          test -s _site/index.html
+          test -s _preview/index.html
       - name: Test immutable, idempotent and publish release automation
         run: |
           workspace_root="$GITHUB_WORKSPACE"
