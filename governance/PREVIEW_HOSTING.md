@@ -1,21 +1,37 @@
 # Cloudflare Workers hosting and previews
 
-## Standard
-Use one Cloudflare Worker with Static Assets for the portfolio and project releases. GitHub is the source of truth; Workers Builds handles production deployments and deliberate branch previews. Do not add parallel GitHub Pages or Cloudflare Pages deployment paths.
+## Standard deployment
 
-Production build: `npm install --no-package-lock --no-audit --no-fund && npm run build:worker`, deploy: `npx wrangler deploy`.
+Use one Cloudflare Worker with Static Assets for the portfolio and published project releases. GitHub is the source of truth and GitHub Actions is the only build/deploy controller.
 
-Preview build: `npm install --no-package-lock --no-audit --no-fund && npm run build:preview`, deploy: `npx wrangler preview`.
+- Production: pushes to `main` run `npm run build:worker` followed by `npx wrangler deploy`.
+- Preview: run **Actions → Deploy Cloudflare branch preview** manually at a review checkpoint. It runs `npm run build:preview` and `npx wrangler preview` for the selected branch.
+- Do not enable Cloudflare Workers Builds automatic production builds or branch previews; that would create a second deployment controller.
+- `WORKER_PRODUCTION_URL` is an optional GitHub repository variable used only by the external CI smoke test.
 
-## Preview policy
-Avoid building every intermediate commit. Use the deliberate preview workflow at review checkpoints, verify Cloudflare's final build status and open the preview URL. GitHub Actions artifacts are not deployed previews. Preview URLs are public unless access protection is configured; use synthetic data only.
+## Preview behavior
 
-## Environment separation
-- Preview uses the development Supabase project and synthetic identities.
-- Production must use a separate Supabase project before real user data is stored.
-- React/Vite browser variables: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_SUPABASE_APP_ID`, optional `VITE_TURNSTILE_SITE_KEY`.
-- These values are public. Never put service-role keys, database passwords or Turnstile secret keys in Vite variables.
-- A Turnstile site key is public. Its secret belongs only in Supabase Auth CAPTCHA settings.
+Each Preview is an isolated branch environment under the same Worker, with its own URL. The Preview name defaults to the Git branch name. A Preview build includes every project folder present in that branch, not only the project changed by the task. Different branches have independent Previews.
 
-## Adult review
-A trusted adult should create/configure cloud tokens and repository secrets, approve public preview/auth settings and review production deployments. Never paste tokens into chat or commit them.
+Avoid automatic Preview deployments on every push. Build a Preview only when a branch is ready for human review. Preview URLs are public unless Cloudflare Access is configured; use synthetic data only.
+
+## Configuration
+
+GitHub Actions selects the `Production` or `Development` GitHub Environment and injects these Vite build-time values:
+
+- `VITE_SUPABASE_URL`
+- `VITE_SUPABASE_PUBLISHABLE_KEY`
+- `VITE_TURNSTILE_SITE_KEY` (optional)
+
+The project build script injects `VITE_SUPABASE_APP_ID` from that project's metadata. Never configure a global app ID.
+
+Vite variables are embedded in browser assets at build time. They are not Worker runtime variables. Never put service-role keys, database passwords or Turnstile secret keys in browser variables. Worker runtime bindings and secrets belong in Wrangler configuration/Cloudflare only when the Worker itself needs them.
+
+## Migration from Workers Builds
+
+Before enabling the GitHub Actions deployment workflows:
+1. Disable automatic production builds and branch previews in Cloudflare Workers Builds.
+2. Remove old Workers Builds environment variables; GitHub Environments now own Vite build configuration.
+3. Keep the existing Worker and `workers.dev` hostname. Do not delete the Worker.
+
+A trusted adult should review cloud permissions, secrets and production deployment settings.

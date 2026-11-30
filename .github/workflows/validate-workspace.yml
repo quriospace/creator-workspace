@@ -53,7 +53,7 @@ jobs:
             build=true; backend=true; e2e=true; creation=true; release=true; scripts=true
           else
             echo "Comparing changed paths from $base_sha to $HEAD_SHA"
-          changed="$(git diff --name-only "$base_sha" "$HEAD_SHA")"
+            changed="$(git diff --name-only "$base_sha" "$HEAD_SHA")"
             while IFS= read -r file; do
               [ -n "$file" ] || continue
               case "$file" in
@@ -79,8 +79,7 @@ jobs:
         run: npm install --no-package-lock --no-audit --no-fund
 
       - name: Validate current workspace
-        run: |
-          node scripts/validate-workspace.mjs
+        run: node scripts/validate-workspace.mjs
       - name: Check script syntax
         if: steps.scope.outputs.scripts == 'true'
         run: |
@@ -91,7 +90,7 @@ jobs:
           bash -n scripts/build-preview.sh
           bash -n scripts/build-test-site.sh
           bash -n scripts/create-release-tags.sh
-      - name: Test project creation, production build and hosted preview build
+      - name: Test project creation, TypeScript checks and production/preview builds
         if: steps.scope.outputs.build == 'true' || steps.scope.outputs.creation == 'true'
         run: |
           temp_dir="$(mktemp -d)"
@@ -99,9 +98,14 @@ jobs:
           cd "$temp_dir"
           npm install --no-package-lock --no-audit --no-fund
           node scripts/create-project.mjs sample-project "Sample Project" "Temporary validation fixture" learning
+          test -s projects/sample-project/README.md
+          grep -q "Runtime files" projects/sample-project/README.md
+          test -s projects/sample-project/tsconfig.json
           test -s projects/sample-project/src/lib/supabase.ts
           test -s projects/sample-project/src/lib/workspace-data.ts
           node --input-type=module -e 'import fs from "node:fs"; const p=JSON.parse(fs.readFileSync("projects/sample-project/package.json","utf8")); if (!p.dependencies?.["@supabase/supabase-js"]) throw new Error("Supabase SDK missing from initialized project");'
+          npm install --prefix projects/sample-project --no-package-lock --no-audit --no-fund
+          npm run typecheck --prefix projects/sample-project
           git init -q
           git config user.name "Workspace CI"
           git config user.email "ci@example.invalid"
@@ -196,5 +200,6 @@ jobs:
           test -s starter/react-vite/src/main.tsx
           test -s starter/react-vite/src/App.tsx
           test -s starter/react-vite/vite.config.ts
+          test -s starter/react-vite/tsconfig.json
           test -s projects/_template/project.json
           test -s portfolio/portfolio.json

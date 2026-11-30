@@ -7,12 +7,13 @@ An agent-first GitHub template for building, previewing and publishing creator p
 2. Follow [consumer setup](governance/CONSUMER_SETUP.md) to connect your own Cloudflare hosting and, only if needed, Supabase backend.
 3. Read `AGENTS.md` and `governance/SESSION_PLAYBOOK.md` in your AI coding session.
 4. Describe an idea in ordinary language. The agent inspects project needs, builds on a branch, tests with Playwright when available and opens one review PR.
-5. Use the Cloudflare Worker preview to review unfinished work; merge only after review and explicit approval.
+5. When the branch is ready for review, run the manual Cloudflare Preview workflow; merge only after review and explicit approval.
 6. Resume later from GitHub project metadata, progress notes, branches and PRs.
 
 ## Standard platform
-- **GitHub:** source of truth, project folders, branches, PRs, releases and history.
-- **Cloudflare Workers:** one hosting and preview system for the portfolio and projects.
+- **GitHub:** source of truth, project folders, branches, PRs, releases and GitHub Actions environments.
+- **Cloudflare Workers:** one hosting and Preview system for the portfolio and projects.
+- **GitHub Actions + Wrangler:** centralized configuration, production deployment and deliberate branch Previews.
 - **React + TypeScript + Vite:** default for interactive projects; static HTML/CSS/JS remains supported.
 - **Playwright:** standard browser test runner; optional Playwright MCP for interactive AI browser inspection.
 - **Supabase:** optional shared workspace identity/database service with Auth, PostgreSQL and RLS. No shared database between unrelated creators.
@@ -20,7 +21,7 @@ An agent-first GitHub template for building, previewing and publishing creator p
 These are standardized interfaces and safe defaults, not mandatory dependencies for every project. See `governance/PLATFORM_CONTRACT.md`.
 
 ## Sample project
-`projects/idea-garden/` demonstrates per-visitor anonymous Auth, Turnstile CAPTCHA, Supabase persistence, RLS-protected CRUD and Cloudflare branch previews. The development preview is configured and has been exercised in two browsers. A tag-only `0.1.0` release request is included; Idea Garden is not yet selected for the public portfolio.
+`projects/idea-garden/` demonstrates per-visitor anonymous Auth, Turnstile CAPTCHA, Supabase persistence, RLS-protected CRUD and branch Previews. The development Preview uses synthetic data. A tag-only `0.1.0` release request is included; Idea Garden is not yet selected for the public portfolio.
 
 ## Safety and governance
 - Never commit directly to `main`; use branches and PRs.

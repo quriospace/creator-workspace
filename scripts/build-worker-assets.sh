@@ -22,7 +22,8 @@ for (const item of manifest.projects) {
   if (existsSync(projectConfig) && existsSync(path.join(destination, "package.json"))) {
     execFileSync("npm", ["install", "--prefix", destination, "--no-package-lock", "--no-audit", "--no-fund"], { stdio: "inherit" });
     const buildDir = path.resolve("_site", ".build", item.project_id);
-    execFileSync("npx", ["vite", "build", destination, "--config", projectConfig, "--outDir", buildDir], { stdio: "inherit" });
+    const env = { ...process.env, VITE_SUPABASE_APP_ID: item.project_id };
+    execFileSync("npm", ["run", "build", "--prefix", destination, "--", "--outDir", buildDir], { stdio: "inherit", env });
     cpSync(path.join(destination, "project.json"), path.join(buildDir, "project.json"));
     rmSync(destination, { recursive: true, force: true });
     mkdirSync(destination, { recursive: true });

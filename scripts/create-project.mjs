@@ -25,7 +25,6 @@ await writeFile(path.join(projectDir, "project.json"), JSON.stringify(project, n
 const template = async name => (await readFile(path.join(templateDir, name), "utf8"))
   .replaceAll("{{PROJECT_TITLE}}", title).replaceAll("{{PROJECT_SUMMARY}}", summary)
   .replaceAll("{{PROJECT_ID}}", id).replaceAll("{{PROJECT_CATEGORY}}", category).replaceAll("{{CREATED_AT}}", today);
-for (const name of ["README.md", "PROGRESS.md", "CHANGELOG.md"]) await writeFile(path.join(projectDir, name), await template(name));
 
 await cp(starterDir, projectDir, { recursive: true, force: true });
 async function substitute(directory) {
@@ -43,6 +42,9 @@ async function substitute(directory) {
       .replaceAll("{{CREATED_AT}}", today);
     await writeFile(target, text);
   }
+}
+for (const name of ["README.md", "PROGRESS.md", "CHANGELOG.md"]) {
+  await writeFile(path.join(projectDir, name), await template(name));
 }
 await substitute(projectDir);
 await mkdir(path.join(projectDir, "assets"), { recursive: true });

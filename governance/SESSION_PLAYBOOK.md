@@ -1,7 +1,7 @@
 # Session playbook
 
 ## 1. Verify tools
-Check actual access to GitHub read/write, shell, Actions, Cloudflare Worker builds/previews, Supabase and Playwright browser/MCP tools. Test relevant capabilities. A repository connection does not imply browser, deployment or database access.
+Check actual access to GitHub read/write, Actions, Cloudflare Worker Previews, Supabase and Playwright browser/MCP tools. Test relevant capabilities. Repository access does not imply deployment or database access.
 
 ## 2. Recover state
 Inspect main, open PRs and matching work/experiment/maintenance branches. Read project metadata, PROGRESS.md, CHANGELOG.md and source from the active branch. Branches and files outrank chat history.
@@ -13,21 +13,23 @@ Inspect main, open PRs and matching work/experiment/maintenance branches. Read p
 - Never commit directly to main or force-push.
 
 ## 4. Choose integrations based on project needs
-Read `governance/PLATFORM_CONTRACT.md` and inspect the project's requirements and code.
+Read `governance/PLATFORM_CONTRACT.md` and inspect project requirements and code.
 - Start with the standard React/Vite starter for interactive projects; keep small static projects simple.
-- Cloudflare Workers is the standard host and preview route.
+- Cloudflare Workers is the standard host.
 - Playwright is the standard browser test runner; Playwright MCP is optional interactive browser access when actually connected.
-- Supabase is the standard shared backend when the project needs identity or persistent data. Start with the copied starter client/data helpers.
+- Supabase is the standard shared backend when a project needs identity or persistent data. Start with the copied starter client/data helpers.
 - Authentication defaults to off. Anonymous demo auth requires a dedicated app, isolated identity, RLS membership policy and CAPTCHA.
-- Do not provision a provider or enable public authentication merely because the helper files are present.
+- Do not provision a provider or enable public authentication merely because helper files are present.
 
 ## 5. Build and validate
-Use fast checks during development and full CI at review checkpoints. Run local project build/typecheck and Playwright tests when available. For backend work, review migrations, run schema tests, verify two-user isolation and run Supabase advisors. Never claim an unobserved test passed.
+Use fast checks during development and full CI at review checkpoints. Every React/Vite project build runs TypeScript checks before Vite. For backend work, review migrations, run schema tests, verify two-user isolation and run Supabase advisors. Never claim an unobserved test passed.
 
 ## 6. Preview and release
 - Cloudflare Workers Static Assets is the single hosting target; do not add parallel Pages/GitHub Pages deployment.
-- Branch previews are for synthetic data only. Verify Cloudflare's final build status and open the URL.
-- GitHub Actions artifacts are not deployed previews.
+- Run the GitHub Actions **Deploy Cloudflare branch preview** workflow manually when the branch is ready for human review. It builds all projects in that branch and deploys one isolated Preview.
+- Do not trigger a Preview for every intermediate commit.
+- Branch Previews use Development environment values and synthetic data only. Verify the final deployment URL.
+- GitHub Actions artifacts are not deployed Previews.
 - Open one PR for a coherent completed task. Do not merge without explicit approval.
 - Follow `governance/VERSIONING.md` for releases.
 
@@ -35,4 +37,4 @@ Use fast checks during development and full CI at review checkpoints. Run local 
 Get trusted-adult review before changing cloud account permissions, enabling public authentication, applying live database migrations, creating resources, configuring secrets or deploying public production changes. Never ask for secrets in chat or commit them.
 
 ## 8. Save and report
-Update progress/changelog at milestones. Report branch, PR, checks actually run, confirmed preview URL and remaining blockers. Separate implemented code, configured services and verified live behavior.
+Update progress/changelog at milestones. Report branch, PR, checks actually run, confirmed Preview URL and remaining blockers. Separate implemented code, configured services and verified live behavior.

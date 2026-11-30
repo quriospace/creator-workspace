@@ -14,15 +14,14 @@ for project_dir in projects/*; do
   cp -R "$project_dir/." "_preview/projects/$project_id/"
 
   if [ -f "$project_dir/package.json" ] && [ -f "$project_dir/vite.config.ts" ]; then
-    npm install --prefix "$PWD/_preview/projects/$project_id" --no-package-lock --no-audit --no-fund
+    preview_project="$PWD/_preview/projects/$project_id"
+    npm install --prefix "$preview_project" --no-package-lock --no-audit --no-fund
     build_dir="$PWD/_preview/.build/$project_id"
-    npx vite build "$PWD/_preview/projects/$project_id" \
-      --config "$PWD/_preview/projects/$project_id/vite.config.ts" \
-      --outDir "$build_dir"
+    VITE_SUPABASE_APP_ID="$project_id" npm run build --prefix "$preview_project" -- --outDir "$build_dir"
     cp "$project_dir/project.json" "$build_dir/project.json"
-    rm -rf "_preview/projects/$project_id"
-    mkdir -p "_preview/projects/$project_id"
-    cp -R "$build_dir/." "_preview/projects/$project_id/"
+    rm -rf "$preview_project"
+    mkdir -p "$preview_project"
+    cp -R "$build_dir/." "$preview_project/"
   fi
 done
 
@@ -54,6 +53,5 @@ main{background:white;padding:32px;border-radius:18px}li{margin:18px 0}a{color:#
 Path("_preview/index.html").write_text(page, encoding="utf-8")
 PY
 
-# Wrangler uses _site for both production and preview builds.
 rm -rf _site
 cp -R _preview _site

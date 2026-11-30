@@ -1,10 +1,9 @@
 name: Deploy Cloudflare branch preview
-
 on:
   workflow_dispatch:
     inputs:
       confirm_preview:
-        description: "Start a public Cloudflare preview for the selected branch?"
+        description: "Deploy a public Cloudflare Preview for the selected branch?"
         required: true
         type: choice
         options:
@@ -22,49 +21,44 @@ jobs:
   preview:
     if: ${{ inputs.confirm_preview == 'yes' && github.ref_name != 'main' }}
     runs-on: ubuntu-latest
+    environment: Development
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+      VITE_TURNSTILE_SITE_KEY: ${{ vars.VITE_TURNSTILE_SITE_KEY }}
+      WRANGLER_SEND_METRICS: "false"
     steps:
-      - name: Validate required configuration
-        env:
-          CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CF_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-          CF_WORKER_TAG: ${{ vars.CLOUDFLARE_WORKER_TAG }}
-          CF_PREVIEW_ID: ${{ vars.CLOUDFLARE_PREVIEW_ID }}
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate deployment configuration
         run: |
-          test -n "$CF_API_TOKEN" || { echo "Missing CLOUDFLARE_API_TOKEN secret"; exit 1; }
-          test -n "$CF_ACCOUNT_ID" || { echo "Missing CLOUDFLARE_ACCOUNT_ID variable"; exit 1; }
-          test -n "$CF_WORKER_TAG" || { echo "Missing CLOUDFLARE_WORKER_TAG variable"; exit 1; }
-          test -n "$CF_PREVIEW_ID" || { echo "Missing CLOUDFLARE_PREVIEW_ID variable"; exit 1; }
-
-      - name: Start Cloudflare preview build
-        id: trigger
-        env:
-          CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CF_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-          CF_WORKER_TAG: ${{ vars.CLOUDFLARE_WORKER_TAG }}
-          CF_PREVIEW_ID: ${{ vars.CLOUDFLARE_PREVIEW_ID }}
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing repository secret CLOUDFLARE_API_TOKEN"; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Missing repository variable CLOUDFLARE_ACCOUNT_ID"; exit 1; }
+      - name: Install workspace dependencies
+        run: npm install --no-package-lock --no-audit --no-fund
+      - name: Build and deploy this branch's complete workspace Preview
+        id: preview
         run: |
-          response="$(curl --silent --show-error --fail-with-body \
-            --request POST \
-            "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT_ID/builds/workers/$CF_WORKER_TAG/previews/$CF_PREVIEW_ID/builds" \
-            --header "Authorization: Bearer $CF_API_TOKEN" \
-            --header "Content-Type: application/json" \
-            --data "$(jq -n --arg branch "$GITHUB_REF_NAME" '{branch: $branch}')")"
-          echo "$response" | jq -e '.success == true' >/dev/null
-          build_uuid="$(echo "$response" | jq -r '.result.build_uuid // empty')"
-          test -n "$build_uuid" || { echo "Cloudflare did not return a build UUID"; exit 1; }
-          echo "build_uuid=$build_uuid" >> "$GITHUB_OUTPUT"
-          echo "Started Cloudflare preview build $build_uuid for branch $GITHUB_REF_NAME"
-
-      - name: Report build details
+          set -euo pipefail
+          npm run build:preview
+          output="$(npx wrangler preview --json)"
+          printf '%s\n' "$output"
+          preview_url="$(printf '%s' "$output" | jq -er '.preview.urls[0]')"
+          echo "preview_url=$preview_url" >> "$GITHUB_OUTPUT"
+      - name: Report Preview URL
         env:
-          BUILD_UUID: ${{ steps.trigger.outputs.build_uuid }}
+          PREVIEW_URL: ${{ steps.preview.outputs.preview_url }}
         run: |
           {
-            echo "### Cloudflare preview build requested"
+            echo "### Cloudflare branch Preview deployed"
             echo
             echo "- Branch: `$GITHUB_REF_NAME`"
             echo "- Commit: `$GITHUB_SHA`"
-            echo "- Build ID: `$BUILD_UUID`"
+            echo "- Preview: $PREVIEW_URL"
             echo
-            echo "This confirms the build was queued, not that it succeeded. Check Cloudflare build status and open its preview URL before testing."
+            echo "This Preview contains every project present in this branch. It uses Development environment values and must contain synthetic data only."
           } >> "$GITHUB_STEP_SUMMARY"

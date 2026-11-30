@@ -29,6 +29,11 @@ for (const entry of registry.projects) {
   for (const file of appFiles) {
     if (!existsSync(path.join(dir, file))) fail(dir + " is missing " + file);
   }
+  if (isReactVite) {
+    const packageJson = readJson(path.join(dir, "package.json"));
+    if (!existsSync(path.join(dir, "tsconfig.json"))) fail(dir + " is missing tsconfig.json.");
+    if (!packageJson.scripts?.typecheck || !packageJson.scripts?.build) fail(dir + " must define build and typecheck scripts.");
+  }
   const project = readJson(path.join(dir, "project.json"));
   if (project.id !== entry.id || !validVersion(project.current_version)) fail("Invalid metadata: " + entry.id);
   if (!["idea", "experiment", "building", "paused", "released"].includes(project.status)) fail("Invalid status: " + entry.id);
