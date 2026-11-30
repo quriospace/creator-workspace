@@ -4,17 +4,29 @@ on:
     workflows: ["Validate workspace"]
     types: [completed]
     branches: [main]
-
 permissions:
-  contents: read
-
+  contents: write
 concurrency:
   group: cloudflare-production
   cancel-in-progress: false
-
 jobs:
-  deploy:
+  create-release-tags:
     if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+      - name: Create immutable tags for reviewed release requests
+        env:
+          GITHUB_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          before="$(git rev-parse "$GITHUB_SHA^" 2>/dev/null || printf '%040d' 0)"
+          GITHUB_EVENT_BEFORE="$before" bash scripts/create-release-tags.sh
+  deploy:
+    needs: create-release-tags
+    if: ${{ needs.create-release-tags.result == 'success' }}
     runs-on: ubuntu-latest
     environment: Production
     env:
@@ -34,11 +46,11 @@ jobs:
           node-version: 22
       - name: Validate deployment configuration
         run: |
-          test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing repository secret CLOUDFLARE_API_TOKEN"; exit 1; }
-          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Missing repository variable CLOUDFLARE_ACCOUNT_ID"; exit 1; }
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing Production environment secret CLOUDFLARE_API_TOKEN"; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Missing Production environment variable CLOUDFLARE_ACCOUNT_ID"; exit 1; }
       - name: Install workspace dependencies
         run: npm install --no-package-lock --no-audit --no-fund
       - name: Build published project releases
         run: npm run build:worker
       - name: Deploy production Worker
-        run: npx wrangler deploy
+        run: npx --yes wrangler@4.136.3 deploy
