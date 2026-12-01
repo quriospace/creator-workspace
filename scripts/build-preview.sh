@@ -40,13 +40,10 @@ function safeCopy(source, destination) {
     filter: entry => {
       const relative = path.relative(source, entry);
       if (!relative) return true;
-      return relative.split(path.sep).every(part => {
-        const lower = part.toLowerCase();
-        return !blocked.has(lower) &&
-          lower !== ".env" &&
-          !lower.startsWith(".env.") &&
-          !/\.(pem|key|p12|pfx)$/i.test(part);
-      });
+      if (lstatSync(entry).isSymbolicLink()) {
+        throw new Error("Symbolic links are not allowed in Preview project sources: " + entry);
+      }
+      return relative.split(path.sep).every(part => !isBlocked(part));
     }
   });
 }
