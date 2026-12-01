@@ -42,13 +42,9 @@ const manifest = JSON.parse(readFileSync(requireFile("portfolio/portfolio.json")
 if (manifest.schema_version !== 1 || !Array.isArray(manifest.projects) || Object.keys(manifest).some(key => !["schema_version", "projects"].includes(key))) fail("Invalid portfolio manifest.");
 const profile = JSON.parse(readFileSync(requireFile("creator/profile.json"), "utf8"));
 
-const expectedProfile = {
-  schema_version: 1,
-  display_name: "Your name",
-  tagline: "A collection of projects, experiments and ideas — made one curious step at a time.",
-  bio: "This space is for trying ideas, learning by doing and turning small sparks of curiosity into things you can explore.",
-  location: ""
-};
+const expectedProfile = JSON.parse(
+  readFileSync(new URL("../creator/profile.defaults.json", import.meta.url), "utf8")
+);
 if (JSON.stringify(profile) !== JSON.stringify(expectedProfile)) {
   fail("Preview creator profile must contain only the approved synthetic defaults.");
 }
