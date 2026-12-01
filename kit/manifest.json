@@ -17,7 +17,8 @@
     "playwright.config.ts",
     "wrangler.jsonc",
     "index.html",
-    "assets/"
+    "assets/",
+    "creator/profile.defaults.json"
   ],
   "creator_owned_paths": [
     "projects/",
