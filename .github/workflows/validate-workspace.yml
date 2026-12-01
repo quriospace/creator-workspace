@@ -84,6 +84,11 @@ jobs:
           node --check scripts/validate-backend.mjs
           node --check scripts/write-creator-profile.mjs
           node --check scripts/validate-preview-artifact.mjs
+          CREATOR_DISPLAY_NAME="Preview must ignore this" node scripts/write-creator-profile.mjs preview _profile-preview.json
+          jq -e '.display_name == "Your name"' _profile-preview.json >/dev/null
+          CREATOR_DISPLAY_NAME="CI Creator" node scripts/write-creator-profile.mjs production _profile-production.json
+          jq -e '.display_name == "CI Creator"' _profile-production.json >/dev/null
+          rm -f _profile-preview.json _profile-production.json
           bash -n scripts/build-worker-assets.sh
           bash -n scripts/build-preview.sh
           bash -n scripts/build-test-site.sh
