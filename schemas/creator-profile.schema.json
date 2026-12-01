@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Public creator profile",
+  "type": "object",
+  "required": ["schema_version", "display_name", "tagline", "bio", "location"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "display_name": { "type": "string", "minLength": 1, "maxLength": 80 },
+    "tagline": { "type": "string", "minLength": 1, "maxLength": 180 },
+    "bio": { "type": "string", "minLength": 1, "maxLength": 600 },
+    "location": { "type": "string", "maxLength": 80 }
+  },
+  "additionalProperties": false
+}

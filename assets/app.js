@@ -63,4 +63,43 @@ async function loadPortfolio() {
   }
 }
 
+async function loadCreatorProfile() {
+  try {
+    const response = await fetch("./creator/profile.json", { cache: "no-store" });
+    if (!response.ok) return;
+    const profile = await response.json();
+    if (
+      profile.schema_version !== 1 ||
+      typeof profile.display_name !== "string" ||
+      typeof profile.tagline !== "string" ||
+      typeof profile.bio !== "string" ||
+      typeof profile.location !== "string"
+    ) return;
+
+    document.querySelectorAll("[data-creator-name]").forEach(element => {
+      element.textContent = profile.display_name;
+    });
+    document.querySelectorAll("[data-creator-tagline]").forEach(element => {
+      element.textContent = profile.tagline;
+    });
+    document.querySelectorAll("[data-creator-bio]").forEach(element => {
+      element.textContent = profile.bio;
+    });
+
+    const homeLink = document.querySelector("[data-creator-home]");
+    if (homeLink) homeLink.setAttribute("aria-label", profile.display_name + " home");
+
+    const location = document.querySelector("[data-creator-location]");
+    if (location) {
+      location.textContent = profile.location;
+      location.hidden = !profile.location;
+    }
+
+    document.title = profile.display_name + " — Projects, experiments & ideas";
+  } catch (error) {
+    console.warn("Creator profile unavailable; using the safe page defaults.", error);
+  }
+}
+
 loadPortfolio();
+loadCreatorProfile();

@@ -82,6 +82,8 @@ jobs:
           node --check scripts/create-project.mjs
           node --check scripts/validate-workspace.mjs
           node --check scripts/validate-backend.mjs
+          node --check scripts/write-creator-profile.mjs
+          node --check scripts/validate-preview-artifact.mjs
           bash -n scripts/build-worker-assets.sh
           bash -n scripts/build-preview.sh
           bash -n scripts/build-test-site.sh
@@ -111,9 +113,14 @@ jobs:
           node --input-type=module -e 'import fs from "node:fs"; const file="portfolio/portfolio.json"; const data=JSON.parse(fs.readFileSync(file,"utf8")); data.projects=[{project_id:"sample-project",version:"0.1.0",tag:"project/sample-project/v0.1.0",title:"Sample Project",summary:"Temporary fixture",category:"learning"}]; fs.writeFileSync(file,JSON.stringify(data,null,2)+"\n");'
           node scripts/validate-workspace.mjs
           bash scripts/build-worker-assets.sh
+          test -s _site/creator/profile.json
+          jq -e '.display_name == "Your name" and .location == ""' _site/creator/profile.json >/dev/null
           test -s _site/projects/sample-project/index.html
           test -s _site/projects/sample-project/project.json
           bash scripts/build-preview.sh
+          test -s _site/creator/profile.json
+          jq -e '.display_name == "Your name" and .location == ""' _site/creator/profile.json >/dev/null
+          node scripts/validate-preview-artifact.mjs _site
           test -s _preview/index.html
           test -s _preview/projects/sample-project/index.html
           test -s _preview/projects/sample-project/project.json

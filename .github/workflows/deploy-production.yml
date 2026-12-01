@@ -63,6 +63,8 @@ jobs:
   deploy:
     permissions:
       contents: read
+    outputs:
+      deployed: ${{ steps.freshness.outputs.deploy }}
     needs: [create-release-tags, build]
     if: ${{ needs.create-release-tags.result == 'success' && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
@@ -116,7 +118,7 @@ jobs:
 
   smoke:
     needs: deploy
-    if: ${{ needs.deploy.result == 'success' && vars.WORKER_PRODUCTION_URL != '' }}
+    if: ${{ needs.deploy.result == 'success' && needs.deploy.outputs.deployed == 'true' && vars.WORKER_PRODUCTION_URL != '' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read

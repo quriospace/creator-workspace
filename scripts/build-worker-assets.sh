@@ -4,6 +4,8 @@ rm -rf _site
 mkdir -p _site
 cp index.html _site/
 cp -R assets content images shared portfolio _site/
+mkdir -p _site/creator
+node scripts/write-creator-profile.mjs production _site/creator/profile.json
 node scripts/validate-workspace.mjs
 
 node --input-type=module <<'NODE'
