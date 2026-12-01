@@ -39,7 +39,7 @@ function inspectDirectory(directory, relative = "") {
 
 requireFile("index.html");
 const manifest = JSON.parse(readFileSync(requireFile("portfolio/portfolio.json"), "utf8"));
-if (manifest.schema_version !== 1 || !Array.isArray(manifest.projects)) fail("Invalid portfolio manifest.");
+if (manifest.schema_version !== 1 || !Array.isArray(manifest.projects) || Object.keys(manifest).some(key => !["schema_version", "projects"].includes(key))) fail("Invalid portfolio manifest.");
 const profile = JSON.parse(readFileSync(requireFile("creator/profile.json"), "utf8"));
 
 const expectedProfile = {
@@ -72,9 +72,11 @@ for (const item of manifest.projects) {
 }
 
 const projectRoot = path.join(root, "projects");
-const actualProjects = existsSync(projectRoot)
-  ? readdirSync(projectRoot).filter(name => lstatSync(path.join(projectRoot, name)).isDirectory()).sort()
-  : [];
+const projectEntries = existsSync(projectRoot) ? readdirSync(projectRoot) : [];
+if (projectEntries.some(name => !lstatSync(path.join(projectRoot, name)).isDirectory())) {
+  fail("The projects directory may contain only selected project directories.");
+}
+const actualProjects = projectEntries.sort();
 if (JSON.stringify(actualProjects) !== JSON.stringify([...selected].sort())) {
   fail("Preview must contain exactly the projects selected by portfolio/portfolio.json.");
 }
