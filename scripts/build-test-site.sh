@@ -4,7 +4,7 @@ set -euo pipefail
 # Exercise Preview with synthetic defaults and Production with synthetic
 # creator-profile variables. This script only builds a local Playwright site;
 # it never deploys or pushes tags.
-export CREATOR_DISPLAY_NAME="CurioSpace Test Creator"
+export CREATOR_DISPLAY_NAME="Automated Test Creator"
 export CREATOR_TAGLINE="A test tagline for the creator profile."
 export CREATOR_BIO="A synthetic profile used only by automated tests."
 export CREATOR_LOCATION="Test Location"
@@ -16,8 +16,9 @@ bash scripts/build-preview.sh
 node --input-type=module <<'NODE'
 import { readFileSync } from "node:fs";
 const profile = JSON.parse(readFileSync("_site/creator/profile.json", "utf8"));
-if (profile.display_name !== "Your name" || profile.location !== "") {
-  throw new Error("Preview creator profile must use synthetic defaults.");
+const defaults = JSON.parse(readFileSync("creator/profile.defaults.json", "utf8"));
+if (JSON.stringify(profile) !== JSON.stringify(defaults)) {
+  throw new Error("Preview creator profile must match the canonical synthetic defaults.");
 }
 NODE
 
