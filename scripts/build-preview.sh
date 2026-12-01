@@ -56,16 +56,18 @@ for (const entry of registry.projects) {
       existsSync(path.join(source, "vite.config.ts"));
 
     if (isViteProject) {
-      // The build receives no backend credentials or creator profile values.
+      // Only public Development backend settings may reach the PR-controlled Vite build.
+      // Never pass production settings, provider secrets or creator profile values.
       execFileSync("npm", ["install", "--prefix", source, "--no-package-lock", "--no-audit", "--no-fund"], { stdio: "inherit" });
       const buildEnv = { ...process.env, VITE_SUPABASE_APP_ID: id };
       for (const key of Object.keys(buildEnv)) {
-        if (key.startsWith("CREATOR_")) delete buildEnv[key];
+        if (key.startsWith("CREATOR_") || key.startsWith("VITE_")) delete buildEnv[key];
       }
       delete buildEnv.CLOUDFLARE_API_TOKEN;
-      delete buildEnv.VITE_SUPABASE_URL;
-      delete buildEnv.VITE_SUPABASE_PUBLISHABLE_KEY;
-      delete buildEnv.VITE_TURNSTILE_SITE_KEY;
+      for (const key of ["VITE_SUPABASE_URL", "VITE_SUPABASE_PUBLISHABLE_KEY", "VITE_TURNSTILE_SITE_KEY"]) {
+        if (process.env[key]) buildEnv[key] = process.env[key];
+      }
+      buildEnv.VITE_SUPABASE_APP_ID = id;
       execFileSync("npm", ["run", "build", "--prefix", source, "--", "--outDir", destination], {
         stdio: "inherit",
         env: buildEnv
