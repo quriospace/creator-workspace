@@ -76,6 +76,27 @@ jobs:
 
       - name: Validate current workspace
         run: node scripts/validate-workspace.mjs
+      - name: Verify Preview uses Development backend variables
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          const workflow = fs.readFileSync(".github/workflows/preview-projects.yml", "utf8");
+          const expected = [
+            "VITE_SUPABASE_URL: \u0024{{ vars.DEVELOPMENT_VITE_SUPABASE_URL }}",
+            "VITE_SUPABASE_PUBLISHABLE_KEY: \u0024{{ vars.DEVELOPMENT_VITE_SUPABASE_PUBLISHABLE_KEY }}",
+            "VITE_TURNSTILE_SITE_KEY: \u0024{{ vars.DEVELOPMENT_VITE_TURNSTILE_SITE_KEY }}"
+          ];
+          for (const line of expected) {
+            const matches = workflow.split("\\n").filter(candidate => candidate.trim() === line);
+            if (matches.length !== 1) {
+              throw new Error("Preview workflow must map exactly once: " + line);
+            }
+          }
+          if (/\\$\\{\\{\\s*vars\\.PRODUCTION_VITE_(SUPABASE_URL|SUPABASE_PUBLISHABLE_KEY|TURNSTILE_SITE_KEY)\\s*\\}\\}/.test(workflow)) {
+            throw new Error("Production backend variables must never be mapped into PR Preview builds.");
+          }
+          console.log("Preview backend mappings use Development variables only.");
+          NODE
       - name: Check script syntax
         if: steps.scope.outputs.scripts == 'true'
         run: |
