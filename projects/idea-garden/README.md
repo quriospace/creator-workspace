@@ -10,14 +10,14 @@ Use invented ideas only. Anonymous identities cannot be recovered after browser 
 
 ## Configuration
 
-The Cloudflare branch preview uses the workspace development Supabase project and these public build variables:
+The Cloudflare branch preview uses the workspace Development Supabase project. GitHub Actions maps these repository variables to the public Vite build variables:
 
 - `VITE_SUPABASE_URL`
 - `VITE_SUPABASE_PUBLISHABLE_KEY`
 - `VITE_SUPABASE_APP_ID=idea-garden`
 - `VITE_TURNSTILE_SITE_KEY`
 
-The Turnstile sitekey is public. Its secret is configured only in Supabase Auth CAPTCHA settings. Never put service-role keys, the Turnstile secret, passwords or tokens in Git, Vite variables or chat.
+The repository variables are named `DEVELOPMENT_VITE_SUPABASE_URL`, `DEVELOPMENT_VITE_SUPABASE_PUBLISHABLE_KEY`, and `DEVELOPMENT_VITE_TURNSTILE_SITE_KEY`. Production builds use the separate `PRODUCTION_VITE_*` variables. The Turnstile sitekey is public. Its secret is configured only in Supabase Auth CAPTCHA settings. Never put service-role keys, the Turnstile secret, passwords or tokens in Git, Vite variables or chat.
 
 For local development, copy `.env.example` to `.env.local` and use a dedicated development setup. Do not point local or preview builds at production data.
 

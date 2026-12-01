@@ -76,6 +76,28 @@ jobs:
 
       - name: Validate current workspace
         run: node scripts/validate-workspace.mjs
+      - name: Verify Preview uses Development backend variables
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          const workflow = fs.readFileSync(".github/workflows/preview-projects.yml", "utf8");
+          const expected = [
+            "VITE_SUPABASE_URL: \u0024{{ vars.DEVELOPMENT_VITE_SUPABASE_URL }}",
+            "VITE_SUPABASE_PUBLISHABLE_KEY: \u0024{{ vars.DEVELOPMENT_VITE_SUPABASE_PUBLISHABLE_KEY }}",
+            "VITE_TURNSTILE_SITE_KEY: \u0024{{ vars.DEVELOPMENT_VITE_TURNSTILE_SITE_KEY }}"
+          ];
+          for (const line of expected) {
+            const matches = workflow.split("\n").filter(candidate => candidate.trim() === line);
+            if (matches.length !== 1) {
+              throw new Error("Preview workflow must map exactly once: " + line);
+            }
+          }
+          const productionVariablePrefix = "$" + "{{ vars.PRODUCTION_VITE_";
+          if (workflow.includes(productionVariablePrefix)) {
+            throw new Error("Production backend variables must never be mapped into PR Preview builds.");
+          }
+          console.log("Preview backend mappings use Development variables only.");
+          NODE
       - name: Check script syntax
         if: steps.scope.outputs.scripts == 'true'
         run: |
@@ -121,13 +143,21 @@ jobs:
           test -s _site/creator/profile.json
           jq -e '.display_name == "Your name" and .location == ""' _site/creator/profile.json >/dev/null
           test -s _site/projects/sample-project/index.html
+          test ! -e _site/projects/idea-garden/index.html
           test -s _site/projects/sample-project/project.json
+          VITE_SUPABASE_URL="https://preview-dev.example.supabase.co" \
+          VITE_SUPABASE_PUBLISHABLE_KEY="sb_publishable_preview_test" \
+          VITE_TURNSTILE_SITE_KEY="preview-turnstile-site-key" \
           bash scripts/build-preview.sh
+          grep -R -Fq "https://preview-dev.example.supabase.co" _site/projects/idea-garden/assets
+          grep -R -Fq "sb_publishable_preview_test" _site/projects/idea-garden/assets
+          grep -R -Fq "preview-turnstile-site-key" _site/projects/idea-garden/assets
           test -s _site/creator/profile.json
           jq -e '.display_name == "Your name" and .location == ""' _site/creator/profile.json >/dev/null
           node scripts/validate-preview-artifact.mjs _site
           test -s _preview/index.html
           test -s _preview/projects/sample-project/index.html
+          test -s _site/projects/idea-garden/index.html
           test -s _preview/projects/sample-project/project.json
       - name: Test immutable, idempotent and publish release automation
         if: steps.scope.outputs.release == 'true'
