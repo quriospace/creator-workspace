@@ -64,7 +64,16 @@ jobs:
       - name: Install workspace dependencies
         run: npm install --no-package-lock --no-audit --no-fund
       - name: Build Preview with every registered project from the PR
-        run: npm run build:preview
+        env:
+          VITE_SUPABASE_URL: ${{ vars.DEVELOPMENT_VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.DEVELOPMENT_VITE_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_TURNSTILE_SITE_KEY: ${{ vars.DEVELOPMENT_VITE_TURNSTILE_SITE_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$VITE_SUPABASE_URL" || { echo "Missing repository variable DEVELOPMENT_VITE_SUPABASE_URL"; exit 1; }
+          test -n "$VITE_SUPABASE_PUBLISHABLE_KEY" || { echo "Missing repository variable DEVELOPMENT_VITE_SUPABASE_PUBLISHABLE_KEY"; exit 1; }
+          test -n "$VITE_TURNSTILE_SITE_KEY" || { echo "Missing repository variable DEVELOPMENT_VITE_TURNSTILE_SITE_KEY"; exit 1; }
+          npm run build:preview
       - name: Validate the generated Preview artifact
         run: node scripts/validate-preview-artifact.mjs _site
       - uses: actions/upload-artifact@v4
@@ -214,7 +223,7 @@ jobs:
               "- Prospective merge: " + process.env.MERGE_SHA.slice(0, 12),
               "- Preview: " + process.env.PREVIEW_URL,
               "",
-              "This preview uses a Preview-only manifest generated from projects registered in the PR, including unreleased demo apps, with the synthetic creator profile. The build had no Cloudflare credentials, backend configuration, production data or creator-profile variables. Comment /preview again after further changes."
+              "This preview uses a Preview-only manifest generated from projects registered in the PR, including unreleased demo apps, with the synthetic creator profile. The build used only public Development Supabase and Turnstile site-key configuration; it had no production backend settings, Cloudflare credentials or creator-profile variables. Comment /preview again after further changes."
             ].join("\n");
             await github.rest.issues.createComment({
               owner: context.repo.owner,
