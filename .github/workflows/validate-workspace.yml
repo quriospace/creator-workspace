@@ -96,7 +96,6 @@ jobs:
           if (workflow.includes(productionVariablePrefix)) {
             throw new Error("Production backend variables must never be mapped into PR Preview builds.");
           }
-          }
           console.log("Preview backend mappings use Development variables only.");
           NODE
       - name: Check script syntax
