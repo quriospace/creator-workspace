@@ -1,30 +1,32 @@
-name: Deploy Cloudflare branch preview
+name: Deploy Cloudflare PR preview
 on:
   issue_comment:
     types: [created]
+  pull_request_target:
+    types: [closed]
 permissions: {}
 concurrency:
-  group: cloudflare-preview-pr-${{ github.event.issue.number }}
-  cancel-in-progress: true
+  group: cloudflare-preview-pr-${{ github.event.issue.number || github.event.pull_request.number }}
+  cancel-in-progress: false
+
 jobs:
   build:
     if: >-
-      ${{ github.event.issue.pull_request &&
+      ${{ github.event_name == 'issue_comment' &&
+          github.event.issue.pull_request &&
           github.event.comment.body == '/preview' &&
-          contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) }}
+          contains(fromJSON('["OWNER","COLLABORATOR"]'), github.event.comment.author_association) }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
       pull-requests: read
-    env:
-      VITE_SUPABASE_URL: ${{ vars.DEVELOPMENT_VITE_SUPABASE_URL }}
-      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.DEVELOPMENT_VITE_SUPABASE_PUBLISHABLE_KEY }}
-      VITE_TURNSTILE_SITE_KEY: ${{ vars.DEVELOPMENT_VITE_TURNSTILE_SITE_KEY }}
     outputs:
       head_sha: ${{ steps.pr.outputs.head_sha }}
+      merge_sha: ${{ steps.pr.outputs.merge_sha }}
       head_ref: ${{ steps.pr.outputs.head_ref }}
+      head_repo: ${{ steps.pr.outputs.head_repo }}
     steps:
-      - name: Resolve trusted same-repository PR head
+      - name: Resolve the open PR and its prospective merge commit
         id: pr
         uses: actions/github-script@v7
         with:
@@ -35,17 +37,25 @@ jobs:
               repo: context.repo.repo,
               pull_number: number
             });
+            const baseRepository = context.repo.owner + "/" + context.repo.repo;
             if (pr.state !== "open") throw new Error("The pull request must be open.");
-            if (!pr.head.repo || pr.head.repo.full_name !== context.repo.owner + "/" + context.repo.repo) {
-              throw new Error("Preview deployment is limited to branches in this repository.");
+            if (pr.base.repo.full_name !== baseRepository) {
+              throw new Error("The pull request must target this repository.");
+            }
+            if (!pr.head.repo) throw new Error("The pull request source repository is unavailable.");
+            if (pr.mergeable !== true || !pr.merge_commit_sha) {
+              throw new Error("GitHub has not produced a clean prospective merge commit. Resolve conflicts and retry /preview.");
             }
             core.setOutput("head_sha", pr.head.sha);
+            core.setOutput("merge_sha", pr.merge_commit_sha);
             core.setOutput("head_ref", pr.head.ref);
-            core.setOutput("pr_number", String(number));
-      - name: Check out the exact PR commit
+            core.setOutput("head_repo", pr.head.repo.full_name);
+
+      - name: Check out the exact prospective merge commit
         uses: actions/checkout@v4
         with:
-          ref: ${{ steps.pr.outputs.head_sha }}
+          repository: ${{ github.repository }}
+          ref: ${{ steps.pr.outputs.merge_sha }}
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -53,23 +63,29 @@ jobs:
           node-version: 22
       - name: Install workspace dependencies
         run: npm install --no-package-lock --no-audit --no-fund
-      - name: Build Preview assets without deployment credentials
+      - name: Build Preview with synthetic creator defaults and the PR portfolio
         run: npm run build:preview
+      - name: Validate the generated Preview artifact
+        run: node scripts/validate-preview-artifact.mjs _site
       - uses: actions/upload-artifact@v4
         with:
           name: preview-assets-${{ github.run_id }}
           path: _site
           if-no-files-found: error
           retention-days: 1
+
   deploy:
     needs: build
+    if: ${{ needs.build.result == 'success' }}
     runs-on: ubuntu-latest
+    outputs:
+      preview_url: ${{ steps.preview.outputs.preview_url }}
     permissions:
       contents: read
-      issues: write
-      pull-requests: write
+      pull-requests: read
     env:
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_PREVIEW_WORKER_NAME: ${{ vars.CLOUDFLARE_PREVIEW_WORKER_NAME }}
       WRANGLER_SEND_METRICS: "false"
     steps:
       - name: Check out trusted deployment configuration
@@ -84,20 +100,55 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install Wrangler before exposing deployment credentials
-        run: npm install --no-save --no-package-lock --no-audit --no-fund wrangler@4.136.3
-      - name: Validate repository deployment configuration
+      - name: Install isolated Wrangler CLI without lifecycle scripts
         run: |
+          mkdir -p "$RUNNER_TEMP/wrangler"
+          npm install --prefix "$RUNNER_TEMP/wrangler" --no-save --no-package-lock --ignore-scripts --no-audit --no-fund wrangler@4.136.3
+      - name: Validate the dedicated Preview Worker and trusted configuration
+        run: |
+          set -euo pipefail
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Missing repository variable CLOUDFLARE_ACCOUNT_ID"; exit 1; }
-      - name: Deploy the already-built PR assets
+          test -n "$CLOUDFLARE_PREVIEW_WORKER_NAME" || { echo "Missing repository variable CLOUDFLARE_PREVIEW_WORKER_NAME"; exit 1; }
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          const config = JSON.parse(fs.readFileSync("wrangler.jsonc", "utf8"));
+          const previewName = process.env.CLOUDFLARE_PREVIEW_WORKER_NAME;
+          if (!/^[a-z0-9-]+$/.test(previewName)) throw new Error("Preview Worker name must use lowercase letters, digits and hyphens.");
+          if (previewName === config.name) throw new Error("Preview Worker must be different from the production Worker.");
+          if (Object.keys(config.previews ?? {}).length !== 0) {
+            throw new Error("Keep the trusted Preview configuration empty until isolated Preview-only bindings are deliberately designed.");
+          }
+          NODE
+          node scripts/validate-preview-artifact.mjs _site
+      - name: Verify the PR has not changed before deployment
+        uses: actions/github-script@v7
+        env:
+          EXPECTED_HEAD_SHA: ${{ needs.build.outputs.head_sha }}
+          EXPECTED_MERGE_SHA: ${{ needs.build.outputs.merge_sha }}
+        with:
+          script: |
+            const { data: pr } = await github.rest.pulls.get({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: context.issue.number
+            });
+            if (pr.state !== "open" ||
+                pr.head.sha !== process.env.EXPECTED_HEAD_SHA ||
+                pr.merge_commit_sha !== process.env.EXPECTED_MERGE_SHA) {
+              throw new Error("The PR changed while this Preview was building. A newer /preview request is required.");
+            }
+      - name: Deploy the built artifact to the dedicated Preview Worker
         id: preview
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           PR_NUMBER: ${{ github.event.issue.number }}
+          HEAD_SHA: ${{ needs.build.outputs.head_sha }}
         run: |
           set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing repository secret CLOUDFLARE_API_TOKEN"; exit 1; }
+          wrangler="$RUNNER_TEMP/wrangler/node_modules/.bin/wrangler"
           set +e
-          output="$(./node_modules/.bin/wrangler preview --name "pr-$PR_NUMBER" --message "PR #$PR_NUMBER commit \${{ needs.build.outputs.head_sha }}" --json 2>&1)"
+          output="$("$wrangler" preview --worker-name "$CLOUDFLARE_PREVIEW_WORKER_NAME" --ignore-base-config --name "pr-$PR_NUMBER" --tag "$HEAD_SHA" --message "PR #$PR_NUMBER merge preview for $HEAD_SHA" --json 2>&1)"
           status=$?
           set -e
           printf '%s\n' "$output"
@@ -105,22 +156,69 @@ jobs:
           json="$(printf '%s\n' "$output" | sed -n '/^{/,$p')"
           preview_url="$(printf '%s\n' "$json" | jq -er '.preview.urls[0]')"
           echo "preview_url=$preview_url" >> "$GITHUB_OUTPUT"
-      - name: Comment with Preview URL
+
+  smoke:
+    needs: [build, deploy]
+    if: ${{ needs.deploy.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      E2E_BASE_URL: ${{ needs.deploy.outputs.preview_url }}
+      E2E_EXPECT_SYNTHETIC_PROFILE: "true"
+    steps:
+      - name: Check out the exact prospective merge commit for its smoke test
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository }}
+          ref: ${{ needs.build.outputs.merge_sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-package-lock --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: Smoke-test the deployed Preview and its actual PR portfolio
+        run: npx playwright test tests/e2e/portfolio-smoke.spec.ts
+
+  comment:
+    needs: [build, deploy, smoke]
+    if: ${{ needs.smoke.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+      pull-requests: read
+    steps:
+      - name: Comment only if the tested PR revision is still current
         uses: actions/github-script@v7
         env:
-          PREVIEW_URL: ${{ steps.preview.outputs.preview_url }}
+          PREVIEW_URL: ${{ needs.deploy.outputs.preview_url }}
           HEAD_SHA: ${{ needs.build.outputs.head_sha }}
+          MERGE_SHA: ${{ needs.build.outputs.merge_sha }}
           HEAD_REF: ${{ needs.build.outputs.head_ref }}
+          HEAD_REPO: ${{ needs.build.outputs.head_repo }}
         with:
           script: |
+            const { data: pr } = await github.rest.pulls.get({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: context.issue.number
+            });
+            if (pr.state !== "open" ||
+                pr.head.sha !== process.env.HEAD_SHA ||
+                pr.merge_commit_sha !== process.env.MERGE_SHA) {
+              core.notice("Preview passed, but the PR changed before the result could be posted. Request a fresh /preview.");
+              return;
+            }
             const body = [
-              "### Cloudflare branch Preview is ready",
+              "### Cloudflare Preview is ready",
               "",
-              "- Branch: `" + process.env.HEAD_REF + "`",
-              "- Commit: `" + process.env.HEAD_SHA.slice(0, 12) + "`",
+              "- PR source: " + process.env.HEAD_REPO + ":" + process.env.HEAD_REF,
+              "- PR head: " + process.env.HEAD_SHA.slice(0, 12),
+              "- Prospective merge: " + process.env.MERGE_SHA.slice(0, 12),
               "- Preview: " + process.env.PREVIEW_URL,
               "",
-              "The PR build ran without deployment credentials; the deployment job used trusted default-branch Wrangler configuration. Use synthetic data only. Comment `/preview` again after later changes to refresh it."
+              "This preview uses the PR's portfolio manifest and selected project releases, with the synthetic creator profile. The build had no creator-profile variables, production credentials or production data. Comment /preview again after further changes."
             ].join("\n");
             await github.rest.issues.createComment({
               owner: context.repo.owner,
@@ -128,13 +226,13 @@ jobs:
               issue_number: context.issue.number,
               body
             });
+
   report-failure:
-    if: failure()
-    needs: [build, deploy]
+    if: ${{ failure() && github.event_name == 'issue_comment' && github.event.comment.body == '/preview' }}
+    needs: [build, deploy, smoke, comment]
     runs-on: ubuntu-latest
     permissions:
       issues: write
-      pull-requests: write
     steps:
       - uses: actions/github-script@v7
         with:
@@ -143,5 +241,60 @@ jobs:
               owner: context.repo.owner,
               repo: context.repo.repo,
               issue_number: context.issue.number,
-              body: "The Cloudflare Preview request failed. See the **Deploy Cloudflare branch preview** workflow run for details."
+              body: "The Cloudflare Preview request failed or became stale. Check the Deploy Cloudflare PR preview workflow run for details. No production deployment was attempted."
             });
+
+  cleanup:
+    if: ${{ github.event_name == 'pull_request_target' && github.event.action == 'closed' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_PREVIEW_WORKER_NAME: ${{ vars.CLOUDFLARE_PREVIEW_WORKER_NAME }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - name: Check out trusted deployment configuration
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install isolated Wrangler CLI without lifecycle scripts
+        run: |
+          mkdir -p "$RUNNER_TEMP/wrangler"
+          npm install --prefix "$RUNNER_TEMP/wrangler" --no-save --no-package-lock --ignore-scripts --no-audit --no-fund wrangler@4.136.3
+      - name: Validate Preview Worker target
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Missing repository variable CLOUDFLARE_ACCOUNT_ID"; exit 1; }
+          test -n "$CLOUDFLARE_PREVIEW_WORKER_NAME" || { echo "Missing repository variable CLOUDFLARE_PREVIEW_WORKER_NAME"; exit 1; }
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          const config = JSON.parse(fs.readFileSync("wrangler.jsonc", "utf8"));
+          if (process.env.CLOUDFLARE_PREVIEW_WORKER_NAME === config.name) {
+            throw new Error("Refusing to clean up the production Worker.");
+          }
+          NODE
+      - name: Delete the closed PR Preview
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing repository secret CLOUDFLARE_API_TOKEN"; exit 1; }
+          wrangler="$RUNNER_TEMP/wrangler/node_modules/.bin/wrangler"
+          set +e
+          output="$("$wrangler" preview delete --worker-name "$CLOUDFLARE_PREVIEW_WORKER_NAME" --name "pr-$PR_NUMBER" --skip-confirmation 2>&1)"
+          status=$?
+          set -e
+          printf '%s\n' "$output"
+          if [ "$status" -ne 0 ]; then
+            if printf '%s' "$output" | grep -Eqi 'not found|does not exist|no preview|could not find'; then
+              echo "No Preview remained to clean up."
+              exit 0
+            fi
+            exit "$status"
+          fi
