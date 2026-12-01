@@ -63,7 +63,7 @@ jobs:
           node-version: 22
       - name: Install workspace dependencies
         run: npm install --no-package-lock --no-audit --no-fund
-      - name: Build Preview with synthetic creator defaults and the PR portfolio
+      - name: Build Preview with every registered project from the PR
         run: npm run build:preview
       - name: Validate the generated Preview artifact
         run: node scripts/validate-preview-artifact.mjs _site
@@ -144,7 +144,7 @@ jobs:
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing repository secret CLOUDFLARE_API_TOKEN"; exit 1; }
           wrangler="$RUNNER_TEMP/wrangler/node_modules/.bin/wrangler"
           set +e
-          output="$("$wrangler" preview --name "pr-$PR_NUMBER" --tag "$HEAD_SHA" --message "PR #$PR_NUMBER merge preview for $HEAD_SHA" --json 2>&1)"
+          output="$("$wrangler" preview --ignore-base-config --name "pr-$PR_NUMBER" --tag "$HEAD_SHA" --message "PR #$PR_NUMBER merge preview for $HEAD_SHA" --json 2>&1)"
           status=$?
           set -e
           printf '%s\n' "$output"
@@ -174,7 +174,7 @@ jobs:
           node-version: 22
       - run: npm install --no-package-lock --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
-      - name: Smoke-test the deployed Preview and its actual PR portfolio
+      - name: Smoke-test the deployed Preview and its generated project manifest
         run: npx playwright test tests/e2e/portfolio-smoke.spec.ts
 
   comment:
@@ -214,7 +214,7 @@ jobs:
               "- Prospective merge: " + process.env.MERGE_SHA.slice(0, 12),
               "- Preview: " + process.env.PREVIEW_URL,
               "",
-              "This preview uses the PR's portfolio manifest and selected project releases, with the synthetic creator profile. The build had no creator-profile variables, production credentials or production data. Comment /preview again after further changes."
+              "This preview uses a Preview-only manifest generated from projects registered in the PR, including unreleased demo apps, with the synthetic creator profile. The build had no Cloudflare credentials, backend configuration, production data or creator-profile variables. Comment /preview again after further changes."
             ].join("\n");
             await github.rest.issues.createComment({
               owner: context.repo.owner,

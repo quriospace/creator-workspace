@@ -2,7 +2,7 @@
 
 ## Standard deployment
 
-Use GitHub Actions as the only build/deploy controller. Production and Preview use separate Worker targets.
+Use GitHub Actions as the only build/deploy controller. Each repository has one Worker identity for both production and its isolated branch Previews; the kit and CurioSpace remain separate from each other.
 
 - Production: successful workspace validation for a push to main triggers the Production workflow. It creates immutable tags for reviewed release requests, builds published assets without Cloudflare credentials, then deploys them through the protected Production GitHub Environment. A separate smoke test runs only after deployment succeeds.
 - Preview: an authorized repository owner or collaborator comments exactly /preview on an open PR targeting this repository. This works for PRs from both forks and branches in the canonical repository.
@@ -20,8 +20,8 @@ Use GitHub Actions as the only build/deploy controller. Production and Preview u
 - The build checks out the exact prospective merge commit and executes PR-controlled build code in a credential-free job. It has read-only repository permissions and receives no Cloudflare token, production variables, development backend variables, or creator-profile variables. It strips Supabase URL, publishable-key and Turnstile build variables, so backend-dependent demo flows are visible as UI but are not live until a separately isolated Preview backend is deliberately configured.
 - The deployment job checks out the canonical repository's trusted default branch. It downloads the already-built static artifact; it does not check out, install dependencies from, or execute scripts from the PR.
 - Wrangler is installed into an isolated temporary directory with lifecycle scripts disabled. The Cloudflare token is injected only into the final Preview deployment step.
-- The deployment command uses the Worker name from trusted `wrangler.jsonc` and supplies only the PR-specific Preview name (`pr-<number>`). There is no separate Preview Worker identity or `CLOUDFLARE_PREVIEW_WORKER_NAME` variable. Keep the trusted Wrangler `previews` configuration empty unless Preview-only resources have been deliberately designed.
-- Keep the trusted Wrangler previews configuration empty unless Preview-only resources have been deliberately designed. Never attach production databases, buckets, KV namespaces, service bindings, secrets, or authentication sessions to Preview.
+- The deployment command uses the Worker name from trusted `wrangler.jsonc` and supplies only the PR-specific Preview name (`pr-<number>`). This produces URLs such as `pr-4-creator-workspace-kit.<subdomain>.workers.dev`. There is no separate Preview Worker identity or `CLOUDFLARE_PREVIEW_WORKER_NAME` variable.
+- Pass `--ignore-base-config` so dashboard Preview Base settings cannot silently add bindings or secrets. Keep the trusted Wrangler `previews` configuration empty until isolated Preview-only resources are deliberately designed. Never attach production databases, buckets, KV namespaces, service bindings, secrets, or authentication sessions to Preview.
 - Preview artifact validation runs again in the trusted deployment job. It rejects creator-owned preference files, unexpected portfolio fields, unselected projects, symlinks, environment files, credentials/key files, and Worker runtime files such as _worker.js and _routes.json.
 - A Preview URL is public unless Cloudflare Access is configured. Treat PR project content as public and do not put private details, credentials, or secrets in a PR merely because it is a fork.
 
@@ -44,12 +44,12 @@ Use GitHub Actions as the only build/deploy controller. Production and Preview u
 - CLOUDFLARE_API_TOKEN: repository secret. It is used only by the trusted deployment and cleanup steps.
 - Optional production profile variables: the four PRODUCTION_CREATOR_* values listed above.
 - Optional WORKER_PRODUCTION_URL: repository variable for production smoke testing; it must point to this repository's own production Worker URL.
-- The Cloudflare token should have only the permissions needed to manage Workers. A separate Cloudflare account for Preview provides a stronger account-level boundary than using a separate Worker name in the same account.
+- The Cloudflare token should have only the permissions needed to manage Workers. Worker Previews isolate branch code and Preview configuration under the same Worker, but any external account-level resources must still be deliberately isolated.
 
 ## Browser smoke-test boundaries
 
 - Pull-request validation runs local Playwright tests against a locally built site. It does not contact the production Worker.
-- After a Preview deployment succeeds, a credential-free Playwright job tests the deployed Preview URL, verifies the synthetic creator profile, and reads the actual deployed PR portfolio manifest and selected project page.
+- After a Preview deployment succeeds, a credential-free Playwright job tests the deployed Preview URL, verifies the synthetic creator profile, and reads the generated Preview project manifest and a registered project page.
 - The Preview smoke-test job has no Cloudflare token, no private creator data and read-only repository permissions.
 - Production browser smoke tests run only after the Production deploy job succeeds and only when WORKER_PRODUCTION_URL is configured. They validate the deployed production profile and portfolio without assuming synthetic creator details.
 - A successful deployment URL is posted to the PR only after the Preview smoke test passes and the PR head and prospective merge commit are still current.
