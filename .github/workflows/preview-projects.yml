@@ -85,7 +85,6 @@ jobs:
       pull-requests: read
     env:
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-      CLOUDFLARE_PREVIEW_WORKER_NAME: ${{ vars.CLOUDFLARE_PREVIEW_WORKER_NAME }}
       WRANGLER_SEND_METRICS: "false"
     steps:
       - name: Check out trusted deployment configuration
@@ -104,17 +103,14 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/wrangler"
           npm install --prefix "$RUNNER_TEMP/wrangler" --no-save --no-package-lock --ignore-scripts --no-audit --no-fund wrangler@4.136.3
-      - name: Validate the dedicated Preview Worker and trusted configuration
+      - name: Validate the configured Worker Preview and trusted configuration
         run: |
           set -euo pipefail
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Missing repository variable CLOUDFLARE_ACCOUNT_ID"; exit 1; }
-          test -n "$CLOUDFLARE_PREVIEW_WORKER_NAME" || { echo "Missing repository variable CLOUDFLARE_PREVIEW_WORKER_NAME"; exit 1; }
           node --input-type=module <<'NODE'
           import fs from "node:fs";
           const config = JSON.parse(fs.readFileSync("wrangler.jsonc", "utf8"));
-          const previewName = process.env.CLOUDFLARE_PREVIEW_WORKER_NAME;
-          if (!/^[a-z0-9-]+$/.test(previewName)) throw new Error("Preview Worker name must use lowercase letters, digits and hyphens.");
-          if (previewName === config.name) throw new Error("Preview Worker must be different from the production Worker.");
+          if (!/^[a-z0-9-]+$/.test(config.name)) throw new Error("Worker name in wrangler.jsonc must use lowercase letters, digits and hyphens.");
           if (Object.keys(config.previews ?? {}).length !== 0) {
             throw new Error("Keep the trusted Preview configuration empty until isolated Preview-only bindings are deliberately designed.");
           }
@@ -137,7 +133,7 @@ jobs:
                 pr.merge_commit_sha !== process.env.EXPECTED_MERGE_SHA) {
               throw new Error("The PR changed while this Preview was building. A newer /preview request is required.");
             }
-      - name: Deploy the built artifact to the dedicated Preview Worker
+      - name: Deploy the built artifact to the configured Worker Preview
         id: preview
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -148,7 +144,7 @@ jobs:
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing repository secret CLOUDFLARE_API_TOKEN"; exit 1; }
           wrangler="$RUNNER_TEMP/wrangler/node_modules/.bin/wrangler"
           set +e
-          output="$("$wrangler" preview --worker-name "$CLOUDFLARE_PREVIEW_WORKER_NAME" --ignore-base-config --name "pr-$PR_NUMBER" --tag "$HEAD_SHA" --message "PR #$PR_NUMBER merge preview for $HEAD_SHA" --json 2>&1)"
+          output="$("$wrangler" preview --name "pr-$PR_NUMBER" --tag "$HEAD_SHA" --message "PR #$PR_NUMBER merge preview for $HEAD_SHA" --json 2>&1)"
           status=$?
           set -e
           printf '%s\n' "$output"
@@ -251,7 +247,6 @@ jobs:
       contents: read
     env:
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-      CLOUDFLARE_PREVIEW_WORKER_NAME: ${{ vars.CLOUDFLARE_PREVIEW_WORKER_NAME }}
       PR_NUMBER: ${{ github.event.pull_request.number }}
       WRANGLER_SEND_METRICS: "false"
     steps:
@@ -271,12 +266,11 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Missing repository variable CLOUDFLARE_ACCOUNT_ID"; exit 1; }
-          test -n "$CLOUDFLARE_PREVIEW_WORKER_NAME" || { echo "Missing repository variable CLOUDFLARE_PREVIEW_WORKER_NAME"; exit 1; }
           node --input-type=module <<'NODE'
           import fs from "node:fs";
           const config = JSON.parse(fs.readFileSync("wrangler.jsonc", "utf8"));
-          if (process.env.CLOUDFLARE_PREVIEW_WORKER_NAME === config.name) {
-            throw new Error("Refusing to clean up the production Worker.");
+          if (!/^[a-z0-9-]+$/.test(config.name)) {
+            throw new Error("Invalid Worker name in trusted wrangler.jsonc.");
           }
           NODE
       - name: Delete the closed PR Preview
@@ -287,7 +281,7 @@ jobs:
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing repository secret CLOUDFLARE_API_TOKEN"; exit 1; }
           wrangler="$RUNNER_TEMP/wrangler/node_modules/.bin/wrangler"
           set +e
-          output="$("$wrangler" preview delete --worker-name "$CLOUDFLARE_PREVIEW_WORKER_NAME" --name "pr-$PR_NUMBER" --skip-confirmation 2>&1)"
+          output="$("$wrangler" preview delete --name "pr-$PR_NUMBER" --skip-confirmation 2>&1)"
           status=$?
           set -e
           printf '%s\n' "$output"
