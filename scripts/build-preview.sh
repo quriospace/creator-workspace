@@ -13,12 +13,27 @@ node scripts/write-creator-profile.mjs preview _preview/creator/profile.json
 
 node --input-type=module <<'NODE'
 import { execFileSync, spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
 const manifest = JSON.parse(readFileSync("portfolio/portfolio.json", "utf8"));
-const blocked = new Set([".git", "node_modules", ".wrangler", ".dev.vars", ".npmrc", ".ds_store", "thumbs.db"]);
+const blocked = new Set([".git", "node_modules", ".wrangler", ".dev.vars", ".npmrc", ".netrc", ".aws", ".ssh", ".ds_store", "thumbs.db", "id_rsa", "id_ed25519", "credentials", "credentials.json", "secrets.json", "token.json"]);
+function isBlocked(part) {
+  const lower = part.toLowerCase();
+  return blocked.has(lower) || lower === ".env" || lower.startsWith(".env.") || /\\.(pem|key|p12|pfx)$/i.test(part);
+}
+function sanitizeExtractedSource(directory) {
+  for (const name of readdirSync(directory)) {
+    const absolute = path.join(directory, name);
+    if (isBlocked(name)) {
+      rmSync(absolute, { recursive: true, force: true });
+      continue;
+    }
+    if (lstatSync(absolute).isSymbolicLink()) throw new Error("Symbolic links are not allowed in Preview project sources: " + absolute);
+    if (lstatSync(absolute).isDirectory()) sanitizeExtractedSource(absolute);
+  }
+}
 function safeCopy(source, destination) {
   cpSync(source, destination, {
     recursive: true,
@@ -58,6 +73,7 @@ for (const item of manifest.projects) {
       mkdirSync(source, { recursive: true });
       const archive = execFileSync("git", ["archive", "--format=tar", item.tag, "projects/" + id]);
       execFileSync("tar", ["-x", "-C", source, "--strip-components=2"], { input: archive });
+      sanitizeExtractedSource(source);
       console.log("Using published release " + item.tag + " for Preview.");
     } else {
       // A new publish request has no immutable tag until the reviewed merge

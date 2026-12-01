@@ -14,8 +14,9 @@ const requireFile = relative => {
 };
 
 const blockedNames = new Set([
-  ".git", "node_modules", ".wrangler", ".dev.vars", ".npmrc",
-  "_worker.js", "_routes.json", ".ds_store", "thumbs.db"
+  ".git", "node_modules", ".wrangler", ".dev.vars", ".npmrc", ".netrc", ".aws", ".ssh",
+  "_worker.js", "_routes.json", ".ds_store", "thumbs.db", "id_rsa", "id_ed25519",
+  "credentials", "credentials.json", "secrets.json", "token.json"
 ]);
 function isBlockedName(name) {
   const lower = name.toLowerCase();
