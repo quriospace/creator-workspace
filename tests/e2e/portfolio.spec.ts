@@ -1,14 +1,16 @@
 import { test, expect } from "@playwright/test";
 
-test("portfolio renders the generated creator profile", async ({ page, request }) => {
+test("portfolio renders the generated creator profile and uses configured values", async ({ page, request }) => {
   const response = await request.get("/creator/profile.json");
   expect(response.ok()).toBeTruthy();
   const profile = await response.json();
-  expect(profile.schema_version).toBe(1);
-  expect(typeof profile.display_name).toBe("string");
-  expect(typeof profile.tagline).toBe("string");
-  expect(typeof profile.bio).toBe("string");
-  expect(typeof profile.location).toBe("string");
+  expect(profile).toMatchObject({
+    schema_version: 1,
+    display_name: "CurioSpace Test Creator",
+    tagline: "A test tagline for the creator profile.",
+    bio: "A synthetic profile used only by automated tests.",
+    location: "Test Location"
+  });
 
   await page.goto("/");
   await expect(page).toHaveTitle(profile.display_name + " — Projects, experiments & ideas");
