@@ -6,7 +6,7 @@ test("portfolio renders the generated creator profile and uses configured values
   const profile = await response.json();
   expect(profile).toMatchObject({
     schema_version: 1,
-    display_name: "CurioSpace Test Creator",
+    display_name: "Automated Test Creator",
     tagline: "A test tagline for the creator profile.",
     bio: "A synthetic profile used only by automated tests.",
     location: "Test Location"
