@@ -64,6 +64,8 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    outputs:
+      preview_url: ${{ steps.preview.outputs.preview_url }}
     permissions:
       contents: read
       issues: write
@@ -130,7 +132,7 @@ jobs:
             });
   report-failure:
     if: failure()
-    needs: [build, deploy]
+    needs: [build, deploy, smoke]
     runs-on: ubuntu-latest
     permissions:
       issues: write
@@ -145,3 +147,24 @@ jobs:
               issue_number: context.issue.number,
               body: "The Cloudflare Preview request failed. See the **Deploy Cloudflare branch preview** workflow run for details."
             });
+
+  smoke:
+    needs: [build, deploy]
+    if: ${{ needs.deploy.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      E2E_BASE_URL: ${{ needs.deploy.outputs.preview_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.build.outputs.head_sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-package-lock --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: Smoke-test deployed Preview using synthetic data
+        run: npx playwright test tests/e2e/portfolio-smoke.spec.ts

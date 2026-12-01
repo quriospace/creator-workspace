@@ -27,31 +27,27 @@ done
 
 rm -rf _preview/.build
 
-python3 - <<'PY'
-from html import escape
-from pathlib import Path
-import json
-import re
-
-cards = []
-for metadata_path in sorted(Path("_preview/projects").glob("*/project.json")):
-    project = json.loads(metadata_path.read_text(encoding="utf-8"))
-    project_id = metadata_path.parent.name
-    if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", project_id):
-        raise SystemExit(f"Invalid project ID: {project_id}")
-    title = escape(str(project.get("title", project_id)))
-    summary = escape(str(project.get("summary", "")))
-    href = f"projects/{project_id}/"
-    cards.append(f'<li><a href="{escape(href, quote=True)}">{title}</a><p>{summary}</p></li>')
-
-page = """<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Workspace Preview</title><style>
-body{font:16px system-ui,sans-serif;max-width:800px;margin:48px auto;padding:0 20px;color:#202938;background:#f4f6fa}
-main{background:white;padding:32px;border-radius:18px}li{margin:18px 0}a{color:#24548a;font-weight:700}p{color:#596579}
-</style></head><body><main><h1>Workspace Preview</h1><p>Unreleased branch preview. Changes here are not part of the public portfolio.</p><ul>""" + "".join(cards) + """</ul></main></body></html>"""
-Path("_preview/index.html").write_text(page, encoding="utf-8")
-PY
-
+# Use the portfolio shell but never copy creator-owned portfolio data into a public Preview.
+mkdir -p _preview/assets _preview/portfolio
+cp index.html _preview/index.html
+cp -R assets/. _preview/assets/
+cat > _preview/portfolio/portfolio.json <<'JSON'
+{
+  "schema_version": 1,
+  "projects": [{
+    "project_id": "sample-project",
+    "version": "0.1.0",
+    "tag": "preview-fixture",
+    "title": "A sample project",
+    "summary": "Synthetic preview content used to check the portfolio layout.",
+    "category": "Example",
+    "featured": true
+  }]
+}
+JSON
+if [ ! -d "_preview/projects/sample-project" ]; then
+  mkdir -p _preview/projects/sample-project
+  printf '%s\n' '<!doctype html><html lang="en"><meta charset="utf-8"><title>Preview sample</title><body><h1>Preview sample project</h1><p>Synthetic Preview-only content.</p><a href="/">Back to portfolio</a></body></html>' > _preview/projects/sample-project/index.html
+fi
 rm -rf _site
 cp -R _preview _site

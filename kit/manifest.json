@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
-  "template_repository": "TEMPLATE_OWNER/TEMPLATE_REPOSITORY",
+  "template_repository": "housieadmin/creator-workspace-kit",
   "template_version": "0.1.0",
-  "template_commit": null,
+  "template_commit": "06c45195d4903d6205658851c8f37f03a00e281b",
   "managed_paths": [
     "AGENTS.md",
     "governance/",
@@ -15,7 +15,9 @@
     ".github/workflows/",
     "package.json",
     "playwright.config.ts",
-    "wrangler.jsonc"
+    "wrangler.jsonc",
+    "index.html",
+    "assets/"
   ],
   "creator_owned_paths": [
     "projects/",
