@@ -123,7 +123,13 @@ jobs:
           test -s _site/projects/sample-project/index.html
           test ! -e _site/projects/idea-garden/index.html
           test -s _site/projects/sample-project/project.json
+          VITE_SUPABASE_URL="https://preview-dev.example.supabase.co" \
+          VITE_SUPABASE_PUBLISHABLE_KEY="sb_publishable_preview_test" \
+          VITE_TURNSTILE_SITE_KEY="preview-turnstile-site-key" \
           bash scripts/build-preview.sh
+          grep -R -Fq "https://preview-dev.example.supabase.co" _site/projects/idea-garden/assets
+          grep -R -Fq "sb_publishable_preview_test" _site/projects/idea-garden/assets
+          grep -R -Fq "preview-turnstile-site-key" _site/projects/idea-garden/assets
           test -s _site/creator/profile.json
           jq -e '.display_name == "Your name" and .location == ""' _site/creator/profile.json >/dev/null
           node scripts/validate-preview-artifact.mjs _site
