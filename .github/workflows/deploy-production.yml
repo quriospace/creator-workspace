@@ -13,12 +13,12 @@ jobs:
   create-release-tags:
     permissions:
       contents: write
-    if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' }}
+    if: \${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: \${{ github.event.workflow_run.head_sha }}
           fetch-depth: 0
       - name: Configure Git identity
         run: |
@@ -26,7 +26,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
       - name: Create immutable tags for reviewed release requests
         env:
-          GITHUB_SHA: ${{ github.event.workflow_run.head_sha }}
+          GITHUB_SHA: \${{ github.event.workflow_run.head_sha }}
         run: |
           before="$(git rev-parse "$GITHUB_SHA^" 2>/dev/null || printf '%040d' 0)"
           GITHUB_EVENT_BEFORE="$before" bash scripts/create-release-tags.sh
@@ -35,16 +35,12 @@ jobs:
     needs: create-release-tags
     permissions:
       contents: read
-    if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' }}
+    if: \${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' }}
     runs-on: ubuntu-latest
-    env:
-      VITE_SUPABASE_URL: ${{ vars.PRODUCTION_VITE_SUPABASE_URL }}
-      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.PRODUCTION_VITE_SUPABASE_PUBLISHABLE_KEY }}
-      VITE_TURNSTILE_SITE_KEY: ${{ vars.PRODUCTION_VITE_TURNSTILE_SITE_KEY }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: \${{ github.event.workflow_run.head_sha }}
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
@@ -52,10 +48,18 @@ jobs:
       - name: Install workspace dependencies
         run: npm install --no-package-lock --no-audit --no-fund
       - name: Build published project releases without deployment credentials
+        env:
+          VITE_SUPABASE_URL: \${{ vars.PRODUCTION_VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: \${{ vars.PRODUCTION_VITE_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_TURNSTILE_SITE_KEY: \${{ vars.PRODUCTION_VITE_TURNSTILE_SITE_KEY }}
+          CREATOR_DISPLAY_NAME: \${{ vars.PRODUCTION_CREATOR_DISPLAY_NAME }}
+          CREATOR_TAGLINE: \${{ vars.PRODUCTION_CREATOR_TAGLINE }}
+          CREATOR_BIO: \${{ vars.PRODUCTION_CREATOR_BIO }}
+          CREATOR_LOCATION: \${{ vars.PRODUCTION_CREATOR_LOCATION }}
         run: npm run build:worker
       - uses: actions/upload-artifact@v4
         with:
-          name: production-assets-${{ github.run_id }}
+          name: production-assets-\${{ github.run_id }}
           path: _site
           if-no-files-found: error
           retention-days: 1
@@ -64,23 +68,23 @@ jobs:
     permissions:
       contents: read
     outputs:
-      deployed: ${{ steps.freshness.outputs.deploy }}
+      deployed: \${{ steps.freshness.outputs.deploy }}
     needs: [create-release-tags, build]
-    if: ${{ needs.create-release-tags.result == 'success' && needs.build.result == 'success' }}
+    if: \${{ needs.create-release-tags.result == 'success' && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     environment: Production
     env:
-      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_ACCOUNT_ID: \${{ vars.CLOUDFLARE_ACCOUNT_ID }}
       WRANGLER_SEND_METRICS: "false"
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: \${{ github.event.workflow_run.head_sha }}
           fetch-depth: 0
       - name: Check that this is still the latest validated main commit
         id: freshness
         env:
-          VALIDATED_SHA: ${{ github.event.workflow_run.head_sha }}
+          VALIDATED_SHA: \${{ github.event.workflow_run.head_sha }}
         run: |
           git fetch origin main
           current_main="$(git rev-parse origin/main)"
@@ -94,45 +98,47 @@ jobs:
         if: steps.freshness.outputs.deploy == 'true'
         with:
           node-version: 22
-      - name: Install Wrangler before exposing deployment credentials
+      - name: Install isolated Wrangler CLI before exposing deployment credentials
         if: steps.freshness.outputs.deploy == 'true'
-        run: npm install --no-save --no-package-lock --no-audit --no-fund wrangler@4.136.3
+        run: |
+          mkdir -p "$RUNNER_TEMP/wrangler"
+          npm install --prefix "$RUNNER_TEMP/wrangler" --no-save --no-package-lock --ignore-scripts --no-audit --no-fund wrangler@4.136.3
       - uses: actions/download-artifact@v4
         if: steps.freshness.outputs.deploy == 'true'
         with:
-          name: production-assets-${{ github.run_id }}
+          name: production-assets-\${{ github.run_id }}
           path: _site
       - name: Validate deployment configuration
         if: steps.freshness.outputs.deploy == 'true'
         run: |
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Missing repository variable CLOUDFLARE_ACCOUNT_ID"; exit 1; }
-          test -x node_modules/.bin/wrangler || { echo "Wrangler was not installed"; exit 1; }
+          test -x "$RUNNER_TEMP/wrangler/node_modules/.bin/wrangler" || { echo "Wrangler was not installed"; exit 1; }
           test -s _site/index.html || { echo "Production build artifact is missing"; exit 1; }
       - name: Deploy production Worker
         if: steps.freshness.outputs.deploy == 'true'
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing repository secret CLOUDFLARE_API_TOKEN"; exit 1; }
-          ./node_modules/.bin/wrangler deploy
+          "$RUNNER_TEMP/wrangler/node_modules/.bin/wrangler" deploy
 
   smoke:
     needs: deploy
-    if: ${{ needs.deploy.result == 'success' && needs.deploy.outputs.deployed == 'true' && vars.WORKER_PRODUCTION_URL != '' }}
+    if: \${{ needs.deploy.result == 'success' && needs.deploy.outputs.deployed == 'true' && vars.WORKER_PRODUCTION_URL != '' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
     env:
-      E2E_BASE_URL: ${{ vars.WORKER_PRODUCTION_URL }}
+      E2E_BASE_URL: \${{ vars.WORKER_PRODUCTION_URL }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: \${{ github.event.workflow_run.head_sha }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: npm install --no-package-lock --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
-      - name: Smoke-test production after deployment using synthetic data
+      - name: Smoke-test production after deployment
         run: npx playwright test tests/e2e/portfolio-smoke.spec.ts

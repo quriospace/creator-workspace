@@ -6,13 +6,13 @@ on:
     types: [closed]
 permissions: {}
 concurrency:
-  group: cloudflare-preview-pr-\${{ github.event.issue.number || github.event.pull_request.number }}
+  group: cloudflare-preview-pr-${{ github.event.issue.number || github.event.pull_request.number }}
   cancel-in-progress: false
 
 jobs:
   build:
     if: >-
-      \${{ github.event_name == 'issue_comment' &&
+      ${{ github.event_name == 'issue_comment' &&
           github.event.issue.pull_request &&
           github.event.comment.body == '/preview' &&
           contains(fromJSON('["OWNER","COLLABORATOR"]'), github.event.comment.author_association) }}
@@ -21,10 +21,10 @@ jobs:
       contents: read
       pull-requests: read
     outputs:
-      head_sha: \${{ steps.pr.outputs.head_sha }}
-      merge_sha: \${{ steps.pr.outputs.merge_sha }}
-      head_ref: \${{ steps.pr.outputs.head_ref }}
-      head_repo: \${{ steps.pr.outputs.head_repo }}
+      head_sha: ${{ steps.pr.outputs.head_sha }}
+      merge_sha: ${{ steps.pr.outputs.merge_sha }}
+      head_ref: ${{ steps.pr.outputs.head_ref }}
+      head_repo: ${{ steps.pr.outputs.head_repo }}
     steps:
       - name: Resolve the open PR and its prospective merge commit
         id: pr
@@ -54,8 +54,8 @@ jobs:
       - name: Check out the exact prospective merge commit
         uses: actions/checkout@v4
         with:
-          repository: \${{ github.repository }}
-          ref: \${{ steps.pr.outputs.merge_sha }}
+          repository: ${{ github.repository }}
+          ref: ${{ steps.pr.outputs.merge_sha }}
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -69,33 +69,33 @@ jobs:
         run: node scripts/validate-preview-artifact.mjs _site
       - uses: actions/upload-artifact@v4
         with:
-          name: preview-assets-\${{ github.run_id }}
+          name: preview-assets-${{ github.run_id }}
           path: _site
           if-no-files-found: error
           retention-days: 1
 
   deploy:
     needs: build
-    if: \${{ needs.build.result == 'success' }}
+    if: ${{ needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     outputs:
-      preview_url: \${{ steps.preview.outputs.preview_url }}
+      preview_url: ${{ steps.preview.outputs.preview_url }}
     permissions:
       contents: read
       pull-requests: read
     env:
-      CLOUDFLARE_ACCOUNT_ID: \${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-      CLOUDFLARE_PREVIEW_WORKER_NAME: \${{ vars.CLOUDFLARE_PREVIEW_WORKER_NAME }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_PREVIEW_WORKER_NAME: ${{ vars.CLOUDFLARE_PREVIEW_WORKER_NAME }}
       WRANGLER_SEND_METRICS: "false"
     steps:
       - name: Check out trusted deployment configuration
         uses: actions/checkout@v4
         with:
-          ref: \${{ github.event.repository.default_branch }}
+          ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          name: preview-assets-\${{ github.run_id }}
+          name: preview-assets-${{ github.run_id }}
           path: _site
       - uses: actions/setup-node@v4
         with:
@@ -123,8 +123,8 @@ jobs:
       - name: Verify the PR has not changed before deployment
         uses: actions/github-script@v7
         env:
-          EXPECTED_HEAD_SHA: \${{ needs.build.outputs.head_sha }}
-          EXPECTED_MERGE_SHA: \${{ needs.build.outputs.merge_sha }}
+          EXPECTED_HEAD_SHA: ${{ needs.build.outputs.head_sha }}
+          EXPECTED_MERGE_SHA: ${{ needs.build.outputs.merge_sha }}
         with:
           script: |
             const { data: pr } = await github.rest.pulls.get({
@@ -140,9 +140,9 @@ jobs:
       - name: Deploy the built artifact to the dedicated Preview Worker
         id: preview
         env:
-          CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
-          PR_NUMBER: \${{ github.event.issue.number }}
-          HEAD_SHA: \${{ needs.build.outputs.head_sha }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          PR_NUMBER: ${{ github.event.issue.number }}
+          HEAD_SHA: ${{ needs.build.outputs.head_sha }}
         run: |
           set -euo pipefail
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing repository secret CLOUDFLARE_API_TOKEN"; exit 1; }
@@ -159,19 +159,19 @@ jobs:
 
   smoke:
     needs: [build, deploy]
-    if: \${{ needs.deploy.result == 'success' }}
+    if: ${{ needs.deploy.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
     env:
-      E2E_BASE_URL: \${{ needs.deploy.outputs.preview_url }}
+      E2E_BASE_URL: ${{ needs.deploy.outputs.preview_url }}
       E2E_EXPECT_SYNTHETIC_PROFILE: "true"
     steps:
       - name: Check out the exact prospective merge commit for its smoke test
         uses: actions/checkout@v4
         with:
-          repository: \${{ github.repository }}
-          ref: \${{ needs.build.outputs.merge_sha }}
+          repository: ${{ github.repository }}
+          ref: ${{ needs.build.outputs.merge_sha }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -183,7 +183,7 @@ jobs:
 
   comment:
     needs: [build, deploy, smoke]
-    if: \${{ needs.smoke.result == 'success' }}
+    if: ${{ needs.smoke.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       issues: write
@@ -192,11 +192,11 @@ jobs:
       - name: Comment only if the tested PR revision is still current
         uses: actions/github-script@v7
         env:
-          PREVIEW_URL: \${{ needs.deploy.outputs.preview_url }}
-          HEAD_SHA: \${{ needs.build.outputs.head_sha }}
-          MERGE_SHA: \${{ needs.build.outputs.merge_sha }}
-          HEAD_REF: \${{ needs.build.outputs.head_ref }}
-          HEAD_REPO: \${{ needs.build.outputs.head_repo }}
+          PREVIEW_URL: ${{ needs.deploy.outputs.preview_url }}
+          HEAD_SHA: ${{ needs.build.outputs.head_sha }}
+          MERGE_SHA: ${{ needs.build.outputs.merge_sha }}
+          HEAD_REF: ${{ needs.build.outputs.head_ref }}
+          HEAD_REPO: ${{ needs.build.outputs.head_repo }}
         with:
           script: |
             const { data: pr } = await github.rest.pulls.get({
@@ -228,7 +228,7 @@ jobs:
             });
 
   report-failure:
-    if: \${{ failure() && github.event_name == 'issue_comment' && github.event.comment.body == '/preview' }}
+    if: ${{ failure() && github.event_name == 'issue_comment' && github.event.comment.body == '/preview' }}
     needs: [build, deploy, smoke, comment]
     runs-on: ubuntu-latest
     permissions:
@@ -245,20 +245,20 @@ jobs:
             });
 
   cleanup:
-    if: \${{ github.event_name == 'pull_request_target' && github.event.action == 'closed' }}
+    if: ${{ github.event_name == 'pull_request_target' && github.event.action == 'closed' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
     env:
-      CLOUDFLARE_ACCOUNT_ID: \${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-      CLOUDFLARE_PREVIEW_WORKER_NAME: \${{ vars.CLOUDFLARE_PREVIEW_WORKER_NAME }}
-      PR_NUMBER: \${{ github.event.pull_request.number }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_PREVIEW_WORKER_NAME: ${{ vars.CLOUDFLARE_PREVIEW_WORKER_NAME }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
       WRANGLER_SEND_METRICS: "false"
     steps:
       - name: Check out trusted deployment configuration
         uses: actions/checkout@v4
         with:
-          ref: \${{ github.event.repository.default_branch }}
+          ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -281,7 +281,7 @@ jobs:
           NODE
       - name: Delete the closed PR Preview
         env:
-          CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           set -euo pipefail
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing repository secret CLOUDFLARE_API_TOKEN"; exit 1; }
