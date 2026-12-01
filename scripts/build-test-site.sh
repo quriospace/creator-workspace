@@ -73,7 +73,7 @@ node --input-type=module <<'NODE'
 import { readFileSync } from "node:fs";
 const profile = JSON.parse(readFileSync("_site/creator/profile.json", "utf8"));
 const expected = {
-  display_name: "CurioSpace Test Creator",
+  display_name: "Automated Test Creator",
   tagline: "A test tagline for the creator profile.",
   bio: "A synthetic profile used only by automated tests.",
   location: "Test Location"
