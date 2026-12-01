@@ -17,11 +17,11 @@ Use GitHub Actions as the only build/deploy controller. Each repository has one 
 
 - The /preview command is accepted only when the commenter association is OWNER or COLLABORATOR. Organization membership alone is not sufficient.
 - The PR must be open and target the canonical repository. Fork PRs are supported.
-- The build checks out the exact prospective merge commit and executes PR-controlled build code in a credential-free job. It has read-only repository permissions and receives no Cloudflare token, production variables, development backend variables, or creator-profile variables. It strips Supabase URL, publishable-key and Turnstile build variables, so backend-dependent demo flows are visible as UI but are not live until a separately isolated Preview backend is deliberately configured.
+- The build checks out the exact prospective merge commit and executes PR-controlled build code in a job with read-only repository permissions. It receives only the three public Development backend build variables (`DEVELOPMENT_VITE_SUPABASE_URL`, `DEVELOPMENT_VITE_SUPABASE_PUBLISHABLE_KEY`, and `DEVELOPMENT_VITE_TURNSTILE_SITE_KEY`), mapped to their Vite names. It receives no production backend variables, Cloudflare token or creator-profile variables. These Development values are public client configuration, not secrets; never store a service-role key or Turnstile secret in them.
 - The deployment job checks out the canonical repository's trusted default branch. It downloads the already-built static artifact; it does not check out, install dependencies from, or execute scripts from the PR.
 - Wrangler is installed into an isolated temporary directory with lifecycle scripts disabled. The Cloudflare token is injected only into the final Preview deployment step.
 - The deployment command uses the Worker name from trusted `wrangler.jsonc` and supplies only the PR-specific Preview name (`pr-<number>`). This produces URLs such as `pr-4-creator-workspace-kit.<subdomain>.workers.dev`. There is no separate Preview Worker identity or `CLOUDFLARE_PREVIEW_WORKER_NAME` variable.
-- Pass `--ignore-base-config` so dashboard Preview Base settings cannot silently add bindings or secrets. Keep the trusted Wrangler `previews` configuration empty until isolated Preview-only resources are deliberately designed. Never attach production databases, buckets, KV namespaces, service bindings, secrets, or authentication sessions to Preview.
+- Pass `--ignore-base-config` so dashboard Preview Base settings cannot silently add bindings or secrets. Keep the trusted Wrangler `previews` configuration empty until isolated Preview-only resources are deliberately designed. The app's browser-side backend points only to the dedicated Development Supabase project; never attach production databases, buckets, KV namespaces, service bindings, secrets, or authentication sessions to Preview.
 - Preview artifact validation runs again in the trusted deployment job. It rejects creator-owned preference files, unexpected portfolio fields, unselected projects, symlinks, environment files, credentials/key files, and Worker runtime files such as _worker.js and _routes.json.
 - A Preview URL is public unless Cloudflare Access is configured. Treat PR project content as public and do not put private details, credentials, or secrets in a PR merely because it is a fork.
 
@@ -42,6 +42,8 @@ Use GitHub Actions as the only build/deploy controller. Each repository has one 
 
 - CLOUDFLARE_ACCOUNT_ID: repository variable.
 - CLOUDFLARE_API_TOKEN: repository secret. It is used only by the trusted deployment and cleanup steps.
+- `DEVELOPMENT_VITE_SUPABASE_URL`, `DEVELOPMENT_VITE_SUPABASE_PUBLISHABLE_KEY`, and `DEVELOPMENT_VITE_TURNSTILE_SITE_KEY`: repository variables used only by PR Preview builds. They must point to the dedicated Development Supabase project. The Supabase Auth CAPTCHA secret is configured in Supabase, not GitHub or the Vite build.
+- `PRODUCTION_VITE_SUPABASE_URL`, `PRODUCTION_VITE_SUPABASE_PUBLISHABLE_KEY`, and `PRODUCTION_VITE_TURNSTILE_SITE_KEY`: repository variables used only by production builds.
 - Optional production profile variables: the four PRODUCTION_CREATOR_* values listed above.
 - Optional WORKER_PRODUCTION_URL: repository variable for production smoke testing; it must point to this repository's own production Worker URL.
 - The Cloudflare token should have only the permissions needed to manage Workers. Worker Previews isolate branch code and Preview configuration under the same Worker, but any external account-level resources must still be deliberately isolated.
@@ -50,7 +52,7 @@ Use GitHub Actions as the only build/deploy controller. Each repository has one 
 
 - Pull-request validation runs local Playwright tests against a locally built site. It does not contact the production Worker.
 - After a Preview deployment succeeds, a credential-free Playwright job tests the deployed Preview URL, verifies the synthetic creator profile, and reads the generated Preview project manifest and a registered project page.
-- The Preview smoke-test job has no Cloudflare token, no private creator data and read-only repository permissions.
+- The Preview smoke-test job has no Cloudflare token, no private creator data and read-only repository permissions. The built app contains public Development Supabase client settings and the public Turnstile sitekey, never a service-role key or Turnstile secret.
 - Production browser smoke tests run only after the Production deploy job succeeds and only when WORKER_PRODUCTION_URL is configured. They validate the deployed production profile and portfolio without assuming synthetic creator details.
 - A successful deployment URL is posted to the PR only after the Preview smoke test passes and the PR head and prospective merge commit are still current.
 
