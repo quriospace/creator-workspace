@@ -87,13 +87,15 @@ jobs:
             "VITE_TURNSTILE_SITE_KEY: \u0024{{ vars.DEVELOPMENT_VITE_TURNSTILE_SITE_KEY }}"
           ];
           for (const line of expected) {
-            const matches = workflow.split("\\n").filter(candidate => candidate.trim() === line);
+            const matches = workflow.split("\n").filter(candidate => candidate.trim() === line);
             if (matches.length !== 1) {
               throw new Error("Preview workflow must map exactly once: " + line);
             }
           }
-          if (/\\$\\{\\{\\s*vars\\.PRODUCTION_VITE_(SUPABASE_URL|SUPABASE_PUBLISHABLE_KEY|TURNSTILE_SITE_KEY)\\s*\\}\\}/.test(workflow)) {
+          const productionVariablePrefix = "$" + "{{ vars.PRODUCTION_VITE_";
+          if (workflow.includes(productionVariablePrefix)) {
             throw new Error("Production backend variables must never be mapped into PR Preview builds.");
+          }
           }
           console.log("Preview backend mappings use Development variables only.");
           NODE
