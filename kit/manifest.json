@@ -2,7 +2,7 @@
   "schema_version": 1,
   "template_repository": "housieadmin/creator-workspace-kit",
   "template_version": "0.1.0",
-  "template_commit": "06c45195d4903d6205658851c8f37f03a00e281b",
+  "template_commit": null,
   "managed_paths": [
     "AGENTS.md",
     "governance/",
