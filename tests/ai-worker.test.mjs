@@ -7,6 +7,7 @@ function makeEnv(overrides = {}) {
   return {
     calls,
     AI_MODEL: "@cf/meta/llama-3.1-8b-instruct",
+    AI_ENABLED: "true",
     AI: {
       async run(model, input) {
         calls.push({ model, input });
@@ -83,6 +84,13 @@ test("rate-limited requests do not invoke the model", async () => {
 
 test("missing rate limiter fails closed", async () => {
   const env = makeEnv({ AI_RATE_LIMITER: undefined });
+  const response = await handleRequest(post({ task: "tutor", input: "Help me revise" }), env);
+  assert.equal(response.status, 503);
+  assert.equal(env.calls.some(call => call.model), false);
+});
+
+test("AI stays disabled until explicitly enabled", async () => {
+  const env = makeEnv({ AI_ENABLED: "false" });
   const response = await handleRequest(post({ task: "tutor", input: "Help me revise" }), env);
   assert.equal(response.status, 503);
   assert.equal(env.calls.some(call => call.model), false);

@@ -244,7 +244,7 @@ jobs:
           node --test tests/ai-worker.test.mjs
           npm install --no-save --no-package-lock --no-audit --no-fund wrangler@4.136.3
           mkdir -p _site
-          printf '<!doctype html><title>Worker dry run</title>\\n' > _site/index.html
+          printf '%s' '<!doctype html><title>Worker dry run</title>' > _site/index.html
           npx wrangler deploy --dry-run
           rm -rf _site
 

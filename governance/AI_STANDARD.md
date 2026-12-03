@@ -54,9 +54,9 @@ Cloudflare's Rate Limiting API is approximate and location-scoped. It is an abus
 
 Workers AI currently includes 10,000 Neurons per day at no charge. The daily allowance resets at 00:00 UTC. On Workers Free, inference stops when the free allowance is exhausted. On Workers Paid, usage above the free allowance is billed at Cloudflare's published rate.
 
-To preserve a strict no-additional-inference-cost requirement, keep the account on Workers Free and do not enable a paid fallback or prepaid AI Gateway credits. If the account is on Workers Paid, do not assume the free allocation is a hard spending cap. Check current Cloudflare pricing and account plan before enabling AI for real users.
+AI is disabled by default, so this PR does not initiate inference. To preserve a strict no-additional-inference-cost requirement when enabling it, keep the account on Workers Free and do not enable a paid fallback or prepaid AI Gateway credits. If the account is on Workers Paid, do not assume the free allocation is a hard spending cap. Check current Cloudflare pricing and account plan before enabling AI for real users.
 
-The AI binding itself does not invoke a model. Inference usage occurs only when a project calls `kitAI.generate()`. Builds, previews, and `kitAI.status()` do not run inference.
+The AI binding itself does not invoke a model. Inference usage occurs only when `AI_ENABLED` is `true` and a project calls `kitAI.generate()`. Builds, previews, and `kitAI.status()` do not run inference.
 
 ## Configuration and deployment
 

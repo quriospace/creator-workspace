@@ -34,9 +34,10 @@ Follow [Backend Standard](BACKEND_STANDARD.md) for the data model, environment s
 
 ## 4. Configure optional Kit AI
 
-Kit AI uses the existing Cloudflare Worker and Workers AI binding. It requires no model API key, separate server, database, or new provider account.
+Kit AI uses the existing Cloudflare Worker and Workers AI binding. It requires no model API key, separate server, database, or new provider account. It is disabled by default (`AI_ENABLED` is `false` in `wrangler.jsonc`), so adding the capability does not start inference.
 
-- AI inference runs only when a project calls the shared `kitAI.generate()` client.
+- Before enabling AI for a project, ensure its endpoint has suitable identity or bot protection; the rate limiter is approximate and the endpoint is otherwise publicly reachable. Then set `AI_ENABLED` to `true` in trusted `wrangler.jsonc` and deploy the Worker.
+- AI inference runs only when `AI_ENABLED` is `true` and a project calls the shared `kitAI.generate()` client.
 - The kit Worker applies request-size, output-token and approximate per-IP rate limits. The rate limiter is not a strict global spending cap.
 - Cloudflare currently includes 10,000 Workers AI Neurons per day at no charge. To keep inference from generating overage charges, use the Workers Free plan and do not enable paid fallbacks or prepaid AI Gateway credits. On Workers Paid, usage above the free allocation is billed.
 - Check the current Cloudflare plan and Workers AI pricing before enabling AI for real users. Keep prompts free of student names, contact details, credentials and unrelated personal information.

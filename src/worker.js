@@ -91,6 +91,9 @@ function buildPrompt({ task, input, context, level }) {
 }
 
 export async function handleAiRequest(request, env) {
+  if (env.AI_ENABLED !== "true") {
+    return jsonResponse({ error: "AI is disabled for this workspace." }, 503);
+  }
   if (request.method !== "POST") {
     return jsonResponse({ error: "Use POST for AI requests." }, 405, { allow: "POST" });
   }
@@ -181,6 +184,7 @@ export async function handleRequest(request, env) {
     }
     return jsonResponse({
       available: Boolean(
+        env.AI_ENABLED === "true" &&
         env.AI &&
         typeof env.AI.run === "function" &&
         env.AI_RATE_LIMITER &&
