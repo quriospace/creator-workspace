@@ -20,6 +20,10 @@ The deployment workflow reads these GitHub Actions repository variables:
 |---|---|---|
 | `MCP_AUTH_MODE` | `none` | `none`, `bearer` or `access` |
 | `MCP_BROWSER_ENABLED` | `false` | Set to `true` to expose remote browser tools |
+| `TEAM_DOMAIN` | — | Cloudflare Access team issuer URL; required in `access` mode |
+| `POLICY_AUD` | — | Access application audience tag; required in `access` mode |
+| `ALLOWED_EMAIL` | — | Exact email allowed by the Worker; required in `access` mode |
+| `CLOUDFLARE_WORKERS_DEV_SUBDOMAIN` | — | Account's `workers.dev` subdomain, used to build the MCP endpoint for post-deploy smoke testing |
 
 Bearer mode also requires the GitHub Actions repository secret `MCP_BEARER_TOKEN`. It must be at least 32 characters and is installed as a Cloudflare Worker secret during deployment. Never put the token in a repository variable, manifest, source file or chat message.
 
@@ -47,14 +51,14 @@ Authentication and browser availability are deliberately independent. The defaul
 Deployment is manual and separate from portfolio builds and PR Preview workflows.
 
 1. Merge the kit change through the normal review process.
-2. Configure `BROWSER_MCP_CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` as already required by the deployment workflow.
+2. Configure `BROWSER_MCP_CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_WORKERS_DEV_SUBDOMAIN` as repository secrets/variables. The subdomain is the account's `workers.dev` prefix, not the full hostname.
 3. Set the consumer's `cloudflare_worker_prefix` in `kit/manifest.json`.
 4. For the initial connection test, leave both MCP variables unset. This deploys diagnostic-only mode.
 5. To test public browser capability, set `MCP_BROWSER_ENABLED=true` and leave `MCP_AUTH_MODE=none`.
 6. To test bearer authentication, set `MCP_AUTH_MODE=bearer`, set `MCP_BEARER_TOKEN` as a GitHub Actions secret (at least 32 characters), and set `MCP_BROWSER_ENABLED=true` if browser tools are wanted.
-7. Run **Deploy remote Playwright MCP** from `main`.
+7. Run **Deploy remote Playwright MCP** from `main`. For Access mode, also configure the `TEAM_DOMAIN`, `POLICY_AUD` and `ALLOWED_EMAIL` repository variables.
 
-The workflow deploys only this Worker. It does not deploy the portfolio or any project. In bearer mode it installs the token using Wrangler's Worker-secret mechanism after deploying the Worker; the token is never passed as a plain-text Worker variable.
+The workflow deploys only this Worker. It does not deploy the portfolio or any project. In bearer mode it installs the token using Wrangler's Worker-secret mechanism after deploying the Worker, then checks that the secret name appears in the Worker secret list. A failure in either operation fails the workflow; the secret value is never displayed or passed as a plain-text Worker variable. The workflow then connects to the live endpoint using the official MCP TypeScript client, initializes a session, lists tools and calls `ping` in diagnostic mode. Browser mode verifies initialization and tool discovery without performing project mutations.
 
 ## Connect and test
 
@@ -82,13 +86,15 @@ ChatGPT custom MCP availability and supported authentication methods depend on t
 
 Access remains supported, but is not required. To use it:
 
-1. Configure an Access application and policy for the Worker hostname.
-2. Set the Worker's `TEAM_DOMAIN`, `POLICY_AUD` and `ALLOWED_EMAIL` variables.
-3. Set `MCP_AUTH_MODE=access`.
-4. Set `MCP_BROWSER_ENABLED=true` when browser tools are wanted.
-5. Run the deployment workflow.
+1. In Cloudflare Zero Trust, create an Access application for the exact MCP Worker hostname (for example, `<worker-name>.<account-subdomain>.workers.dev`) using the self-hosted application type.
+2. Add an Allow policy for the intended user identity. Keep the policy narrow; the Worker additionally checks the exact email configured below.
+3. Copy the team domain/issuer URL from the Zero Trust dashboard (for example, `https://<team-name>.cloudflareaccess.com`) into the GitHub Actions repository variable `TEAM_DOMAIN`.
+4. Copy the application's AUD tag from its overview into `POLICY_AUD`.
+5. Set `ALLOWED_EMAIL` to the exact email address permitted by the Worker.
+6. Set `MCP_AUTH_MODE=access`; set `MCP_BROWSER_ENABLED=true` if browser tools are wanted.
+7. Run the deployment workflow. It validates that all three variables are present and deploys them as Worker variables.
 
-The Worker validates the Access JWT before serving either diagnostics or browser tools.
+To verify configuration, confirm the Access application hostname and Allow policy in the dashboard, then connect using an MCP client that completes the Cloudflare Access login. The Worker validates the Access JWT issuer, audience, signature and exact email before serving diagnostics or browser tools. The deployment workflow cannot perform an interactive user login, so Access-mode live client verification remains a manual post-deployment check.
 
 ## Verify
 
