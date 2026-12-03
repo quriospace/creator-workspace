@@ -303,9 +303,22 @@ jobs:
               repo: context.repo.repo,
               pull_number: context.issue.number
             });
-            const active = pr.labels.some(item => item.name === label);
+            let active = pr.labels.some(item => item.name === label);
+            if (!active) {
+              // Backward compatibility: clean up Previews created before the marker label existed.
+              const comments = await github.paginate(github.rest.issues.listComments, {
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.issue.number,
+                per_page: 100
+              });
+              active = comments.some(comment =>
+                comment.body.trim() === "/preview" &&
+                ["OWNER", "COLLABORATOR"].includes(comment.author_association)
+              );
+            }
             core.setOutput("active", String(active));
-            if (!active) core.notice("No managed Cloudflare Preview is recorded for this PR; cleanup is skipped.");
+            if (!active) core.notice("No managed or legacy Preview request is recorded for this PR; cleanup is skipped.");
       - name: Check out trusted deployment configuration
         if: steps.marker.outputs.active == 'true'
         uses: actions/checkout@v4
