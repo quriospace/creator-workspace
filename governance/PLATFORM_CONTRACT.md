@@ -17,7 +17,7 @@ This is the short platform contract. Detailed setup and domain rules live in the
 ## Operating rules
 
 - GitHub is the source of truth for code, project metadata, migrations and release history.
-- No direct commits to `main`; use branches and PRs.
+- No direct commits to `main`; use task branches and PRs.
 - A PR must be previewable and explicitly approved before merge.
 - A `main` push deploys the reviewed Production portfolio after successful validation.
 - The PR comment `/preview` requests a branch Preview using Development configuration and synthetic data.

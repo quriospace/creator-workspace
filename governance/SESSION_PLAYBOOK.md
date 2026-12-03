@@ -18,7 +18,8 @@ Read `governance/PLATFORM_CONTRACT.md` and inspect project requirements and code
 - For a new project, use `projects/_template/` and the appropriate starter as the canonical source. `scripts/create-project.mjs` is an optional convenience, not a required execution path; choose an available mechanism that preserves the same project metadata, catalogue, documentation and starter structure.
 - Cloudflare Workers is the standard host.
 - Browser automation is a standard development capability for browser-based projects. Read `governance/PLAYWRIGHT.md` and the project's `BROWSER_VERIFICATION.md`; Playwright MCP is preferred for interactive inspection when actually connected.
-- Supabase is the standard shared backend when a project needs identity or persistent data. Start with the copied starter client/data helpers.\n- For AI inference, read `governance/AI_STANDARD.md` and use the copied `src/lib/kit-ai.ts` client. Do not add a project-specific provider SDK, API key or AI endpoint; the kit Worker owns model access. AI is optional and should be used only when the project needs it.
+- Supabase is the standard shared backend when a project needs identity or persistent data. Start with the copied starter client/data helpers.
+- For AI inference, read `governance/AI_STANDARD.md` and use the copied `src/lib/kit-ai.ts` client. Do not add a project-specific provider SDK, API key or AI endpoint; the kit Worker owns model access. AI is optional and should be used only when the project needs it.
 - Authentication defaults to off. Anonymous demo auth requires a dedicated app, isolated identity, RLS membership policy and CAPTCHA.
 - Do not provision a provider or enable public authentication merely because helper files are present.
 

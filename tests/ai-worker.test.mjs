@@ -123,10 +123,7 @@ test("empty or oversized learner input is rejected", async () => {
 });
 
 test("oversized request bodies are rejected before inference", async () => {
-  const response = await handleRequest(post(
-    { task: "explain", input: "x" },
-    { "content-length": "12001" }
-  ), makeEnv());
+  const response = await handleRequest(post({ task: "explain", input: "x".repeat(12_001) }), makeEnv());
   assert.equal(response.status, 413);
 });
 

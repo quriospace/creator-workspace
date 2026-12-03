@@ -126,6 +126,7 @@ jobs:
           test -s projects/sample-project/tsconfig.json
           test -s projects/sample-project/src/lib/supabase.ts
           test -s projects/sample-project/src/lib/workspace-data.ts
+          test -s projects/sample-project/src/lib/kit-ai.ts
           node --input-type=module -e 'import fs from "node:fs"; const p=JSON.parse(fs.readFileSync("projects/sample-project/package.json","utf8")); if (!p.dependencies?.["@supabase/supabase-js"]) throw new Error("Supabase SDK missing from initialized project");'
           npm install --prefix projects/sample-project --no-package-lock --no-audit --no-fund
           npm run typecheck --prefix projects/sample-project

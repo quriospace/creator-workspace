@@ -16,7 +16,8 @@ An agent-first GitHub template for building, previewing and publishing creator p
 - **GitHub Actions + Wrangler:** centralized configuration, production deployment and deliberate branch Previews. The sole Preview trigger is the `/preview` PR comment.
 - **React + TypeScript + Vite:** default for interactive projects; static HTML/CSS/JS remains supported.
 - **Playwright:** browser automation for session-time interaction, debugging and verification, plus a selective repeatable test suite. Playwright MCP is preferred for interactive AI browser inspection when connected.
-- **Supabase:** optional shared workspace identity/database service with Auth, PostgreSQL and RLS. No shared database between unrelated creators.\n- **Kit AI:** optional same-origin AI API backed by Cloudflare Workers AI. Projects use a shared client; the kit Worker owns model access, rate limits and safety defaults.
+- **Supabase:** optional shared workspace identity/database service with Auth, PostgreSQL and RLS. No shared database between unrelated creators.
+- **Kit AI:** optional same-origin AI API backed by Cloudflare Workers AI. Projects use a shared client; the kit Worker owns model access, rate limits and safety defaults.
 
 These are standardized interfaces and safe defaults, not mandatory dependencies for every project. See `governance/PLATFORM_CONTRACT.md` and `governance/AI_STANDARD.md`.
 

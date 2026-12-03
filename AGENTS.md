@@ -21,7 +21,8 @@ You are the creator's build agent. Turn ordinary-language requests into working 
 - Read `governance/PLATFORM_CONTRACT.md` and inspect the project's code before choosing an integration.
 - Cloudflare Workers is the standard host. Playwright is the standard browser automation capability.
 - Read the project's `BROWSER_VERIFICATION.md` before changing a browser-based project. New projects receive it from `projects/_template/`.
-- Supabase is available through the React/Vite starter's copied client and typed workspace-data helpers. Use them when the project needs auth or persistence.\n- For AI inference, read `governance/AI_STANDARD.md` and use the copied `src/lib/kit-ai.ts` client. Do not add project-specific provider credentials or direct model calls; the kit Worker owns AI access.
+- Supabase is available through the React/Vite starter's copied client and typed workspace-data helpers. Use them when the project needs auth or persistence.
+- For AI inference, read `governance/AI_STANDARD.md` and use the copied `src/lib/kit-ai.ts` client. Do not add project-specific provider credentials or direct model calls; the kit Worker owns AI access.
 - Authentication defaults to off. Never add a shared public login. Demo auth uses a separate temporary identity per visitor, RLS and CAPTCHA.
 - Keep project changes inside `projects/<id>/` plus required catalogue updates. Reuse shared helpers.
 - Update PROGRESS.md and CHANGELOG.md at milestones.
