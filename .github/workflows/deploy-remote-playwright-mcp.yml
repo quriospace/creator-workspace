@@ -80,8 +80,6 @@ jobs:
           console.log(`Resolved MCP Worker name: ${workerName}`);
           console.log(`Authentication mode: ${authMode}; browser tools enabled: ${browserEnabled}`);
           NODE
-      - name: Install isolated Worker dependencies
-        run: npm install --no-package-lock --no-audit --no-fund
       - name: Validate and build before deployment
         env:
           WORKER_NAME: ${{ steps.config.outputs.worker_name }}
