@@ -109,13 +109,13 @@ function resolveChangedFiles() {
 
   console.log(`Comparing changed paths from ${base} to ${head}`);
   const output = execFileSync("git", ["diff", "--name-only", base, head], { encoding: "utf8" });
-  return { files: output.split("\\n"), runAll: false };
+  return { files: output.split("\n"), runAll: false };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const { files, runAll } = resolveChangedFiles();
   const scope = detectScope(files, { runAll });
-  const output = GROUPS.map((group) => `${group}=${scope[group]}\\n`).join("");
+  const output = GROUPS.map((group) => `${group}=${scope[group]}\n`).join("");
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, output);
   else process.stdout.write(output);
   console.log("Selected test groups: " + GROUPS.map((group) => `${group}=${scope[group]}`).join(" "));
