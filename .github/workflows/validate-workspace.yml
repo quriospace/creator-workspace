@@ -79,17 +79,6 @@ jobs:
         if: steps.scope.outputs.mcp == 'true'
         working-directory: tools/remote-playwright-mcp
         run: npm install --no-package-lock --no-audit --no-fund
-      - name: Generate reproducible remote MCP dependency lockfile
-        if: steps.scope.outputs.mcp == 'true'
-        working-directory: tools/remote-playwright-mcp
-        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-      - uses: actions/upload-artifact@v4
-        if: steps.scope.outputs.mcp == 'true'
-        with:
-          name: remote-playwright-mcp-lockfile-${{ github.sha }}
-          path: tools/remote-playwright-mcp/package-lock.json
-          if-no-files-found: error
-          retention-days: 2
       - name: Type-check remote Playwright MCP Worker
         if: steps.scope.outputs.mcp == 'true'
         working-directory: tools/remote-playwright-mcp
