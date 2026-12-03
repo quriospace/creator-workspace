@@ -16,7 +16,7 @@ on:
         description: Enable remote browser tools
         required: true
         type: boolean
-        default: true
+        default: false
 
 permissions:
   contents: read
