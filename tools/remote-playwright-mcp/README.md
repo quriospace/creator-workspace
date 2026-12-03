@@ -1,36 +1,62 @@
 # Remote Playwright MCP
 
-This directory contains an optional, separately deployed browser MCP service for a workspace. It gives an eligible MCP client a hosted browser for interactive inspection of a deployed project Preview without starting a local browser, local Node server, or local STDIO MCP process.
+This directory contains an optional, separately deployed MCP service for a workspace. It supports a public diagnostic-only mode for connection testing and an Access-protected browser mode for inspecting deployed project Previews.
 
 ## Architecture
 
-- **Dedicated Worker:** `creator-workspace-playwright-mcp`; it does not share the portfolio Worker's deployment or runtime.
+- **Dedicated Worker:** its name is derived as `<cloudflare_worker_prefix>-playwright-mcp` from `kit/manifest.json`. The repository that triggers deployment does not determine the name.
 - **Browser Run:** Cloudflare's Browser Run binding provides the remote browser.
-- **Durable Object:** the Playwright MCP agent uses a SQLite-backed Durable Object for MCP sessions.
+- **Durable Objects:** separate Durable Object classes serve the browser MCP and diagnostic-only MCP endpoints.
 - **Transport:** Streamable HTTP at `/mcp`.
-- **Authentication:** Cloudflare Access Managed OAuth is the front door. The Worker independently verifies the Access JWT signature, issuer, audience, expiry and exact allowed email before forwarding an MCP request.
+- **Diagnostic mode:** exposes only a harmless `ping` tool. It does not initialize or expose browser-control tools.
+- **Browser mode:** uses Cloudflare Access JWT validation in the Worker and restricts browser requests to the configured account-specific `workers.dev` domain.
 - **Tool scope:** core browser interaction, tab management and wait utilities. File uploads, PDF generation, browser history and vision tools are not enabled.
 
-The server is intentionally not public-anonymous. It returns an error when identity configuration is missing, and rejects requests without a valid Access JWT or from an email other than `ALLOWED_EMAIL`.
+## Configuration
+
+The deployment workflow reads these GitHub Actions repository variables:
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `MCP_AUTH_MODE` | `none` | `none` for diagnostic mode or `access` for Access-protected requests |
+| `MCP_BROWSER_ENABLED` | `false` | Enables the browser MCP tools only when set to `true` |
+| `MCP_ALLOWED_WORKERS_DEV_DOMAIN` | unset | Account-specific domain, e.g. `account.workers.dev`, used for the browser request allowlist |
+
+The worker prefix is configured in `kit/manifest.json`:
+
+```json
+{
+  "cloudflare_worker_prefix": "creator-workspace"
+}
+```
+
+A consumer repository should replace the generic example prefix with its own stable prefix. The deployment workflow validates it and derives the Worker name. Do not set the Worker name manually in the workflow.
+
+### Safe mode combinations
+
+| Authentication | Browser tools | Behaviour |
+|---|---|---|
+| `none` | `false` | Public diagnostic MCP endpoint; only `ping` is exposed |
+| `access` | `false` | Access-protected diagnostic MCP endpoint |
+| `access` | `true` | Access-protected browser MCP endpoint |
+| `none` | `true` | Rejected by configuration validation |
+
+The defaults deliberately allow a public connection test without exposing browser control. Do not change to browser mode until Access is configured.
 
 ## Deploy
 
-Deployment is deliberately manual and separate from portfolio builds and PR Preview workflows.
+Deployment is manual and separate from portfolio builds and PR Preview workflows.
 
 1. Review and merge the kit PR that introduces this capability.
-2. In the consumer repository, configure a dedicated GitHub Actions secret named `BROWSER_MCP_CLOUDFLARE_API_TOKEN`. Use a narrowly scoped token for this Worker; do not reuse a production deployment token. The token needs the permissions required to deploy the Worker and use Browser Run (Workers Scripts Edit, Browser Rendering Edit, and Account Settings Read, subject to Cloudflare's current token UI).
+2. In the consumer repository, configure the dedicated GitHub Actions secret `BROWSER_MCP_CLOUDFLARE_API_TOKEN`. Use a narrowly scoped deployment token; do not reuse a production deployment token.
 3. Confirm the repository variable `CLOUDFLARE_ACCOUNT_ID` is set.
-4. In GitHub Actions, run **Deploy remote Playwright MCP** from `main`. This deploys only the Worker in this directory. It does not deploy the portfolio or any project.
-5. In Cloudflare Zero Trust, create an Access **MCP server** application for the new Worker hostname, and add an Allow policy for the exact email that will use the service. Enable **Managed OAuth** in the application's advanced settings. Keep the Worker hostname protected; do not add a bypass policy.
-6. In the Worker's Settings → Variables, set these values from the Access application:
-   - `TEAM_DOMAIN`: your Cloudflare Access team domain, for example `https://your-team.cloudflareaccess.com`.
-   - `POLICY_AUD`: the Access application's Application Audience (AUD) tag.
-   - `ALLOWED_EMAIL`: the exact email address allowed to use this MCP service.
-7. Confirm the Access application protects the Worker hostname used by the client. Do not leave an alternate unprotected route or hostname enabled.
+4. In `kit/manifest.json`, set `cloudflare_worker_prefix` to the creator's stable prefix.
+5. Leave `MCP_AUTH_MODE` and `MCP_BROWSER_ENABLED` unset for the initial diagnostic-only deployment. The workflow defaults them to `none` and `false`.
+6. Run **Deploy remote Playwright MCP** from `main`. The workflow reads the creator prefix, derives the Worker name, validates the selected mode, and deploys only this Worker. It does not deploy the portfolio or any project.
 
-The first deployment is not usable until Access and all three Worker variables are configured. This is intentional: the Worker fails closed with HTTP 503 until identity settings exist.
+The deploy command uses Wrangler's `--keep-vars` so Access identity variables configured in the Cloudflare dashboard are not accidentally removed by later deployments.
 
-## Connect an MCP client
+## Connect ChatGPT for the initial test
 
 Use the deployed endpoint:
 
@@ -38,26 +64,48 @@ Use the deployed endpoint:
 https://<worker-name>.<account-subdomain>.workers.dev/mcp
 ```
 
-Choose OAuth authentication in the MCP client. Cloudflare Access Managed OAuth should open the normal sign-in and consent flow. Do not disable authentication or make the endpoint anonymous to work around a client that cannot complete OAuth.
+Choose **No authentication** in the MCP connection settings while the Worker is in its default diagnostic-only mode. Confirm that ChatGPT connects and discovers the `ping` tool. Calling it should return a short pong response. No browser is started and no browser-control tools are exposed in this mode.
 
-ChatGPT custom MCP availability and write-capable tool access depend on the current account or workspace plan and its administrator settings. Check the current ChatGPT custom MCP requirements before attempting the connection. If the account cannot connect to a protected remote MCP server, leave this Worker protected and use an eligible MCP client instead.
+ChatGPT custom MCP availability depends on the current account plan and workspace settings. A successful Worker deployment alone does not prove ChatGPT can connect.
+
+## Enable browser tools later
+
+Only after the diagnostic connection test:
+
+1. Enable Cloudflare Access for the Worker hostname and create an Access application/policy allowing only the intended account identity. Enable Managed OAuth for the MCP endpoint.
+2. In the Worker's Settings → Variables, configure `TEAM_DOMAIN`, `POLICY_AUD`, and `ALLOWED_EMAIL` for the Access application.
+3. In GitHub Actions repository variables, set:
+   - `MCP_AUTH_MODE=access`
+   - `MCP_BROWSER_ENABLED=true`
+   - `MCP_ALLOWED_WORKERS_DEV_DOMAIN=account.workers.dev` using the account's actual workers.dev domain.
+4. Run the deployment workflow again. The Worker validates the Access JWT itself before serving browser tools.
+
+Do not use `MCP_AUTH_MODE=none` with browser tools enabled. The Worker rejects that combination even if the workflow validation is bypassed.
+
+## Browser host restriction
+
+The browser configuration uses the Cloudflare Playwright MCP request interceptor with an allowlist for the account root and its Worker subdomains. This is an application-level browser request filter, not a complete network firewall or guarantee of isolation from every possible network path. External fonts, APIs, images and other third-party resources will be blocked when the allowlist is active. Keep using synthetic data and do not treat this as a substitute for authentication or careful Preview data handling.
 
 ## Verify
 
-After connecting:
+For the initial diagnostic-only connection:
 
-1. Confirm the client discovers the browser tools.
-2. Navigate to a harmless public test page and inspect its page snapshot.
-3. Navigate to a known project Preview URL and inspect the page title, visible controls and browser console/network information.
-4. Use read-only inspection first. Browser interaction tools can change the page being inspected; do not submit forms, change account settings or enter personal data during the initial connection test.
-5. Confirm that a request without a valid Access JWT is rejected, and that a valid token for a different email is rejected.
+1. Confirm ChatGPT discovers only the `ping` tool.
+2. Call `ping` and confirm it returns pong.
+3. Confirm browser tools are not listed.
 
-The repository CI checks TypeScript, authentication behaviour with locally generated test keys, and the Worker bundle. These checks do not prove that a Cloudflare deployment, Access application, Browser Run binding or ChatGPT connection has been configured successfully.
+After enabling browser mode with Access:
 
-## Configuration and compatibility
+1. Confirm an unauthenticated request is rejected.
+2. Confirm a user outside the Access allow policy is rejected.
+3. Navigate only to a known project Preview under the configured Workers domain.
+4. Start with read-only inspection. Do not submit forms, change account settings or enter personal data during the initial browser test.
 
-- The Worker has its own `wrangler.jsonc`, dependencies and Durable Object migration. Do not add these bindings to the portfolio Worker's configuration.
-- `no_websocket_standard_binary_type` is required by the currently pinned Cloudflare Playwright MCP dependency's Browser Run WebSocket handling. Revisit this flag when upgrading that dependency.
-- Keep the dependency version pinned. Review upstream package and Cloudflare compatibility notes before upgrading.
-- The Browser Run binding may incur usage under the Cloudflare account's current plan and limits. Review current pricing and limits before enabling it.
-- The endpoint can browse public websites. Only connect trusted MCP clients, keep Access restricted to the intended user, and use synthetic data in project Previews.
+The repository CI checks TypeScript, Access JWT validation using locally generated test keys, runtime configuration, and the Worker bundle. These checks do not prove that a Cloudflare deployment, Access application, Browser Run binding or ChatGPT connection is configured successfully.
+
+## Compatibility
+
+- Keep the Cloudflare Playwright MCP dependency pinned. Review upstream package and Cloudflare compatibility notes before upgrading.
+- The Worker has its own Wrangler configuration, dependencies and Durable Object migrations. Do not add these bindings to the portfolio Worker's configuration.
+- `no_websocket_standard_binary_type` is required by the pinned Cloudflare Playwright MCP dependency's Browser Run WebSocket handling. Revisit this flag when upgrading that dependency.
+- Browser Run may incur usage under Cloudflare's current plan and limits. Review current pricing and limits before enabling browser mode.
