@@ -1,10 +1,10 @@
 declare namespace Cloudflare {
   interface Env {
-    TEAM_DOMAIN?: string;
-    POLICY_AUD?: string;
-    ALLOWED_EMAIL?: string;
-    MCP_AUTH_MODE?: string;
-    MCP_BROWSER_ENABLED?: string;
-    MCP_BEARER_TOKEN?: string;
+    REMOTE_BROWSER_ACCESS_TEAM_DOMAIN?: string;
+    REMOTE_BROWSER_ACCESS_POLICY_AUD?: string;
+    REMOTE_BROWSER_ACCESS_ALLOWED_EMAIL?: string;
+    REMOTE_BROWSER_AUTH_MODE?: string;
+    REMOTE_BROWSER_ENABLED?: string;
+    REMOTE_BROWSER_BEARER_TOKEN?: string;
   }
 }
