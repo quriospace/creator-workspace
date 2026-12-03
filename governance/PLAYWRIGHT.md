@@ -10,7 +10,7 @@ Playwright is a workspace capability for both interactive development-time verif
 
 Check actual tool availability at the start of a task. Repository access, a config file, an installed package or a successful build does not imply that interactive browser access is available.
 
-4. **Hosted remote Playwright MCP:** When local browser tooling is unavailable or intentionally not used, the optional Cloudflare-hosted service can provide either a public diagnostic-only MCP endpoint or an Access-protected browser endpoint. The diagnostic mode exposes only a harmless ping tool; browser control requires Access authentication. See [Remote Playwright MCP](../tools/remote-playwright-mcp/README.md) for deployment configuration, host filtering and client setup.
+4. **Hosted remote Playwright MCP:** When local browser tooling is unavailable or intentionally not used, the optional Cloudflare-hosted service can provide diagnostic-only or remote browser tools, with no authentication, a shared bearer token, or Cloudflare Access selected independently. See [Remote Playwright MCP](../tools/remote-playwright-mcp/README.md) for deployment configuration and client setup.
 
 ## Standard iteration loop
 
