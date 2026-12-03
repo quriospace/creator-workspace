@@ -30,22 +30,6 @@ Deployment is deliberately manual and separate from portfolio builds and PR Prev
 
 The first deployment is not usable until Access and all three Worker variables are configured. This is intentional: the Worker fails closed with HTTP 503 until identity settings exist.
 
-## Preview deployment
-
-The isolated preview Worker is deployed independently from the portfolio's existing `/preview` command and PR Preview workflow.
-
-1. Configure the repository secret `BROWSER_MCP_CLOUDFLARE_API_TOKEN` with a dedicated, narrowly scoped Cloudflare token. The workflow also uses the existing repository variable `CLOUDFLARE_ACCOUNT_ID`.
-2. After the **Deploy Browser MCP PR preview** workflow has been merged into the repository's default branch, wait for **Validate remote Playwright MCP** to pass for the target PR commit. The command works on an open PR and can also be used on a merged PR to bootstrap or re-deploy the isolated preview Worker.
-3. Add the exact PR comment `/browser-mcp-preview`. Only the PR owner or a collaborator can trigger it.
-4. The workflow downloads the validated bundle for that exact PR commit and deploys it to the separate Worker `creator-workspace-playwright-mcp-preview`. It does not check out or execute PR-controlled deployment scripts while the Cloudflare token is available.
-5. Configure a Cloudflare Access application for the preview Worker hostname and set the Worker's three identity variables before connecting an MCP client.
-
-This command is deliberately distinct from `/preview`, which deploys the project/application Preview. The Browser MCP preview command deploys only the remote browser MCP Worker.
-
-**Bootstrap limitation:** GitHub runs `issue_comment` workflows from the default branch. Therefore this slash command cannot deploy PR #9 before the workflow itself has been merged. Once merged, it is available for subsequent open PRs. Do not work around this by exposing the Cloudflare token to a pull-request-controlled workflow or by applying the old `deploy-mcp-preview` label.
-
-The preview endpoint is reported as a workflow comment after deployment. The Worker remains fail-closed (HTTP 503) until its Cloudflare Access application and identity variables are configured.
-
 ## Connect an MCP client
 
 Use the deployed endpoint:
