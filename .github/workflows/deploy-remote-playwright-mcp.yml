@@ -16,11 +16,11 @@ jobs:
     env:
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
       CLOUDFLARE_WORKERS_DEV_SUBDOMAIN: ${{ vars.CLOUDFLARE_WORKERS_DEV_SUBDOMAIN }}
-      MCP_AUTH_MODE: ${{ vars.MCP_AUTH_MODE || 'none' }}
-      MCP_BROWSER_ENABLED: ${{ vars.MCP_BROWSER_ENABLED || 'false' }}
-      TEAM_DOMAIN: ${{ vars.TEAM_DOMAIN }}
-      POLICY_AUD: ${{ vars.POLICY_AUD }}
-      ALLOWED_EMAIL: ${{ vars.ALLOWED_EMAIL }}
+      REMOTE_BROWSER_AUTH_MODE: ${{ vars.REMOTE_BROWSER_AUTH_MODE || 'none' }}
+      REMOTE_BROWSER_ENABLED: ${{ vars.REMOTE_BROWSER_ENABLED || 'false' }}
+      REMOTE_BROWSER_ACCESS_TEAM_DOMAIN: ${{ vars.REMOTE_BROWSER_ACCESS_TEAM_DOMAIN }}
+      REMOTE_BROWSER_ACCESS_POLICY_AUD: ${{ vars.REMOTE_BROWSER_ACCESS_POLICY_AUD }}
+      REMOTE_BROWSER_ACCESS_ALLOWED_EMAIL: ${{ vars.REMOTE_BROWSER_ACCESS_ALLOWED_EMAIL }}
       WRANGLER_SEND_METRICS: "false"
     steps:
       - uses: actions/checkout@v4
@@ -35,7 +35,7 @@ jobs:
       - name: Resolve creator Worker name and validate deployment settings
         id: config
         env:
-          MCP_BEARER_TOKEN: ${{ secrets.MCP_BEARER_TOKEN }}
+          REMOTE_BROWSER_BEARER_TOKEN: ${{ secrets.REMOTE_BROWSER_BEARER_TOKEN }}
         run: |
           set -euo pipefail
           node --input-type=module <<'NODE'
@@ -52,23 +52,23 @@ jobs:
             throw new Error("Derived MCP Worker name exceeds Cloudflare's 63-character limit.");
           }
 
-          const { MCP_AUTH_MODE: authMode, MCP_BROWSER_ENABLED: browserEnabled } = process.env;
-          const bearerToken = process.env.MCP_BEARER_TOKEN;
+          const { REMOTE_BROWSER_AUTH_MODE: authMode, REMOTE_BROWSER_ENABLED: browserEnabled } = process.env;
+          const bearerToken = process.env.REMOTE_BROWSER_BEARER_TOKEN;
           if (!["none", "bearer", "access"].includes(authMode)) {
-            throw new Error("MCP_AUTH_MODE must be 'none', 'bearer' or 'access'.");
+            throw new Error("REMOTE_BROWSER_AUTH_MODE must be 'none', 'bearer' or 'access'.");
           }
           if (!["true", "false"].includes(browserEnabled)) {
-            throw new Error("MCP_BROWSER_ENABLED must be 'true' or 'false'.");
+            throw new Error("REMOTE_BROWSER_ENABLED must be 'true' or 'false'.");
           }
           if (authMode === "bearer" && (!bearerToken || bearerToken.length < 32)) {
-            throw new Error("Bearer mode requires MCP_BEARER_TOKEN as a GitHub Actions secret (at least 32 characters).");
+            throw new Error("Bearer mode requires REMOTE_BROWSER_BEARER_TOKEN as a GitHub Actions secret (at least 32 characters).");
           }
           if (authMode === "access") {
-            const domain = process.env.TEAM_DOMAIN;
-            const audience = process.env.POLICY_AUD;
-            const email = process.env.ALLOWED_EMAIL;
+            const domain = process.env.REMOTE_BROWSER_ACCESS_TEAM_DOMAIN;
+            const audience = process.env.REMOTE_BROWSER_ACCESS_POLICY_AUD;
+            const email = process.env.REMOTE_BROWSER_ACCESS_ALLOWED_EMAIL;
             if (!domain || !audience || !email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-              throw new Error("Access mode requires repository variables TEAM_DOMAIN, POLICY_AUD and a valid ALLOWED_EMAIL.");
+              throw new Error("Access mode requires repository variables REMOTE_BROWSER_ACCESS_TEAM_DOMAIN, REMOTE_BROWSER_ACCESS_POLICY_AUD and a valid REMOTE_BROWSER_ACCESS_ALLOWED_EMAIL.");
             }
           }
 
@@ -85,25 +85,25 @@ jobs:
           WORKER_NAME: ${{ steps.config.outputs.worker_name }}
         run: |
           set -euo pipefail
-          args=(--name "$WORKER_NAME" --var "MCP_AUTH_MODE:$MCP_AUTH_MODE" --var "MCP_BROWSER_ENABLED:$MCP_BROWSER_ENABLED")
-          if [ "$MCP_AUTH_MODE" = "access" ]; then
-            args+=(--var "TEAM_DOMAIN:$TEAM_DOMAIN" --var "POLICY_AUD:$POLICY_AUD" --var "ALLOWED_EMAIL:$ALLOWED_EMAIL")
+          args=(--name "$WORKER_NAME" --var "REMOTE_BROWSER_AUTH_MODE:$REMOTE_BROWSER_AUTH_MODE" --var "REMOTE_BROWSER_ENABLED:$REMOTE_BROWSER_ENABLED")
+          if [ "$REMOTE_BROWSER_AUTH_MODE" = "access" ]; then
+            args+=(--var "REMOTE_BROWSER_ACCESS_TEAM_DOMAIN:$REMOTE_BROWSER_ACCESS_TEAM_DOMAIN" --var "REMOTE_BROWSER_ACCESS_POLICY_AUD:$REMOTE_BROWSER_ACCESS_POLICY_AUD" --var "REMOTE_BROWSER_ACCESS_ALLOWED_EMAIL:$REMOTE_BROWSER_ACCESS_ALLOWED_EMAIL")
           fi
           npm run check
           npm test
           npm run dry-run -- "${args[@]}"
       - name: Deploy only the remote Playwright MCP Worker
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.BROWSER_MCP_CLOUDFLARE_API_TOKEN }}
-          MCP_BEARER_TOKEN: ${{ secrets.MCP_BEARER_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.REMOTE_BROWSER_CLOUDFLARE_API_TOKEN }}
+          REMOTE_BROWSER_BEARER_TOKEN: ${{ secrets.REMOTE_BROWSER_BEARER_TOKEN }}
           WORKER_NAME: ${{ steps.config.outputs.worker_name }}
         run: |
           set -euo pipefail
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Missing repository variable CLOUDFLARE_ACCOUNT_ID"; exit 1; }
-          test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing dedicated secret BROWSER_MCP_CLOUDFLARE_API_TOKEN"; exit 1; }
-          args=(--name "$WORKER_NAME" --keep-vars --var "MCP_AUTH_MODE:$MCP_AUTH_MODE" --var "MCP_BROWSER_ENABLED:$MCP_BROWSER_ENABLED")
-          if [ "$MCP_AUTH_MODE" = "access" ]; then
-            args+=(--var "TEAM_DOMAIN:$TEAM_DOMAIN" --var "POLICY_AUD:$POLICY_AUD" --var "ALLOWED_EMAIL:$ALLOWED_EMAIL")
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing dedicated secret REMOTE_BROWSER_CLOUDFLARE_API_TOKEN"; exit 1; }
+          args=(--name "$WORKER_NAME" --keep-vars --var "REMOTE_BROWSER_AUTH_MODE:$REMOTE_BROWSER_AUTH_MODE" --var "REMOTE_BROWSER_ENABLED:$REMOTE_BROWSER_ENABLED")
+          if [ "$REMOTE_BROWSER_AUTH_MODE" = "access" ]; then
+            args+=(--var "REMOTE_BROWSER_ACCESS_TEAM_DOMAIN:$REMOTE_BROWSER_ACCESS_TEAM_DOMAIN" --var "REMOTE_BROWSER_ACCESS_POLICY_AUD:$REMOTE_BROWSER_ACCESS_POLICY_AUD" --var "REMOTE_BROWSER_ACCESS_ALLOWED_EMAIL:$REMOTE_BROWSER_ACCESS_ALLOWED_EMAIL")
           fi
 
           # Deploy first; a failure stops the workflow before secret installation.
@@ -111,30 +111,30 @@ jobs:
 
           # Secret installation is a separate Cloudflare API operation. Fail the
           # workflow if it fails, then confirm the secret name is present.
-          if [ "$MCP_AUTH_MODE" = "bearer" ]; then
-            printf '%s' "$MCP_BEARER_TOKEN" | npx wrangler secret put MCP_BEARER_TOKEN --name "$WORKER_NAME"
+          if [ "$REMOTE_BROWSER_AUTH_MODE" = "bearer" ]; then
+            printf '%s' "$REMOTE_BROWSER_BEARER_TOKEN" | npx wrangler secret put REMOTE_BROWSER_BEARER_TOKEN --name "$WORKER_NAME"
             npx wrangler secret list --name "$WORKER_NAME" > /tmp/mcp-worker-secrets.json
             node --input-type=module <<'NODE'
             import { readFile } from "node:fs/promises";
             const secrets = JSON.parse(await readFile("/tmp/mcp-worker-secrets.json", "utf8"));
-            if (!Array.isArray(secrets) || !secrets.some((secret) => secret.name === "MCP_BEARER_TOKEN")) {
-              throw new Error("Worker deployment completed, but MCP_BEARER_TOKEN was not confirmed in the Worker secret list.");
+            if (!Array.isArray(secrets) || !secrets.some((secret) => secret.name === "REMOTE_BROWSER_BEARER_TOKEN")) {
+              throw new Error("Worker deployment completed, but REMOTE_BROWSER_BEARER_TOKEN was not confirmed in the Worker secret list.");
             }
-            console.log("Confirmed MCP_BEARER_TOKEN is installed (value not displayed).");
+            console.log("Confirmed REMOTE_BROWSER_BEARER_TOKEN is installed (value not displayed).");
             NODE
           fi
       - name: Verify live MCP initialization and tool discovery
         env:
-          MCP_BEARER_TOKEN: ${{ secrets.MCP_BEARER_TOKEN }}
-          MCP_ENDPOINT: ${{ steps.config.outputs.endpoint }}
+          REMOTE_BROWSER_BEARER_TOKEN: ${{ secrets.REMOTE_BROWSER_BEARER_TOKEN }}
+          REMOTE_BROWSER_MCP_ENDPOINT: ${{ steps.config.outputs.endpoint }}
         run: |
           set -euo pipefail
-          if [ "$MCP_AUTH_MODE" = "access" ]; then
+          if [ "$REMOTE_BROWSER_AUTH_MODE" = "access" ]; then
             echo "::notice::Access mode deployed. Complete the interactive MCP client verification described in tools/remote-playwright-mcp/README.md."
             exit 0
           fi
-          if [ "$MCP_AUTH_MODE" = "bearer" ]; then
-            MCP_AUTH_HEADER="Bearer $MCP_BEARER_TOKEN" node scripts/smoke-test.mjs
+          if [ "$REMOTE_BROWSER_AUTH_MODE" = "bearer" ]; then
+            REMOTE_BROWSER_MCP_AUTH_HEADER="Bearer $REMOTE_BROWSER_BEARER_TOKEN" node scripts/smoke-test.mjs
           else
             node scripts/smoke-test.mjs
           fi
