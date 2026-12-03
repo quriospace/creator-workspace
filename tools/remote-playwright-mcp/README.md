@@ -84,6 +84,12 @@ Use the MCP client's API-key/bearer authentication option if available. Client s
 
 For public browser mode, choose **No authentication** and verify the browser tools are discovered. Start with read-only inspection of a known project Preview.
 
+### Verified client compatibility
+
+**Observed on 2026-12-04:** a custom MCP connection to this Worker was successfully added and used from a ChatGPT Free account with `auth=none` and `browser=true`. The connected session discovered the browser tools, navigated to `https://example.com`, and returned page content/accessibility information.
+
+This is direct evidence that a custom remote browser MCP connection can work from the tested Free account; it is not merely an inference from a successful Worker deployment. The test did not establish that every browser tool, screenshot image output, or every Free account/workspace configuration is supported. Account-plan capabilities and workspace controls can change, so treat this as a dated compatibility observation rather than a permanent product guarantee.
+
 ChatGPT custom MCP availability and supported authentication methods depend on the current account plan and workspace settings. A successful Worker deployment alone does not prove the client can connect.
 
 ## Optional Cloudflare Access
