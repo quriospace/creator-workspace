@@ -8,7 +8,7 @@ This directory contains an optional, separately deployed MCP service for remote 
 - **Browser Run:** Cloudflare's Browser Run binding provides the remote browser.
 - **Durable Objects:** separate classes serve browser MCP and diagnostic-only MCP.
 - **Transport:** Streamable HTTP at `/mcp`.
-- **Diagnostic mode:** exposes only a harmless `ping` tool; it does not start a browser.
+- **Diagnostic mode:** exposes a harmless `ping` tool and does not start a browser.
 - **Browser mode:** exposes the Playwright MCP tools for remote inspection and validation.
 - **Tool scope:** core browser interaction, tab management and wait utilities. File uploads, PDF generation, browser history and vision tools are not enabled.
 
@@ -68,7 +68,7 @@ The endpoint is:
 https://<worker-name>.<account-subdomain>.workers.dev/mcp
 ```
 
-For diagnostic mode, choose **No authentication** in the MCP client and verify that only `ping` is discovered.
+For diagnostic mode, choose **No authentication** in the MCP client and verify that `ping` is available.
 
 For bearer mode, configure the MCP client to send an HTTP Authorization header:
 
