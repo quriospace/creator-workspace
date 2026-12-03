@@ -27,17 +27,27 @@ jobs:
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PUSH_BEFORE_SHA: ${{ github.event.before }}
           HEAD_SHA: ${{ github.sha }}
+          SCOPE_JSON_PATH: ${{ runner.temp }}/validation-scope.json
         run: node scripts/detect-validation-scope.mjs
+
+      - name: Publish validation and deployment scope for downstream workflows
+        if: steps.scope.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: validation-scope-${{ github.run_id }}
+          path: ${{ runner.temp }}/validation-scope.json
+          if-no-files-found: error
+          retention-days: 1
 
       - uses: actions/setup-go@v5
         if: steps.scope.outputs.validation == 'true'
         with:
           go-version: '1.23'
-      - name: Validate validation workflow syntax and scope selection
+      - name: Validate workflow syntax and scope selection
         if: steps.scope.outputs.validation == 'true'
         run: |
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
-          "$(go env GOPATH)/bin/actionlint" -color=false .github/workflows/validate-workspace.yml
+          "$(go env GOPATH)/bin/actionlint" -color=false .github/workflows/validate-workspace.yml .github/workflows/preview-projects.yml .github/workflows/deploy-production.yml
           node --test tests/validation-scope.test.mjs
 
       - name: Install workspace dependencies
@@ -64,7 +74,7 @@ jobs:
         if: steps.scope.outputs.build == 'true' || steps.scope.outputs.release == 'true'
         run: node scripts/validate-workspace.mjs
       - name: Verify Preview uses Development backend variables
-        if: steps.scope.outputs.build == 'true'
+        if: steps.scope.outputs.build == 'true' || steps.scope.outputs.validation == 'true'
         run: |
           node --input-type=module <<'NODE'
           import fs from "node:fs";
