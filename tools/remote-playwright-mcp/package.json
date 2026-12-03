@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "Authenticated remote Playwright MCP service for a creator workspace",
+  "description": "Configurable remote Playwright MCP service for a creator workspace",
   "scripts": {
     "check": "wrangler types && tsc --noEmit",
     "test": "tsx --test tests/*.test.ts",
@@ -12,6 +12,8 @@
   },
   "dependencies": {
     "@cloudflare/playwright-mcp": "0.0.6",
+    "@modelcontextprotocol/sdk": "1.17.0",
+    "agents": "0.0.109",
     "jose": "6.1.0"
   },
   "devDependencies": {
