@@ -55,7 +55,7 @@ test("MCP-only changes select MCP checks without workspace suites", () => {
   ]), { ...none, mcp: true });
 });
 
-test("project source changes retain build and browser E2E coverage but do not deploy published production", () => {
+test("project source changes retain build and browser E2E coverage but do not deploy production", () => {
   assert.deepEqual(detectScope(["projects/demo/src/App.tsx"]), {
     ...none,
     build: true,
@@ -97,11 +97,19 @@ test("Supabase changes select backend contract validation", () => {
   });
 });
 
-test("ordinary script changes retain script checks without production deployment", () => {
+test("production profile writer changes select script validation and production deployment", () => {
   assert.deepEqual(detectScope(["scripts/write-creator-profile.mjs"]), {
     ...none,
     scripts: true,
     production: true,
+  });
+});
+
+test("non-production script changes do not trigger production deployment", () => {
+  assert.deepEqual(detectScope(["scripts/validate-backend.mjs"]), {
+    ...none,
+    backend: true,
+    scripts: true,
   });
 });
 
