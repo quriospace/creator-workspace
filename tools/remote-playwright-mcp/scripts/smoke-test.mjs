@@ -48,16 +48,55 @@ const transport = new StreamableHTTPClientTransport(new URL(endpoint), {
 try {
   await client.connect(transport);
   const result = await client.listTools();
-  const names = result.tools.map((tool) => tool.name);
+  const names = new Set(result.tools.map((tool) => tool.name));
 
   if (browserEnabled) {
-    if (!names.includes("browser_navigate")) {
-      throw new Error('Browser endpoint did not expose expected Playwright tool "browser_navigate". Discovered: ' + (names.join(", ") || "(none)"));
+    const requiredTools = [
+      "browser_navigate",
+      "browser_tab_list",
+      "browser_wait_for",
+      "browser_generate_playwright_test",
+      "browser_screen_capture",
+      "browser_screen_click",
+    ];
+    const missing = requiredTools.filter((name) => !names.has(name));
+    if (missing.length > 0) {
+      throw new Error("Browser endpoint is missing expected tools: " + missing.join(", ") + ". Discovered: " + [...names].join(", "));
     }
-    console.log("MCP browser endpoint initialized and exposed browser_navigate; discovered " + names.length + " tools.");
+
+    // Exercise one real browser navigation and a visual capture, not just tool discovery.
+    const navigation = await client.callTool({
+      name: "browser_navigate",
+      arguments: { url: "https://example.com" },
+    });
+    if (navigation.isError) {
+      throw new Error("Live browser navigation smoke test failed.");
+    }
+
+    const screenshot = await client.callTool({
+      name: "browser_screen_capture",
+      arguments: {},
+    });
+    if (screenshot.isError) {
+      throw new Error("Live browser vision capture smoke test failed.");
+    }
+    const imageContent = screenshot.content.filter(
+      (item) => item.type === "image" &&
+        typeof item.data === "string" && item.data.length > 0 &&
+        typeof item.mimeType === "string" && item.mimeType.startsWith("image/"),
+    );
+    if (imageContent.length === 0) {
+      throw new Error("Live browser vision capture returned no non-empty image content. Content types: " + screenshot.content.map((item) => item.type).join(", "));
+    }
+    const imageBytes = Buffer.from(imageContent[0].data, "base64");
+    if (imageBytes.length === 0) {
+      throw new Error("Live browser vision capture returned an image block with no decodable image bytes.");
+    }
+
+    console.log("MCP browser endpoint initialized; testing and vision tools were discovered; navigation succeeded; screenshot returned " + imageContent[0].mimeType + " with " + imageBytes.length + " decoded bytes.");
   } else {
-    if (!names.includes("ping")) {
-      throw new Error("Diagnostic endpoint did not expose ping. Discovered: " + (names.join(", ") || "(none)"));
+    if (!names.has("ping")) {
+      throw new Error("Diagnostic endpoint did not expose ping. Discovered: " + [...names].join(", "));
     }
     const ping = await client.callTool({ name: "ping", arguments: {} });
     if (ping.isError) throw new Error("Diagnostic ping tool returned an MCP error.");

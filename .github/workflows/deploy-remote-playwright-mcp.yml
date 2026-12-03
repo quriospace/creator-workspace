@@ -2,6 +2,21 @@ name: Deploy remote Playwright MCP
 
 on:
   workflow_dispatch:
+    inputs:
+      auth_mode:
+        description: Authentication mode for this deployment
+        required: true
+        type: choice
+        default: none
+        options:
+          - none
+          - bearer
+          - access
+      browser_enabled:
+        description: Enable remote browser tools
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -16,8 +31,8 @@ jobs:
     env:
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
       CLOUDFLARE_WORKERS_DEV_SUBDOMAIN: ${{ vars.CLOUDFLARE_WORKERS_DEV_SUBDOMAIN }}
-      REMOTE_BROWSER_AUTH_MODE: ${{ vars.REMOTE_BROWSER_AUTH_MODE || 'none' }}
-      REMOTE_BROWSER_ENABLED: ${{ vars.REMOTE_BROWSER_ENABLED || 'false' }}
+      REMOTE_BROWSER_AUTH_MODE: ${{ inputs.auth_mode || 'none' }}
+      REMOTE_BROWSER_ENABLED: ${{ inputs.browser_enabled && 'true' || 'false' }}
       REMOTE_BROWSER_ACCESS_TEAM_DOMAIN: ${{ vars.REMOTE_BROWSER_ACCESS_TEAM_DOMAIN }}
       REMOTE_BROWSER_ACCESS_POLICY_AUD: ${{ vars.REMOTE_BROWSER_ACCESS_POLICY_AUD }}
       REMOTE_BROWSER_ACCESS_ALLOWED_EMAIL: ${{ vars.REMOTE_BROWSER_ACCESS_ALLOWED_EMAIL }}
@@ -114,14 +129,7 @@ jobs:
           if [ "$REMOTE_BROWSER_AUTH_MODE" = "bearer" ]; then
             printf '%s' "$REMOTE_BROWSER_BEARER_TOKEN" | npx wrangler secret put REMOTE_BROWSER_BEARER_TOKEN --name "$WORKER_NAME"
             npx wrangler secret list --name "$WORKER_NAME" > /tmp/mcp-worker-secrets.json
-            node --input-type=module <<'NODE'
-            import { readFile } from "node:fs/promises";
-            const secrets = JSON.parse(await readFile("/tmp/mcp-worker-secrets.json", "utf8"));
-            if (!Array.isArray(secrets) || !secrets.some((secret) => secret.name === "REMOTE_BROWSER_BEARER_TOKEN")) {
-              throw new Error("Worker deployment completed, but REMOTE_BROWSER_BEARER_TOKEN was not confirmed in the Worker secret list.");
-            }
-            console.log("Confirmed REMOTE_BROWSER_BEARER_TOKEN is installed (value not displayed).");
-            NODE
+            node scripts/verify-worker-secret.mjs /tmp/mcp-worker-secrets.json
           fi
       - name: Verify live MCP initialization and tool discovery
         env:

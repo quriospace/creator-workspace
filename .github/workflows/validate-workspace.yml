@@ -47,7 +47,7 @@ jobs:
         if: steps.scope.outputs.validation == 'true'
         run: |
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
-          "$(go env GOPATH)/bin/actionlint" -color=false .github/workflows/validate-workspace.yml .github/workflows/preview-projects.yml .github/workflows/deploy-production.yml
+          "$(go env GOPATH)/bin/actionlint" -color=false .github/workflows/validate-workspace.yml .github/workflows/preview-projects.yml .github/workflows/deploy-production.yml .github/workflows/deploy-remote-playwright-mcp.yml
           node --test tests/validation-scope.test.mjs
 
       - name: Install workspace dependencies
