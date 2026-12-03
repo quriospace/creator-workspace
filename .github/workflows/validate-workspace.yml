@@ -55,7 +55,7 @@ jobs:
                 .github/workflows/validate-workspace.yml) build=true; backend=true; e2e=true; release=true; scripts=true; mcp=true ;;
                 .github/workflows/preview-projects.yml) build=true ;;
                 scripts/*) scripts=true ;;
-                tools/remote-playwright-mcp/*|.github/workflows/deploy-remote-playwright-mcp.yml) mcp=true ;;
+                tools/remote-playwright-mcp/*|.github/workflows/deploy-remote-playwright-mcp.yml|kit/manifest.json) mcp=true ;;
               esac
               case "$file" in
                 scripts/create-project.mjs|projects/_template/*|starter/*|projects/index.json|package.json) build=true ;;
