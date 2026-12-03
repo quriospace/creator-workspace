@@ -186,11 +186,11 @@ jobs:
           # Regression: the release request is in the first of two commits in one push.
           before_multi="$(git rev-parse HEAD)"
           mkdir -p projects/multi-project releases/requests
-          printf '{"id":"multi-project","current_version":"2.3.4","title":"Multi","summary":"Multi-commit test","category":"learning"}\\n' > projects/multi-project/project.json
-          printf '{"project_id":"multi-project","version":"2.3.4"}\\n' > releases/requests/multi-project-v2.3.4.json
+          printf '{"id":"multi-project","current_version":"2.3.4","title":"Multi","summary":"Multi-commit test","category":"learning"}\n' > projects/multi-project/project.json
+          printf '{"project_id":"multi-project","version":"2.3.4"}\n' > releases/requests/multi-project-v2.3.4.json
           git add .
           git commit -m "add release request in first pushed commit"
-          printf 'unrelated follow-up change\\n' > unrelated.txt
+          printf 'unrelated follow-up change\n' > unrelated.txt
           git add unrelated.txt
           git commit -m "add unrelated second commit"
           after_multi="$(git rev-parse HEAD)"
