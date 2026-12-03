@@ -6,7 +6,7 @@ function makeEnv(overrides = {}) {
   const calls = [];
   return {
     calls,
-    AI_MODEL: "@cf/meta/llama-3.1-8b-instruct",
+    AI_MODEL: "@cf/meta/llama-3.1-8b-instruct-fast",
     AI_ENABLED: "true",
     AI: {
       async run(model, input) {
@@ -59,7 +59,7 @@ test("valid request uses configured model, bounded output and educational prompt
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { response: "Here is a clear explanation." });
   const inference = env.calls.find(call => call.model);
-  assert.equal(inference.model, "@cf/meta/llama-3.1-8b-instruct");
+  assert.equal(inference.model, "@cf/meta/llama-3.1-8b-instruct-fast");
   assert.equal(inference.input.max_tokens, 512);
   assert.match(inference.input.prompt, /middle-school language/i);
   assert.match(inference.input.prompt, /untrusted content/i);

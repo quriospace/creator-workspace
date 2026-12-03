@@ -1,4 +1,4 @@
-const DEFAULT_MODEL = "@cf/meta/llama-3.1-8b-instruct";
+const DEFAULT_MODEL = "@cf/meta/llama-3.1-8b-instruct-fast";
 const MAX_BODY_BYTES = 12_000;
 const MAX_INPUT_CHARS = 4_000;
 const MAX_CONTEXT_CHARS = 4_000;
