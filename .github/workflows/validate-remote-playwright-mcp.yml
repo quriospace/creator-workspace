@@ -1,0 +1,39 @@
+name: Validate remote Playwright MCP
+
+on:
+  pull_request:
+    paths:
+      - "tools/remote-playwright-mcp/**"
+      - ".github/workflows/validate-remote-playwright-mcp.yml"
+      - "governance/PLAYWRIGHT.md"
+  push:
+    branches: [main]
+    paths:
+      - "tools/remote-playwright-mcp/**"
+      - ".github/workflows/validate-remote-playwright-mcp.yml"
+      - "governance/PLAYWRIGHT.md"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tools/remote-playwright-mcp
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install isolated Worker dependencies
+        run: npm install --no-package-lock --no-audit --no-fund
+      - name: Generate Worker types and type-check
+        run: npm run check
+      - name: Test Access JWT validation
+        run: npm test
+      - name: Build the Worker without deploying
+        run: npm run dry-run

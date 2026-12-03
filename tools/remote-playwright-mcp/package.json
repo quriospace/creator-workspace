@@ -1,0 +1,24 @@
+{
+  "name": "creator-workspace-remote-playwright-mcp",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Authenticated remote Playwright MCP service for a creator workspace",
+  "scripts": {
+    "check": "wrangler types && tsc --noEmit",
+    "test": "tsx --test tests/*.test.ts",
+    "dry-run": "wrangler deploy --dry-run",
+    "deploy": "wrangler deploy"
+  },
+  "dependencies": {
+    "@cloudflare/playwright-mcp": "0.0.6",
+    "jose": "6.1.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20260921.1",
+    "@types/node": "22.14.1",
+    "tsx": "4.20.6",
+    "typescript": "5.9.3",
+    "wrangler": "4.136.3"
+  }
+}
