@@ -192,7 +192,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       issues: write
-      pull-requests: read
+      pull-requests: write
     steps:
       - name: Comment only if the tested PR revision is still current
         uses: actions/github-script@v7
@@ -238,6 +238,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       issues: write
+      pull-requests: write
     steps:
       - uses: actions/github-script@v7
         with:

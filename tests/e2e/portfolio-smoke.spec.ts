@@ -1,4 +1,9 @@
+import { readFileSync } from "node:fs";
 import { test, expect } from "@playwright/test";
+
+const creatorProfileDefaults = JSON.parse(
+  readFileSync(new URL("../../creator/profile.defaults.json", import.meta.url), "utf8")
+);
 
 test("deployed portfolio serves its profile and selected project manifest", async ({ page }) => {
   await page.goto("/");
@@ -14,8 +19,7 @@ test("deployed portfolio serves its profile and selected project manifest", asyn
   expect(typeof profile.location).toBe("string");
 
   if (process.env.E2E_EXPECT_SYNTHETIC_PROFILE === "true") {
-    expect(profile.display_name).toBe("Your name");
-    expect(profile.location).toBe("");
+    expect(profile).toEqual(creatorProfileDefaults);
   }
 
   await expect(page.locator("[data-creator-name]").first()).toHaveText(profile.display_name);

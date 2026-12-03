@@ -2,7 +2,7 @@
 
 ## Standard deployment
 
-Use GitHub Actions as the only build/deploy controller. Each repository has one Worker identity for both production and its isolated branch Previews; the kit and CurioSpace remain separate from each other.
+Use GitHub Actions as the only build/deploy controller. Each template-derived workspace has its own Worker identity for production and isolated branch Previews. The template repository and each generated workspace deploy independently.
 
 - Production: successful workspace validation for a push to main triggers the Production workflow. It creates immutable tags for reviewed release requests, builds published assets without Cloudflare credentials, then deploys them through the protected Production GitHub Environment. A separate smoke test runs only after deployment succeeds.
 - Preview: an authorized repository owner or collaborator comments exactly /preview on an open PR targeting this repository. This works for PRs from both forks and branches in the canonical repository.
@@ -29,13 +29,13 @@ Use GitHub Actions as the only build/deploy controller. Each repository has one 
 
 - Preview generates its own portfolio manifest from every project registered in `projects/index.json`. It builds each app from the exact prospective PR merge commit, so unreleased demo apps and in-progress projects can be explored without changing the public release selection.
 - Production remains deliberately different: it uses `portfolio/portfolio.json` and immutable release tags. A project can therefore appear in a PR Preview without being included in the production portfolio.
-- Preview always generates creator/profile.json from fixed synthetic defaults (Your name, generic tagline and bio, blank location). Preview mode deliberately ignores all CREATOR_* environment variables.
+- Preview always generates creator/profile.json from the canonical synthetic defaults in creator/profile.defaults.json. Preview mode deliberately ignores all CREATOR_* environment variables.
 - Production generates the same structured creator/profile.json from these optional GitHub Actions repository variables:
   - PRODUCTION_CREATOR_DISPLAY_NAME
   - PRODUCTION_CREATOR_TAGLINE
   - PRODUCTION_CREATOR_BIO
   - PRODUCTION_CREATOR_LOCATION
-- These creator-profile values are embedded in the public portfolio JSON. They are not secrets. Only put information here that is intended to be public. If a variable is unset or empty, the generator uses the safe default.
+- These creator-profile values are embedded in the public portfolio JSON. They are not secrets. Only put information here that is intended to be public. If a variable is unset or empty, the generator uses the corresponding value from creator/profile.defaults.json. This file is the single source of truth for profile defaults; generated creator/profile.json is a build artifact, not an editable source file.
 - The profile is rendered using textContent, not HTML insertion. The creator profile is generated at build time; no private profile file is copied from the workspace into Preview.
 
 ## Required repository configuration

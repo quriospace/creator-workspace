@@ -107,7 +107,7 @@ jobs:
           node --check scripts/write-creator-profile.mjs
           node --check scripts/validate-preview-artifact.mjs
           CREATOR_DISPLAY_NAME="Preview must ignore this" node scripts/write-creator-profile.mjs preview _profile-preview.json
-          jq -e '.display_name == "Your name"' _profile-preview.json >/dev/null
+          node --input-type=module -e 'import fs from "node:fs"; const expected=JSON.parse(fs.readFileSync("creator/profile.defaults.json","utf8")); const actual=JSON.parse(fs.readFileSync("_profile-preview.json","utf8")); if(JSON.stringify(actual)!==JSON.stringify(expected)) throw new Error("Preview profile does not match canonical defaults");'
           CREATOR_DISPLAY_NAME="CI Creator" node scripts/write-creator-profile.mjs production _profile-production.json
           jq -e '.display_name == "CI Creator"' _profile-production.json >/dev/null
           rm -f _profile-preview.json _profile-production.json
@@ -141,7 +141,7 @@ jobs:
           node scripts/validate-workspace.mjs
           bash scripts/build-worker-assets.sh
           test -s _site/creator/profile.json
-          jq -e '.display_name == "Your name" and .location == ""' _site/creator/profile.json >/dev/null
+          node --input-type=module -e 'import fs from "node:fs"; const expected=JSON.parse(fs.readFileSync("creator/profile.defaults.json","utf8")); const actual=JSON.parse(fs.readFileSync("_site/creator/profile.json","utf8")); if(JSON.stringify(actual)!==JSON.stringify(expected)) throw new Error("Production default profile does not match canonical defaults");'
           test -s _site/projects/sample-project/index.html
           test ! -e _site/projects/idea-garden/index.html
           test -s _site/projects/sample-project/project.json
@@ -153,7 +153,7 @@ jobs:
           grep -R -Fq "sb_publishable_preview_test" _site/projects/idea-garden/assets
           grep -R -Fq "preview-turnstile-site-key" _site/projects/idea-garden/assets
           test -s _site/creator/profile.json
-          jq -e '.display_name == "Your name" and .location == ""' _site/creator/profile.json >/dev/null
+          node --input-type=module -e 'import fs from "node:fs"; const expected=JSON.parse(fs.readFileSync("creator/profile.defaults.json","utf8")); const actual=JSON.parse(fs.readFileSync("_site/creator/profile.json","utf8")); if(JSON.stringify(actual)!==JSON.stringify(expected)) throw new Error("Preview profile does not match canonical defaults");'
           node scripts/validate-preview-artifact.mjs _site
           test -s _preview/index.html
           test -s _preview/projects/sample-project/index.html

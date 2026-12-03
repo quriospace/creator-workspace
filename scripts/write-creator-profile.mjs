@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 const [mode, outputPath] = process.argv.slice(2);
@@ -8,13 +8,9 @@ if (!["preview", "production"].includes(mode) || !outputPath) {
   process.exit(2);
 }
 
-const defaults = {
-  schema_version: 1,
-  display_name: "Your name",
-  tagline: "A collection of projects, experiments and ideas — made one curious step at a time.",
-  bio: "This space is for trying ideas, learning by doing and turning small sparks of curiosity into things you can explore.",
-  location: ""
-};
+const defaults = JSON.parse(
+  readFileSync(new URL("../creator/profile.defaults.json", import.meta.url), "utf8")
+);
 
 function readPublicValue(key, fallback, maxLength) {
   const value = (process.env[key] ?? "").trim();
