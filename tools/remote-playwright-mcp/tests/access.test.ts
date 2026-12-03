@@ -104,8 +104,9 @@ test("rejects a token with no user email claim", async () => {
 
 test("rejects a token with a tampered signature", async () => {
   const token = await issueToken();
-  const replacement = token.endsWith("a") ? "b" : "a";
-  const tampered = token.slice(0, -1) + replacement;
+  const [header, payload, signature] = token.split(".");
+  const replacement = signature[0] === "A" ? "B" : "A";
+  const tampered = `${header}.${payload}.${replacement}${signature.slice(1)}`;
   const result = await verifyAccessToken(tampered, environment, localKeySet);
   assert.deepEqual(result, { ok: false, reason: "invalid-token" });
 });

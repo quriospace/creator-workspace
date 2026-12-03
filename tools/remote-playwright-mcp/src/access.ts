@@ -1,9 +1,10 @@
 import {
   createRemoteJWKSet,
   jwtVerify,
+  type JWTVerifyGetKey,
 } from "jose";
 
-type KeySet = ReturnType<typeof createRemoteJWKSet>;
+type KeySet = JWTVerifyGetKey;
 
 export interface AccessEnvironment {
   TEAM_DOMAIN?: string;
