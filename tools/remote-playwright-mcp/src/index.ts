@@ -4,18 +4,11 @@ import { McpAgent } from "agents/mcp";
 import { createMcpAgent } from "@cloudflare/playwright-mcp";
 
 import { verifyAccessToken } from "./access";
+import { verifyBearerToken } from "./bearer";
 import { resolveMcpRuntimeConfig } from "./config";
 
-const moduleConfig = resolveMcpRuntimeConfig(env);
 const browserOptions = {
   capabilities: ["core", "tabs", "wait"],
-  ...(moduleConfig.ok && moduleConfig.config.browserEnabled
-    ? {
-        // The Cloudflare package's runtime accepts the shared Playwright
-        // network config, although its public createMcpAgent type omits it.
-        network: { allowedOrigins: moduleConfig.config.allowedOrigins },
-      }
-    : {}),
 } as unknown as Parameters<typeof createMcpAgent>[1];
 
 export const PlaywrightMCP = createMcpAgent(env.BROWSER, browserOptions);
@@ -69,7 +62,23 @@ export default {
       return new Response("MCP service configuration is invalid.", { status: 503 });
     }
 
-    if (runtime.config.authMode === "access") {
+    if (runtime.config.authMode === "bearer") {
+      const bearer = await verifyBearerToken(
+        request.headers.get("authorization"),
+        workerEnv.MCP_BEARER_TOKEN,
+      );
+      if (bearer === "not-configured") {
+        return new Response("MCP bearer authentication is not configured.", {
+          status: 503,
+        });
+      }
+      if (!bearer) {
+        return new Response("Unauthorized.", {
+          status: 401,
+          headers: { "WWW-Authenticate": 'Bearer realm="remote-playwright-mcp"' },
+        });
+      }
+    } else if (runtime.config.authMode === "access") {
       const access = await verifyAccessToken(
         request.headers.get("cf-access-jwt-assertion"),
         workerEnv,
@@ -89,8 +98,8 @@ export default {
       }
     }
 
-    // Anonymous mode is deliberately restricted to a tiny diagnostic MCP
-    // server. Browser tools are served only when Access authentication is on.
+    // Browser mode is independently configurable. Use authentication when
+    // desired; "none" is intentionally available for controlled experiments.
     return runtime.config.browserEnabled
       ? browserHandler.fetch(request, workerEnv, ctx)
       : diagnosticHandler.fetch(request, workerEnv, ctx);
