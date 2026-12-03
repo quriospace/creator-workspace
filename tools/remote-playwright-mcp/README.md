@@ -25,7 +25,7 @@ The deployment workflow uses these repository variables:
 
 The workflow dispatch inputs select the deployment mode for each run:
 - **Authentication mode:** `none`, `bearer` or `access` (default: `none`).
-- **Browser enabled:** `true` or `false` (default: `true`).
+- **Browser enabled:** `true` or `false` (default: `false`).
 
 These explicit inputs intentionally take precedence over any legacy `REMOTE_BROWSER_AUTH_MODE` or `REMOTE_BROWSER_ENABLED` repository variables, so a manual deployment can restore anonymous browser mode without changing persistent repository settings. Access mode still reads its three Access configuration variables listed above.
 
@@ -46,7 +46,7 @@ The worker prefix is configured in `kit/manifest.json`. A consumer repository sh
 | `access` | `false` | Access-protected diagnostic endpoint |
 | `access` | `true` | Access-protected browser endpoint |
 
-Authentication and browser availability are deliberately independent. The default manual deployment is `none` + `true`, but no authentication provider is mandatory.
+Authentication and browser availability are deliberately independent. The default manual deployment is `none` + `false`, exposing diagnostics only. Enabling browser tools requires explicitly selecting `true`; in `none` mode this deliberately creates a public browser endpoint. No authentication provider is mandatory.
 
 **Trade-off:** a public browser endpoint can be discovered and used by anyone who finds it. That can consume Browser Run resources, create unexpected costs, and allow third parties to navigate public websites through the browser. Use synthetic/non-sensitive test data, avoid signing into personal accounts, and monitor usage. Switch to bearer or Access authentication if this becomes a concern. The project can still test the capability without first implementing a full identity system.
 
@@ -62,7 +62,7 @@ Deployment is manual and separate from portfolio builds and PR Preview workflows
 
 The workflow deploys only this Worker. It does not deploy the portfolio or any project. In bearer mode it installs the token using Wrangler's Worker-secret mechanism after deploying the Worker, then validates the secret-list response through a separate script. The secret value is never displayed or passed as a plain-text Worker variable. A failure in either operation fails the workflow.
 
-The workflow then connects to the live endpoint using the official MCP TypeScript client. In bearer mode, it first sends requests with no Authorization header and with an incorrect bearer token, requiring HTTP 401 for both, then verifies that the configured token can initialize MCP. Diagnostic mode checks tool discovery and calls `ping`. Browser mode requires core, tab, wait, testing and vision tools to be discovered, then performs a real navigation to `https://example.com` and captures a screenshot. This verifies more than MCP initialization, though it does not replace a project-specific end-to-end test.
+The workflow then connects to the live endpoint using the official MCP TypeScript client. In bearer mode, it first sends requests with no Authorization header and with an incorrect bearer token, requiring HTTP 401 for both, then verifies that the configured token can initialize MCP. Diagnostic mode checks tool discovery and calls `ping`. Browser mode requires core, tab, wait, testing and vision tools to be discovered, then performs a real navigation to `https://example.com` and captures a screenshot. The smoke test fails unless the capture response contains a non-empty image content block with an `image/*` MIME type; a successful tool response without image bytes is not accepted. This verifies more than MCP initialization, though it does not replace a project-specific end-to-end test.
 
 ## Connect and test
 
