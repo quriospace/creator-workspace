@@ -27,7 +27,7 @@ jobs:
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PUSH_BEFORE_SHA: ${{ github.event.before }}
           HEAD_SHA: ${{ github.sha }}
-        run: node scripts/detect-validation-scope.mjs >> "$GITHUB_OUTPUT"
+        run: node scripts/detect-validation-scope.mjs
 
       - uses: actions/setup-go@v5
         if: steps.scope.outputs.validation == 'true'
