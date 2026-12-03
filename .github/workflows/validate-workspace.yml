@@ -37,7 +37,7 @@ jobs:
           name: validation-scope-${{ github.run_id }}
           path: ${{ runner.temp }}/validation-scope.json
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 7
 
       - uses: actions/setup-go@v5
         if: steps.scope.outputs.validation == 'true'
