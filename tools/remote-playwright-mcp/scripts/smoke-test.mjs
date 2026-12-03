@@ -1,12 +1,12 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 
-const endpoint = process.env.MCP_ENDPOINT;
-if (!endpoint) throw new Error("MCP_ENDPOINT is required.");
+const endpoint = process.env.REMOTE_BROWSER_MCP_ENDPOINT;
+if (!endpoint) throw new Error("REMOTE_BROWSER_MCP_ENDPOINT is required.");
 
 const headers = {};
-if (process.env.MCP_AUTH_HEADER) {
-  headers.Authorization = process.env.MCP_AUTH_HEADER;
+if (process.env.REMOTE_BROWSER_MCP_AUTH_HEADER) {
+  headers.Authorization = process.env.REMOTE_BROWSER_MCP_AUTH_HEADER;
 }
 
 const client = new Client(
@@ -25,7 +25,7 @@ try {
     throw new Error("MCP initialized successfully but returned no tools.");
   }
 
-  if (process.env.MCP_BROWSER_ENABLED === "true") {
+  if (process.env.REMOTE_BROWSER_ENABLED === "true") {
     console.log(`MCP browser endpoint initialized; discovered ${names.length} tools.`);
   } else {
     if (!names.includes("ping")) {
