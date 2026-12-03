@@ -36,7 +36,7 @@ jobs:
               pull_number: number
             });
             const repository = context.repo.owner + "/" + context.repo.repo;
-            if (pr.state !== "open") throw new Error("The pull request must be open.");
+            if (pr.state !== "open" && !(pr.state === "closed" && pr.merged)) throw new Error("The pull request must be open or already merged.");
             if (pr.base.repo.full_name !== repository || pr.base.ref !== "main") {
               throw new Error("The pull request must target this repository's main branch.");
             }
