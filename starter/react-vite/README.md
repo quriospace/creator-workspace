@@ -15,3 +15,10 @@ New projects created with `scripts/create-project.mjs` also receive `BROWSER_VER
 - Never put service-role/secret keys or database passwords in browser variables.
 
 Helpers are copy-forward snapshots. Update the starter first, then copy reviewed changes into existing projects. See `governance/PLATFORM_CONTRACT.md`, `governance/BACKEND_STANDARD.md` and `governance/PLAYWRIGHT.md`.
+
+## Optional Kit AI helper
+- `src/lib/kit-ai.ts` calls the workspace same-origin `/api/ai` endpoint.
+- Use `kitAI.generate()` for supported educational tasks and `kitAI.status()` to check availability without running inference.
+- Handle `KitAIError`, loading and unavailable states. Do not call a model provider directly or add provider keys to Vite variables.
+- AI is optional; projects that do not use it can leave the helper unused.
+- Read `governance/AI_STANDARD.md` for safety, privacy, rate limits and the zero-additional-cost conditions.

@@ -235,6 +235,18 @@ jobs:
           name: playwright-report-${{ github.sha }}
           path: test-results/
           retention-days: 14
+      - name: Test Kit AI Worker and build its deployment bundle
+        if: steps.scope.outputs.ai == 'true'
+        run: |
+          set -euo pipefail
+          node --check src/worker.js
+          node --test tests/ai-worker.test.mjs
+          npm install --no-save --no-package-lock --no-audit --no-fund wrangler@4.136.3
+          mkdir -p _site
+          printf '<!doctype html><title>Worker dry run</title>\\n' > _site/index.html
+          npx wrangler deploy --dry-run
+          rm -rf _site
+
       - name: Check starter files
         if: steps.scope.outputs.build == 'true'
         run: |

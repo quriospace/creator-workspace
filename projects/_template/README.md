@@ -9,7 +9,7 @@ Read `BROWSER_VERIFICATION.md` before implementing or changing browser-visible b
 When the branch is ready for review, use the authorized PR `/preview` comment workflow described in `governance/SESSION_PLAYBOOK.md`. The Preview contains all projects present in the selected branch and is served at `/projects/{{PROJECT_ID}}/`. Use synthetic data only.
 
 ## Runtime files
-- `src/`: React and TypeScript application code.
+- `src/`: React and TypeScript application code, including optional shared Kit AI and Supabase helpers.
 - `index.html`, `vite.config.ts`, `tsconfig.json`: Vite application setup.
 - `assets/`: static project-owned assets copied into the build.
 - `project.json`: structured metadata.

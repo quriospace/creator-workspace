@@ -9,6 +9,7 @@ const none = {
   release: false,
   scripts: false,
   mcp: false,
+  ai: false,
   validation: false,
   production: false,
   release_tags: false,
@@ -132,8 +133,23 @@ test("explicit manual validation selects every test and deployment scope", () =>
     release: true,
     scripts: true,
     mcp: true,
+    ai: true,
     validation: true,
     production: true,
     release_tags: true,
+  });
+});
+
+
+test("Kit AI Worker changes select AI checks and production deployment", () => {
+  assert.deepEqual(detectScope([
+    "src/worker.js",
+    "tests/ai-worker.test.mjs",
+    "starter/react-vite/src/lib/kit-ai.ts",
+  ]), {
+    ...none,
+    ai: true,
+    build: true,
+    production: true,
   });
 });

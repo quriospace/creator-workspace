@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-const GROUPS = ["build", "backend", "e2e", "release", "scripts", "mcp", "validation", "production", "release_tags"];
+const GROUPS = ["build", "backend", "e2e", "release", "scripts", "mcp", "ai", "validation", "production", "release_tags"];
 const WORKFLOWS = new Set([
   ".github/workflows/validate-workspace.yml",
   ".github/workflows/preview-projects.yml",
@@ -28,6 +28,10 @@ export function detectScope(files, { runAll = false } = {}) {
     }
 
     if (file.startsWith("scripts/")) selected.scripts = true;
+
+    if (file === "src/worker.js" || file === "tests/ai-worker.test.mjs" || file === "starter/react-vite/src/lib/kit-ai.ts") {
+      selected.ai = true;
+    }
 
     if (
       file.startsWith("tools/remote-playwright-mcp/") ||
@@ -102,6 +106,7 @@ export function detectScope(files, { runAll = false } = {}) {
       file === "creator/profile.defaults.json" ||
       file === "package.json" ||
       file === "wrangler.jsonc" ||
+      file === "src/worker.js" ||
       file === "scripts/build-worker-assets.sh" ||
       file === "scripts/write-creator-profile.mjs" ||
       /^releases\/requests\/[^/]+\.json$/.test(file)

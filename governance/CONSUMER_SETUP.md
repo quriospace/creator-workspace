@@ -32,7 +32,7 @@ Follow [Backend Standard](BACKEND_STANDARD.md) for the data model, environment s
 4. Keep service-role/secret keys, database passwords and the Turnstile secret out of browser variables, Git and chat. Configure the Turnstile secret only in Supabase Auth.
 5. Use synthetic data in Previews. Do not copy Production data into Development.
 
-## 4. Verify
+## 4. Configure optional Kit AI\n\nKit AI uses the existing Cloudflare Worker and Workers AI binding. It requires no model API key, separate server, database, or new provider account.\n\n- AI inference runs only when a project calls the shared `kitAI.generate()` client.\n- The kit Worker applies request-size, output-token and approximate per-IP rate limits. The rate limiter is not a strict global spending cap.\n- Cloudflare currently includes 10,000 Workers AI Neurons per day at no charge. To keep inference from generating overage charges, use the Workers Free plan and do not enable paid fallbacks or prepaid AI Gateway credits. On Workers Paid, usage above the free allocation is billed.\n- Check the current Cloudflare plan and Workers AI pricing before enabling AI for real users. Keep prompts free of student names, contact details, credentials and unrelated personal information.\n- No AI conversation history is stored by the kit.\n\nSee [Kit AI standard](AI_STANDARD.md) for the API contract, privacy and safety rules.\n\n## 5. Verify
 
 - Confirm CI validation and the relevant build/typecheck groups pass.
 - Confirm Previews use Development settings and Production uses Production settings.
