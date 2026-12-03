@@ -3,6 +3,7 @@
   "template_repository": "housieadmin/creator-workspace-kit",
   "template_version": "0.1.0",
   "template_commit": null,
+  "cloudflare_worker_prefix": "creator-workspace",
   "managed_paths": [
     "AGENTS.md",
     "governance/",

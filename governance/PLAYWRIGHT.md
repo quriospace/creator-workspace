@@ -10,6 +10,8 @@ Playwright is a workspace capability for both interactive development-time verif
 
 Check actual tool availability at the start of a task. Repository access, a config file, an installed package or a successful build does not imply that interactive browser access is available.
 
+4. **Hosted remote Playwright MCP:** When local browser tooling is unavailable or intentionally not used, the optional Cloudflare-hosted service can provide diagnostic-only or remote browser tools, with no authentication, a shared bearer token, or Cloudflare Access selected independently. See [Remote Playwright MCP](../tools/remote-playwright-mcp/README.md) for deployment configuration and client setup.
+
 ## Standard iteration loop
 
 For browser-based projects, follow the project's `BROWSER_VERIFICATION.md`:
