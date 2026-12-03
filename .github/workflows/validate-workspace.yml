@@ -43,18 +43,19 @@ jobs:
             if [ -z "$base_sha" ] || [[ "$base_sha" =~ ^0+$ ]]; then run_all=true; fi
           fi
 
-          build=false; backend=false; e2e=false; release=false; scripts=false
+          build=false; backend=false; e2e=false; release=false; scripts=false; mcp=false
           if [ "$run_all" = true ]; then
-            build=true; backend=true; e2e=true; release=true; scripts=true
+            build=true; backend=true; e2e=true; release=true; scripts=true; mcp=true
           else
             echo "Comparing changed paths from $base_sha to $head_sha"
             changed="$(git diff --name-only "$base_sha" "$head_sha")"
             while IFS= read -r file; do
               [ -n "$file" ] || continue
               case "$file" in
-                .github/workflows/validate-workspace.yml) build=true; backend=true; e2e=true; release=true; scripts=true ;;
+                .github/workflows/validate-workspace.yml) build=true; backend=true; e2e=true; release=true; scripts=true; mcp=true ;;
                 .github/workflows/preview-projects.yml) build=true ;;
                 scripts/*) scripts=true ;;
+                tools/remote-playwright-mcp/*|.github/workflows/deploy-remote-playwright-mcp.yml) mcp=true ;;
               esac
               case "$file" in
                 scripts/create-project.mjs|projects/_template/*|starter/*|projects/index.json|package.json) build=true ;;
@@ -65,15 +66,31 @@ jobs:
               esac
             done <<< "$changed"
           fi
-          for group in build backend e2e release scripts; do
+          for group in build backend e2e release scripts mcp; do
             echo "$group=${!group}" >> "$GITHUB_OUTPUT"
           done
-          echo "Selected test groups: build=$build backend=$backend e2e=$e2e release=$release scripts=$scripts"
+          echo "Selected test groups: build=$build backend=$backend e2e=$e2e release=$release scripts=$scripts mcp=$mcp"
 
       - name: Install workspace dependencies
         if: steps.scope.outputs.e2e == 'true'
         run: npm install --no-package-lock --no-audit --no-fund
 
+      - name: Install remote Playwright MCP dependencies
+        if: steps.scope.outputs.mcp == 'true'
+        working-directory: tools/remote-playwright-mcp
+        run: npm install --no-package-lock --no-audit --no-fund
+      - name: Type-check remote Playwright MCP Worker
+        if: steps.scope.outputs.mcp == 'true'
+        working-directory: tools/remote-playwright-mcp
+        run: npm run check
+      - name: Test remote Playwright MCP Access validation
+        if: steps.scope.outputs.mcp == 'true'
+        working-directory: tools/remote-playwright-mcp
+        run: npm test
+      - name: Build remote Playwright MCP Worker
+        if: steps.scope.outputs.mcp == 'true'
+        working-directory: tools/remote-playwright-mcp
+        run: npm run dry-run
       - name: Validate current workspace
         run: node scripts/validate-workspace.mjs
       - name: Verify Preview uses Development backend variables
