@@ -15,6 +15,9 @@ jobs:
         working-directory: tools/remote-playwright-mcp
     env:
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      MCP_AUTH_MODE: ${{ vars.MCP_AUTH_MODE || 'none' }}
+      MCP_BROWSER_ENABLED: ${{ vars.MCP_BROWSER_ENABLED || 'false' }}
+      MCP_ALLOWED_WORKERS_DEV_DOMAIN: ${{ vars.MCP_ALLOWED_WORKERS_DEV_DOMAIN || '' }}
       WRANGLER_SEND_METRICS: "false"
     steps:
       - uses: actions/checkout@v4
@@ -26,16 +29,69 @@ jobs:
           node-version: 22
       - name: Install isolated Worker dependencies
         run: npm install --no-package-lock --no-audit --no-fund
-      - name: Validate and build before deployment
+      - name: Resolve creator Worker name and validate deployment settings
+        id: config
         run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import { readFile, appendFile } from "node:fs/promises";
+
+          const manifest = JSON.parse(await readFile("../../kit/manifest.json", "utf8"));
+          const prefix = manifest.cloudflare_worker_prefix;
+          if (typeof prefix !== "string" || !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(prefix)) {
+            throw new Error("kit/manifest.json must define a valid cloudflare_worker_prefix.");
+          }
+
+          const workerName = `${prefix}-playwright-mcp`;
+          if (workerName.length > 63) {
+            throw new Error("Derived MCP Worker name exceeds Cloudflare's 63-character limit.");
+          }
+
+          const authMode = process.env.MCP_AUTH_MODE;
+          const browserEnabled = process.env.MCP_BROWSER_ENABLED;
+          const allowedDomain = process.env.MCP_ALLOWED_WORKERS_DEV_DOMAIN;
+
+          if (!["none", "access"].includes(authMode)) {
+            throw new Error("MCP_AUTH_MODE must be 'none' or 'access'.");
+          }
+          if (!["true", "false"].includes(browserEnabled)) {
+            throw new Error("MCP_BROWSER_ENABLED must be 'true' or 'false'.");
+          }
+          if (browserEnabled === "true") {
+            if (authMode !== "access") {
+              throw new Error("Browser tools require MCP_AUTH_MODE=access.");
+            }
+            if (!/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+workers\.dev$/.test(allowedDomain || "") || allowedDomain === "workers.dev") {
+              throw new Error("Browser tools require MCP_ALLOWED_WORKERS_DEV_DOMAIN, e.g. account.workers.dev.");
+            }
+          }
+
+          await appendFile(process.env.GITHUB_OUTPUT, `worker_name=${workerName}\n`);
+          console.log(`Resolved MCP Worker name: ${workerName}`);
+          console.log(`Authentication mode: ${authMode}; browser tools enabled: ${browserEnabled}`);
+          NODE
+      - name: Validate and build before deployment
+        env:
+          WORKER_NAME: ${{ steps.config.outputs.worker_name }}
+        run: |
+          set -euo pipefail
+          args=(--name "$WORKER_NAME" --var "MCP_AUTH_MODE:$MCP_AUTH_MODE" "MCP_BROWSER_ENABLED:$MCP_BROWSER_ENABLED")
+          if [ -n "$MCP_ALLOWED_WORKERS_DEV_DOMAIN" ]; then
+            args+=(--var "MCP_ALLOWED_WORKERS_DEV_DOMAIN:$MCP_ALLOWED_WORKERS_DEV_DOMAIN")
+          fi
           npm run check
           npm test
-          npm run dry-run
+          npm run dry-run -- "${args[@]}"
       - name: Deploy only the remote Playwright MCP Worker
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.BROWSER_MCP_CLOUDFLARE_API_TOKEN }}
+          WORKER_NAME: ${{ steps.config.outputs.worker_name }}
         run: |
           set -euo pipefail
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Missing repository variable CLOUDFLARE_ACCOUNT_ID"; exit 1; }
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing dedicated secret BROWSER_MCP_CLOUDFLARE_API_TOKEN"; exit 1; }
-          npm run deploy
+          args=(--name "$WORKER_NAME" --keep-vars --var "MCP_AUTH_MODE:$MCP_AUTH_MODE" "MCP_BROWSER_ENABLED:$MCP_BROWSER_ENABLED")
+          if [ -n "$MCP_ALLOWED_WORKERS_DEV_DOMAIN" ]; then
+            args+=(--var "MCP_ALLOWED_WORKERS_DEV_DOMAIN:$MCP_ALLOWED_WORKERS_DEV_DOMAIN")
+          fi
+          npm run deploy -- "${args[@]}"
