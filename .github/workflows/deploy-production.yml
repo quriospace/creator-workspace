@@ -19,6 +19,7 @@ jobs:
     outputs:
       production: ${{ steps.scope.outputs.production }}
       release_tags: ${{ steps.scope.outputs.release_tags }}
+      base_sha: ${{ steps.scope.outputs.base_sha }}
     steps:
       - name: Download the validated change scope
         uses: actions/download-artifact@v4
@@ -30,6 +31,8 @@ jobs:
           path: scope
       - name: Read validated deployment scope
         id: scope
+        env:
+          WORKFLOW_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           node --input-type=module <<'NODE'
           import fs from "node:fs";
@@ -38,7 +41,18 @@ jobs:
             if (typeof scope[key] !== "boolean") throw new Error("Missing boolean deployment scope: " + key);
             fs.appendFileSync(process.env.GITHUB_OUTPUT, key + "=" + scope[key] + "\n");
           }
-          console.log("Validated production scope: production=" + scope.production + " release_tags=" + scope.release_tags);
+          const shaPattern = /^[0-9a-f]{40}$/i;
+          if (typeof scope.base_sha !== "string" || !shaPattern.test(scope.base_sha)) {
+            throw new Error("Missing or invalid validation comparison base SHA");
+          }
+          if (typeof scope.head_sha !== "string" || !shaPattern.test(scope.head_sha)) {
+            throw new Error("Missing or invalid validation comparison head SHA");
+          }
+          if (scope.head_sha !== process.env.WORKFLOW_HEAD_SHA) {
+            throw new Error("Validation scope artifact head SHA does not match the triggering workflow run");
+          }
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, "base_sha=" + scope.base_sha + "\n");
+          console.log("Validated production scope: production=" + scope.production + " release_tags=" + scope.release_tags + " base_sha=" + scope.base_sha + " head_sha=" + scope.head_sha);
           NODE
 
   create-release-tags:
@@ -59,9 +73,8 @@ jobs:
       - name: Create immutable tags for reviewed release requests
         env:
           GITHUB_SHA: ${{ github.event.workflow_run.head_sha }}
-        run: |
-          before="$(git rev-parse "$GITHUB_SHA^" 2>/dev/null || printf '%040d' 0)"
-          GITHUB_EVENT_BEFORE="$before" bash scripts/create-release-tags.sh
+          GITHUB_EVENT_BEFORE: ${{ needs.scope.outputs.base_sha }}
+        run: bash scripts/create-release-tags.sh
 
   build:
     needs: [scope, create-release-tags]
