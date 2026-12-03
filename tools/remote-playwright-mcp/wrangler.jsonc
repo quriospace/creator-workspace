@@ -16,6 +16,10 @@
       {
         "name": "MCP_OBJECT",
         "class_name": "PlaywrightMCP"
+      },
+      {
+        "name": "DIAGNOSTIC_MCP_OBJECT",
+        "class_name": "DiagnosticMCP"
       }
     ]
   },
@@ -24,6 +28,12 @@
       "tag": "v1",
       "new_sqlite_classes": [
         "PlaywrightMCP"
+      ]
+    },
+    {
+      "tag": "v2",
+      "new_sqlite_classes": [
+        "DiagnosticMCP"
       ]
     }
   ],
