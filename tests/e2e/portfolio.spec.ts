@@ -84,3 +84,20 @@ test("portfolio script does not raise uncaught page errors", async ({ page }) =>
   await expect(page.getByRole("heading", { name: /Selected work/i })).toBeVisible();
   expect(pageErrors).toEqual([]);
 });
+
+test("portfolio keeps generic introduction and biography fallbacks without JavaScript", async ({ browser }) => {
+  const context = await browser.newContext({
+    baseURL: "http://127.0.0.1:4173",
+    javaScriptEnabled: false
+  });
+  try {
+    const page = await context.newPage();
+    await page.goto("/");
+    await expect(page.locator("[data-creator-tagline]"))
+      .toHaveText("A space for projects, experiments and ideas, made one curious step at a time.");
+    await expect(page.locator("[data-creator-bio]"))
+      .toHaveText("A place to explore questions, learn by making and share what you discover.");
+  } finally {
+    await context.close();
+  }
+});
