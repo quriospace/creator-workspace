@@ -9,48 +9,65 @@ test("defaults to unauthenticated diagnostic-only mode", () => {
     config: {
       authMode: "none",
       browserEnabled: false,
-      allowedOrigins: [],
     },
   });
 });
 
-test("allows Access-protected browser mode for an account workers.dev domain", () => {
+test("allows anonymous browser mode for controlled experiments", () => {
+  assert.deepEqual(
+    resolveMcpRuntimeConfig({
+      MCP_AUTH_MODE: "none",
+      MCP_BROWSER_ENABLED: "true",
+    }),
+    {
+      ok: true,
+      config: {
+        authMode: "none",
+        browserEnabled: true,
+      },
+    },
+  );
+});
+
+test("allows bearer-authenticated browser mode", () => {
+  assert.deepEqual(
+    resolveMcpRuntimeConfig({
+      MCP_AUTH_MODE: "bearer",
+      MCP_BROWSER_ENABLED: "true",
+    }),
+    {
+      ok: true,
+      config: {
+        authMode: "bearer",
+        browserEnabled: true,
+      },
+    },
+  );
+});
+
+test("allows Access-authenticated browser mode", () => {
   assert.deepEqual(
     resolveMcpRuntimeConfig({
       MCP_AUTH_MODE: "access",
       MCP_BROWSER_ENABLED: "true",
-      MCP_ALLOWED_WORKERS_DEV_DOMAIN: "dhairyagupta0103.workers.dev",
     }),
     {
       ok: true,
       config: {
         authMode: "access",
         browserEnabled: true,
-        allowedOrigins: [
-          "dhairyagupta0103.workers.dev",
-          "*.dhairyagupta0103.workers.dev",
-        ],
       },
     },
   );
 });
 
-test("rejects unauthenticated browser mode", () => {
-  const result = resolveMcpRuntimeConfig({
-    MCP_AUTH_MODE: "none",
-    MCP_BROWSER_ENABLED: "true",
-    MCP_ALLOWED_WORKERS_DEV_DOMAIN: "dhairyagupta0103.workers.dev",
-  });
-  assert.equal(result.ok, false);
-});
-
-test("rejects a broad workers.dev suffix", () => {
-  const result = resolveMcpRuntimeConfig({
-    MCP_AUTH_MODE: "access",
-    MCP_BROWSER_ENABLED: "true",
-    MCP_ALLOWED_WORKERS_DEV_DOMAIN: "workers.dev",
-  });
-  assert.equal(result.ok, false);
+test("supports each authentication mode with diagnostics only", () => {
+  for (const authMode of ["none", "bearer", "access"]) {
+    assert.equal(
+      resolveMcpRuntimeConfig({ MCP_AUTH_MODE: authMode }).ok,
+      true,
+    );
+  }
 });
 
 test("rejects invalid configuration values", () => {
