@@ -7,8 +7,12 @@ import { verifyAccessToken } from "./access";
 import { verifyBearerToken } from "./bearer";
 import { resolveMcpRuntimeConfig } from "./config";
 
+// Cloudflare Playwright MCP 0.0.6 is aligned with upstream 0.0.30.
+// In this version, testing is a capability while vision is a separate option.
+// Network mocking and browser storage tools are not available in this release.
 const browserOptions = {
-  capabilities: ["core", "tabs", "wait"],
+  capabilities: ["core", "tabs", "wait", "testing"],
+  vision: true,
 } as unknown as Parameters<typeof createMcpAgent>[1];
 
 export const PlaywrightMCP = createMcpAgent(env.BROWSER, browserOptions);
