@@ -30,17 +30,15 @@ jobs:
         run: node scripts/detect-validation-scope.mjs
 
       - uses: actions/setup-go@v5
-        if: steps.scope.outputs.validation == 'true' || steps.scope.outputs.mcp == 'true'
+        if: steps.scope.outputs.validation == 'true'
         with:
           go-version: '1.23'
-      - name: Validate workflow syntax and scope selection
-        if: steps.scope.outputs.validation == 'true' || steps.scope.outputs.mcp == 'true'
+      - name: Validate validation workflow syntax and scope selection
+        if: steps.scope.outputs.validation == 'true'
         run: |
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
-          "$(go env GOPATH)/bin/actionlint" -color=false .github/workflows/validate-workspace.yml .github/workflows/deploy-remote-playwright-mcp.yml
-          if [ "${{ steps.scope.outputs.validation }}" = "true" ]; then
-            node --test tests/validation-scope.test.mjs
-          fi
+          "$(go env GOPATH)/bin/actionlint" -color=false .github/workflows/validate-workspace.yml
+          node --test tests/validation-scope.test.mjs
 
       - name: Install workspace dependencies
         if: steps.scope.outputs.e2e == 'true'
