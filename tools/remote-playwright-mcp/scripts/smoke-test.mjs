@@ -88,8 +88,12 @@ try {
     if (imageContent.length === 0) {
       throw new Error("Live browser vision capture returned no non-empty image content. Content types: " + screenshot.content.map((item) => item.type).join(", "));
     }
+    const imageBytes = Buffer.from(imageContent[0].data, "base64");
+    if (imageBytes.length === 0) {
+      throw new Error("Live browser vision capture returned an image block with no decodable image bytes.");
+    }
 
-    console.log("MCP browser endpoint initialized; testing and vision tools were discovered; navigation succeeded; screenshot returned " + imageContent[0].mimeType + " image content.");
+    console.log("MCP browser endpoint initialized; testing and vision tools were discovered; navigation succeeded; screenshot returned " + imageContent[0].mimeType + " with " + imageBytes.length + " decoded bytes.");
   } else {
     if (!names.has("ping")) {
       throw new Error("Diagnostic endpoint did not expose ping. Discovered: " + [...names].join(", "));
