@@ -40,7 +40,7 @@ Use `kitAI.status()` to check whether the Worker has the required bindings witho
 
 ## Worker protections
 
-- Only the same-origin JSON API is exposed; no provider key or privileged credential is sent to the browser.
+- The bundled client uses same-origin JSON requests; no provider key or privileged credential is sent to the browser. The endpoint itself is publicly reachable, and CORS is not authentication.
 - Request bodies are limited to 12 KB; learner input and reference material are each limited to 4,000 characters.
 - The model response is capped at 512 tokens.
 - The Worker applies a Cloudflare Rate Limiting binding of five requests per minute per client IP and Cloudflare location.

@@ -65,8 +65,9 @@ export function detectScope(files, { runAll = false } = {}) {
     if (
       file.startsWith("supabase/") ||
       file === "scripts/validate-backend.mjs" ||
-      /^starter\/react-vite\/src\/lib\//.test(file) ||
-      /^projects\/[^/]+\/src\/lib\//.test(file)
+      file === "starter/react-vite/src/lib/supabase.ts" ||
+      file === "starter/react-vite/src/lib/workspace-data.ts" ||
+      /^projects\/[^/]+\/src\/lib\/(supabase|workspace-data)\.ts$/.test(file)
     ) {
       selected.backend = true;
     }
