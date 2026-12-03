@@ -44,6 +44,7 @@ export function detectScope(files, { runAll = false } = {}) {
       file.startsWith("starter/") ||
       file === "projects/index.json" ||
       file === "package.json" ||
+      file === "creator/profile.defaults.json" ||
       file.startsWith("projects/") ||
       file.startsWith("portfolio/") ||
       file.startsWith("shared/") ||
