@@ -30,17 +30,21 @@ Deployment is deliberately manual and separate from portfolio builds and PR Prev
 
 The first deployment is not usable until Access and all three Worker variables are configured. This is intentional: the Worker fails closed with HTTP 503 until identity settings exist.
 
-## Pre-merge preview deployment
+## Preview deployment
 
-A preview deployment can be tested before merging this PR. It uses a separate Worker named `creator-workspace-playwright-mcp-preview` and does not replace the portfolio Worker or the post-merge service.
+The isolated preview Worker is deployed independently from the portfolio's existing `/preview` command and PR Preview workflow.
 
-1. In GitHub repository Settings → Environments, create an environment named `mcp-preview`. Require a trusted reviewer to approve deployments, and restrict deployment branches to the PR branch being tested.
-2. Add the environment secret `BROWSER_MCP_CLOUDFLARE_API_TOKEN`. Use a dedicated, narrowly scoped Cloudflare token with Workers Scripts Write and the Browser Rendering permissions required by Browser Run. Do not reuse a production deployment token.
-3. Ensure `CLOUDFLARE_ACCOUNT_ID` is available as a repository or environment variable.
-4. Add the PR label `deploy-mcp-preview`. The workflow validates the branch, then waits for the environment approval before deploying the isolated preview Worker.
-5. The preview endpoint is `https://creator-workspace-playwright-mcp-preview.<account-subdomain>.workers.dev/mcp`.
+1. Configure the repository secret `BROWSER_MCP_CLOUDFLARE_API_TOKEN` with a dedicated, narrowly scoped Cloudflare token. The workflow also uses the existing repository variable `CLOUDFLARE_ACCOUNT_ID`.
+2. After the **Deploy Browser MCP PR preview** workflow has been merged into the repository's default branch, open a same-repository PR that changes this Worker and wait for **Validate remote Playwright MCP** to pass for its latest commit.
+3. Add the exact PR comment `/browser-mcp-preview`. Only the PR owner or a collaborator can trigger it.
+4. The workflow downloads the validated bundle for that exact PR commit and deploys it to the separate Worker `creator-workspace-playwright-mcp-preview`. It does not check out or execute PR-controlled deployment scripts while the Cloudflare token is available.
+5. Configure a Cloudflare Access application for the preview Worker hostname and set the Worker's three identity variables before connecting an MCP client.
 
-The deployment is intentionally gated by both the explicit PR label and the protected GitHub environment. Do not add the Cloudflare token as a normal repository secret for this workflow. The deployed Worker remains fail-closed (HTTP 503) until its Access identity variables are configured.
+This command is deliberately distinct from `/preview`, which deploys the project/application Preview. The Browser MCP preview command deploys only the remote browser MCP Worker.
+
+**Bootstrap limitation:** GitHub runs `issue_comment` workflows from the default branch. Therefore this slash command cannot deploy PR #9 before the workflow itself has been merged. Once merged, it is available for subsequent open PRs. Do not work around this by exposing the Cloudflare token to a pull-request-controlled workflow or by applying the old `deploy-mcp-preview` label.
+
+The preview endpoint is reported as a workflow comment after deployment. The Worker remains fail-closed (HTTP 503) until its Cloudflare Access application and identity variables are configured.
 
 ## Connect an MCP client
 
