@@ -83,7 +83,7 @@ jobs:
         if: steps.scope.outputs.mcp == 'true'
         working-directory: tools/remote-playwright-mcp
         run: npm run check
-      - name: Test remote Playwright MCP Access validation
+      - name: Test remote Playwright MCP authentication
         if: steps.scope.outputs.mcp == 'true'
         working-directory: tools/remote-playwright-mcp
         run: npm test
