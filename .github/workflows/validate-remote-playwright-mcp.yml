@@ -35,5 +35,12 @@ jobs:
         run: npm run check
       - name: Test Access JWT validation
         run: npm test
-      - name: Build the Worker without deploying
-        run: npm run dry-run
+      - name: Build the Worker bundle for isolated deployment validation
+        run: npm run dry-run -- --outdir=dist
+      - name: Upload deployable Worker bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: remote-playwright-mcp-worker
+          path: tools/remote-playwright-mcp/dist/
+          if-no-files-found: error
+          retention-days: 3
