@@ -65,7 +65,7 @@ export default {
     if (runtime.config.authMode === "bearer") {
       const bearer = await verifyBearerToken(
         request.headers.get("authorization"),
-        workerEnv.MCP_BEARER_TOKEN,
+        workerEnv.REMOTE_BROWSER_BEARER_TOKEN,
       );
       if (bearer === "not-configured") {
         return new Response("MCP bearer authentication is not configured.", {
