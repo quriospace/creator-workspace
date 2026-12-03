@@ -16,8 +16,8 @@ test("defaults to unauthenticated diagnostic-only mode", () => {
 test("allows anonymous browser mode for controlled experiments", () => {
   assert.deepEqual(
     resolveMcpRuntimeConfig({
-      MCP_AUTH_MODE: "none",
-      MCP_BROWSER_ENABLED: "true",
+      REMOTE_BROWSER_AUTH_MODE: "none",
+      REMOTE_BROWSER_ENABLED: "true",
     }),
     {
       ok: true,
@@ -32,8 +32,8 @@ test("allows anonymous browser mode for controlled experiments", () => {
 test("allows bearer-authenticated browser mode", () => {
   assert.deepEqual(
     resolveMcpRuntimeConfig({
-      MCP_AUTH_MODE: "bearer",
-      MCP_BROWSER_ENABLED: "true",
+      REMOTE_BROWSER_AUTH_MODE: "bearer",
+      REMOTE_BROWSER_ENABLED: "true",
     }),
     {
       ok: true,
@@ -48,8 +48,8 @@ test("allows bearer-authenticated browser mode", () => {
 test("allows Access-authenticated browser mode", () => {
   assert.deepEqual(
     resolveMcpRuntimeConfig({
-      MCP_AUTH_MODE: "access",
-      MCP_BROWSER_ENABLED: "true",
+      REMOTE_BROWSER_AUTH_MODE: "access",
+      REMOTE_BROWSER_ENABLED: "true",
     }),
     {
       ok: true,
@@ -64,7 +64,7 @@ test("allows Access-authenticated browser mode", () => {
 test("supports each authentication mode with diagnostics only", () => {
   for (const authMode of ["none", "bearer", "access"]) {
     assert.equal(
-      resolveMcpRuntimeConfig({ MCP_AUTH_MODE: authMode }).ok,
+      resolveMcpRuntimeConfig({ REMOTE_BROWSER_AUTH_MODE: authMode }).ok,
       true,
     );
   }
@@ -72,11 +72,11 @@ test("supports each authentication mode with diagnostics only", () => {
 
 test("rejects invalid configuration values", () => {
   assert.equal(
-    resolveMcpRuntimeConfig({ MCP_AUTH_MODE: "token" }).ok,
+    resolveMcpRuntimeConfig({ REMOTE_BROWSER_AUTH_MODE: "token" }).ok,
     false,
   );
   assert.equal(
-    resolveMcpRuntimeConfig({ MCP_BROWSER_ENABLED: "yes" }).ok,
+    resolveMcpRuntimeConfig({ REMOTE_BROWSER_ENABLED: "yes" }).ok,
     false,
   );
 });
