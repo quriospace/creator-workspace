@@ -27,49 +27,18 @@ jobs:
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PUSH_BEFORE_SHA: ${{ github.event.before }}
           HEAD_SHA: ${{ github.sha }}
+        run: node scripts/detect-validation-scope.mjs
+
+      - uses: actions/setup-go@v5
+        if: steps.scope.outputs.validation == 'true'
+        with:
+          go-version: '1.23'
+      - name: Validate validation workflow syntax and scope selection
+        if: steps.scope.outputs.validation == 'true'
         run: |
-          set -euo pipefail
-
-          run_all=false
-          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
-            run_all=true
-          elif [ "$EVENT_NAME" = "pull_request" ]; then
-            base_sha="$PR_BASE_SHA"
-            head_sha="$PR_HEAD_SHA"
-            if [ -z "$base_sha" ] || [ -z "$head_sha" ]; then run_all=true; fi
-          else
-            base_sha="$PUSH_BEFORE_SHA"
-            head_sha="$HEAD_SHA"
-            if [ -z "$base_sha" ] || [[ "$base_sha" =~ ^0+$ ]]; then run_all=true; fi
-          fi
-
-          build=false; backend=false; e2e=false; release=false; scripts=false; mcp=false
-          if [ "$run_all" = true ]; then
-            build=true; backend=true; e2e=true; release=true; scripts=true; mcp=true
-          else
-            echo "Comparing changed paths from $base_sha to $head_sha"
-            changed="$(git diff --name-only "$base_sha" "$head_sha")"
-            while IFS= read -r file; do
-              [ -n "$file" ] || continue
-              case "$file" in
-                .github/workflows/validate-workspace.yml) build=true; backend=true; e2e=true; release=true; scripts=true; mcp=true ;;
-                .github/workflows/preview-projects.yml) build=true ;;
-                scripts/*) scripts=true ;;
-                tools/remote-playwright-mcp/*|.github/workflows/deploy-remote-playwright-mcp.yml|kit/manifest.json) mcp=true ;;
-              esac
-              case "$file" in
-                scripts/create-project.mjs|projects/_template/*|starter/*|projects/index.json|package.json) build=true ;;
-                projects/*|portfolio/*|shared/*|assets/*|content/*|images/*|index.html|scripts/build-*|wrangler.jsonc|package.json) build=true ;;
-                supabase/*|scripts/validate-backend.mjs|starter/react-vite/src/lib/*|projects/*/src/lib/*) backend=true ;;
-                tests/e2e/*|playwright.config.ts|projects/idea-garden/*|portfolio/*|assets/*|content/*|images/*|shared/*|index.html|package.json) e2e=true ;;
-                scripts/create-release-tags.sh|releases/*|.github/workflows/deploy-production.yml|portfolio/portfolio.json) release=true ;;
-              esac
-            done <<< "$changed"
-          fi
-          for group in build backend e2e release scripts mcp; do
-            echo "$group=${!group}" >> "$GITHUB_OUTPUT"
-          done
-          echo "Selected test groups: build=$build backend=$backend e2e=$e2e release=$release scripts=$scripts mcp=$mcp"
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
+          "$(go env GOPATH)/bin/actionlint" -color=false .github/workflows/validate-workspace.yml
+          node --test tests/validation-scope.test.mjs
 
       - name: Install workspace dependencies
         if: steps.scope.outputs.e2e == 'true'
@@ -92,8 +61,10 @@ jobs:
         working-directory: tools/remote-playwright-mcp
         run: npm run dry-run
       - name: Validate current workspace
+        if: steps.scope.outputs.build == 'true' || steps.scope.outputs.release == 'true'
         run: node scripts/validate-workspace.mjs
       - name: Verify Preview uses Development backend variables
+        if: steps.scope.outputs.build == 'true'
         run: |
           node --input-type=module <<'NODE'
           import fs from "node:fs";
@@ -241,6 +212,7 @@ jobs:
           path: test-results/
           retention-days: 14
       - name: Check starter files
+        if: steps.scope.outputs.build == 'true'
         run: |
           test -s starter/react-vite/index.html
           test -s starter/react-vite/src/main.tsx

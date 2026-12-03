@@ -1,0 +1,122 @@
+import { appendFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const GROUPS = ["build", "backend", "e2e", "release", "scripts", "mcp", "validation"];
+
+export function detectScope(files, { runAll = false } = {}) {
+  const selected = Object.fromEntries(GROUPS.map((group) => [group, runAll]));
+  if (runAll) return selected;
+
+  for (const rawFile of files) {
+    const file = rawFile.replace(/^\.\//, "");
+    if (!file) continue;
+
+    // The validation machinery validates itself; it must not fan out to app suites.
+    if (
+      file === ".github/workflows/validate-workspace.yml" ||
+      file === "scripts/detect-validation-scope.mjs" ||
+      file === "tests/validation-scope.test.mjs"
+    ) {
+      selected.validation = true;
+      continue;
+    }
+
+    if (file === ".github/workflows/preview-projects.yml") selected.build = true;
+    if (file.startsWith("scripts/")) selected.scripts = true;
+
+    if (
+      file.startsWith("tools/remote-playwright-mcp/") ||
+      file === ".github/workflows/deploy-remote-playwright-mcp.yml" ||
+      file === "kit/manifest.json"
+    ) {
+      selected.mcp = true;
+    }
+
+    if (
+      file === "scripts/create-project.mjs" ||
+      file === "scripts/validate-workspace.mjs" ||
+      file.startsWith("projects/_template/") ||
+      file.startsWith("starter/") ||
+      file === "projects/index.json" ||
+      file === "package.json" ||
+      file.startsWith("projects/") ||
+      file.startsWith("portfolio/") ||
+      file.startsWith("shared/") ||
+      file.startsWith("assets/") ||
+      file.startsWith("content/") ||
+      file.startsWith("images/") ||
+      file === "index.html" ||
+      file.startsWith("scripts/build-") ||
+      file === "wrangler.jsonc"
+    ) {
+      selected.build = true;
+    }
+
+    if (
+      file.startsWith("supabase/") ||
+      file === "scripts/validate-backend.mjs" ||
+      /^starter\/react-vite\/src\/lib\//.test(file) ||
+      /^projects\/[^/]+\/src\/lib\//.test(file)
+    ) {
+      selected.backend = true;
+    }
+
+    if (
+      file.startsWith("tests/e2e/") ||
+      file === "playwright.config.ts" ||
+      file.startsWith("projects/") ||
+      file.startsWith("portfolio/") ||
+      file.startsWith("assets/") ||
+      file.startsWith("content/") ||
+      file.startsWith("images/") ||
+      file.startsWith("shared/") ||
+      file === "index.html" ||
+      file === "package.json"
+    ) {
+      selected.e2e = true;
+    }
+
+    if (
+      file === "scripts/create-release-tags.sh" ||
+      file.startsWith("releases/") ||
+      file === ".github/workflows/deploy-production.yml" ||
+      file === "portfolio/portfolio.json"
+    ) {
+      selected.release = true;
+    }
+  }
+
+  return selected;
+}
+
+function resolveChangedFiles() {
+  const eventName = process.env.EVENT_NAME;
+  if (eventName === "workflow_dispatch") return { files: [], runAll: true };
+
+  let base;
+  let head;
+  if (eventName === "pull_request") {
+    base = process.env.PR_BASE_SHA;
+    head = process.env.PR_HEAD_SHA;
+    if (!base || !head) return { files: [], runAll: true };
+  } else {
+    base = process.env.PUSH_BEFORE_SHA;
+    head = process.env.HEAD_SHA;
+    if (!base || /^0+$/.test(base)) return { files: [], runAll: true };
+  }
+
+  console.log(`Comparing changed paths from ${base} to ${head}`);
+  const output = execFileSync("git", ["diff", "--name-only", base, head], { encoding: "utf8" });
+  return { files: output.split("\n"), runAll: false };
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  const { files, runAll } = resolveChangedFiles();
+  const scope = detectScope(files, { runAll });
+  const output = GROUPS.map((group) => `${group}=${scope[group]}\n`).join("");
+  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, output);
+  else process.stdout.write(output);
+  console.log("Selected test groups: " + GROUPS.map((group) => `${group}=${scope[group]}`).join(" "));
+}
