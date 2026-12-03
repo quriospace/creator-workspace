@@ -80,8 +80,16 @@ try {
     if (screenshot.isError) {
       throw new Error("Live browser vision capture smoke test failed.");
     }
+    const imageContent = screenshot.content.filter(
+      (item) => item.type === "image" &&
+        typeof item.data === "string" && item.data.length > 0 &&
+        typeof item.mimeType === "string" && item.mimeType.startsWith("image/"),
+    );
+    if (imageContent.length === 0) {
+      throw new Error("Live browser vision capture returned no non-empty image content. Content types: " + screenshot.content.map((item) => item.type).join(", "));
+    }
 
-    console.log("MCP browser endpoint initialized; testing and vision tools were discovered; navigation and visual capture succeeded.");
+    console.log("MCP browser endpoint initialized; testing and vision tools were discovered; navigation succeeded; screenshot returned " + imageContent[0].mimeType + " image content.");
   } else {
     if (!names.has("ping")) {
       throw new Error("Diagnostic endpoint did not expose ping. Discovered: " + [...names].join(", "));
