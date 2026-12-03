@@ -183,6 +183,20 @@ jobs:
           GITHUB_EVENT_BEFORE="$before" GITHUB_SHA="$after" bash "$workspace_root/scripts/create-release-tags.sh"
           git --git-dir="$temp_dir/remote.git" show-ref --verify --quiet refs/tags/project/sample-project/v1.2.3
           GITHUB_EVENT_BEFORE="$before" GITHUB_SHA="$after" bash "$workspace_root/scripts/create-release-tags.sh"
+          # Regression: the release request is in the first of two commits in one push.
+          before_multi="$(git rev-parse HEAD)"
+          mkdir -p projects/multi-project releases/requests
+          printf '{"id":"multi-project","current_version":"2.3.4","title":"Multi","summary":"Multi-commit test","category":"learning"}\\n' > projects/multi-project/project.json
+          printf '{"project_id":"multi-project","version":"2.3.4"}\\n' > releases/requests/multi-project-v2.3.4.json
+          git add .
+          git commit -m "add release request in first pushed commit"
+          printf 'unrelated follow-up change\\n' > unrelated.txt
+          git add unrelated.txt
+          git commit -m "add unrelated second commit"
+          after_multi="$(git rev-parse HEAD)"
+          git push -q origin HEAD:main
+          GITHUB_EVENT_BEFORE="$before_multi" GITHUB_SHA="$after_multi" bash "$workspace_root/scripts/create-release-tags.sh"
+          git --git-dir="$temp_dir/remote.git" show-ref --verify --quiet refs/tags/project/multi-project/v2.3.4
           mkdir -p projects/public-project
           printf '{"id":"public-project","current_version":"0.4.0","title":"Public Sample","summary":"Published fixture","category":"learning"}\n' > projects/public-project/project.json
           git add .
