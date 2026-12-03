@@ -35,7 +35,7 @@ The first deployment is not usable until Access and all three Worker variables a
 The isolated preview Worker is deployed independently from the portfolio's existing `/preview` command and PR Preview workflow.
 
 1. Configure the repository secret `BROWSER_MCP_CLOUDFLARE_API_TOKEN` with a dedicated, narrowly scoped Cloudflare token. The workflow also uses the existing repository variable `CLOUDFLARE_ACCOUNT_ID`.
-2. After the **Deploy Browser MCP PR preview** workflow has been merged into the repository's default branch, open a same-repository PR that changes this Worker and wait for **Validate remote Playwright MCP** to pass for its latest commit.
+2. After the **Deploy Browser MCP PR preview** workflow has been merged into the repository's default branch, wait for **Validate remote Playwright MCP** to pass for the target PR commit. The command works on an open PR and can also be used on a merged PR to bootstrap or re-deploy the isolated preview Worker.
 3. Add the exact PR comment `/browser-mcp-preview`. Only the PR owner or a collaborator can trigger it.
 4. The workflow downloads the validated bundle for that exact PR commit and deploys it to the separate Worker `creator-workspace-playwright-mcp-preview`. It does not check out or execute PR-controlled deployment scripts while the Cloudflare token is available.
 5. Configure a Cloudflare Access application for the preview Worker hostname and set the Worker's three identity variables before connecting an MCP client.
