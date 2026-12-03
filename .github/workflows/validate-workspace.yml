@@ -27,17 +27,27 @@ jobs:
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PUSH_BEFORE_SHA: ${{ github.event.before }}
           HEAD_SHA: ${{ github.sha }}
+          SCOPE_JSON_PATH: ${{ runner.temp }}/validation-scope.json
         run: node scripts/detect-validation-scope.mjs
+
+      - name: Publish validation and deployment scope for downstream workflows
+        if: steps.scope.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: validation-scope-${{ github.run_id }}
+          path: ${{ runner.temp }}/validation-scope.json
+          if-no-files-found: error
+          retention-days: 7
 
       - uses: actions/setup-go@v5
         if: steps.scope.outputs.validation == 'true'
         with:
           go-version: '1.23'
-      - name: Validate validation workflow syntax and scope selection
+      - name: Validate workflow syntax and scope selection
         if: steps.scope.outputs.validation == 'true'
         run: |
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
-          "$(go env GOPATH)/bin/actionlint" -color=false .github/workflows/validate-workspace.yml
+          "$(go env GOPATH)/bin/actionlint" -color=false .github/workflows/validate-workspace.yml .github/workflows/preview-projects.yml .github/workflows/deploy-production.yml
           node --test tests/validation-scope.test.mjs
 
       - name: Install workspace dependencies
@@ -64,7 +74,7 @@ jobs:
         if: steps.scope.outputs.build == 'true' || steps.scope.outputs.release == 'true'
         run: node scripts/validate-workspace.mjs
       - name: Verify Preview uses Development backend variables
-        if: steps.scope.outputs.build == 'true'
+        if: steps.scope.outputs.build == 'true' || steps.scope.outputs.validation == 'true'
         run: |
           node --input-type=module <<'NODE'
           import fs from "node:fs";
@@ -173,6 +183,20 @@ jobs:
           GITHUB_EVENT_BEFORE="$before" GITHUB_SHA="$after" bash "$workspace_root/scripts/create-release-tags.sh"
           git --git-dir="$temp_dir/remote.git" show-ref --verify --quiet refs/tags/project/sample-project/v1.2.3
           GITHUB_EVENT_BEFORE="$before" GITHUB_SHA="$after" bash "$workspace_root/scripts/create-release-tags.sh"
+          # Regression: the release request is in the first of two commits in one push.
+          before_multi="$(git rev-parse HEAD)"
+          mkdir -p projects/multi-project releases/requests
+          printf '{"id":"multi-project","current_version":"2.3.4","title":"Multi","summary":"Multi-commit test","category":"learning"}\n' > projects/multi-project/project.json
+          printf '{"project_id":"multi-project","version":"2.3.4"}\n' > releases/requests/multi-project-v2.3.4.json
+          git add .
+          git commit -m "add release request in first pushed commit"
+          printf 'unrelated follow-up change\n' > unrelated.txt
+          git add unrelated.txt
+          git commit -m "add unrelated second commit"
+          after_multi="$(git rev-parse HEAD)"
+          git push -q origin HEAD:main
+          GITHUB_EVENT_BEFORE="$before_multi" GITHUB_SHA="$after_multi" bash "$workspace_root/scripts/create-release-tags.sh"
+          git --git-dir="$temp_dir/remote.git" show-ref --verify --quiet refs/tags/project/multi-project/v2.3.4
           mkdir -p projects/public-project
           printf '{"id":"public-project","current_version":"0.4.0","title":"Public Sample","summary":"Published fixture","category":"learning"}\n' > projects/public-project/project.json
           git add .

@@ -10,6 +10,8 @@ const none = {
   scripts: false,
   mcp: false,
   validation: false,
+  production: false,
+  release_tags: false,
 };
 
 test("PR #9 changed-file set selects MCP and focused validation only", () => {
@@ -32,18 +34,17 @@ test("PR #9 changed-file set selects MCP and focused validation only", () => {
     "tools/remote-playwright-mcp/tsconfig.json",
     "tools/remote-playwright-mcp/wrangler.jsonc",
   ];
-  assert.deepEqual(detectScope(pr9Files), {
-    ...none,
-    mcp: true,
-    validation: true,
-  });
+  assert.deepEqual(detectScope(pr9Files), { ...none, mcp: true, validation: true });
 });
 
-test("validation workflow changes select only validation checks", () => {
-  assert.deepEqual(detectScope([".github/workflows/validate-workspace.yml"]), {
-    ...none,
-    validation: true,
-  });
+test("each deployment workflow change selects syntax and scope self-validation only", () => {
+  for (const file of [
+    ".github/workflows/validate-workspace.yml",
+    ".github/workflows/preview-projects.yml",
+    ".github/workflows/deploy-production.yml",
+  ]) {
+    assert.deepEqual(detectScope([file]), { ...none, validation: true });
+  }
 });
 
 test("MCP-only changes select MCP checks without workspace suites", () => {
@@ -54,11 +55,38 @@ test("MCP-only changes select MCP checks without workspace suites", () => {
   ]), { ...none, mcp: true });
 });
 
-test("project source changes retain build and browser E2E coverage", () => {
+test("project source changes retain build and browser E2E coverage but do not deploy production", () => {
   assert.deepEqual(detectScope(["projects/demo/src/App.tsx"]), {
     ...none,
     build: true,
     e2e: true,
+  });
+});
+
+test("published site inputs select production deployment", () => {
+  for (const file of [
+    "index.html",
+    "assets/site.css",
+    "content/about.md",
+    "images/avatar.png",
+    "shared/navigation.js",
+    "portfolio/portfolio.json",
+    "creator/profile.defaults.json",
+    "package.json",
+    "wrangler.jsonc",
+    "scripts/build-worker-assets.sh",
+    "scripts/write-creator-profile.mjs",
+  ]) {
+    assert.equal(detectScope([file]).production, true, file);
+  }
+});
+
+test("new release requests create immutable tags and trigger production publication", () => {
+  assert.deepEqual(detectScope(["releases/requests/demo-v1.0.0.json"]), {
+    ...none,
+    release: true,
+    production: true,
+    release_tags: true,
   });
 });
 
@@ -69,16 +97,18 @@ test("Supabase changes select backend contract validation", () => {
   });
 });
 
-test("release changes select release automation and workspace consistency", () => {
-  assert.deepEqual(detectScope(["releases/requests/demo-v1.0.0.json"]), {
+test("production profile writer changes select script validation and production deployment", () => {
+  assert.deepEqual(detectScope(["scripts/write-creator-profile.mjs"]), {
     ...none,
-    release: true,
+    scripts: true,
+    production: true,
   });
 });
 
-test("ordinary script changes retain script checks", () => {
-  assert.deepEqual(detectScope(["scripts/write-creator-profile.mjs"]), {
+test("non-production script changes do not trigger production deployment", () => {
+  assert.deepEqual(detectScope(["scripts/validate-backend.mjs"]), {
     ...none,
+    backend: true,
     scripts: true,
   });
 });
@@ -90,11 +120,11 @@ test("validation detector and its tests do not select unrelated script checks", 
   ]), { ...none, validation: true });
 });
 
-test("documentation-only changes select no test groups", () => {
+test("documentation-only changes select no test or deployment groups", () => {
   assert.deepEqual(detectScope(["governance/PLAYWRIGHT.md"]), none);
 });
 
-test("explicit manual validation selects every group", () => {
+test("explicit manual validation selects every test and deployment scope", () => {
   assert.deepEqual(detectScope([], { runAll: true }), {
     build: true,
     backend: true,
@@ -103,5 +133,7 @@ test("explicit manual validation selects every group", () => {
     scripts: true,
     mcp: true,
     validation: true,
+    production: true,
+    release_tags: true,
   });
 });
