@@ -119,28 +119,30 @@ export function detectScope(files, { runAll = false } = {}) {
 
 function resolveChangedFiles() {
   const eventName = process.env.EVENT_NAME;
-  if (eventName === "workflow_dispatch") return { files: [], runAll: true };
+  if (eventName === "workflow_dispatch") return { files: [], runAll: true, baseSha: null, headSha: process.env.HEAD_SHA || null };
 
   let base;
   let head;
   if (eventName === "pull_request") {
     base = process.env.PR_BASE_SHA;
     head = process.env.PR_HEAD_SHA;
-    if (!base || !head) return { files: [], runAll: true };
+    if (!base || !head) return { files: [], runAll: true, baseSha: base || null, headSha: head || null };
   } else {
     base = process.env.PUSH_BEFORE_SHA;
     head = process.env.HEAD_SHA;
-    if (!base || /^0+$/.test(base)) return { files: [], runAll: true };
+    if (!base || /^0+$/.test(base)) return { files: [], runAll: true, baseSha: base || null, headSha: head || null };
   }
 
   console.log(`Comparing changed paths from ${base} to ${head}`);
   const output = execFileSync("git", ["diff", "--name-only", base, head], { encoding: "utf8" });
-  return { files: output.split("\n"), runAll: false };
+  return { files: output.split("\n"), runAll: false, baseSha: base, headSha: head };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  const { files, runAll } = resolveChangedFiles();
+  const { files, runAll, baseSha, headSha } = resolveChangedFiles();
   const scope = detectScope(files, { runAll });
+  scope.base_sha = baseSha;
+  scope.head_sha = headSha;
   const output = GROUPS.map((group) => `${group}=${scope[group]}\n`).join("");
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, output);
   else process.stdout.write(output);
