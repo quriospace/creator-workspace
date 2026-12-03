@@ -1,5 +1,7 @@
 import { appendFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 
 const GROUPS = ["build", "backend", "e2e", "release", "scripts", "mcp", "validation"];
 
@@ -110,7 +112,7 @@ function resolveChangedFiles() {
   return { files: output.split("\\n"), runAll: false };
 }
 
-if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const { files, runAll } = resolveChangedFiles();
   const scope = detectScope(files, { runAll });
   const output = GROUPS.map((group) => `${group}=${scope[group]}\\n`).join("");
