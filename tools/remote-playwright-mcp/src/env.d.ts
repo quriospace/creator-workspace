@@ -5,6 +5,6 @@ declare namespace Cloudflare {
     ALLOWED_EMAIL?: string;
     MCP_AUTH_MODE?: string;
     MCP_BROWSER_ENABLED?: string;
-    MCP_ALLOWED_WORKERS_DEV_DOMAIN?: string;
+    MCP_BEARER_TOKEN?: string;
   }
 }
