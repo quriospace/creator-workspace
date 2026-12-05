@@ -23,7 +23,7 @@ test("registry composes compiled modules with pinned transitive dependencies",as
   const source=readFileSync(path.join(root,"src/generated/runtime-registry.ts"),"utf8");
   assert.match(source,/dependencies: \["base"\]/);assert.match(source,/capabilities: \["base","feature"\]/);
   assert.match(source,/_build\/projects\/demo\/server.js/);assert.match(source,/_build\/capabilities\/base\/server.js/);
-  assert.match(source,/id:"static"/);assert.match(source,/export const projectCatalog =/);assert.match(source,/export const buildType = "preview"/);assert.match(source,/import type \{ CapabilityModule, ProjectModule \} from "..\/..\/platform\/runtime\/contracts\.js"/);assert.match(source,/export const capabilityModules: CapabilityModule\[\]/);assert.match(source,/export const projectModules: ProjectModule\[\]/);
+  assert.match(source,/id:"static"/);assert.match(source,/export const projectCatalog =/);assert.match(source,/export const buildType = "preview"/);assert.match(source,/import type \{ CapabilityModule, ProjectModule \} from "..\/..\/platform\/runtime\/contracts\.js"/);assert.match(source,/export const capabilityModules: CapabilityModule\[\]/);assert.match(source,/export const projectModules: ProjectModule\[\]/);assert.match(source,/kind: "capability" as const/);assert.match(source,/kind: "project" as const/);
  }finally{rmSync(root,{recursive:true,force:true});}
 });
 test("unknown pins, version mismatches and dependency cycles fail",async()=>{
