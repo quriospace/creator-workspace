@@ -3,41 +3,50 @@ import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-const GROUPS = [
-  "build", "backend", "e2e", "release", "scripts", "mcp", "validation",
-  "routes", "runtime", "registry", "production", "release_tags"
-];
-const VALIDATION_GROUPS = GROUPS.filter(group => !["production", "release_tags"].includes(group));
+const GROUPS = ["workspace", "backend", "browser", "release", "mcp", "production", "release_tags"];
+const VALIDATION_GROUPS = ["workspace", "backend", "browser", "release", "mcp"];
 
 function emptyScope() {
   return Object.fromEntries(GROUPS.map(group => [group, false]));
 }
+
 function fullValidation() {
-  const scope = emptyScope();
-  for (const group of VALIDATION_GROUPS) scope[group] = true;
-  return scope;
+  return { ...emptyScope(), ...Object.fromEntries(VALIDATION_GROUPS.map(group => [group, true])) };
 }
-function documentationOnly(file) {
-  return /(?:^|\/)README\.md$/i.test(file) ||
-    /\.md$/i.test(file) ||
+
+function isDocumentation(file) {
+  return /\.md$/i.test(file) ||
     /^(?:LICENSE|NOTICE|CODE_OF_CONDUCT|CONTRIBUTING)(?:\..+)?$/i.test(file);
 }
 
+const workspaceScripts = new Set([
+  "scripts/detect-validation-scope.mjs",
+  "scripts/build-capabilities.mjs",
+  "scripts/build-project.mjs",
+  "scripts/prepare-project-sources.mjs",
+  "scripts/test-independent-project-build.mjs",
+  "scripts/create-project.mjs",
+  "scripts/generate-runtime-registry.mjs",
+  "scripts/project-routes.mjs",
+  "scripts/validate-workspace.mjs",
+  "scripts/validate-preview-artifact.mjs",
+  "scripts/build-worker-assets.sh",
+  "scripts/build-preview.sh",
+  "scripts/build-runtime.sh",
+  "scripts/build-site.sh",
+  "scripts/build-test-site.sh"
+]);
+
 export function detectScope(files, { runAll = false } = {}) {
-  if (runAll) return { ...fullValidation(), production: false, release_tags: false };
+  if (runAll) return fullValidation();
+
   const scope = emptyScope();
   for (const raw of files) {
     const file = raw.replace(/^\.\//, "").replace(/\\/g, "/");
-    if (!file) continue;
-    if (documentationOnly(file)) continue;
+    if (!file || isDocumentation(file)) continue;
 
-    if (file === ".gitignore") {
-      scope.build = true;
-      scope.e2e = true;
-      continue;
-    }
     if (file === "releases/portfolio.json") {
-      Object.assign(scope, { build: true, e2e: true, release: true, registry: true, production: true });
+      Object.assign(scope, { workspace: true, browser: true, release: true, production: true });
       continue;
     }
     if (/^releases\/requests\/[^/]+\.json$/.test(file)) {
@@ -49,126 +58,65 @@ export function detectScope(files, { runAll = false } = {}) {
       Object.assign(scope, fullValidation());
       continue;
     }
-    if (file === "scripts/detect-validation-scope.mjs" || file === "tests/validation-scope.test.mjs") {
-      scope.validation = true;
+    if (file.startsWith("tools/remote-playwright-mcp/") || file === "kit/manifest.json") {
+      scope.mcp = true;
       continue;
     }
-    if (file === "tests/project-routes.test.mjs") {
-      scope.routes = true;
-      continue;
-    }
-    if (file === "scripts/project-routes.mjs") {
-      scope.scripts = true;
-      scope.routes = true;
-      scope.registry = true;
-      scope.build = true;
-      continue;
-    }
-    if (file === "tests/runtime-registry.test.mjs") {
-      scope.registry = true;
-      continue;
-    }
-    if (file === "scripts/generate-runtime-registry.mjs") {
-      scope.scripts = true;
-      scope.routes = true;
-      scope.registry = true;
-      scope.build = true;
-      continue;
-    }
-    if (file === "tests/runtime.test.ts" || file.startsWith("platform/runtime/") || file === "src/worker.ts") {
-      scope.runtime = true;
-      scope.build = true;
-      scope.e2e = true;
-      continue;
-    }
-    if (file.startsWith("tests/e2e/") || file === "playwright.config.ts") {
-      scope.e2e = true;
+    if (file === "scripts/create-release-tags.sh") {
+      scope.release = true;
       continue;
     }
     if (file === "scripts/validate-backend.mjs" || file.startsWith("supabase/") ||
         file.startsWith("capabilities/supabase-data/") ||
         /^projects\/[^/]+\/src\/lib\//.test(file)) {
       scope.backend = true;
-      if (file.startsWith("scripts/")) scope.scripts = true;
       if (file.startsWith("capabilities/") || file.startsWith("projects/")) {
-        scope.build = true;
-        scope.e2e = true;
-        scope.registry = true;
+        scope.workspace = true;
+        scope.browser = true;
       }
       continue;
     }
-    if (file.startsWith("tools/remote-playwright-mcp/") ||
-        file === ".github/workflows/deploy-remote-playwright-mcp.yml" ||
-        file === "kit/manifest.json") {
-      scope.mcp = true;
-      continue;
-    }
-    if (file === "scripts/create-release-tags.sh") {
-      scope.release = true;
-      scope.scripts = true;
-      continue;
-    }
-    if (file.startsWith("scripts/")) {
-      scope.scripts = true;
-      const buildScripts = new Set([
-        "scripts/prepare-project-sources.mjs", "scripts/build-capabilities.mjs",
-        "scripts/build-project.mjs", "scripts/build-site.sh", "scripts/build-runtime.sh",
-        "scripts/build-worker-assets.sh", "scripts/build-preview.sh", "scripts/build-test-site.sh",
-        "scripts/create-project.mjs", "scripts/test-independent-project-build.mjs",
-        "scripts/validate-workspace.mjs", "scripts/validate-preview-artifact.mjs"
-      ]);
-      if (buildScripts.has(file)) scope.build = true;
-      if (file === "scripts/validate-preview-artifact.mjs" || file === "scripts/build-site.sh") scope.routes = true;
-      if (buildScripts.has(file) || file === "scripts/create-release-tags.sh") continue;
-      Object.assign(scope, fullValidation());
-      continue;
-    }
-    if (file.startsWith("projects/")) {
-      scope.build = true;
-      scope.e2e = true;
-      scope.registry = true;
-      continue;
-    }
-    if (file.startsWith("capabilities/")) {
-      scope.build = true;
-      scope.e2e = true;
-      scope.registry = true;
-      continue;
-    }
-    if (file.startsWith("platform/")) {
-      scope.build = true;
-      scope.runtime = true;
-      scope.e2e = true;
-      continue;
-    }
-    if (file.startsWith("starter/")) {
-      scope.build = true;
-      scope.e2e = true;
-      continue;
-    }
-    if (file.startsWith("supabase/")) {
-      scope.backend = true;
-      continue;
-    }
-    if (file.startsWith("schemas/")) {
-      scope.build = true;
-      scope.validation = true;
+    if (file.startsWith("tests/e2e/") || file === "playwright.config.ts") {
+      scope.browser = true;
       continue;
     }
     if (file.startsWith("tests/")) {
-      Object.assign(scope, fullValidation());
+      if ([
+        "tests/validation-scope.test.mjs",
+        "tests/project-routes.test.mjs",
+        "tests/runtime.test.ts",
+        "tests/runtime-registry.test.mjs"
+      ].includes(file)) {
+        scope.workspace = true;
+      } else {
+        Object.assign(scope, fullValidation());
+      }
       continue;
     }
-    if (file === "package.json" || file === "wrangler.jsonc" || file === "tsconfig.json") {
-      Object.assign(scope, fullValidation());
+    if (file.startsWith("scripts/")) {
+      if (workspaceScripts.has(file)) scope.workspace = true;
+      else Object.assign(scope, fullValidation());
       continue;
     }
-    if (file === "playwright.config.ts") {
-      scope.e2e = true;
+    if (file.startsWith("projects/") || file.startsWith("capabilities/") ||
+        file.startsWith("platform/") || file.startsWith("starter/") ||
+        file.startsWith("src/") || file.startsWith("schemas/")) {
+      scope.workspace = true;
+      scope.browser = true;
+      continue;
+    }
+    if (file === ".gitignore") {
+      scope.workspace = true;
+      scope.browser = true;
+      continue;
+    }
+    if (["package.json", "package-lock.json", "npm-shrinkwrap.json",
+         "wrangler.jsonc", "tsconfig.json"].includes(file)) {
+      Object.assign(scope, fullValidation());
       continue;
     }
 
-    // New or unclassified source/configuration paths must never silently bypass validation.
+    // Unknown source, test, workflow or configuration paths must never skip validation.
     Object.assign(scope, fullValidation());
   }
   return scope;
@@ -176,17 +124,25 @@ export function detectScope(files, { runAll = false } = {}) {
 
 function resolveFiles() {
   const event = process.env.EVENT_NAME;
-  if (event === "workflow_dispatch") return { files: [], runAll: true, base: null, head: process.env.HEAD_SHA || null };
-  let base, head;
-  if (event === "pull_request") {
-    base = process.env.PR_BASE_SHA;
-    head = process.env.PR_HEAD_SHA;
-  } else {
-    base = process.env.PUSH_BEFORE_SHA;
-    head = process.env.HEAD_SHA;
+  if (event === "workflow_dispatch") {
+    return { files: [], runAll: true, base: null, head: process.env.HEAD_SHA || null };
   }
-  if (!base || !head || /^0+$/.test(base)) return { files: [], runAll: true, base: base || null, head: head || null };
-  const files = execFileSync("git", ["diff", "--name-only", base, head], { encoding: "utf8" }).split("\n");
+
+  const base = event === "pull_request" ? process.env.PR_BASE_SHA : process.env.PUSH_BEFORE_SHA;
+  const head = event === "pull_request" ? process.env.PR_HEAD_SHA : process.env.HEAD_SHA;
+  if (!base || !head || !/^[0-9a-f]{40}$/i.test(base) || !/^[0-9a-f]{40}$/i.test(head)) {
+    return { files: [], runAll: true, base: base || null, head: head || null };
+  }
+
+  for (const sha of [base, head]) {
+    try {
+      execFileSync("git", ["cat-file", "-e", sha + "^{commit}"], { stdio: "ignore" });
+    } catch {
+      return { files: [], runAll: true, base, head };
+    }
+  }
+  const files = execFileSync("git", ["diff", "--name-only", base, head], { encoding: "utf8" })
+    .split("\n").filter(Boolean);
   return { files, runAll: false, base, head };
 }
 
