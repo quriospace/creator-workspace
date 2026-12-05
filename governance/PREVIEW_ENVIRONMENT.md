@@ -11,12 +11,8 @@ A `/preview` request builds the exact prospective merge commit, builds every reg
 
 ## Resource isolation
 
-- Worker deployments and backing resources are separate isolation dimensions. A distinct PR Worker and URL do not create a distinct rate-limit namespace or isolate its counters.
 - Preview Worker bindings are declared only by the trusted Preview configuration generator, `scripts/create-preview-wrangler-config.mjs`. Never copy Production bindings or namespace IDs into Preview.
-- Production and Preview use distinct rate-limit namespace IDs. All PR Preview Workers share one fixed Preview-only namespace ID; do not create a namespace per PR or reuse the Production ID. Cloudflare namespace IDs are user-defined numeric identifiers in Worker configuration, not separately provisioned resources.
-- The shared Preview namespace applies the AI limit of five requests per 60 seconds per client IP key across Preview deployments. Requests from the same IP key against different PR Preview URLs share quota. Cloudflare rate limiting is approximate, not authentication and not a strict global spend cap.
-- The trusted generator uses the fixed Preview-only namespace ID `1469613336`; no repository Actions variable or separate namespace-provisioning step is required. Keep this ID distinct from the Production ID (`1469613335` in the AI capability PR). If Cloudflare reports an ID conflict or another configuration issue, revisit the identifier before enabling Preview inference.
-- Preview AI is enabled by default for every PR. There is no per-PR opt-in flag. The Preview URL and AI endpoint are public; supervise demos, use invented/non-personal educational content, and monitor account usage.
+- Preview AI is enabled by default for every PR. There is no per-PR opt-in flag. The Preview URL and AI endpoint are public and currently have no rate limiting or authentication. Supervise demos, use invented/non-personal educational content, and monitor account usage.
 - CI builds and smoke tests must not invoke inference or mutate external user data. Live AI checks are manual and should use small, controlled requests.
 
 ## Current integrations
@@ -27,7 +23,7 @@ The client build receives `DEVELOPMENT_VITE_SUPABASE_URL`, `DEVELOPMENT_VITE_SUP
 
 ### Workers AI (`ai` capability)
 
-The trusted Preview generator always attaches the Workers AI binding, sets `AI_ENABLED=true`, and attaches `AI_RATE_LIMITER` using the fixed shared Preview namespace ID `1469613336`. The model is selected by trusted configuration. The capability returns unavailable if its binding is missing or the limiter fails; the limiter fails closed. The namespace ID is a trusted configuration constant, not a repository Actions variable.
+The trusted Preview generator always attaches the Workers AI binding and sets `AI_ENABLED=true`. The model is selected by trusted configuration. No rate-limiter binding or namespace is configured. The capability returns unavailable if the Workers AI binding is missing.
 
 Production configuration is independent and remains `AI_ENABLED=false`. The existing per-PR Worker deployment and URL are unchanged.
 
@@ -42,7 +38,7 @@ Capabilities that need no external binding are automatically composed and tested
 1. Open/update a PR and wait for GitHub to calculate a clean prospective merge commit.
 2. Comment `/preview` on the PR.
 3. Open the existing PR-specific Preview URL posted by the workflow. Verify the project UI and its health/API routes.
-4. Verify capability status and the feature flows relevant to that PR. AI status should report available when Cloudflare accepts the trusted Preview bindings.
+4. Verify capability status and the feature flows relevant to that PR. AI status should report available when Cloudflare accepts the trusted Preview Workers AI binding.
 5. For integrations that incur cost or mutate data, perform a small manual test against Preview-only resources; do not run those calls in CI.
 6. After further commits, request a fresh `/preview`. The result is tied to the exact PR head and prospective merge SHA.
 7. Close the PR to trigger managed Preview cleanup.

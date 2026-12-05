@@ -16,17 +16,13 @@ function run(env) {
   } finally { rmSync(cwd, { recursive: true, force: true }); }
 }
 
-test("every PR Preview enables AI with a stable Preview-only namespace", () => {
+test("every PR Preview enables AI without a rate-limiter binding or namespace ID", () => {
   const result = run({ PR_NUMBER: "42", PREVIEW_AI_RATE_LIMIT_NAMESPACE_ID: "" });
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.config.vars.AI_ENABLED, "true");
   assert.equal(result.config.vars.AI_MODEL, "@cf/meta/llama-3.1-8b-instruct-fast");
   assert.deepEqual(result.config.ai, { binding: "AI" });
-  assert.equal(result.config.ratelimits.length, 1);
-  assert.equal(result.config.ratelimits[0].name, "AI_RATE_LIMITER");
-  assert.equal(result.config.ratelimits[0].namespace_id, "1469613336");
-  assert.notEqual(result.config.ratelimits[0].namespace_id, "1469613335");
-  assert.deepEqual(result.config.ratelimits[0].simple, { limit: 5, period: 60 });
+  assert.equal("ratelimits" in result.config, false);
   assert.equal(result.config.assets.binding, "ASSETS");
 });
 

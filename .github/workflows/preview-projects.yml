@@ -336,7 +336,7 @@ jobs:
               "- Prospective merge: " + process.env.MERGE_SHA.slice(0, 12),
               "- Preview: " + process.env.PREVIEW_URL,
               "",
-              "This preview builds every registered project and pinned capability from the prospective merge. It uses Development Supabase build values and trusted Preview-only Worker bindings, including Workers AI with the fixed shared Preview-only rate limiter. Project APIs receive an explicit preview build type. Comment /preview again after further changes."
+              "This preview builds every registered project and pinned capability from the prospective merge. It uses Development Supabase build values and trusted Preview-only Worker bindings, including Workers AI without request rate limiting. Project APIs receive an explicit preview build type. Comment /preview again after further changes."
             ].join("\n");
             await github.rest.issues.createComment({
               owner: context.repo.owner,
