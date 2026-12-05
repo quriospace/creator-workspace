@@ -1,6 +1,6 @@
 # Release requests
 
-Add one new JSON file per release. Requests are append-only and identify the release kind explicitly. A request in a pull request is only a proposal: PR validation checks it, but does not create a tag. The immutable tag is created only after the PR is merged and a successful validation run is triggered by a push to `main`.
+Add one new JSON file per release. New requests should identify the release kind explicitly. For backward compatibility, older project requests without a `kind` field are interpreted as project requests; capability requests must declare `kind: capability`. A request in a pull request is only a proposal: PR validation checks it, but does not create a tag. The immutable tag is created only after the PR is merged and a successful validation run is triggered by a push to `main`.
 
 ## Project release
 

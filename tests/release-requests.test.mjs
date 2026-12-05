@@ -27,7 +27,7 @@ function addRequests(root,requests) {
 test("validates an added request against its current manifest and exact portfolio entry",()=>{
   const {root,base}=fixture();
   try {
-    const head=addRequests(root,[{name:"sample-project-v1.2.3.json",value:{kind:"project",project_id:"sample-project",version:"1.2.3",publish:true}}]);
+    const head=addRequests(root,[{name:"sample-project-v1.2.3.json",value:{project_id:"sample-project",version:"1.2.3",publish:true}}]);
     assert.deepEqual(validateReleaseRequestChanges({root,baseSha:base,headSha:head}),[{file:"releases/requests/sample-project-v1.2.3.json",kind:"project",id:"sample-project",version:"1.2.3"}]);
   } finally {rmSync(root,{recursive:true,force:true});}
 });
