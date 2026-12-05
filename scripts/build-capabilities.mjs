@@ -16,6 +16,7 @@ for (const pin of selection.capabilities ?? []) {
   for (const entry of readdirSync(source)) {
     if (entry !== "server") cpSync(path.join(source, entry), path.join(destination, entry), { recursive: true });
   }
+  if (manifest.client_entry && !existsSync(path.join(source, manifest.client_entry))) throw new Error("Missing capability client entry: " + pin.id);
   if (manifest.server_entry) {
     const entry = path.join(source, manifest.server_entry);
     if (!existsSync(entry)) throw new Error("Missing capability server entry: " + pin.id);
