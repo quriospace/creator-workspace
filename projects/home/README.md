@@ -1,6 +1,6 @@
 # Home
 
-The Home project owns the workspace landing page, its UI and its server API. It is an ordinary versioned project selected through `portfolio/portfolio.json`.
+The Home project owns the workspace landing page, its UI and its server API. It is an ordinary versioned project selected through `releases/portfolio.json`.
 
 - Route: `/`
 - API: `/api/projects/home/`
