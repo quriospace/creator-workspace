@@ -22,7 +22,7 @@
     "created_at": { "type": "string" },
     "updated_at": { "type": "string" },
     "framework": { "type": "string" },
-    "route_prefix": { "type": "string", "pattern": "^/[a-z0-9]+(?:-[a-z0-9]+)*(?:/[a-z0-9]+(?:-[a-z0-9]+)*)*$" },
+    "route_prefix": { "type": "string", "pattern": "^(?:/|/[a-z0-9]+(?:-[a-z0-9]+)*(?:/[a-z0-9]+(?:-[a-z0-9]+)*)*)$" },
     "capabilities": {
       "type": "array",
       "uniqueItems": true,

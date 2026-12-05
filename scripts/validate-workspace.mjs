@@ -2,6 +2,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
+import { assertUniqueProjectRoutes } from "./project-routes.mjs";
 
 const read = file => JSON.parse(readFileSync(file, "utf8"));
 const fail = message => { console.error("Validation failed: " + message); process.exit(1); };
@@ -26,7 +27,7 @@ for (const item of capabilityRegistry.capabilities) {
   registeredCapabilities.set(item.id, item);
 }
 const capabilities = new Map();
-for (const entry of readdirSync("capabilities", { withFileTypes: true }).filter(item => item.isDirectory() && item.name !== "_template")) {
+for (const entry of readdirSync("capabilities", { withFileTypes: true }).filter(item => item.isDirectory())) {
   if (!registeredCapabilities.has(entry.name)) fail("Unregistered capability directory: " + entry.name);
   const file = path.join("capabilities", entry.name, "capability.json");
   if (!existsSync(file)) fail("Missing capability manifest " + entry.name);
@@ -116,8 +117,8 @@ for (const item of registry.projects) {
   seenProjects.add(item.id);
   const directory = path.join("projects", item.id);
   const react = existsSync(path.join(directory, "package.json")) && existsSync(path.join(directory, "vite.config.ts"));
-  const required = ["project.json", "README.md", "PROGRESS.md", "CHANGELOG.md",
-    ...(react ? ["index.html", "src/main.tsx", "src/App.tsx", "src/styles.css", "tsconfig.json", "BROWSER_VERIFICATION.md"] : ["index.html", "styles.css", "app.js"])];
+  const required = ["project.json", "README.md", "PROGRESS.md", "CHANGELOG.md", "BROWSER_VERIFICATION.md", "package.json", "scripts/build.mjs", "index.html",
+    ...(react ? ["src/main.tsx", "src/App.tsx", "src/styles.css", "tsconfig.json"] : ["styles.css", "app.js"])];
   for (const file of required) if (!existsSync(path.join(directory, file))) fail(directory + " missing " + file);
   const project = read(path.join(directory, "project.json"));
   if (project.id !== item.id || !validVersion(project.current_version) || project.title !== item.title ||
@@ -143,6 +144,8 @@ for (const item of registry.projects) {
     }
   }
 }
+const routeFor = id => { const manifest = read(path.join("projects", id, "project.json")); return { id, route: manifest.route_prefix ?? "/projects/" + id }; };
+assertUniqueProjectRoutes(registry.projects.map(item => routeFor(item.id)), "Preview project selection");
 const selected = new Set();
 for (const project of portfolio.projects) {
   if (!validId(project.project_id) || !seenProjects.has(project.project_id) || selected.has(project.project_id) ||
@@ -160,4 +163,5 @@ for (const project of portfolio.projects) {
 for (const entry of readdirSync("projects", { withFileTypes: true }).filter(item => item.isDirectory() && item.name !== "_template")) {
   if (!seenProjects.has(entry.name)) fail("Unregistered project " + entry.name);
 }
+assertUniqueProjectRoutes(portfolio.projects.map(item => routeFor(item.project_id)), "Production project selection");
 console.log("Workspace valid: " + registry.projects.length + " projects, " + capabilities.size + " capabilities, " + portfolio.projects.length + " published projects.");

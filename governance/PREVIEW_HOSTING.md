@@ -1,6 +1,6 @@
 # Cloudflare Workers hosting and previews
 
-One Cloudflare Worker with Static Assets serves the workspace. Wrangler's main entry is the compiled `_site/_worker.js`; `src/worker.ts` is the provider adapter. Worker-first routing is enabled for `/`, `/home` and `/api/*`, so the root redirect and API dispatcher run before static-asset matching. Platform APIs use `/api/platform/*`, capabilities `/api/capabilities/<id>/*`, and project APIs `/api/projects/<id>/*`. No Worker/deployment per project.
+One Cloudflare Worker with Static Assets serves the workspace. Wrangler's main entry is the compiled `_site/_worker.js`; `src/worker.ts` is the provider adapter. Worker-first routing is enabled for `/` and `/api/*`, so root asset handling and the API dispatcher run before static-asset matching. Platform APIs use `/api/platform/*`, capabilities `/api/capabilities/<id>/*`, and project APIs `/api/projects/<id>/*`. No Worker/deployment per project.
 
 ## Project artifact boundary
 
@@ -8,7 +8,7 @@ Every project owns its build command and dependencies. Preview and Production fi
 
 ## Home and routing
 
-Home is an ordinary project with normal registration, Preview, immutable release tagging and portfolio selection. Its route prefix is `/home`; the runtime's only Home-specific convenience is redirecting `/` to `/home`. If Home is excluded from the Production portfolio, the redirect may lead to a 404. Home owns its UI and API; its API currently returns hard-coded sample content in both build types plus the selected project catalogue.
+Home is an ordinary project with normal registration, Preview, immutable release tagging and portfolio selection. Its manifest claims `/`, and the generic asset router serves that route when Home is selected. If Home is excluded from the Production portfolio, `/` may return 404. Home owns its UI and API; its API currently returns hard-coded sample content in both build types plus the selected project catalogue.
 
 ## Preview and Production
 

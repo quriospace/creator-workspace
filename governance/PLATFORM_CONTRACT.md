@@ -23,7 +23,7 @@ Preview and Production have separate source-selection/preparation steps. Both no
 
 ## Home project and routing
 
-`home` is an ordinary registered project. It has its own UI, API, build command, Preview build, release tags and portfolio selection. Its public route is `/home/`; other projects use `/projects/<id>/`. The only home-specific runtime behaviour is redirecting `/` to `/home`. If Home is excluded from the production portfolio, that route may return 404; the runtime does not silently include it or choose a replacement.
+`home` is an ordinary registered project. It has its own UI, API, build command, Preview build, release tags and portfolio selection. Its public route is `/`; other projects use `/projects/<id>/` by default. Home has no build-time dependency or special runtime handling: its manifest declares `/`, and the generic project build and asset router serve it. If Home is excluded from the Production portfolio, `/` may return 404; the runtime does not silently include it or choose a replacement.
 
 Home obtains its display model from its own API at `/api/projects/home/`. The API currently returns hard-coded sample content in both build types and the catalogue generated from selected project artifacts.
 

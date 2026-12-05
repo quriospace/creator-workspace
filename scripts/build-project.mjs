@@ -2,6 +2,7 @@
 import {cpSync,existsSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,rmSync,writeFileSync,lstatSync} from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { normalizeProjectRoute } from "./project-routes.mjs";
 import {execFileSync} from "node:child_process";
 const buildType=process.argv[2]??"preview";
 const excluded=new Set([".git","node_modules","dist",".wrangler",".dev.vars",".npmrc",".netrc",".aws",".ssh","credentials","credentials.json","secrets.json","token.json"]);
@@ -43,9 +44,8 @@ for(const item of selection.projects){
   if(!existsSync(path.join(dist,"index.html")))throw new Error(item.id+" build did not produce dist/index.html");
   if(manifest.server_entry&&!existsSync(path.join(dist,"server.js")))throw new Error(item.id+" did not produce dist/server.js");
   const runtime=path.join("_build/projects",item.id);
-  const routePrefix=manifest.route_prefix??("/projects/"+item.id);
-  if(typeof routePrefix!=="string"||!/^\/[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)*$/.test(routePrefix))throw new Error("Invalid route_prefix for "+item.id);
-  const publicDir=path.join("_site",routePrefix.replace(/^\/+|\/+$/g,""));
+  const routePrefix=normalizeProjectRoute(manifest.route_prefix??("/projects/"+item.id));
+ const publicDir=path.join("_site",routePrefix.replace(/^\/+|\/+$/g,""));
   mkdirSync(runtime,{recursive:true});mkdirSync(publicDir,{recursive:true});
   cpSync(dist,runtime,{recursive:true});
   for(const entry of readdirSync(dist))if(entry!=="server.js")cpSync(path.join(dist,entry),path.join(publicDir,entry),{recursive:true});

@@ -5,9 +5,9 @@
   "summary": "The creator's home page and project directory.",
   "category": "platform",
   "status": "building",
-  "current_version": "0.1.0",
+  "current_version": "0.2.0",
   "framework": "static",
-  "route_prefix": "/home",
+  "route_prefix": "/",
   "server_entry": "server/index.ts",
   "capabilities": []
 }

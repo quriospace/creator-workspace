@@ -4,6 +4,16 @@ Agent-first GitHub template for independent creator projects and reusable opt-in
 
 Each project builds independently and emits a portable `dist/` artifact. Preview and Production prepare their different project selections into generated `_src/`, then use the same build and site-assembly pipeline to produce `_build/` and `_site/`. The assembler consumes project artifacts only and deploys one Cloudflare Worker with Static Assets.
 
-Home is an ordinary versioned project at `/home`, selected through `portfolio/portfolio.json`. The runtime redirects `/` to `/home`. Every project API receives an explicit `buildType`; client builds receive `VITE_BUILD_TYPE`. Home's API currently returns hard-coded sample data in both modes and a catalogue generated from the selected project artifacts.
+Home is an ordinary versioned project that owns `/`, selected or excluded through `portfolio/portfolio.json` and version-pinned like every other project. Every project API receives an explicit `buildType`; client builds receive `VITE_BUILD_TYPE`. Home's API currently returns hard-coded sample data in both modes and a catalogue generated from the selected project artifacts.
 
 Read AGENTS.md, governance/SESSION_PLAYBOOK.md and governance/PLATFORM_CONTRACT.md. Preview assembles every registered project from the prospective PR merge commit. Production assembles portfolio-selected immutable releases. Supabase is an optional versioned capability; Development and Production use separate Supabase accounts.
+
+## Repository boundaries
+
+- `platform/` contains provider-neutral runtime contracts, composition and routing.
+- `scripts/` contains build, source preparation, validation, project generation and release tooling.
+- `starter/react-vite/` and `starter/static-site/` are implementation starters. The project generator adds the shared project manifest and required documentation.
+- `projects/<id>/` contains independent, versioned applications; `capabilities/<id>/` contains opt-in reusable packages and server modules.
+- `assets/` contains kit-wide static assets. Project-specific assets stay inside their project.
+- `portfolio/`, `creator/`, `schemas/`, `kit/` and `wrangler.jsonc` contain workspace configuration and contracts; `governance/` contains operating documentation.
+- `tests/`, `supabase/` and `tools/` contain verification, backend resources and auxiliary developer tools.

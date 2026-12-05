@@ -3,12 +3,11 @@
   "projects": [
     {
       "project_id": "home",
-      "version": "0.1.0",
-      "tag": "project/home/v0.1.0",
+      "version": "0.2.0",
+      "tag": "project/home/v0.2.0",
       "title": "Home",
       "summary": "The creator's home page and project directory.",
-      "category": "platform",
-      "route_prefix": "/home"
+      "category": "platform"
     }
   ]
 }

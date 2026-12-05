@@ -87,3 +87,27 @@ test("malformed capability manifests and missing compiled project APIs are rejec
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("Home can own the root route and duplicate normalized project routes fail", () => {
+  const root = fixture();
+  try {
+    const demoFile = path.join(root, "_build/projects/demo/project.json");
+    const demo = JSON.parse(readFileSync(demoFile, "utf8"));
+    demo.route_prefix = "/";
+    writeFileSync(demoFile, JSON.stringify(demo));
+    const result = generateRegistry({ root, projectsDir: "_build/projects", capabilitiesDir: "_build/capabilities" });
+    const source = readFileSync(path.join(root, "src/generated/runtime-registry.ts"), "utf8");
+    assert.ok(source.includes('"path":"/"'));
+    assert.deepEqual(result.projectModuleIds, ["demo", "static"]);
+    const staticFile = path.join(root, "_build/projects/static/project.json");
+    const staticProject = JSON.parse(readFileSync(staticFile, "utf8"));
+    staticProject.route_prefix = "/";
+    writeFileSync(staticFile, JSON.stringify(staticProject));
+    assert.throws(
+      () => generateRegistry({ root, projectsDir: "_build/projects", capabilitiesDir: "_build/capabilities" }),
+      /same normalized route/
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

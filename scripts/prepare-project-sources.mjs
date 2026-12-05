@@ -88,7 +88,7 @@ const published = buildType === "preview"
     })
   : portfolio.projects.map(item => {
       const manifest = readManifest(path.join("_src/projects", item.project_id, "project.json"));
-      return { ...item, route_prefix: item.route_prefix ?? manifest.route_prefix ?? ("/projects/" + item.project_id) };
+      return { ...item, route_prefix: manifest.route_prefix ?? ("/projects/" + item.project_id) };
     });
 mkdirSync("_src/portfolio", { recursive: true });
 writeFileSync("_src/selection.json", JSON.stringify({ schema_version: 1, build_type: buildType, projects: projectEntries, capabilities }, null, 2) + "\n");
