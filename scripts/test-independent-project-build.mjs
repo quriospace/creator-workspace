@@ -52,7 +52,7 @@ try {
 
   copyProject(path.resolve("projects/idea-garden"), project);
   const manifest = JSON.parse(readFileSync(path.join(project, "project.json"), "utf8"));
-  if (!manifest.capabilities?.includes("supabase-data")) throw new Error("Idea Garden must explicitly opt into supabase-data.");
+  if (!manifest.capabilities?.some(pin => pin.id === "supabase-data" && pin.version === capability.version && pin.tag === "capability/supabase-data/v" + capability.version)) throw new Error("Idea Garden must explicitly pin the supabase-data capability release.");
   const projectPackageFile = path.join(project, "package.json");
   const projectPackage = JSON.parse(readFileSync(projectPackageFile, "utf8"));
   projectPackage.dependencies["@creator-workspace/supabase-data"] = "file:" + tarball;
