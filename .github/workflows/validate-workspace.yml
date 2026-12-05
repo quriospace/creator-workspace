@@ -10,7 +10,50 @@ permissions:
   contents: read
   actions: read
 jobs:
-  validate:
+  scope:
+    runs-on: ubuntu-latest
+    outputs:
+      workspace: ${{ steps.detect.outputs.workspace }}
+      backend: ${{ steps.detect.outputs.backend }}
+      browser: ${{ steps.detect.outputs.browser }}
+      release: ${{ steps.detect.outputs.release }}
+      mcp: ${{ steps.detect.outputs.mcp }}
+      production: ${{ steps.detect.outputs.production }}
+      release_tags: ${{ steps.detect.outputs.release_tags }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Detect changed files once
+        id: detect
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+          SCOPE_JSON_PATH: ${{ runner.temp }}/validation-scope.json
+        run: |
+          if [ "$EVENT_NAME" = "push" ] && ! git cat-file -e "$PUSH_BEFORE_SHA^{commit}" 2>/dev/null; then
+            PUSH_BEFORE_SHA="$(git rev-parse HEAD^)"
+            export PUSH_BEFORE_SHA
+          fi
+          node scripts/detect-validation-scope.mjs
+      - name: Publish validated scope for downstream workflows
+        if: steps.detect.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: validation-scope-${{ github.run_id }}
+          path: ${{ runner.temp }}/validation-scope.json
+          if-no-files-found: error
+          retention-days: 7
+
+  workspace:
+    needs: scope
+    if: ${{ needs.scope.outputs.workspace == 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -19,62 +62,25 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Detect relevant test groups
-        id: scope
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          PUSH_BEFORE_SHA: ${{ github.event.before }}
-          HEAD_SHA: ${{ github.sha }}
-          SCOPE_JSON_PATH: ${{ runner.temp }}/validation-scope.json
-        run: node scripts/detect-validation-scope.mjs
-
-      - name: Publish validation and deployment scope for downstream workflows
-        if: steps.scope.outcome == 'success'
-        uses: actions/upload-artifact@v4
-        with:
-          name: validation-scope-${{ github.run_id }}
-          path: ${{ runner.temp }}/validation-scope.json
-          if-no-files-found: error
-          retention-days: 7
-
       - uses: actions/setup-go@v5
-        if: steps.scope.outputs.validation == 'true'
         with:
           go-version: '1.23'
-      - name: Validate workflow syntax and scope selection
-        if: steps.scope.outputs.validation == 'true'
+      - name: Validate workflow syntax and change selection
         run: |
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
           "$(go env GOPATH)/bin/actionlint" -color=false .github/workflows/validate-workspace.yml .github/workflows/preview-projects.yml .github/workflows/deploy-production.yml .github/workflows/deploy-remote-playwright-mcp.yml
           node --test tests/validation-scope.test.mjs
-
       - name: Install workspace dependencies
-        if: steps.scope.outputs.e2e == 'true'
         run: npm install --no-package-lock --no-audit --no-fund
-
-      - name: Install remote Playwright MCP dependencies
-        if: steps.scope.outputs.mcp == 'true'
-        working-directory: tools/remote-playwright-mcp
-        run: npm install --no-package-lock --no-audit --no-fund
-      - name: Type-check remote Playwright MCP Worker
-        if: steps.scope.outputs.mcp == 'true'
-        working-directory: tools/remote-playwright-mcp
-        run: npm run check
-      - name: Test remote Playwright MCP authentication
-        if: steps.scope.outputs.mcp == 'true'
-        working-directory: tools/remote-playwright-mcp
-        run: npm test
-      - name: Build remote Playwright MCP Worker
-        if: steps.scope.outputs.mcp == 'true'
-        working-directory: tools/remote-playwright-mcp
-        run: npm run dry-run
+      - name: Test project route normalization and collision handling
+        run: node --test tests/project-routes.test.mjs
+      - name: Test runtime API composition
+        run: npm run test:runtime
+      - name: Test runtime registry assembly
+        run: npm run test:runtime-registry
       - name: Validate current workspace
-        if: steps.scope.outputs.build == 'true' || steps.scope.outputs.release == 'true'
         run: node scripts/validate-workspace.mjs
       - name: Verify Preview uses Development backend variables
-        if: steps.scope.outputs.build == 'true' || steps.scope.outputs.validation == 'true'
         run: |
           node --input-type=module <<'NODE'
           import fs from "node:fs";
@@ -85,80 +91,180 @@ jobs:
             "VITE_TURNSTILE_SITE_KEY: \u0024{{ vars.DEVELOPMENT_VITE_TURNSTILE_SITE_KEY }}"
           ];
           for (const line of expected) {
-            const matches = workflow.split("\n").filter(candidate => candidate.trim() === line);
-            if (matches.length !== 1) {
+            if (workflow.split("\n").filter(candidate => candidate.trim() === line).length !== 1) {
               throw new Error("Preview workflow must map exactly once: " + line);
             }
           }
-          const productionVariablePrefix = "$" + "{{ vars.PRODUCTION_VITE_";
-          if (workflow.includes(productionVariablePrefix)) {
+          if (workflow.includes("$" + "{{ vars.PRODUCTION_VITE_")) {
             throw new Error("Production backend variables must never be mapped into PR Preview builds.");
           }
-          console.log("Preview backend mappings use Development variables only.");
           NODE
-      - name: Check script syntax
-        if: steps.scope.outputs.scripts == 'true'
+      - name: Check build script syntax
         run: |
+          node --check scripts/detect-validation-scope.mjs
+          node --check scripts/prepare-project-sources.mjs
+          node --check scripts/build-capabilities.mjs
+          node --check scripts/build-project.mjs
+          node --check scripts/test-independent-project-build.mjs
           node --check scripts/create-project.mjs
+          node --check scripts/generate-runtime-registry.mjs
+          node --check scripts/project-routes.mjs
           node --check scripts/validate-workspace.mjs
-          node --check scripts/validate-backend.mjs
-          node --check scripts/write-creator-profile.mjs
           node --check scripts/validate-preview-artifact.mjs
-          CREATOR_DISPLAY_NAME="Preview must ignore this" node scripts/write-creator-profile.mjs preview _profile-preview.json
-          node --input-type=module -e 'import fs from "node:fs"; const expected=JSON.parse(fs.readFileSync("creator/profile.defaults.json","utf8")); const actual=JSON.parse(fs.readFileSync("_profile-preview.json","utf8")); if(JSON.stringify(actual)!==JSON.stringify(expected)) throw new Error("Preview profile does not match canonical defaults");'
-          CREATOR_DISPLAY_NAME="CI Creator" node scripts/write-creator-profile.mjs production _profile-production.json
-          jq -e '.display_name == "CI Creator"' _profile-production.json >/dev/null
-          rm -f _profile-preview.json _profile-production.json
           bash -n scripts/build-worker-assets.sh
           bash -n scripts/build-preview.sh
+          bash -n scripts/build-runtime.sh
+          bash -n scripts/build-site.sh
           bash -n scripts/build-test-site.sh
-          bash -n scripts/create-release-tags.sh
-      - name: Test project creation, TypeScript checks and production/preview builds
-        if: steps.scope.outputs.build == 'true'
+      - name: Test project creation, isolated builds and assembled artifacts
         run: |
           temp_dir="$(mktemp -d)"
-          cp -R projects starter portfolio creator shared assets content images scripts index.html supabase governance package.json .gitignore "$temp_dir/"
+          cp -R projects starter scripts supabase governance capabilities platform src schemas releases package.json .gitignore wrangler.jsonc "$temp_dir/"
           cd "$temp_dir"
           npm install --no-package-lock --no-audit --no-fund
           node scripts/create-project.mjs sample-project "Sample Project" "Temporary validation fixture" learning
           test -s projects/sample-project/README.md
-          grep -q "Runtime files" projects/sample-project/README.md
           test -s projects/sample-project/tsconfig.json
-          test -s projects/sample-project/src/lib/supabase.ts
-          test -s projects/sample-project/src/lib/workspace-data.ts
-          node --input-type=module -e 'import fs from "node:fs"; const p=JSON.parse(fs.readFileSync("projects/sample-project/package.json","utf8")); if (!p.dependencies?.["@supabase/supabase-js"]) throw new Error("Supabase SDK missing from initialized project");'
+          test -s projects/sample-project/scripts/build.mjs
+          test -s projects/sample-project/server/index.ts
           npm install --prefix projects/sample-project --no-package-lock --no-audit --no-fund
           npm run typecheck --prefix projects/sample-project
+          npm run build --prefix projects/sample-project
+          test -s projects/sample-project/dist/server.js
+          node scripts/create-project.mjs sample-static "Sample Static" "Temporary static starter fixture" learning static-site
+          npm install --prefix projects/sample-static --no-package-lock --no-audit --no-fund
+          npm run build --prefix projects/sample-static
+          test -s projects/sample-static/dist/server.js
+          rm -rf projects/sample-static
+          node --input-type=module -e 'import fs from "node:fs"; const f="projects/index.json"; const r=JSON.parse(fs.readFileSync(f,"utf8")); r.projects=r.projects.filter(p=>p.id!=="sample-static"); fs.writeFileSync(f,JSON.stringify(r,null,2)+"\n");'
+          node scripts/test-independent-project-build.mjs
+          rm -rf projects/sample-project/dist
+          node --input-type=module -e 'import fs from "node:fs"; const f="projects/sample-project/project.json"; const p=JSON.parse(fs.readFileSync(f,"utf8")); p.capabilities=[{id:"greeting",version:"1.0.0",tag:"capability/greeting/v1.0.0"}]; fs.writeFileSync(f,JSON.stringify(p,null,2)+"\n");'
           git init -q
+          git check-ignore -q projects/sample-project/dist/index.html
+          git check-ignore -q projects/sample-project/.dev.vars
+          git check-ignore -q projects/sample-project/.dev.vars.local
+          git check-ignore -q playwright-report/index.html
+          git check-ignore -q test-results/results.json
           git config user.name "Workspace CI"
           git config user.email "ci@example.invalid"
           git add .
           git commit -m "test fixture"
           git tag project/sample-project/v0.1.0
-          node --input-type=module -e 'import fs from "node:fs"; const file="portfolio/portfolio.json"; const data=JSON.parse(fs.readFileSync(file,"utf8")); data.projects=[{project_id:"sample-project",version:"0.1.0",tag:"project/sample-project/v0.1.0",title:"Sample Project",summary:"Temporary fixture",category:"learning"}]; fs.writeFileSync(file,JSON.stringify(data,null,2)+"\n");'
+          git tag capability/clock/v1.0.0
+          git tag capability/greeting/v1.0.0
+          node --input-type=module -e 'import fs from "node:fs"; const f="releases/portfolio.json"; const d=JSON.parse(fs.readFileSync(f,"utf8")); d.projects=[{project_id:"sample-project",version:"0.1.0",tag:"project/sample-project/v0.1.0",title:"Sample Project",summary:"Temporary fixture",category:"learning"}]; fs.writeFileSync(f,JSON.stringify(d,null,2)+"\n");'
           node scripts/validate-workspace.mjs
           bash scripts/build-worker-assets.sh
-          test -s _site/creator/profile.json
-          node --input-type=module -e 'import fs from "node:fs"; const expected=JSON.parse(fs.readFileSync("creator/profile.defaults.json","utf8")); const actual=JSON.parse(fs.readFileSync("_site/creator/profile.json","utf8")); if(JSON.stringify(actual)!==JSON.stringify(expected)) throw new Error("Production default profile does not match canonical defaults");'
+          test -s _site/_worker.js
+          test -s _build/capabilities/clock/server.js
+          test -s _build/capabilities/greeting/server.js
           test -s _site/projects/sample-project/index.html
           test ! -e _site/projects/idea-garden/index.html
           test -s _site/projects/sample-project/project.json
+          test ! -e _site/projects/sample-project/server.js
           VITE_SUPABASE_URL="https://preview-dev.example.supabase.co" \
           VITE_SUPABASE_PUBLISHABLE_KEY="sb_publishable_preview_test" \
           VITE_TURNSTILE_SITE_KEY="preview-turnstile-site-key" \
           bash scripts/build-preview.sh
+          test -s _site/_worker.js
+          test -s _build/capabilities/supabase-data/package.json
+          test -s _build/projects/home/server.js
+          test ! -e _site/server.js
           grep -R -Fq "https://preview-dev.example.supabase.co" _site/projects/idea-garden/assets
           grep -R -Fq "sb_publishable_preview_test" _site/projects/idea-garden/assets
           grep -R -Fq "preview-turnstile-site-key" _site/projects/idea-garden/assets
-          test -s _site/creator/profile.json
-          node --input-type=module -e 'import fs from "node:fs"; const expected=JSON.parse(fs.readFileSync("creator/profile.defaults.json","utf8")); const actual=JSON.parse(fs.readFileSync("_site/creator/profile.json","utf8")); if(JSON.stringify(actual)!==JSON.stringify(expected)) throw new Error("Preview profile does not match canonical defaults");'
           node scripts/validate-preview-artifact.mjs _site
-          test -s _preview/index.html
-          test -s _preview/projects/sample-project/index.html
           test -s _site/projects/idea-garden/index.html
-          test -s _preview/projects/sample-project/project.json
+          test -s _build/projects/idea-garden/server.js
+          test ! -e _site/projects/idea-garden/server.js
+          git checkout -- releases/portfolio.json
+          if [ -n "$(git status --porcelain --untracked-files=all)" ]; then
+            git status --short --untracked-files=all
+            exit 1
+          fi
+      - name: Check starter files
+        run: |
+          test -s starter/react-vite/index.html
+          test -s starter/react-vite/src/main.tsx
+          test -s starter/react-vite/src/App.tsx
+          test -s starter/react-vite/vite.config.ts
+          test -s starter/react-vite/tsconfig.json
+          test -s starter/react-vite/scripts/build.mjs
+          test -s starter/react-vite/server/index.ts
+          test -s starter/static-site/package.json
+          test -s starter/static-site/scripts/build.mjs
+          test -s starter/static-site/server/index.ts
+          test -s starter/static-site/index.html
+          test -s releases/portfolio.json
+
+  backend:
+    needs: scope
+    if: ${{ needs.scope.outputs.backend == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check backend validator syntax
+        run: node --check scripts/validate-backend.mjs
+      - name: Validate Supabase backend contract
+        run: node scripts/validate-backend.mjs
+
+  browser:
+    needs: scope
+    if: ${{ needs.scope.outputs.browser == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install workspace dependencies
+        run: npm install --no-package-lock --no-audit --no-fund
+      - name: Run Playwright browser tests
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:e2e
+          if [ -n "$(git status --porcelain --untracked-files=all)" ]; then
+            git status --short --untracked-files=all
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-report-${{ github.sha }}
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  release:
+    needs: scope
+    if: ${{ needs.scope.outputs.release == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate actual changed release requests and append-only history
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+        run: node scripts/validate-release-requests.mjs
+      - name: Check release automation syntax
+        run: |
+          bash -n scripts/create-release-tags.sh
+          node --check scripts/validate-release-requests.mjs
+      - name: Test actual release request validation
+        run: node --test tests/release-requests.test.mjs
       - name: Test immutable, idempotent and publish release automation
-        if: steps.scope.outputs.release == 'true'
         run: |
           workspace_root="$GITHUB_WORKSPACE"
           temp_dir="$(mktemp -d)"
@@ -166,9 +272,9 @@ jobs:
           git init -q
           git config user.name "Workspace CI"
           git config user.email "ci@example.invalid"
-          mkdir -p projects/sample-project portfolio
+          mkdir -p projects/sample-project releases
           printf '{"id":"sample-project","current_version":"1.2.3","title":"Sample","summary":"Test","category":"learning"}\n' > projects/sample-project/project.json
-          printf '{"schema_version":1,"projects":[]}\n' > portfolio/portfolio.json
+          printf '{"schema_version":1,"projects":[]}\n' > releases/portfolio.json
           git add .
           git commit -m "fixture project"
           before="$(git rev-parse HEAD)"
@@ -183,7 +289,17 @@ jobs:
           GITHUB_EVENT_BEFORE="$before" GITHUB_SHA="$after" bash "$workspace_root/scripts/create-release-tags.sh"
           git --git-dir="$temp_dir/remote.git" show-ref --verify --quiet refs/tags/project/sample-project/v1.2.3
           GITHUB_EVENT_BEFORE="$before" GITHUB_SHA="$after" bash "$workspace_root/scripts/create-release-tags.sh"
-          # Regression: the release request is in the first of two commits in one push.
+          mkdir -p capabilities/sample-capability
+          printf '{"schema_version":1,"id":"sample-capability","version":"1.2.0","summary":"Capability release fixture","dependencies":[]}\n' > capabilities/sample-capability/capability.json
+          before_capability="$(git rev-parse HEAD)"
+          printf '{"kind":"capability","capability_id":"sample-capability","version":"1.2.0"}\n' > releases/requests/capability-sample-capability-v1.2.0.json
+          git add .
+          git commit -m "request capability release"
+          after_capability="$(git rev-parse HEAD)"
+          git push -q origin HEAD:main
+          GITHUB_EVENT_BEFORE="$before_capability" GITHUB_SHA="$after_capability" bash "$workspace_root/scripts/create-release-tags.sh"
+          git --git-dir="$temp_dir/remote.git" show-ref --verify --quiet refs/tags/capability/sample-capability/v1.2.0
+          GITHUB_EVENT_BEFORE="$before_capability" GITHUB_SHA="$after_capability" bash "$workspace_root/scripts/create-release-tags.sh"
           before_multi="$(git rev-parse HEAD)"
           mkdir -p projects/multi-project releases/requests
           printf '{"id":"multi-project","current_version":"2.3.4","title":"Multi","summary":"Multi-commit test","category":"learning"}\n' > projects/multi-project/project.json
@@ -203,15 +319,15 @@ jobs:
           git commit -m "add public fixture project"
           before_public="$(git rev-parse HEAD)"
           printf '{"project_id":"public-project","version":"0.4.0","publish":true}\n' > releases/requests/public-project-v0.4.0.json
-          jq --arg id "public-project" --arg tag "project/public-project/v0.4.0" --arg title "Public Sample" --arg summary "Published fixture" --arg category "learning" '.projects=[{project_id:$id,version:"0.4.0",tag:$tag,title:$title,summary:$summary,category:$category,featured:false}]' portfolio/portfolio.json > portfolio/portfolio.tmp
-          mv portfolio/portfolio.tmp portfolio/portfolio.json
+          jq --arg id "public-project" --arg tag "project/public-project/v0.4.0" --arg title "Public Sample" --arg summary "Published fixture" --arg category "learning" '.projects=[{project_id:$id,version:"0.4.0",tag:$tag,title:$title,summary:$summary,category:$category,featured:false}]' releases/portfolio.json > releases/portfolio.tmp
+          mv releases/portfolio.tmp releases/portfolio.json
           git add .
           git commit -m "request public fixture release"
           after_public="$(git rev-parse HEAD)"
           git push -q origin HEAD:main
           GITHUB_EVENT_BEFORE="$before_public" GITHUB_SHA="$after_public" bash "$workspace_root/scripts/create-release-tags.sh"
           git --git-dir="$temp_dir/remote.git" show-ref --verify --quiet refs/tags/project/public-project/v0.4.0
-          git --git-dir="$temp_dir/remote.git" show main:portfolio/portfolio.json | jq -e '.projects[] | select(.project_id == "public-project" and .tag == "project/public-project/v0.4.0")' >/dev/null
+          git --git-dir="$temp_dir/remote.git" show main:releases/portfolio.json | jq -e '.projects[] | select(.project_id == "public-project" and .tag == "project/public-project/v0.4.0")' >/dev/null
           GITHUB_EVENT_BEFORE="$before_public" GITHUB_SHA="$after_public" bash "$workspace_root/scripts/create-release-tags.sh"
           printf 'retry fixture\n' > retry.txt
           git add retry.txt
@@ -221,27 +337,76 @@ jobs:
             echo "Expected an existing tag on a different commit to be rejected."
             exit 1
           fi
-      - name: Validate Supabase backend contract
-        if: steps.scope.outputs.backend == 'true'
-        run: node scripts/validate-backend.mjs
-      - name: Run Playwright browser tests against the local site
-        if: steps.scope.outputs.e2e == 'true'
-        run: |
-          npx playwright install --with-deps chromium
-          npm run test:e2e
-      - uses: actions/upload-artifact@v4
-        if: always() && steps.scope.outputs.e2e == 'true'
+
+  mcp:
+    needs: scope
+    if: ${{ needs.scope.outputs.mcp == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          name: playwright-report-${{ github.sha }}
-          path: test-results/
-          retention-days: 14
-      - name: Check starter files
-        if: steps.scope.outputs.build == 'true'
+          node-version: 22
+      - name: Install remote Playwright MCP dependencies
+        working-directory: tools/remote-playwright-mcp
+        run: npm install --no-package-lock --no-audit --no-fund
+      - name: Type-check remote Playwright MCP Worker
+        working-directory: tools/remote-playwright-mcp
+        run: npm run check
+      - name: Test remote Playwright MCP authentication
+        working-directory: tools/remote-playwright-mcp
+        run: npm test
+      - name: Build remote Playwright MCP Worker
+        working-directory: tools/remote-playwright-mcp
+        run: npm run dry-run
+      - name: Verify generated Worker types are ignored
+        run: git check-ignore -q tools/remote-playwright-mcp/worker-configuration.d.ts
+      - name: Verify MCP validation leaves no tracked or untracked changes
         run: |
-          test -s starter/react-vite/index.html
-          test -s starter/react-vite/src/main.tsx
-          test -s starter/react-vite/src/App.tsx
-          test -s starter/react-vite/vite.config.ts
-          test -s starter/react-vite/tsconfig.json
-          test -s projects/_template/project.json
-          test -s portfolio/portfolio.json
+          if [ -n "$(git status --porcelain --untracked-files=all)" ]; then
+            git status --short --untracked-files=all
+            exit 1
+          fi
+
+  required:
+    if: always()
+    needs: [scope, workspace, backend, browser, release, mcp]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every selected validation job to succeed
+        env:
+          SCOPE_RESULT: ${{ needs.scope.result }}
+          SCOPE_WORKSPACE: ${{ needs.scope.outputs.workspace }}
+          SCOPE_BACKEND: ${{ needs.scope.outputs.backend }}
+          SCOPE_BROWSER: ${{ needs.scope.outputs.browser }}
+          SCOPE_RELEASE: ${{ needs.scope.outputs.release }}
+          SCOPE_MCP: ${{ needs.scope.outputs.mcp }}
+          RESULT_WORKSPACE: ${{ needs.workspace.result }}
+          RESULT_BACKEND: ${{ needs.backend.result }}
+          RESULT_BROWSER: ${{ needs.browser.result }}
+          RESULT_RELEASE: ${{ needs.release.result }}
+          RESULT_MCP: ${{ needs.mcp.result }}
+        run: |
+          node --input-type=module <<'NODE'
+          const selected = {
+            workspace: process.env.SCOPE_WORKSPACE === "true",
+            backend: process.env.SCOPE_BACKEND === "true",
+            browser: process.env.SCOPE_BROWSER === "true",
+            release: process.env.SCOPE_RELEASE === "true",
+            mcp: process.env.SCOPE_MCP === "true"
+          };
+          const results = {
+            workspace: process.env.RESULT_WORKSPACE,
+            backend: process.env.RESULT_BACKEND,
+            browser: process.env.RESULT_BROWSER,
+            release: process.env.RESULT_RELEASE,
+            mcp: process.env.RESULT_MCP
+          };
+          if (process.env.SCOPE_RESULT !== "success") throw new Error("Shared change detection did not succeed.");
+          for (const [job, required] of Object.entries(selected)) {
+            const result = results[job];
+            if (required && result !== "success") throw new Error(job + " was selected but finished as " + result);
+            if (!required && !["skipped", "success"].includes(result)) throw new Error(job + " unexpectedly finished as " + result);
+          }
+          console.log("All selected validation jobs succeeded; unselected jobs were skipped.");
+          NODE

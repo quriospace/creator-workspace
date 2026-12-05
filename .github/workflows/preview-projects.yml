@@ -80,6 +80,7 @@ jobs:
         with:
           name: preview-assets-${{ github.run_id }}
           path: _site
+          include-hidden-files: true
           if-no-files-found: error
           retention-days: 1
 
@@ -91,7 +92,7 @@ jobs:
       preview_url: ${{ steps.preview.outputs.preview_url }}
     permissions:
       contents: read
-      pull-requests: read
+      pull-requests: write
       issues: write
     env:
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
@@ -125,7 +126,89 @@ jobs:
             throw new Error("Keep the trusted Preview configuration empty until isolated Preview-only bindings are deliberately designed.");
           }
           NODE
-          node scripts/validate-preview-artifact.mjs _site
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          import path from "node:path";
+
+          const root = path.resolve("_site");
+          const fail = message => { throw new Error("Preview artifact validation failed: " + message); };
+          const required = relative => {
+          const file = path.join(root, relative);
+          if (!fs.existsSync(file) || !fs.lstatSync(file).isFile()) fail("Missing " + relative);
+          return file;
+          };
+          const blocked = new Set([".git", "node_modules", ".wrangler", ".dev.vars", ".npmrc", ".netrc", ".aws", ".ssh", "_routes.json", "credentials", "credentials.json", "secrets.json", "token.json"]);
+          function inspect(dir) {
+          for (const name of fs.readdirSync(dir)) {
+          const file = path.join(dir, name), stat = fs.lstatSync(file), lower = name.toLowerCase();
+          if (blocked.has(lower) || lower === ".env" || lower.startsWith(".env.") || /\.(pem|key|p12|pfx)$/i.test(name)) fail("Forbidden " + file);
+          if (stat.isSymbolicLink()) fail("Symlink " + file);
+          if (stat.isDirectory()) inspect(file);
+          else if (!stat.isFile()) fail("Unsupported " + file);
+          }
+          }
+          function normalizeRoute(value) {
+          if (typeof value !== "string" || !value.startsWith("/") || value.startsWith("//") ||
+          value.includes("?") || value.includes("#") || value.includes("\\") || value.includes("..")) fail("Invalid project route: " + value);
+          const route = value.toLowerCase().replace(/\/+$/, "") || "/";
+          if (route !== "/" && !/^\/[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)*$/.test(route)) fail("Invalid project route: " + value);
+          return route;
+          }
+          function collectManifests(dir, found = new Map()) {
+          for (const name of fs.readdirSync(dir)) {
+          const file = path.join(dir, name), stat = fs.lstatSync(file);
+          if (stat.isDirectory()) {
+          if (!blocked.has(name.toLowerCase()) && !name.startsWith(".")) collectManifests(file, found);
+          } else if (stat.isFile() && name === "project.json") {
+          const manifest = JSON.parse(fs.readFileSync(file, "utf8"));
+          if (typeof manifest.id === "string") {
+          if (found.has(manifest.id)) fail("Duplicate project manifest: " + manifest.id);
+          found.set(manifest.id, { file, manifest });
+          }
+          }
+          }
+          return found;
+          }
+          if (fs.existsSync(path.join(root, "capabilities"))) fail("Capability files must not be public");
+          const worker = required("_worker.js");
+          if (fs.statSync(worker).size < 100) fail("Worker bundle too small");
+          if (!fs.readFileSync(required(".assetsignore"), "utf8").trim().split(/\r?\n/).includes("_worker.js")) fail("Worker entrypoint must be excluded from static assets");
+          const portfolio = JSON.parse(fs.readFileSync(required("portfolio/portfolio.json"), "utf8"));
+          if (portfolio.schema_version !== 1 || !Array.isArray(portfolio.projects)) fail("Invalid portfolio manifest");
+          const manifests = collectManifests(root), selected = [], seen = new Set();
+          for (const project of portfolio.projects) {
+          const id = project.project_id;
+          if (typeof id !== "string" || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id) || seen.has(id) ||
+          project.tag !== "project/" + id + "/v" + project.version) fail("Invalid project entry");
+          seen.add(id);
+          const entry = manifests.get(id);
+          if (!entry) fail("Missing project manifest: " + id);
+          selected.push({ id, route: normalizeRoute(entry.manifest.route_prefix ?? ("/projects/" + id)), file: entry.file });
+          }
+          const routes = new Map();
+          for (const project of selected) {
+          const previous = routes.get(project.route);
+          if (previous) fail("Duplicate normalized route " + project.route + ": " + previous + " and " + project.id);
+          routes.set(project.route, project.id);
+          }
+          if (manifests.size !== selected.length) fail("Project output does not match selected portfolio");
+          const expectedDirs = new Set();
+          for (const project of selected) {
+          const base = project.route === "/" ? "" : project.route.slice(1);
+          const publicDir = path.join(root, base), manifestFile = path.join(publicDir, "project.json");
+          if (path.resolve(project.file) !== path.resolve(manifestFile)) fail("Project route manifest mismatch: " + project.id);
+          const manifest = JSON.parse(fs.readFileSync(required(path.join(base, "project.json")), "utf8"));
+          if (manifest.id !== project.id || normalizeRoute(manifest.route_prefix ?? ("/projects/" + project.id)) !== project.route) fail("Project manifest mismatch: " + project.id);
+          required(path.join(base, "index.html"));
+          if (fs.existsSync(path.join(publicDir, "server.js"))) fail("Public server module: " + project.id);
+          if (project.route.startsWith("/projects/")) expectedDirs.add(project.route.slice("/projects/".length).split("/")[0]);
+          }
+          const projectsDir = path.join(root, "projects");
+          const actualDirs = fs.existsSync(projectsDir) ? fs.readdirSync(projectsDir).sort() : [];
+          if (JSON.stringify(actualDirs) !== JSON.stringify([...expectedDirs].sort())) fail("Unexpected project output directory");
+          inspect(root);
+          console.log("Trusted Preview artifact validation passed.");
+          NODE
       - name: Verify the PR has not changed before deployment
         uses: actions/github-script@v7
         env:
@@ -182,8 +265,23 @@ jobs:
           set -euo pipefail
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing repository secret CLOUDFLARE_API_TOKEN"; exit 1; }
           wrangler="$RUNNER_TEMP/wrangler/node_modules/.bin/wrangler"
+          cat > wrangler.preview.jsonc <<'EOF'
+          {
+            "$schema": "node_modules/wrangler/config-schema.json",
+            "name": "creator-workspace-kit",
+            "main": "./_site/_worker.js",
+            "compatibility_date": "2026-11-29",
+            "previews": {},
+            "assets": {
+              "directory": "./_site",
+              "binding": "ASSETS",
+              "not_found_handling": "404-page",
+              "run_worker_first": ["/", "/api/*"]
+            }
+          }
+          EOF
           set +e
-          output="$("$wrangler" preview --ignore-base-config --name "pr-$PR_NUMBER" --tag "$HEAD_SHA" --message "PR #$PR_NUMBER merge preview for $HEAD_SHA" --json 2>&1)"
+          output="$("$wrangler" preview --ignore-base-config --config wrangler.preview.jsonc --name "pr-$PR_NUMBER" --tag "$HEAD_SHA" --message "PR #$PR_NUMBER merge preview for $HEAD_SHA" --json 2>&1)"
           status=$?
           set -e
           printf '%s\n' "$output"
@@ -200,7 +298,6 @@ jobs:
       contents: read
     env:
       E2E_BASE_URL: ${{ needs.deploy.outputs.preview_url }}
-      E2E_EXPECT_SYNTHETIC_PROFILE: "true"
     steps:
       - name: Check out the exact prospective merge commit for its smoke test
         uses: actions/checkout@v4
@@ -253,7 +350,7 @@ jobs:
               "- Prospective merge: " + process.env.MERGE_SHA.slice(0, 12),
               "- Preview: " + process.env.PREVIEW_URL,
               "",
-              "This preview uses a Preview-only manifest generated from projects registered in the PR, including unreleased demo apps, with the synthetic creator profile. The build used only public Development Supabase and Turnstile site-key configuration; it had no production backend settings, Cloudflare credentials or creator-profile variables. Comment /preview again after further changes."
+              "This preview uses the projects registered in the PR and the Development Supabase account configuration. Project APIs receive an explicit preview build type. Comment /preview again after further changes."
             ].join("\n");
             await github.rest.issues.createComment({
               owner: context.repo.owner,
