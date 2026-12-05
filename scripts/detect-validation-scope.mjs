@@ -54,6 +54,7 @@ export function detectScope(files, { runAll = false } = {}) {
       continue;
     }
     if (file === "scripts/project-routes.mjs" || file === "tests/project-routes.test.mjs") {
+      if (file.startsWith("scripts/")) scope.scripts = true;
       scope.routes = true;
       scope.registry = true;
       scope.build = true;
@@ -61,6 +62,7 @@ export function detectScope(files, { runAll = false } = {}) {
       continue;
     }
     if (file === "scripts/generate-runtime-registry.mjs" || file === "tests/runtime-registry.test.mjs") {
+      if (file.startsWith("scripts/")) scope.scripts = true;
       scope.registry = true;
       scope.build = true;
       continue;
@@ -79,6 +81,7 @@ export function detectScope(files, { runAll = false } = {}) {
         file.startsWith("capabilities/supabase-data/") ||
         /^projects\/[^/]+\/src\/lib\//.test(file)) {
       scope.backend = true;
+      if (file.startsWith("scripts/")) scope.scripts = true;
       if (file.startsWith("capabilities/") || file.startsWith("projects/")) {
         scope.build = true;
         scope.e2e = true;
