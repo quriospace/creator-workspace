@@ -36,7 +36,7 @@ const cases = [
   ["release request",["releases/requests/demo-v1.0.0.json"],{release:true,release_tags:true}],
   ["portfolio selection",["releases/portfolio.json"],{workspace:true,browser:true,release:true,production:true}],
   ["ignore rules",[".gitignore"],{workspace:true,browser:true}],
-  ["root package config",["package.json"],all]
+  ["root package config",["package.json"],{...all,production:true}]
 ];
 for (const [name,files,scopes] of cases) test("scope mapping: "+name,()=>assert.deepEqual(detectScope(files),expected(scopes)));
 test("known documentation-only changes select no application jobs",()=>{
@@ -65,4 +65,10 @@ test("manual full validation selects all validation jobs but no deployment actio
 test("combined unknown paths cannot erase Production or immutable release-tag selection",()=>{
   assert.deepEqual(detectScope(["releases/requests/demo-v1.0.0.json","config/new-runtime.toml"]),expected({workspace:true,backend:true,browser:true,release:true,mcp:true,release_tags:true}));
   assert.deepEqual(detectScope(["releases/portfolio.json",".github/workflows/deploy-production.yml"]),expected({workspace:true,backend:true,browser:true,release:true,mcp:true,production:true}));
+});
+
+test("root dependency lockfiles and Wrangler config select Production as well as validation",()=>{
+  for(const file of ["package-lock.json","npm-shrinkwrap.json","pnpm-lock.yaml","yarn.lock","bun.lock","bun.lockb","wrangler.jsonc"]) {
+    assert.deepEqual(detectScope([file]),expected({...all,production:true}),file);
+  }
 });
