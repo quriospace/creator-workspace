@@ -77,6 +77,10 @@ jobs:
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
           "$(go env GOPATH)/bin/actionlint" -color=false .github/workflows/validate-workspace.yml .github/workflows/preview-projects.yml .github/workflows/deploy-production.yml .github/workflows/deploy-remote-playwright-mcp.yml
           node --test tests/validation-scope.test.mjs
+      - name: Install workspace dependencies
+        if: needs.scope.outputs.e2e == 'true' || needs.scope.outputs.runtime == 'true' || needs.scope.outputs.routes == 'true' || needs.scope.outputs.registry == 'true'
+        run: npm install --no-package-lock --no-audit --no-fund
+
       - name: Test project route normalization and collision handling
         if: needs.scope.outputs.routes == 'true'
         run: node --test tests/project-routes.test.mjs
@@ -86,10 +90,6 @@ jobs:
       - name: Test runtime registry assembly
         if: needs.scope.outputs.registry == 'true'
         run: npm run test:runtime-registry
-
-      - name: Install workspace dependencies
-        if: needs.scope.outputs.e2e == 'true' || needs.scope.outputs.runtime == 'true' || needs.scope.outputs.routes == 'true' || needs.scope.outputs.registry == 'true'
-        run: npm install --no-package-lock --no-audit --no-fund
 
       - name: Validate current workspace
         if: needs.scope.outputs.build == 'true' || needs.scope.outputs.release == 'true'
