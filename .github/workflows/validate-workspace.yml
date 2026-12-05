@@ -358,3 +358,9 @@ jobs:
         run: npm run dry-run
       - name: Verify generated Worker types are ignored
         run: git check-ignore -q tools/remote-playwright-mcp/worker-configuration.d.ts
+      - name: Verify MCP validation leaves no tracked or untracked changes
+        run: |
+          if [ -n "$(git status --porcelain --untracked-files=all)" ]; then
+            git status --short --untracked-files=all
+            exit 1
+          fi
