@@ -106,6 +106,7 @@ jobs:
         with:
           name: production-assets-${{ github.run_id }}
           path: _site
+          include-hidden-files: true
           if-no-files-found: error
           retention-days: 1
 
