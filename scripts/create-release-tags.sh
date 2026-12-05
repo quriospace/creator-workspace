@@ -3,10 +3,21 @@ set -euo pipefail
 before="${GITHUB_EVENT_BEFORE:?GITHUB_EVENT_BEFORE is required}"
 after="${GITHUB_SHA:?GITHUB_SHA is required}"
 if [[ "$before" =~ ^0+$ ]]; then
-  mapfile -t requests < <(git diff-tree --root --no-commit-id --name-only -r "$after" -- releases/requests | grep -E '^releases/requests/[^/]+\.json$' || true)
+  mapfile -t changes < <(git diff-tree --root --no-commit-id --name-status -r "$after" -- releases/requests)
 else
-  mapfile -t requests < <(git diff --diff-filter=A --name-only "$before" "$after" -- releases/requests | grep -E '^releases/requests/[^/]+\.json$' || true)
+  mapfile -t changes < <(git diff --name-status "$before" "$after" -- releases/requests)
 fi
+requests=()
+for change in "${changes[@]}"; do
+  status="${change%%$'\t'*}"
+  request="${change#*$'\t'}"
+  [[ "$request" =~ ^releases/requests/[^/]+\.json$ ]] || continue
+  if [ "$status" != "A" ]; then
+    echo "Release request files are append-only; refusing $status for $request." >&2
+    exit 1
+  fi
+  requests+=("$request")
+done
 if [ "${#requests[@]}" -eq 0 ]; then echo "No new release requests in this push."; exit 0; fi
 for request in "${requests[@]}"; do
   kind="$(jq -r '.kind // "project"' "$request")"

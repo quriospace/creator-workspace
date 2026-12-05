@@ -1,6 +1,6 @@
 # Release requests
 
-Add one new JSON file per release. Requests are append-only and identify the release kind explicitly.
+Add one new JSON file per release. Requests are append-only and identify the release kind explicitly. A request in a pull request is only a proposal: PR validation checks it, but does not create a tag. The immutable tag is created only after the PR is merged and a successful validation run is triggered by a push to `main`.
 
 ## Project release
 
@@ -15,7 +15,7 @@ Name the request `<project-id>-v<version>.json`:
 }
 ```
 
-A project release updates `projects/<id>/project.json` and `CHANGELOG.md`. If `publish` is true, the same reviewed PR must select the exact tag in `portfolio/portfolio.json`.
+A project release updates `projects/<id>/project.json` and `CHANGELOG.md`. If `publish` is true, the same reviewed PR must select the exact tag in `releases/portfolio.json`.
 
 ## Capability release
 
@@ -38,4 +38,4 @@ When merged to main, automation creates immutable tags:
 
 Production resolves project source from the portfolio's project tags, then resolves every transitive capability dependency from the exact tags pinned in those project/capability manifests. Preview uses the prospective PR merge source while enforcing the same pin contract.
 
-Never edit, rename or delete a merged request, and never reuse or move a version tag. Corrections require a new patch version.
+Never edit, rename or delete an existing release request, and never reuse or move a version tag. Corrections require a new patch version.

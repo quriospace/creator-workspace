@@ -5,14 +5,16 @@ One shared job compares the validated base and head SHAs, classifies the changed
 - **Workspace:** route normalization/collision tests, runtime API tests, runtime registry tests, workflow syntax, script syntax, project creation, isolated project builds and assembled Preview/Production build checks.
 - **Backend:** static Supabase schema, policy and data-contract validation.
 - **Browser:** Playwright UI and API tests. Unit suites are not rerun inside browser tests.
-- **Release:** immutable release-tag creation, idempotency, multi-commit push handling and portfolio publication tests.
+- **Release:** validation of actual newly added PR release requests against their manifests and portfolio selection; rejection of modified/deleted/renamed existing requests; immutable tag creation, idempotency, multi-commit push handling and portfolio publication tests.
 - **Remote MCP:** Worker type-check, authentication tests, dry-run build and generated-file cleanliness.
 
-Markdown documentation does not need a separate scope category: documentation-only diffs select no application jobs. When documentation and code change together, code paths select their normal jobs. Unknown source, test, script, workflow or configuration paths select every validation job rather than silently skipping checks.
+Markdown documentation does not need a separate scope category: documentation-only diffs in the root documentation files, `governance/` and `docs/` select no application jobs. Markdown under project, capability, starter or other build-input paths follows its owning path's validation mapping. Unknown source, test, script or configuration paths select every validation job rather than silently skipping checks.
 
 The scope artifact retains the validated base and head SHAs and is published once by the shared detection job. The downstream Production workflow verifies the artifact head against the triggering successful main-branch validation run before making release decisions.
 
 Validation and deployment are separate decisions. Source changes and manual full validation never request a Production deployment. Only a change to `releases/portfolio.json` selects Production; release request files independently select immutable tag creation. The downstream workflow retains both flags and the validated base/head SHA hand-off.
+
+A pull request may propose a release request and validate it, but cannot create release tags. The release validation job checks actual changed request files and rejects modifications, deletions and renames. The trusted Production workflow is triggered only by a successful `push` validation on `main`; the tag script repeats the append-only guard before creating any tag.
 
 The Preview artifact validator checks the compiled Worker, public portfolio and project manifests, normalized route uniqueness, public/private artifact boundaries and forbidden files. Home is a normal project at the root route; Preview validation no longer depends on the retired generated `creator/profile.json`.
 
