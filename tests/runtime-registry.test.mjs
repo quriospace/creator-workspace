@@ -32,7 +32,9 @@ test("registry composes compiled project artifacts and transitive capabilities",
     assert.match(source, /dependencies: \["base"\]/);
     assert.match(source, /capabilities: \["feature"\]/);
     assert.match(source, /_build\/projects\/demo\/server.js/);
-    assert.match(source, /id: "static"/);
+    assert.match(source, /id:"static"/);
+    assert.match(source, /export const projectCatalog =/);
+    assert.match(source, /export const buildType = "preview"/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
