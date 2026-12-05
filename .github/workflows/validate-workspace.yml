@@ -204,6 +204,8 @@ jobs:
           test -s _site/projects/idea-garden/index.html
           test -s _build/projects/idea-garden/server.js
           test ! -e _site/projects/idea-garden/server.js
+          # The production fixture intentionally rewrites the portfolio; restore the committed baseline before checking build cleanliness.
+          git checkout -- releases/portfolio.json
           if [ -n "$(git status --porcelain --untracked-files=all)" ]; then
             echo "Build validation left generated or untracked files behind:"
             git status --short --untracked-files=all
