@@ -73,6 +73,7 @@ function validateCapabilityGraph(id) {
   for (const dependency of manifest.dependencies) {
     const local = capabilities.get(dependency.id);
     if (!local || local.version !== dependency.version) fail("Capability dependency is not available at the pinned version: " + id + " -> " + dependency.id);
+    if (manifest.server_entry && !local.server_entry) fail("Server capability cannot depend on client-only capability: " + dependency.id);
     validateCapabilityGraph(dependency.id);
   }
   visitingCapabilities.delete(id);
