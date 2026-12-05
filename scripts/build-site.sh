@@ -9,6 +9,7 @@ node scripts/validate-workspace.mjs
 rm -rf _src _build _site
 mkdir -p _site/portfolio
 node scripts/prepare-project-sources.mjs "$build_type"
+node scripts/build-capabilities.mjs
 node scripts/build-project.mjs "$build_type"
 bash scripts/build-runtime.sh "$build_type"
 node scripts/validate-preview-artifact.mjs _site

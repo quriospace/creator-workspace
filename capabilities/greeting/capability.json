@@ -4,7 +4,11 @@
   "version": "1.0.0",
   "summary": "Reusable greeting API and service; depends on the clock capability.",
   "dependencies": [
-    "clock"
+    {
+      "id": "clock",
+      "version": "1.0.0",
+      "tag": "capability/clock/v1.0.0"
+    }
   ],
   "server_entry": "server/index.ts"
 }

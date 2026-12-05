@@ -1,7 +1,34 @@
 # Reusable capabilities
 
-A capability is a versioned, independently consumable module that a project may opt into. It may provide browser packages, UI, server API modules and services. Capabilities can depend on other capabilities through declared dependencies in `capability.json`; projects list only direct opt-ins in `project.json`.
+A capability is a first-class, independently versioned unit. It owns its manifest, source, package metadata (when applicable), documentation, changelog and append-only release request. Projects and other capabilities consume it through exact version pins.
 
-Client capabilities expose stable package names and versions. The workspace build resolves the local package for Preview/Production; an extracted project uses the same package dependency from its package registry. Publish a capability package before an extracted project needs to install it independently. Server capability modules are composed into the common runtime from their declared entry points.
+## Structure
 
-Projects must not import capability implementation files by relative path. Use the capability's declared client package or server service contract.
+Each capability lives in `capabilities/<id>/` and contains:
+
+- `capability.json`: identity, semantic version, build entries and exact capability dependencies
+- `package.json`: package identity/version when the capability exposes a client package
+- `client/` and/or `server/`: capability-owned implementation
+- `README.md` and `CHANGELOG.md`: usage and release history
+
+A capability may be client-only, server-only or provide both. Its source is built into `_build/capabilities/<id>/`; server entry points are bundled into a private `server.js`, while client packages are staged for project builds. The runtime composes only server capabilities required by selected projects.
+
+## Dependencies
+
+Projects and capabilities declare direct dependencies as immutable pins:
+
+```json
+{
+  "id": "clock",
+  "version": "1.0.0",
+  "tag": "capability/clock/v1.0.0"
+}
+```
+
+Capability dependencies are transitive. The build resolves the complete dependency closure from exact tags in Production and from the current PR source in Preview. A single deployed runtime currently requires one selected version per capability ID; conflicting versions fail validation instead of silently choosing one.
+
+Projects must not import capability implementation files through relative paths. They consume declared client packages or server services.
+
+## Releasing a capability
+
+Update `capability.json`, package version (if present) and `CHANGELOG.md`, then add `releases/requests/capability-<id>-v<version>.json`. The merged release request creates the immutable tag `capability/<id>/v<version>`. Consumers must explicitly update their version pins to adopt the new release.

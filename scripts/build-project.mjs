@@ -9,7 +9,7 @@ function validateSource(directory){for(const name of readdirSync(directory)){con
 if(!["preview","production"].includes(buildType))throw new Error("Usage: build-project.mjs <preview|production>");
 const selection=JSON.parse(readFileSync("_src/selection.json","utf8"));
 if(selection.build_type!==buildType)throw new Error("Prepared source build type mismatch.");
-rmSync("_build",{recursive:true,force:true});rmSync("_site/projects",{recursive:true,force:true});
+rmSync("_build/projects",{recursive:true,force:true});rmSync("_site/projects",{recursive:true,force:true});
 mkdirSync("_build/projects",{recursive:true});mkdirSync("_site/projects",{recursive:true});
 for(const item of selection.projects){
  const temp=mkdtempSync(path.join(os.tmpdir(),"creator-project-")),source=path.join(temp,item.id);
@@ -21,8 +21,9 @@ for(const item of selection.projects){
   const packageFile=path.join(source,"package.json");
   if(existsSync(packageFile)){
    const pkg=JSON.parse(readFileSync(packageFile,"utf8"));
-   for(const capabilityId of manifest.capabilities??[]){
-    const capRoot=path.resolve("capabilities",capabilityId),cap=JSON.parse(readFileSync(path.join(capRoot,"capability.json"),"utf8"));
+   for(const pin of manifest.capabilities??[]){
+    const capRoot=path.resolve("_build/capabilities",pin.id),cap=JSON.parse(readFileSync(path.join(capRoot,"capability.json"),"utf8"));
+    if(cap.version!==pin.version||pin.tag!=="capability/"+pin.id+"/v"+pin.version)throw new Error("Project "+item.id+" has an unresolved capability pin: "+pin.id);
     if(cap.client_package){if(!pkg.dependencies?.[cap.client_package])throw new Error(item.id+" must declare "+cap.client_package);pkg.dependencies[cap.client_package]="file:"+capRoot;}
    }
    writeFileSync(packageFile,JSON.stringify(pkg,null,2)+"\n");
@@ -32,6 +33,7 @@ for(const item of selection.projects){
    execFileSync("npm",["install","--prefix",source,"--no-package-lock","--no-audit","--no-fund"],{env,stdio:"inherit"});
    execFileSync("npm",["run","build"],{cwd:source,env,stdio:"inherit"});
   }else{
+   if((manifest.capabilities??[]).some(pin=>{const cap=JSON.parse(readFileSync(path.join("_build/capabilities",pin.id,"capability.json"),"utf8"));return Boolean(cap.client_package);}))throw new Error("Static project cannot consume a client capability package: "+item.id);
    const dist=path.join(source,"dist");mkdirSync(dist,{recursive:true});
    for(const entry of readdirSync(source))if(!["project.json","README.md","PROGRESS.md","CHANGELOG.md","server"].includes(entry))cpSync(path.join(source,entry),path.join(dist,entry),{recursive:true});
   }

@@ -1,22 +1,41 @@
 # Release requests
 
-Add one new JSON file per release request, named <project-id>-v<version>.json.
+Add one new JSON file per release. Requests are append-only and identify the release kind explicitly.
 
-Example for a tagged release that is not yet public:
+## Project release
 
-    {
-      "project_id": "sample-project",
-      "version": "1.0.0"
-    }
+Name the request `<project-id>-v<version>.json`:
 
-Example for a release that should also be selected on the public portfolio:
+```json
+{
+  "kind": "project",
+  "project_id": "sample-project",
+  "version": "1.0.0",
+  "publish": true
+}
+```
 
-    {
-      "project_id": "sample-project",
-      "version": "1.0.0",
-      "publish": true
-    }
+A project release updates `projects/<id>/project.json` and `CHANGELOG.md`. If `publish` is true, the same reviewed PR must select the exact tag in `portfolio/portfolio.json`.
 
-Include the request in the completed project PR alongside the matching project.json version update. When merged to main, GitHub Actions creates immutable tag project/<project-id>/v<version>. If and only if publish is true, the same workflow updates portfolio/portfolio.json to select the new tag. A follow-up Pages workflow publishes that selection.
+## Capability release
 
-Requests are append-only. Never edit, rename or delete a merged request, and never reuse a version tag. The workflow refuses to overwrite an existing tag. Public publication should be explicitly requested and reviewed before the PR is merged.
+Name the request `capability-<capability-id>-v<version>.json`:
+
+```json
+{
+  "kind": "capability",
+  "capability_id": "clock",
+  "version": "1.0.0"
+}
+```
+
+A capability release updates `capabilities/<id>/capability.json`, its package version (if present) and `CHANGELOG.md`.
+
+When merged to main, automation creates immutable tags:
+
+- `project/<id>/v<version>`
+- `capability/<id>/v<version>`
+
+Production resolves project source from the portfolio's project tags, then resolves every transitive capability dependency from the exact tags pinned in those project/capability manifests. Preview uses the prospective PR merge source while enforcing the same pin contract.
+
+Never edit, rename or delete a merged request, and never reuse or move a version tag. Corrections require a new patch version.

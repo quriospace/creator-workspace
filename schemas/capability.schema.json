@@ -2,49 +2,32 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Creator Workspace capability manifest",
   "type": "object",
-  "required": [
-    "schema_version",
-    "id",
-    "version",
-    "summary",
-    "dependencies"
-  ],
+  "required": ["schema_version", "id", "version", "summary", "dependencies"],
   "properties": {
-    "schema_version": {
-      "const": 1
-    },
-    "id": {
-      "type": "string",
-      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
-    },
-    "version": {
-      "type": "string",
-      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
-    },
-    "summary": {
-      "type": "string",
-      "minLength": 1
-    },
+    "schema_version": { "const": 1 },
+    "id": { "type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$" },
+    "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "summary": { "type": "string", "minLength": 1 },
     "dependencies": {
       "type": "array",
       "uniqueItems": true,
       "items": {
-        "type": "string",
-        "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+        "type": "object",
+        "required": ["id", "version", "tag"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$" },
+          "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+          "tag": { "type": "string", "pattern": "^capability/[a-z0-9]+(?:-[a-z0-9]+)*/v[0-9]+\\.[0-9]+\\.[0-9]+$" }
+        },
+        "additionalProperties": false
       }
     },
-    "client_entry": {
-      "type": "string"
-    },
-    "server_entry": {
-      "type": "string"
-    },
+    "client_entry": { "type": "string" },
+    "server_entry": { "type": "string" },
+    "client_package": { "type": "string" },
     "client_dependencies": {
       "type": "object",
-      "additionalProperties": {
-        "type": "string",
-        "minLength": 1
-      }
+      "additionalProperties": { "type": "string", "minLength": 1 }
     }
   },
   "additionalProperties": false

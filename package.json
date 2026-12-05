@@ -11,7 +11,8 @@
     "build:preview": "bash scripts/build-preview.sh",
     "build:runtime": "bash scripts/build-runtime.sh",
     "build:test-site": "bash scripts/build-test-site.sh",
-    "playwright:mcp": "npx -y @playwright/mcp@latest --headless"
+    "playwright:mcp": "npx -y @playwright/mcp@latest --headless",
+    "build:capabilities": "node scripts/build-capabilities.mjs"
   },
   "dependencies": {
     "react": "^19.1.1",

@@ -137,16 +137,21 @@ jobs:
           test -s projects/sample-project/dist/server.js
           node scripts/test-independent-project-build.mjs
           rm -rf projects/sample-project/dist
+          node --input-type=module -e 'import fs from "node:fs"; const file="projects/sample-project/project.json"; const p=JSON.parse(fs.readFileSync(file,"utf8")); p.capabilities=[{id:"greeting",version:"1.0.0",tag:"capability/greeting/v1.0.0"}]; fs.writeFileSync(file,JSON.stringify(p,null,2)+"\\n");'
           git init -q
           git config user.name "Workspace CI"
           git config user.email "ci@example.invalid"
           git add .
           git commit -m "test fixture"
           git tag project/sample-project/v0.1.0
+          git tag capability/clock/v1.0.0
+          git tag capability/greeting/v1.0.0
           node --input-type=module -e 'import fs from "node:fs"; const file="portfolio/portfolio.json"; const data=JSON.parse(fs.readFileSync(file,"utf8")); data.projects=[{project_id:"sample-project",version:"0.1.0",tag:"project/sample-project/v0.1.0",title:"Sample Project",summary:"Temporary fixture",category:"learning"}]; fs.writeFileSync(file,JSON.stringify(data,null,2)+"\n");'
           node scripts/validate-workspace.mjs
           bash scripts/build-worker-assets.sh
           test -s _site/_worker.js
+          test -s _build/capabilities/clock/server.js
+          test -s _build/capabilities/greeting/server.js
           test -s _site/projects/sample-project/index.html
           test ! -e _site/projects/idea-garden/index.html
           test -s _site/projects/sample-project/project.json
@@ -156,6 +161,9 @@ jobs:
           VITE_TURNSTILE_SITE_KEY="preview-turnstile-site-key" \
           bash scripts/build-preview.sh
           test -s _site/_worker.js
+          test -s _build/capabilities/clock/server.js
+          test -s _build/capabilities/greeting/server.js
+          test -s _build/capabilities/supabase-data/package.json
           test -s _site/home/index.html
           test -s _build/projects/home/server.js
           test ! -e _site/home/server.js

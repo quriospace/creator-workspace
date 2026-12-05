@@ -1,25 +1,25 @@
-# Creator Workspace Platform Contract v4
+# Creator Workspace Platform Contract v5
 
 ## Layers
 
 - **Platform:** provider-neutral API contracts, runtime composition and shared services; `/api/platform/*`.
-- **Capability:** independently versioned reusable functionality, client packages/UI, server logic, services and declared dependencies; `/api/capabilities/<id>/*`.
+- **Capability:** independently versioned reusable functionality, client packages/UI, server logic, services, build artifacts and declared capability dependencies; `/api/capabilities/<id>/*`.
 - **Project:** complete independent application owning UI, domain/data logic, assets, tests, dependencies, build command and optional APIs; `/api/projects/<id>/*`.
 - **Hosting adapter:** provider-specific entry point, asset serving and bindings. Cloudflare Workers Static Assets is the current adapter.
 
-Projects must not depend on other projects or import capability implementation files through relative paths. They consume versioned capability packages and declared server services.
+Projects and capabilities are both first-class versioned release units. Projects consume capabilities; capabilities may consume other capabilities. Neither may depend on another project or import another unit's implementation through relative source paths.
 
-## Project portability and build boundary
+## Release and dependency contract
 
-A project builds independently from its own repository root. Its build emits a portable `dist/` artifact containing its UI, manifest and optional self-contained `server.js`. The workspace assembler consumes artifacts only; it does not compile project source.
+Projects use tags `project/<id>/v<version>`; capabilities use `capability/<id>/v<version>`. Both require a manifest, changelog, append-only release request and immutable tag. Project and capability manifests pin direct capability dependencies by ID, version and exact tag. Production resolves the full dependency closure from those immutable tags. Preview uses the prospective PR merge source and validates the same pins.
 
-Preview and Production have separate source-selection/preparation steps. Preview stages all registered projects; Production stages only immutable releases selected by `portfolio/portfolio.json`. Both then use the same pipeline:
+A runtime currently selects one version per capability ID. Conflicting version pins fail validation rather than being silently resolved.
 
-1. Normalize selected source into generated `_src/`.
-2. Build each selected project into `_build/projects/`.
-3. Assemble public project assets, the selected project catalogue and one Worker into `_site/`.
+## Build boundary
 
-These directories are generated outputs, not sources of truth.
+A capability is built independently into `_build/capabilities/<id>/`. Its server entry is bundled into a private runtime module; an optional client package is staged for project package resolution. A project builds independently from its own source into `_build/projects/<id>/`, with its UI, manifest and optional self-contained `server.js`.
+
+Preview and Production have separate source-selection/preparation steps. Both normalize selected source into generated `_src/`, build capabilities before projects, then assemble public project assets, the selected project catalogue and one Worker into `_site/`. The workspace assembler does not compile project source. Generated directories are not sources of truth.
 
 ## Home project and routing
 
@@ -37,6 +37,6 @@ The build type is an application mode, not a privacy/data-source mechanism. Supa
 
 One workspace Worker serves platform, active capability and project APIs plus static project assets. The runtime reserves `GET /api/platform/health` and `GET /api/projects/<id>/health`. Server modules are bundled privately and never copied into public assets.
 
-Preview builds the exact prospective PR merge commit. The credentialed deployment job uses trusted tooling/config only and does not execute PR-controlled build scripts with Cloudflare credentials. Production uses immutable release tags and the portfolio selection.
+Preview builds the exact prospective PR merge commit. The credentialed deployment job uses trusted tooling/config only and does not execute PR-controlled build scripts with Cloudflare credentials. Production uses immutable project and capability release tags plus the portfolio selection.
 
 Remote Playwright MCP remains a separate optional developer tool, not an application capability.

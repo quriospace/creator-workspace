@@ -9,7 +9,15 @@
   "framework": "react-vite",
   "server_entry": "server/index.ts",
   "capabilities": [
-    "greeting",
-    "supabase-data"
+    {
+      "id": "greeting",
+      "version": "1.0.0",
+      "tag": "capability/greeting/v1.0.0"
+    },
+    {
+      "id": "supabase-data",
+      "version": "1.0.0",
+      "tag": "capability/supabase-data/v1.0.0"
+    }
   ]
 }
