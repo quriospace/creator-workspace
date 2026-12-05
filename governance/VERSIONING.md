@@ -14,3 +14,6 @@ Each capability is built independently into `_build/capabilities/<id>/`. Server 
 A single runtime currently permits only one selected version per capability ID. If selected projects require conflicting versions of the same capability, validation fails; it never silently substitutes a version. Supporting side-by-side versions would require namespaced runtime identities and route/service isolation.
 
 Never edit, reuse or move a merged release request or tag. Corrections require a new patch version. A project extracted to another repository retains its source/build contract; its capability packages must be published or otherwise made resolvable there.
+
+
+Production selection is maintained in `releases/portfolio.json` alongside release requests. It pins the exact project versions and tags to publish. The build emits a derived public catalogue at `_site/portfolio/portfolio.json`; edit the source selection, never the generated artifact.

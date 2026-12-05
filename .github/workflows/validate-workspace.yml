@@ -128,7 +128,7 @@ jobs:
         if: steps.scope.outputs.build == 'true'
         run: |
           temp_dir="$(mktemp -d)"
-          cp -R projects starter portfolio creator assets scripts supabase governance capabilities platform src schemas releases package.json .gitignore wrangler.jsonc "$temp_dir/"
+          cp -R projects starter scripts supabase governance capabilities platform src schemas releases package.json .gitignore wrangler.jsonc "$temp_dir/"
           cd "$temp_dir"
           npm install --no-package-lock --no-audit --no-fund
           node scripts/create-project.mjs sample-project "Sample Project" "Temporary validation fixture" learning
@@ -146,6 +146,7 @@ jobs:
           npm run build --prefix projects/sample-project
           test -s projects/sample-project/dist/server.js
           node scripts/create-project.mjs sample-static "Sample Static" "Temporary static starter fixture" learning static-site
+          node --input-type=module -e 'import fs from "node:fs"; for (const [id,framework] of [["sample-project","react-vite"],["sample-static","static-site"]]) { const p=JSON.parse(fs.readFileSync("projects/"+id+"/project.json","utf8")); if(p.framework!==framework) throw new Error(id+" framework metadata mismatch"); }'
           test -s projects/sample-static/project.json
           test -s projects/sample-static/README.md
           test -s projects/sample-static/CHANGELOG.md
@@ -167,7 +168,7 @@ jobs:
           git tag project/sample-project/v0.1.0
           git tag capability/clock/v1.0.0
           git tag capability/greeting/v1.0.0
-          node --input-type=module -e 'import fs from "node:fs"; const file="portfolio/portfolio.json"; const data=JSON.parse(fs.readFileSync(file,"utf8")); data.projects=[{project_id:"sample-project",version:"0.1.0",tag:"project/sample-project/v0.1.0",title:"Sample Project",summary:"Temporary fixture",category:"learning"}]; fs.writeFileSync(file,JSON.stringify(data,null,2)+"\n");'
+          node --input-type=module -e 'import fs from "node:fs"; const file="releases/portfolio.json"; const data=JSON.parse(fs.readFileSync(file,"utf8")); data.projects=[{project_id:"sample-project",version:"0.1.0",tag:"project/sample-project/v0.1.0",title:"Sample Project",summary:"Temporary fixture",category:"learning"}]; fs.writeFileSync(file,JSON.stringify(data,null,2)+"\n");'
           node scripts/validate-workspace.mjs
           bash scripts/build-worker-assets.sh
           test -s _site/_worker.js
@@ -207,9 +208,9 @@ jobs:
           git init -q
           git config user.name "Workspace CI"
           git config user.email "ci@example.invalid"
-          mkdir -p projects/sample-project portfolio
+          mkdir -p projects/sample-project releases
           printf '{"id":"sample-project","current_version":"1.2.3","title":"Sample","summary":"Test","category":"learning"}\n' > projects/sample-project/project.json
-          printf '{"schema_version":1,"projects":[]}\n' > portfolio/portfolio.json
+          printf '{"schema_version":1,"projects":[]}\n' > releases/portfolio.json
           git add .
           git commit -m "fixture project"
           before="$(git rev-parse HEAD)"
@@ -255,15 +256,15 @@ jobs:
           git commit -m "add public fixture project"
           before_public="$(git rev-parse HEAD)"
           printf '{"project_id":"public-project","version":"0.4.0","publish":true}\n' > releases/requests/public-project-v0.4.0.json
-          jq --arg id "public-project" --arg tag "project/public-project/v0.4.0" --arg title "Public Sample" --arg summary "Published fixture" --arg category "learning" '.projects=[{project_id:$id,version:"0.4.0",tag:$tag,title:$title,summary:$summary,category:$category,featured:false}]' portfolio/portfolio.json > portfolio/portfolio.tmp
-          mv portfolio/portfolio.tmp portfolio/portfolio.json
+          jq --arg id "public-project" --arg tag "project/public-project/v0.4.0" --arg title "Public Sample" --arg summary "Published fixture" --arg category "learning" '.projects=[{project_id:$id,version:"0.4.0",tag:$tag,title:$title,summary:$summary,category:$category,featured:false}]' releases/portfolio.json > releases/portfolio.tmp
+          mv releases/portfolio.tmp releases/portfolio.json
           git add .
           git commit -m "request public fixture release"
           after_public="$(git rev-parse HEAD)"
           git push -q origin HEAD:main
           GITHUB_EVENT_BEFORE="$before_public" GITHUB_SHA="$after_public" bash "$workspace_root/scripts/create-release-tags.sh"
           git --git-dir="$temp_dir/remote.git" show-ref --verify --quiet refs/tags/project/public-project/v0.4.0
-          git --git-dir="$temp_dir/remote.git" show main:portfolio/portfolio.json | jq -e '.projects[] | select(.project_id == "public-project" and .tag == "project/public-project/v0.4.0")' >/dev/null
+          git --git-dir="$temp_dir/remote.git" show main:releases/portfolio.json | jq -e '.projects[] | select(.project_id == "public-project" and .tag == "project/public-project/v0.4.0")' >/dev/null
           GITHUB_EVENT_BEFORE="$before_public" GITHUB_SHA="$after_public" bash "$workspace_root/scripts/create-release-tags.sh"
           printf 'retry fixture\n' > retry.txt
           git add retry.txt
@@ -302,4 +303,4 @@ jobs:
           test -s starter/static-site/server/index.ts
           test -s starter/react-vite/src/main.tsx
           test -s starter/static-site/index.html
-          test -s portfolio/portfolio.json
+          test -s releases/portfolio.json

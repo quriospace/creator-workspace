@@ -10,7 +10,6 @@
     "schemas/",
     "scripts/",
     "starter/",
-    "assets/",
     "capabilities/",
     "platform/",
     "src/",
@@ -23,7 +22,6 @@
   ],
   "creator_owned_paths": [
     "projects/",
-    "portfolio/portfolio.json",
-    "creator/preferences.json"
+    "releases/portfolio.json"
   ]
 }

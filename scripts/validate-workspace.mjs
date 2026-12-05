@@ -12,12 +12,10 @@ const pinIsValid = (pin, kind) => pin && validId(pin.id) && validVersion(pin.ver
 
 const registry = read("projects/index.json");
 const capabilityRegistry = read("capabilities/index.json");
-const portfolio = read("portfolio/portfolio.json");
-const preferences = read("creator/preferences.json");
+const portfolio = read("releases/portfolio.json");
 if (registry.schema_version !== 1 || !Array.isArray(registry.projects) ||
     capabilityRegistry.schema_version !== 1 || !Array.isArray(capabilityRegistry.capabilities) ||
-    portfolio.schema_version !== 1 || !Array.isArray(portfolio.projects) ||
-    preferences.schema_version !== 1) fail("Invalid workspace manifests.");
+    portfolio.schema_version !== 1 || !Array.isArray(portfolio.projects)) fail("Invalid workspace manifests.");
 
 const registeredCapabilities = new Map();
 for (const item of capabilityRegistry.capabilities) {
@@ -116,11 +114,14 @@ for (const item of registry.projects) {
   if (!validId(item.id) || seenProjects.has(item.id)) fail("Invalid project ID " + item.id);
   seenProjects.add(item.id);
   const directory = path.join("projects", item.id);
-  const react = existsSync(path.join(directory, "package.json")) && existsSync(path.join(directory, "vite.config.ts"));
-  const required = ["project.json", "README.md", "PROGRESS.md", "CHANGELOG.md", "BROWSER_VERIFICATION.md", "package.json", "scripts/build.mjs", "index.html",
-    ...(react ? ["src/main.tsx", "src/App.tsx", "src/styles.css", "tsconfig.json"] : ["styles.css", "app.js"])];
-  for (const file of required) if (!existsSync(path.join(directory, file))) fail(directory + " missing " + file);
+  const required = ["project.json", "README.md", "PROGRESS.md", "CHANGELOG.md", "BROWSER_VERIFICATION.md", "package.json", "scripts/build.mjs", "index.html"];
   const project = read(path.join(directory, "project.json"));
+  if (!["react-vite", "static-site"].includes(project.framework)) fail("Unsupported or missing framework for " + item.id);
+  const react = project.framework === "react-vite";
+  required.push(...(react
+    ? ["vite.config.ts", "src/main.tsx", "src/App.tsx", "src/styles.css", "tsconfig.json"]
+    : ["styles.css", "app.js"]));
+  for (const file of required) if (!existsSync(path.join(directory, file))) fail(directory + " missing " + file);
   if (project.id !== item.id || !validVersion(project.current_version) || project.title !== item.title ||
       project.current_version !== item.current_version || !["idea", "experiment", "building", "paused", "released"].includes(project.status)) {
     fail("Project metadata mismatch " + item.id);
@@ -128,7 +129,7 @@ for (const item of registry.projects) {
   assertReleaseSourceUnchanged("project/" + item.id + "/v" + project.current_version, "projects/" + item.id, "Project", ["README.md", "PROGRESS.md", "CHANGELOG.md", "BROWSER_VERIFICATION.md"]);
   const hasPackage = existsSync(path.join(directory, "package.json"));
   const pkg = hasPackage ? read(path.join(directory, "package.json")) : {};
-  if (hasPackage && !pkg.scripts?.build) fail(item.id + " must own its build command.");
+  if (!hasPackage || !pkg.scripts?.build) fail(item.id + " must own its package manifest and build command.");
   if (react && (!pkg.scripts?.typecheck || !existsSync(path.join(directory, "scripts/build.mjs")))) fail(item.id + " must own its typecheck and build script.");
   if (project.server_entry && (!hasPackage || !existsSync(path.join(directory, project.server_entry)))) fail(item.id + " missing project-owned server entry or build environment.");
   const requested = project.capabilities ?? [];
@@ -139,6 +140,7 @@ for (const item of registry.projects) {
     ids.add(pin.id);
     const capability = resolvePinnedCapability(pin);
     validateCapabilityGraph(pin);
+    if (!react && (capability.client_package || Object.keys(capability.client_dependencies ?? {}).length)) fail("Static-site project cannot consume client capability dependencies: " + item.id);
     for (const [name, version] of Object.entries(capability.client_dependencies ?? {})) {
       if (pkg.dependencies?.[name] !== version) fail(item.id + " must declare " + name + " for capability " + pin.id);
     }

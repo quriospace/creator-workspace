@@ -19,12 +19,17 @@ for(const item of selection.projects){
   validateSource(source);
   const manifestFile=path.join(source,"project.json"),manifest=JSON.parse(readFileSync(manifestFile,"utf8"));
   if(manifest.id!==item.id)throw new Error("Project manifest mismatch: "+item.id);
+  if(!["react-vite","static-site"].includes(manifest.framework))throw new Error("Unsupported or missing project framework: "+item.id);
+  if(manifest.framework==="react-vite"&&!existsSync(path.join(source,"vite.config.ts")))throw new Error("React/Vite project is missing vite.config.ts: "+item.id);
+  if(manifest.framework==="static-site"&&(!existsSync(path.join(source,"styles.css"))||!existsSync(path.join(source,"app.js"))))throw new Error("Static-site project is missing styles.css or app.js: "+item.id);
   const packageFile=path.join(source,"package.json");
-  if(existsSync(packageFile)){
+  if(!existsSync(packageFile))throw new Error("Project package.json is required: "+item.id);
+  {
    const pkg=JSON.parse(readFileSync(packageFile,"utf8"));
    for(const pin of manifest.capabilities??[]){
     const capRoot=path.resolve("_build/capabilities",pin.id),cap=JSON.parse(readFileSync(path.join(capRoot,"capability.json"),"utf8"));
     if(cap.version!==pin.version||pin.tag!=="capability/"+pin.id+"/v"+pin.version)throw new Error("Project "+item.id+" has an unresolved capability pin: "+pin.id);
+    if(manifest.framework==="static-site"&&(cap.client_package||Object.keys(cap.client_dependencies??{}).length))throw new Error("Static-site project cannot consume client capability dependencies: "+item.id);
     for(const [name,version] of Object.entries(cap.client_dependencies??{})){if(pkg.dependencies?.[name]!==version)throw new Error(item.id+" must declare "+name+" at "+version+" for "+pin.id);}
     if(cap.client_package){if(!pkg.dependencies?.[cap.client_package])throw new Error(item.id+" must declare "+cap.client_package);pkg.dependencies[cap.client_package]="file:"+capRoot;}
    }
@@ -34,10 +39,6 @@ for(const item of selection.projects){
    if(buildType==="preview"){for(const key of Object.keys(env))if(key.startsWith("VITE_"))delete env[key];for(const key of ["VITE_SUPABASE_URL","VITE_SUPABASE_PUBLISHABLE_KEY","VITE_TURNSTILE_SITE_KEY"])if(process.env[key])env[key]=process.env[key];env.VITE_BUILD_TYPE=buildType;env.VITE_SUPABASE_APP_ID=item.id;}
    execFileSync("npm",["install","--prefix",source,"--no-package-lock","--no-audit","--no-fund"],{env,stdio:"inherit"});
    execFileSync("npm",["run","build"],{cwd:source,env,stdio:"inherit"});
-  }else{
-   if((manifest.capabilities??[]).some(pin=>{const cap=JSON.parse(readFileSync(path.join("_build/capabilities",pin.id,"capability.json"),"utf8"));return Boolean(cap.client_package||Object.keys(cap.client_dependencies??{}).length);}))throw new Error("Static project cannot consume client capability dependencies: "+item.id);
-   const dist=path.join(source,"dist");mkdirSync(dist,{recursive:true});
-   for(const entry of readdirSync(source))if(!["project.json","README.md","PROGRESS.md","CHANGELOG.md","server"].includes(entry))cpSync(path.join(source,entry),path.join(dist,entry),{recursive:true});
   }
   const dist=path.join(source,"dist");
   if(!existsSync(path.join(dist,"project.json")))cpSync(manifestFile,path.join(dist,"project.json"));

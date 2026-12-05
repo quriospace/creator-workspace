@@ -9,3 +9,9 @@ Add capability IDs to `project.json` when needed. Client capabilities are consum
 Capabilities live in `capabilities/<id>/`; their manifest declares client/server entry points, client package name/dependencies and other capability dependencies. Server services are injected by the runtime. Do not hand-edit a central project registry or copy capability internals.
 
 The workspace assembler builds Preview projects from current PR source and Production projects from immutable release tags. It assembles only the resulting project artifacts with platform/capability runtime code; it does not compile project source. Search matching branches and open PRs before starting. Preview and test the branch, then open one coherent PR to main. Never commit directly to main.
+
+## Project metadata
+
+`projects/<id>/project.json` is the canonical project manifest. Its required `framework` value is exactly `react-vite` or `static-site`, matching the selected starter. `react-vite` requires Vite configuration, React entry/components, styles and TypeScript configuration. `static-site` requires `index.html`, `styles.css` and `app.js`. Both own `package.json`, `scripts/build.mjs` and `server/index.ts` and emit the same portable artifact contract.
+
+`projects/index.json` is deliberately a small discovery registry containing only each project ID, title and current version. Do not duplicate framework, status, category or summary there; those belong in `project.json`. `releases/portfolio.json` is the Production deployment selection, pinning project ID, version and immutable tag. The build generates a separate public catalogue at `_site/portfolio/portfolio.json`; that generated output is not workspace source configuration.

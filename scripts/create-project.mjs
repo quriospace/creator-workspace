@@ -135,15 +135,7 @@ async function substitute(directory) {
 }
 await substitute(destination);
 
-registry.projects.push({
-  id,
-  title,
-  summary,
-  category,
-  status: "building",
-  current_version: "0.1.0",
-  framework: starterType
-});
+registry.projects.push({ id, title, current_version: "0.1.0" });
 registry.projects.sort((a, b) => a.id.localeCompare(b.id));
 await writeFile(registryFile, JSON.stringify(registry, null, 2) + "\n");
 console.log("Created " + id + " from " + starterType + " with the standard project files.");

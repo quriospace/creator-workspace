@@ -9,7 +9,8 @@
     "summary",
     "category",
     "status",
-    "current_version"
+    "current_version",
+    "framework"
   ],
   "properties": {
     "schema_version": { "const": 1 },
@@ -21,7 +22,7 @@
     "current_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
     "created_at": { "type": "string" },
     "updated_at": { "type": "string" },
-    "framework": { "type": "string" },
+    "framework": { "enum": ["react-vite", "static-site"] },
     "route_prefix": { "type": "string", "pattern": "^(?:/|/[a-z0-9]+(?:-[a-z0-9]+)*(?:/[a-z0-9]+(?:-[a-z0-9]+)*)*)$" },
     "capabilities": {
       "type": "array",

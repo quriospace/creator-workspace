@@ -10,12 +10,13 @@ export function detectScope(files,{runAll=false}={}){
   if(WORKFLOWS.has(f))selected.validation=true;
   if(f==="scripts/detect-validation-scope.mjs"||f==="tests/validation-scope.test.mjs"){selected.validation=true;continue;}
   if(f.startsWith("scripts/"))selected.scripts=true;
+  if(f==="releases/portfolio.json"){selected.build=true;selected.e2e=true;}
   if(f.startsWith("tools/remote-playwright-mcp/")||f===".github/workflows/deploy-remote-playwright-mcp.yml"||f==="kit/manifest.json")selected.mcp=true;
-  if(f.startsWith("scripts/")||f.startsWith("projects/")||f.startsWith("starter/")||f.startsWith("portfolio/")||f.startsWith("assets/")||f.startsWith("capabilities/")||f.startsWith("platform/")||f==="src/worker.ts"||f.startsWith("schemas/")||f==="projects/index.json"||f==="package.json"||f==="wrangler.jsonc")selected.build=true;
+  if(f.startsWith("scripts/")||f.startsWith("projects/")||f.startsWith("starter/")||f==="releases/portfolio.json"||f.startsWith("capabilities/")||f.startsWith("platform/")||f==="src/worker.ts"||f.startsWith("schemas/")||f==="projects/index.json"||f==="package.json"||f==="wrangler.jsonc")selected.build=true;
   if(f.startsWith("supabase/")||f==="scripts/validate-backend.mjs"||/^projects\/[^/]+\/src\/lib\//.test(f)||f.startsWith("capabilities/supabase-data/"))selected.backend=true;
-  if(f.startsWith("tests/e2e/")||f.startsWith("tests/runtime")||f==="playwright.config.ts"||f.startsWith("projects/")||f.startsWith("capabilities/")||f.startsWith("platform/")||f==="scripts/build-runtime.sh"||f==="scripts/generate-runtime-registry.mjs"||f.startsWith("assets/")||f==="src/worker.ts"||f==="package.json")selected.e2e=true;
-  if(f==="scripts/create-release-tags.sh"||f.startsWith("releases/")||f==="portfolio/portfolio.json")selected.release=true;
-  if(f.startsWith("capabilities/")||f.startsWith("platform/")||f==="src/worker.ts"||f==="scripts/build-runtime.sh"||f==="scripts/generate-runtime-registry.mjs"||f.startsWith("content/")||f.startsWith("images/")||f.startsWith("shared/")||f.startsWith("portfolio/")||f==="package.json"||f==="wrangler.jsonc"||f==="scripts/build-worker-assets.sh"||f==="scripts/build-site.sh"||f==="scripts/prepare-project-sources.mjs"||f==="scripts/build-project.mjs"||/^releases\/requests\/[^/]+\.json$/.test(f))selected.production=true;
+  if(f.startsWith("tests/e2e/")||f.startsWith("tests/runtime")||f==="playwright.config.ts"||f.startsWith("projects/")||f.startsWith("capabilities/")||f.startsWith("platform/")||f==="scripts/build-runtime.sh"||f==="scripts/generate-runtime-registry.mjs"||f==="src/worker.ts"||f==="package.json")selected.e2e=true;
+  if(f==="scripts/create-release-tags.sh"||f.startsWith("releases/"))selected.release=true;
+  if(f.startsWith("capabilities/")||f.startsWith("platform/")||f==="src/worker.ts"||f==="scripts/build-runtime.sh"||f==="scripts/generate-runtime-registry.mjs"||f==="releases/portfolio.json"||f==="package.json"||f==="wrangler.jsonc"||f==="scripts/build-worker-assets.sh"||f==="scripts/build-site.sh"||f==="scripts/prepare-project-sources.mjs"||f==="scripts/build-project.mjs"||/^releases\/requests\/[^/]+\.json$/.test(f))selected.production=true;
   if(/^releases\/requests\/[^/]+\.json$/.test(f))selected.release_tags=true;
  }
  return selected;

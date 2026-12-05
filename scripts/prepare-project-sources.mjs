@@ -10,7 +10,7 @@ mkdirSync("_src/projects", { recursive: true });
 mkdirSync("_src/capabilities", { recursive: true });
 
 const registry = JSON.parse(readFileSync("projects/index.json", "utf8"));
-const portfolio = JSON.parse(readFileSync("portfolio/portfolio.json", "utf8"));
+const portfolio = JSON.parse(readFileSync("releases/portfolio.json", "utf8"));
 const selected = buildType === "preview"
   ? registry.projects.map(({ id }) => ({ id }))
   : portfolio.projects.map(({ project_id: id, tag }) => ({ id, tag }));

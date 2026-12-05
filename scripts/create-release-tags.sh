@@ -35,7 +35,7 @@ for request in "${requests[@]}"; do
     publish="$(jq -r 'if has("publish") then .publish else false end' "$request")"
     [ "$publish" = "true" ] || [ "$publish" = "false" ] || { echo "publish must be a boolean in $request"; exit 1; }
     if [ "$publish" = "true" ]; then
-      jq -e --arg id "$entity_id" --arg version "$version" --arg tag "$tag" 'any(.projects[]?; .project_id == $id and .version == $version and .tag == $tag)' portfolio/portfolio.json >/dev/null || {
+      jq -e --arg id "$entity_id" --arg version "$version" --arg tag "$tag" 'any(.projects[]?; .project_id == $id and .version == $version and .tag == $tag)' releases/portfolio.json >/dev/null || {
         echo "A publish request must include its exact portfolio selection in the reviewed PR."; exit 1;
       }
       jq -e '(.title | type == "string" and length > 0) and (.summary | type == "string" and length > 0) and (.category | type == "string" and length > 0)' "$manifest_file" >/dev/null || {

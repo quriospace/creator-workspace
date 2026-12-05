@@ -6,7 +6,7 @@
   "category": "platform",
   "status": "building",
   "current_version": "0.2.0",
-  "framework": "static",
+  "framework": "static-site",
   "route_prefix": "/",
   "server_entry": "server/index.ts",
   "capabilities": []
