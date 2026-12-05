@@ -8,7 +8,7 @@ Cloudflare Browser Run remains the browser engine in this iteration. Owning the 
 
 ## Architecture
 
-\`\`\`text
+```text
 MCP clients                         HTTP/API clients
     |                                      |
     +--------------- Worker --------------+
@@ -28,20 +28,20 @@ MCP clients                         HTTP/API clients
        acquire() / connect()
                     |
              Browser Run / Chromium
-\`\`\`
+```
 
-The existing dedicated Worker remains the deployment boundary. It exposes MCP Streamable HTTP at \`/mcp\` and a versioned REST surface under \`/api/v1\`. The portfolio Worker, projects and application APIs are not changed.
+The existing dedicated Worker remains the deployment boundary. It exposes MCP Streamable HTTP at `/mcp` and a versioned REST surface under `/api/v1`. The portfolio Worker, projects and application APIs are not changed.
 
-The kit owns the MCP tool definitions, REST routes, session identifiers, session lifecycle, per-session coordination, validation and error mapping. \`@cloudflare/playwright\` provides Playwright operations against Browser Run; it does not define the MCP tool contract.
+The kit owns the MCP tool definitions, REST routes, session identifiers, session lifecycle, per-session coordination, validation and error mapping. `@cloudflare/playwright` provides Playwright operations against Browser Run; it does not define the MCP tool contract.
 
 ## Session lifecycle
 
 - The directory Durable Object serializes session creation and enforces a conservative cap of three active Browser Run sessions reported for the Cloudflare account.
-- Each session receives an opaque UUID, used as the name of its \`BrowserSessionDO\`.
-- \`BrowserSessionDO\` acquires a Browser Run session with a 10-minute inactivity keep-alive and persists the provider session ID.
-- Each operation reconnects with \`connect(binding, { sessionId, persistent: true })\`, uses the persistent context, then closes the Playwright connection. The Cloudflare Playwright package's session-management tests establish that closing a connected browser disconnects the client without closing the remote session.
-- Explicit close calls the Browser Run binding's \`closeSession\` and clears Durable Object metadata. Reset closes the old browser and acquires a replacement.
-- Session status checks the active Browser Run session list. If the provider has expired the browser independently, the stored identifier is cleared and status reports \`expired\`.
+- Each session receives an opaque UUID, used as the name of its `BrowserSessionDO`.
+- `BrowserSessionDO` acquires a Browser Run session with a 10-minute inactivity keep-alive and persists the provider session ID.
+- Each operation reconnects with `connect(binding, { sessionId, persistent: true })`, uses the persistent context, then closes the Playwright connection. The Cloudflare Playwright package's session-management tests establish that closing a connected browser disconnects the client without closing the remote session.
+- Explicit close calls the Browser Run binding's `closeSession` and clears Durable Object metadata. Reset closes the old browser and acquires a replacement.
+- Session status checks the active Browser Run session list. If the provider has expired the browser independently, the stored identifier is cleared and status reports `expired`.
 - Durable Objects preserve control-plane identity across Worker requests and hibernation. They do not keep a Worker isolate or Chromium process immortal. The 10-minute keep-alive is an inactivity window, not a maximum total session duration.
 
 ## Shared operation contract

@@ -135,7 +135,8 @@ export class BrowserSessionDO extends DurableObject<Cloudflare.Env> {
   private async withContext<T>(work: (context: any) => Promise<T>): Promise<T> {
     const active = await this.activeSession();
     if (!active) throw new Error("No active browser session. Create a session first.");
-    const browser = await connect(this.binding(), { sessionId: active.sessionId, persistent: true });
+    const connectPersistent = connect as unknown as (endpoint: BrowserWorker, options: { sessionId: string; persistent: boolean }) => ReturnType<typeof connect>;
+    const browser = await connectPersistent(this.binding(), { sessionId: active.sessionId, persistent: true });
     try {
       const contexts = browser.contexts();
       const context = contexts[0] ?? (await browser.newPage()).context();
@@ -241,7 +242,7 @@ export class BrowserSessionDO extends DurableObject<Cloudflare.Env> {
         });
       }
       case "page.type": {
-        const selector = this.requireString(input.selector, "selector", 1000);
+        const selector = requireNonEmptyString(input.selector, "selector", 1000);
         const text = typeof input.text === "string" && input.text.length <= 10_000 ? input.text : (() => { throw new Error("text must be a string of at most 10000 characters."); })();
         return this.withPage(input, async (page) => {
           await page.locator(selector).first().fill(text, { timeout: 10_000 });
@@ -256,7 +257,7 @@ export class BrowserSessionDO extends DurableObject<Cloudflare.Env> {
         });
       }
       case "page.selectOption": {
-        const selector = this.requireString(input.selector, "selector", 1000);
+        const selector = requireNonEmptyString(input.selector, "selector", 1000);
         const value = typeof input.value === "string" && input.value.length <= 1000 ? input.value : (() => { throw new Error("value must be a string of at most 1000 characters."); })();
         return this.withPage(input, async (page) => ({
           selected: await page.locator(selector).first().selectOption(value, { timeout: 10_000 }),
