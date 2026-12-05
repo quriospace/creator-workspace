@@ -1,16 +1,23 @@
 # PR Preview environment
 
-PR Preview is the pre-merge integration environment for the whole workspace. A `/preview` request builds the exact prospective merge commit, builds every registered project and its pinned capability dependency graph, assembles the runtime, deploys it with trusted configuration, and runs deployed smoke tests. It is intended to let developers and ChatGPT sessions verify project UI, project APIs, capability routes and integrations before merge.
+A `/preview` request builds the exact prospective merge commit, builds every registered project and its pinned capability dependency graph, assembles the runtime, deploys it with trusted configuration, and runs deployed smoke tests. Preview is the pre-merge integration environment for project UI, project APIs, capability routes and integrations.
 
-## Isolation contract
+## Existing hosting isolation
 
-- Preview is a separate Cloudflare Worker deployment per PR (`pr-<number>`); it never deploys the Production Worker.
+- Each PR already receives its own Cloudflare Worker Preview deployment (`pr-<number>`) and Preview URL. This per-PR hosting isolation is existing behavior; this change does not create it or change the build, deployment or URL model.
+- Preview builds the prospective merge commit and every registered project, independently of Production portfolio selection.
 - The build consumes PR source, but the credentialed deploy job checks out trusted `main` configuration. PR-controlled code never receives the Cloudflare token.
 - Preview uses Development Supabase public build variables. Never map Production Supabase values or Production-only credentials into Preview.
-- Preview Worker bindings are declared only by the trusted Preview configuration generator, `scripts/create-preview-wrangler-config.mjs`. Never copy the Production `wrangler.jsonc` bindings or namespace IDs into Preview.
-- Optional integrations are explicitly enabled. A missing binding must produce a clear unavailable status, not a fake success or silent fallback.
-- Each integration must use Preview/Development resources, scoped credentials, bounded access and a cleanup/rotation plan. Never attach a Production database, bucket, queue, rate-limit namespace, Durable Object namespace or secret to a PR Worker.
-- CI builds and smoke tests must not invoke paid inference or mutate external user data. Live integration checks are manual or use dedicated disposable test data.
+
+## Resource isolation
+
+- Worker deployments and backing resources are separate isolation dimensions. A distinct PR Worker and URL do not create a distinct rate-limit namespace or isolate its counters.
+- Preview Worker bindings are declared only by the trusted Preview configuration generator, `scripts/create-preview-wrangler-config.mjs`. Never copy Production bindings or namespace IDs into Preview.
+- Production keeps its own rate-limit namespace. All PR Preview Workers share one dedicated Preview-only rate-limit namespace. Do not create a namespace per PR and never reuse the Production namespace.
+- The shared Preview namespace applies the AI limit of five requests per 60 seconds per client IP key across Preview deployments. Requests from the same IP key against different PR Preview URLs share quota. Cloudflare rate limiting is approximate, not authentication and not a strict global spend cap.
+- The namespace must be provisioned in the same Cloudflare account as the Preview Worker and supplied as the repository Actions variable `PREVIEW_AI_RATE_LIMIT_NAMESPACE_ID`. This is a required deployment dependency; if it is absent or malformed, trusted Preview configuration generation fails and deployment stops rather than exposing an unprotected endpoint.
+- Preview AI is enabled by default for every PR once this required namespace is configured. There is no per-PR opt-in flag. The Preview URL and AI endpoint are public; supervise demos, use invented/non-personal educational content, and monitor account usage.
+- CI builds and smoke tests must not invoke inference or mutate external user data. Live AI checks are manual and should use small, controlled requests.
 
 ## Current integrations
 
@@ -20,14 +27,9 @@ The client build receives `DEVELOPMENT_VITE_SUPABASE_URL`, `DEVELOPMENT_VITE_SUP
 
 ### Workers AI (`ai` capability)
 
-Inference is disabled by default in PR Preview. The AI status route is still composed and reports unavailable. To opt in for a controlled manual demo, configure these repository Actions variables:
+The trusted Preview generator always attaches the Workers AI binding, sets `AI_ENABLED=true`, and attaches `AI_RATE_LIMITER` using the shared Preview namespace. The model is selected by trusted configuration. The capability returns unavailable if its binding is missing or the limiter fails; the limiter fails closed. The namespace ID is an Actions variable, not a value committed to source.
 
-- `PREVIEW_AI_ENABLED=true`
-- `PREVIEW_AI_RATE_LIMIT_NAMESPACE_ID=<dedicated Preview-only Cloudflare rate-limit namespace ID>`
-
-The namespace must be provisioned in the same Cloudflare account as the Preview Worker and must not be the Production namespace. The trusted generator attaches the Workers AI binding and the five-requests-per-minute Preview rate limiter only when both settings are valid. Setting the enable flag without a namespace fails deployment configuration; it does not silently deploy an unprotected AI endpoint.
-
-The limiter is approximate and per client IP/location; it is not authentication or a hard global spend cap. The Preview URL is publicly reachable. Enable inference only for a short, supervised verification window, use invented/non-personal educational content, monitor account usage, and turn `PREVIEW_AI_ENABLED` back off after the demo. Do not add inference calls to CI.
+Production configuration is independent and remains `AI_ENABLED=false`. The existing per-PR Worker deployment and URL are unchanged.
 
 ## Adding another capability integration
 
@@ -39,8 +41,8 @@ Capabilities that need no external binding are automatically composed and tested
 
 1. Open/update a PR and wait for GitHub to calculate a clean prospective merge commit.
 2. Comment `/preview` on the PR.
-3. Open the Preview URL posted by the workflow. Verify the project's UI and its health/API routes.
-4. Verify capability status and the feature flows relevant to that PR. If an optional integration is not enabled, confirm the documented unavailable state.
+3. Open the existing PR-specific Preview URL posted by the workflow. Verify the project UI and its health/API routes.
+4. Verify capability status and the feature flows relevant to that PR. AI status should report available when the dedicated namespace is configured.
 5. For integrations that incur cost or mutate data, perform a small manual test against Preview-only resources; do not run those calls in CI.
 6. After further commits, request a fresh `/preview`. The result is tied to the exact PR head and prospective merge SHA.
 7. Close the PR to trigger managed Preview cleanup.
