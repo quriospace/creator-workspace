@@ -161,6 +161,11 @@ jobs:
           rm -rf projects/sample-project/dist
           node --input-type=module -e 'import fs from "node:fs"; const file="projects/sample-project/project.json"; const p=JSON.parse(fs.readFileSync(file,"utf8")); p.capabilities=[{id:"greeting",version:"1.0.0",tag:"capability/greeting/v1.0.0"}]; fs.writeFileSync(file,JSON.stringify(p,null,2)+"\n");'
           git init -q
+          git check-ignore -q projects/sample-project/dist/index.html
+          git check-ignore -q projects/sample-project/.dev.vars
+          git check-ignore -q projects/sample-project/.dev.vars.local
+          git check-ignore -q playwright-report/index.html
+          git check-ignore -q test-results/results.json
           git config user.name "Workspace CI"
           git config user.email "ci@example.invalid"
           git add .
