@@ -62,3 +62,12 @@ test("rejects deletion of an existing request",()=>{
     assert.throws(()=>validateReleaseRequestChanges({root,baseSha:base,headSha:head}),/append-only/);
   } finally {rmSync(root,{recursive:true,force:true});}
 });
+
+test("rejects renaming an existing request",()=>{
+  const {root,base}=fixture("1.2.3",true);
+  try {
+    execFileSync("git",["mv","releases/requests/sample-project-v1.2.3.json","releases/requests/sample-project-v1.2.4.json"],{cwd:root});
+    git(root,"commit","-m","rename request"); const head=git(root,"rev-parse","HEAD");
+    assert.throws(()=>validateReleaseRequestChanges({root,baseSha:base,headSha:head}),/append-only/);
+  } finally {rmSync(root,{recursive:true,force:true});}
+});

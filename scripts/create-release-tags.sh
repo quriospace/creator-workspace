@@ -10,13 +10,22 @@ fi
 requests=()
 for change in "${changes[@]}"; do
   status="${change%%$'\t'*}"
-  request="${change#*$'\t'}"
-  [[ "$request" =~ ^releases/requests/[^/]+\.json$ ]] || continue
+  changed_paths="${change#*$'\t'}"
+  if [[ "$status" == R* || "$status" == C* ]]; then
+    old_path="${changed_paths%%$'\t'*}"
+    new_path="${changed_paths#*$'\t'}"
+    if [[ "$old_path" =~ ^releases/requests/[^/]+\.json$ || "$new_path" =~ ^releases/requests/[^/]+\.json$ ]]; then
+      echo "Release request files are append-only; refusing rename/copy $old_path -> $new_path." >&2
+      exit 1
+    fi
+    continue
+  fi
+  [[ "$changed_paths" =~ ^releases/requests/[^/]+\.json$ ]] || continue
   if [ "$status" != "A" ]; then
-    echo "Release request files are append-only; refusing $status for $request." >&2
+    echo "Release request files are append-only; refusing $status for $changed_paths." >&2
     exit 1
   fi
-  requests+=("$request")
+  requests+=("$changed_paths")
 done
 if [ "${#requests[@]}" -eq 0 ]; then echo "No new release requests in this push."; exit 0; fi
 for request in "${requests[@]}"; do
