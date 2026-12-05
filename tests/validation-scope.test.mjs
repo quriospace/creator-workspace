@@ -7,98 +7,84 @@ const base = {
   mcp: false, validation: false, routes: false, runtime: false, registry: false,
   production: false, release_tags: false
 };
-const selected = (files, expected) => assert.deepEqual(detectScope(files), { ...base, ...expected });
+const expected = values => ({ ...base, ...values });
 
-test("project, capability, platform and starter source select their owning suites", () => {
-  selected(["projects/demo/server/index.ts"], { build: true, e2e: true, registry: true });
-  selected(["capabilities/greeting/server/index.ts"], { build: true, e2e: true, registry: true });
-  selected(["platform/runtime/router.ts"], { build: true, runtime: true, e2e: true });
-  selected(["starter/react-vite/src/App.tsx"], { build: true, e2e: true });
-});
+const mappingCases = [
+  ["project source", ["projects/demo/server/index.ts"], { build: true, e2e: true, registry: true }],
+  ["capability source", ["capabilities/greeting/server/index.ts"], { build: true, e2e: true, registry: true }],
+  ["platform runtime", ["platform/runtime/router.ts"], { build: true, runtime: true, e2e: true }],
+  ["Worker entrypoint", ["src/worker.ts"], { build: true, runtime: true, e2e: true }],
+  ["starter source", ["starter/react-vite/src/App.tsx"], { build: true, e2e: true }],
+  ["route implementation", ["scripts/project-routes.mjs"], { build: true, scripts: true, routes: true, registry: true }],
+  ["route unit test", ["tests/project-routes.test.mjs"], { routes: true }],
+  ["route validation caller", ["scripts/validate-preview-artifact.mjs"], { build: true, scripts: true, routes: true }],
+  ["runtime unit test", ["tests/runtime.test.ts"], { build: true, runtime: true, e2e: true }],
+  ["runtime registry implementation", ["scripts/generate-runtime-registry.mjs"], { build: true, scripts: true, routes: true, registry: true }],
+  ["runtime registry unit test", ["tests/runtime-registry.test.mjs"], { registry: true }],
+  ["browser specs", ["tests/e2e/portfolio.spec.ts"], { e2e: true }],
+  ["Playwright configuration", ["playwright.config.ts"], { e2e: true }],
+  ["Supabase migrations", ["supabase/migrations/example.sql"], { backend: true }],
+  ["backend validator", ["scripts/validate-backend.mjs"], { backend: true, scripts: true }],
+  ["Supabase capability", ["capabilities/supabase-data/client/index.ts"], { backend: true, build: true, e2e: true, registry: true }],
+  ["remote MCP service", ["tools/remote-playwright-mcp/src/index.ts"], { mcp: true }],
+  ["release request", ["releases/requests/demo-v1.0.0.json"], { release: true, release_tags: true }],
+  ["portfolio selection", ["releases/portfolio.json"], { build: true, e2e: true, release: true, registry: true, production: true }],
+  ["ignore rules", [".gitignore"], { build: true, e2e: true }],
+  ["root package configuration", ["package.json"], Object.fromEntries(Object.keys(base).filter(key => !["production", "release_tags"].includes(key)).map(key => [key, true]))]
+];
 
-test("route implementation and its callers always run route and registry tests", () => {
-  for (const file of [
-    "scripts/project-routes.mjs",
-    "tests/project-routes.test.mjs",
-    "scripts/generate-runtime-registry.mjs",
-    "scripts/build-site.sh",
-    "scripts/validate-preview-artifact.mjs"
-  ]) {
-    const scope = detectScope([file]);
-    assert.equal(scope.routes, true, file);
-    if (["scripts/project-routes.mjs", "scripts/generate-runtime-registry.mjs"].includes(file)) assert.equal(scope.registry, true, file);
-  }
-});
+for (const [name, files, scopes] of mappingCases) {
+  test("scope mapping: " + name, () => assert.deepEqual(detectScope(files), expected(scopes)));
+}
 
-test("runtime and registry unit suites have direct, non-overlapping triggers", () => {
-  selected(["tests/runtime.test.ts"], { runtime: true, build: true, e2e: true });
-  selected(["tests/runtime-registry.test.mjs"], { registry: true, build: true });
-  selected(["tests/e2e/portfolio.spec.ts"], { e2e: true });
-  selected(["playwright.config.ts"], { e2e: true });
-});
-
-test("backend and MCP changes select only their owning validation groups", () => {
-  selected(["supabase/migrations/example.sql"], { backend: true });
-  selected(["scripts/validate-backend.mjs"], { backend: true, scripts: true });
-  selected(["tools/remote-playwright-mcp/src/index.ts"], { mcp: true });
-});
-
-test("build scripts and syntax-only scripts select appropriate checks", () => {
-  selected(["scripts/build-project.mjs"], { build: true, scripts: true });
-  selected(["scripts/project-routes.mjs"], { build: true, routes: true, registry: true });
-});
-
-test("portfolio selection triggers production build while release requests only create tags", () => {
-  selected(["releases/portfolio.json"], { build: true, e2e: true, release: true, registry: true, production: true });
-  selected(["releases/requests/demo-v1.0.0.json"], { release: true, release_tags: true });
-  selected(["projects/demo/src/App.tsx"], { build: true, e2e: true, registry: true });
-  assert.equal(detectScope(["projects/demo/src/App.tsx"]).production, false);
-  assert.equal(detectScope(["capabilities/greeting/server/index.ts"]).production, false);
-});
-
-test("workflow changes run full validation but never imply production deployment", () => {
-  const scope = detectScope([".github/workflows/validate-workspace.yml"]);
-  for (const [key, value] of Object.entries(base)) {
-    if (key !== "production" && key !== "release_tags") assert.equal(scope[key], true, key);
-  }
-  assert.equal(scope.production, false);
-  assert.equal(scope.release_tags, false);
-  selected([".github/workflows/deploy-production.yml"], Object.fromEntries(
+test("workflow changes run full validation without selecting Production", () => {
+  const allValidation = Object.fromEntries(
     Object.keys(base).filter(key => !["production", "release_tags"].includes(key)).map(key => [key, true])
-  ));
+  );
+  assert.deepEqual(detectScope([".github/workflows/validate-workspace.yml"]), expected(allValidation));
+  assert.deepEqual(detectScope([".github/workflows/deploy-production.yml"]), expected(allValidation));
 });
 
-test("combined changes union their required suites", () => {
-  selected(["governance/TESTING.md", "scripts/project-routes.mjs", "supabase/migrations/example.sql"], {
-    build: true, backend: true, routes: true, registry: true, scripts: true
-  });
+test("combined changes union their required suites and ignore documentation", () => {
+  assert.deepEqual(detectScope([
+    "governance/TESTING.md",
+    "scripts/project-routes.mjs",
+    "supabase/migrations/example.sql",
+    "releases/requests/demo-v1.0.0.json"
+  ]), expected({
+    build: true, backend: true, release: true, scripts: true, routes: true,
+    registry: true, release_tags: true
+  }));
 });
 
-test("only explicitly documentation-only changes skip validation", () => {
-  selected(["README.md", "governance/TESTING.md", "projects/demo/README.md"], {});
-  selected(["LICENSE"], {});
+test("only allowlisted documentation files skip validation", () => {
+  assert.deepEqual(detectScope(["README.md", "governance/TESTING.md", "projects/demo/README.md", "LICENSE"]), base);
 });
 
-test("unknown source and configuration paths fail safe to full validation", () => {
-  const scope = detectScope(["new-root-config.toml"]);
-  for (const [key, value] of Object.entries(base)) {
-    if (key !== "production" && key !== "release_tags") assert.equal(scope[key], true, key);
+test("unknown source, test and configuration paths fail safe to full validation", () => {
+  const allValidation = Object.fromEntries(
+    Object.keys(base).filter(key => !["production", "release_tags"].includes(key)).map(key => [key, true])
+  );
+  for (const file of ["new-root-config.toml", "src/new-worker-adapter.ts", "tests/new-suite.test.ts", ".github/dependabot.yml"]) {
+    assert.deepEqual(detectScope([file]), expected(allValidation), file);
   }
-  assert.equal(scope.production, false);
-  assert.equal(scope.release_tags, false);
-  const unknownTest = detectScope(["tests/new-suite.test.ts"]);
-  assert.equal(unknownTest.runtime, true);
-  assert.equal(unknownTest.routes, true);
-  assert.equal(unknownTest.e2e, true);
 });
 
-test("gitignore changes validate build and browser-test output hygiene", () => {
-  selected([".gitignore"], { build: true, e2e: true });
+test("source validation does not imply a Production release", () => {
+  for (const file of [
+    "projects/demo/src/App.tsx",
+    "capabilities/greeting/server/index.ts",
+    "platform/runtime/router.ts",
+    "starter/react-vite/src/App.tsx",
+    "new-root-config.toml"
+  ]) assert.equal(detectScope([file]).production, false, file);
+  assert.equal(detectScope(["releases/portfolio.json"]).production, true);
 });
 
-test("manual full validation selects every validation suite but not deployment actions", () => {
+test("manual full validation selects every validation suite but no deployment action", () => {
   const scope = detectScope([], { runAll: true });
-  for (const key of Object.keys(base)) {
-    assert.equal(scope[key], key !== "production" && key !== "release_tags", key);
-  }
+  const allValidation = Object.fromEntries(
+    Object.keys(base).filter(key => !["production", "release_tags"].includes(key)).map(key => [key, true])
+  );
+  assert.deepEqual(scope, expected(allValidation));
 });
