@@ -18,6 +18,7 @@ const mappingCases = [
   ["route implementation", ["scripts/project-routes.mjs"], { build: true, scripts: true, routes: true, registry: true }],
   ["route unit test", ["tests/project-routes.test.mjs"], { routes: true }],
   ["route validation caller", ["scripts/validate-preview-artifact.mjs"], { build: true, scripts: true, routes: true }],
+  ["site route assembly", ["scripts/build-site.sh"], { build: true, scripts: true, routes: true }],
   ["runtime unit test", ["tests/runtime.test.ts"], { build: true, runtime: true, e2e: true }],
   ["runtime registry implementation", ["scripts/generate-runtime-registry.mjs"], { build: true, scripts: true, routes: true, registry: true }],
   ["runtime registry unit test", ["tests/runtime-registry.test.mjs"], { registry: true }],
@@ -65,7 +66,7 @@ test("unknown source, test and configuration paths fail safe to full validation"
   const allValidation = Object.fromEntries(
     Object.keys(base).filter(key => !["production", "release_tags"].includes(key)).map(key => [key, true])
   );
-  for (const file of ["new-root-config.toml", "src/new-worker-adapter.ts", "tests/new-suite.test.ts", ".github/dependabot.yml"]) {
+  for (const file of ["new-root-config.toml", "src/new-worker-adapter.ts", "tests/new-suite.test.ts", "scripts/new-tool.mjs", ".github/dependabot.yml"]) {
     assert.deepEqual(detectScope([file]), expected(allValidation), file);
   }
 });
