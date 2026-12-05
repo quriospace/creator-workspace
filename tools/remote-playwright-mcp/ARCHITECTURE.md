@@ -93,5 +93,6 @@ This change replaces only the optional remote browser service implementation, it
 - [x] Add focused validation tests and a live cross-interface MCP/REST smoke test.
 - [x] Update isolated Wrangler bindings and Durable Object migrations.
 - [x] Update service and governance documentation.
-- [ ] Run CI and inspect all validation results.
-- [ ] Record the validation results and leave the PR open for review.
+- [x] Run credential-free PR validation (GitHub Actions run #47570782606: scope, MCP and required jobs passed; unrelated validation groups were correctly skipped).
+- [x] Record the validation result and leave the PR open for review.
+- [ ] Run the live MCP/REST browser smoke test after an explicitly approved deployment; it is not part of PR CI.
