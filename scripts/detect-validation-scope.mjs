@@ -10,12 +10,12 @@ const fullValidation = () => Object.fromEntries(VALIDATION_GROUPS.map(group => [
 function selectAllValidation(scope) { for (const group of VALIDATION_GROUPS) scope[group] = true; }
 
 function isDocumentation(file) {
-  if (/\\.md$/i.test(file)) {
-    return /^(?:README|AGENTS|CONTRIBUTING|CODE_OF_CONDUCT|SECURITY|CHANGELOG)\\.md$/i.test(file) ||
-      /^governance\\/.*\\.md$/i.test(file) || /^docs\\/.*\\.md$/i.test(file) ||
+  if (/\.md$/i.test(file)) {
+    return /^(?:README|AGENTS|CONTRIBUTING|CODE_OF_CONDUCT|SECURITY|CHANGELOG)\.md$/i.test(file) ||
+      /^governance\/.*\.md$/i.test(file) || /^docs\/.*\.md$/i.test(file) ||
       file === "releases/requests/README.md";
   }
-  return /^(?:LICENSE|NOTICE|CODE_OF_CONDUCT|CONTRIBUTING)(?:\\..+)?$/i.test(file);
+  return /^(?:LICENSE|NOTICE|CODE_OF_CONDUCT|CONTRIBUTING)(?:\..+)?$/i.test(file);
 }
 
 const productionBuildScripts = new Set([
@@ -42,13 +42,13 @@ export function detectScope(files, { runAll = false } = {}) {
   if (runAll) return { ...emptyScope(), ...fullValidation() };
   const scope = emptyScope();
   for (const raw of files) {
-    const file = raw.replace(/^\\.\\//, "").replace(/\\\\/g, "/");
+    const file = raw.replace(/^\.\//, "").replace(/\\/g, "/");
     if (!file || isDocumentation(file)) continue;
     if (file === "releases/portfolio.json") {
       Object.assign(scope, { workspace: true, browser: true, release: true, production: true });
       continue;
     }
-    if (/^releases\\/requests\\/[^/]+\\.json$/.test(file)) {
+    if (/^releases\/requests\/[^/]+\.json$/.test(file)) {
       scope.release = true; scope.release_tags = true; continue;
     }
     if (file.startsWith(".github/workflows/") || file.startsWith(".github/actions/")) {
@@ -61,7 +61,7 @@ export function detectScope(files, { runAll = false } = {}) {
       scope.release = true; continue;
     }
     if (file === "scripts/validate-backend.mjs" || file.startsWith("supabase/") ||
-        file.startsWith("capabilities/supabase-data/") || /^projects\\/[^/]+\\/src\\/lib\\//.test(file)) {
+        file.startsWith("capabilities/supabase-data/") || /^projects\/[^/]+\/src\/lib\//.test(file)) {
       scope.backend = true;
       if (file.startsWith("capabilities/") || file.startsWith("projects/")) {
         scope.workspace = true; scope.browser = true;
@@ -112,7 +112,7 @@ function resolveFiles() {
     try { execFileSync("git", ["cat-file", "-e", sha + "^{commit}"], { stdio: "ignore" }); }
     catch { return { files: [], runAll: true, base, head }; }
   }
-  const files = execFileSync("git", ["diff", "--name-only", base, head], { encoding: "utf8" }).split("\\n").filter(Boolean);
+  const files = execFileSync("git", ["diff", "--name-only", base, head], { encoding: "utf8" }).split("\n").filter(Boolean);
   return { files, runAll: false, base, head };
 }
 
@@ -120,8 +120,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   const result = resolveFiles();
   const scope = detectScope(result.files, { runAll: result.runAll });
   scope.base_sha = result.base; scope.head_sha = result.head;
-  const output = GROUPS.map(group => group + "=" + scope[group] + "\\n").join("");
+  const output = GROUPS.map(group => group + "=" + scope[group] + "\n").join("");
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, output);
   else process.stdout.write(output);
-  if (process.env.SCOPE_JSON_PATH) writeFileSync(process.env.SCOPE_JSON_PATH, JSON.stringify(scope) + "\\n");
+  if (process.env.SCOPE_JSON_PATH) writeFileSync(process.env.SCOPE_JSON_PATH, JSON.stringify(scope) + "\n");
 }
