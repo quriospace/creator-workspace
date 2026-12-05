@@ -14,7 +14,7 @@ const cases = [
   ["Worker entrypoint",["src/worker.ts"],{workspace:true,browser:true,production:true}],
   ["starter source",["starter/react-vite/src/App.tsx"],{workspace:true,browser:true}],
   ["starter Markdown input",["starter/react-vite/README.md"],{workspace:true,browser:true}],
-  ["route implementation",["scripts/project-routes.mjs"],{workspace:true}],
+  ["route implementation",["scripts/project-routes.mjs"],{workspace:true,production:true}],
   ["route unit test",["tests/project-routes.test.mjs"],{workspace:true}],
   ["route validator",["scripts/validate-preview-artifact.mjs"],{workspace:true}],
   ["site route assembly",["scripts/build-site.sh"],{workspace:true,production:true}],
