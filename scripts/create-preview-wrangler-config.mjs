@@ -1,13 +1,12 @@
 import { writeFileSync } from "node:fs";
 
 const fail = message => { throw new Error("Preview Worker configuration: " + message); };
-const namespaceId = process.env.PREVIEW_AI_RATE_LIMIT_NAMESPACE_ID?.trim() ?? "";
+// Cloudflare rate-limit namespace IDs are user-defined numeric identifiers, not provisioned resources.
+// Keep this stable and distinct from the Production namespace ID in wrangler.jsonc.
+const PREVIEW_RATE_LIMIT_NAMESPACE_ID = "1469613336";
 const prNumber = process.env.PR_NUMBER ?? "";
 
 if (!/^\d+$/.test(prNumber) || Number(prNumber) < 1) fail("PR_NUMBER must be a positive integer.");
-if (!/^\d+$/.test(namespaceId)) {
-  fail("PREVIEW_AI_RATE_LIMIT_NAMESPACE_ID is required and must be the dedicated Preview-only Cloudflare rate-limit namespace ID.");
-}
 
 const config = {
   "$schema": "node_modules/wrangler/config-schema.json",
@@ -18,7 +17,7 @@ const config = {
   ai: { binding: "AI" },
   ratelimits: [{
     name: "AI_RATE_LIMITER",
-    namespace_id: namespaceId,
+    namespace_id: PREVIEW_RATE_LIMIT_NAMESPACE_ID,
     simple: { limit: 5, period: 60 }
   }],
   vars: {
@@ -34,4 +33,4 @@ const config = {
 };
 
 writeFileSync("wrangler.preview.jsonc", JSON.stringify(config, null, 2) + "\n", { flag: "w" });
-console.log("Generated PR Preview config with Workers AI enabled and the dedicated shared Preview rate limiter.");
+console.log("Generated PR Preview config with Workers AI enabled and the fixed shared Preview-only rate limiter.");
