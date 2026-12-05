@@ -1,7 +1,119 @@
 #!/usr/bin/env node
-import {execFileSync} from "node:child_process";import {existsSync,readFileSync,readdirSync} from "node:fs";import path from "node:path";const read=f=>JSON.parse(readFileSync(f,"utf8")),fail=m=>{console.error("Validation failed: "+m);process.exit(1);},id=v=>typeof v==="string"&&/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(v),ver=v=>typeof v==="string"&&/^\d+\.\d+\.\d+$/.test(v);
-const reg=read("projects/index.json"),portfolio=read("portfolio/portfolio.json"),prefs=read("creator/preferences.json");if(reg.schema_version!==1||!Array.isArray(reg.projects)||portfolio.schema_version!==1||!Array.isArray(portfolio.projects)||prefs.schema_version!==1)fail("Invalid workspace manifests.");
-const caps=new Map();for(const d of readdirSync("capabilities",{withFileTypes:true}).filter(x=>x.isDirectory())){const f=path.join("capabilities",d.name,"capability.json");if(!existsSync(f))fail("Missing capability manifest "+d.name);const c=read(f);if(c.schema_version!==1||!id(c.id)||c.id!==d.name||!ver(c.version)||!c.summary||!Array.isArray(c.dependencies))fail("Invalid capability "+d.name);for(const k of ["client_entry","server_entry"])if(c[k]&&!existsSync(path.join("capabilities",d.name,c[k])))fail("Missing capability entry "+d.name);caps.set(c.id,c);}
-const seen=new Set();for(const item of reg.projects){if(!id(item.id)||seen.has(item.id))fail("Invalid project ID "+item.id);seen.add(item.id);const dir=path.join("projects",item.id),react=existsSync(path.join(dir,"package.json"))&&existsSync(path.join(dir,"vite.config.ts"));for(const f of ["project.json","README.md","PROGRESS.md","CHANGELOG.md",...(react?["index.html","src/main.tsx","src/App.tsx","src/styles.css","tsconfig.json","BROWSER_VERIFICATION.md"]:["index.html","styles.css","app.js"])])if(!existsSync(path.join(dir,f)))fail(dir+" missing "+f);const p=read(path.join(dir,"project.json"));if(p.id!==item.id||!ver(p.current_version)||p.title!==item.title||p.current_version!==item.current_version||!["idea","experiment","building","paused","released"].includes(p.status))fail("Project metadata mismatch "+item.id);const hasPackage=existsSync(path.join(dir,"package.json"));const pkg=hasPackage?read(path.join(dir,"package.json")):{};if(hasPackage&&!pkg.scripts?.build)fail(item.id+" must own its build command.");if(react&&(!pkg.scripts?.typecheck||!existsSync(path.join(dir,"scripts/build.mjs"))))fail(item.id+" must own its typecheck and build script.");if(p.server_entry&&(!hasPackage||!existsSync(path.join(dir,p.server_entry))))fail(item.id+" missing project-owned server entry or build environment.");for(const cid of p.capabilities??[]){const c=caps.get(cid);if(!c)fail("Unknown capability "+cid);for(const [name,v] of Object.entries(c.client_dependencies??{}))if(pkg.dependencies?.[name]!==v)fail(item.id+" missing "+name+" for "+cid);if(c.client_package){const capabilityPackage=read(path.join("capabilities",cid,"package.json"));if(capabilityPackage.name!==c.client_package||capabilityPackage.version!==c.version)fail("Capability package metadata mismatch for "+cid);}}}
-const selected=new Set();for(const p of portfolio.projects){if(!id(p.project_id)||!seen.has(p.project_id)||selected.has(p.project_id)||!ver(p.version)||p.tag!=="project/"+p.project_id+"/v"+p.version)fail("Invalid portfolio entry.");selected.add(p.project_id);try{execFileSync("git",["cat-file","-e",p.tag+":projects/"+p.project_id+"/index.html"],{stdio:"ignore"});}catch{const f="releases/requests/"+p.project_id+"-v"+p.version+".json";if(!existsSync(f))fail("Missing tag and release request "+p.tag);const r=read(f);if(r.project_id!==p.project_id||r.version!==p.version||r.publish!==true)fail("Invalid release request "+f);}}
-for(const d of readdirSync("projects",{withFileTypes:true}).filter(x=>x.isDirectory()&&x.name!=="_template"))if(!seen.has(d.name))fail("Unregistered project "+d.name);console.log("Workspace valid: "+reg.projects.length+" projects, "+caps.size+" capabilities, "+portfolio.projects.length+" releases.");
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import path from "node:path";
+
+const read = file => JSON.parse(readFileSync(file, "utf8"));
+const fail = message => { console.error("Validation failed: " + message); process.exit(1); };
+const validId = value => typeof value === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value);
+const validVersion = value => typeof value === "string" && /^\d+\.\d+\.\d+$/.test(value);
+const pinIsValid = (pin, kind) => pin && validId(pin.id) && validVersion(pin.version) && pin.tag === kind + "/" + pin.id + "/v" + pin.version;
+
+const registry = read("projects/index.json");
+const portfolio = read("portfolio/portfolio.json");
+const preferences = read("creator/preferences.json");
+if (registry.schema_version !== 1 || !Array.isArray(registry.projects) ||
+    portfolio.schema_version !== 1 || !Array.isArray(portfolio.projects) ||
+    preferences.schema_version !== 1) fail("Invalid workspace manifests.");
+
+const capabilities = new Map();
+for (const entry of readdirSync("capabilities", { withFileTypes: true }).filter(item => item.isDirectory())) {
+  const file = path.join("capabilities", entry.name, "capability.json");
+  if (!existsSync(file)) fail("Missing capability manifest " + entry.name);
+  const manifest = read(file);
+  if (manifest.schema_version !== 1 || !validId(manifest.id) || manifest.id !== entry.name ||
+      !validVersion(manifest.version) || !manifest.summary || !Array.isArray(manifest.dependencies)) {
+    fail("Invalid capability " + entry.name);
+  }
+  for (const field of ["client_entry", "server_entry"]) {
+    if (manifest[field] && !existsSync(path.join("capabilities", entry.name, manifest[field]))) fail("Missing " + field + " for " + entry.name);
+  }
+  const dependencyIds = new Set();
+  for (const dependency of manifest.dependencies) {
+    if (!pinIsValid(dependency, "capability") || dependencyIds.has(dependency.id)) fail("Invalid or duplicate capability dependency in " + entry.name);
+    dependencyIds.add(dependency.id);
+  }
+  const packageFile = path.join("capabilities", entry.name, "package.json");
+  if (existsSync(packageFile)) {
+    const pkg = read(packageFile);
+    if (pkg.version !== manifest.version) fail("Capability package version mismatch for " + entry.name);
+    if (manifest.client_package && pkg.name !== manifest.client_package) fail("Capability client package name mismatch for " + entry.name);
+  } else if (manifest.client_package) fail("Missing client package for " + entry.name);
+  const request = "releases/requests/capability-" + entry.name + "-v" + manifest.version + ".json";
+  const tag = "capability/" + entry.name + "/v" + manifest.version;
+  if (existsSync(request)) {
+    const release = read(request);
+    if (release.kind !== "capability" || release.capability_id !== entry.name || release.version !== manifest.version) fail("Invalid capability release request " + request);
+  } else {
+    try { execFileSync("git", ["cat-file", "-e", tag + ":capabilities/" + entry.name + "/capability.json"], { stdio: "ignore" }); }
+    catch { fail("Missing capability release tag and request: " + tag); }
+  }
+  capabilities.set(manifest.id, manifest);
+}
+const visitingCapabilities = new Set();
+const visitedCapabilities = new Set();
+function validateCapabilityGraph(id) {
+  const manifest = capabilities.get(id);
+  if (!manifest) fail("Missing capability dependency: " + id);
+  if (visitingCapabilities.has(id)) fail("Capability dependency cycle includes " + id);
+  if (visitedCapabilities.has(id)) return;
+  visitingCapabilities.add(id);
+  for (const dependency of manifest.dependencies) {
+    const local = capabilities.get(dependency.id);
+    if (!local || local.version !== dependency.version) fail("Capability dependency is not available at the pinned version: " + id + " -> " + dependency.id);
+    validateCapabilityGraph(dependency.id);
+  }
+  visitingCapabilities.delete(id);
+  visitedCapabilities.add(id);
+}
+for (const id of capabilities.keys()) validateCapabilityGraph(id);
+
+const seenProjects = new Set();
+for (const item of registry.projects) {
+  if (!validId(item.id) || seenProjects.has(item.id)) fail("Invalid project ID " + item.id);
+  seenProjects.add(item.id);
+  const directory = path.join("projects", item.id);
+  const react = existsSync(path.join(directory, "package.json")) && existsSync(path.join(directory, "vite.config.ts"));
+  const required = ["project.json", "README.md", "PROGRESS.md", "CHANGELOG.md",
+    ...(react ? ["index.html", "src/main.tsx", "src/App.tsx", "src/styles.css", "tsconfig.json", "BROWSER_VERIFICATION.md"] : ["index.html", "styles.css", "app.js"])];
+  for (const file of required) if (!existsSync(path.join(directory, file))) fail(directory + " missing " + file);
+  const project = read(path.join(directory, "project.json"));
+  if (project.id !== item.id || !validVersion(project.current_version) || project.title !== item.title ||
+      project.current_version !== item.current_version || !["idea", "experiment", "building", "paused", "released"].includes(project.status)) {
+    fail("Project metadata mismatch " + item.id);
+  }
+  const hasPackage = existsSync(path.join(directory, "package.json"));
+  const pkg = hasPackage ? read(path.join(directory, "package.json")) : {};
+  if (hasPackage && !pkg.scripts?.build) fail(item.id + " must own its build command.");
+  if (react && (!pkg.scripts?.typecheck || !existsSync(path.join(directory, "scripts/build.mjs")))) fail(item.id + " must own its typecheck and build script.");
+  if (project.server_entry && (!hasPackage || !existsSync(path.join(directory, project.server_entry)))) fail(item.id + " missing project-owned server entry or build environment.");
+  const requested = project.capabilities ?? [];
+  if (!Array.isArray(requested)) fail("Project capabilities must be an array: " + item.id);
+  const ids = new Set();
+  for (const pin of requested) {
+    if (!pinIsValid(pin, "capability") || ids.has(pin.id)) fail("Invalid or duplicate capability pin in " + item.id);
+    ids.add(pin.id);
+    const capability = capabilities.get(pin.id);
+    if (!capability || capability.version !== pin.version) fail("Project " + item.id + " pins unavailable capability " + pin.id + "@" + pin.version);
+    for (const [name, version] of Object.entries(capability.client_dependencies ?? {})) {
+      if (pkg.dependencies?.[name] !== version) fail(item.id + " must declare " + name + " for capability " + pin.id);
+    }
+  }
+}
+const selected = new Set();
+for (const project of portfolio.projects) {
+  if (!validId(project.project_id) || !seenProjects.has(project.project_id) || selected.has(project.project_id) ||
+      !validVersion(project.version) || project.tag !== "project/" + project.project_id + "/v" + project.version) fail("Invalid portfolio entry.");
+  selected.add(project.project_id);
+  try { execFileSync("git", ["cat-file", "-e", project.tag + ":projects/" + project.project_id + "/index.html"], { stdio: "ignore" }); }
+  catch {
+    const request = "releases/requests/" + project.project_id + "-v" + project.version + ".json";
+    if (!existsSync(request)) fail("Missing project tag and release request " + project.tag);
+    const release = read(request);
+    if (release.kind !== "project" || release.project_id !== project.project_id || release.version !== project.version || release.publish !== true) fail("Invalid project release request " + request);
+  }
+}
+for (const entry of readdirSync("projects", { withFileTypes: true }).filter(item => item.isDirectory() && item.name !== "_template")) {
+  if (!seenProjects.has(entry.name)) fail("Unregistered project " + entry.name);
+}
+console.log("Workspace valid: " + registry.projects.length + " projects, " + capabilities.size + " capabilities, " + portfolio.projects.length + " published projects.");
