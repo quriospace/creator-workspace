@@ -39,7 +39,7 @@ test("runtime and registry unit suites have direct, non-overlapping triggers", (
 
 test("backend and MCP changes select only their owning validation groups", () => {
   selected(["supabase/migrations/example.sql"], { backend: true });
-  selected(["scripts/validate-backend.mjs"], { backend: true });
+  selected(["scripts/validate-backend.mjs"], { backend: true, scripts: true });
   selected(["tools/remote-playwright-mcp/src/index.ts"], { mcp: true });
 });
 
