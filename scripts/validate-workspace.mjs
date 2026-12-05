@@ -123,6 +123,7 @@ for (const item of registry.projects) {
       project.current_version !== item.current_version || !["idea", "experiment", "building", "paused", "released"].includes(project.status)) {
     fail("Project metadata mismatch " + item.id);
   }
+  assertReleaseSourceUnchanged("project/" + item.id + "/v" + project.current_version, "projects/" + item.id, "Project");
   const hasPackage = existsSync(path.join(directory, "package.json"));
   const pkg = hasPackage ? read(path.join(directory, "package.json")) : {};
   if (hasPackage && !pkg.scripts?.build) fail(item.id + " must own its build command.");
