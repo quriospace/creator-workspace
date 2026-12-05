@@ -1,13 +1,13 @@
 # Reusable capabilities
 
-A capability is a first-class, independently versioned unit. It owns its manifest, source, package metadata (when applicable), documentation, changelog and append-only release request. Projects and other capabilities consume it through exact version pins.
+A capability is a first-class, independently versioned unit. It owns its manifest, package metadata (when applicable), source, documentation, changelog and append-only release request. It is registered in `capabilities/index.json`. Projects and other capabilities consume it through exact version pins.
 
 ## Structure
 
 Each capability lives in `capabilities/<id>/` and contains:
 
 - `capability.json`: identity, semantic version, build entries and exact capability dependencies
-- `package.json`: package identity/version when the capability exposes a client package
+- `package.json`: package identity/version when applicable
 - `client/` and/or `server/`: capability-owned implementation
 - `README.md` and `CHANGELOG.md`: usage and release history
 
@@ -31,4 +31,4 @@ Projects must not import capability implementation files through relative paths.
 
 ## Releasing a capability
 
-Update `capability.json`, package version (if present) and `CHANGELOG.md`, then add `releases/requests/capability-<id>-v<version>.json`. The merged release request creates the immutable tag `capability/<id>/v<version>`. Consumers must explicitly update their version pins to adopt the new release.
+Update `capability.json`, `capabilities/index.json`, package version (if present) and `CHANGELOG.md`, then add `releases/requests/capability-<id>-v<version>.json`. The merged release request creates the immutable tag `capability/<id>/v<version>`. Consumers must explicitly update their version pins to adopt the new release.

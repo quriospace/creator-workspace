@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "capabilities": [
+    {
+      "id": "clock",
+      "version": "1.0.0",
+      "summary": "Provides a shared UTC clock service and API."
+    },
+    {
+      "id": "greeting",
+      "version": "1.0.0",
+      "summary": "Reusable greeting API and service; depends on the clock capability."
+    },
+    {
+      "id": "supabase-data",
+      "version": "1.0.0",
+      "summary": "Optional browser-side Supabase anonymous identity and app-scoped record helpers."
+    }
+  ]
+}

@@ -10,20 +10,32 @@ const validVersion = value => typeof value === "string" && /^\d+\.\d+\.\d+$/.tes
 const pinIsValid = (pin, kind) => pin && validId(pin.id) && validVersion(pin.version) && pin.tag === kind + "/" + pin.id + "/v" + pin.version;
 
 const registry = read("projects/index.json");
+const capabilityRegistry = read("capabilities/index.json");
 const portfolio = read("portfolio/portfolio.json");
 const preferences = read("creator/preferences.json");
 if (registry.schema_version !== 1 || !Array.isArray(registry.projects) ||
+    capabilityRegistry.schema_version !== 1 || !Array.isArray(capabilityRegistry.capabilities) ||
     portfolio.schema_version !== 1 || !Array.isArray(portfolio.projects) ||
     preferences.schema_version !== 1) fail("Invalid workspace manifests.");
 
+const registeredCapabilities = new Map();
+for (const item of capabilityRegistry.capabilities) {
+  if (!validId(item.id) || registeredCapabilities.has(item.id) || !validVersion(item.version) || !item.summary) {
+    fail("Invalid or duplicate capability registry entry: " + item.id);
+  }
+  registeredCapabilities.set(item.id, item);
+}
 const capabilities = new Map();
-for (const entry of readdirSync("capabilities", { withFileTypes: true }).filter(item => item.isDirectory())) {
+for (const entry of readdirSync("capabilities", { withFileTypes: true }).filter(item => item.isDirectory() && item.name !== "_template")) {
+  if (!registeredCapabilities.has(entry.name)) fail("Unregistered capability directory: " + entry.name);
   const file = path.join("capabilities", entry.name, "capability.json");
   if (!existsSync(file)) fail("Missing capability manifest " + entry.name);
   const manifest = read(file);
+  const registryEntry = registeredCapabilities.get(entry.name);
   if (manifest.schema_version !== 1 || !validId(manifest.id) || manifest.id !== entry.name ||
-      !validVersion(manifest.version) || !manifest.summary || !Array.isArray(manifest.dependencies)) {
-    fail("Invalid capability " + entry.name);
+      !validVersion(manifest.version) || !manifest.summary || !Array.isArray(manifest.dependencies) ||
+      registryEntry.version !== manifest.version || registryEntry.summary !== manifest.summary) {
+    fail("Capability registry/manifest mismatch: " + entry.name);
   }
   for (const field of ["client_entry", "server_entry"]) {
     if (manifest[field] && !existsSync(path.join("capabilities", entry.name, manifest[field]))) fail("Missing " + field + " for " + entry.name);
@@ -67,6 +79,7 @@ function validateCapabilityGraph(id) {
   visitedCapabilities.add(id);
 }
 for (const id of capabilities.keys()) validateCapabilityGraph(id);
+for (const id of registeredCapabilities.keys()) if (!capabilities.has(id)) fail("Capability registry entry has no source directory: " + id);
 
 const seenProjects = new Set();
 for (const item of registry.projects) {
