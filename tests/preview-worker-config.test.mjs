@@ -17,7 +17,7 @@ function run(env) {
 }
 
 test("every PR Preview enables AI without a rate-limiter binding or namespace ID", () => {
-  const result = run({ PR_NUMBER: "42", PREVIEW_AI_RATE_LIMIT_NAMESPACE_ID: "" });
+  const result = run({ PR_NUMBER: "42" });
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.config.vars.AI_ENABLED, "true");
   assert.equal(result.config.vars.AI_MODEL, "@cf/meta/llama-3.1-8b-instruct-fast");
