@@ -1,6 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { acquire, connect, sessions, type BrowserWorker } from "@cloudflare/playwright";
-import { isHttpUrl, MAX_ACTIVE_SESSIONS, parsePageIndex, requireNonEmptyString } from "./validation";
+import { isHttpUrl, MAX_ACTIVE_SESSIONS, parsePageIndex, requireNonEmptyString } from "./validation.js";
+import type { McpEnvironment } from "./environment.js";
 
 type ActiveBrowserSession = {
   sessionId: string;
@@ -25,7 +26,7 @@ function badRequest(message: string, code = "invalid_request"): Response {
   return json({ error: { code, message } }, 400);
 }
 
-export class BrowserSessionDO extends DurableObject<Cloudflare.Env> {
+export class BrowserSessionDO extends DurableObject<McpEnvironment> {
   private queue: Promise<void> = Promise.resolve();
 
   private binding(): BrowserWorker {
@@ -286,7 +287,7 @@ export class BrowserSessionDO extends DurableObject<Cloudflare.Env> {
 }
 
 
-export class BrowserSessionDirectoryDO extends DurableObject<Cloudflare.Env> {
+export class BrowserSessionDirectoryDO extends DurableObject<McpEnvironment> {
   private queue: Promise<void> = Promise.resolve();
 
   private binding(): BrowserWorker {

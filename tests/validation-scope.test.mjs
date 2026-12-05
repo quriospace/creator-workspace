@@ -72,3 +72,5 @@ test("root dependency lockfiles and Wrangler config select Production as well as
     assert.deepEqual(detectScope([file]),expected({...all,production:true}),file);
   }
 });
+
+test("workspace MCP gateway selects MCP validation",()=>assert.deepEqual(detectScope(["platform/mcp/src/index.ts"]),expected({mcp:true})));

@@ -8,6 +8,47 @@
     "directory": "./_site",
     "binding": "ASSETS",
     "not_found_handling": "404-page",
-    "run_worker_first": ["/", "/api/*"]
+    "run_worker_first": [
+      "/",
+      "/api/*",
+      "/mcp"
+    ]
+  },
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "browser": {
+    "binding": "BROWSER"
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "MCP_OBJECT",
+        "class_name": "WorkspaceMCP"
+      },
+      {
+        "name": "BROWSER_SESSION_DO",
+        "class_name": "BrowserSessionDO"
+      },
+      {
+        "name": "BROWSER_SESSION_DIRECTORY",
+        "class_name": "BrowserSessionDirectoryDO"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "WorkspaceMCP",
+        "BrowserSessionDO",
+        "BrowserSessionDirectoryDO"
+      ]
+    }
+  ],
+  "vars": {
+    "MCP_ENABLED": "false",
+    "MCP_BROWSER_ENABLED": "false",
+    "MCP_AUTH_MODE": "bearer"
   }
 }

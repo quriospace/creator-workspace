@@ -39,7 +39,7 @@ One workspace Worker serves platform, active capability and project APIs plus st
 
 Preview builds the exact prospective PR merge commit. The credentialed deployment job uses trusted tooling/config only and does not execute PR-controlled build scripts with Cloudflare credentials. Production uses immutable project and capability release tags plus the portfolio selection.
 
-The remote browser service remains a separate optional developer tool, not an application capability. Its dedicated Worker exposes MCP and REST interfaces over shared, durable Browser Run sessions; it is outside the portfolio Worker and project runtime.
+The existing workspace Worker optionally exposes an authenticated MCP gateway at `/mcp` alongside application APIs and static assets. MCP is a protocol adapter over platform, project, capability and provider-owned tools, not an application capability. Providers register explicit tool schemas; provider sessions are optional and provider-owned. Browser Run is the first provider, with durable sessions shared by MCP and the versioned REST API. MCP and browser tools are disabled by default.
 
 ## Runtime service lifecycle
 

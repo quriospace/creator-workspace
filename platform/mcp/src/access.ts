@@ -7,9 +7,9 @@ import {
 type KeySet = JWTVerifyGetKey;
 
 export interface AccessEnvironment {
-  REMOTE_BROWSER_ACCESS_TEAM_DOMAIN?: string;
-  REMOTE_BROWSER_ACCESS_POLICY_AUD?: string;
-  REMOTE_BROWSER_ACCESS_ALLOWED_EMAIL?: string;
+  MCP_ACCESS_TEAM_DOMAIN?: string;
+  MCP_ACCESS_POLICY_AUD?: string;
+  MCP_ACCESS_ALLOWED_EMAIL?: string;
 }
 
 export type AccessCheck =
@@ -60,9 +60,9 @@ export async function verifyAccessToken(
   environment: AccessEnvironment,
   keySetOverride?: KeySet,
 ): Promise<AccessCheck> {
-  const issuer = normalizeTeamDomain(environment.REMOTE_BROWSER_ACCESS_TEAM_DOMAIN);
-  const audience = environment.REMOTE_BROWSER_ACCESS_POLICY_AUD?.trim();
-  const allowedEmail = environment.REMOTE_BROWSER_ACCESS_ALLOWED_EMAIL?.trim().toLowerCase();
+  const issuer = normalizeTeamDomain(environment.MCP_ACCESS_TEAM_DOMAIN);
+  const audience = environment.MCP_ACCESS_POLICY_AUD?.trim();
+  const allowedEmail = environment.MCP_ACCESS_ALLOWED_EMAIL?.trim().toLowerCase();
 
   // The MCP service must remain closed until every identity check is configured.
   if (!issuer || !audience || !allowedEmail) {

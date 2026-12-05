@@ -1,14 +1,14 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 
-const endpoint = process.env.REMOTE_BROWSER_MCP_ENDPOINT;
-if (!endpoint) throw new Error("REMOTE_BROWSER_MCP_ENDPOINT is required.");
+const endpoint = process.env.MCP_ENDPOINT;
+if (!endpoint) throw new Error("MCP_ENDPOINT is required.");
 
-const authMode = process.env.REMOTE_BROWSER_AUTH_MODE ?? "none";
-const browserEnabled = process.env.REMOTE_BROWSER_ENABLED === "true";
+const authMode = process.env.MCP_AUTH_MODE ?? "bearer";
+const browserEnabled = process.env.MCP_BROWSER_ENABLED === "true";
 const headers = {};
-if (process.env.REMOTE_BROWSER_MCP_AUTH_HEADER) {
-  headers.Authorization = process.env.REMOTE_BROWSER_MCP_AUTH_HEADER;
+if (process.env.MCP_AUTH_HEADER) {
+  headers.Authorization = process.env.MCP_AUTH_HEADER;
 }
 
 async function expectUnauthorized(label, authorization) {
@@ -29,14 +29,14 @@ async function expectUnauthorized(label, authorization) {
 
 if (authMode === "bearer") {
   if (!headers.Authorization?.startsWith("Bearer ")) {
-    throw new Error("Bearer mode requires REMOTE_BROWSER_MCP_AUTH_HEADER for the positive MCP connection test.");
+    throw new Error("Bearer mode requires MCP_AUTH_HEADER for the positive MCP connection test.");
   }
   await expectUnauthorized("Missing bearer token");
   await expectUnauthorized("Incorrect bearer token", "Bearer invalid-smoke-test-token");
 }
 
 const client = new Client(
-  { name: "creator-workspace-browser-service-smoke-test", version: "2.0.0" },
+  { name: "creator-workspace-mcp-smoke-test", version: "2.0.0" },
   { capabilities: {} },
 );
 const transport = new StreamableHTTPClientTransport(new URL(endpoint), {
@@ -86,12 +86,13 @@ try {
   const names = new Set(result.tools.map((tool) => tool.name));
 
   if (!browserEnabled) {
-    if (!names.has("ping")) throw new Error("Diagnostic endpoint did not expose ping. Discovered: " + [...names].join(", "));
-    const ping = await callTool("ping", {});
-    if (!ping.content.some((item) => item.type === "text" && item.text.includes("pong"))) {
-      throw new Error("Diagnostic ping did not return pong.");
+    if (!names.has("workspace_health") || !names.has("list_projects")) {
+      throw new Error("Workspace MCP gateway is missing its platform tools. Discovered: " + [...names].join(", "));
     }
-    console.log("MCP diagnostic endpoint initialized and ping succeeded.");
+    const health = parseToolJson(await callTool("workspace_health", {}));
+    if (!health.ok || health.runtime !== "creator-workspace") throw new Error("Workspace health tool returned an unexpected result.");
+    parseToolJson(await callTool("list_projects", {}));
+    console.log("Workspace MCP gateway initialized; platform health and project catalogue tools succeeded.");
   } else {
     const requiredTools = [
       "browser_session_create",

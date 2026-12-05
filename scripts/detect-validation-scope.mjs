@@ -54,7 +54,7 @@ export function detectScope(files, { runAll = false } = {}) {
     if (file.startsWith(".github/workflows/") || file.startsWith(".github/actions/")) {
       selectAllValidation(scope); continue;
     }
-    if (file.startsWith("tools/remote-playwright-mcp/") || file === "kit/manifest.json") {
+    if (file.startsWith("tools/remote-playwright-mcp/") || file.startsWith("platform/mcp/") || file === "kit/manifest.json") {
       scope.mcp = true; continue;
     }
     if (file === "scripts/create-release-tags.sh" || file === "scripts/validate-release-requests.mjs") {

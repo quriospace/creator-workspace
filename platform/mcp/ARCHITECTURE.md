@@ -1,0 +1,45 @@
+# Workspace MCP gateway and browser provider
+
+## Purpose and deployment boundary
+
+The existing workspace Worker optionally exposes MCP Streamable HTTP at `/mcp`, alongside application APIs and static assets. There is no separately deployed browser MCP Worker. MCP is a protocol adapter over explicit platform, project, capability and integration tool providers; browser automation is only the first provider.
+
+## Tool-provider contract
+
+A provider has a stable ID and registers explicitly named tools with descriptions and validated input schemas. Registration receives the environment, build type, selected project catalogue and service contexts. Capability modules may register providers only when active; project providers register only when the project is selected. Provider IDs and tool names must be unique.
+
+Providers own authorization requirements, execution limits, errors and any optional state. Tools must not be arbitrary HTTP proxies or unrestricted JavaScript execution. Mutating tools must be explicitly permissioned.
+
+## Session contract
+
+MCP connection lifecycle, per-invocation execution context and provider sessions are distinct:
+
+- MCP transport sessions belong to the gateway and MCP SDK.
+- Tool execution receives request-scoped identity, permissions, cancellation and metadata.
+- Provider sessions are optional and provider-owned. Stateless tools do not allocate Durable Objects.
+- Browser Run uses a directory Durable Object to serialize creation and cap active account sessions, plus one Durable Object per browser session to persist provider session identity and selected tab.
+- MCP and versioned REST endpoints under `/api/v1/sessions` call the same browser session controller.
+
+## Browser provider
+
+Cloudflare Browser Run supplies Chromium. The kit owns session identity, reconnection, lifecycle, limits, MCP tools, REST routes, validation and error mapping. The provider uses `@cloudflare/playwright` acquire/connect APIs.
+
+Tools cover session create/status/reset/close, tabs, navigation, snapshots, screenshots and bounded interactions. Arbitrary JavaScript evaluation and console/network diagnostics are excluded. Navigation accepts HTTP/HTTPS only. Sessions request a 10-minute inactivity keep-alive; this is not a maximum total duration or a way around provider quotas.
+
+## Security and lifecycle
+
+- MCP and browser tools are disabled by default.
+- When enabled, bearer authentication is the default; Cloudflare Access is supported. Anonymous mode requires an explicit configuration choice.
+- MCP and browser REST routes share authorization.
+- Session IDs are opaque UUIDs; creation is serialized and capped at three active Browser Run sessions reported for the account.
+- At most ten tabs; internal bodies 64 KiB; REST bodies 16 KiB; snapshots 20,000 characters; screenshots 5 MB; bounded operation timeouts.
+- No page content, cookies, credentials, screenshots or submitted values are persisted or logged.
+- Browser outbound access is not network isolation. Use synthetic data and avoid personal accounts or sensitive information.
+
+## Verification
+
+Credential-free CI tests contracts and performs an integrated Worker dry-run. The Preview workflow deploys the prospective merge artifact to an isolated PR Worker with MCP and Browser bindings, protected by a Preview bearer secret. A trusted MCP smoke client discovers platform/browser tools, navigates to Idea Garden Preview, checks shared MCP/REST session state and closes the session. The developer must additionally connect ChatGPT's MCP client to the Preview endpoint to verify the intended interactive workflow. A type-check or dry-run is not live browser verification.
+
+## Production
+
+The Production Worker has MCP disabled by default. Production exposure requires deliberate configuration and authentication. No second Worker is introduced.

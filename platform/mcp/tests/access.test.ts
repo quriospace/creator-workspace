@@ -13,9 +13,9 @@ import { verifyAccessToken, type AccessEnvironment } from "../src/access";
 const teamDomain = "https://workspace.cloudflareaccess.com";
 const audience = "test-application-audience";
 const environment: AccessEnvironment = {
-  REMOTE_BROWSER_ACCESS_TEAM_DOMAIN: teamDomain,
-  REMOTE_BROWSER_ACCESS_POLICY_AUD: audience,
-  REMOTE_BROWSER_ACCESS_ALLOWED_EMAIL: "owner@example.com",
+  MCP_ACCESS_TEAM_DOMAIN: teamDomain,
+  MCP_ACCESS_POLICY_AUD: audience,
+  MCP_ACCESS_ALLOWED_EMAIL: "owner@example.com",
 };
 
 const { publicKey, privateKey } = await generateKeyPair("RS256");
@@ -55,7 +55,7 @@ test("rejects a missing token", async () => {
 test("fails closed when any required identity setting is missing", async () => {
   const result = await verifyAccessToken(await issueToken(), {
     ...environment,
-    REMOTE_BROWSER_ACCESS_ALLOWED_EMAIL: "",
+    MCP_ACCESS_ALLOWED_EMAIL: "",
   }, localKeySet);
   assert.deepEqual(result, { ok: false, reason: "not-configured" });
 });
@@ -63,7 +63,7 @@ test("fails closed when any required identity setting is missing", async () => {
 test("rejects an invalid or untrusted team domain", async () => {
   const result = await verifyAccessToken(await issueToken(), {
     ...environment,
-    REMOTE_BROWSER_ACCESS_TEAM_DOMAIN: "https://attacker.example",
+    MCP_ACCESS_TEAM_DOMAIN: "https://attacker.example",
   }, localKeySet);
   assert.deepEqual(result, { ok: false, reason: "not-configured" });
 });
