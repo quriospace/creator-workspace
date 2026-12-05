@@ -31,13 +31,13 @@ export function detectScope(files, { runAll = false } = {}) {
   if (runAll) return fullValidation();
   const scope = emptyScope();
   for (const raw of files) {
-    const file = raw.replace(/^\\.\\//, "").replace(/\\\\/g, "/");
+    const file = raw.replace(/^\.\//, "").replace(/\\/g, "/");
     if (!file || isDocumentation(file)) continue;
     if (file === "releases/portfolio.json") {
       Object.assign(scope, { workspace: true, browser: true, release: true, production: true });
       continue;
     }
-    if (/^releases\\/requests\\/[^/]+\\.json$/.test(file)) {
+    if (/^releases\/requests\/[^/]+\.json$/.test(file)) {
       scope.release = true; scope.release_tags = true; continue;
     }
     if (file.startsWith(".github/workflows/") || file.startsWith(".github/actions/")) {
@@ -50,7 +50,7 @@ export function detectScope(files, { runAll = false } = {}) {
       scope.release = true; continue;
     }
     if (file === "scripts/validate-backend.mjs" || file.startsWith("supabase/") ||
-        file.startsWith("capabilities/supabase-data/") || /^projects\\/[^/]+\\/src\\/lib\\//.test(file)) {
+        file.startsWith("capabilities/supabase-data/") || /^projects\/[^/]+\/src\/lib\//.test(file)) {
       scope.backend = true;
       if (file.startsWith("capabilities/") || file.startsWith("projects/")) {
         scope.workspace = true; scope.browser = true;
