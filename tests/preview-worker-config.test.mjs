@@ -22,8 +22,20 @@ test("every PR Preview enables AI without a rate-limiter binding or namespace ID
   assert.equal(result.config.vars.AI_ENABLED, "true");
   assert.equal(result.config.vars.AI_MODEL, "@cf/meta/llama-3.1-8b-instruct-fast");
   assert.deepEqual(result.config.ai, { binding: "AI" });
+  assert.deepEqual(result.config.browser, { binding: "BROWSER" });
+  assert.deepEqual(result.config.durable_objects.bindings.map(binding => binding.class_name), [
+    "WorkspaceMCP", "BrowserSessionDO", "BrowserSessionDirectoryDO"
+  ]);
+  assert.deepEqual(result.config.migrations[0].new_sqlite_classes, [
+    "WorkspaceMCP", "BrowserSessionDO", "BrowserSessionDirectoryDO"
+  ]);
+  assert.equal(result.config.vars.MCP_ENABLED, "true");
+  assert.equal(result.config.vars.MCP_BROWSER_ENABLED, "true");
+  assert.equal(result.config.vars.MCP_AUTH_MODE, "none");
   assert.equal("ratelimits" in result.config, false);
   assert.equal(result.config.assets.binding, "ASSETS");
+  assert.deepEqual(result.config.assets.run_worker_first, ["/", "/api/*", "/mcp"]);
+  assert.equal("MCP_BEARER_TOKEN" in result.config.vars, false);
 });
 
 test("invalid PR numbers are rejected", () => {

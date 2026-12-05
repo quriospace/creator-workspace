@@ -27,6 +27,14 @@ The trusted Preview generator always attaches the Workers AI binding and sets `A
 
 Production configuration is independent and remains `AI_ENABLED=false`. The existing per-PR Worker deployment and URL are unchanged.
 
+### Workspace MCP and browser sessions
+
+The trusted Preview generator enables the workspace MCP gateway at `/mcp`, Browser Run binding, and the browser-session Durable Objects. MCP and the shared `/api/v1/sessions` REST API use the same authorization gate. Preview currently sets `MCP_AUTH_MODE=none` so ChatGPT custom MCP clients that cannot attach arbitrary authorization headers can connect during supervised integration testing. This makes both endpoints publicly accessible on the PR Preview URL; use only disposable, non-sensitive test content and do not expose the Preview broadly.
+
+Anonymous access is a temporary Preview-only compatibility measure, not the production authentication design. Production continues to use its own configuration and defaults. Follow-up: design and implement one authentication mechanism shared by REST and MCP that works with ChatGPT custom MCP clients without arbitrary extra request headers. Do not treat anonymous access or bearer-header-only auth as the long-term solution.
+
+The Preview smoke test verifies MCP tool discovery, browser session creation/navigation/snapshot/screenshot, and that REST can observe the session created through MCP. It does not authenticate a user and does not exercise Production.
+
 ## Adding another capability integration
 
 When a capability needs a platform binding or secret, extend the trusted Preview config generator and its tests in the same change as the capability integration. Document any required Actions variable/secret names, resource ownership, least-privilege scope, Preview-only resource identifier, availability behavior, cost/abuse limits and cleanup procedure. Keep the binding name expected by the capability contract stable. Do not let PR manifests or PR scripts select arbitrary Cloudflare resources or inject arbitrary Wrangler configuration.

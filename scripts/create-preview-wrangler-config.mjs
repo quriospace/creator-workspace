@@ -11,16 +11,31 @@ const config = {
   main: "./_site/_worker.js",
   compatibility_date: "2026-11-29",
   previews: {},
+  compatibility_flags: ["nodejs_compat"],
   ai: { binding: "AI" },
+  browser: { binding: "BROWSER" },
+  durable_objects: {
+    bindings: [
+      { name: "MCP_OBJECT", class_name: "WorkspaceMCP" },
+      { name: "BROWSER_SESSION_DO", class_name: "BrowserSessionDO" },
+      { name: "BROWSER_SESSION_DIRECTORY", class_name: "BrowserSessionDirectoryDO" }
+    ]
+  },
+  migrations: [
+    { tag: "v1", new_sqlite_classes: ["WorkspaceMCP", "BrowserSessionDO", "BrowserSessionDirectoryDO"] }
+  ],
   vars: {
     AI_ENABLED: "true",
-    AI_MODEL: "@cf/meta/llama-3.1-8b-instruct-fast"
+    AI_MODEL: "@cf/meta/llama-3.1-8b-instruct-fast",
+    MCP_ENABLED: "true",
+    MCP_BROWSER_ENABLED: "true",
+    MCP_AUTH_MODE: "none"
   },
   assets: {
     directory: "./_site",
     binding: "ASSETS",
     not_found_handling: "404-page",
-    run_worker_first: ["/", "/api/*"]
+    run_worker_first: ["/", "/api/*", "/mcp"]
   }
 };
 
