@@ -62,8 +62,17 @@ function includeCapability(pin) {
   visiting.add(pin.id);
   const target = path.resolve("_src/capabilities", pin.id);
   mkdirSync(target, { recursive: true });
-  if (buildType === "preview") copySafe(path.resolve("capabilities", pin.id), target);
-  else extractTag(pin.tag, "capabilities/" + pin.id, target);
+  if (buildType === "preview") {
+    let hasReleaseTag = true;
+    try { execFileSync("git", ["cat-file", "-e", pin.tag + ":capabilities/" + pin.id + "/capability.json"], { stdio: "ignore" }); }
+    catch { hasReleaseTag = false; }
+    if (hasReleaseTag) extractTag(pin.tag, "capabilities/" + pin.id, target);
+    else {
+      const localManifest = readManifest(path.join("capabilities", pin.id, "capability.json"));
+      if (localManifest.version !== pin.version) throw new Error("Capability pin requires an immutable release tag: " + pin.tag);
+      copySafe(path.resolve("capabilities", pin.id), target);
+    }
+  } else extractTag(pin.tag, "capabilities/" + pin.id, target);
   const manifest = readManifest(path.join(target, "capability.json"));
   if (manifest.id !== pin.id || manifest.version !== pin.version) throw new Error("Capability release manifest does not match pin: " + pin.id);
   for (const dependency of manifest.dependencies ?? []) includeCapability(dependency);

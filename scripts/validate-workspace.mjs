@@ -62,24 +62,51 @@ for (const entry of readdirSync("capabilities", { withFileTypes: true }).filter(
   }
   capabilities.set(manifest.id, manifest);
 }
+function resolvePinnedCapability(pin) {
+  if (!pinIsValid(pin, "capability")) fail("Invalid pinned capability: " + JSON.stringify(pin));
+  const current = capabilities.get(pin.id);
+  if (current && current.version === pin.version) return current;
+  try {
+    const raw = execFileSync("git", ["show", pin.tag + ":capabilities/" + pin.id + "/capability.json"], { encoding: "utf8" });
+    const manifest = JSON.parse(raw);
+    if (manifest.schema_version !== 1 || manifest.id !== pin.id || manifest.version !== pin.version || !Array.isArray(manifest.dependencies)) {
+      fail("Pinned capability tag contains a mismatched manifest: " + pin.tag);
+    }
+    return manifest;
+  } catch {
+    fail("Pinned capability release is unavailable: " + pin.tag);
+  }
+}
+function assertReleaseSourceUnchanged(tag, directory, label) {
+  try { execFileSync("git", ["rev-parse", "--verify", "refs/tags/" + tag], { stdio: "ignore" }); }
+  catch { return; }
+  try { execFileSync("git", ["diff", "--quiet", tag, "--", directory], { stdio: "ignore" }); }
+  catch (error) {
+    if (error.status === 1) fail(label + " source changed without a version bump: " + tag);
+    throw error;
+  }
+}
 const visitingCapabilities = new Set();
 const visitedCapabilities = new Set();
-function validateCapabilityGraph(id) {
-  const manifest = capabilities.get(id);
-  if (!manifest) fail("Missing capability dependency: " + id);
-  if (visitingCapabilities.has(id)) fail("Capability dependency cycle includes " + id);
-  if (visitedCapabilities.has(id)) return;
-  visitingCapabilities.add(id);
+function validateCapabilityGraph(pin) {
+  const key = pin.id + "@" + pin.version;
+  const manifest = resolvePinnedCapability(pin);
+  if (visitingCapabilities.has(key)) fail("Capability dependency cycle includes " + key);
+  if (visitedCapabilities.has(key)) return;
+  visitingCapabilities.add(key);
   for (const dependency of manifest.dependencies) {
-    const local = capabilities.get(dependency.id);
-    if (!local || local.version !== dependency.version) fail("Capability dependency is not available at the pinned version: " + id + " -> " + dependency.id);
-    if (manifest.server_entry && !local.server_entry) fail("Server capability cannot depend on client-only capability: " + dependency.id);
-    validateCapabilityGraph(dependency.id);
+    const dependencyManifest = resolvePinnedCapability(dependency);
+    if (manifest.server_entry && !dependencyManifest.server_entry) fail("Server capability cannot depend on client-only capability: " + dependency.id);
+    validateCapabilityGraph(dependency);
   }
-  visitingCapabilities.delete(id);
-  visitedCapabilities.add(id);
+  visitingCapabilities.delete(key);
+  visitedCapabilities.add(key);
 }
-for (const id of capabilities.keys()) validateCapabilityGraph(id);
+for (const [id, manifest] of capabilities) {
+  const pin = { id, version: manifest.version, tag: "capability/" + id + "/v" + manifest.version };
+  validateCapabilityGraph(pin);
+  assertReleaseSourceUnchanged(pin.tag, "capabilities/" + id, "Capability");
+}
 for (const id of registeredCapabilities.keys()) if (!capabilities.has(id)) fail("Capability registry entry has no source directory: " + id);
 
 const seenProjects = new Set();
@@ -107,8 +134,8 @@ for (const item of registry.projects) {
   for (const pin of requested) {
     if (!pinIsValid(pin, "capability") || ids.has(pin.id)) fail("Invalid or duplicate capability pin in " + item.id);
     ids.add(pin.id);
-    const capability = capabilities.get(pin.id);
-    if (!capability || capability.version !== pin.version) fail("Project " + item.id + " pins unavailable capability " + pin.id + "@" + pin.version);
+    const capability = resolvePinnedCapability(pin);
+    validateCapabilityGraph(pin);
     for (const [name, version] of Object.entries(capability.client_dependencies ?? {})) {
       if (pkg.dependencies?.[name] !== version) fail(item.id + " must declare " + name + " for capability " + pin.id);
     }
@@ -119,6 +146,7 @@ for (const project of portfolio.projects) {
   if (!validId(project.project_id) || !seenProjects.has(project.project_id) || selected.has(project.project_id) ||
       !validVersion(project.version) || project.tag !== "project/" + project.project_id + "/v" + project.version) fail("Invalid portfolio entry.");
   selected.add(project.project_id);
+  assertReleaseSourceUnchanged(project.tag, "projects/" + project.project_id, "Project");
   try { execFileSync("git", ["cat-file", "-e", project.tag + ":projects/" + project.project_id + "/index.html"], { stdio: "ignore" }); }
   catch {
     const request = "releases/requests/" + project.project_id + "-v" + project.version + ".json";
