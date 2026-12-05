@@ -1,1 +1,10 @@
-{"schema_version":1,"id":"greeting","version":"1.0.0","summary":"Reusable greeting API and service; depends on the clock capability.","dependencies":["clock"],"server_entry":"server/index.ts"}
+{
+  "schema_version": 1,
+  "id": "greeting",
+  "version": "1.0.0",
+  "summary": "Reusable greeting API and service; depends on the clock capability.",
+  "dependencies": [
+    "clock"
+  ],
+  "server_entry": "server/index.ts"
+}
