@@ -40,7 +40,7 @@ test("registry composes compiled project and capability artifacts with pinned tr
     assert.deepEqual(result.projectModuleIds, ["demo", "static"]);
     const source = readFileSync(path.join(root, "src/generated/runtime-registry.ts"), "utf8");
     assert.match(source, /dependencies: \["base"\]/);
-    assert.match(source, /capabilities: \["feature"\]/);
+    assert.match(source, /capabilities: \["base","feature"\]/);
     assert.match(source, /_build\/projects\/demo\/server.js/);
     assert.match(source, /_build\/capabilities\/base\/server.js/);
     assert.match(source, /id:"static"/);
