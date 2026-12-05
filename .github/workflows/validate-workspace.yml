@@ -100,6 +100,7 @@ jobs:
         if: steps.scope.outputs.scripts == 'true'
         run: |
           node --check scripts/prepare-project-sources.mjs
+          node --check scripts/build-capabilities.mjs
           node --check scripts/build-project.mjs
           node --check scripts/test-independent-project-build.mjs
           node --check scripts/create-project.mjs
@@ -137,7 +138,7 @@ jobs:
           test -s projects/sample-project/dist/server.js
           node scripts/test-independent-project-build.mjs
           rm -rf projects/sample-project/dist
-          node --input-type=module -e 'import fs from "node:fs"; const file="projects/sample-project/project.json"; const p=JSON.parse(fs.readFileSync(file,"utf8")); p.capabilities=[{id:"greeting",version:"1.0.0",tag:"capability/greeting/v1.0.0"}]; fs.writeFileSync(file,JSON.stringify(p,null,2)+"\\n");'
+          node --input-type=module -e 'import fs from "node:fs"; const file="projects/sample-project/project.json"; const p=JSON.parse(fs.readFileSync(file,"utf8")); p.capabilities=[{id:"greeting",version:"1.0.0",tag:"capability/greeting/v1.0.0"}]; fs.writeFileSync(file,JSON.stringify(p,null,2)+"\n");'
           git init -q
           git config user.name "Workspace CI"
           git config user.email "ci@example.invalid"
@@ -203,6 +204,17 @@ jobs:
           GITHUB_EVENT_BEFORE="$before" GITHUB_SHA="$after" bash "$workspace_root/scripts/create-release-tags.sh"
           git --git-dir="$temp_dir/remote.git" show-ref --verify --quiet refs/tags/project/sample-project/v1.2.3
           GITHUB_EVENT_BEFORE="$before" GITHUB_SHA="$after" bash "$workspace_root/scripts/create-release-tags.sh"
+          mkdir -p capabilities/sample-capability
+          printf '{"schema_version":1,"id":"sample-capability","version":"1.2.0","summary":"Capability release fixture","dependencies":[]}\n' > capabilities/sample-capability/capability.json
+          before_capability="$(git rev-parse HEAD)"
+          printf '{"kind":"capability","capability_id":"sample-capability","version":"1.2.0"}\n' > releases/requests/capability-sample-capability-v1.2.0.json
+          git add .
+          git commit -m "request capability release"
+          after_capability="$(git rev-parse HEAD)"
+          git push -q origin HEAD:main
+          GITHUB_EVENT_BEFORE="$before_capability" GITHUB_SHA="$after_capability" bash "$workspace_root/scripts/create-release-tags.sh"
+          git --git-dir="$temp_dir/remote.git" show-ref --verify --quiet refs/tags/capability/sample-capability/v1.2.0
+          GITHUB_EVENT_BEFORE="$before_capability" GITHUB_SHA="$after_capability" bash "$workspace_root/scripts/create-release-tags.sh"
           # Regression: the release request is in the first of two commits in one push.
           before_multi="$(git rev-parse HEAD)"
           mkdir -p projects/multi-project releases/requests
