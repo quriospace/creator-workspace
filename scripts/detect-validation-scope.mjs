@@ -6,7 +6,7 @@ const GROUPS=["build","backend","e2e","release","scripts","mcp","validation","pr
 const WORKFLOWS=new Set([".github/workflows/validate-workspace.yml",".github/workflows/preview-projects.yml",".github/workflows/deploy-production.yml"]);
 export function detectScope(files,{runAll=false}={}){
  const selected=Object.fromEntries(GROUPS.map(g=>[g,runAll]));if(runAll)return selected;
- for(const raw of files){const f=raw.replace(/^\.\//,"");if(!f)continue;
+ for(const raw of files){const f=raw.replace(/^\.\//,"");if(!f)continue;if(f===".gitignore"){selected.build=true;selected.e2e=true;}
   if(WORKFLOWS.has(f))selected.validation=true;
   if(f==="scripts/detect-validation-scope.mjs"||f==="tests/validation-scope.test.mjs"){selected.validation=true;continue;}
   if(f.startsWith("scripts/"))selected.scripts=true;
