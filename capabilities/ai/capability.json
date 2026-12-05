@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "ai",
+  "version": "1.0.0",
+  "summary": "Optional educational AI generation through the shared Cloudflare Workers AI service.",
+  "dependencies": [],
+  "client_entry": "client/index.ts",
+  "client_package": "@creator-workspace/ai",
+  "client_dependencies": {
+    "@creator-workspace/ai": "^1.0.0"
+  },
+  "server_entry": "server/index.ts"
+}

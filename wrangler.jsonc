@@ -4,6 +4,18 @@
   "main": "./_site/_worker.js",
   "compatibility_date": "2026-11-29",
   "previews": {},
+  "ai": { "binding": "AI" },
+  "ratelimits": [
+    {
+      "name": "AI_RATE_LIMITER",
+      "namespace_id": "1469613335",
+      "simple": { "limit": 5, "period": 60 }
+    }
+  ],
+  "vars": {
+    "AI_MODEL": "@cf/meta/llama-3.1-8b-instruct-fast",
+    "AI_ENABLED": "false"
+  },
   "assets": {
     "directory": "./_site",
     "binding": "ASSETS",

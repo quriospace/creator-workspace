@@ -27,7 +27,7 @@ Projects and capabilities declare direct dependencies as immutable pins:
 
 Capability dependencies are transitive. The build resolves the complete dependency closure from exact tags in Production and from the current PR source in Preview. A single deployed runtime currently requires one selected version per capability ID; conflicting versions fail validation instead of silently choosing one.
 
-Projects must not import capability implementation files through relative paths. They consume declared client packages or server services.
+Projects must not import capability implementation files through relative paths. They consume declared client packages or server services. The optional `ai` capability is a reference implementation for provider-backed educational inference; it remains disabled by default and must not be exposed broadly without identity or bot protection.
 
 ## Releasing a capability
 

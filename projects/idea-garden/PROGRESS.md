@@ -1,10 +1,11 @@
 # Idea Garden — progress
 
 ## Current state
+The 0.2.0 change demonstrates the independently versioned `ai` capability through the shared client. AI remains disabled by default; Preview confirms route composition and reports unavailable without invoking inference.
 The app is implemented and running in the Cloudflare branch preview. Supabase anonymous Auth and Turnstile CAPTCHA are configured for the development project and preview build. A tag-only release request is included in the workspace PR; the app is not selected for the public portfolio.
 
 ## Version
-0.1.0 — release requested; tag is created only after the request reaches `main`.
+0.2.0 — release requested; tag is created only after the request reaches `main`.
 
 ## Implemented
 - React + TypeScript + Vite app with create, edit, stage changes and delete flows.
@@ -24,6 +25,11 @@ The app is implemented and running in the Cloudflare branch preview. Supabase an
 - Latest full GitHub Actions validation on the current PR head remains outstanding.
 
 ## Next
+1. After merge, verify the capability and project immutable release tags.
+2. Verify the main-branch Production workflow triggered by the Worker configuration change and inspect the deployment result.
+3. Verify runtime health and the AI status route in PR Preview; inference remains disabled until an explicit, protected enablement decision.
+4. Keep Idea Garden off the public portfolio until separate publication, backend, abuse-control and production-configuration review.
+
 1. Run the updated Playwright suite and full GitHub Actions validation on the final PR head.
 2. Review the PR description and final file diff.
 3. After merge, confirm the immutable `project/idea-garden/v0.1.0` tag was created.

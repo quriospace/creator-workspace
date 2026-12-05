@@ -43,3 +43,7 @@ Remote Playwright MCP remains a separate optional developer tool, not an applica
 ## Runtime service lifecycle
 
 The Worker creates its API handler once per isolate. The first request initializes the capability dependency graph and each active capability's services once; the resulting composition is cached for that handler isolate. Capability service factories receive only isolate-stable bindings, build type, project catalogue and dependency services. They must not capture a Request or execution context. Route handlers receive a fresh request context on every invocation; request-specific data and mutable state belong in that handler/request scope, not in cached service construction.
+
+## AI capability
+
+The optional educational AI capability has ID `ai` and is consumed through the versioned `@creator-workspace/ai` client package. Its server module is composed by the shared runtime and owns Cloudflare Workers AI access. AI is disabled by default; public enablement requires an explicit identity/bot-protection and cost review. See [AI standard](AI_STANDARD.md).

@@ -1,0 +1,7 @@
+{
+  "name": "@creator-workspace/ai",
+  "version": "1.0.0",
+  "type": "module",
+  "exports": { ".": "./client/index.ts" },
+  "files": ["client"]
+}

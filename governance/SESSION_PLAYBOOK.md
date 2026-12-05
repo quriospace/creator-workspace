@@ -8,3 +8,6 @@ Preview and Production prepare different project selections into _src/, then use
 
 For browser changes, read BROWSER_VERIFICATION.md and verify actual behaviour in an available browser. When a PR is ready, comment exactly /preview. Preview uses the Development Supabase account; Production uses the separate Production Supabase account. Supabase is the data boundary; privacy/data-source integration is a separate task. The credentialed deploy step uses trusted configuration/tooling only. Merge only with explicit approval. Save progress and report branch/PR, checks, Preview URL and blockers.
 Home release proposal: 0.1.0 is the proposed initial release; keep its manifest, project catalogue, Production portfolio and append-only request aligned. Do not propose 0.2.0 unless a separately versioned release is intentionally prepared.
+
+
+The optional educational AI capability is identified as `ai` and consumed through `@creator-workspace/ai`. Keep `AI_ENABLED=false` unless an explicit enablement review confirms identity/bot protection, privacy and Cloudflare cost controls. Use Preview to verify capability composition and route availability; Preview does not invoke inference.

@@ -37,25 +37,41 @@ function sourceFiles(directory) {
 }
 
 try {
-  const packageFile = path.resolve("capabilities/supabase-data/package.json");
-  const capability = JSON.parse(readFileSync(packageFile, "utf8"));
-  if (capability.private || capability.name !== "@creator-workspace/supabase-data" || capability.version !== "1.0.0") {
-    throw new Error("Supabase data capability must be a publishable, versioned package.");
-  }
-  const tarballName = execFileSync("npm", ["pack", path.dirname(packageFile), "--pack-destination", packed, "--silent"], {
-    cwd: root,
-    encoding: "utf8"
-  }).trim().split("\n").at(-1);
-  const tarball = path.join(packed, tarballName);
-  if (!existsSync(tarball)) throw new Error("npm pack did not create the capability tarball.");
-  console.log("Packed capability package: " + tarballName);
-
   copyProject(path.resolve("projects/idea-garden"), project);
   const manifest = JSON.parse(readFileSync(path.join(project, "project.json"), "utf8"));
-  if (!manifest.capabilities?.some(pin => pin.id === "supabase-data" && pin.version === capability.version && pin.tag === "capability/supabase-data/v" + capability.version)) throw new Error("Idea Garden must explicitly pin the supabase-data capability release.");
   const projectPackageFile = path.join(project, "package.json");
   const projectPackage = JSON.parse(readFileSync(projectPackageFile, "utf8"));
-  projectPackage.dependencies["@creator-workspace/supabase-data"] = "file:" + tarball;
+  const clientPackages = [];
+
+  for (const pin of manifest.capabilities ?? []) {
+    const capabilityDirectory = path.resolve("capabilities", pin.id);
+    const capability = JSON.parse(readFileSync(path.join(capabilityDirectory, "capability.json"), "utf8"));
+    const expectedTag = "capability/" + pin.id + "/v" + pin.version;
+    if (capability.id !== pin.id || capability.version !== pin.version || pin.tag !== expectedTag) {
+      throw new Error("Idea Garden has an invalid capability release pin: " + pin.id);
+    }
+    if (!capability.client_package) continue;
+
+    const packageFile = path.join(capabilityDirectory, "package.json");
+    if (!existsSync(packageFile)) throw new Error("Missing client package metadata for capability " + pin.id);
+    const packageMetadata = JSON.parse(readFileSync(packageFile, "utf8"));
+    if (packageMetadata.private || packageMetadata.name !== capability.client_package || packageMetadata.version !== capability.version) {
+      throw new Error("Capability client package identity/version mismatch: " + pin.id);
+    }
+    if (!projectPackage.dependencies?.[capability.client_package]) {
+      throw new Error("Idea Garden must declare client package " + capability.client_package);
+    }
+    const tarballName = execFileSync("npm", ["pack", capabilityDirectory, "--pack-destination", packed, "--silent"], {
+      cwd: root,
+      encoding: "utf8"
+    }).trim().split("\n").at(-1);
+    const tarball = path.join(packed, tarballName);
+    if (!existsSync(tarball)) throw new Error("npm pack did not create the capability tarball: " + pin.id);
+    projectPackage.dependencies[capability.client_package] = "file:" + tarball;
+    clientPackages.push({ id: pin.id, name: capability.client_package, tarballName });
+    console.log("Packed capability package: " + tarballName);
+  }
+  if (!clientPackages.length) throw new Error("Idea Garden must consume at least one independently packaged client capability.");
   writeFileSync(projectPackageFile, JSON.stringify(projectPackage, null, 2) + "\n");
 
   const env = { ...process.env };
@@ -72,7 +88,7 @@ try {
       throw new Error("Project source imports private kit source by relative path: " + file);
     }
   }
-  console.log("Independent Idea Garden build passed using the packed capability package.");
+  console.log("Independent Idea Garden build passed using " + clientPackages.length + " packed capability package(s).");
 } finally {
   rmSync(temporary, { recursive: true, force: true });
 }

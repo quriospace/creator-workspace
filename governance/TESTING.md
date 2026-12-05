@@ -19,3 +19,7 @@ A pull request may propose a release request and validate it, but cannot create 
 The Preview artifact validator checks the compiled Worker, public portfolio and project manifests, normalized route uniqueness, public/private artifact boundaries and forbidden files. Home is a normal project at the root route; Preview validation no longer depends on the retired generated `creator/profile.json`.
 
 Each project is built independently from its own package manifest and build script. The workspace runtime registry consumes compiled project server artifacts, not project source files. Backend checks are static; the synthetic two-user RLS and event-trigger SQL scripts remain manual Development database tests.
+
+## AI capability validation
+
+The AI capability test suite covers request validation, bounded input/output, disabled-by-default behavior, safe prompt construction, provider failure handling and rate-limit fail-closed behavior. The Preview smoke test verifies that a project-pinned AI capability is composed and its status route is reachable without invoking inference. The trusted Preview Worker intentionally has no AI binding, so its status is unavailable by design.

@@ -15,6 +15,11 @@
       "id": "supabase-data",
       "version": "1.0.0",
       "summary": "Optional browser-side Supabase anonymous identity and app-scoped record helpers."
+    },
+    {
+      "id": "ai",
+      "version": "1.0.0",
+      "summary": "Optional educational AI generation through the shared Cloudflare Workers AI service."
     }
   ]
 }

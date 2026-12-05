@@ -1,0 +1,111 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { capability } from "../capabilities/ai/server/index.js";
+
+type Env = {
+  AI_ENABLED?: string;
+  AI_MODEL?: string;
+  AI?: { run: (model: string, input: { prompt: string; max_tokens: number; temperature: number }) => Promise<unknown> };
+  AI_RATE_LIMITER?: { limit: (options: { key: string }) => Promise<{ success: boolean }> };
+};
+function fixture(overrides: Partial<Env> = {}) {
+  const calls: Array<{ model?: string; input?: unknown; key?: string }> = [];
+  const env: Env = {
+    AI_ENABLED: "true", AI_MODEL: "@cf/meta/llama-3.1-8b-instruct-fast",
+    AI: { async run(model, input) { calls.push({ model, input }); return { response: "A clear explanation." }; } },
+    AI_RATE_LIMITER: { async limit({ key }) { calls.push({ key }); return { success: true }; } },
+    ...overrides
+  };
+  return { env, calls };
+}
+function invoke(method: string, path: string, env: Env, body?: unknown, headers: Record<string, string> = {}) {
+  const route = capability.routes?.find(item => item.method === method && item.path === path);
+  assert.ok(route, "expected capability route");
+  const request = new Request("https://example.test" + path, {
+    method,
+    headers: { ...(body === undefined ? {} : { "content-type": "application/json" }), "CF-Connecting-IP": "203.0.113.10", ...headers },
+    ...(body === undefined ? {} : { body: typeof body === "string" ? body : JSON.stringify(body) })
+  });
+  return route.handler({ request, env, executionContext: { waitUntil() {} }, capabilities: {}, buildType: "preview", projects: [] } as never);
+}
+
+test("status reports tasks without invoking inference", async () => {
+  const { env, calls } = fixture();
+  const response = await invoke("GET", "/status", env);
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { available: true, tasks: ["explain", "summarize", "practice", "tutor"] });
+  assert.equal(calls.length, 0);
+});
+test("status reports disabled configuration as unavailable", async () => {
+  const { env } = fixture({ AI_ENABLED: "false" });
+  assert.equal((await (await invoke("GET", "/status", env)).json()).available, false);
+});
+test("valid request uses configured model, bounded output and safe educational prompt", async () => {
+  const { env, calls } = fixture();
+  const response = await invoke("POST", "/generate", env, {
+    task: "explain", input: "Explain equivalent fractions", context: "A fraction is part of a whole.", level: "middle"
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { response: "A clear explanation." });
+  const modelCall = calls.find(call => call.model);
+  assert.equal(modelCall?.model, env.AI_MODEL);
+  assert.equal((modelCall?.input as { max_tokens: number }).max_tokens, 512);
+  assert.match((modelCall?.input as { prompt: string }).prompt, /middle-school language/i);
+  assert.match((modelCall?.input as { prompt: string }).prompt, /untrusted content/i);
+  assert.match((modelCall?.input as { prompt: string }).prompt, /equivalent fractions/i);
+});
+test("rate limiter receives the Cloudflare client IP", async () => {
+  const { env, calls } = fixture();
+  await invoke("POST", "/generate", env, { task: "tutor", input: "Help me revise" });
+  assert.deepEqual(calls.find(call => call.key), { key: "203.0.113.10" });
+});
+test("rate limited requests do not invoke inference", async () => {
+  const { env, calls } = fixture({ AI_RATE_LIMITER: { async limit() { return { success: false }; } } });
+  const response = await invoke("POST", "/generate", env, { task: "tutor", input: "Help me revise" });
+  assert.equal(response.status, 429);
+  assert.equal(calls.some(call => call.model), false);
+});
+test("missing or failing limiter fails closed", async () => {
+  for (const AI_RATE_LIMITER of [undefined, { async limit() { throw new Error("limiter down"); } }]) {
+    const { env, calls } = fixture({ AI_RATE_LIMITER });
+    const response = await invoke("POST", "/generate", env, { task: "tutor", input: "Help me revise" });
+    assert.equal(response.status, 503);
+    assert.equal(calls.some(call => call.model), false);
+  }
+});
+test("AI is disabled by default until explicitly enabled", async () => {
+  const { env, calls } = fixture({ AI_ENABLED: "false" });
+  const response = await invoke("POST", "/generate", env, { task: "tutor", input: "Help me revise" });
+  assert.equal(response.status, 503);
+  assert.equal(calls.some(call => call.model), false);
+});
+test("missing AI binding reports unavailable", async () => {
+  const { env } = fixture({ AI: undefined });
+  assert.equal((await invoke("POST", "/generate", env, { task: "tutor", input: "Help me revise" })).status, 503);
+});
+test("rejects non-JSON, malformed JSON, unsupported tasks and invalid levels", async () => {
+  const { env } = fixture();
+  assert.equal((await invoke("POST", "/generate", env, "hello", { "content-type": "text/plain" })).status, 415);
+  assert.equal((await invoke("POST", "/generate", env, "{")).status, 400);
+  assert.equal((await invoke("POST", "/generate", env, { task: "freeform", input: "Hello" })).status, 400);
+  assert.equal((await invoke("POST", "/generate", env, { task: "explain", input: "Hello", level: "unbounded" })).status, 400);
+});
+test("rejects empty, oversized and non-text inputs", async () => {
+  const { env } = fixture();
+  assert.equal((await invoke("POST", "/generate", env, { task: "explain", input: " " })).status, 400);
+  assert.equal((await invoke("POST", "/generate", env, { task: "explain", input: "x".repeat(4001) })).status, 400);
+  assert.equal((await invoke("POST", "/generate", env, { task: "explain", input: "x", context: { private: true } })).status, 400);
+  assert.equal((await invoke("POST", "/generate", env, { task: "explain", input: "x", context: "y".repeat(4001) })).status, 400);
+});
+test("rejects oversized bodies before inference", async () => {
+  const { env, calls } = fixture();
+  const response = await invoke("POST", "/generate", env, "x".repeat(12001));
+  assert.equal(response.status, 413);
+  assert.equal(calls.some(call => call.model), false);
+});
+test("provider failures return generic errors", async () => {
+  const { env } = fixture({ AI: { async run() { throw new Error("private provider detail"); } } });
+  const response = await invoke("POST", "/generate", env, { task: "tutor", input: "Help me" });
+  assert.equal(response.status, 503);
+  assert.doesNotMatch(await response.text(), /private provider detail/);
+});
