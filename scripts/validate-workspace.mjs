@@ -77,12 +77,13 @@ function resolvePinnedCapability(pin) {
     fail("Pinned capability release is unavailable: " + pin.tag);
   }
 }
-function assertReleaseSourceUnchanged(tag, directory, label) {
+function assertReleaseSourceUnchanged(tag, directory, label, documentationFiles = []) {
   try { execFileSync("git", ["rev-parse", "--verify", "refs/tags/" + tag], { stdio: "ignore" }); }
   catch { return; }
-  try { execFileSync("git", ["diff", "--quiet", tag, "--", directory], { stdio: "ignore" }); }
+  const excluded = documentationFiles.map(file => ":(exclude)" + directory + "/" + file);
+  try { execFileSync("git", ["diff", "--quiet", tag, "--", directory, ...excluded], { stdio: "ignore" }); }
   catch (error) {
-    if (error.status === 1) fail(label + " source changed without a version bump: " + tag);
+    if (error.status === 1) fail(label + " build source changed without a version bump: " + tag);
     throw error;
   }
 }
@@ -105,7 +106,7 @@ function validateCapabilityGraph(pin) {
 for (const [id, manifest] of capabilities) {
   const pin = { id, version: manifest.version, tag: "capability/" + id + "/v" + manifest.version };
   validateCapabilityGraph(pin);
-  assertReleaseSourceUnchanged(pin.tag, "capabilities/" + id, "Capability");
+  assertReleaseSourceUnchanged(pin.tag, "capabilities/" + id, "Capability", ["README.md", "CHANGELOG.md"]);
 }
 for (const id of registeredCapabilities.keys()) if (!capabilities.has(id)) fail("Capability registry entry has no source directory: " + id);
 
@@ -123,7 +124,7 @@ for (const item of registry.projects) {
       project.current_version !== item.current_version || !["idea", "experiment", "building", "paused", "released"].includes(project.status)) {
     fail("Project metadata mismatch " + item.id);
   }
-  assertReleaseSourceUnchanged("project/" + item.id + "/v" + project.current_version, "projects/" + item.id, "Project");
+  assertReleaseSourceUnchanged("project/" + item.id + "/v" + project.current_version, "projects/" + item.id, "Project", ["README.md", "PROGRESS.md", "CHANGELOG.md", "BROWSER_VERIFICATION.md"]);
   const hasPackage = existsSync(path.join(directory, "package.json"));
   const pkg = hasPackage ? read(path.join(directory, "package.json")) : {};
   if (hasPackage && !pkg.scripts?.build) fail(item.id + " must own its build command.");
@@ -147,7 +148,7 @@ for (const project of portfolio.projects) {
   if (!validId(project.project_id) || !seenProjects.has(project.project_id) || selected.has(project.project_id) ||
       !validVersion(project.version) || project.tag !== "project/" + project.project_id + "/v" + project.version) fail("Invalid portfolio entry.");
   selected.add(project.project_id);
-  assertReleaseSourceUnchanged(project.tag, "projects/" + project.project_id, "Project");
+  assertReleaseSourceUnchanged(project.tag, "projects/" + project.project_id, "Project", ["README.md", "PROGRESS.md", "CHANGELOG.md", "BROWSER_VERIFICATION.md"]);
   try { execFileSync("git", ["cat-file", "-e", project.tag + ":projects/" + project.project_id + "/index.html"], { stdio: "ignore" }); }
   catch {
     const request = "releases/requests/" + project.project_id + "-v" + project.version + ".json";
