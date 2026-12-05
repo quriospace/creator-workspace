@@ -93,6 +93,7 @@ export function detectScope(files, { runAll = false } = {}) {
       if (file.startsWith("capabilities/") || file.startsWith("projects/")) {
         scope.build = true;
         scope.e2e = true;
+        scope.registry = true;
       }
       continue;
     }
