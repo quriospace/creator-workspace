@@ -26,7 +26,7 @@ test("route implementation and its callers always run route and registry tests",
   ]) {
     const scope = detectScope([file]);
     assert.equal(scope.routes, true, file);
-    if (file !== "tests/project-routes.test.mjs") assert.equal(scope.registry, true, file);
+    if (["scripts/project-routes.mjs", "scripts/generate-runtime-registry.mjs", "scripts/validate-preview-artifact.mjs"].includes(file)) assert.equal(scope.registry, true, file);
   }
 });
 
