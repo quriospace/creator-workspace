@@ -10,4 +10,4 @@ The React/Vite and static-site starters are implementation choices; the project 
 
 Preview builds every registered project independently from the prospective PR merge commit, then assembles the artifacts and server bundle. Production builds immutable portfolio-selected project releases. Credentialed deployment uses trusted configuration/tooling only. Do not merge without explicit approval. Report branch, PR, checks, Preview URL and blockers.
 
-For educational AI, read governance/AI_STANDARD.md and use the independently versioned `ai` capability through `@creator-workspace/ai`. Do not add provider credentials or direct model calls; keep AI disabled until identity/bot protection and cost controls are reviewed.
+For educational AI, read governance/AI_STANDARD.md and use the independently versioned `ai` capability through `@creator-workspace/ai`. Do not add provider credentials or direct model calls. Production AI remains disabled; PR Preview enables it by default behind the shared Preview-only per-IP rate limiter. Treat Preview endpoints as public and never assume rate limiting is authentication or a global spend cap.
