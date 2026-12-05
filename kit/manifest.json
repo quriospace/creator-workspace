@@ -20,10 +20,7 @@
     ".github/workflows/",
     "package.json",
     "playwright.config.ts",
-    "wrangler.jsonc",
-    "index.html",
-    "assets/",
-    "creator/profile.defaults.json"
+    "wrangler.jsonc"
   ],
   "creator_owned_paths": [
     "projects/",

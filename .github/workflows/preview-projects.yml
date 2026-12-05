@@ -200,7 +200,6 @@ jobs:
       contents: read
     env:
       E2E_BASE_URL: ${{ needs.deploy.outputs.preview_url }}
-      E2E_EXPECT_SYNTHETIC_PROFILE: "true"
     steps:
       - name: Check out the exact prospective merge commit for its smoke test
         uses: actions/checkout@v4
@@ -253,7 +252,7 @@ jobs:
               "- Prospective merge: " + process.env.MERGE_SHA.slice(0, 12),
               "- Preview: " + process.env.PREVIEW_URL,
               "",
-              "This preview uses a Preview-only manifest generated from projects registered in the PR, including unreleased demo apps, with the synthetic creator profile. The build used only public Development Supabase and Turnstile site-key configuration; it had no production backend settings, Cloudflare credentials or creator-profile variables. Comment /preview again after further changes."
+              "This preview uses the projects registered in the PR and the Development Supabase account configuration. Project APIs receive an explicit preview build type. Comment /preview again after further changes."
             ].join("\n");
             await github.rest.issues.createComment({
               owner: context.repo.owner,

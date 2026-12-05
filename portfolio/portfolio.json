@@ -1,4 +1,14 @@
 {
   "schema_version": 1,
-  "projects": []
+  "projects": [
+    {
+      "project_id": "home",
+      "version": "0.1.0",
+      "tag": "project/home/v0.1.0",
+      "title": "Home",
+      "summary": "The creator's home page and project directory.",
+      "category": "platform",
+      "route_prefix": "/home"
+    }
+  ]
 }

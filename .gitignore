@@ -1,5 +1,7 @@
 node_modules/
 _site/
+_src/
+_build/
 _preview/
 _runtime-source/
 src/generated/runtime-registry.ts

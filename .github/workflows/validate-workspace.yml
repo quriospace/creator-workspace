@@ -99,29 +99,26 @@ jobs:
       - name: Check script syntax
         if: steps.scope.outputs.scripts == 'true'
         run: |
+          node --check scripts/prepare-project-sources.mjs
           node --check scripts/build-project.mjs
           node --check scripts/test-independent-project-build.mjs
           node --check scripts/create-project.mjs
           node --check scripts/generate-runtime-registry.mjs
           node --check scripts/validate-workspace.mjs
           node --check scripts/validate-backend.mjs
-          node --check scripts/write-creator-profile.mjs
           node --check scripts/validate-preview-artifact.mjs
-          CREATOR_DISPLAY_NAME="Preview must ignore this" node scripts/write-creator-profile.mjs preview _profile-preview.json
-          node --input-type=module -e 'import fs from "node:fs"; const expected=JSON.parse(fs.readFileSync("creator/profile.defaults.json","utf8")); const actual=JSON.parse(fs.readFileSync("_profile-preview.json","utf8")); if(JSON.stringify(actual)!==JSON.stringify(expected)) throw new Error("Preview profile does not match canonical defaults");'
-          CREATOR_DISPLAY_NAME="CI Creator" node scripts/write-creator-profile.mjs production _profile-production.json
-          jq -e '.display_name == "CI Creator"' _profile-production.json >/dev/null
-          rm -f _profile-preview.json _profile-production.json
           bash -n scripts/build-worker-assets.sh
           bash -n scripts/build-preview.sh
           bash -n scripts/build-runtime.sh
+          bash -n scripts/build-site.sh
+          bash -n scripts/build-site.sh
           bash -n scripts/build-test-site.sh
           bash -n scripts/create-release-tags.sh
       - name: Test project creation, TypeScript checks and production/preview builds
         if: steps.scope.outputs.build == 'true'
         run: |
           temp_dir="$(mktemp -d)"
-          cp -R projects starter portfolio creator shared assets content images scripts index.html supabase governance capabilities platform src schemas package.json .gitignore wrangler.jsonc "$temp_dir/"
+          cp -R projects starter portfolio creator shared content images scripts supabase governance capabilities platform src schemas package.json .gitignore wrangler.jsonc "$temp_dir/"
           cd "$temp_dir"
           npm install --no-package-lock --no-audit --no-fund
           node scripts/create-project.mjs sample-project "Sample Project" "Temporary validation fixture" learning
@@ -150,8 +147,6 @@ jobs:
           node scripts/validate-workspace.mjs
           bash scripts/build-worker-assets.sh
           test -s _site/_worker.js
-          test -s _site/creator/profile.json
-          node --input-type=module -e 'import fs from "node:fs"; const expected=JSON.parse(fs.readFileSync("creator/profile.defaults.json","utf8")); const actual=JSON.parse(fs.readFileSync("_site/creator/profile.json","utf8")); if(JSON.stringify(actual)!==JSON.stringify(expected)) throw new Error("Production default profile does not match canonical defaults");'
           test -s _site/projects/sample-project/index.html
           test ! -e _site/projects/idea-garden/index.html
           test -s _site/projects/sample-project/project.json
@@ -161,18 +156,19 @@ jobs:
           VITE_TURNSTILE_SITE_KEY="preview-turnstile-site-key" \
           bash scripts/build-preview.sh
           test -s _site/_worker.js
+          test -s _site/home/index.html
+          test -s _build/projects/home/server.js
+          test ! -e _site/home/server.js
           grep -R -Fq "https://preview-dev.example.supabase.co" _site/projects/idea-garden/assets
           grep -R -Fq "sb_publishable_preview_test" _site/projects/idea-garden/assets
           grep -R -Fq "preview-turnstile-site-key" _site/projects/idea-garden/assets
-          test -s _site/creator/profile.json
-          node --input-type=module -e 'import fs from "node:fs"; const expected=JSON.parse(fs.readFileSync("creator/profile.defaults.json","utf8")); const actual=JSON.parse(fs.readFileSync("_site/creator/profile.json","utf8")); if(JSON.stringify(actual)!==JSON.stringify(expected)) throw new Error("Preview profile does not match canonical defaults");'
+          test -s _site/home/index.html
+          test -s _build/projects/home/server.js
+          test ! -e _site/home/server.js
           node scripts/validate-preview-artifact.mjs _site
-          test -s _preview/index.html
-          test -s _preview/projects/sample-project/index.html
           test -s _site/projects/idea-garden/index.html
           test -s _build/projects/idea-garden/server.js
           test ! -e _site/projects/idea-garden/server.js
-          test -s _preview/projects/sample-project/project.json
       - name: Test immutable, idempotent and publish release automation
         if: steps.scope.outputs.release == 'true'
         run: |

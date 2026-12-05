@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Public portfolio selection",
+  "title": "Published project selection",
   "type": "object",
   "required": ["schema_version", "projects"],
   "properties": {
@@ -17,7 +17,8 @@
           "title": { "type": "string", "minLength": 1 },
           "summary": { "type": "string", "minLength": 1 },
           "category": { "type": "string", "minLength": 1 },
-          "featured": { "type": "boolean" }
+          "featured": { "type": "boolean" },
+          "route_prefix": { "type": "string", "pattern": "^/[a-z0-9]+(?:-[a-z0-9]+)*(?:/[a-z0-9]+(?:-[a-z0-9]+)*)*$" }
         },
         "additionalProperties": false
       }
