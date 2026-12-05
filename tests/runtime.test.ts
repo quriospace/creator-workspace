@@ -12,3 +12,26 @@ test("capabilities are opt-in",async()=>{const api=createApiHandler({capabilityM
 test("unknown route and method are distinct",async()=>{const api=createApiHandler({capabilityModules:[clock,greeting],projectModules:[demo]},"preview",projects);assert.equal((await api(new Request("https://x/api/projects/demo/nope"),{},ctx)).status,404);assert.equal((await api(new Request("https://x/api/projects/demo/status",{method:"POST"}),{},ctx)).status,405);});
 test("runtime dependency cycles fail closed",async()=>{const a:CapabilityModule={kind:"capability",id:"a",dependencies:["b"]},b:CapabilityModule={kind:"capability",id:"b",dependencies:["a"]};const api=createApiHandler({capabilityModules:[a,b],projectModules:[{...empty,capabilities:["a"]}]},"preview",[]);assert.equal((await api(new Request("https://x/api/projects/empty/health"),{},ctx)).status,500);});
 test("project health route is reserved",async()=>{const invalid:ProjectModule={kind:"project",id:"invalid",capabilities:[],routes:[{method:"GET",path:"/health",handler:()=>Response.json({})}]};const api=createApiHandler({capabilityModules:[],projectModules:[invalid]},"preview",[]);assert.equal((await api(new Request("https://x/api/projects/invalid/health"),{},ctx)).status,500);});
+
+test("runtime services initialize once per handler isolate without request-scoped state",async()=>{
+  let initialized=0;
+  const isolated:CapabilityModule={kind:"capability",id:"isolated",createServices:context=>{
+    initialized++;assert.equal("request" in context,false);assert.equal("executionContext" in context,false);return{value:"shared"};
+  },routes:[{method:"GET",path:"/state",handler:({request,capabilities})=>Response.json({value:(capabilities.isolated as {value:string}).value,requestId:request.headers.get("x-request-id")})}]};
+  const api=createApiHandler({capabilityModules:[isolated],projectModules:[{kind:"project",id:"demo",capabilities:["isolated"],routes:[]}]}, "preview", projects);
+  const env={binding:"isolate"};
+  const first=await api(new Request("https://x/api/capabilities/isolated/state",{headers:{"x-request-id":"one"}}),env,ctx);
+  const second=await api(new Request("https://x/api/capabilities/isolated/state",{headers:{"x-request-id":"two"}}),env,ctx);
+  assert.deepEqual(await first.json(),{value:"shared",requestId:"one"});assert.deepEqual(await second.json(),{value:"shared",requestId:"two"});assert.equal(initialized,1);
+});
+test("API paths canonicalize repeated separators, trailing slashes and encoded segments",async()=>{
+  const api=createApiHandler({capabilityModules:[clock,greeting],projectModules:[demo]},"preview",projects);
+  for(const url of ["https://x/api//projects//%64emo/status///","https://x/api/projects/demo/status/"]){
+    const response=await api(new Request(url),{},ctx);assert.equal(response.status,200,url);
+  }
+});
+test("encoded path separators are rejected instead of changing route boundaries",async()=>{
+  const api=createApiHandler({capabilityModules:[clock,greeting],projectModules:[demo]},"preview",projects);
+  assert.equal((await api(new Request("https://x/api/projects/demo/status%2Fadmin"),{},ctx)).status,400);
+});
+

@@ -6,7 +6,8 @@ import { pathToFileURL } from "node:url";
 const GROUPS = ["workspace", "backend", "browser", "release", "mcp", "production", "release_tags"];
 const VALIDATION_GROUPS = ["workspace", "backend", "browser", "release", "mcp"];
 const emptyScope = () => Object.fromEntries(GROUPS.map(group => [group, false]));
-const fullValidation = () => ({ ...emptyScope(), ...Object.fromEntries(VALIDATION_GROUPS.map(group => [group, true])) });
+const fullValidation = () => Object.fromEntries(VALIDATION_GROUPS.map(group => [group, true]));
+function selectAllValidation(scope) { for (const group of VALIDATION_GROUPS) scope[group] = true; }
 
 function isDocumentation(file) {
   if (/\.md$/i.test(file)) {
@@ -17,6 +18,12 @@ function isDocumentation(file) {
   return /^(?:LICENSE|NOTICE|CODE_OF_CONDUCT|CONTRIBUTING)(?:\..+)?$/i.test(file);
 }
 
+const productionBuildScripts = new Set([
+  "scripts/build-capabilities.mjs", "scripts/build-project.mjs",
+  "scripts/prepare-project-sources.mjs", "scripts/generate-runtime-registry.mjs",
+  "scripts/project-routes.mjs", "scripts/build-worker-assets.sh",
+  "scripts/build-runtime.sh", "scripts/build-site.sh"
+]);
 const workspaceScripts = new Set([
   "scripts/detect-validation-scope.mjs", "scripts/build-capabilities.mjs",
   "scripts/build-project.mjs", "scripts/prepare-project-sources.mjs",
@@ -28,7 +35,7 @@ const workspaceScripts = new Set([
 ]);
 
 export function detectScope(files, { runAll = false } = {}) {
-  if (runAll) return fullValidation();
+  if (runAll) return { ...emptyScope(), ...fullValidation() };
   const scope = emptyScope();
   for (const raw of files) {
     const file = raw.replace(/^\.\//, "").replace(/\\/g, "/");
@@ -41,7 +48,7 @@ export function detectScope(files, { runAll = false } = {}) {
       scope.release = true; scope.release_tags = true; continue;
     }
     if (file.startsWith(".github/workflows/") || file.startsWith(".github/actions/")) {
-      Object.assign(scope, fullValidation()); continue;
+      selectAllValidation(scope); continue;
     }
     if (file.startsWith("tools/remote-playwright-mcp/") || file === "kit/manifest.json") {
       scope.mcp = true; continue;
@@ -64,24 +71,25 @@ export function detectScope(files, { runAll = false } = {}) {
       if (["tests/validation-scope.test.mjs", "tests/project-routes.test.mjs",
         "tests/runtime.test.ts", "tests/runtime-registry.test.mjs"].includes(file)) scope.workspace = true;
       else if (file === "tests/release-requests.test.mjs") scope.release = true;
-      else Object.assign(scope, fullValidation());
+      else selectAllValidation(scope);
       continue;
     }
     if (file.startsWith("scripts/")) {
-      if (workspaceScripts.has(file)) scope.workspace = true;
-      else Object.assign(scope, fullValidation());
+      if (workspaceScripts.has(file)) { scope.workspace = true; if (productionBuildScripts.has(file)) scope.production = true; }
+      else selectAllValidation(scope);
       continue;
     }
-    if (file.startsWith("projects/") || file.startsWith("capabilities/") ||
-        file.startsWith("platform/") || file.startsWith("starter/") ||
-        file.startsWith("src/") || file.startsWith("schemas/")) {
+    if (file.startsWith("platform/") || file.startsWith("src/") || file.startsWith("schemas/")) {
+      scope.workspace = true; scope.browser = true; scope.production = true; continue;
+    }
+    if (file.startsWith("projects/") || file.startsWith("capabilities/") || file.startsWith("starter/")) {
       scope.workspace = true; scope.browser = true; continue;
     }
     if (file === ".gitignore") { scope.workspace = true; scope.browser = true; continue; }
     if (["package.json", "package-lock.json", "npm-shrinkwrap.json", "wrangler.jsonc", "tsconfig.json"].includes(file)) {
-      Object.assign(scope, fullValidation()); continue;
+      selectAllValidation(scope); continue;
     }
-    Object.assign(scope, fullValidation());
+    selectAllValidation(scope);
   }
   return scope;
 }

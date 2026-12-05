@@ -10,16 +10,17 @@ const cases = [
   ["project Markdown input",["projects/demo/README.md"],{workspace:true,browser:true}],
   ["capability source",["capabilities/greeting/server/index.ts"],{workspace:true,browser:true}],
   ["capability Markdown input",["capabilities/greeting/README.md"],{workspace:true,browser:true}],
-  ["platform runtime",["platform/runtime/router.ts"],{workspace:true,browser:true}],
-  ["Worker entrypoint",["src/worker.ts"],{workspace:true,browser:true}],
+  ["platform runtime",["platform/runtime/router.ts"],{workspace:true,browser:true,production:true}],
+  ["Worker entrypoint",["src/worker.ts"],{workspace:true,browser:true,production:true}],
   ["starter source",["starter/react-vite/src/App.tsx"],{workspace:true,browser:true}],
   ["starter Markdown input",["starter/react-vite/README.md"],{workspace:true,browser:true}],
   ["route implementation",["scripts/project-routes.mjs"],{workspace:true}],
   ["route unit test",["tests/project-routes.test.mjs"],{workspace:true}],
   ["route validator",["scripts/validate-preview-artifact.mjs"],{workspace:true}],
-  ["site route assembly",["scripts/build-site.sh"],{workspace:true}],
+  ["site route assembly",["scripts/build-site.sh"],{workspace:true,production:true}],
   ["runtime unit test",["tests/runtime.test.ts"],{workspace:true}],
-  ["runtime registry implementation",["scripts/generate-runtime-registry.mjs"],{workspace:true}],
+  ["runtime registry implementation",["scripts/generate-runtime-registry.mjs"],{workspace:true,production:true}],
+  ["runtime schema",["schemas/project.schema.json"],{workspace:true,browser:true,production:true}],
   ["runtime registry test",["tests/runtime-registry.test.mjs"],{workspace:true}],
   ["release request validator",["scripts/validate-release-requests.mjs"],{release:true}],
   ["release request tests",["tests/release-requests.test.mjs"],{release:true}],
@@ -52,11 +53,16 @@ test("unknown source, test, script and configuration paths fail safe",()=>{
   for(const file of ["new-root-config.toml","adapters/new-worker-adapter.ts","tests/new-suite.test.ts","scripts/new-tool.mjs",".github/dependabot.yml","config/runtime.json"]) assert.deepEqual(detectScope([file]),expected(all),file);
 });
 test("combined changes union selected jobs",()=>{
-  assert.deepEqual(detectScope(["governance/TESTING.md","scripts/project-routes.mjs","supabase/migrations/example.sql","releases/requests/demo-v1.0.0.json","tools/remote-playwright-mcp/src/index.ts"]),expected({workspace:true,backend:true,release:true,mcp:true,release_tags:true}));
+  assert.deepEqual(detectScope(["governance/TESTING.md","scripts/project-routes.mjs","supabase/migrations/example.sql","releases/requests/demo-v1.0.0.json","tools/remote-playwright-mcp/src/index.ts"]),expected({workspace:true,backend:true,release:true,mcp:true,production:true,release_tags:true}));
 });
 test("validation selection is independent from Production and release-tag decisions",()=>{
-  for(const file of ["projects/demo/src/App.tsx","capabilities/greeting/server/index.ts","platform/runtime/router.ts","new-root-config.toml"]) assert.equal(detectScope([file]).production,false,file);
+  for(const file of ["projects/demo/src/App.tsx","capabilities/greeting/server/index.ts","starter/react-vite/src/App.tsx"]) assert.equal(detectScope([file]).production,false,file);
+  for(const file of ["platform/runtime/router.ts","src/worker.ts","schemas/project.schema.json","scripts/build-site.sh","scripts/generate-runtime-registry.mjs"]) assert.equal(detectScope([file]).production,true,file);
   assert.equal(detectScope(["releases/requests/demo-v1.0.0.json"]).production,false);
   assert.equal(detectScope(["releases/portfolio.json"]).production,true);
 });
 test("manual full validation selects all validation jobs but no deployment action",()=>assert.deepEqual(detectScope([],{runAll:true}),expected(all)));
+test("combined unknown paths cannot erase Production or immutable release-tag selection",()=>{
+  assert.deepEqual(detectScope(["releases/requests/demo-v1.0.0.json","config/new-runtime.toml"]),expected({workspace:true,backend:true,browser:true,release:true,mcp:true,release_tags:true}));
+  assert.deepEqual(detectScope(["releases/portfolio.json",".github/workflows/deploy-production.yml"]),expected({workspace:true,backend:true,browser:true,release:true,mcp:true,production:true}));
+});
