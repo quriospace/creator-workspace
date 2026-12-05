@@ -30,7 +30,7 @@ const cases = [
   ["backend validator",["scripts/validate-backend.mjs"],{backend:true}],
   ["Supabase capability",["capabilities/supabase-data/client/index.ts"],{backend:true,workspace:true,browser:true}],
   ["project backend adapter",["projects/demo/src/lib/data.ts"],{backend:true,workspace:true,browser:true}],
-  ["remote MCP service",["tools/remote-playwright-mcp/src/index.ts"],{mcp:true}],
+  ["workspace MCP implementation",["platform/mcp/src/index.ts"],{workspace:true,browser:true,mcp:true,production:true}],
   ["remote MCP manifest",["kit/manifest.json"],{mcp:true}],
   ["release tag automation",["scripts/create-release-tags.sh"],{release:true}],
   ["release request",["releases/requests/demo-v1.0.0.json"],{release:true,release_tags:true}],
@@ -71,4 +71,23 @@ test("root dependency lockfiles and Wrangler config select Production as well as
   for(const file of ["package-lock.json","npm-shrinkwrap.json","pnpm-lock.yaml","yarn.lock","bun.lock","bun.lockb","wrangler.jsonc"]) {
     assert.deepEqual(detectScope([file]),expected({...all,production:true}),file);
   }
+});
+
+test("workflow-only PRs without the workspace MCP implementation skip MCP validation",()=>{
+  assert.deepEqual(
+    detectScope([".github/workflows/validate-workspace.yml"],{mcpSourcePresent:false}),
+    expected({workspace:true,backend:true,browser:true,release:true})
+  );
+});
+test("workflow changes retain MCP validation when the workspace implementation exists",()=>{
+  assert.deepEqual(
+    detectScope([".github/workflows/validate-workspace.yml"],{mcpSourcePresent:true}),
+    expected(all)
+  );
+});
+test("full validation skips the unavailable MCP job before the implementation is present",()=>{
+  assert.deepEqual(
+    detectScope([],{runAll:true,mcpSourcePresent:false}),
+    expected({workspace:true,backend:true,browser:true,release:true})
+  );
 });
