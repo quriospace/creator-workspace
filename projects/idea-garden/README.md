@@ -16,7 +16,7 @@ Use invented ideas only. Anonymous identities cannot be recovered after browser 
 
 ## Configuration
 
-The project owns its Supabase client configuration. The workspace build resolves the opted-in `@creator-workspace/supabase-data` capability package locally; the package name/version remains stable for independent project builds. Preview uses Development public variables and synthetic profile data. Production uses the separate `PRODUCTION_VITE_*` variables. Never put service-role keys, CAPTCHA secrets, passwords or tokens in Git, Vite variables or chat.
+The project owns its Supabase client configuration. The workspace build resolves the opted-in `@creator-workspace/supabase-data` capability package locally; the package name/version remains stable for independent project builds. Preview uses Development public variables. Production uses the separate `PRODUCTION_VITE_*` variables. Never put service-role keys, CAPTCHA secrets, passwords or tokens in Git, Vite variables or chat.
 
 ## Data and access
 
