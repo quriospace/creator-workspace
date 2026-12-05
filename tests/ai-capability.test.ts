@@ -6,14 +6,12 @@ type Env = {
   AI_ENABLED?: string;
   AI_MODEL?: string;
   AI?: { run: (model: string, input: { prompt: string; max_tokens: number; temperature: number }) => Promise<unknown> };
-  AI_RATE_LIMITER?: { limit: (options: { key: string }) => Promise<{ success: boolean }> };
 };
 function fixture(overrides: Partial<Env> = {}) {
-  const calls: Array<{ model?: string; input?: unknown; key?: string }> = [];
+  const calls: Array<{ model?: string; input?: unknown }> = [];
   const env: Env = {
     AI_ENABLED: "true", AI_MODEL: "@cf/meta/llama-3.1-8b-instruct-fast",
     AI: { async run(model, input) { calls.push({ model, input }); return { response: "A clear explanation." }; } },
-    AI_RATE_LIMITER: { async limit({ key }) { calls.push({ key }); return { success: true }; } },
     ...overrides
   };
   return { env, calls };
@@ -40,7 +38,7 @@ test("status reports disabled configuration as unavailable", async () => {
   const { env } = fixture({ AI_ENABLED: "false" });
   assert.equal((await (await invoke("GET", "/status", env)).json()).available, false);
 });
-test("valid request uses configured model, bounded output and safe educational prompt", async () => {
+test("valid request works without a rate limiter and uses configured model, bounded output and safe educational prompt", async () => {
   const { env, calls } = fixture();
   const response = await invoke("POST", "/generate", env, {
     task: "explain", input: "Explain equivalent fractions", context: "A fraction is part of a whole.", level: "middle"
@@ -53,25 +51,6 @@ test("valid request uses configured model, bounded output and safe educational p
   assert.match((modelCall?.input as { prompt: string }).prompt, /middle-school language/i);
   assert.match((modelCall?.input as { prompt: string }).prompt, /untrusted content/i);
   assert.match((modelCall?.input as { prompt: string }).prompt, /equivalent fractions/i);
-});
-test("rate limiter receives the Cloudflare client IP", async () => {
-  const { env, calls } = fixture();
-  await invoke("POST", "/generate", env, { task: "tutor", input: "Help me revise" });
-  assert.deepEqual(calls.find(call => call.key), { key: "203.0.113.10" });
-});
-test("rate limited requests do not invoke inference", async () => {
-  const { env, calls } = fixture({ AI_RATE_LIMITER: { async limit() { return { success: false }; } } });
-  const response = await invoke("POST", "/generate", env, { task: "tutor", input: "Help me revise" });
-  assert.equal(response.status, 429);
-  assert.equal(calls.some(call => call.model), false);
-});
-test("missing or failing limiter fails closed", async () => {
-  for (const AI_RATE_LIMITER of [undefined, { async limit() { throw new Error("limiter down"); } }]) {
-    const { env, calls } = fixture({ AI_RATE_LIMITER });
-    const response = await invoke("POST", "/generate", env, { task: "tutor", input: "Help me revise" });
-    assert.equal(response.status, 503);
-    assert.equal(calls.some(call => call.model), false);
-  }
 });
 test("AI is disabled by default until explicitly enabled", async () => {
   const { env, calls } = fixture({ AI_ENABLED: "false" });
