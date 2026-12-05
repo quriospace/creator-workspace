@@ -68,8 +68,8 @@ jobs:
       - name: Validate workflow syntax and change selection
         run: |
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
-          "$(go env GOPATH)/bin/actionlint" -color=false .github/workflows/validate-workspace.yml .github/workflows/preview-projects.yml .github/workflows/deploy-production.yml .github/workflows/deploy-remote-playwright-mcp.yml
-          node --test tests/validation-scope.test.mjs
+          "$(go env GOPATH)/bin/actionlint" -color=false .github/workflows/validate-workspace.yml .github/workflows/preview-projects.yml .github/workflows/deploy-production.yml
+          node --test tests/validation-scope.test.mjs tests/preview-worker-config.test.mjs
       - name: Install workspace dependencies
         run: npm install --no-package-lock --no-audit --no-fund
       - name: Test project route normalization and collision handling
@@ -101,6 +101,7 @@ jobs:
           NODE
       - name: Check build script syntax
         run: |
+          node --check scripts/create-preview-wrangler-config.mjs
           node --check scripts/detect-validation-scope.mjs
           node --check scripts/prepare-project-sources.mjs
           node --check scripts/build-capabilities.mjs
@@ -347,20 +348,28 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install remote Playwright MCP dependencies
-        working-directory: tools/remote-playwright-mcp
+      - name: Install workspace dependencies
         run: npm install --no-package-lock --no-audit --no-fund
-      - name: Type-check remote Playwright MCP Worker
-        working-directory: tools/remote-playwright-mcp
-        run: npm run check
-      - name: Test remote Playwright MCP authentication
-        working-directory: tools/remote-playwright-mcp
-        run: npm test
-      - name: Build remote Playwright MCP Worker
-        working-directory: tools/remote-playwright-mcp
-        run: npm run dry-run
+      - name: Test workspace MCP gateway contracts and authentication
+        run: npm run mcp:test
+      - name: Build the Development-backed Preview Worker
+        env:
+          VITE_SUPABASE_URL: ${{ vars.DEVELOPMENT_VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.DEVELOPMENT_VITE_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_TURNSTILE_SITE_KEY: ${{ vars.DEVELOPMENT_VITE_TURNSTILE_SITE_KEY }}
+        run: |
+          test -n "$VITE_SUPABASE_URL"
+          test -n "$VITE_SUPABASE_PUBLISHABLE_KEY"
+          test -n "$VITE_TURNSTILE_SITE_KEY"
+          npm run build:preview
+      - name: Generate Worker binding types
+        run: npx wrangler types
+      - name: Type-check the integrated Worker and MCP gateway
+        run: npx tsc --noEmit --target ES2022 --module ESNext --moduleResolution Bundler --strict --skipLibCheck --types node --lib ES2022,DOM,WebWorker worker-configuration.d.ts platform/mcp/src/*.ts src/worker.ts
+      - name: Dry-run the integrated workspace Worker and MCP Durable Objects
+        run: npx wrangler deploy --dry-run
       - name: Verify generated Worker types are ignored
-        run: git check-ignore -q tools/remote-playwright-mcp/worker-configuration.d.ts
+        run: git check-ignore -q worker-configuration.d.ts
       - name: Verify MCP validation leaves no tracked or untracked changes
         run: |
           if [ -n "$(git status --porcelain --untracked-files=all)" ]; then

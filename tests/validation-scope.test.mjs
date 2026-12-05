@@ -11,7 +11,7 @@ const cases = [
   ["capability source",["capabilities/greeting/server/index.ts"],{workspace:true,browser:true}],
   ["capability Markdown input",["capabilities/greeting/README.md"],{workspace:true,browser:true}],
   ["platform runtime",["platform/runtime/router.ts"],{workspace:true,browser:true,production:true}],
-  ["Worker entrypoint",["src/worker.ts"],{workspace:true,browser:true,production:true}],
+  ["Worker entrypoint",["src/worker.ts"],{workspace:true,browser:true,mcp:true,production:true}],
   ["starter source",["starter/react-vite/src/App.tsx"],{workspace:true,browser:true}],
   ["starter Markdown input",["starter/react-vite/README.md"],{workspace:true,browser:true}],
   ["route implementation",["scripts/project-routes.mjs"],{workspace:true,production:true}],
@@ -30,7 +30,7 @@ const cases = [
   ["backend validator",["scripts/validate-backend.mjs"],{backend:true}],
   ["Supabase capability",["capabilities/supabase-data/client/index.ts"],{backend:true,workspace:true,browser:true}],
   ["project backend adapter",["projects/demo/src/lib/data.ts"],{backend:true,workspace:true,browser:true}],
-  ["remote MCP service",["tools/remote-playwright-mcp/src/index.ts"],{mcp:true}],
+  ["workspace MCP implementation",["platform/mcp/src/index.ts"],{workspace:true,browser:true,mcp:true,production:true}],
   ["remote MCP manifest",["kit/manifest.json"],{mcp:true}],
   ["release tag automation",["scripts/create-release-tags.sh"],{release:true}],
   ["release request",["releases/requests/demo-v1.0.0.json"],{release:true,release_tags:true}],
@@ -73,4 +73,28 @@ test("root dependency lockfiles and Wrangler config select Production as well as
   }
 });
 
-test("workspace MCP gateway selects MCP validation",()=>assert.deepEqual(detectScope(["platform/mcp/src/index.ts"]),expected({mcp:true})));
+test("workflow-only PRs without the workspace MCP implementation skip MCP validation",()=>{
+  assert.deepEqual(
+    detectScope([".github/workflows/validate-workspace.yml"],{mcpSourcePresent:false}),
+    expected({workspace:true,backend:true,browser:true,release:true})
+  );
+});
+test("workflow changes retain MCP validation when the workspace implementation exists",()=>{
+  assert.deepEqual(
+    detectScope([".github/workflows/validate-workspace.yml"],{mcpSourcePresent:true}),
+    expected(all)
+  );
+});
+test("full validation skips the unavailable MCP job before the implementation is present",()=>{
+  assert.deepEqual(
+    detectScope([],{runAll:true,mcpSourcePresent:false}),
+    expected({workspace:true,backend:true,browser:true,release:true})
+  );
+});
+
+test("Worker entrypoint changes skip MCP validation when the implementation is absent",()=>{
+  assert.deepEqual(
+    detectScope(["src/worker.ts"],{mcpSourcePresent:false}),
+    expected({workspace:true,browser:true,production:true})
+  );
+});

@@ -265,21 +265,7 @@ jobs:
           set -euo pipefail
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing repository secret CLOUDFLARE_API_TOKEN"; exit 1; }
           wrangler="$RUNNER_TEMP/wrangler/node_modules/.bin/wrangler"
-          cat > wrangler.preview.jsonc <<'EOF'
-          {
-            "$schema": "node_modules/wrangler/config-schema.json",
-            "name": "creator-workspace-kit",
-            "main": "./_site/_worker.js",
-            "compatibility_date": "2026-11-29",
-            "previews": {},
-            "assets": {
-              "directory": "./_site",
-              "binding": "ASSETS",
-              "not_found_handling": "404-page",
-              "run_worker_first": ["/", "/api/*"]
-            }
-          }
-          EOF
+          node scripts/create-preview-wrangler-config.mjs
           set +e
           output="$("$wrangler" preview --ignore-base-config --config wrangler.preview.jsonc --name "pr-$PR_NUMBER" --tag "$HEAD_SHA" --message "PR #$PR_NUMBER merge preview for $HEAD_SHA" --json 2>&1)"
           status=$?
@@ -313,9 +299,78 @@ jobs:
       - name: Smoke-test the deployed Preview and its generated project manifest
         run: npx playwright test tests/e2e/portfolio-smoke.spec.ts
 
+  mcp_smoke:
+    needs: [build, deploy]
+    if: ${{ needs.deploy.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      E2E_BASE_URL: ${{ needs.deploy.outputs.preview_url }}
+      MCP_PREVIEW_TARGET_URL: ${{ vars.MCP_PREVIEW_TARGET_URL }}
+    steps:
+      - name: Install pinned MCP client in an isolated trusted directory
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/mcp_smoke"
+          npm install --prefix "$RUNNER_TEMP/mcp_smoke" --no-save --no-package-lock --ignore-scripts --no-audit --no-fund @modelcontextprotocol/sdk@1.17.0
+      - name: Exercise the anonymous Preview MCP gateway and shared browser session
+        run: |
+          cat > "$RUNNER_TEMP/mcp_smoke/smoke.mjs" <<'NODE'
+          import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+          import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+          const base = process.env.E2E_BASE_URL;
+          const targetBase = process.env.MCP_PREVIEW_TARGET_URL || base;
+          if (!base || !targetBase) throw new Error("Preview URL is required.");
+          const endpoint = new URL("/mcp", base);
+          const client = new Client({ name: "workspace-preview-smoke", version: "1.0.0" }, { capabilities: {} });
+          const transport = new StreamableHTTPClientTransport(endpoint);
+          const call = async (name, args = {}) => {
+            const result = await client.callTool({ name, arguments: args });
+            if (result.isError) throw new Error(name + " failed: " + (result.content.find(item => item.type === "text")?.text ?? "unknown error"));
+            return result;
+          };
+          const json = result => {
+            const value = result.content.find(item => item.type === "text")?.text;
+            if (!value) throw new Error("Expected JSON text result.");
+            return JSON.parse(value);
+          };
+          let sessionId;
+          try {
+            await client.connect(transport);
+            const tools = new Set((await client.listTools()).tools.map(tool => tool.name));
+            for (const name of ["workspace_health", "list_projects", "browser_session_create", "browser_navigate", "browser_snapshot", "browser_screenshot", "browser_session_close"]) {
+              if (!tools.has(name)) throw new Error("Missing MCP tool: " + name);
+            }
+            const health = json(await call("workspace_health"));
+            if (health.runtime !== "creator-workspace" || health.buildType !== "preview") throw new Error("Unexpected workspace health: " + JSON.stringify(health));
+            const created = json(await call("browser_session_create"));
+            sessionId = created.sessionId;
+            if (typeof sessionId !== "string" || !/^[0-9a-f-]{36}$/i.test(sessionId)) throw new Error("Invalid browser session ID.");
+            const demoTarget = Boolean(process.env.MCP_PREVIEW_TARGET_URL);
+            const appUrl = demoTarget ? new URL("/projects/idea-garden/", targetBase).toString() : new URL("/", base).toString();
+            await call("browser_navigate", { sessionId, url: appUrl });
+            const snapshot = json(await call("browser_snapshot", { sessionId }));
+            if (!snapshot.url?.startsWith(appUrl)) throw new Error("Browser did not reach the configured Preview application: " + JSON.stringify(snapshot));
+            if (demoTarget && !/idea\s*garden/i.test(snapshot.title + " " + snapshot.text)) throw new Error("Idea Garden content was not visible in the browser snapshot.");
+            if (!demoTarget && !(snapshot.title + " " + snapshot.text).trim()) throw new Error("Workspace Preview root returned no visible page content.");
+            const rest = await fetch(new URL("/api/v1/sessions/" + sessionId + "/snapshot", base));
+            if (!rest.ok) throw new Error("REST could not read the MCP-created browser session: HTTP " + rest.status);
+            const restSnapshot = await rest.json();
+            if (!restSnapshot.url?.startsWith(appUrl)) throw new Error("REST did not observe the same browser page.");
+            const screenshot = await call("browser_screenshot", { sessionId });
+            if (!screenshot.content.some(item => item.type === "image" && item.mimeType === "image/png" && item.data?.length > 0)) throw new Error("MCP screenshot did not return a PNG image.");
+            console.log("Anonymous Preview MCP, browser navigation, shared REST session state and screenshot verified.");
+          } finally {
+            try { if (sessionId) await call("browser_session_close", { sessionId }); }
+            finally { await client.close(); }
+          }
+          NODE
+          node "$RUNNER_TEMP/mcp_smoke/smoke.mjs"
+
   comment:
-    needs: [build, deploy, smoke]
-    if: ${{ needs.smoke.result == 'success' }}
+    needs: [build, deploy, smoke, mcp_smoke]
+    if: ${{ needs.smoke.result == 'success' && needs.mcp_smoke.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       issues: write
@@ -350,7 +405,7 @@ jobs:
               "- Prospective merge: " + process.env.MERGE_SHA.slice(0, 12),
               "- Preview: " + process.env.PREVIEW_URL,
               "",
-              "This preview uses the projects registered in the PR and the Development Supabase account configuration. Project APIs receive an explicit preview build type. Comment /preview again after further changes."
+              "This preview builds every registered project and pinned capability from the prospective merge. It uses Development Supabase build values and trusted Preview-only Worker bindings, including Workers AI and the workspace MCP/browser gateway. MCP and its shared REST browser-session API are temporarily anonymous in Preview only; this endpoint is public and must not be used for sensitive data. Production authentication defaults are unchanged. Comment /preview again after further changes."
             ].join("\n");
             await github.rest.issues.createComment({
               owner: context.repo.owner,
@@ -361,7 +416,7 @@ jobs:
 
   report-failure:
     if: ${{ failure() && github.event_name == 'issue_comment' && github.event.comment.body == '/preview' }}
-    needs: [build, deploy, smoke, comment]
+    needs: [build, deploy, smoke, mcp_smoke, comment]
     runs-on: ubuntu-latest
     permissions:
       issues: write
