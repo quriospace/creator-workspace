@@ -10,8 +10,21 @@ permissions:
   contents: read
   actions: read
 jobs:
-  validate:
+  scope:
     runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.detect.outputs.build }}
+      backend: ${{ steps.detect.outputs.backend }}
+      e2e: ${{ steps.detect.outputs.e2e }}
+      release: ${{ steps.detect.outputs.release }}
+      scripts: ${{ steps.detect.outputs.scripts }}
+      mcp: ${{ steps.detect.outputs.mcp }}
+      validation: ${{ steps.detect.outputs.validation }}
+      routes: ${{ steps.detect.outputs.routes }}
+      runtime: ${{ steps.detect.outputs.runtime }}
+      registry: ${{ steps.detect.outputs.registry }}
+      production: ${{ steps.detect.outputs.production }}
+      release_tags: ${{ steps.detect.outputs.release_tags }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -20,7 +33,7 @@ jobs:
         with:
           node-version: 22
       - name: Detect relevant test groups
-        id: scope
+        id: detect
         env:
           EVENT_NAME: ${{ github.event_name }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -34,9 +47,8 @@ jobs:
             export PUSH_BEFORE_SHA
           fi
           node scripts/detect-validation-scope.mjs
-
       - name: Publish validation and deployment scope for downstream workflows
-        if: steps.scope.outcome == 'success'
+        if: steps.detect.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: validation-scope-${{ github.run_id }}
@@ -44,45 +56,46 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  validate:
+    needs: scope
+    if: ${{ needs.scope.result == 'success' && (needs.scope.outputs.build == 'true' || needs.scope.outputs.backend == 'true' || needs.scope.outputs.e2e == 'true' || needs.scope.outputs.release == 'true' || needs.scope.outputs.scripts == 'true' || needs.scope.outputs.validation == 'true' || needs.scope.outputs.routes == 'true' || needs.scope.outputs.runtime == 'true' || needs.scope.outputs.registry == 'true') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - uses: actions/setup-go@v5
-        if: steps.scope.outputs.validation == 'true'
+        if: needs.scope.outputs.validation == 'true'
         with:
           go-version: '1.23'
       - name: Validate workflow syntax and scope selection
-        if: steps.scope.outputs.validation == 'true'
+        if: needs.scope.outputs.validation == 'true'
         run: |
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
           "$(go env GOPATH)/bin/actionlint" -color=false .github/workflows/validate-workspace.yml .github/workflows/preview-projects.yml .github/workflows/deploy-production.yml .github/workflows/deploy-remote-playwright-mcp.yml
           node --test tests/validation-scope.test.mjs
-          if [ "$EVENT_NAME" = "pull_request" ]; then
-            node --test tests/project-routes.test.mjs tests/runtime-registry.test.mjs
-          fi
+      - name: Test project route normalization and collision handling
+        if: needs.scope.outputs.routes == 'true'
+        run: node --test tests/project-routes.test.mjs
+      - name: Test runtime API composition
+        if: needs.scope.outputs.runtime == 'true'
+        run: npm run test:runtime
+      - name: Test runtime registry assembly
+        if: needs.scope.outputs.registry == 'true'
+        run: npm run test:runtime-registry
 
       - name: Install workspace dependencies
-        if: steps.scope.outputs.e2e == 'true'
+        if: needs.scope.outputs.e2e == 'true' || needs.scope.outputs.runtime == 'true' || needs.scope.outputs.routes == 'true' || needs.scope.outputs.registry == 'true'
         run: npm install --no-package-lock --no-audit --no-fund
 
-      - name: Install remote Playwright MCP dependencies
-        if: steps.scope.outputs.mcp == 'true'
-        working-directory: tools/remote-playwright-mcp
-        run: npm install --no-package-lock --no-audit --no-fund
-      - name: Type-check remote Playwright MCP Worker
-        if: steps.scope.outputs.mcp == 'true'
-        working-directory: tools/remote-playwright-mcp
-        run: npm run check
-      - name: Test remote Playwright MCP authentication
-        if: steps.scope.outputs.mcp == 'true'
-        working-directory: tools/remote-playwright-mcp
-        run: npm test
-      - name: Build remote Playwright MCP Worker
-        if: steps.scope.outputs.mcp == 'true'
-        working-directory: tools/remote-playwright-mcp
-        run: npm run dry-run
       - name: Validate current workspace
-        if: steps.scope.outputs.build == 'true' || steps.scope.outputs.release == 'true'
+        if: needs.scope.outputs.build == 'true' || needs.scope.outputs.release == 'true'
         run: node scripts/validate-workspace.mjs
       - name: Verify Preview uses Development backend variables
-        if: steps.scope.outputs.build == 'true' || steps.scope.outputs.validation == 'true'
+        if: needs.scope.outputs.build == 'true' || needs.scope.outputs.validation == 'true'
         run: |
           node --input-type=module <<'NODE'
           import fs from "node:fs";
@@ -105,7 +118,7 @@ jobs:
           console.log("Preview backend mappings use Development variables only.");
           NODE
       - name: Check script syntax
-        if: steps.scope.outputs.scripts == 'true'
+        if: needs.scope.outputs.scripts == 'true'
         run: |
           node --check scripts/prepare-project-sources.mjs
           node --check scripts/build-capabilities.mjs
@@ -121,11 +134,10 @@ jobs:
           bash -n scripts/build-preview.sh
           bash -n scripts/build-runtime.sh
           bash -n scripts/build-site.sh
-          bash -n scripts/build-site.sh
           bash -n scripts/build-test-site.sh
           bash -n scripts/create-release-tags.sh
       - name: Test project creation, TypeScript checks and production/preview builds
-        if: steps.scope.outputs.build == 'true'
+        if: needs.scope.outputs.build == 'true'
         run: |
           temp_dir="$(mktemp -d)"
           cp -R projects starter scripts supabase governance capabilities platform src schemas releases package.json .gitignore wrangler.jsonc "$temp_dir/"
@@ -212,7 +224,7 @@ jobs:
             exit 1
           fi
       - name: Test immutable, idempotent and publish release automation
-        if: steps.scope.outputs.release == 'true'
+        if: needs.scope.outputs.release == 'true'
         run: |
           workspace_root="$GITHUB_WORKSPACE"
           temp_dir="$(mktemp -d)"
@@ -287,10 +299,10 @@ jobs:
             exit 1
           fi
       - name: Validate Supabase backend contract
-        if: steps.scope.outputs.backend == 'true'
+        if: needs.scope.outputs.backend == 'true'
         run: node scripts/validate-backend.mjs
       - name: Run Playwright browser tests against the local site
-        if: steps.scope.outputs.e2e == 'true'
+        if: needs.scope.outputs.e2e == 'true'
         run: |
           npx playwright install --with-deps chromium
           npm run test:e2e
@@ -300,13 +312,13 @@ jobs:
             exit 1
           fi
       - uses: actions/upload-artifact@v4
-        if: always() && steps.scope.outputs.e2e == 'true'
+        if: always() && needs.scope.outputs.e2e == 'true'
         with:
           name: playwright-report-${{ github.sha }}
           path: test-results/
           retention-days: 14
       - name: Check starter files
-        if: steps.scope.outputs.build == 'true'
+        if: needs.scope.outputs.build == 'true'
         run: |
           test -s starter/react-vite/index.html
           test -s starter/react-vite/src/main.tsx
@@ -321,3 +333,28 @@ jobs:
           test -s starter/react-vite/src/main.tsx
           test -s starter/static-site/index.html
           test -s releases/portfolio.json
+
+
+  validate-remote-mcp:
+    needs: scope
+    if: ${{ needs.scope.result == 'success' && needs.scope.outputs.mcp == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install remote Playwright MCP dependencies
+        working-directory: tools/remote-playwright-mcp
+        run: npm install --no-package-lock --no-audit --no-fund
+      - name: Type-check remote Playwright MCP Worker
+        working-directory: tools/remote-playwright-mcp
+        run: npm run check
+      - name: Test remote Playwright MCP authentication
+        working-directory: tools/remote-playwright-mcp
+        run: npm test
+      - name: Build remote Playwright MCP Worker
+        working-directory: tools/remote-playwright-mcp
+        run: npm run dry-run
+      - name: Verify generated Worker types are ignored
+        run: git check-ignore -q tools/remote-playwright-mcp/worker-configuration.d.ts
