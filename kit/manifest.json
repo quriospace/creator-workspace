@@ -10,20 +10,18 @@
     "schemas/",
     "scripts/",
     "starter/",
-    "shared/",
+    "capabilities/",
+    "platform/",
+    "src/",
     "supabase/",
     "tests/",
     ".github/workflows/",
     "package.json",
     "playwright.config.ts",
-    "wrangler.jsonc",
-    "index.html",
-    "assets/",
-    "creator/profile.defaults.json"
+    "wrangler.jsonc"
   ],
   "creator_owned_paths": [
     "projects/",
-    "portfolio/portfolio.json",
-    "creator/preferences.json"
+    "releases/portfolio.json"
   ]
 }

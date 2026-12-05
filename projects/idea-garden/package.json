@@ -4,10 +4,11 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "build": "npm run typecheck && vite build",
+    "build": "npm run typecheck && node scripts/build.mjs",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@creator-workspace/supabase-data": "^1.0.0",
     "@supabase/supabase-js": "^2.57.4",
     "react": "^19.1.1",
     "react-dom": "^19.1.1"
@@ -16,6 +17,7 @@
     "@types/react": "^19.1.16",
     "@types/react-dom": "^19.1.9",
     "@vitejs/plugin-react": "^5.0.4",
+    "esbuild": "^0.25.12",
     "typescript": "^5.9.3",
     "vite": "^7.1.12"
   }

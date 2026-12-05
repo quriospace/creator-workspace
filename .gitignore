@@ -1,11 +1,17 @@
 node_modules/
 dist/
 _site/
+_src/
+_build/
 _preview/
+_runtime-source/
+src/generated/runtime-registry.ts
 .wrangler/
 .dev.vars*
 .env
 .env.*
 !.env.example
+*.log
 playwright-report/
 test-results/
+tools/remote-playwright-mcp/worker-configuration.d.ts

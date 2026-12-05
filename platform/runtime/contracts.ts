@@ -1,0 +1,11 @@
+export type RuntimeExecutionContext={waitUntil(promise:Promise<unknown>):void};
+export type ProjectCatalogueEntry={id:string;title:string;summary:string;category:string;version:string;path:string};
+export type CapabilityServices=Readonly<Record<string,unknown>>;
+export type ApiContext<Env=unknown>={request:Request;env:Env;executionContext:RuntimeExecutionContext;capabilities:CapabilityServices;buildType:"preview"|"production";projects:readonly ProjectCatalogueEntry[]};
+export type CapabilityServiceContext<Env=unknown>={env:Env;capabilities:CapabilityServices;buildType:"preview"|"production";projects:readonly ProjectCatalogueEntry[]};
+export type ApiHandler<Env=unknown>=(context:ApiContext<Env>)=>Response|Promise<Response>;
+export type ApiRoute<Env=unknown>={method:string;path:string;handler:ApiHandler<Env>};
+export type CapabilityModule<Env=unknown>={kind:"capability";id:string;dependencies?:string[];createServices?:(context:CapabilityServiceContext<Env>)=>unknown|Promise<unknown>;routes?:ApiRoute<Env>[]};
+export type ProjectModule<Env=unknown>={kind:"project";id:string;capabilities?:string[];routes?:ApiRoute<Env>[]};
+export type RuntimeModuleRegistry<Env=unknown>={capabilityModules:CapabilityModule<Env>[];projectModules:ProjectModule<Env>[]};
+export type RuntimeEnvironment={ASSETS:{fetch(request:Request):Promise<Response>};[key:string]:unknown};

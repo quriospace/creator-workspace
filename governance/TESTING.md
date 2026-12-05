@@ -1,24 +1,21 @@
 # Testing boundaries
 
-CI always runs workspace-structure validation and starter-file checks. Relevant project/build changes also run TypeScript checks and both production and branch-preview asset builds.
+One shared job compares the validated base and head SHAs, classifies the changed paths, and publishes a scope artifact. Five independent jobs then run in parallel when selected: workspace, backend, browser, release and remote MCP. A final required job verifies that every selected job succeeded and that no selected job was silently skipped.
 
-| Test group | Trigger paths | What it checks |
-|---|---|---|
-| Workspace structure | Every PR/push | Project registry, metadata, portfolio references, release tags and React/Vite typecheck configuration |
-| Script syntax | `scripts/**`, validation workflow | Node and shell syntax |
-| Project creation + builds | Project/template/starter files, build scripts, assets, portfolio and package config | Creates a fixture project, verifies generated README, browser-verification instructions and Supabase helpers, type-checks it, then builds production and preview output |
-| Backend contract | `supabase/**`, backend validator, starter/project Supabase helper paths | Static schema, RLS and retained SQL regression-file checks; no live database connection |
-| Playwright browser tests | E2E specs/config, Idea Garden UI, portfolio and root UI assets | Local portfolio and Idea Garden UI; two-browser isolation test mocks the Supabase HTTP boundary |
-| Release automation | Release helper, requests, release workflow and portfolio manifest | Immutable/idempotent tag creation and validation that public portfolio selection is included in the reviewed release commit |
+- **Workspace:** route normalization/collision tests, runtime API tests, runtime registry tests, workflow syntax, script syntax, project creation, isolated project builds and assembled Preview/Production build checks.
+- **Backend:** static Supabase schema, policy and data-contract validation.
+- **Browser:** Playwright UI and API tests. Unit suites are not rerun inside browser tests.
+- **Release:** validation of actual newly added PR release requests against their manifests and portfolio selection; rejection of modified/deleted/renamed existing requests; immutable tag creation, idempotency, multi-commit push handling and portfolio publication tests.
+- **Remote MCP:** Worker type-check, authentication tests, dry-run build and generated-file cleanliness.
 
-Interactive browser verification is primarily performed by the active coding session while implementing a task. It does not require a permanent test file and is not represented by the CI E2E suite. The maintained suite protects selected repeatable behaviours; it is not intended to encode every visual or functional change.
+Markdown documentation does not need a separate scope category: documentation-only diffs in the root documentation files, `governance/` and `docs/` select no application jobs. Markdown under project, capability, starter or other build-input paths follows its owning path's validation mapping. Unknown source, test, script or configuration paths select every validation job rather than silently skipping checks.
 
-Documentation-only commits after the initial PR validation run only fast checks. A manual `workflow_dispatch` runs every group. When adding a test suite, update this table and its matcher in `.github/workflows/validate-workspace.yml`.
+The scope artifact retains the validated base and head SHAs and is published once by the shared detection job. The downstream Production workflow verifies the artifact head against the triggering successful main-branch validation run before making release decisions.
 
-## Tests intentionally separate from CI
+Validation and deployment are separate decisions. Source changes and manual full validation never request a Production deployment. The detector selects Production for changes to `releases/portfolio.json`; runtime, Worker and schema paths under `platform/`, `src/` and `schemas/`; designated Production build scripts (`scripts/build-capabilities.mjs`, `scripts/build-project.mjs`, `scripts/prepare-project-sources.mjs`, `scripts/generate-runtime-registry.mjs`, `scripts/project-routes.mjs`, `scripts/build-worker-assets.sh`, `scripts/build-runtime.sh` and `scripts/build-site.sh`); and root build configuration (`package.json`, `package-lock.json`, `npm-shrinkwrap.json`, `pnpm-lock.yaml`, `yarn.lock`, `bun.lock`, `bun.lockb` and `wrangler.jsonc`). Release request files independently select immutable tag creation. The downstream workflow retains both flags and the validated base/head SHA hand-off.
 
-- `supabase/tests/rls_event_trigger_smoke.sql` is run manually against Development when event-trigger behavior changes.
-- `supabase/tests/rls_isolation_manual.sql` is run manually with synthetic identities against Development when RLS policies change.
-- These SQL files are not automatically executed by GitHub Actions. CI checks their presence and key assertions only.
-- The unverified pgTAP schema test has been removed rather than treated as a passing test.
-- CI builds do not connect to Supabase and do not require cloud credentials.
+A pull request may propose a release request and validate it, but cannot create release tags. The release validation job checks actual changed request files and rejects modifications, deletions and renames. The trusted Production workflow is triggered only by a successful `push` validation on `main`; the tag script repeats the append-only guard before creating any tag.
+
+The Preview artifact validator checks the compiled Worker, public portfolio and project manifests, normalized route uniqueness, public/private artifact boundaries and forbidden files. Home is a normal project at the root route; Preview validation no longer depends on the retired generated `creator/profile.json`.
+
+Each project is built independently from its own package manifest and build script. The workspace runtime registry consumes compiled project server artifacts, not project source files. Backend checks are static; the synthetic two-user RLS and event-trigger SQL scripts remain manual Development database tests.

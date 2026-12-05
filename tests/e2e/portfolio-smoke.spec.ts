@@ -1,50 +1,7 @@
-import { readFileSync } from "node:fs";
-import { test, expect } from "@playwright/test";
-
-const creatorProfileDefaults = JSON.parse(
-  readFileSync(new URL("../../creator/profile.defaults.json", import.meta.url), "utf8")
-);
-
-test("deployed portfolio serves its profile and selected project manifest", async ({ page }) => {
-  await page.goto("/");
-
-  const profileResponse = await page.request.get(new URL("./creator/profile.json", page.url()).toString());
-  expect(profileResponse.ok()).toBeTruthy();
-  const profile = await profileResponse.json();
-  expect(profile.schema_version).toBe(1);
-  expect(typeof profile.display_name).toBe("string");
-  expect(profile.display_name.length).toBeGreaterThan(0);
-  expect(typeof profile.tagline).toBe("string");
-  expect(typeof profile.bio).toBe("string");
-  expect(typeof profile.location).toBe("string");
-
-  if (process.env.E2E_EXPECT_SYNTHETIC_PROFILE === "true") {
-    expect(profile).toEqual(creatorProfileDefaults);
-  }
-
-  await expect(page.locator("[data-creator-name]").first()).toHaveText(profile.display_name);
-  await expect(page.locator("[data-creator-tagline]")).toHaveText(profile.tagline);
-  await expect(page.locator("[data-creator-bio]")).toHaveText(profile.bio);
-
-  const portfolioResponse = await page.request.get(new URL("./portfolio/portfolio.json", page.url()).toString());
-  expect(portfolioResponse.ok()).toBeTruthy();
-  const portfolio = await portfolioResponse.json();
-  expect(portfolio.schema_version).toBe(1);
-  expect(Array.isArray(portfolio.projects)).toBeTruthy();
-
-  await expect(page.getByRole("heading", { name: "Selected work." })).toBeVisible();
-  await expect(page.locator("#project-count")).toHaveText(String(portfolio.projects.length).padStart(2, "0"));
-
-  if (portfolio.projects.length > 0) {
-    const first = portfolio.projects[0];
-    await expect(page.getByRole("heading", { name: first.title })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Explore " + first.title }))
-      .toHaveAttribute("href", "./projects/" + first.project_id + "/");
-    const projectResponse = await page.request.get(
-      new URL("./projects/" + first.project_id + "/", page.url()).toString()
-    );
-    expect(projectResponse.ok()).toBeTruthy();
-  } else {
-    await expect(page.getByRole("heading", { name: "Good things take a little making." })).toBeVisible();
-  }
+import {test,expect} from "@playwright/test";
+test("home route, home API, build context and project APIs are available",async({page})=>{
+ await page.goto("/");await expect(page).toHaveURL(/\/$/);
+ const home=await page.request.get("/api/projects/home/");expect(home.ok()).toBeTruthy();const data=await home.json();expect(data.schema_version).toBe(1);expect(["preview","production"]).toContain(data.buildType);expect(data.display_name).toBe("Curious Creator");expect(Array.isArray(data.projects)).toBeTruthy();
+ const platform=await page.request.get("/api/platform/health");expect(await platform.json()).toMatchObject({ok:true,runtime:"creator-workspace",buildType:data.buildType});
+ const garden=await page.request.get("/projects/idea-garden/");if(garden.ok()){const health=await page.request.get("/api/projects/idea-garden/health");expect(await health.json()).toMatchObject({ok:true,project:"idea-garden",buildType:data.buildType});const status=await page.request.get("/api/projects/idea-garden/status");expect((await status.json()).status).toBe("ready");}
 });

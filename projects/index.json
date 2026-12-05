@@ -2,6 +2,11 @@
   "schema_version": 1,
   "projects": [
     {
+      "id": "home",
+      "title": "Home",
+      "current_version": "0.1.0"
+    },
+    {
       "id": "idea-garden",
       "title": "Idea Garden",
       "current_version": "0.1.0"

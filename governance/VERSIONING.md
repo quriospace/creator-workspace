@@ -1,21 +1,26 @@
-# Versions and portfolio
+# Versions and releases
 
-Use MAJOR.MINOR.PATCH: PATCH for fixes, MINOR for compatible features, MAJOR for substantial redesigns or breaking changes. A version is a completed milestone, not every commit.
+Projects and capabilities use MAJOR.MINOR.PATCH and the same release lifecycle: update the unit manifest and CHANGELOG, add one append-only release request, merge the reviewed PR, then let automation create an immutable tag.
 
-## Release workflow
+| Unit | Manifest | Release request | Immutable tag |
+| --- | --- | --- | --- |
+| Project | `projects/<id>/project.json` | `releases/requests/<id>-v<version>.json` | `project/<id>/v<version>` |
+| Capability | `capabilities/<id>/capability.json` | `releases/requests/capability-<id>-v<version>.json` | `capability/<id>/v<version>` |
 
-A release is proposed in a normal PR. Include all release intent in that PR:
-1. Update the project's `project.json` current_version and `CHANGELOG.md`.
-2. Add an append-only `releases/requests/<id>-v<version>.json`.
-3. Set `publish: true` only when the release should appear publicly.
-4. For a public release, add the exact project/version/tag entry to `portfolio/portfolio.json` in the same PR. For a tag-only release, leave the portfolio unchanged.
-5. Validate and preview the PR. Merge only after explicit human approval.
-6. After the merge commit passes workspace validation, the Production workflow creates the immutable tag and then builds/deploys the reviewed portfolio selection.
+Project and capability manifests pin direct capability dependencies by ID, version and exact tag. Capabilities may depend on other capabilities; the build resolves their transitive closure. Production retrieves each selected project's source from its immutable project tag and every required capability from its immutable capability tag. Preview uses the prospective PR merge source but applies the same version-pin checks.
 
-Merge is the release approval. Automation does not make a follow-up commit to main or change the portfolio after approval. Tag creation runs before the production build, so the selected tag exists when the Worker is assembled.
+A single runtime currently permits only one selected version per capability ID. If selected projects require conflicting versions of the same capability, validation fails; it never silently substitutes a version. Supporting side-by-side versions would require namespaced runtime identities and route/service isolation.
 
-Requests are append-only. Never edit, rename or delete a merged request, reuse a version tag, or move an existing tag. A correction requires a new patch version and request file.
+## Release approval and automation boundary
+
+A release request in a pull request is a proposal, not a release. Pull-request validation checks newly added request files against the current project/capability manifest and, for public project releases, the exact portfolio selection. The PR validation workflow has read-only repository contents permission and does not create or push release tags.
+
+Existing JSON request files are immutable once they exist on the base branch. Modifications, deletions and renames fail PR validation. The post-merge tag script independently enforces the same append-only rule and processes additions only. Only a successful validation run caused by a push to `main` can activate the trusted Production workflow and create release tags. The Production workflow does not act on `pull_request` validation runs.
+
+Merge is the human approval boundary. Tag creation and Production publication happen after merge, never while a release is merely proposed in a PR.
+
+Never edit, reuse or move a merged release request or tag. Corrections require a new patch version. A project extracted to another repository retains its source/build contract; its capability packages must be published or otherwise made resolvable there.
 
 ## Portfolio
 
-`portfolio/portfolio.json` selects exact immutable project tags. Public release selection is reviewed in the same PR as the release request. Manual corrections and rollbacks also use normal PRs; never reset main or rewrite project files.
+Production selection is maintained in `releases/portfolio.json` alongside release requests. It pins the exact project versions and tags to publish. The build emits a derived public catalogue at `_site/portfolio/portfolio.json`; edit the source selection, never the generated artifact.

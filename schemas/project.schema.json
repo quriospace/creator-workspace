@@ -9,49 +9,34 @@
     "summary",
     "category",
     "status",
-    "current_version"
+    "current_version",
+    "framework"
   ],
   "properties": {
-    "schema_version": {
-      "const": 1
-    },
-    "id": {
-      "type": "string",
-      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
-    },
-    "title": {
-      "type": "string",
-      "minLength": 1
-    },
-    "summary": {
-      "type": "string",
-      "minLength": 1
-    },
-    "category": {
-      "type": "string",
-      "minLength": 1
-    },
-    "status": {
-      "enum": [
-        "idea",
-        "experiment",
-        "building",
-        "paused",
-        "released"
-      ]
-    },
-    "current_version": {
-      "type": "string",
-      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
-    },
-    "created_at": {
-      "type": "string"
-    },
-    "updated_at": {
-      "type": "string"
-    },
-    "framework": {
-      "type": "string"
+    "schema_version": { "const": 1 },
+    "id": { "type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$" },
+    "title": { "type": "string", "minLength": 1 },
+    "summary": { "type": "string", "minLength": 1 },
+    "category": { "type": "string", "minLength": 1 },
+    "status": { "enum": ["idea", "experiment", "building", "paused", "released"] },
+    "current_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "created_at": { "type": "string" },
+    "updated_at": { "type": "string" },
+    "framework": { "enum": ["react-vite", "static-site"] },
+    "route_prefix": { "type": "string", "pattern": "^(?:/|/[a-z0-9]+(?:-[a-z0-9]+)*(?:/[a-z0-9]+(?:-[a-z0-9]+)*)*)$" },
+    "capabilities": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "required": ["id", "version", "tag"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$" },
+          "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+          "tag": { "type": "string", "pattern": "^capability/[a-z0-9]+(?:-[a-z0-9]+)*/v[0-9]+\\.[0-9]+\\.[0-9]+$" }
+        },
+        "additionalProperties": false
+      }
     }
   },
   "additionalProperties": true

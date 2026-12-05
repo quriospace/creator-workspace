@@ -1,86 +1,89 @@
 #!/usr/bin/env node
-import { existsSync, lstatSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
+import { assertUniqueProjectRoutes, normalizeProjectRoute } from "./project-routes.mjs";
 
 const root = path.resolve(process.argv[2] ?? "_site");
-const fail = message => {
-  console.error("Preview artifact validation failed: " + message);
-  process.exit(1);
-};
-const requireFile = relative => {
+const fail = message => { console.error("Site artifact validation failed: " + message); process.exit(1); };
+const required = relative => {
   const file = path.join(root, relative);
-  if (!existsSync(file) || !lstatSync(file).isFile()) fail("Missing required file: " + relative);
+  if (!existsSync(file) || !lstatSync(file).isFile()) fail("Missing " + relative);
   return file;
 };
+const blocked = new Set([".git", "node_modules", ".wrangler", ".dev.vars", ".npmrc", ".netrc", ".aws", ".ssh", "_routes.json", "credentials", "credentials.json", "secrets.json", "token.json"]);
 
-const blockedNames = new Set([
-  ".git", "node_modules", ".wrangler", ".dev.vars", ".npmrc", ".netrc", ".aws", ".ssh",
-  "_worker.js", "_routes.json", ".ds_store", "thumbs.db", "id_rsa", "id_ed25519",
-  "credentials", "credentials.json", "secrets.json", "token.json"
-]);
-function isBlockedName(name) {
-  const lower = name.toLowerCase();
-  return blockedNames.has(lower) ||
-    lower === ".env" ||
-    lower.startsWith(".env.") ||
-    /\.(pem|key|p12|pfx)$/i.test(name);
+function inspect(dir) {
+  for (const name of readdirSync(dir)) {
+    const file = path.join(dir, name);
+    const stat = lstatSync(file);
+    const lower = name.toLowerCase();
+    if (blocked.has(lower) || lower === ".env" || lower.startsWith(".env.") || /\.(pem|key|p12|pfx)$/i.test(name)) fail("Forbidden " + file);
+    if (stat.isSymbolicLink()) fail("Symlink " + file);
+    if (stat.isDirectory()) inspect(file);
+    else if (!stat.isFile()) fail("Unsupported " + file);
+  }
 }
-function inspectDirectory(directory, relative = "") {
+
+function collectProjectManifests(directory, found = new Map()) {
   for (const name of readdirSync(directory)) {
-    if (isBlockedName(name)) fail("Forbidden file or directory in artifact: " + path.join(relative, name));
-    const absolute = path.join(directory, name);
-    const childRelative = path.join(relative, name);
-    const info = lstatSync(absolute);
-    if (info.isSymbolicLink()) fail("Symbolic links are not allowed: " + childRelative);
-    if (info.isDirectory()) inspectDirectory(absolute, childRelative);
-    else if (!info.isFile()) fail("Unsupported filesystem entry: " + childRelative);
+    const file = path.join(directory, name);
+    const stat = lstatSync(file);
+    if (stat.isDirectory()) {
+      if (!blocked.has(name.toLowerCase()) && !name.startsWith(".")) collectProjectManifests(file, found);
+    } else if (stat.isFile() && name === "project.json") {
+      const manifest = JSON.parse(readFileSync(file, "utf8"));
+      if (typeof manifest.id === "string") {
+        if (found.has(manifest.id)) fail("Duplicate public project manifest: " + manifest.id);
+        found.set(manifest.id, { file, manifest });
+      }
+    }
   }
+  return found;
 }
 
-requireFile("index.html");
-const manifest = JSON.parse(readFileSync(requireFile("portfolio/portfolio.json"), "utf8"));
-if (manifest.schema_version !== 1 || !Array.isArray(manifest.projects) || Object.keys(manifest).some(key => !["schema_version", "projects"].includes(key))) fail("Invalid portfolio manifest.");
-const profile = JSON.parse(readFileSync(requireFile("creator/profile.json"), "utf8"));
+if (existsSync(path.join(root, "capabilities"))) fail("Capability source/build files must not be public assets");
+const worker = required("_worker.js");
+if (statSync(worker).size < 100) fail("Worker bundle too small");
+const assetsIgnore = readFileSync(required(".assetsignore"), "utf8").trim().split(/\r?\n/);
+if (!assetsIgnore.includes("_worker.js")) fail("Worker entrypoint must be excluded from static assets");
+const portfolio = JSON.parse(readFileSync(required("portfolio/portfolio.json"), "utf8"));
+if (portfolio.schema_version !== 1 || !Array.isArray(portfolio.projects)) fail("Invalid portfolio manifest");
 
-const expectedProfile = JSON.parse(
-  readFileSync(new URL("../creator/profile.defaults.json", import.meta.url), "utf8")
-);
-if (JSON.stringify(profile) !== JSON.stringify(expectedProfile)) {
-  fail("Preview creator profile must contain only the approved synthetic defaults.");
-}
-
+const manifests = collectProjectManifests(root);
 const selected = [];
-for (const item of manifest.projects) {
-  if (!item || typeof item !== "object") fail("Portfolio entries must be objects.");
-  const allowed = new Set(["project_id", "version", "tag", "title", "summary", "category", "featured"]);
-  if (Object.keys(item).some(key => !allowed.has(key))) fail("Unexpected portfolio field.");
-  const id = item.project_id;
-  if (typeof id !== "string" || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)) fail("Invalid project ID.");
-  if (selected.includes(id)) fail("Duplicate project selection: " + id);
-  if (typeof item.version !== "string" || !/^\d+\.\d+\.\d+$/.test(item.version)) fail("Invalid project version: " + id);
-  if (item.tag !== "project/" + id + "/v" + item.version) fail("Invalid release tag: " + id);
-  for (const key of ["title", "summary", "category"]) {
-    if (typeof item[key] !== "string" || !item[key].trim()) fail("Missing " + key + " for " + id);
+for (const project of portfolio.projects) {
+  const id = project.project_id;
+  if (typeof id !== "string" || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id) ||
+      project.tag !== "project/" + id + "/v" + project.version) fail("Invalid project entry");
+  const entry = manifests.get(id);
+  if (!entry) fail("Missing public project manifest: " + id);
+  let route;
+  try {
+    route = normalizeProjectRoute(entry.manifest.route_prefix ?? ("/projects/" + id));
+  } catch (error) {
+    fail("Invalid route prefix for " + id + ": " + error.message);
   }
-  if (item.featured !== undefined && typeof item.featured !== "boolean") fail("Invalid featured flag: " + id);
-  requireFile(path.join("projects", id, "index.html"));
-  selected.push(id);
+  selected.push({ id, route, file: entry.file });
 }
+assertUniqueProjectRoutes(selected, "Published projects");
+if (manifests.size !== selected.length) fail("Project output does not match selected portfolio manifest");
 
-const projectRoot = path.join(root, "projects");
-const projectEntries = existsSync(projectRoot) ? readdirSync(projectRoot) : [];
-if (projectEntries.some(name => !lstatSync(path.join(projectRoot, name)).isDirectory())) {
-  fail("The projects directory may contain only selected project directories.");
+const expectedProjectDirs = new Set();
+for (const project of selected) {
+  const base = project.route === "/" ? "" : project.route.slice(1);
+  const publicDir = path.join(root, base);
+  const manifestFile = path.join(publicDir, "project.json");
+  if (path.resolve(project.file) !== path.resolve(manifestFile)) fail("Project route manifest mismatch: " + project.id);
+  const manifest = JSON.parse(readFileSync(required(path.join(base, "project.json")), "utf8"));
+  if (manifest.id !== project.id || normalizeProjectRoute(manifest.route_prefix ?? ("/projects/" + project.id)) !== project.route) {
+    fail("Project route manifest mismatch: " + project.id);
+  }
+  required(path.join(base, "index.html"));
+  if (existsSync(path.join(publicDir, "server.js"))) fail("Compiled project server module must not be public: " + project.id);
+  if (project.route.startsWith("/projects/")) expectedProjectDirs.add(project.route.slice("/projects/".length).split("/")[0]);
 }
-const actualProjects = projectEntries.sort();
-if (JSON.stringify(actualProjects) !== JSON.stringify([...selected].sort())) {
-  fail("Preview must contain exactly the projects selected by portfolio/portfolio.json.");
-}
-
-const creatorEntries = readdirSync(path.join(root, "creator")).sort();
-if (JSON.stringify(creatorEntries) !== JSON.stringify(["profile.json"])) {
-  fail("Preview may contain only the generated synthetic creator/profile.json.");
-}
-
-inspectDirectory(root);
-console.log("Preview artifact validated: synthetic creator profile and " + selected.length + " selected project(s).");
+const projectDir = path.join(root, "projects");
+const actual = existsSync(projectDir) ? readdirSync(projectDir).sort() : [];
+if (JSON.stringify(actual) !== JSON.stringify([...expectedProjectDirs].sort())) fail("Project output does not match selected portfolio manifest");
+inspect(root);
+console.log("Site artifact valid.");
