@@ -53,16 +53,24 @@ export function detectScope(files, { runAll = false } = {}) {
       scope.validation = true;
       continue;
     }
-    if (file === "scripts/project-routes.mjs" || file === "tests/project-routes.test.mjs") {
-      if (file.startsWith("scripts/")) scope.scripts = true;
+    if (file === "tests/project-routes.test.mjs") {
+      scope.routes = true;
+      continue;
+    }
+    if (file === "scripts/project-routes.mjs") {
+      scope.scripts = true;
       scope.routes = true;
       scope.registry = true;
       scope.build = true;
-      scope.validation ||= file === "scripts/detect-validation-scope.mjs";
       continue;
     }
-    if (file === "scripts/generate-runtime-registry.mjs" || file === "tests/runtime-registry.test.mjs") {
-      if (file.startsWith("scripts/")) scope.scripts = true;
+    if (file === "tests/runtime-registry.test.mjs") {
+      scope.registry = true;
+      continue;
+    }
+    if (file === "scripts/generate-runtime-registry.mjs") {
+      scope.scripts = true;
+      scope.routes = true;
       scope.registry = true;
       scope.build = true;
       continue;
@@ -110,7 +118,6 @@ export function detectScope(files, { runAll = false } = {}) {
       ]);
       if (buildScripts.has(file)) scope.build = true;
       if (file === "scripts/validate-preview-artifact.mjs" || file === "scripts/build-site.sh") scope.routes = true;
-      if (file === "scripts/validate-preview-artifact.mjs") scope.registry = true;
       if (buildScripts.has(file) || file === "scripts/create-release-tags.sh") continue;
       Object.assign(scope, fullValidation());
       continue;
