@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "test:e2e": "npm run test:runtime && npm run test:runtime-registry && playwright test",
+    "test:e2e": "playwright test",
     "test:runtime": "tsx --test tests/runtime.test.ts",
     "test:runtime-registry": "node --test tests/runtime-registry.test.mjs",
     "build:worker": "bash scripts/build-worker-assets.sh",
