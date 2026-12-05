@@ -199,6 +199,11 @@ jobs:
           test -s _site/projects/idea-garden/index.html
           test -s _build/projects/idea-garden/server.js
           test ! -e _site/projects/idea-garden/server.js
+          if [ -n "$(git status --porcelain --untracked-files=all)" ]; then
+            echo "Build validation left generated or untracked files behind:"
+            git status --short --untracked-files=all
+            exit 1
+          fi
       - name: Test immutable, idempotent and publish release automation
         if: steps.scope.outputs.release == 'true'
         run: |
@@ -282,6 +287,11 @@ jobs:
         run: |
           npx playwright install --with-deps chromium
           npm run test:e2e
+          if [ -n "$(git status --porcelain --untracked-files=all)" ]; then
+            echo "Workspace build/tests left generated or untracked files behind:"
+            git status --short --untracked-files=all
+            exit 1
+          fi
       - uses: actions/upload-artifact@v4
         if: always() && steps.scope.outputs.e2e == 'true'
         with:
