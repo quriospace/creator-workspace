@@ -4,8 +4,7 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-12-03",
   "compatibility_flags": [
-    "nodejs_compat",
-    "no_websocket_standard_binary_type"
+    "nodejs_compat"
   ],
   "workers_dev": true,
   "browser": {
@@ -20,6 +19,14 @@
       {
         "name": "DIAGNOSTIC_MCP_OBJECT",
         "class_name": "DiagnosticMCP"
+      },
+      {
+        "name": "BROWSER_SESSION_DO",
+        "class_name": "BrowserSessionDO"
+      },
+      {
+        "name": "BROWSER_SESSION_DIRECTORY",
+        "class_name": "BrowserSessionDirectoryDO"
       }
     ]
   },
@@ -34,6 +41,18 @@
       "tag": "v2",
       "new_sqlite_classes": [
         "DiagnosticMCP"
+      ]
+    },
+    {
+      "tag": "v3",
+      "new_sqlite_classes": [
+        "BrowserSessionDO"
+      ]
+    },
+    {
+      "tag": "v4",
+      "new_sqlite_classes": [
+        "BrowserSessionDirectoryDO"
       ]
     }
   ],

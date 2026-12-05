@@ -1,9 +1,9 @@
 {
-  "name": "creator-workspace-remote-playwright-mcp",
+  "name": "creator-workspace-remote-browser-service",
   "private": true,
-  "version": "1.0.0",
+  "version": "2.0.0",
   "type": "module",
-  "description": "Configurable remote Playwright MCP service for a creator workspace",
+  "description": "Kit-owned persistent remote browser service with MCP and REST interfaces",
   "scripts": {
     "check": "wrangler types && tsc --noEmit",
     "test": "tsx --test tests/*.test.ts",
@@ -11,10 +11,11 @@
     "deploy": "wrangler deploy"
   },
   "dependencies": {
-    "@cloudflare/playwright-mcp": "0.0.6",
+    "@cloudflare/playwright": "1.3.0",
     "@modelcontextprotocol/sdk": "1.17.0",
     "agents": "0.0.109",
-    "jose": "6.1.0"
+    "jose": "6.1.0",
+    "zod": "3.25.76"
   },
   "devDependencies": {
     "@types/node": "22.14.1",

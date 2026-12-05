@@ -1,114 +1,97 @@
-# Persistent browser service design
+# Persistent browser service
 
 ## Goal
 
-Replace the opaque `@cloudflare/playwright-mcp` adapter with a kit-owned browser service whose browser lifecycle and API surface are explicit. MCP and ordinary HTTP clients must operate on the same durable browser session rather than each invocation implicitly creating an unrelated session.
+Replace the opaque third-party Playwright MCP adapter with a kit-owned browser service. MCP and ordinary HTTP clients must operate on the same durable browser session, with explicit session identity, reconnect, lifecycle and a shared operation contract.
 
-The browser engine remains Cloudflare Browser Run for this iteration. Owning the control plane does not remove Browser Run's quotas, idle expiry, or usage charges; it gives the kit control over session identity, reuse, concurrency, tool contracts, and observability.
+Cloudflare Browser Run remains the browser engine in this iteration. Owning the service control plane does not remove Browser Run quotas, idle expiry or usage charges.
 
-## Current state and problem
+## Architecture
 
-The current Worker delegates its browser surface to `createMcpAgent(env.BROWSER, ...)`. The kit owns authentication and deployment, but not the browser tool implementation or session lifecycle. The post-deployment smoke test also asserted tool names that the deployed package did not expose, so it could not reliably validate the real contract.
-
-The new service will own:
-- Browser session creation, lookup, reconnection, reset and close.
-- Durable session metadata and per-session request coordination.
-- A typed browser-operation layer shared by MCP and REST.
-- MCP tool definitions and versioned HTTP routes as separate adapters over that shared layer.
-- Capability-level tests for session lifecycle, request validation, concurrency and error mapping.
-
-## Proposed architecture
-
-```text
+\`\`\`text
 MCP clients                         HTTP/API clients
     |                                      |
     +--------------- Worker --------------+
                     |
           Authentication + routing
                     |
-          Session directory / router
+       BrowserSessionDirectoryDO
+       - serializes session creation
+       - caps account active sessions
                     |
-          Durable Object per session
-          - durable Browser Run session ID
-          - lifecycle and expiry metadata
+          BrowserSessionDO per session
+          - Browser Run session ID
+          - selected page index
           - serialized browser operations
-          - tab/page selection
-          - bounded diagnostics
                     |
-          Browser Run binding (BROWSER)
+       @cloudflare/playwright 1.3.0
+       acquire() / connect()
                     |
-              Chromium session
-```
+             Browser Run / Chromium
+\`\`\`
 
-The existing dedicated MCP Worker remains the deployment boundary. It exposes MCP at `/mcp` and a versioned REST surface under `/api/v1`. The portfolio Worker and project runtime are not changed.
+The existing dedicated Worker remains the deployment boundary. It exposes MCP Streamable HTTP at \`/mcp\` and a versioned REST surface under \`/api/v1\`. The portfolio Worker, projects and application APIs are not changed.
 
-A session ID is an opaque, high-entropy identifier. The directory maps it to a Durable Object; the DO persists the Browser Run session identifier and lifecycle metadata. Browser Run owns the Chromium process, while the DO owns the durable control-plane identity. Worker isolates are not treated as long-lived processes.
+The kit owns the MCP tool definitions, REST routes, session identifiers, session lifecycle, per-session coordination, validation and error mapping. \`@cloudflare/playwright\` provides Playwright operations against Browser Run; it does not define the MCP tool contract.
 
-## Session lifecycle and limits
+## Session lifecycle
 
-- `create` explicitly acquires a Browser Run session and persists its identifier.
-- Subsequent MCP and REST operations address the same logical session and reconnect to that browser.
-- Browser commands are serialized per session by default to prevent concurrent clients from racing the active tab or navigation state.
-- `status` reports whether the remote browser session is still available, along with timestamps and known tabs where supported.
-- `reset` closes/replaces the browser session; `close` explicitly releases it and clears durable metadata.
-- A DO restart/hibernation must not lose the session identifier. If Browser Run has independently expired the browser, the service returns a clear expired-session error and allows an explicit reset/recreate.
-- Browser Run currently supports a maximum 20-minute inactivity keep-alive. This is a reusable session across requests, not an immortal process. No background heartbeat will be used to disguise or evade provider quotas. Usage and plan limits remain provider-controlled.
+- The directory Durable Object serializes session creation and enforces a conservative cap of three active Browser Run sessions reported for the Cloudflare account.
+- Each session receives an opaque UUID, used as the name of its \`BrowserSessionDO\`.
+- \`BrowserSessionDO\` acquires a Browser Run session with a 10-minute inactivity keep-alive and persists the provider session ID.
+- Each operation reconnects with \`connect(binding, { sessionId, persistent: true })\`, uses the persistent context, then closes the Playwright connection. The Cloudflare Playwright package's session-management tests establish that closing a connected browser disconnects the client without closing the remote session.
+- Explicit close calls the Browser Run binding's \`closeSession\` and clears Durable Object metadata. Reset closes the old browser and acquires a replacement.
+- Session status checks the active Browser Run session list. If the provider has expired the browser independently, the stored identifier is cleared and status reports \`expired\`.
+- Durable Objects preserve control-plane identity across Worker requests and hibernation. They do not keep a Worker isolate or Chromium process immortal. The 10-minute keep-alive is an inactivity window, not a maximum total session duration.
 
 ## Shared operation contract
 
-The internal controller is the single source of truth for both adapters. Initial operations:
+Both adapters call the same per-session Durable Object operations.
 
 - Session: create, status, reset, close.
-- Tabs: list, open, select, close.
-- Page: navigate, back, reload, snapshot, screenshot.
-- Interaction: click, type, press key, select option, wait for text/selector/load state.
-- Diagnostics: bounded console messages and network-request summaries.
+- Tabs: list, open, select and close, addressed by current zero-based page index.
+- Page: navigate, back, reload, snapshot and screenshot.
+- Interaction: click, fill/type, press key, select option and wait for a selector or text.
 
-Arbitrary JavaScript evaluation is intentionally not part of the initial public API. It expands the impact of a compromised or misconfigured endpoint and is not required for the initial browser validation workflow. It can be considered later behind a separately reviewed capability.
+Arbitrary JavaScript evaluation is not exposed. Console/network diagnostics are deferred rather than represented as implemented features. Tab indexes follow Playwright's current context page order and can change after a tab is closed.
 
-MCP tool names and JSON schemas will be authored by the kit and covered by contract tests; smoke tests will validate the actual published tool list and invoke representative operations instead of guessing third-party package names.
+## Resource and security controls
 
-REST routes will use the same typed input/output schemas and controller methods. The initial REST surface will include session lifecycle and the core page/tab operations needed by external integrations. Responses will use stable JSON envelopes and consistent HTTP error codes.
+- Browser tools are disabled by default. Bearer and Cloudflare Access authentication are supported and checked before both MCP and REST routing. Anonymous mode remains an explicit deployment choice.
+- Session IDs are opaque UUIDs. Session creation is serialized and capped at three active account sessions.
+- At most ten tabs are opened per session. Internal operation bodies are capped at 64 KiB; REST request bodies at 16 KiB; page snapshots at 20,000 characters; screenshots at 5 MB.
+- Navigation accepts HTTP and HTTPS only. This is input validation, not a network isolation boundary.
+- Browser operations have bounded timeouts. Calls within a session are serialized to avoid concurrent page/tab races.
+- The service does not persist or log page content, cookies, credentials, screenshots or submitted form values. Durable storage contains only the Browser Run session ID and selected page index.
+- The browser has outbound network access. Authentication is not a network isolation boundary; use synthetic data and avoid signing into personal accounts.
+- Browser Run quotas, idle expiry and billing remain provider-controlled. No background heartbeat is used to evade inactivity or usage limits.
 
-## Security and resource controls
+## Validation
 
-- Browser tools remain disabled by default.
-- Bearer and Cloudflare Access authentication continue to be supported and are enforced before either MCP or REST routing.
-- Anonymous mode remains an explicit deployment choice for controlled experiments, not the default.
-- Session identifiers are unguessable and never derived from user-controlled labels.
-- Apply request/body limits, operation timeouts, per-session serialization, bounded diagnostic output and conservative session limits.
-- Do not log authorization headers, browser cookies, page contents, screenshots, or submitted form values.
-- Do not persist page contents, credentials, cookies, or arbitrary browser storage in the DO. Persist only the Browser Run session ID and operational metadata required to reconnect.
-- The service is a real browser with outbound network access. Authentication is not a network isolation boundary; callers must use synthetic test data and avoid signing into personal accounts.
-- Closing/resetting a session must release the Browser Run resource. Failure paths must not silently orphan a newly acquired session.
+Credential-free CI covers:
+- TypeScript and generated Wrangler binding checks.
+- Existing bearer and Access authentication tests.
+- Runtime configuration tests.
+- Unit tests for session UUIDs, HTTP(S)-only URLs, bounded page indexes and bounded string inputs.
+- Wrangler Worker dry-run and the existing workspace validation-scope selection.
 
-## Validation strategy
-
-CI must verify the contract without requiring live Browser Run credentials:
-- Type-check the Worker and generated Wrangler bindings.
-- Unit-test configuration, schemas, routing, authorization gates, error translation and session lifecycle with a fake browser provider.
-- Test serialization and concurrent request behavior at the controller/DO boundary.
-- Validate MCP tool discovery and invocation against the kit-owned tool definitions.
-- Validate REST route methods, status codes, malformed input and shared-session behavior.
-- Run Wrangler dry-run and the existing workspace validation selection.
-- Keep live deployment/browser verification separate and manual; it must test the deployed MCP and REST endpoints against one created session and confirm reuse across separate requests.
+The manual post-deployment smoke test is the live integration check. It discovers the kit-owned MCP tools, creates a session through MCP, navigates to example.com, reads the same page through REST, navigates to example.org through REST, reads the changed page through MCP, verifies screenshot PNG bytes, closes the session through REST and confirms closure through MCP. This cross-interface check is intentionally separate from PR CI and runs only when the deployment workflow is manually dispatched from main.
 
 ## Scope boundaries
 
-This change replaces only the optional remote browser service implementation, its isolated dependencies/configuration, deployment/smoke-test workflow, validation mapping and documentation. It does not change the portfolio Worker, projects, capabilities, application APIs, production deployment or Browser Run account settings. It does not build a self-hosted Chromium container in this iteration.
+This change replaces only the optional remote browser service implementation, its isolated dependencies/configuration, deployment smoke test, validation and documentation. It does not change the portfolio Worker, projects, capabilities, production deployment or Browser Run account settings. It does not build a self-hosted Chromium container in this iteration.
 
 ## Implementation checklist
 
-- [ ] Confirm final dependency/API choices against current Cloudflare Browser Run and Agents SDK contracts.
-- [ ] Add the durable session directory and per-session controller.
-- [ ] Implement explicit Browser Run acquire/reconnect/close and expiry handling.
-- [ ] Implement typed browser operations shared by MCP and REST.
-- [ ] Replace the third-party Playwright MCP adapter with kit-owned MCP tools.
-- [ ] Add versioned REST endpoints over the same session controller.
-- [ ] Enforce auth, input/output limits, serialization and safe logging boundaries.
-- [ ] Rewrite unit and contract tests, including fake-provider lifecycle and cross-adapter session reuse.
-- [ ] Rewrite the live smoke test to verify the actual kit-owned MCP contract and REST interoperability.
-- [ ] Update isolated Wrangler bindings, dependency scripts, deployment workflow and validation-scope rules.
-- [ ] Update README, governance/session guidance and this design document with final architecture, setup, limits and verified results.
-- [ ] Run all available CI checks; inspect resulting workflow runs and record any environment-only limitations.
-- [ ] Consolidate implementation into one commit after the design-document bootstrap commit; leave the PR open for review.
+- [x] Confirm and pin the Cloudflare Playwright acquire/connect API.
+- [x] Add the durable session directory and per-session controller.
+- [x] Implement Browser Run acquire, reconnect, expiry detection, reset and close.
+- [x] Implement shared typed page/tab operations for MCP and REST.
+- [x] Replace the third-party Playwright MCP adapter with kit-owned MCP tools.
+- [x] Add versioned REST endpoints over the same session controller.
+- [x] Enforce authentication, body/output limits, per-session serialization and safe persistence boundaries.
+- [x] Add focused validation tests and a live cross-interface MCP/REST smoke test.
+- [x] Update isolated Wrangler bindings and Durable Object migrations.
+- [x] Update service and governance documentation.
+- [ ] Run CI and inspect all validation results.
+- [ ] Record the validation results and leave the PR open for review.
