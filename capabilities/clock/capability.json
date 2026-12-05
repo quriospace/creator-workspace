@@ -1,0 +1,1 @@
+{"schema_version":1,"id":"clock","version":"1.0.0","summary":"Provides a shared UTC clock service and API.","dependencies":[],"server_entry":"server/index.ts"}

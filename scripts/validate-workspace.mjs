@@ -1,65 +1,7 @@
 #!/usr/bin/env node
-import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
-import path from "node:path";
-
-const readJson = file => JSON.parse(readFileSync(file, "utf8"));
-const fail = message => { console.error("Validation failed: " + message); process.exit(1); };
-const validId = value => typeof value === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value);
-const validVersion = value => typeof value === "string" && /^\d+\.\d+\.\d+$/.test(value);
-const registry = readJson("projects/index.json");
-const portfolio = readJson("portfolio/portfolio.json");
-const preferences = readJson("creator/preferences.json");
-if (registry.schema_version !== 1 || !Array.isArray(registry.projects)) fail("Invalid projects/index.json.");
-if (portfolio.schema_version !== 1 || !Array.isArray(portfolio.projects)) fail("Invalid portfolio/portfolio.json.");
-if (preferences.schema_version !== 1 || !preferences.preferences || typeof preferences.preferences !== "object") fail("Invalid creator/preferences.json.");
-
-const seen = new Set();
-for (const entry of registry.projects) {
-  if (!validId(entry.id) || seen.has(entry.id)) fail("Invalid or duplicate project ID: " + entry.id);
-  seen.add(entry.id);
-  const dir = path.join("projects", entry.id);
-  for (const file of ["project.json", "README.md", "PROGRESS.md", "CHANGELOG.md"]) {
-    if (!existsSync(path.join(dir, file))) fail(dir + " is missing " + file);
-  }
-  const isReactVite = existsSync(path.join(dir, "package.json")) && existsSync(path.join(dir, "vite.config.ts"));
-  const appFiles = isReactVite
-    ? ["index.html", "src/main.tsx", "src/App.tsx", "src/styles.css"]
-    : ["index.html", "styles.css", "app.js"];
-  for (const file of appFiles) {
-    if (!existsSync(path.join(dir, file))) fail(dir + " is missing " + file);
-  }
-  if (isReactVite) {
-    const packageJson = readJson(path.join(dir, "package.json"));
-    if (!existsSync(path.join(dir, "tsconfig.json"))) fail(dir + " is missing tsconfig.json.");
-    if (!existsSync(path.join(dir, "BROWSER_VERIFICATION.md"))) fail(dir + " is missing BROWSER_VERIFICATION.md.");
-    if (!packageJson.scripts?.typecheck || !packageJson.scripts?.build) fail(dir + " must define build and typecheck scripts.");
-  }
-  const project = readJson(path.join(dir, "project.json"));
-  if (project.id !== entry.id || !validVersion(project.current_version)) fail("Invalid metadata: " + entry.id);
-  if (!["idea", "experiment", "building", "paused", "released"].includes(project.status)) fail("Invalid status: " + entry.id);
-  if (entry.title !== project.title || entry.current_version !== project.current_version) fail("Catalogue is out of sync: " + entry.id);
-}
-const selected = new Set();
-for (const item of portfolio.projects) {
-  if (!validId(item.project_id) || !seen.has(item.project_id)) fail("Portfolio references an unknown project: " + item.project_id);
-  if (selected.has(item.project_id)) fail("Portfolio has duplicate selection: " + item.project_id);
-  selected.add(item.project_id);
-  if (!validVersion(item.version)) fail("Invalid portfolio version: " + item.project_id);
-  const tag = "project/" + item.project_id + "/v" + item.version;
-  if (item.tag !== tag) fail("Expected portfolio tag " + tag);
-  if (!item.title || !item.summary || !item.category) fail("Portfolio entry needs title, summary and category.");
-  try { execFileSync("git", ["cat-file", "-e", tag + ":projects/" + item.project_id + "/index.html"], { stdio: "ignore" }); }
-  catch {
-    const requestFile = path.join("releases", "requests", item.project_id + "-v" + item.version + ".json");
-    if (!existsSync(requestFile)) fail("Tag does not contain project files and no matching release request exists: " + tag);
-    const request = readJson(requestFile);
-    if (request.project_id !== item.project_id || request.version !== item.version || request.publish !== true) {
-      fail("Missing tag is allowed only for a matching publish:true request in this change: " + tag);
-    }
-  }
-}
-for (const entry of readdirSync("projects", { withFileTypes: true }).filter(item => item.isDirectory() && item.name !== "_template")) {
-  if (!seen.has(entry.name)) fail("Unregistered project folder: " + entry.name);
-}
-console.log("Workspace valid: " + registry.projects.length + " project(s), " + portfolio.projects.length + " release(s).");
+import {execFileSync} from "node:child_process";import {existsSync,readFileSync,readdirSync} from "node:fs";import path from "node:path";const read=f=>JSON.parse(readFileSync(f,"utf8")),fail=m=>{console.error("Validation failed: "+m);process.exit(1);},id=v=>typeof v==="string"&&/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(v),ver=v=>typeof v==="string"&&/^\d+\.\d+\.\d+$/.test(v);
+const reg=read("projects/index.json"),portfolio=read("portfolio/portfolio.json"),prefs=read("creator/preferences.json");if(reg.schema_version!==1||!Array.isArray(reg.projects)||portfolio.schema_version!==1||!Array.isArray(portfolio.projects)||prefs.schema_version!==1)fail("Invalid workspace manifests.");
+const caps=new Map();for(const d of readdirSync("capabilities",{withFileTypes:true}).filter(x=>x.isDirectory())){const f=path.join("capabilities",d.name,"capability.json");if(!existsSync(f))fail("Missing capability manifest "+d.name);const c=read(f);if(c.schema_version!==1||!id(c.id)||c.id!==d.name||!ver(c.version)||!c.summary||!Array.isArray(c.dependencies))fail("Invalid capability "+d.name);for(const k of ["client_entry","server_entry"])if(c[k]&&!existsSync(path.join("capabilities",d.name,c[k])))fail("Missing capability entry "+d.name);caps.set(c.id,c);}
+const seen=new Set();for(const item of reg.projects){if(!id(item.id)||seen.has(item.id))fail("Invalid project ID "+item.id);seen.add(item.id);const dir=path.join("projects",item.id),react=existsSync(path.join(dir,"package.json"))&&existsSync(path.join(dir,"vite.config.ts"));for(const f of ["project.json","README.md","PROGRESS.md","CHANGELOG.md",...(react?["index.html","src/main.tsx","src/App.tsx","src/styles.css","tsconfig.json","BROWSER_VERIFICATION.md"]:["index.html","styles.css","app.js"])])if(!existsSync(path.join(dir,f)))fail(dir+" missing "+f);const p=read(path.join(dir,"project.json"));if(p.id!==item.id||!ver(p.current_version)||p.title!==item.title||p.current_version!==item.current_version||!["idea","experiment","building","paused","released"].includes(p.status))fail("Project metadata mismatch "+item.id);const hasPackage=existsSync(path.join(dir,"package.json"));const pkg=hasPackage?read(path.join(dir,"package.json")):{};if(hasPackage&&!pkg.scripts?.build)fail(item.id+" must own its build command.");if(react&&(!pkg.scripts?.typecheck||!existsSync(path.join(dir,"scripts/build.mjs"))))fail(item.id+" must own its typecheck and build script.");if(p.server_entry&&(!hasPackage||!existsSync(path.join(dir,p.server_entry))))fail(item.id+" missing project-owned server entry or build environment.");for(const cid of p.capabilities??[]){const c=caps.get(cid);if(!c)fail("Unknown capability "+cid);for(const [name,v] of Object.entries(c.client_dependencies??{}))if(pkg.dependencies?.[name]!==v)fail(item.id+" missing "+name+" for "+cid);if(c.client_package){const capabilityPackage=read(path.join("capabilities",cid,"package.json"));if(capabilityPackage.name!==c.client_package||capabilityPackage.version!==c.version)fail("Capability package metadata mismatch for "+cid);}}}
+const selected=new Set();for(const p of portfolio.projects){if(!id(p.project_id)||!seen.has(p.project_id)||selected.has(p.project_id)||!ver(p.version)||p.tag!=="project/"+p.project_id+"/v"+p.version)fail("Invalid portfolio entry.");selected.add(p.project_id);try{execFileSync("git",["cat-file","-e",p.tag+":projects/"+p.project_id+"/index.html"],{stdio:"ignore"});}catch{const f="releases/requests/"+p.project_id+"-v"+p.version+".json";if(!existsSync(f))fail("Missing tag and release request "+p.tag);const r=read(f);if(r.project_id!==p.project_id||r.version!==p.version||r.publish!==true)fail("Invalid release request "+f);}}
+for(const d of readdirSync("projects",{withFileTypes:true}).filter(x=>x.isDirectory()&&x.name!=="_template"))if(!seen.has(d.name))fail("Unregistered project "+d.name);console.log("Workspace valid: "+reg.projects.length+" projects, "+caps.size+" capabilities, "+portfolio.projects.length+" releases.");

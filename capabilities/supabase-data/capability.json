@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "supabase-data",
+  "version": "1.0.0",
+  "summary": "Optional browser-side Supabase anonymous identity and app-scoped record helpers.",
+  "dependencies": [],
+  "client_entry": "client/index.ts",
+  "client_package": "@creator-workspace/supabase-data",
+  "client_dependencies": {
+    "@creator-workspace/supabase-data": "^1.0.0",
+    "@supabase/supabase-js": "^2.57.4"
+  }
+}

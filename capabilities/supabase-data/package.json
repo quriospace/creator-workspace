@@ -1,0 +1,14 @@
+{
+  "name": "@creator-workspace/supabase-data",
+  "version": "1.0.0",
+  "type": "module",
+  "exports": {
+    "./client": "./client/index.ts"
+  },
+  "files": [
+    "client"
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

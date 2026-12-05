@@ -1,21 +1,7 @@
 # Versions and portfolio
 
-Use MAJOR.MINOR.PATCH: PATCH for fixes, MINOR for compatible features, MAJOR for substantial redesigns or breaking changes. A version is a completed milestone, not every commit.
+Use MAJOR.MINOR.PATCH. A release PR updates project.json and CHANGELOG.md, adds an append-only `releases/requests/<id>-v<version>.json`, and updates portfolio/portfolio.json only when publishing. Merge is approval; automation creates the immutable tag and deploys the reviewed selection without a follow-up commit.
 
-## Release workflow
+Production retrieves each selected project's source from its immutable tag and invokes that project's own build command. The resulting static UI and optional self-contained server module are assembled with platform/capability runtime code from reviewed main. Preview invokes the same project build contract from the prospective PR merge commit. The workspace assembler never compiles project source itself.
 
-A release is proposed in a normal PR. Include all release intent in that PR:
-1. Update the project's `project.json` current_version and `CHANGELOG.md`.
-2. Add an append-only `releases/requests/<id>-v<version>.json`.
-3. Set `publish: true` only when the release should appear publicly.
-4. For a public release, add the exact project/version/tag entry to `portfolio/portfolio.json` in the same PR. For a tag-only release, leave the portfolio unchanged.
-5. Validate and preview the PR. Merge only after explicit human approval.
-6. After the merge commit passes workspace validation, the Production workflow creates the immutable tag and then builds/deploys the reviewed portfolio selection.
-
-Merge is the release approval. Automation does not make a follow-up commit to main or change the portfolio after approval. Tag creation runs before the production build, so the selected tag exists when the Worker is assembled.
-
-Requests are append-only. Never edit, rename or delete a merged request, reuse a version tag, or move an existing tag. A correction requires a new patch version and request file.
-
-## Portfolio
-
-`portfolio/portfolio.json` selects exact immutable project tags. Public release selection is reviewed in the same PR as the release request. Manual corrections and rollbacks also use normal PRs; never reset main or rewrite project files.
+Never edit/reuse/move a merged release request or tag; corrections require a new patch version. A project can be extracted to a separate repository without changing its source/build contract; its capability package dependencies must be published and resolvable there.

@@ -6,5 +6,10 @@
   "category": "creative",
   "current_version": "0.1.0",
   "status": "building",
-  "framework": "react-vite"
+  "framework": "react-vite",
+  "server_entry": "server/index.ts",
+  "capabilities": [
+    "greeting",
+    "supabase-data"
+  ]
 }

@@ -1,25 +1,11 @@
 # Project workflow
 
-## Folder contract
-Each project lives in `projects/<id>/`:
-- `project.json`: identity, category, status and version.
-- `README.md`: purpose and preview/run notes.
-- `PROGRESS.md`: concise resume point.
-- `CHANGELOG.md`: meaningful completed changes.
-- `index.html`, `styles.css`, `app.js`: static browser app.
-- `assets/`: project-owned files.
+Projects live in `projects/<id>/` in this workspace, but each directory is also a standalone repository boundary. A project owns its `project.json`, package manifest, source, assets, tests, build script and optional `server/index.ts`. It must build from its own directory using only its declared dependencies. The build emits `dist/index.html`, static assets, `dist/project.json`, and optional self-contained `dist/server.js`.
 
-## Create
-Create a branch first, then run:
+Create a project on a branch with `node scripts/create-project.mjs <slug> "<title>" "<summary>" [category]`. New projects start without capability dependencies. The scaffold includes an empty project API module and a self-contained build command. Run `npm install`, `npm run typecheck`, and `npm run build` inside the project to verify it independently.
 
-```sh
-node scripts/create-project.mjs <slug> "<title>" "<summary>" <category>
-```
+Add capability IDs to `project.json` when needed. Client capabilities are consumed through their versioned package names, never relative imports into the workspace. The workspace builder may resolve a local package copy while building here; an extracted project uses the same package name/version from its package registry. Publish a capability package before relying on it from an independently extracted repository.
 
-If shell access is unavailable, create the same structure using the available GitHub file tools. Do not ask the creator to perform technical steps.
+Capabilities live in `capabilities/<id>/`; their manifest declares client/server entry points, client package name/dependencies and other capability dependencies. Server services are injected by the runtime. Do not hand-edit a central project registry or copy capability internals.
 
-## Resume
-Search matching branches first. An unfinished project may exist only on a branch and not yet appear on `main`. Read that branch's project catalogue and records, then continue there.
-
-## Experiment and finish
-Use `experiment/` for uncertain ideas and `work/` for planned features. Keep the first version small. Test and preview on the branch. When complete, open a PR to `main`.
+The workspace assembler builds Preview projects from current PR source and Production projects from immutable release tags. It assembles only the resulting project artifacts with platform/capability runtime code; it does not compile project source. Search matching branches and open PRs before starting. Preview and test the branch, then open one coherent PR to main. Never commit directly to main.

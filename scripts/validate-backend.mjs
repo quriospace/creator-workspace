@@ -42,4 +42,11 @@ if (!optimized.includes("((select auth.jwt()) ->> 'is_anonymous')")) fail("Demo 
 if (!readFileSync(files.event, "utf8").toLowerCase().includes("rls event trigger did not enable row security")) fail("Event-trigger regression test is missing.");
 const isolation = readFileSync(files.isolation, "utf8").toLowerCase();
 if (!isolation.includes("visitor b cannot update visitor a record") || !isolation.includes("disabled demo app unexpectedly allowed self-enrollment")) fail("Two-user and demo opt-in regression test is missing.");
-console.log("Backend contract valid: schema, RLS, anonymous demo policy, ACL hardening and retained SQL regression checks.");
+const helper=readFileSync("capabilities/supabase-data/client/index.ts","utf8");
+for(const marker of ["createWorkspaceDataCapability",'from("app_records")','eq("app_id",projectId)','eq("owner_id",user.id)','from("app_memberships")']) if(!helper.includes(marker)) fail("Shared Supabase capability is missing: "+marker);
+if(helper.includes("createClient")||helper.includes("@supabase/supabase-js")) fail("The reusable data capability must receive a project-owned client.");
+const adapter=readFileSync("projects/idea-garden/src/lib/workspace-data.ts","utf8");
+if(!adapter.includes("createWorkspaceDataCapability")||!adapter.includes("getSupabase")) fail("Idea Garden must bind the shared capability to its own client configuration.");
+const starter=JSON.parse(readFileSync("starter/react-vite/package.json","utf8"));
+if(starter.dependencies?.["@supabase/supabase-js"]) fail("The default starter must not install the optional Supabase SDK.");
+console.log("Backend contract valid: original SQL/RLS checks plus shared optional data capability and opt-in SDK boundary.");

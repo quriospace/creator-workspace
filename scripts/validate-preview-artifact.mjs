@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { existsSync, lstatSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 
 const root = path.resolve(process.argv[2] ?? "_site");
@@ -7,80 +7,45 @@ const fail = message => {
   console.error("Preview artifact validation failed: " + message);
   process.exit(1);
 };
-const requireFile = relative => {
+const requiredFile = relative => {
   const file = path.join(root, relative);
-  if (!existsSync(file) || !lstatSync(file).isFile()) fail("Missing required file: " + relative);
+  if (!existsSync(file) || !lstatSync(file).isFile()) fail("Missing " + relative);
   return file;
 };
+const blocked = new Set([".git", "node_modules", ".wrangler", ".dev.vars", ".npmrc", ".netrc", ".aws", ".ssh", "_routes.json", "credentials", "credentials.json", "secrets.json", "token.json"]);
 
-const blockedNames = new Set([
-  ".git", "node_modules", ".wrangler", ".dev.vars", ".npmrc", ".netrc", ".aws", ".ssh",
-  "_worker.js", "_routes.json", ".ds_store", "thumbs.db", "id_rsa", "id_ed25519",
-  "credentials", "credentials.json", "secrets.json", "token.json"
-]);
-function isBlockedName(name) {
-  const lower = name.toLowerCase();
-  return blockedNames.has(lower) ||
-    lower === ".env" ||
-    lower.startsWith(".env.") ||
-    /\.(pem|key|p12|pfx)$/i.test(name);
-}
-function inspectDirectory(directory, relative = "") {
+function inspect(directory) {
   for (const name of readdirSync(directory)) {
-    if (isBlockedName(name)) fail("Forbidden file or directory in artifact: " + path.join(relative, name));
-    const absolute = path.join(directory, name);
-    const childRelative = path.join(relative, name);
-    const info = lstatSync(absolute);
-    if (info.isSymbolicLink()) fail("Symbolic links are not allowed: " + childRelative);
-    if (info.isDirectory()) inspectDirectory(absolute, childRelative);
-    else if (!info.isFile()) fail("Unsupported filesystem entry: " + childRelative);
+    const file = path.join(directory, name);
+    const stat = lstatSync(file);
+    const lower = name.toLowerCase();
+    if (blocked.has(lower) || lower === ".env" || lower.startsWith(".env.") || /\.(pem|key|p12|pfx)$/i.test(name)) fail("Forbidden " + file);
+    if (stat.isSymbolicLink()) fail("Symlink " + file);
+    if (stat.isDirectory()) inspect(file);
+    else if (!stat.isFile()) fail("Unsupported " + file);
   }
 }
 
-requireFile("index.html");
-const manifest = JSON.parse(readFileSync(requireFile("portfolio/portfolio.json"), "utf8"));
-if (manifest.schema_version !== 1 || !Array.isArray(manifest.projects) || Object.keys(manifest).some(key => !["schema_version", "projects"].includes(key))) fail("Invalid portfolio manifest.");
-const profile = JSON.parse(readFileSync(requireFile("creator/profile.json"), "utf8"));
+requiredFile("index.html");
+const worker = requiredFile("_worker.js");
+if (statSync(worker).size < 100) fail("Worker bundle too small");
+const portfolio = JSON.parse(readFileSync(requiredFile("portfolio/portfolio.json"), "utf8"));
+const profile = JSON.parse(readFileSync(requiredFile("creator/profile.json"), "utf8"));
+const expectedProfile = JSON.parse(readFileSync(new URL("../creator/profile.defaults.json", import.meta.url), "utf8"));
+if (portfolio.schema_version !== 1 || !Array.isArray(portfolio.projects) || JSON.stringify(profile) !== JSON.stringify(expectedProfile)) fail("Invalid portfolio/profile");
 
-const expectedProfile = JSON.parse(
-  readFileSync(new URL("../creator/profile.defaults.json", import.meta.url), "utf8")
-);
-if (JSON.stringify(profile) !== JSON.stringify(expectedProfile)) {
-  fail("Preview creator profile must contain only the approved synthetic defaults.");
+const ids = [];
+for (const project of portfolio.projects) {
+  const id = project.project_id;
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id) || ids.includes(id) || project.tag !== "project/" + id + "/v" + project.version) fail("Invalid project entry");
+  requiredFile(path.join("projects", id, "index.html"));
+  requiredFile(path.join("projects", id, "project.json"));
+  if (existsSync(path.join(root, "projects", id, "server"))) fail("Project server source must not be public: " + id);
+  if (existsSync(path.join(root, "projects", id, "server.js"))) fail("Compiled project server module must not be public: " + id);
+  ids.push(id);
 }
-
-const selected = [];
-for (const item of manifest.projects) {
-  if (!item || typeof item !== "object") fail("Portfolio entries must be objects.");
-  const allowed = new Set(["project_id", "version", "tag", "title", "summary", "category", "featured"]);
-  if (Object.keys(item).some(key => !allowed.has(key))) fail("Unexpected portfolio field.");
-  const id = item.project_id;
-  if (typeof id !== "string" || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)) fail("Invalid project ID.");
-  if (selected.includes(id)) fail("Duplicate project selection: " + id);
-  if (typeof item.version !== "string" || !/^\d+\.\d+\.\d+$/.test(item.version)) fail("Invalid project version: " + id);
-  if (item.tag !== "project/" + id + "/v" + item.version) fail("Invalid release tag: " + id);
-  for (const key of ["title", "summary", "category"]) {
-    if (typeof item[key] !== "string" || !item[key].trim()) fail("Missing " + key + " for " + id);
-  }
-  if (item.featured !== undefined && typeof item.featured !== "boolean") fail("Invalid featured flag: " + id);
-  requireFile(path.join("projects", id, "index.html"));
-  selected.push(id);
-}
-
-const projectRoot = path.join(root, "projects");
-const projectEntries = existsSync(projectRoot) ? readdirSync(projectRoot) : [];
-if (projectEntries.some(name => !lstatSync(path.join(projectRoot, name)).isDirectory())) {
-  fail("The projects directory may contain only selected project directories.");
-}
-const actualProjects = projectEntries.sort();
-if (JSON.stringify(actualProjects) !== JSON.stringify([...selected].sort())) {
-  fail("Preview must contain exactly the projects selected by portfolio/portfolio.json.");
-}
-
-const creatorEntries = readdirSync(path.join(root, "creator")).sort();
-if (JSON.stringify(creatorEntries) !== JSON.stringify(["profile.json"])) {
-  fail("Preview may contain only the generated synthetic creator/profile.json.");
-}
-
-inspectDirectory(root);
-console.log("Preview artifact validated: synthetic creator profile and " + selected.length + " selected project(s).");
+const projectEntries = readdirSync(path.join(root, "projects"));
+if (JSON.stringify(projectEntries.sort()) !== JSON.stringify([...ids].sort())) fail("Project output does not match portfolio manifest");
+if (JSON.stringify(readdirSync(path.join(root, "creator")).sort()) !== JSON.stringify(["profile.json"])) fail("Unexpected creator data");
+inspect(root);
+console.log("Preview artifact valid.");

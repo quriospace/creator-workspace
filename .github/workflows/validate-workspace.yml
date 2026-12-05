@@ -99,7 +99,10 @@ jobs:
       - name: Check script syntax
         if: steps.scope.outputs.scripts == 'true'
         run: |
+          node --check scripts/build-project.mjs
+          node --check scripts/test-independent-project-build.mjs
           node --check scripts/create-project.mjs
+          node --check scripts/generate-runtime-registry.mjs
           node --check scripts/validate-workspace.mjs
           node --check scripts/validate-backend.mjs
           node --check scripts/write-creator-profile.mjs
@@ -111,24 +114,32 @@ jobs:
           rm -f _profile-preview.json _profile-production.json
           bash -n scripts/build-worker-assets.sh
           bash -n scripts/build-preview.sh
+          bash -n scripts/build-runtime.sh
           bash -n scripts/build-test-site.sh
           bash -n scripts/create-release-tags.sh
       - name: Test project creation, TypeScript checks and production/preview builds
         if: steps.scope.outputs.build == 'true'
         run: |
           temp_dir="$(mktemp -d)"
-          cp -R projects starter portfolio creator shared assets content images scripts index.html supabase governance package.json .gitignore "$temp_dir/"
+          cp -R projects starter portfolio creator shared assets content images scripts index.html supabase governance capabilities platform src schemas package.json .gitignore wrangler.jsonc "$temp_dir/"
           cd "$temp_dir"
           npm install --no-package-lock --no-audit --no-fund
           node scripts/create-project.mjs sample-project "Sample Project" "Temporary validation fixture" learning
           test -s projects/sample-project/README.md
-          grep -q "Runtime files" projects/sample-project/README.md
+          grep -q "Build independently" projects/sample-project/README.md
           test -s projects/sample-project/tsconfig.json
+          test -s projects/sample-project/scripts/build.mjs
+          test -s projects/sample-project/server/index.ts
+          node --check projects/sample-project/scripts/build.mjs
           test -s projects/sample-project/src/lib/supabase.ts
           test -s projects/sample-project/src/lib/workspace-data.ts
-          node --input-type=module -e 'import fs from "node:fs"; const p=JSON.parse(fs.readFileSync("projects/sample-project/package.json","utf8")); if (!p.dependencies?.["@supabase/supabase-js"]) throw new Error("Supabase SDK missing from initialized project");'
+          node --input-type=module -e 'import fs from "node:fs"; const p=JSON.parse(fs.readFileSync("projects/sample-project/package.json","utf8")); if (p.dependencies?.["@supabase/supabase-js"]) throw new Error("Supabase SDK must remain optional in a new project");'
           npm install --prefix projects/sample-project --no-package-lock --no-audit --no-fund
           npm run typecheck --prefix projects/sample-project
+          npm run build --prefix projects/sample-project
+          test -s projects/sample-project/dist/server.js
+          node scripts/test-independent-project-build.mjs
+          rm -rf projects/sample-project/dist
           git init -q
           git config user.name "Workspace CI"
           git config user.email "ci@example.invalid"
@@ -138,15 +149,18 @@ jobs:
           node --input-type=module -e 'import fs from "node:fs"; const file="portfolio/portfolio.json"; const data=JSON.parse(fs.readFileSync(file,"utf8")); data.projects=[{project_id:"sample-project",version:"0.1.0",tag:"project/sample-project/v0.1.0",title:"Sample Project",summary:"Temporary fixture",category:"learning"}]; fs.writeFileSync(file,JSON.stringify(data,null,2)+"\n");'
           node scripts/validate-workspace.mjs
           bash scripts/build-worker-assets.sh
+          test -s _site/_worker.js
           test -s _site/creator/profile.json
           node --input-type=module -e 'import fs from "node:fs"; const expected=JSON.parse(fs.readFileSync("creator/profile.defaults.json","utf8")); const actual=JSON.parse(fs.readFileSync("_site/creator/profile.json","utf8")); if(JSON.stringify(actual)!==JSON.stringify(expected)) throw new Error("Production default profile does not match canonical defaults");'
           test -s _site/projects/sample-project/index.html
           test ! -e _site/projects/idea-garden/index.html
           test -s _site/projects/sample-project/project.json
+          test ! -e _site/projects/sample-project/server.js
           VITE_SUPABASE_URL="https://preview-dev.example.supabase.co" \
           VITE_SUPABASE_PUBLISHABLE_KEY="sb_publishable_preview_test" \
           VITE_TURNSTILE_SITE_KEY="preview-turnstile-site-key" \
           bash scripts/build-preview.sh
+          test -s _site/_worker.js
           grep -R -Fq "https://preview-dev.example.supabase.co" _site/projects/idea-garden/assets
           grep -R -Fq "sb_publishable_preview_test" _site/projects/idea-garden/assets
           grep -R -Fq "preview-turnstile-site-key" _site/projects/idea-garden/assets
@@ -156,6 +170,8 @@ jobs:
           test -s _preview/index.html
           test -s _preview/projects/sample-project/index.html
           test -s _site/projects/idea-garden/index.html
+          test -s _build/projects/idea-garden/server.js
+          test ! -e _site/projects/idea-garden/server.js
           test -s _preview/projects/sample-project/project.json
       - name: Test immutable, idempotent and publish release automation
         if: steps.scope.outputs.release == 'true'

@@ -1,11 +1,9 @@
 node_modules/
-dist/
 _site/
 _preview/
+_runtime-source/
+src/generated/runtime-registry.ts
 .wrangler/
-.dev.vars*
 .env
 .env.*
-!.env.example
-playwright-report/
-test-results/
+*.log
