@@ -365,7 +365,7 @@ jobs:
       - name: Generate Worker binding types
         run: npx wrangler types
       - name: Type-check the integrated Worker and MCP gateway
-        run: npx tsc --noEmit --target ES2022 --module ESNext --moduleResolution Bundler --strict --skipLibCheck --types node --lib ES2022,DOM,WebWorker worker-configuration.d.ts platform/mcp/src/*.ts src/worker.ts
+        run: npx tsc --noEmit --allowJs --target ES2022 --module ESNext --moduleResolution Bundler --strict --skipLibCheck --types node --lib ES2022,DOM,WebWorker worker-configuration.d.ts platform/mcp/src/*.ts src/worker.ts
       - name: Dry-run the integrated workspace Worker and MCP Durable Objects
         run: npx wrangler deploy --dry-run
       - name: Verify generated Worker types are ignored
