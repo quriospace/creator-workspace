@@ -11,7 +11,7 @@ const cases = [
   ["capability source",["capabilities/greeting/server/index.ts"],{workspace:true,browser:true}],
   ["capability Markdown input",["capabilities/greeting/README.md"],{workspace:true,browser:true}],
   ["platform runtime",["platform/runtime/router.ts"],{workspace:true,browser:true,production:true}],
-  ["Worker entrypoint",["src/worker.ts"],{workspace:true,browser:true,production:true}],
+  ["Worker entrypoint",["src/worker.ts"],{workspace:true,browser:true,mcp:true,production:true}],
   ["starter source",["starter/react-vite/src/App.tsx"],{workspace:true,browser:true}],
   ["starter Markdown input",["starter/react-vite/README.md"],{workspace:true,browser:true}],
   ["route implementation",["scripts/project-routes.mjs"],{workspace:true,production:true}],
@@ -89,5 +89,12 @@ test("full validation skips the unavailable MCP job before the implementation is
   assert.deepEqual(
     detectScope([],{runAll:true,mcpSourcePresent:false}),
     expected({workspace:true,backend:true,browser:true,release:true})
+  );
+});
+
+test("Worker entrypoint changes skip MCP validation when the implementation is absent",()=>{
+  assert.deepEqual(
+    detectScope(["src/worker.ts"],{mcpSourcePresent:false}),
+    expected({workspace:true,browser:true,production:true})
   );
 });
