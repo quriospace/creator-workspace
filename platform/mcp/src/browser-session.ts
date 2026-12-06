@@ -9,7 +9,8 @@ type ActiveBrowserSession = {
 };
 
 type CloseableBrowserBinding = {
-  closeSession(sessionId: string): Promise<unknown>;
+  closeSession(sessionId: string): Promise<{ status: "closing" | "closed" }>;
+  getSession(sessionId: string): Promise<unknown | null>;
 };
 
 const MAX_BODY_BYTES = 64 * 1024;
@@ -124,7 +125,21 @@ export class BrowserSessionDO extends DurableObject<McpEnvironment> {
   private async closeSession() {
     const active = await this.activeSession();
     if (active) {
-      await (this.env.BROWSER as unknown as CloseableBrowserBinding).closeSession(active.sessionId);
+      const browser = this.env.BROWSER as unknown as CloseableBrowserBinding;
+      const result = await browser.closeSession(active.sessionId);
+      if (result.status === "closing") {
+        let released = false;
+        for (let attempt = 0; attempt < 20; attempt += 1) {
+          if (!(await browser.getSession(active.sessionId))) {
+            released = true;
+            break;
+          }
+          await new Promise<void>((resolve) => setTimeout(resolve, 250));
+        }
+        if (!released) {
+          throw new Error("Browser Run session is still closing; retry cleanup before creating a replacement session.");
+        }
+      }
     }
     await this.ctx.storage.deleteAll();
     return { status: "closed" };

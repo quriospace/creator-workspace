@@ -74,6 +74,23 @@ async function callTool(name, args) {
   return result;
 }
 
+const browserCreateCooldownMs = Math.max(0, Number(process.env.MCP_BROWSER_CREATE_COOLDOWN_MS ?? 20_000));
+let lastBrowserAcquireAt = 0;
+async function waitForBrowserAcquireCooldown() {
+  const remaining = lastBrowserAcquireAt + browserCreateCooldownMs - Date.now();
+  if (remaining > 0) await new Promise((resolve) => setTimeout(resolve, remaining));
+}
+async function createBrowserSession() {
+  await waitForBrowserAcquireCooldown();
+  lastBrowserAcquireAt = Date.now();
+  return parseToolJson(await callTool("browser_session_create", {}));
+}
+async function resetBrowserSession(sessionId) {
+  await waitForBrowserAcquireCooldown();
+  lastBrowserAcquireAt = Date.now();
+  return parseToolJson(await callTool("browser_session_reset", { sessionId }));
+}
+
 function parseToolJson(result) {
   const text = result.content.find((item) => item.type === "text")?.text;
   if (!text) throw new Error("MCP tool did not return a text JSON result.");
@@ -120,7 +137,7 @@ try {
     }
 
     const sessionIds = [];
-    const created = parseToolJson(await callTool("browser_session_create", {}));
+    const created = await createBrowserSession();
     const sessionId = created.sessionId;
     if (typeof sessionId !== "string" || !/^[0-9a-f-]{36}$/i.test(sessionId)) {
       throw new Error("Session creation did not return an opaque UUID.");
@@ -166,7 +183,7 @@ try {
       }
 
       // Keep two sessions active simultaneously and verify their page state is independent.
-      const secondCreated = parseToolJson(await callTool("browser_session_create", {}));
+      const secondCreated = await createBrowserSession();
       const secondSessionId = secondCreated.sessionId;
       if (typeof secondSessionId !== "string" || !/^[0-9a-f-]{36}$/i.test(secondSessionId) || secondSessionId === sessionId) {
         throw new Error("Second session creation did not return a distinct opaque UUID.");
@@ -180,7 +197,7 @@ try {
       }
 
       // Reset one session and ensure the other session remains untouched.
-      parseToolJson(await callTool("browser_session_reset", { sessionId }));
+      await resetBrowserSession(sessionId);
       const resetSnapshot = parseToolJson(await callTool("browser_snapshot", { sessionId }));
       const secondAfterReset = parseToolJson(await callTool("browser_snapshot", { sessionId: secondSessionId }));
       if (resetSnapshot.url !== "about:blank" || !secondAfterReset.url?.startsWith("https://example.org")) {
