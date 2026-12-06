@@ -7,6 +7,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const script = fileURLToPath(new URL("../scripts/create-preview-wrangler-config.mjs", import.meta.url));
+const workflow = readFileSync(new URL("../.github/workflows/preview-projects.yml", import.meta.url), "utf8");
 function run(env) {
   const cwd = mkdtempSync(path.join(os.tmpdir(), "kit-preview-config-"));
   try {
@@ -16,7 +17,7 @@ function run(env) {
   } finally { rmSync(cwd, { recursive: true, force: true }); }
 }
 
-test("every PR Preview scopes AI, MCP and browser bindings to the Preview without a rate limiter", () => {
+test("every PR Preview enables AI, anonymous MCP and browser resources inside Preview scope", () => {
   const result = run({ PR_NUMBER: "42" });
   assert.equal(result.status, 0, result.stderr);
   const preview = result.config.previews;
@@ -43,6 +44,21 @@ test("every PR Preview scopes AI, MCP and browser bindings to the Preview withou
   assert.equal("ai" in result.config, false);
   assert.equal("browser" in result.config, false);
   assert.equal("durable_objects" in result.config, false);
+});
+
+test("legacy opt-in environment variables cannot disable Preview MCP", () => {
+  const result = run({ PR_NUMBER: "42", MCP_PREVIEW_ENABLED: "false" });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.config.previews.vars.MCP_ENABLED, "true");
+  assert.equal(result.config.previews.vars.BROWSER_ENABLED, "true");
+  assert.equal(result.config.previews.vars.MCP_BROWSER_TOOLS_ENABLED, "true");
+  assert.equal(result.config.previews.vars.BROWSER_PROVIDER, "cloudflare");
+});
+
+test("the trusted Preview workflow runs expanded MCP acceptance for every successful deployment", () => {
+  assert.match(workflow, /mcp_smoke:\n    needs: \[build, deploy\]\n    if: \$\{\{ needs\.deploy\.result == 'success' \}\}/);
+  assert.match(workflow, /node platform\/mcp\/scripts\/smoke-test\.mjs/);
+  assert.doesNotMatch(workflow, /preview-mcp-enabled|mcp_preview_enabled|MCP_PREVIEW_ENABLED/);
 });
 
 test("invalid PR numbers are rejected", () => {
