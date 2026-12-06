@@ -25,7 +25,6 @@ jobs:
       merge_sha: ${{ steps.pr.outputs.merge_sha }}
       head_ref: ${{ steps.pr.outputs.head_ref }}
       head_repo: ${{ steps.pr.outputs.head_repo }}
-      mcp_preview_enabled: ${{ steps.pr.outputs.mcp_preview_enabled }}
     steps:
       - name: Resolve the open PR and its prospective merge commit
         id: pr
@@ -51,8 +50,6 @@ jobs:
             core.setOutput("merge_sha", pr.merge_commit_sha);
             core.setOutput("head_ref", pr.head.ref);
             core.setOutput("head_repo", pr.head.repo.full_name);
-            // This repository-controlled label is the trusted opt-in for Preview-only MCP/browser resources.
-            core.setOutput("mcp_preview_enabled", String(pr.labels.some(label => label.name === "preview-mcp-enabled")));
 
       - name: Check out the exact prospective merge commit
         uses: actions/checkout@v4
@@ -264,7 +261,6 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           PR_NUMBER: ${{ github.event.issue.number }}
           HEAD_SHA: ${{ needs.build.outputs.head_sha }}
-          MCP_PREVIEW_ENABLED: ${{ needs.build.outputs.mcp_preview_enabled }}
         run: |
           set -euo pipefail
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing repository secret CLOUDFLARE_API_TOKEN"; exit 1; }
@@ -305,7 +301,7 @@ jobs:
 
   mcp_smoke:
     needs: [build, deploy]
-    if: ${{ needs.deploy.result == 'success' && needs.build.outputs.mcp_preview_enabled == 'true' }}
+    if: ${{ needs.deploy.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -331,7 +327,7 @@ jobs:
 
   comment:
     needs: [build, deploy, smoke, mcp_smoke]
-    if: ${{ always() && needs.smoke.result == 'success' && (needs.mcp_smoke.result == 'success' || needs.mcp_smoke.result == 'skipped') }}
+    if: ${{ needs.smoke.result == 'success' && needs.mcp_smoke.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       issues: write
@@ -345,7 +341,6 @@ jobs:
           MERGE_SHA: ${{ needs.build.outputs.merge_sha }}
           HEAD_REF: ${{ needs.build.outputs.head_ref }}
           HEAD_REPO: ${{ needs.build.outputs.head_repo }}
-          MCP_PREVIEW_ENABLED: ${{ needs.build.outputs.mcp_preview_enabled }}
         with:
           script: |
             const { data: pr } = await github.rest.pulls.get({
@@ -367,9 +362,7 @@ jobs:
               "- Prospective merge: " + process.env.MERGE_SHA.slice(0, 12),
               "- Preview: " + process.env.PREVIEW_URL,
               "",
-              process.env.MCP_PREVIEW_ENABLED === "true"
-                ? "This preview builds every registered project and pinned capability from the prospective merge. It uses Development Supabase build values, Workers AI and explicitly enabled Preview-only workspace MCP/browser bindings. MCP and its shared REST browser-session API are temporarily anonymous in Preview only; this endpoint is public and must not be used for sensitive data. Production authentication defaults are unchanged. Comment /preview again after further changes."
-                : "This preview builds every registered project and pinned capability from the prospective merge. It uses Development Supabase build values and the trusted Preview-only Workers AI binding. MCP/browser resources are not enabled for this PR. Production configuration is unchanged. Comment /preview again after further changes."
+              "This preview builds every registered project and pinned capability from the prospective merge. It uses Development Supabase build values, Workers AI and Preview-only workspace MCP/browser bindings. MCP and its shared REST browser-session API are anonymous and publicly reachable on this Preview URL; use only disposable, non-sensitive test content. Production authentication and configuration are unchanged. Comment /preview again after further changes."
             ].join("\n");
             await github.rest.issues.createComment({
               owner: context.repo.owner,

@@ -13,8 +13,7 @@ A `/preview` request builds the exact prospective merge commit, builds every reg
 
 - Preview-specific runtime variables and bindings must be declared under the generated Wrangler `previews` block. Worker Previews do not inherit top-level Production settings. The trusted generator is `scripts/create-preview-wrangler-config.mjs`; keep Production configuration independent.
 - Worker assets and compatibility settings remain top-level where Cloudflare requires them. Durable Object class migrations remain top-level, while Preview Durable Object bindings belong under `previews.durable_objects.bindings`; Cloudflare provisions isolated Preview namespaces.
-- Preview AI is enabled by default for every PR. The Preview URL and AI endpoint are public and currently have no rate limiting or authentication. Supervise demos, use invented/non-personal educational content, and monitor account usage.
-- MCP/browser resources are not enabled by default. They require the trusted repository label `preview-mcp-enabled` on the PR; the workflow reads this label from GitHub metadata and passes only the resulting boolean into the trusted configuration generator. This keeps Durable Object migrations and Browser Run bindings out of PRs whose Worker does not export the corresponding classes.
+- Preview AI and MCP/browser resources are enabled by default for every PR. The Preview URL, MCP endpoint and shared browser-session REST API are public and anonymous. Treat every Preview URL as public: use only disposable, non-sensitive test data; do not place credentials or private customer information in Preview; and monitor Browser Run/Workers AI usage. Browser sessions are isolated to their PR Preview, but public callers can consume that Preview's allocated resources.
 - CI builds and smoke tests must not invoke inference or mutate external user data. Live AI checks are manual and should use small, controlled requests.
 
 ## Current integrations
@@ -31,11 +30,11 @@ Production configuration is independent and remains `AI_ENABLED=false`. The exis
 
 ### Workspace MCP and browser sessions
 
-The trusted Preview generator adds `MCP_ENABLED=true`, `MCP_BROWSER_ENABLED=true`, `MCP_AUTH_MODE=none`, the Browser Run binding, browser-session Durable Object bindings/migrations and the `/mcp*` asset matcher only when the PR has the trusted `preview-mcp-enabled` label. Add this label only when the prospective merge Worker exports `WorkspaceMCP`, `BrowserSessionDO` and `BrowserSessionDirectoryDO`. MCP and the shared `/api/v1/sessions` REST API use the same authorization gate. Anonymous Preview mode makes both endpoints publicly accessible on the PR Preview URL; use only disposable, non-sensitive test content and do not expose the Preview broadly. Without the label, AI Preview still works and MCP smoke is intentionally skipped.
+The trusted Preview generator always adds `MCP_ENABLED=true`, `MCP_BROWSER_ENABLED=true`, `MCP_AUTH_MODE=none`, the Browser Run binding, browser-session Durable Object bindings/migrations and the `/mcp*` asset matcher inside the Wrangler `previews` configuration. The MCP and shared `/api/v1/sessions` REST API are anonymous and publicly reachable on every PR Preview URL. This is intentional: Preview is a public pre-merge integration environment, and MCP is part of the Preview feature surface. Use only disposable, non-sensitive test content; do not expose secrets or private data. Each PR Preview receives its own Worker Preview resources, while public callers can still consume that Preview's Browser Run quota.
 
 Anonymous access is a temporary Preview-only compatibility measure, not the production authentication design. Production continues to use its own configuration and defaults. Follow-up: design and implement one authentication mechanism shared by REST and MCP that works with ChatGPT custom MCP clients without arbitrary extra request headers. Do not treat anonymous access or bearer-header-only auth as the long-term solution.
 
-When `preview-mcp-enabled` is present, the MCP smoke test verifies tool discovery, browser session creation/navigation/snapshot/screenshot, and that REST can observe the session created through MCP. Otherwise the job is skipped; the ordinary deployed application smoke test still runs. It does not authenticate a user and does not exercise Production.
+The deployed Preview workflow runs the expanded MCP acceptance suite for every successful Preview deployment. It verifies tool discovery, stable tab ordering/open/select/close, concurrent session isolation, reset, REST/MCP state sharing, back navigation, screenshot PNG validity and cleanup. It does not authenticate a user and does not exercise Production.
 
 ## Adding another capability integration
 
@@ -47,7 +46,7 @@ Capabilities that need no external binding are automatically composed and tested
 
 1. Open/update a PR and wait for GitHub to calculate a clean prospective merge commit.
 2. Comment `/preview` on the PR.
-3. Open the existing PR-specific Preview URL posted by the workflow. Verify the project UI and its health/API routes.
+3. Open the existing PR-specific Preview URL posted by the workflow. Verify the project UI, health/API routes and anonymous MCP/browser endpoint. Treat the URL as public and use synthetic, non-sensitive data only.
 4. Verify capability status and the feature flows relevant to that PR. AI status should report available when Cloudflare accepts the trusted Preview Workers AI binding.
 5. For integrations that incur cost or mutate data, perform a small manual test against Preview-only resources; do not run those calls in CI.
 6. After further commits, request a fresh `/preview`. The result is tied to the exact PR head and prospective merge SHA.
