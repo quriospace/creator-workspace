@@ -369,6 +369,10 @@ jobs:
           trap 'docker rm -f creator-workspace-playwright-provider >/dev/null 2>&1 || true' EXIT
           for attempt in $(seq 1 60); do
             if curl --fail --silent http://127.0.0.1:8788/health >/dev/null; then break; fi
+            if (( attempt == 60 )); then
+              echo "Self-hosted browser provider did not become healthy within 120 seconds." >&2
+              exit 1
+            fi
             sleep 2
           done
           curl --fail --silent http://127.0.0.1:8788/health >/dev/null
