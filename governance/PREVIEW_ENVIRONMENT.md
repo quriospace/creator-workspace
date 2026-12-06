@@ -13,7 +13,8 @@ A `/preview` request builds the exact prospective merge commit, builds every reg
 
 - Preview-specific runtime variables and bindings must be declared under the generated Wrangler `previews` block. Worker Previews do not inherit top-level Production settings. The trusted generator is `scripts/create-preview-wrangler-config.mjs`; keep Production configuration independent.
 - Worker assets and compatibility settings remain top-level where Cloudflare requires them. Durable Object class migrations remain top-level, while Preview Durable Object bindings belong under `previews.durable_objects.bindings`; Cloudflare provisions isolated Preview namespaces.
-- Preview AI is enabled by default for every PR. There is no per-PR opt-in flag. The Preview URL and AI endpoint are public and currently have no rate limiting or authentication. Supervise demos, use invented/non-personal educational content, and monitor account usage.
+- Preview AI is enabled by default for every PR. The Preview URL and AI endpoint are public and currently have no rate limiting or authentication. Supervise demos, use invented/non-personal educational content, and monitor account usage.
+- MCP/browser resources are not enabled by default. They require the trusted repository label `preview-mcp-enabled` on the PR; the workflow reads this label from GitHub metadata and passes only the resulting boolean into the trusted configuration generator. This keeps Durable Object migrations and Browser Run bindings out of PRs whose Worker does not export the corresponding classes.
 - CI builds and smoke tests must not invoke inference or mutate external user data. Live AI checks are manual and should use small, controlled requests.
 
 ## Current integrations
@@ -30,11 +31,11 @@ Production configuration is independent and remains `AI_ENABLED=false`. The exis
 
 ### Workspace MCP and browser sessions
 
-The trusted Preview generator declares `MCP_ENABLED=true`, `MCP_BROWSER_ENABLED=true`, `MCP_AUTH_MODE=none`, the Browser Run binding and browser-session Durable Object bindings inside `previews`. The MCP asset matcher is `/mcp*`, so both the exact endpoint and subpaths reach the Worker handler. MCP and the shared `/api/v1/sessions` REST API use the same authorization gate. Anonymous Preview mode makes both endpoints publicly accessible on the PR Preview URL; use only disposable, non-sensitive test content and do not expose the Preview broadly.
+The trusted Preview generator adds `MCP_ENABLED=true`, `MCP_BROWSER_ENABLED=true`, `MCP_AUTH_MODE=none`, the Browser Run binding, browser-session Durable Object bindings/migrations and the `/mcp*` asset matcher only when the PR has the trusted `preview-mcp-enabled` label. Add this label only when the prospective merge Worker exports `WorkspaceMCP`, `BrowserSessionDO` and `BrowserSessionDirectoryDO`. MCP and the shared `/api/v1/sessions` REST API use the same authorization gate. Anonymous Preview mode makes both endpoints publicly accessible on the PR Preview URL; use only disposable, non-sensitive test content and do not expose the Preview broadly. Without the label, AI Preview still works and MCP smoke is intentionally skipped.
 
 Anonymous access is a temporary Preview-only compatibility measure, not the production authentication design. Production continues to use its own configuration and defaults. Follow-up: design and implement one authentication mechanism shared by REST and MCP that works with ChatGPT custom MCP clients without arbitrary extra request headers. Do not treat anonymous access or bearer-header-only auth as the long-term solution.
 
-The Preview smoke test verifies MCP tool discovery, browser session creation/navigation/snapshot/screenshot, and that REST can observe the session created through MCP. It does not authenticate a user and does not exercise Production.
+When `preview-mcp-enabled` is present, the MCP smoke test verifies tool discovery, browser session creation/navigation/snapshot/screenshot, and that REST can observe the session created through MCP. Otherwise the job is skipped; the ordinary deployed application smoke test still runs. It does not authenticate a user and does not exercise Production.
 
 ## Adding another capability integration
 
