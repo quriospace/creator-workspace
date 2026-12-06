@@ -33,9 +33,12 @@ export class SelfHostedBrowserProvider implements BrowserExecutionProvider {
         ...init.headers,
       },
     });
-    const value = await response.json().catch(() => ({}));
+    const value = await response.json().catch(() => ({})) as { error?: unknown };
     if (!response.ok) {
-      throw new Error(value.error ?? "Self-hosted browser provider returned HTTP " + response.status + ".");
+      const message = typeof value.error === "string"
+        ? value.error
+        : "Self-hosted browser provider returned HTTP " + response.status + ".";
+      throw new Error(message);
     }
     return value;
   }
