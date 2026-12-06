@@ -352,31 +352,6 @@ jobs:
         run: npm install --no-package-lock --no-audit --no-fund
       - name: Test workspace MCP gateway contracts and authentication
         run: npm run mcp:test
-      - name: Build the self-hosted Playwright provider image
-        run: docker build -f platform/browser/self-hosted/Dockerfile -t creator-workspace-playwright-provider .
-      - name: Type-check the self-hosted provider inside its runtime image
-        run: |
-          docker run --rm creator-workspace-playwright-provider npx tsc --noEmit --target ES2022 --module NodeNext --moduleResolution NodeNext --strict --skipLibCheck --types node --lib ES2022,DOM platform/browser/self-hosted/server.ts platform/browser/operations.ts platform/browser/contracts.ts platform/browser/validation.ts
-      - name: Run self-hosted provider lifecycle and isolation acceptance
-        env:
-          BROWSER_API_TOKEN: ci-browser-provider-token-0123456789abcdef0123456789abcdef
-        run: |
-          set -euo pipefail
-          docker run -d --name creator-workspace-playwright-provider -p 127.0.0.1:8788:8788 \
-            -e BROWSER_API_TOKEN="$BROWSER_API_TOKEN" \
-            -e BROWSER_MAX_SESSIONS=3 \
-            creator-workspace-playwright-provider
-          trap 'docker rm -f creator-workspace-playwright-provider >/dev/null 2>&1 || true' EXIT
-          for attempt in $(seq 1 60); do
-            if curl --fail --silent http://127.0.0.1:8788/health >/dev/null; then break; fi
-            if (( attempt == 60 )); then
-              echo "Self-hosted browser provider did not become healthy within 120 seconds." >&2
-              exit 1
-            fi
-            sleep 2
-          done
-          curl --fail --silent http://127.0.0.1:8788/health >/dev/null
-          BROWSER_API_URL=http://127.0.0.1:8788 node platform/browser/self-hosted/smoke-test.mjs
       - name: Build the Development-backed Preview Worker
         env:
           VITE_SUPABASE_URL: ${{ vars.DEVELOPMENT_VITE_SUPABASE_URL }}

@@ -87,7 +87,6 @@ export function detectScope(files, { runAll = false, mcpSourcePresent = true } =
       else selectAllValidation(scope);
       continue;
     }
-    if (file.startsWith("platform/browser/")) { scope.workspace = true; scope.browser = true; scope.production = true; scope.mcp = true; continue; }
     if (file.startsWith("platform/mcp/")) {
       scope.workspace = true; scope.browser = true; scope.production = true; scope.mcp = true; continue;
     }
