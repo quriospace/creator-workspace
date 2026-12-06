@@ -306,13 +306,12 @@ jobs:
     permissions:
       contents: read
     env:
-      E2E_BASE_URL: ${{ needs.deploy.outputs.preview_url }}
-      MCP_ENDPOINT: ${{ format('{0}/mcp', needs.deploy.outputs.preview_url) }}
+      MCP_ENDPOINT: ${{ needs.deploy.outputs.preview_url }}/mcp
       MCP_AUTH_MODE: none
       MCP_BROWSER_ENABLED: "true"
       MCP_BROWSER_CREATE_COOLDOWN_MS: "20000"
     steps:
-      - name: Check out the exact prospective merge commit for its MCP acceptance test
+      - name: Check out the exact prospective merge commit for acceptance
         uses: actions/checkout@v4
         with:
           repository: ${{ github.repository }}
@@ -321,9 +320,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install workspace dependencies
-        run: npm install --no-package-lock --no-audit --no-fund
-      - name: Run the expanded MCP and REST browser acceptance suite
+      - name: Install PR dependencies without lifecycle scripts
+        run: npm install --no-package-lock --ignore-scripts --no-audit --no-fund
+      - name: Run the expanded MCP, browser-session and REST acceptance suite
         run: node platform/mcp/scripts/smoke-test.mjs
 
   comment:
@@ -363,7 +362,7 @@ jobs:
               "- Prospective merge: " + process.env.MERGE_SHA.slice(0, 12),
               "- Preview: " + process.env.PREVIEW_URL,
               "",
-              "This preview builds every registered project and pinned capability from the prospective merge. It uses Development Supabase build values and trusted Preview-only Worker bindings, including Workers AI and the workspace MCP/browser gateway. MCP and its shared REST browser-session API are temporarily anonymous in Preview only; this endpoint is public and must not be used for sensitive data. Production authentication defaults are unchanged. Comment /preview again after further changes."
+              "This preview builds every registered project and pinned capability from the prospective merge. It uses Development Supabase build values, Workers AI and Preview-only workspace MCP/browser bindings. MCP and its shared REST browser-session API are anonymous and publicly reachable on this Preview URL; use only disposable, non-sensitive test content. Production authentication and configuration are unchanged. Comment /preview again after further changes."
             ].join("\n");
             await github.rest.issues.createComment({
               owner: context.repo.owner,
