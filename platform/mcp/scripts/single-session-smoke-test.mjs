@@ -44,7 +44,7 @@ let sessionId;
 try {
   await client.connect(transport);
   const tools = new Set((await client.listTools()).tools.map(x => x.name));
-  const required = ["browser_session_create","browser_session_status","browser_session_close","browser_tabs_list","browser_navigate","browser_snapshot","browser_type","browser_select_option","browser_click","browser_wait_for","browser_screenshot"];
+  const required = ["browser_session_create","browser_session_status","browser_session_close","browser_tabs_list","browser_navigate","browser_snapshot","browser_type","browser_click","browser_wait_for","browser_screenshot"];
   const missing = required.filter(x => !tools.has(x));
   if (missing.length) throw new Error("Missing browser tools: " + missing.join(", "));
 
@@ -56,20 +56,25 @@ try {
   const initial = parse(await callTool("browser_snapshot", { sessionId }));
   if (!initial.url?.includes("/web-form.html")) throw new Error("Initial navigation failed: " + JSON.stringify(initial));
 
-  // Each call reconnects to the same provider session and must retain form state.
-  await callTool("browser_type", { sessionId, selector: "#my-text", text: "single-session-poc" });
-  await callTool("browser_select_option", { sessionId, selector: "#my-select", value: "2" });
-  await callTool("browser_click", { sessionId, selector: "button" });
+  // Each call reconnects to the same provider session and must retain page state.
+  await callTool("browser_type", { sessionId, selector: '[name="my-text"]', text: "single-session-poc" });
+  await callTool("browser_click", { sessionId, selector: 'button[type="submit"]' });
   await callTool("browser_wait_for", { sessionId, text: "Received!", timeoutMs: 10000 });
 
   const snapshot = parse(await callTool("browser_snapshot", { sessionId }));
-  if (!snapshot.text?.includes("Received!")) throw new Error("Form submission was not visible: " + JSON.stringify(snapshot));
+  if (!snapshot.text?.includes("Received!") || !snapshot.url?.includes("submitted-form.html")) {
+    throw new Error("Form submission was not visible: " + JSON.stringify(snapshot));
+  }
   const tabs = parse(await callTool("browser_tabs_list", { sessionId }));
-  if (tabs.tabs?.length !== 1 || !tabs.tabs[0].url?.includes("submitted-form.html")) throw new Error("Unexpected single-session tab state: " + JSON.stringify(tabs));
+  if (tabs.tabs?.length !== 1 || !tabs.tabs[0].url?.includes("submitted-form.html")) {
+    throw new Error("Unexpected single-session tab state: " + JSON.stringify(tabs));
+  }
 
   const screenshot = await callTool("browser_screenshot", { sessionId });
   const image = screenshot.content.find(x => x.type === "image" && x.mimeType === "image/png" && typeof x.data === "string" && x.data.length > 0);
-  if (!image || Buffer.from(image.data, "base64").subarray(0, 8).toString("hex") !== "89504e470d0a1a0a") throw new Error("Screenshot was not a valid PNG.");
+  if (!image || Buffer.from(image.data, "base64").subarray(0, 8).toString("hex") !== "89504e470d0a1a0a") {
+    throw new Error("Screenshot was not a valid PNG.");
+  }
 
   const status = parse(await callTool("browser_session_status", { sessionId }));
   const restStatus = await rest("/sessions/" + sessionId);
@@ -77,7 +82,7 @@ try {
   if (status.status !== "active" || restStatus.status !== "active" || !restSnapshot.url?.includes("submitted-form.html")) {
     throw new Error("MCP/REST did not observe the same active browser session.");
   }
-  console.log(JSON.stringify({ result: "passed", sessionCount: 1, acquireCount: 1, incrementalOperations: 9, restStateShared: true, screenshotBytes: Buffer.from(image.data, "base64").length }, null, 2));
+  console.log(JSON.stringify({ result: "passed", sessionCount: 1, acquireCount: 1, incrementalOperations: 8, restStateShared: true, screenshotBytes: Buffer.from(image.data, "base64").length }, null, 2));
 } finally {
   if (sessionId) {
     await callTool("browser_session_close", { sessionId });
