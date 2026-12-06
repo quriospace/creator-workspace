@@ -16,26 +16,31 @@ function run(env) {
   } finally { rmSync(cwd, { recursive: true, force: true }); }
 }
 
-test("every PR Preview enables AI without a rate-limiter binding or namespace ID", () => {
+test("every PR Preview scopes AI, MCP and browser bindings to the Preview without a rate limiter", () => {
   const result = run({ PR_NUMBER: "42" });
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(result.config.vars.AI_ENABLED, "true");
-  assert.equal(result.config.vars.AI_MODEL, "@cf/meta/llama-3.1-8b-instruct-fast");
-  assert.deepEqual(result.config.ai, { binding: "AI" });
-  assert.deepEqual(result.config.browser, { binding: "BROWSER" });
-  assert.deepEqual(result.config.durable_objects.bindings.map(binding => binding.class_name), [
+  const preview = result.config.previews;
+  assert.equal(preview.vars.AI_ENABLED, "true");
+  assert.equal(preview.vars.AI_MODEL, "@cf/meta/llama-3.1-8b-instruct-fast");
+  assert.deepEqual(preview.ai, { binding: "AI" });
+  assert.deepEqual(preview.browser, { binding: "BROWSER" });
+  assert.deepEqual(preview.durable_objects.bindings.map(binding => binding.class_name), [
     "WorkspaceMCP", "BrowserSessionDO", "BrowserSessionDirectoryDO"
   ]);
   assert.deepEqual(result.config.migrations[0].new_sqlite_classes, [
     "WorkspaceMCP", "BrowserSessionDO", "BrowserSessionDirectoryDO"
   ]);
-  assert.equal(result.config.vars.MCP_ENABLED, "true");
-  assert.equal(result.config.vars.MCP_BROWSER_ENABLED, "true");
-  assert.equal(result.config.vars.MCP_AUTH_MODE, "none");
-  assert.equal("ratelimits" in result.config, false);
+  assert.equal(preview.vars.MCP_ENABLED, "true");
+  assert.equal(preview.vars.MCP_BROWSER_ENABLED, "true");
+  assert.equal(preview.vars.MCP_AUTH_MODE, "none");
+  assert.equal("ratelimits" in preview, false);
   assert.equal(result.config.assets.binding, "ASSETS");
   assert.deepEqual(result.config.assets.run_worker_first, ["/", "/api/*", "/mcp*"]);
-  assert.equal("MCP_BEARER_TOKEN" in result.config.vars, false);
+  assert.equal("MCP_BEARER_TOKEN" in preview.vars, false);
+  assert.equal("vars" in result.config, false);
+  assert.equal("ai" in result.config, false);
+  assert.equal("browser" in result.config, false);
+  assert.equal("durable_objects" in result.config, false);
 });
 
 test("invalid PR numbers are rejected", () => {
