@@ -10,7 +10,7 @@ const cases = [
   ["project Markdown input",["projects/demo/README.md"],{workspace:true,browser:true}],
   ["capability source",["capabilities/greeting/server/index.ts"],{workspace:true,browser:true}],
   ["capability Markdown input",["capabilities/greeting/README.md"],{workspace:true,browser:true}],
-  ["platform runtime",["platform/runtime/router.ts"],{workspace:true,browser:true,production:true}],
+  ["platform runtime",["platform/runtime/router.ts"],{workspace:true,browser:true,mcp:true,production:true}],
   ["Worker entrypoint",["src/worker.ts"],{workspace:true,browser:true,mcp:true,production:true}],
   ["starter source",["starter/react-vite/src/App.tsx"],{workspace:true,browser:true}],
   ["starter Markdown input",["starter/react-vite/README.md"],{workspace:true,browser:true}],
@@ -61,6 +61,17 @@ test("validation selection is independent from Production and release-tag decisi
   assert.equal(detectScope(["releases/requests/demo-v1.0.0.json"]).production,false);
   assert.equal(detectScope(["releases/portfolio.json"]).production,true);
 });
+test("runtime changes select MCP validation when the implementation is present",()=>{
+  for(const file of ["platform/runtime/compose.ts","platform/runtime/contracts.ts","platform/runtime/router.ts"]) {
+    assert.deepEqual(detectScope([file],{mcpSourcePresent:true}),expected({workspace:true,browser:true,mcp:true,production:true}),file);
+  }
+});
+test("runtime changes skip MCP validation when the implementation is absent",()=>{
+  for(const file of ["platform/runtime/compose.ts","platform/runtime/contracts.ts","platform/runtime/router.ts"]) {
+    assert.deepEqual(detectScope([file],{mcpSourcePresent:false}),expected({workspace:true,browser:true,production:true}),file);
+  }
+});
+
 test("manual full validation selects all validation jobs but no deployment action",()=>assert.deepEqual(detectScope([],{runAll:true}),expected(all)));
 test("combined unknown paths cannot erase Production or immutable release-tag selection",()=>{
   assert.deepEqual(detectScope(["releases/requests/demo-v1.0.0.json","config/new-runtime.toml"]),expected({workspace:true,backend:true,browser:true,release:true,mcp:true,release_tags:true}));
