@@ -4,14 +4,15 @@ A `/preview` request builds the exact prospective merge commit, builds every reg
 
 ## Existing hosting isolation
 
-- Each PR already receives its own Cloudflare Worker Preview deployment (`pr-<number>`) and Preview URL. This per-PR hosting isolation is existing behavior; this change does not create it or change the build, deployment or URL model.
+- Each PR already receives its own Cloudflare Worker Preview deployment (`pr-<number>`) and stable Preview URL. Each deployment also has an immutable deployment URL; smoke tests and reviewers should use the stable per-PR Preview URL so it follows the latest deployment.
 - Preview builds the prospective merge commit and every registered project, independently of Production portfolio selection.
 - The build consumes PR source, but the credentialed deploy job checks out trusted `main` configuration. PR-controlled code never receives the Cloudflare token.
 - Preview uses Development Supabase public build variables. Never map Production Supabase values or Production-only credentials into Preview.
 
 ## Resource isolation
 
-- Preview Worker bindings are declared only by the trusted Preview configuration generator, `scripts/create-preview-wrangler-config.mjs`. Never copy Production bindings or namespace IDs into Preview.
+- Preview-specific runtime variables and bindings must be declared under the generated Wrangler `previews` block. Worker Previews do not inherit top-level Production settings. The trusted generator is `scripts/create-preview-wrangler-config.mjs`; keep Production configuration independent.
+- Worker assets and compatibility settings remain top-level where Cloudflare requires them. Durable Object class migrations remain top-level, while Preview Durable Object bindings belong under `previews.durable_objects.bindings`; Cloudflare provisions isolated Preview namespaces.
 - Preview AI is enabled by default for every PR. There is no per-PR opt-in flag. The Preview URL and AI endpoint are public and currently have no rate limiting or authentication. Supervise demos, use invented/non-personal educational content, and monitor account usage.
 - CI builds and smoke tests must not invoke inference or mutate external user data. Live AI checks are manual and should use small, controlled requests.
 
@@ -23,13 +24,13 @@ The client build receives `DEVELOPMENT_VITE_SUPABASE_URL`, `DEVELOPMENT_VITE_SUP
 
 ### Workers AI (`ai` capability)
 
-The trusted Preview generator always attaches the Workers AI binding and sets `AI_ENABLED=true`. The model is selected by trusted configuration. No rate-limiter binding or namespace is configured. The capability returns unavailable if the Workers AI binding is missing.
+The trusted Preview generator declares the Workers AI binding and `AI_ENABLED=true` in Preview-scoped configuration. The model is selected by trusted configuration. No rate-limiter binding or namespace is configured. The capability returns unavailable if the Workers AI binding is missing.
 
 Production configuration is independent and remains `AI_ENABLED=false`. The existing per-PR Worker deployment and URL are unchanged.
 
 ### Workspace MCP and browser sessions
 
-The trusted Preview generator enables the workspace MCP gateway at `/mcp`, Browser Run binding, and the browser-session Durable Objects. MCP and the shared `/api/v1/sessions` REST API use the same authorization gate. Preview currently sets `MCP_AUTH_MODE=none` so ChatGPT custom MCP clients that cannot attach arbitrary authorization headers can connect during supervised integration testing. This makes both endpoints publicly accessible on the PR Preview URL; use only disposable, non-sensitive test content and do not expose the Preview broadly.
+The trusted Preview generator declares `MCP_ENABLED=true`, `BROWSER_ENABLED=true`, `MCP_BROWSER_TOOLS_ENABLED=true`, `BROWSER_PROVIDER=cloudflare` and `MCP_AUTH_MODE=none`, alongside the Browser Run binding and browser-session Durable Object bindings inside `previews`. Browser REST capability and MCP browser-tool exposure are separate runtime switches; do not substitute the legacy `MCP_BROWSER_ENABLED` compatibility alias for the two explicit settings. The MCP asset matcher is `/mcp*`, so both the exact endpoint and subpaths reach the Worker handler. MCP and the shared `/api/v1/sessions` REST API use the same authorization gate. Anonymous Preview mode makes both endpoints publicly accessible on the PR Preview URL; use only disposable, non-sensitive test content and do not expose the Preview broadly.
 
 Anonymous access is a temporary Preview-only compatibility measure, not the production authentication design. Production continues to use its own configuration and defaults. Follow-up: design and implement one authentication mechanism shared by REST and MCP that works with ChatGPT custom MCP clients without arbitrary extra request headers. Do not treat anonymous access or bearer-header-only auth as the long-term solution.
 
