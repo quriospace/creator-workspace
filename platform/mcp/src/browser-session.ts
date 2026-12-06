@@ -17,6 +17,7 @@ const MAX_TEXT_CHARS = 20_000;
 const KEEP_ALIVE_MS = 10 * 60 * 1000;
 export const MAX_TABS = 10;
 const MAX_SCREENSHOT_BYTES = 5_000_000;
+const TAB_MARKER = "creator-workspace.browser-tab-id";
 
 function json(data: unknown, status = 200): Response {
   return Response.json(data, { status });
@@ -96,6 +97,7 @@ export class BrowserSessionDO extends DurableObject<McpEnvironment> {
     if (!found) {
       await this.ctx.storage.delete("browserSessionId");
       await this.ctx.storage.delete("selectedPageIndex");
+      await this.ctx.storage.delete("tabOrder");
       return undefined;
     }
     return found;
@@ -149,13 +151,47 @@ export class BrowserSessionDO extends DurableObject<McpEnvironment> {
     }
   }
 
+  private async identifyPage(page: any): Promise<string> {
+    let existing: unknown;
+    try {
+      existing = await page.evaluate(`window[Symbol.for(${JSON.stringify(TAB_MARKER)})]`);
+    } catch {
+      // A page can be between documents while Browser Run reconnects.
+    }
+    if (typeof existing === "string" && existing.length > 0) return existing;
+
+    const id = crypto.randomUUID();
+    const script = `window[Symbol.for(${JSON.stringify(TAB_MARKER)})] = ${JSON.stringify(id)};`;
+    await page.addInitScript(script);
+    await page.evaluate(script);
+    return id;
+  }
+
+  private async orderedPages(context: any): Promise<any[]> {
+    const entries = await Promise.all(
+      context.pages().map(async (page: any) => ({ page, id: await this.identifyPage(page) })),
+    );
+    const present = new Set(entries.map((entry: { id: string }) => entry.id));
+    const stored = (await this.ctx.storage.get<string[]>("tabOrder")) ?? [];
+    const order = stored.filter((id, index) => present.has(id) && stored.indexOf(id) === index);
+    for (const entry of entries) {
+      if (!order.includes(entry.id)) order.push(entry.id);
+    }
+    await this.ctx.storage.put("tabOrder", order);
+    const pagesById = new Map(entries.map((entry: { id: string; page: any }) => [entry.id, entry.page]));
+    return order.map((id) => pagesById.get(id)).filter((page): page is any => page !== undefined);
+  }
+
   private async withPage<T>(
     input: Record<string, unknown>,
     work: (page: any, context: any) => Promise<T>,
   ): Promise<T> {
     return this.withContext(async (context) => {
-      let pages = context.pages();
-      if (pages.length === 0) pages = [await context.newPage()];
+      let pages = await this.orderedPages(context);
+      if (pages.length === 0) {
+        await context.newPage();
+        pages = await this.orderedPages(context);
+      }
       const storedIndex = await this.ctx.storage.get<number>("selectedPageIndex");
       const requestedIndex = parsePageIndex(input.pageIndex, storedIndex ?? 0);
       const pageIndex = Number.isInteger(requestedIndex) && requestedIndex >= 0 && requestedIndex < pages.length
@@ -170,7 +206,7 @@ export class BrowserSessionDO extends DurableObject<McpEnvironment> {
     switch (operation) {
       case "tabs.list":
         return this.withContext(async (context) => ({
-          tabs: await Promise.all(context.pages().map(async (page: any, index: number) => ({
+          tabs: await Promise.all((await this.orderedPages(context)).map(async (page: any, index: number) => ({
             pageIndex: index,
             title: await page.title(),
             url: page.url(),
@@ -182,16 +218,18 @@ export class BrowserSessionDO extends DurableObject<McpEnvironment> {
           if (url !== "about:blank" && !isHttpUrl(url)) throw new Error("Tab URL must use HTTP or HTTPS.");
           if (context.pages().length >= MAX_TABS) throw new Error("The session tab limit has been reached.");
           const page = await context.newPage();
+          await this.identifyPage(page);
           if (url !== "about:blank") await page.goto(String(url), { waitUntil: "domcontentloaded", timeout: 20_000 });
-          const pages = context.pages();
+          const pages = await this.orderedPages(context);
           const pageIndex = pages.indexOf(page);
+          if (pageIndex < 0) throw new Error("The new tab could not be indexed.");
           await this.ctx.storage.put("selectedPageIndex", pageIndex);
           return { pageIndex, url: page.url() };
         });
       case "tabs.select": {
         const pageIndex = parsePageIndex(input.pageIndex);
         return this.withContext(async (context) => {
-          if (pageIndex >= context.pages().length) throw new Error("Tab was not found.");
+          if (pageIndex >= (await this.orderedPages(context)).length) throw new Error("Tab was not found.");
           await this.ctx.storage.put("selectedPageIndex", pageIndex);
           return { selected: pageIndex };
         });
@@ -200,10 +238,13 @@ export class BrowserSessionDO extends DurableObject<McpEnvironment> {
         const pageIndex = Number(input.pageIndex);
         if (!Number.isInteger(pageIndex) || pageIndex < 0) throw new Error("pageIndex must be a non-negative integer.");
         return this.withContext(async (context) => {
-          const pages = context.pages();
+          const pages = await this.orderedPages(context);
           if (pageIndex >= pages.length) throw new Error("Tab was not found.");
+          const tabId = await this.identifyPage(pages[pageIndex]);
           await pages[pageIndex].close();
-          const nextIndex = Math.max(0, Math.min(pageIndex, context.pages().length - 1));
+          const order = ((await this.ctx.storage.get<string[]>("tabOrder")) ?? []).filter((id) => id !== tabId);
+          await this.ctx.storage.put("tabOrder", order);
+          const nextIndex = Math.max(0, Math.min(pageIndex, order.length - 1));
           await this.ctx.storage.put("selectedPageIndex", nextIndex);
           return { closed: pageIndex };
         });
@@ -217,7 +258,7 @@ export class BrowserSessionDO extends DurableObject<McpEnvironment> {
         });
       }
       case "page.back":
-        return this.withPage(input, async (page) => ({ navigated: Boolean(await page.goBack({ waitUntil: "domcontentloaded", timeout: 20_000 })) }));
+        return this.withPage(input, async (page) => ({ navigated: Boolean(await page.goBack({ waitUntil: "commit", timeout: 20_000 })) }));
       case "page.reload":
         return this.withPage(input, async (page) => {
           await page.reload({ waitUntil: "domcontentloaded", timeout: 20_000 });

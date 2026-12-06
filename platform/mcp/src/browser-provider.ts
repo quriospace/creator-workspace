@@ -35,7 +35,7 @@ function registerBrowserTools(server: McpServer, environment: McpEnvironment) {
     mcpText(await callSession(environment, sessionId, "close")));
 
   register("browser_tabs_list", "List tabs in the selected browser session.", { sessionId: session }, async ({ sessionId }) =>
-    mcpText(await callSession(environment, sessionId, "operation", { operation: "tabs.list" })));
+    mcpText(await callSession(environment, sessionId, "operation", { operation: "tabs.list", input: {} })));
   register("browser_tab_open", "Open a new tab and select it.", { sessionId: session, url: z.string().url().max(2048).optional() }, async ({ sessionId, url }) =>
     mcpText(await callSession(environment, sessionId, "operation", { operation: "tabs.open", input: { url } })));
   register("browser_tab_select", "Select a tab by its current zero-based index.", { sessionId: session, pageIndex: z.number().int().min(0) }, async ({ sessionId, pageIndex }) =>

@@ -34,3 +34,8 @@ Browser Run quotas, charges and idle expiry remain provider-controlled. Sessions
 ## Verification
 
 Run `npm run mcp:test` for provider/session contract tests. The Preview workflow's trusted MCP smoke job verifies the endpoint and browser provider against Idea Garden. To verify from ChatGPT, configure an MCP client with the Preview endpoint and bearer credential, create a session, navigate to `/projects/idea-garden/`, inspect a snapshot/screenshot and close the session. Do not use real credentials or sensitive data.
+
+
+## Stable browser tabs
+
+Browser Run can enumerate the same live pages in a different order after a CDP reconnect. The browser-session Durable Object therefore assigns each page an opaque marker and persists the ordered marker IDs; public zero-based tab indexes are resolved against that stored order, not the transient `context.pages()` array. The trusted Preview smoke test exercises tab list/open/select/close across reconnects and two concurrently active isolated sessions.

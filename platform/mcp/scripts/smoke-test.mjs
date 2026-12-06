@@ -119,11 +119,13 @@ try {
       throw new Error("Browser endpoint is missing kit-owned tools: " + missing.join(", ") + ". Discovered: " + [...names].join(", "));
     }
 
+    const sessionIds = [];
     const created = parseToolJson(await callTool("browser_session_create", {}));
     const sessionId = created.sessionId;
     if (typeof sessionId !== "string" || !/^[0-9a-f-]{36}$/i.test(sessionId)) {
       throw new Error("Session creation did not return an opaque UUID.");
     }
+    sessionIds.push(sessionId);
 
     try {
       await callTool("browser_navigate", { sessionId, url: "https://example.com" });
@@ -132,9 +134,67 @@ try {
         throw new Error("MCP navigation did not reach example.com: " + JSON.stringify(mcpSnapshot));
       }
 
+      const initialTabs = parseToolJson(await callTool("browser_tabs_list", { sessionId }));
+      if (initialTabs.tabs?.length !== 1 || initialTabs.tabs[0].pageIndex !== 0 || !initialTabs.tabs[0].url?.startsWith("https://example.com")) {
+        throw new Error("MCP tab listing did not return the initial tab at index 0: " + JSON.stringify(initialTabs));
+      }
+
+      const openedTab = parseToolJson(await callTool("browser_tab_open", { sessionId, url: "https://example.org" }));
+      if (openedTab.pageIndex !== 1) {
+        throw new Error("A newly opened tab must be appended at stable index 1: " + JSON.stringify(openedTab));
+      }
+      const openedSnapshot = parseToolJson(await callTool("browser_snapshot", { sessionId, pageIndex: 1 }));
+      if (!openedSnapshot.url?.startsWith("https://example.org")) {
+        throw new Error("The new tab's returned index did not identify the new page: " + JSON.stringify(openedSnapshot));
+      }
+      const twoTabs = parseToolJson(await callTool("browser_tabs_list", { sessionId }));
+      if (twoTabs.tabs?.length !== 2 ||
+          !twoTabs.tabs[0].url?.startsWith("https://example.com") ||
+          !twoTabs.tabs[1].url?.startsWith("https://example.org")) {
+        throw new Error("Tab order changed after Browser Run reconnect: " + JSON.stringify(twoTabs));
+      }
+
+      await callTool("browser_tab_select", { sessionId, pageIndex: 0 });
+      const selectedSnapshot = parseToolJson(await callTool("browser_snapshot", { sessionId }));
+      if (!selectedSnapshot.url?.startsWith("https://example.com")) {
+        throw new Error("Selecting tab 0 did not select the original page: " + JSON.stringify(selectedSnapshot));
+      }
+      await callTool("browser_tab_close", { sessionId, pageIndex: 1 });
+      const oneTab = parseToolJson(await callTool("browser_tabs_list", { sessionId }));
+      if (oneTab.tabs?.length !== 1 || !oneTab.tabs[0].url?.startsWith("https://example.com")) {
+        throw new Error("Closing tab 1 did not preserve the original tab: " + JSON.stringify(oneTab));
+      }
+
+      // Keep two sessions active simultaneously and verify their page state is independent.
+      const secondCreated = parseToolJson(await callTool("browser_session_create", {}));
+      const secondSessionId = secondCreated.sessionId;
+      if (typeof secondSessionId !== "string" || !/^[0-9a-f-]{36}$/i.test(secondSessionId) || secondSessionId === sessionId) {
+        throw new Error("Second session creation did not return a distinct opaque UUID.");
+      }
+      sessionIds.push(secondSessionId);
+      await callTool("browser_navigate", { sessionId: secondSessionId, url: "https://example.org" });
+      const firstIsolated = parseToolJson(await callTool("browser_snapshot", { sessionId }));
+      const secondIsolated = parseToolJson(await callTool("browser_snapshot", { sessionId: secondSessionId }));
+      if (!firstIsolated.url?.startsWith("https://example.com") || !secondIsolated.url?.startsWith("https://example.org")) {
+        throw new Error("Concurrent browser sessions shared page state: " + JSON.stringify({ firstIsolated, secondIsolated }));
+      }
+
+      // Reset one session and ensure the other session remains untouched.
+      parseToolJson(await callTool("browser_session_reset", { sessionId }));
+      const resetSnapshot = parseToolJson(await callTool("browser_snapshot", { sessionId }));
+      const secondAfterReset = parseToolJson(await callTool("browser_snapshot", { sessionId: secondSessionId }));
+      if (resetSnapshot.url !== "about:blank" || !secondAfterReset.url?.startsWith("https://example.org")) {
+        throw new Error("Reset did not isolate session state: " + JSON.stringify({ resetSnapshot, secondAfterReset }));
+      }
+      await callTool("browser_navigate", { sessionId, url: "https://example.com" });
+
       // The REST API must see the same page/session created and navigated through MCP.
       const restStatus = await rest("/sessions/" + sessionId);
       if (restStatus.status !== "active") throw new Error("REST did not see the MCP-created session as active.");
+      const restTabs = await rest("/sessions/" + sessionId + "/tabs");
+      if (restTabs.tabs?.length !== 1 || !restTabs.tabs[0].url?.startsWith("https://example.com")) {
+        throw new Error("REST did not see the MCP tab list and selected page: " + JSON.stringify(restTabs));
+      }
       const restSnapshot = await rest("/sessions/" + sessionId + "/snapshot");
       if (!restSnapshot.url?.startsWith("https://example.com")) {
         throw new Error("REST did not see the page opened through MCP: " + JSON.stringify(restSnapshot));
@@ -145,6 +205,11 @@ try {
       const crossInterfaceSnapshot = parseToolJson(await callTool("browser_snapshot", { sessionId }));
       if (!crossInterfaceSnapshot.url?.startsWith("https://example.org")) {
         throw new Error("MCP did not see the navigation performed through REST: " + JSON.stringify(crossInterfaceSnapshot));
+      }
+      await callTool("browser_navigate_back", { sessionId });
+      const backSnapshot = parseToolJson(await callTool("browser_snapshot", { sessionId }));
+      if (!backSnapshot.url?.startsWith("https://example.com")) {
+        throw new Error("Browser back navigation did not restore the previous page: " + JSON.stringify(backSnapshot));
       }
 
       const screenshot = await callTool("browser_screenshot", { sessionId });
@@ -159,16 +224,20 @@ try {
         throw new Error("Screenshot image bytes are not a valid PNG.");
       }
 
-      console.log("MCP/REST session reuse verified. MCP navigated to example.com; REST observed it, navigated to example.org; MCP observed the same updated page; screenshot returned " + bytes.length + " PNG bytes.");
+      console.log("MCP browser tools verified: stable tab list/index/select/close, two isolated concurrent sessions, reset isolation, REST/MCP shared state in both directions, back navigation, and PNG screenshot (" + bytes.length + " bytes).");
     } finally {
-      await rest("/sessions/" + sessionId, "DELETE");
+      for (const id of [...sessionIds].reverse()) {
+        await rest("/sessions/" + id, "DELETE");
+      }
     }
 
-    const closed = parseToolJson(await callTool("browser_session_status", { sessionId }));
-    if (closed.status !== "absent") {
-      throw new Error("REST close did not release the session; MCP status returned " + JSON.stringify(closed));
+    for (const id of sessionIds) {
+      const closed = parseToolJson(await callTool("browser_session_status", { sessionId: id }));
+      if (closed.status !== "absent") {
+        throw new Error("Session cleanup did not release " + id + "; MCP status returned " + JSON.stringify(closed));
+      }
     }
-    console.log("Session close through REST was confirmed through MCP.");
+    console.log("REST session cleanup was confirmed through MCP for both concurrent sessions.");
   }
 } finally {
   await client.close();

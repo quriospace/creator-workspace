@@ -43,3 +43,8 @@ Credential-free CI tests contracts and performs an integrated Worker dry-run. Th
 ## Production
 
 The Production Worker has MCP disabled by default. Production exposure requires deliberate configuration and authentication. No second Worker is introduced.
+
+
+## Stable tab indexing
+
+Browser Run's CDP target enumeration is not a durable ordering contract across reconnects. The browser-session Durable Object assigns each page an opaque symbol-keyed marker (reinstalled on each document by a page init script) and persists the ordered marker IDs. MCP and REST tab indexes are resolved from this stored order. Never expose or persist page content as a tab identifier.
