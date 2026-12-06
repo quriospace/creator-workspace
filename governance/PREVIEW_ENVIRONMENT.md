@@ -30,11 +30,18 @@ Production configuration is independent and remains `AI_ENABLED=false`. The exis
 
 ### Workspace MCP and browser sessions
 
-The trusted Preview generator declares `MCP_ENABLED=true`, `BROWSER_ENABLED=true`, `MCP_BROWSER_TOOLS_ENABLED=true`, `BROWSER_PROVIDER=cloudflare` and `MCP_AUTH_MODE=none`, alongside the Browser Run binding and browser-session Durable Object bindings inside `previews`. Browser REST capability and MCP browser-tool exposure are separate runtime switches; do not substitute the legacy `MCP_BROWSER_ENABLED` compatibility alias for the two explicit settings. The MCP asset matcher is `/mcp*`, so both the exact endpoint and subpaths reach the Worker handler. MCP and the shared `/api/v1/sessions` REST API use the same authorization gate. Anonymous Preview mode makes both endpoints publicly accessible on the PR Preview URL; use only disposable, non-sensitive test content and do not expose the Preview broadly.
+The trusted Preview generator declares `MCP_ENABLED=true`, `BROWSER_ENABLED=true`, `MCP_BROWSER_TOOLS_ENABLED=true` and `MCP_AUTH_MODE=none`, alongside Preview-scoped browser-session Durable Objects. The MCP asset matcher is `/mcp*`, so both the exact endpoint and subpaths reach the Worker handler. MCP and the shared `/api/v1/sessions` REST API are anonymous in Preview; use only disposable, non-sensitive test content.
 
-Anonymous access is a temporary Preview-only compatibility measure, not the production authentication design. Production continues to use its own configuration and defaults. Follow-up: design and implement one authentication mechanism shared by REST and MCP that works with ChatGPT custom MCP clients without arbitrary extra request headers. Do not treat anonymous access or bearer-header-only auth as the long-term solution.
+The browser execution provider is selected by the repository Actions variable `PREVIEW_BROWSER_PROVIDER`:
 
-After deployment, the trusted Preview workflow runs `platform/mcp/scripts/smoke-test.mjs` against the exact prospective merge artifact without exposing the Cloudflare deployment token to PR source. The expanded acceptance verifies tool discovery, stable tab ordering/list/open/select/close, concurrent session isolation, reset isolation, bidirectional REST/MCP state sharing, back navigation, screenshot PNG validity and cleanup. It does not authenticate a user or exercise Production. A Browser Run HTTP 429 before session acquisition is an incomplete provider-capacity result, not a passing acceptance run.
+- `cloudflare` (default when the variable is unset) attaches the Preview Browser binding and selects `BROWSER_PROVIDER=cloudflare`.
+- `self-hosted` builds the Playwright provider from the exact prospective merge source, starts it with bounded container resources, exposes it through a pinned, temporary Cloudflare Quick Tunnel, and selects `BROWSER_PROVIDER=self-hosted`. The generated Preview config omits the Cloudflare Browser binding and supplies the temporary service URL.
+- The workflow deploys exactly one Worker Preview (`pr-<number>`) per `/preview` run. The expanded MCP/browser/REST acceptance suite runs in the same job while the selected provider is available. Change `PREVIEW_BROWSER_PROVIDER` and comment `/preview` again to test the other provider; no second Worker is created.
+- The self-hosted HTTP API is anonymous only for this ephemeral Preview service and tunnel. The public Preview Worker surfaces are also anonymous. These are temporary test settings, not Production authentication policy. Production self-hosted deployments default to bearer authentication and must use private TLS ingress; do not carry Preview's `none` mode into Production.
+
+The acceptance suite verifies tool discovery, stable tab ordering/list/open/select/close, concurrent session isolation, reset isolation, bidirectional REST/MCP state sharing, back navigation, screenshot PNG validity and cleanup. A Browser Run HTTP 429 before session acquisition is an incomplete provider-capacity result, not a passing acceptance run. Self-hosted acceptance does not validate Cloudflare Browser Run quotas or its remote execution.
+
+Anonymous access makes the Preview and the ephemeral self-hosted provider URL publicly reachable. Use synthetic, disposable data only. Production configuration and authentication remain independent and unchanged.
 
 ## Adding another capability integration
 
@@ -45,9 +52,10 @@ Capabilities that need no external binding are automatically composed and tested
 ## Developer flow
 
 1. Open/update a PR and wait for GitHub to calculate a clean prospective merge commit.
-2. Comment `/preview` on the PR.
-3. Open the existing PR-specific Preview URL posted by the workflow. Verify the project UI, health/API routes and anonymous MCP/browser endpoints using only synthetic, disposable data.
-4. Verify capability status and the feature flows relevant to that PR. AI status should report available when Cloudflare accepts the trusted Preview Workers AI binding.
-5. For integrations that incur cost or mutate data, perform a small manual test against Preview-only resources; do not run those calls in CI.
-6. After further commits, request a fresh `/preview`. The result is tied to the exact PR head and prospective merge SHA.
-7. Close the PR to trigger managed Preview cleanup.
+2. Set the repository variable `PREVIEW_BROWSER_PROVIDER` to `cloudflare` or `self-hosted` (unset defaults to `cloudflare`).
+3. Comment `/preview` on the PR.
+4. Open the existing PR-specific Preview URL posted by the workflow. Verify the project UI, health/API routes and anonymous MCP/browser endpoints using only synthetic, disposable data.
+5. Verify capability status and the feature flows relevant to that PR. AI status should report available when Cloudflare accepts the trusted Preview Workers AI binding.
+6. For integrations that incur cost or mutate data, perform a small manual test against Preview-only resources; do not run those calls in CI.
+7. Change the provider variable and request a fresh `/preview` to test the other provider, or request a fresh run after further commits. The result is tied to the exact PR head and prospective merge SHA.
+8. Close the PR to trigger managed Preview cleanup.

@@ -12,9 +12,14 @@ export class SelfHostedBrowserProvider implements BrowserExecutionProvider {
 
   private async request(path: string, init: RequestInit = {}): Promise<any> {
     const baseUrl = this.environment.SELF_HOSTED_BROWSER_API_URL?.replace(/\/+$/, "");
+    const authMode = (this.environment.SELF_HOSTED_BROWSER_API_AUTH_MODE ?? "bearer").trim().toLowerCase();
     const token = this.environment.SELF_HOSTED_BROWSER_API_TOKEN;
-    if (!baseUrl || !token) {
-      throw new Error("Self-hosted provider requires SELF_HOSTED_BROWSER_API_URL and its API token.");
+    if (!baseUrl) throw new Error("Self-hosted provider requires SELF_HOSTED_BROWSER_API_URL.");
+    if (authMode !== "bearer" && authMode !== "none") {
+      throw new Error("SELF_HOSTED_BROWSER_API_AUTH_MODE must be bearer or none.");
+    }
+    if (authMode === "bearer" && !token) {
+      throw new Error("Self-hosted provider bearer mode requires its API token.");
     }
 
     const url = new URL(baseUrl);
@@ -28,7 +33,7 @@ export class SelfHostedBrowserProvider implements BrowserExecutionProvider {
       ...init,
       signal: init.signal ?? AbortSignal.timeout(35_000),
       headers: {
-        authorization: "Bearer " + token,
+        ...(authMode === "bearer" ? { authorization: "Bearer " + token } : {}),
         "content-type": "application/json",
         ...init.headers,
       },

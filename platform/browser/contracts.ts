@@ -31,5 +31,6 @@ export type BrowserProviderEnvironment = {
   BROWSER_PROVIDER?: string;
   SELF_HOSTED_BROWSER_API_URL?: string;
   SELF_HOSTED_BROWSER_API_TOKEN?: string;
+  SELF_HOSTED_BROWSER_API_AUTH_MODE?: string;
   BROWSER_MAX_SESSIONS?: string;
 };

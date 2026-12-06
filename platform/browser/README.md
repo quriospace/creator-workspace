@@ -7,7 +7,7 @@ Ownership is currently scoped to the workspace deployment and its configured API
 ## Provider boundary
 
 - `BROWSER_PROVIDER=cloudflare` (default) selects the Cloudflare Browser Run adapter.
-- `BROWSER_PROVIDER=self-hosted` selects the authenticated HTTP adapter for the self-hosted Playwright service.
+- `BROWSER_PROVIDER=self-hosted` selects the HTTP adapter for the self-hosted Playwright service. It defaults to bearer authentication; explicit `SELF_HOSTED_BROWSER_API_AUTH_MODE=none` is reserved for isolated, ephemeral Preview acceptance.
 - Both implement `BrowserExecutionProvider` and use the same `operations.ts` implementation.
 - The session Durable Object stores the selected provider ID and provider handle. Existing sessions continue using their original provider if the deployment's provider selection changes.
 
@@ -21,6 +21,7 @@ Configure the Worker with:
 - `BROWSER_PROVIDER=self-hosted`
 - `BROWSER_ENABLED=true`
 - `SELF_HOSTED_BROWSER_API_URL=https://your-private-browser-api.example`
+- `SELF_HOSTED_BROWSER_API_AUTH_MODE=bearer` (the default)
 - Worker secret `SELF_HOSTED_BROWSER_API_TOKEN` equal to the container's `BROWSER_API_TOKEN`
 
 Compose binds the service to host loopback. Expose it to Cloudflare Workers only through a TLS reverse proxy or private authenticated tunnel; never publish port 8788 directly. Health is available at `GET /health`; authenticated JSON metrics are available at `GET /metrics`.
@@ -39,7 +40,7 @@ Existing Durable Objects that stored a Browser Run handle in `browserSessionId` 
 
 ## Security and operations
 
-The service requires a bearer API token with constant-time comparison. Keep it in Worker secrets and the container environment; never commit it or expose it in logs. Compose binds loopback and the service itself has no TLS listener, so private TLS ingress is an operational prerequisite.
+The service defaults to bearer API authentication with constant-time token comparison. Keep the token in Worker secrets and the container environment; never commit it or expose it in logs. The explicit `none` mode is only for a short-lived, public Preview service created by the trusted workflow; never use it for a persistent or Production service. Compose binds loopback and the service itself has no TLS listener, so private TLS ingress is an operational prerequisite.
 
 HTTP/HTTPS URL validation is not an SSRF firewall. Apply host/network egress rules that block loopback, private, link-local and cloud metadata destinations and deny access to Docker APIs, internal control planes and secrets. Restrict inbound access to the Worker/tunnel path and rate-limit at the reverse proxy. API token authentication does not replace TLS or network policy.
 

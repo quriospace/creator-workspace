@@ -1,12 +1,14 @@
 const baseUrl = process.env.BROWSER_API_URL ?? "http://127.0.0.1:8788";
+const authMode = process.env.BROWSER_API_AUTH_MODE ?? "bearer";
 const token = process.env.BROWSER_API_TOKEN;
-if (!token) throw new Error("BROWSER_API_TOKEN is required.");
+if (authMode !== "bearer" && authMode !== "none") throw new Error("BROWSER_API_AUTH_MODE must be bearer or none.");
+if (authMode === "bearer" && !token) throw new Error("BROWSER_API_TOKEN is required in bearer mode.");
 
 async function request(path, method = "GET", body) {
   const response = await fetch(baseUrl + path, {
     method,
     headers: {
-      authorization: "Bearer " + token,
+      ...(authMode === "bearer" ? { authorization: "Bearer " + token } : {}),
       "content-type": "application/json",
     },
     body: body ? JSON.stringify(body) : undefined,

@@ -5,12 +5,18 @@ import { chromium, type Browser, type BrowserContext } from "playwright";
 import { executeBrowserOperation } from "../operations.js";
 
 const token = process.env.BROWSER_API_TOKEN ?? "";
+const authMode = (process.env.BROWSER_API_AUTH_MODE ?? "bearer").trim().toLowerCase();
 const port = Number(process.env.PORT ?? 8788);
 const maxSessions = Number(process.env.BROWSER_MAX_SESSIONS ?? 3);
 const idleTimeoutMs = Number(process.env.BROWSER_IDLE_TIMEOUT_MS ?? 600_000);
 const maxBodyBytes = 64 * 1024;
 
-if (token.length < 32) throw new Error("BROWSER_API_TOKEN must contain at least 32 characters.");
+if (authMode !== "bearer" && authMode !== "none") {
+  throw new Error("BROWSER_API_AUTH_MODE must be bearer or none.");
+}
+if (authMode === "bearer" && token.length < 32) {
+  throw new Error("BROWSER_API_TOKEN must contain at least 32 characters in bearer mode.");
+}
 if (!Number.isSafeInteger(maxSessions) || maxSessions < 1 || maxSessions > 20) {
   throw new Error("BROWSER_MAX_SESSIONS must be between 1 and 20.");
 }
@@ -45,6 +51,7 @@ function sendJson(response: any, value: unknown, status = 200): void {
 }
 
 function isAuthorized(request: any): boolean {
+  if (authMode === "none") return true;
   const authorization = String(request.headers.authorization ?? "");
   if (!authorization.startsWith("Bearer ")) return false;
   const supplied = Buffer.from(authorization.slice(7));
