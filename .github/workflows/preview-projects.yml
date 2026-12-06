@@ -307,66 +307,24 @@ jobs:
       contents: read
     env:
       E2E_BASE_URL: ${{ needs.deploy.outputs.preview_url }}
-      MCP_PREVIEW_TARGET_URL: ${{ vars.MCP_PREVIEW_TARGET_URL }}
+      MCP_ENDPOINT: ${{ format('{0}/mcp', needs.deploy.outputs.preview_url) }}
+      MCP_AUTH_MODE: none
+      MCP_BROWSER_ENABLED: "true"
+      MCP_BROWSER_CREATE_COOLDOWN_MS: "20000"
     steps:
-      - name: Install pinned MCP client in an isolated trusted directory
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/mcp_smoke"
-          npm install --prefix "$RUNNER_TEMP/mcp_smoke" --no-save --no-package-lock --ignore-scripts --no-audit --no-fund @modelcontextprotocol/sdk@1.17.0
-      - name: Exercise the anonymous Preview MCP gateway and shared browser session
-        run: |
-          cat > "$RUNNER_TEMP/mcp_smoke/smoke.mjs" <<'NODE'
-          import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-          import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-          const base = process.env.E2E_BASE_URL;
-          const targetBase = process.env.MCP_PREVIEW_TARGET_URL || base;
-          if (!base || !targetBase) throw new Error("Preview URL is required.");
-          const endpoint = new URL("/mcp", base);
-          const client = new Client({ name: "workspace-preview-smoke", version: "1.0.0" }, { capabilities: {} });
-          const transport = new StreamableHTTPClientTransport(endpoint);
-          const call = async (name, args = {}) => {
-            const result = await client.callTool({ name, arguments: args });
-            if (result.isError) throw new Error(name + " failed: " + (result.content.find(item => item.type === "text")?.text ?? "unknown error"));
-            return result;
-          };
-          const json = result => {
-            const value = result.content.find(item => item.type === "text")?.text;
-            if (!value) throw new Error("Expected JSON text result.");
-            return JSON.parse(value);
-          };
-          let sessionId;
-          try {
-            await client.connect(transport);
-            const tools = new Set((await client.listTools()).tools.map(tool => tool.name));
-            for (const name of ["workspace_health", "list_projects", "browser_session_create", "browser_navigate", "browser_snapshot", "browser_screenshot", "browser_session_close"]) {
-              if (!tools.has(name)) throw new Error("Missing MCP tool: " + name);
-            }
-            const health = json(await call("workspace_health"));
-            if (health.runtime !== "creator-workspace" || health.buildType !== "preview") throw new Error("Unexpected workspace health: " + JSON.stringify(health));
-            const created = json(await call("browser_session_create"));
-            sessionId = created.sessionId;
-            if (typeof sessionId !== "string" || !/^[0-9a-f-]{36}$/i.test(sessionId)) throw new Error("Invalid browser session ID.");
-            const demoTarget = Boolean(process.env.MCP_PREVIEW_TARGET_URL);
-            const appUrl = demoTarget ? new URL("/projects/idea-garden/", targetBase).toString() : new URL("/", base).toString();
-            await call("browser_navigate", { sessionId, url: appUrl });
-            const snapshot = json(await call("browser_snapshot", { sessionId }));
-            if (!snapshot.url?.startsWith(appUrl)) throw new Error("Browser did not reach the configured Preview application: " + JSON.stringify(snapshot));
-            if (demoTarget && !/idea\s*garden/i.test(snapshot.title + " " + snapshot.text)) throw new Error("Idea Garden content was not visible in the browser snapshot.");
-            if (!demoTarget && !(snapshot.title + " " + snapshot.text).trim()) throw new Error("Workspace Preview root returned no visible page content.");
-            const rest = await fetch(new URL("/api/v1/sessions/" + sessionId + "/snapshot", base));
-            if (!rest.ok) throw new Error("REST could not read the MCP-created browser session: HTTP " + rest.status);
-            const restSnapshot = await rest.json();
-            if (!restSnapshot.url?.startsWith(appUrl)) throw new Error("REST did not observe the same browser page.");
-            const screenshot = await call("browser_screenshot", { sessionId });
-            if (!screenshot.content.some(item => item.type === "image" && item.mimeType === "image/png" && item.data?.length > 0)) throw new Error("MCP screenshot did not return a PNG image.");
-            console.log("Anonymous Preview MCP, browser navigation, shared REST session state and screenshot verified.");
-          } finally {
-            try { if (sessionId) await call("browser_session_close", { sessionId }); }
-            finally { await client.close(); }
-          }
-          NODE
-          node "$RUNNER_TEMP/mcp_smoke/smoke.mjs"
+      - name: Check out the exact prospective merge commit for its MCP acceptance test
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository }}
+          ref: ${{ needs.build.outputs.merge_sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install workspace dependencies
+        run: npm install --no-package-lock --no-audit --no-fund
+      - name: Run the expanded MCP and REST browser acceptance suite
+        run: node platform/mcp/scripts/smoke-test.mjs
 
   comment:
     needs: [build, deploy, smoke, mcp_smoke]
