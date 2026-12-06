@@ -10,7 +10,7 @@ const cases = [
   ["project Markdown input",["projects/demo/README.md"],{workspace:true,browser:true}],
   ["capability source",["capabilities/greeting/server/index.ts"],{workspace:true,browser:true}],
   ["capability Markdown input",["capabilities/greeting/README.md"],{workspace:true,browser:true}],
-  ["platform runtime",["platform/runtime/router.ts"],{workspace:true,browser:true,production:true}],
+  ["platform runtime",["platform/runtime/router.ts"],{workspace:true,browser:true,mcp:true,production:true}],
   ["Worker entrypoint",["src/worker.ts"],{workspace:true,browser:true,mcp:true,production:true}],
   ["starter source",["starter/react-vite/src/App.tsx"],{workspace:true,browser:true}],
   ["starter Markdown input",["starter/react-vite/README.md"],{workspace:true,browser:true}],
@@ -90,6 +90,25 @@ test("full validation skips the unavailable MCP job before the implementation is
     detectScope([],{runAll:true,mcpSourcePresent:false}),
     expected({workspace:true,backend:true,browser:true,release:true})
   );
+});
+
+test("runtime changes select MCP validation when the implementation is present",()=>{
+  for (const file of ["platform/runtime/compose.ts", "platform/runtime/contracts.ts", "platform/runtime/router.ts"]) {
+    assert.deepEqual(
+      detectScope([file],{mcpSourcePresent:true}),
+      expected({workspace:true,browser:true,mcp:true,production:true}),
+      file
+    );
+  }
+});
+test("runtime changes skip MCP validation when the implementation is absent",()=>{
+  for (const file of ["platform/runtime/compose.ts", "platform/runtime/contracts.ts", "platform/runtime/router.ts"]) {
+    assert.deepEqual(
+      detectScope([file],{mcpSourcePresent:false}),
+      expected({workspace:true,browser:true,production:true}),
+      file
+    );
+  }
 });
 
 test("Worker entrypoint changes skip MCP validation when the implementation is absent",()=>{
