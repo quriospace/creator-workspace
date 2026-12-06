@@ -28,7 +28,9 @@ const config = {
       AI_ENABLED: "true",
       AI_MODEL: "@cf/meta/llama-3.1-8b-instruct-fast",
       MCP_ENABLED: "true",
-      MCP_BROWSER_ENABLED: "true",
+      BROWSER_ENABLED: "true",
+      MCP_BROWSER_TOOLS_ENABLED: "true",
+      BROWSER_PROVIDER: "cloudflare",
       MCP_AUTH_MODE: "none"
     }
   },
@@ -41,4 +43,4 @@ const config = {
 };
 
 writeFileSync("wrangler.preview.jsonc", JSON.stringify(config, null, 2) + "\n", { flag: "w" });
-console.log("Generated PR Preview config with Preview-scoped Workers AI, MCP and browser bindings; no rate limiter.");
+console.log("Generated PR Preview config with Preview-scoped AI, MCP and browser bindings; no rate limiter.");
