@@ -1,1 +1,84 @@
-import type{BrowserExecutionProvider,BrowserProviderEnvironment,BrowserSessionState,BrowserSessionStatus}from"../contracts.js";export class SelfHostedBrowserProvider implements BrowserExecutionProvider{readonly id="self-hosted"as const;constructor(private env:BrowserProviderEnvironment){}private async call(path:string,init:RequestInit={}){const base=this.env.SELF_HOSTED_BROWSER_API_URL?.replace(/\/+$/,""),token=this.env.SELF_HOSTED_BROWSER_API_TOKEN;if(!base||!token)throw Error("Self-hosted provider requires its API URL and token");const url=new URL(base);if(url.protocol!=="https:"&&url.hostname!=="localhost"&&url.hostname!=="127.0.0.1")throw Error("Self-hosted browser API must use HTTPS");const r=await fetch(base+path,{...init,headers:{authorization:"Bearer "+token,"content-type":"application/json",...init.headers}}),v=await r.json().catch(()=>({}));if(!r.ok)throw Error(v.error??"Self-hosted browser provider returned HTTP "+r.status);return v;}async create(id:string){const v=await this.call("/sessions",{method:"POST",body:JSON.stringify({sessionId:id})});return{providerSessionId:v.providerSessionId??id,startedAt:v.startedAt??Date.now()};}async status(id:string):Promise<BrowserSessionStatus>{try{return await this.call("/sessions/"+encodeURIComponent(id));}catch(e){if(e instanceof Error&&/404|not found/i.test(e.message))return{status:"absent"};throw e;}}async close(id:string){await this.call("/sessions/"+encodeURIComponent(id),{method:"DELETE"});}async execute(id:string,operation:string,input:Record<string,unknown>,state:BrowserSessionState){return this.call("/sessions/"+encodeURIComponent(id)+"/operations",{method:"POST",body:JSON.stringify({operation,input,state})});}}
+import type {
+  BrowserExecutionProvider,
+  BrowserProviderEnvironment,
+  BrowserSessionState,
+  BrowserSessionStatus,
+} from "../contracts.js";
+
+export class SelfHostedBrowserProvider implements BrowserExecutionProvider {
+  readonly id = "self-hosted" as const;
+
+  constructor(private readonly environment: BrowserProviderEnvironment) {}
+
+  private async request(path: string, init: RequestInit = {}): Promise<any> {
+    const baseUrl = this.environment.SELF_HOSTED_BROWSER_API_URL?.replace(/\/+$/, "");
+    const token = this.environment.SELF_HOSTED_BROWSER_API_TOKEN;
+    if (!baseUrl || !token) {
+      throw new Error("Self-hosted provider requires SELF_HOSTED_BROWSER_API_URL and its API token.");
+    }
+
+    const url = new URL(baseUrl);
+    const localDevelopment = url.hostname === "localhost" || url.hostname === "127.0.0.1";
+    if ((url.protocol !== "https:" && !localDevelopment) ||
+        url.username || url.password || url.search || url.hash) {
+      throw new Error("Self-hosted browser API must be an HTTPS URL without embedded credentials or query parameters.");
+    }
+
+    const response = await fetch(baseUrl + path, {
+      ...init,
+      signal: init.signal ?? AbortSignal.timeout(35_000),
+      headers: {
+        authorization: "Bearer " + token,
+        "content-type": "application/json",
+        ...init.headers,
+      },
+    });
+    const value = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(value.error ?? "Self-hosted browser provider returned HTTP " + response.status + ".");
+    }
+    return value;
+  }
+
+  async create(sessionId: string) {
+    const value = await this.request("/sessions", {
+      method: "POST",
+      body: JSON.stringify({ sessionId }),
+    });
+    return {
+      providerSessionId: value.providerSessionId ?? sessionId,
+      startedAt: value.startedAt ?? Date.now(),
+    };
+  }
+
+  async status(providerSessionId: string): Promise<BrowserSessionStatus> {
+    try {
+      return await this.request("/sessions/" + encodeURIComponent(providerSessionId));
+    } catch (error) {
+      if (error instanceof Error && /404|not found/i.test(error.message)) return { status: "absent" };
+      throw error;
+    }
+  }
+
+  async close(providerSessionId: string): Promise<void> {
+    try {
+      await this.request("/sessions/" + encodeURIComponent(providerSessionId), { method: "DELETE" });
+    } catch (error) {
+      // Closing an already expired provider session is idempotent.
+      if (error instanceof Error && /404|not found/i.test(error.message)) return;
+      throw error;
+    }
+  }
+
+  async execute(
+    providerSessionId: string,
+    operation: string,
+    input: Record<string, unknown>,
+    state: BrowserSessionState,
+  ) {
+    return this.request("/sessions/" + encodeURIComponent(providerSessionId) + "/operations", {
+      method: "POST",
+      body: JSON.stringify({ operation, input, state }),
+    });
+  }
+}

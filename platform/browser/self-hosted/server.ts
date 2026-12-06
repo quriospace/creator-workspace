@@ -1,1 +1,266 @@
-import{createServer}from"node:http";import{timingSafeEqual}from"node:crypto";import{chromium,type Browser,type BrowserContext}from"playwright";import{executeBrowserOperation}from"../operations.js";const token=process.env.BROWSER_API_TOKEN??"",port=Number(process.env.PORT??8788),maxSessions=Number(process.env.BROWSER_MAX_SESSIONS??3),idleMs=Number(process.env.BROWSER_IDLE_TIMEOUT_MS??600000),maxBody=65536;if(token.length<32)throw Error("BROWSER_API_TOKEN must contain at least 32 characters");if(!Number.isSafeInteger(maxSessions)||maxSessions<1||maxSessions>20)throw Error("BROWSER_MAX_SESSIONS must be between 1 and 20");if(!Number.isSafeInteger(idleMs)||idleMs<60000)throw Error("BROWSER_IDLE_TIMEOUT_MS must be at least 60000");type Session={context:BrowserContext;startedAt:number;lastUsed:number;queue:Promise<void>};const sessions=new Map<string,Session>();let browser:Browser,creating=0;const json=(res:any,value:unknown,status=200)=>{res.writeHead(status,{"content-type":"application/json","cache-control":"no-store"});res.end(JSON.stringify(value));};function authorized(req:any){const v=String(req.headers.authorization??"");if(!v.startsWith("Bearer "))return false;const a=Buffer.from(v.slice(7)),b=Buffer.from(token);return a.length===b.length&&timingSafeEqual(a,b);}async function body(req:any){let raw="";for await(const chunk of req){raw+=chunk;if(raw.length>maxBody)throw Object.assign(Error("Request body too large"),{status:413});}return raw?JSON.parse(raw):{};}async function lock<T>(s:Session,fn:()=>Promise<T>):Promise<T>{const p=s.queue;let release!:()=>void;s.queue=new Promise<void>(r=>release=r);await p;try{return await fn();}finally{release();}}async function close(id:string){const s=sessions.get(id);if(!s)return;await lock(s,async()=>{if(sessions.get(id)===s)sessions.delete(id);await s.context.close().catch(()=>{});});}const server=createServer(async(req,res)=>{try{if(req.url==="/health"&&req.method==="GET")return json(res,{ok:true,provider:"self-hosted-playwright",activeSessions:sessions.size,maxSessions,uptimeSeconds:Math.floor(process.uptime())});if(!authorized(req))return json(res,{error:"Unauthorized"},401);if(req.url==="/metrics"&&req.method==="GET")return json(res,{activeSessions:sessions.size,maxSessions,uptimeSeconds:Math.floor(process.uptime())});const m=String(req.url).match(/^\/sessions(?:\/([0-9a-f-]{36})(?:\/(operations))?)?$/i);if(!m)return json(res,{error:"Not found"},404);const id=m[1];if(!id&&req.method==="POST"){const b=await body(req),sid=String(b.sessionId??"");if(!/^[0-9a-f-]{36}$/i.test(sid))return json(res,{error:"Invalid session ID"},400);const old=sessions.get(sid);if(old){old.lastUsed=Date.now();return json({providerSessionId:sid,startedAt:old.startedAt,created:false});}if(sessions.size+creating>=maxSessions)return json(res,{error:"Browser provider capacity reached"},429);creating++;let context:BrowserContext|undefined;try{context=await browser.newContext({viewport:{width:1280,height:800}});await context.newPage();const s={context,startedAt:Date.now(),lastUsed:Date.now(),queue:Promise.resolve()};sessions.set(sid,s);return json({providerSessionId:sid,startedAt:s.startedAt,created:true},201);}catch(e){await context?.close().catch(()=>{});throw e;}finally{creating--;}}if(!id)return json(res,{error:"Not found"},404);const s=sessions.get(id);if(!s)return json(res,{error:"Session not found"},404);if(req.method==="GET"&&!m[2])return json(res,{status:"active",startedAt:s.startedAt});if(req.method==="DELETE"&&!m[2]){await close(id);return json(res,{status:"closed"});}if(req.method==="POST"&&m[2]){const b=await body(req);if(typeof b.operation!=="string"||!b.input||typeof b.input!=="object")return json(res,{error:"Operation and input are required"},400);return await lock(s,async()=>{const v=await executeBrowserOperation(s.context,b.operation,b.input,b.state??{selectedPageIndex:0,tabOrder:[]});s.lastUsed=Date.now();return json(res,v);});}return json(res,{error:"Method not allowed"},405);}catch(e){const status=Number((e as any)?.status)||(/429|capacity/i.test(String((e as Error)?.message))?429:500);json(res,{error:e instanceof Error?e.message:"Browser service error"},status);}});async function shutdown(){server.close();await Promise.all([...sessions.keys()].map(close));if(browser)await browser.close();}process.on("SIGTERM",()=>void shutdown());process.on("SIGINT",()=>void shutdown());const janitor=setInterval(()=>{const cutoff=Date.now()-idleMs;for(const[id,s]of sessions)if(s.lastUsed<cutoff)void close(id);},30000);janitor.unref();browser=await chromium.launch({headless:true,args:["--no-sandbox","--disable-dev-shm-usage"]});server.listen(port,"0.0.0.0",()=>process.stdout.write(JSON.stringify({event:"browser_provider_started",port,maxSessions,idleMs})+"\n"));
+import { createServer } from "node:http";
+import { timingSafeEqual } from "node:crypto";
+import { chromium, type Browser, type BrowserContext } from "playwright";
+
+import { executeBrowserOperation } from "../operations.js";
+
+const token = process.env.BROWSER_API_TOKEN ?? "";
+const port = Number(process.env.PORT ?? 8788);
+const maxSessions = Number(process.env.BROWSER_MAX_SESSIONS ?? 3);
+const idleTimeoutMs = Number(process.env.BROWSER_IDLE_TIMEOUT_MS ?? 600_000);
+const maxBodyBytes = 64 * 1024;
+
+if (token.length < 32) throw new Error("BROWSER_API_TOKEN must contain at least 32 characters.");
+if (!Number.isSafeInteger(maxSessions) || maxSessions < 1 || maxSessions > 20) {
+  throw new Error("BROWSER_MAX_SESSIONS must be between 1 and 20.");
+}
+if (!Number.isSafeInteger(idleTimeoutMs) || idleTimeoutMs < 60_000) {
+  throw new Error("BROWSER_IDLE_TIMEOUT_MS must be at least 60000.");
+}
+
+type Session = {
+  context: BrowserContext;
+  startedAt: number;
+  lastUsed: number;
+  queue: Promise<void>;
+};
+
+const sessions = new Map<string, Session>();
+let browser: Browser;
+let creatingSessions = 0;
+let totalOperations = 0;
+let failedOperations = 0;
+let createdSessions = 0;
+let closedSessions = 0;
+let capacityRejections = 0;
+let totalRequests = 0;
+let totalRequestDurationMs = 0;
+
+function sendJson(response: any, value: unknown, status = 200): void {
+  response.writeHead(status, {
+    "content-type": "application/json",
+    "cache-control": "no-store",
+  });
+  response.end(JSON.stringify(value));
+}
+
+function isAuthorized(request: any): boolean {
+  const authorization = String(request.headers.authorization ?? "");
+  if (!authorization.startsWith("Bearer ")) return false;
+  const supplied = Buffer.from(authorization.slice(7));
+  const expected = Buffer.from(token);
+  return supplied.length === expected.length && timingSafeEqual(supplied, expected);
+}
+
+async function readJson(request: any): Promise<Record<string, unknown>> {
+  let raw = "";
+  for await (const chunk of request) {
+    raw += chunk;
+    if (raw.length > maxBodyBytes) {
+      throw Object.assign(new Error("Request body is too large."), { status: 413 });
+    }
+  }
+  try {
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    throw Object.assign(new Error("Request body must be valid JSON."), { status: 400 });
+  }
+}
+
+async function exclusive<T>(session: Session, work: () => Promise<T>): Promise<T> {
+  const previous = session.queue;
+  let release!: () => void;
+  session.queue = new Promise<void>((resolve) => { release = resolve; });
+  await previous;
+  try {
+    return await work();
+  } finally {
+    release();
+  }
+}
+
+async function closeSession(sessionId: string): Promise<void> {
+  const session = sessions.get(sessionId);
+  if (!session) return;
+
+  await exclusive(session, async () => {
+    if (sessions.get(sessionId) !== session) return;
+    sessions.delete(sessionId);
+    closedSessions += 1;
+    await session.context.close().catch(() => undefined);
+  });
+}
+
+const server = createServer(async (request, response) => {
+  const startedAt = Date.now();
+  response.on("finish", () => {
+    totalRequests += 1;
+    totalRequestDurationMs += Date.now() - startedAt;
+  });
+
+  try {
+    if (request.url === "/health" && request.method === "GET") {
+      return sendJson(response, {
+        ok: true,
+        provider: "self-hosted-playwright",
+        activeSessions: sessions.size,
+        maxSessions,
+        uptimeSeconds: Math.floor(process.uptime()),
+      });
+    }
+
+    if (!isAuthorized(request)) return sendJson(response, { error: "Unauthorized." }, 401);
+
+    if (request.url === "/metrics" && request.method === "GET") {
+      return sendJson(response, {
+        activeSessions: sessions.size,
+        maxSessions,
+        createdSessions,
+        closedSessions,
+        capacityRejections,
+        totalOperations,
+        failedOperations,
+        totalRequests,
+        averageRequestDurationMs: totalRequests
+          ? Math.round(totalRequestDurationMs / totalRequests)
+          : 0,
+        uptimeSeconds: Math.floor(process.uptime()),
+      });
+    }
+
+    const match = String(request.url).match(/^\/sessions(?:\/([0-9a-f-]{36})(?:\/(operations))?)?$/i);
+    if (!match) return sendJson(response, { error: "Not found." }, 404);
+
+    const sessionId = match[1];
+
+    if (!sessionId && request.method === "POST") {
+      const body = await readJson(request);
+      const requestedId = String(body.sessionId ?? "");
+      if (!/^[0-9a-f-]{36}$/i.test(requestedId)) {
+        return sendJson(response, { error: "Invalid session ID." }, 400);
+      }
+
+      const existing = sessions.get(requestedId);
+      if (existing) {
+        existing.lastUsed = Date.now();
+        return sendJson(response, {
+          providerSessionId: requestedId,
+          startedAt: existing.startedAt,
+          created: false,
+        });
+      }
+
+      if (sessions.size + creatingSessions >= maxSessions) {
+        capacityRejections += 1;
+        return sendJson(response, { error: "Browser provider capacity reached." }, 429);
+      }
+
+      creatingSessions += 1;
+      let context: BrowserContext | undefined;
+      try {
+        context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+        await context.newPage();
+
+        const session: Session = {
+          context,
+          startedAt: Date.now(),
+          lastUsed: Date.now(),
+          queue: Promise.resolve(),
+        };
+        sessions.set(requestedId, session);
+        createdSessions += 1;
+        return sendJson(response, {
+          providerSessionId: requestedId,
+          startedAt: session.startedAt,
+          created: true,
+        }, 201);
+      } catch (error) {
+        await context?.close().catch(() => undefined);
+        throw error;
+      } finally {
+        creatingSessions -= 1;
+      }
+    }
+
+    if (!sessionId) return sendJson(response, { error: "Not found." }, 404);
+    const session = sessions.get(sessionId);
+    if (!session) return sendJson(response, { error: "Session not found." }, 404);
+
+    if (request.method === "GET" && !match[2]) {
+      return sendJson(response, { status: "active", startedAt: session.startedAt });
+    }
+
+    if (request.method === "DELETE" && !match[2]) {
+      await closeSession(sessionId);
+      return sendJson(response, { status: "closed" });
+    }
+
+    if (request.method === "POST" && match[2]) {
+      const body = await readJson(request);
+      if (typeof body.operation !== "string" || !body.input ||
+          typeof body.input !== "object" || Array.isArray(body.input)) {
+        return sendJson(response, { error: "An operation and JSON object input are required." }, 400);
+      }
+
+      return exclusive(session, async () => {
+        if (sessions.get(sessionId) !== session) {
+          return sendJson(response, { error: "Session not found." }, 404);
+        }
+
+        try {
+          const result = await executeBrowserOperation(
+            session.context,
+            body.operation as string,
+            body.input as Record<string, unknown>,
+            (body.state as any) ?? { selectedPageIndex: 0, tabOrder: [] },
+          );
+          session.lastUsed = Date.now();
+          totalOperations += 1;
+          return sendJson(response, result);
+        } catch (error) {
+          failedOperations += 1;
+          throw error;
+        }
+      });
+    }
+
+    return sendJson(response, { error: "Method not allowed." }, 405);
+  } catch (error) {
+    const status = Number((error as any)?.status) ||
+      (/429|capacity/i.test(String((error as Error)?.message)) ? 429 : 500);
+    sendJson(response, {
+      error: error instanceof Error ? error.message : "Browser service error.",
+    }, status);
+  }
+});
+
+async function shutdown(): Promise<void> {
+  server.close();
+  await Promise.all([...sessions.keys()].map(closeSession));
+  if (browser) await browser.close();
+}
+
+process.on("SIGTERM", () => void shutdown());
+process.on("SIGINT", () => void shutdown());
+
+const idleReaper = setInterval(() => {
+  const cutoff = Date.now() - idleTimeoutMs;
+  for (const [sessionId, session] of sessions) {
+    if (session.lastUsed < cutoff) void closeSession(sessionId);
+  }
+}, 30_000);
+idleReaper.unref();
+
+browser = await chromium.launch({
+  headless: true,
+  args: ["--no-sandbox", "--disable-dev-shm-usage"],
+});
+
+server.listen(port, "0.0.0.0", () => {
+  process.stdout.write(JSON.stringify({
+    event: "browser_provider_started",
+    port,
+    maxSessions,
+    idleTimeoutMs,
+  }) + "\n");
+});

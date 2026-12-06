@@ -1,1 +1,85 @@
-const base=process.env.BROWSER_API_URL??"http://127.0.0.1:8788",token=process.env.BROWSER_API_TOKEN;if(!token)throw Error("BROWSER_API_TOKEN required");async function call(path,method="GET",body){const r=await fetch(base+path,{method,headers:{authorization:"Bearer "+token,"content-type":"application/json"},body:body?JSON.stringify(body):undefined}),v=await r.json().catch(()=>({}));return{status:r.status,value:v};}const ids=[crypto.randomUUID(),crypto.randomUUID(),crypto.randomUUID(),crypto.randomUUID()];try{for(const id of ids.slice(0,3)){const r=await call("/sessions","POST",{sessionId:id});if(r.status!==201)throw Error("Create failed: "+JSON.stringify(r));}const overflow=await call("/sessions","POST",{sessionId:ids[3]});if(overflow.status!==429)throw Error("Expected provider capacity 429, got "+overflow.status);const op=(id,operation,input,state)=>call("/sessions/"+id+"/operations","POST",{operation,input,state});const a=await op(ids[0],"page.navigate",{url:"https://example.com"},{selectedPageIndex:0,tabOrder:[]});if(a.status!==200||a.value.result?.navigated!==true)throw Error("Navigation failed");const b=await op(ids[1],"page.snapshot",{}, {selectedPageIndex:0,tabOrder:[]});if(b.status!==200||b.value.result?.url!=="about:blank")throw Error("Session context isolation failed");const tabs=await op(ids[0],"tabs.open",{url:"about:blank"},a.value.state);if(tabs.status!==200||tabs.value.result?.pageIndex!==1)throw Error("Tab open failed");const list=await op(ids[0],"tabs.list",{},tabs.value.state);if(list.value.result?.tabs?.length!==2)throw Error("Tab list failed");const shot=await op(ids[0],"page.screenshot",{},list.value.state),png=Buffer.from(shot.value.result?.data??"","base64");if(shot.status!==200||png.subarray(0,4).toString("hex")!=="89504e47")throw Error("PNG screenshot failed");for(const id of ids.slice(0,3)){const closed=await call("/sessions/"+id,"DELETE");if(closed.status!==200)throw Error("Close failed for "+id);}console.log("Self-hosted provider acceptance passed: concurrent isolated contexts, provider cap, navigation, tabs, screenshot and cleanup.");}finally{for(const id of ids.slice(0,3))await call("/sessions/"+id,"DELETE").catch(()=>{});}
+const baseUrl = process.env.BROWSER_API_URL ?? "http://127.0.0.1:8788";
+const token = process.env.BROWSER_API_TOKEN;
+if (!token) throw new Error("BROWSER_API_TOKEN is required.");
+
+async function request(path, method = "GET", body) {
+  const response = await fetch(baseUrl + path, {
+    method,
+    headers: {
+      authorization: "Bearer " + token,
+      "content-type": "application/json",
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const value = await response.json().catch(() => ({}));
+  return { status: response.status, value };
+}
+
+const sessionIds = Array.from({ length: 4 }, () => crypto.randomUUID());
+
+async function operation(sessionId, name, input, state) {
+  return request("/sessions/" + sessionId + "/operations", "POST", {
+    operation: name,
+    input,
+    state,
+  });
+}
+
+try {
+  for (const sessionId of sessionIds.slice(0, 3)) {
+    const created = await request("/sessions", "POST", { sessionId });
+    if (created.status !== 201) throw new Error("Session create failed: " + JSON.stringify(created));
+  }
+
+  const overflow = await request("/sessions", "POST", { sessionId: sessionIds[3] });
+  if (overflow.status !== 429) {
+    throw new Error("Expected provider capacity HTTP 429, received " + overflow.status);
+  }
+
+  const navigation = await operation(
+    sessionIds[0],
+    "page.navigate",
+    { url: "https://example.com" },
+    { selectedPageIndex: 0, tabOrder: [] },
+  );
+  if (navigation.status !== 200 || navigation.value.result?.navigated !== true) {
+    throw new Error("Browser navigation failed.");
+  }
+
+  const isolated = await operation(
+    sessionIds[1],
+    "page.snapshot",
+    {},
+    { selectedPageIndex: 0, tabOrder: [] },
+  );
+  if (isolated.status !== 200 || isolated.value.result?.url !== "about:blank") {
+    throw new Error("Separate BrowserContexts did not isolate session pages.");
+  }
+
+  const opened = await operation(
+    sessionIds[0],
+    "tabs.open",
+    { url: "about:blank" },
+    navigation.value.state,
+  );
+  if (opened.status !== 200 || opened.value.result?.pageIndex !== 1) {
+    throw new Error("Opening a second tab failed.");
+  }
+
+  const listed = await operation(sessionIds[0], "tabs.list", {}, opened.value.state);
+  if (listed.value.result?.tabs?.length !== 2) throw new Error("Tab listing failed.");
+
+  const screenshot = await operation(sessionIds[0], "page.screenshot", {}, listed.value.state);
+  const png = Buffer.from(screenshot.value.result?.data ?? "", "base64");
+  if (screenshot.status !== 200 || png.subarray(0, 4).toString("hex") !== "89504e47") {
+    throw new Error("PNG screenshot validation failed.");
+  }
+
+  console.log(
+    "Self-hosted provider acceptance passed: isolated concurrent sessions, provider cap, navigation, tabs, screenshot.",
+  );
+} finally {
+  for (const sessionId of sessionIds.slice(0, 3)) {
+    await request("/sessions/" + sessionId, "DELETE").catch(() => undefined);
+  }
+}

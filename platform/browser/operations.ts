@@ -1,1 +1,248 @@
-import {isHttpUrl,MAX_TABS,parsePageIndex,requireNonEmptyString} from "./validation.js";import type{BrowserSessionState,BrowserOperationResult}from"./contracts.js";const MAX_TEXT=20000,MAX_SCREENSHOT=5000000,MARKER="creator-workspace.browser-tab-id";async function identify(page:any):Promise<string>{let id:unknown;try{id=await page.evaluate(`window[Symbol.for(${JSON.stringify(MARKER)})]`);}catch{}if(typeof id==="string"&&id)return id;const value=crypto.randomUUID(),script=`window[Symbol.for(${JSON.stringify(MARKER)})]=${JSON.stringify(value)};`;await page.addInitScript(script);await page.evaluate(script);return value;}async function pages(context:any,state:BrowserSessionState){const entries=await Promise.all(context.pages().map(async(page:any)=>({page,id:await identify(page)}))),present=new Set(entries.map((e:any)=>e.id)),order=state.tabOrder.filter((id,i)=>present.has(id)&&state.tabOrder.indexOf(id)===i);for(const e of entries)if(!order.includes(e.id))order.push(e.id);state.tabOrder=order;const map=new Map(entries.map((e:any)=>[e.id,e.page]));return order.map(id=>map.get(id)).filter((p):p is any=>p!==undefined);}async function onPage(context:any,input:any,state:BrowserSessionState,fn:(page:any)=>Promise<unknown>){let list=await pages(context,state);if(!list.length){await context.newPage();list=await pages(context,state);}const requested=parsePageIndex(input.pageIndex,state.selectedPageIndex),index=requested<list.length?requested:0;state.selectedPageIndex=index;return fn(list[index]);}export async function executeBrowserOperation(context:any,operation:string,input:Record<string,unknown>,previous:BrowserSessionState):Promise<BrowserOperationResult>{const state={selectedPageIndex:previous.selectedPageIndex??0,tabOrder:[...(previous.tabOrder??[])]};let result:unknown;switch(operation){case"tabs.list":result={tabs:await Promise.all((await pages(context,state)).map(async(p:any,pageIndex:number)=>({pageIndex,title:await p.title(),url:p.url()})))};break;case"tabs.open":{const url=input.url??"about:blank";if(url!=="about:blank"&&!isHttpUrl(url))throw Error("Tab URL must use HTTP or HTTPS.");if(context.pages().length>=MAX_TABS)throw Error("The session tab limit has been reached.");const p=await context.newPage();await identify(p);if(url!=="about:blank")await p.goto(String(url),{waitUntil:"domcontentloaded",timeout:20000});const list=await pages(context,state),pageIndex=list.indexOf(p);if(pageIndex<0)throw Error("The new tab could not be indexed.");state.selectedPageIndex=pageIndex;result={pageIndex,url:p.url()};break;}case"tabs.select":{const i=parsePageIndex(input.pageIndex);if(i>=(await pages(context,state)).length)throw Error("Tab was not found.");state.selectedPageIndex=i;result={selected:i};break;}case"tabs.close":{const i=Number(input.pageIndex),list=await pages(context,state);if(!Number.isInteger(i)||i<0||i>=list.length)throw Error("Tab was not found.");const id=await identify(list[i]);await list[i].close();state.tabOrder=state.tabOrder.filter(v=>v!==id);state.selectedPageIndex=Math.max(0,Math.min(i,state.tabOrder.length-1));result={closed:i};break;}case"page.navigate":if(!isHttpUrl(input.url))throw Error("A valid HTTP or HTTPS URL is required.");result=await onPage(context,input,state,async(p)=>{const r=await p.goto(input.url,{waitUntil:"domcontentloaded",timeout:20000});return{navigated:true,url:p.url(),status:r?.status()??null};});break;case"page.back":result=await onPage(context,input,state,async(p)=>({navigated:Boolean(await p.goBack({waitUntil:"commit",timeout:20000}))}));break;case"page.reload":result=await onPage(context,input,state,async(p)=>{await p.reload({waitUntil:"domcontentloaded",timeout:20000});return{reloaded:true,url:p.url()};});break;case"page.snapshot":result=await onPage(context,input,state,async(p)=>({title:await p.title(),url:p.url(),text:(await p.locator("body").innerText({timeout:5000})).slice(0,MAX_TEXT)}));break;case"page.screenshot":result=await onPage(context,input,state,async(p)=>{const b=Buffer.from(await p.screenshot({type:"png",fullPage:false}));if(b.length>MAX_SCREENSHOT)throw Error("Screenshot exceeds the 5 MB response limit.");return{mimeType:"image/png",data:b.toString("base64")};});break;case"page.click":{const s=requireNonEmptyString(input.selector,"selector",1000);result=await onPage(context,input,state,async(p)=>{await p.locator(s).first().click({timeout:10000});return{clicked:s};});break;}case"page.type":{const s=requireNonEmptyString(input.selector,"selector",1000),v=typeof input.text==="string"&&input.text.length<=10000?input.text:(()=>{throw Error("text must be a string of at most 10000 characters");})();result=await onPage(context,input,state,async(p)=>{await p.locator(s).first().fill(v,{timeout:10000});return{typed:true,selector:s};});break;}case"page.press":{const k=requireNonEmptyString(input.key,"key",32);result=await onPage(context,input,state,async(p)=>{await p.keyboard.press(k);return{pressed:k};});break;}case"page.selectOption":{const s=requireNonEmptyString(input.selector,"selector",1000),v=typeof input.value==="string"&&input.value.length<=1000?input.value:(()=>{throw Error("value must be a string of at most 1000 characters");})();result=await onPage(context,input,state,async(p)=>({selected:await p.locator(s).first().selectOption(v,{timeout:10000})}));break;}case"page.waitFor":{const s=typeof input.selector==="string"?input.selector:undefined,t=typeof input.text==="string"?input.text:undefined;if(!s&&!t)throw Error("Provide selector or text.");const n=Number(input.timeoutMs??5000),timeout=Number.isFinite(n)?Math.min(10000,Math.max(100,n)):5000;result=await onPage(context,input,state,async(p)=>{try{if(s)await p.locator(s).first().waitFor({state:"visible",timeout});else await p.getByText(t!,{exact:false}).first().waitFor({state:"visible",timeout});return{matched:true};}catch{return{matched:false};}});break;}default:throw Error("Unsupported browser operation.");}return{result,state};}
+import { isHttpUrl, MAX_TABS, parsePageIndex, requireNonEmptyString } from "./validation.js";
+import type { BrowserOperationResult, BrowserSessionState } from "./contracts.js";
+
+const MAX_TEXT_CHARS = 20_000;
+const MAX_SCREENSHOT_BYTES = 5_000_000;
+const TAB_MARKER = "creator-workspace.browser-tab-id";
+
+type BrowserContextLike = {
+  pages(): any[];
+  newPage(): Promise<any>;
+};
+
+function copyState(state: BrowserSessionState): BrowserSessionState {
+  return {
+    selectedPageIndex: state.selectedPageIndex ?? 0,
+    tabOrder: [...(state.tabOrder ?? [])],
+  };
+}
+
+async function identifyPage(page: any): Promise<string> {
+  let existing: unknown;
+  try {
+    existing = await page.evaluate(`window[Symbol.for(${JSON.stringify(TAB_MARKER)})]`);
+  } catch {
+    // A page may be between documents during navigation or provider reconnect.
+  }
+  if (typeof existing === "string" && existing.length > 0) return existing;
+
+  const id = crypto.randomUUID();
+  const script = `window[Symbol.for(${JSON.stringify(TAB_MARKER)})] = ${JSON.stringify(id)};`;
+  await page.addInitScript(script);
+  await page.evaluate(script);
+  return id;
+}
+
+async function orderedPages(context: BrowserContextLike, state: BrowserSessionState): Promise<any[]> {
+  const entries = await Promise.all(
+    context.pages().map(async (page) => ({ page, id: await identifyPage(page) })),
+  );
+  const present = new Set(entries.map((entry) => entry.id));
+  const order = state.tabOrder.filter(
+    (id, index) => present.has(id) && state.tabOrder.indexOf(id) === index,
+  );
+
+  for (const entry of entries) {
+    if (!order.includes(entry.id)) order.push(entry.id);
+  }
+
+  state.tabOrder = order;
+  const pagesById = new Map(entries.map((entry) => [entry.id, entry.page]));
+  return order.map((id) => pagesById.get(id)).filter((page): page is any => page !== undefined);
+}
+
+async function withPage(
+  context: BrowserContextLike,
+  input: Record<string, unknown>,
+  state: BrowserSessionState,
+  work: (page: any) => Promise<unknown>,
+): Promise<unknown> {
+  let pages = await orderedPages(context, state);
+  if (pages.length === 0) {
+    await context.newPage();
+    pages = await orderedPages(context, state);
+  }
+
+  const requestedIndex = parsePageIndex(input.pageIndex, state.selectedPageIndex);
+  const pageIndex = requestedIndex < pages.length ? requestedIndex : 0;
+  state.selectedPageIndex = pageIndex;
+  return work(pages[pageIndex]);
+}
+
+export async function executeBrowserOperation(
+  context: BrowserContextLike,
+  operation: string,
+  input: Record<string, unknown>,
+  previousState: BrowserSessionState,
+): Promise<BrowserOperationResult> {
+  const state = copyState(previousState);
+  let result: unknown;
+
+  switch (operation) {
+    case "tabs.list": {
+      const pages = await orderedPages(context, state);
+      result = {
+        tabs: await Promise.all(pages.map(async (page, pageIndex) => ({
+          pageIndex,
+          title: await page.title(),
+          url: page.url(),
+        }))),
+      };
+      break;
+    }
+
+    case "tabs.open": {
+      const url = input.url === undefined ? "about:blank" : input.url;
+      if (url !== "about:blank" && !isHttpUrl(url)) {
+        throw new Error("Tab URL must use HTTP or HTTPS.");
+      }
+      if (context.pages().length >= MAX_TABS) throw new Error("The session tab limit has been reached.");
+
+      const page = await context.newPage();
+      await identifyPage(page);
+      if (url !== "about:blank") {
+        await page.goto(String(url), { waitUntil: "domcontentloaded", timeout: 20_000 });
+      }
+      const pages = await orderedPages(context, state);
+      const pageIndex = pages.indexOf(page);
+      if (pageIndex < 0) throw new Error("The new tab could not be indexed.");
+
+      state.selectedPageIndex = pageIndex;
+      result = { pageIndex, url: page.url() };
+      break;
+    }
+
+    case "tabs.select": {
+      const pageIndex = parsePageIndex(input.pageIndex);
+      if (pageIndex >= (await orderedPages(context, state)).length) {
+        throw new Error("Tab was not found.");
+      }
+      state.selectedPageIndex = pageIndex;
+      result = { selected: pageIndex };
+      break;
+    }
+
+    case "tabs.close": {
+      const pageIndex = Number(input.pageIndex);
+      const pages = await orderedPages(context, state);
+      if (!Number.isInteger(pageIndex) || pageIndex < 0 || pageIndex >= pages.length) {
+        throw new Error("Tab was not found.");
+      }
+
+      const tabId = await identifyPage(pages[pageIndex]);
+      await pages[pageIndex].close();
+      state.tabOrder = state.tabOrder.filter((id) => id !== tabId);
+      state.selectedPageIndex = Math.max(0, Math.min(pageIndex, state.tabOrder.length - 1));
+      result = { closed: pageIndex };
+      break;
+    }
+
+    case "page.navigate": {
+      if (!isHttpUrl(input.url)) throw new Error("A valid HTTP or HTTPS URL is required.");
+      result = await withPage(context, input, state, async (page) => {
+        const response = await page.goto(input.url, { waitUntil: "domcontentloaded", timeout: 20_000 });
+        return { navigated: true, url: page.url(), status: response?.status() ?? null };
+      });
+      break;
+    }
+
+    case "page.back":
+      result = await withPage(context, input, state, async (page) => ({
+        navigated: Boolean(await page.goBack({ waitUntil: "commit", timeout: 20_000 })),
+      }));
+      break;
+
+    case "page.reload":
+      result = await withPage(context, input, state, async (page) => {
+        await page.reload({ waitUntil: "domcontentloaded", timeout: 20_000 });
+        return { reloaded: true, url: page.url() };
+      });
+      break;
+
+    case "page.snapshot":
+      result = await withPage(context, input, state, async (page) => ({
+        title: await page.title(),
+        url: page.url(),
+        text: (await page.locator("body").innerText({ timeout: 5_000 })).slice(0, MAX_TEXT_CHARS),
+      }));
+      break;
+
+    case "page.screenshot":
+      result = await withPage(context, input, state, async (page) => {
+        const image = Buffer.from(await page.screenshot({ type: "png", fullPage: false }));
+        if (image.byteLength > MAX_SCREENSHOT_BYTES) {
+          throw new Error("Screenshot exceeds the 5 MB response limit.");
+        }
+        return { mimeType: "image/png", data: image.toString("base64") };
+      });
+      break;
+
+    case "page.click": {
+      const selector = requireNonEmptyString(input.selector, "selector", 1_000);
+      result = await withPage(context, input, state, async (page) => {
+        await page.locator(selector).first().click({ timeout: 10_000 });
+        return { clicked: selector };
+      });
+      break;
+    }
+
+    case "page.type": {
+      const selector = requireNonEmptyString(input.selector, "selector", 1_000);
+      if (typeof input.text !== "string" || input.text.length > 10_000) {
+        throw new Error("text must be a string of at most 10000 characters.");
+      }
+      result = await withPage(context, input, state, async (page) => {
+        await page.locator(selector).first().fill(input.text, { timeout: 10_000 });
+        return { typed: true, selector };
+      });
+      break;
+    }
+
+    case "page.press": {
+      const key = requireNonEmptyString(input.key, "key", 32);
+      result = await withPage(context, input, state, async (page) => {
+        await page.keyboard.press(key);
+        return { pressed: key };
+      });
+      break;
+    }
+
+    case "page.selectOption": {
+      const selector = requireNonEmptyString(input.selector, "selector", 1_000);
+      if (typeof input.value !== "string" || input.value.length > 1_000) {
+        throw new Error("value must be a string of at most 1000 characters.");
+      }
+      result = await withPage(context, input, state, async (page) => ({
+        selected: await page.locator(selector).first().selectOption(input.value, { timeout: 10_000 }),
+      }));
+      break;
+    }
+
+    case "page.waitFor": {
+      const selector = typeof input.selector === "string" ? input.selector : undefined;
+      const text = typeof input.text === "string" ? input.text : undefined;
+      if (!selector && !text) throw new Error("Provide selector or text.");
+
+      const rawTimeout = Number(input.timeoutMs ?? 5_000);
+      const timeoutMs = Number.isFinite(rawTimeout) ? Math.min(10_000, Math.max(100, rawTimeout)) : 5_000;
+      result = await withPage(context, input, state, async (page) => {
+        try {
+          if (selector) {
+            await page.locator(selector).first().waitFor({ state: "visible", timeout: timeoutMs });
+          } else {
+            await page.getByText(text!, { exact: false }).first().waitFor({ state: "visible", timeout: timeoutMs });
+          }
+          return { matched: true };
+        } catch {
+          return { matched: false };
+        }
+      });
+      break;
+    }
+
+    default:
+      throw new Error("Unsupported browser operation.");
+  }
+
+  return { result, state };
+}

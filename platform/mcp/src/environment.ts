@@ -1,1 +1,19 @@
-import type{RuntimeEnvironment}from"../../runtime/contracts.js";import type{BrowserProviderEnvironment}from"../../browser/contracts.js";type Stub={fetch(request:Request):Promise<Response>};type Namespace={getByName(name:string):Stub};export interface McpEnvironment extends RuntimeEnvironment,BrowserProviderEnvironment{BROWSER_SESSION_DO:Namespace;BROWSER_SESSION_DIRECTORY:Namespace;MCP_ENABLED?:string;BROWSER_ENABLED?:string;MCP_BROWSER_ENABLED?:string;MCP_BROWSER_TOOLS_ENABLED?:string;MCP_AUTH_MODE?:string;MCP_BEARER_TOKEN?:string;MCP_ACCESS_TEAM_DOMAIN?:string;MCP_ACCESS_POLICY_AUD?:string;MCP_ACCESS_ALLOWED_EMAIL?:string;}
+import type { RuntimeEnvironment } from "../../runtime/contracts.js";
+import type { BrowserProviderEnvironment } from "../../browser/contracts.js";
+
+type DurableStub = { fetch(request: Request): Promise<Response> };
+type DurableNamespace = { getByName(name: string): DurableStub };
+
+export interface McpEnvironment extends RuntimeEnvironment, BrowserProviderEnvironment {
+  BROWSER_SESSION_DO: DurableNamespace;
+  BROWSER_SESSION_DIRECTORY: DurableNamespace;
+  MCP_ENABLED?: string;
+  BROWSER_ENABLED?: string;
+  MCP_BROWSER_ENABLED?: string;
+  MCP_BROWSER_TOOLS_ENABLED?: string;
+  MCP_AUTH_MODE?: string;
+  MCP_BEARER_TOKEN?: string;
+  MCP_ACCESS_TEAM_DOMAIN?: string;
+  MCP_ACCESS_POLICY_AUD?: string;
+  MCP_ACCESS_ALLOWED_EMAIL?: string;
+}

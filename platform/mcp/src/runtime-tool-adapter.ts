@@ -1,1 +1,100 @@
-import{z}from"zod";import type{McpServer}from"@modelcontextprotocol/sdk/server/mcp.js";import type{RuntimeJsonSchema,RuntimeToolContext,RuntimeToolProvider}from"../../runtime/contracts.js";function toZod(s:RuntimeJsonSchema):z.ZodTypeAny{const shape:Record<string,z.ZodTypeAny>={},required=new Set(s.required??[]);for(const[k,v]of Object.entries(s.properties??{})){let f:z.ZodTypeAny;switch(v.type){case"string":f=z.string().min(v.minLength??0).max(v.maxLength??Number.MAX_SAFE_INTEGER);break;case"integer":f=z.number().int().min(v.minimum??-Number.MAX_SAFE_INTEGER).max(v.maximum??Number.MAX_SAFE_INTEGER);break;case"number":f=z.number();break;case"boolean":f=z.boolean();break;case"object":f=toZod(v);break;default:f=z.unknown();}if(v.enum)f=z.enum(v.enum as[string,...string[]]);if(!required.has(k))f=f.optional();shape[k]=f.describe(v.description??k);}return z.object(shape);}export async function registerRuntimeToolProviders(server:McpServer,providers:RuntimeToolProvider[],context:RuntimeToolContext){const ids=new Set<string>(),names=new Set<string>();for(const p of providers){if(ids.has(p.id))throw Error("Duplicate runtime tool provider ID: "+p.id);ids.add(p.id);for(const t of p.tools){if(names.has(t.name))throw Error("Duplicate runtime tool name: "+t.name);names.add(t.name);server.tool(t.name,t.description,toZod(t.inputSchema)as z.ZodRawShape,async(args)=>{try{const v=await t.execute(args as Record<string,unknown>,context);if(v&&typeof v==="object"&&"content"in v)return v as any;return{content:[{type:"text"as const,text:typeof v==="string"?v:JSON.stringify(v)??"null"}]};}catch(e){return{isError:true,content:[{type:"text"as const,text:e instanceof Error?e.message:"Tool execution failed"}]};}});}}}
+import { z } from "zod";
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+
+import type {
+  RuntimeJsonSchema,
+  RuntimeJsonSchemaProperty,
+  RuntimeToolContext,
+  RuntimeToolProvider,
+} from "../../runtime/contracts.js";
+
+function propertyToZod(property: RuntimeJsonSchemaProperty): z.ZodTypeAny {
+  let field: z.ZodTypeAny;
+
+  switch (property.type) {
+    case "string":
+      field = z.string()
+        .min(property.minLength ?? 0)
+        .max(property.maxLength ?? Number.MAX_SAFE_INTEGER);
+      break;
+    case "integer":
+      field = z.number().int()
+        .min(property.minimum ?? -Number.MAX_SAFE_INTEGER)
+        .max(property.maximum ?? Number.MAX_SAFE_INTEGER);
+      break;
+    case "number":
+      field = z.number();
+      break;
+    case "boolean":
+      field = z.boolean();
+      break;
+    case "object":
+      field = z.object(schemaToZodShape(property as RuntimeJsonSchema));
+      break;
+    case "array":
+      field = z.array(z.unknown());
+      break;
+  }
+
+  if (property.enum) field = z.enum(property.enum as [string, ...string[]]);
+  return field.describe(property.description ?? property.type);
+}
+
+function schemaToZodShape(schema: RuntimeJsonSchema): z.ZodRawShape {
+  const shape: z.ZodRawShape = {};
+  const required = new Set(schema.required ?? []);
+
+  for (const [name, property] of Object.entries(schema.properties ?? {})) {
+    const field = propertyToZod(property);
+    shape[name] = required.has(name) ? field : field.optional();
+  }
+
+  return shape;
+}
+
+export async function registerRuntimeToolProviders(
+  server: McpServer,
+  providers: RuntimeToolProvider[],
+  context: RuntimeToolContext,
+): Promise<void> {
+  const providerIds = new Set<string>();
+  const toolNames = new Set<string>();
+
+  for (const provider of providers) {
+    if (providerIds.has(provider.id)) {
+      throw new Error("Duplicate runtime tool provider ID: " + provider.id);
+    }
+    providerIds.add(provider.id);
+
+    for (const tool of provider.tools) {
+      if (toolNames.has(tool.name)) throw new Error("Duplicate runtime tool name: " + tool.name);
+      toolNames.add(tool.name);
+
+      server.tool(
+        tool.name,
+        tool.description,
+        schemaToZodShape(tool.inputSchema),
+        async (args) => {
+          try {
+            const result = await tool.execute(args as Record<string, unknown>, context);
+            if (result && typeof result === "object" && "content" in result) return result as any;
+            return {
+              content: [{
+                type: "text" as const,
+                text: typeof result === "string" ? result : JSON.stringify(result) ?? "null",
+              }],
+            };
+          } catch (error) {
+            return {
+              isError: true,
+              content: [{
+                type: "text" as const,
+                text: error instanceof Error ? error.message : "Tool execution failed.",
+              }],
+            };
+          }
+        },
+      );
+    }
+  }
+}

@@ -1,8 +1,115 @@
-import assert from"node:assert/strict";import test from"node:test";import{executeBrowserOperation}from"../operations.js";import{createBrowserProvider}from"../provider.js";
-class Page{marker:string|undefined;address="about:blank";closed=false;async evaluate(script:string){if(script.includes("window[Symbol.for")&&script.includes("=")){const m=script.match(/=\s*(".*?");/);if(m)this.marker=JSON.parse(m[1]);}return this.marker;}async addInitScript(){}async title(){return this.address==="about:blank"?"Blank":this.address;}url(){return this.address;}async goto(url:string){this.address=url;return{status:()=>200};}async close(){this.closed=true;}async screenshot(){return Buffer.from([137,80,78,71]);}locator(){return{first:()=>({click:async()=>{},fill:async()=>{},selectOption:async(v:string)=>v,waitFor:async()=>{},innerText:async()=>"page text"})};}getByText(){return{first:()=>({waitFor:async()=>{}})};}keyboard={press:async()=>{}};async reload(){}async goBack(){return{};}}
-class Context{items:Page[]=[new Page()];pages(){return this.items.filter(p=>!p.closed);}async newPage(){const p=new Page();this.items.push(p);return p;}}
-const initial=()=>({selectedPageIndex:0,tabOrder:[]as string[]});
-test("shared operations preserve stable tab identity across provider enumeration changes",async()=>{const c=new Context(),first=await executeBrowserOperation(c,"tabs.list",{},initial()),opened=await executeBrowserOperation(c,"tabs.open",{url:"https://example.com"},first.state);assert.deepEqual(opened.result,{pageIndex:1,url:"https://example.com"});c.items.reverse();const listed=await executeBrowserOperation(c,"tabs.list",{},opened.state);assert.deepEqual((listed.result as any).tabs.map((t:any)=>t.url),["about:blank","https://example.com"]);const closed=await executeBrowserOperation(c,"tabs.close",{pageIndex:1},listed.state);assert.equal((closed.result as any).closed,1);assert.equal(closed.state.tabOrder.length,1);});
-test("shared operations reject unsafe URL schemes and invalid tabs",async()=>{const c=new Context();await assert.rejects(()=>executeBrowserOperation(c,"page.navigate",{url:"file:///etc/passwd"},initial()),/HTTP or HTTPS/);await assert.rejects(()=>executeBrowserOperation(c,"tabs.select",{pageIndex:4},initial()),/Tab was not found/);});
-test("shared operations enforce tab cap and preserve screenshot output",async()=>{const c=new Context();let state=initial();for(let i=1;i<10;i++)state=(await executeBrowserOperation(c,"tabs.open",{},state)).state;await assert.rejects(()=>executeBrowserOperation(c,"tabs.open",{},state),/tab limit/);const shot=await executeBrowserOperation(c,"page.screenshot",{},state);assert.equal((shot.result as any).mimeType,"image/png");});
-test("provider selection defaults to Browser Run and supports self-hosted without changing the contract",()=>{assert.equal(createBrowserProvider({}).id,"cloudflare");assert.equal(createBrowserProvider({BROWSER_PROVIDER:"self-hosted"}).id,"self-hosted");assert.throws(()=>createBrowserProvider({BROWSER_PROVIDER:"other"}),/BROWSER_PROVIDER/);});
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { executeBrowserOperation } from "../operations.js";
+import { createBrowserProvider } from "../provider.js";
+
+class FakePage {
+  marker?: string;
+  address = "about:blank";
+  closed = false;
+
+  async evaluate(script: string) {
+    if (script.includes("window[Symbol.for") && script.includes("=")) {
+      const match = script.match(/=\s*(".*?");/);
+      if (match) this.marker = JSON.parse(match[1]);
+    }
+    return this.marker;
+  }
+
+  async addInitScript() {}
+  async title() { return this.address === "about:blank" ? "Blank" : this.address; }
+  url() { return this.address; }
+  async goto(url: string) { this.address = url; return { status: () => 200 }; }
+  async close() { this.closed = true; }
+  async screenshot() { return Buffer.from([137, 80, 78, 71]); }
+  async reload() {}
+  async goBack() { return null; }
+
+  locator() {
+    return {
+      first: () => ({
+        click: async () => undefined,
+        fill: async () => undefined,
+        selectOption: async (value: string) => value,
+        waitFor: async () => undefined,
+        innerText: async () => "page text",
+      }),
+    };
+  }
+
+  getByText() {
+    return { first: () => ({ waitFor: async () => undefined }) };
+  }
+
+  keyboard = { press: async () => undefined };
+}
+
+class FakeContext {
+  items: FakePage[] = [new FakePage()];
+
+  pages() { return this.items.filter((page) => !page.closed); }
+
+  async newPage() {
+    const page = new FakePage();
+    this.items.push(page);
+    return page;
+  }
+}
+
+const initialState = () => ({ selectedPageIndex: 0, tabOrder: [] as string[] });
+
+test("shared operations preserve tab identity when provider page enumeration changes", async () => {
+  const context = new FakeContext();
+  const first = await executeBrowserOperation(context, "tabs.list", {}, initialState());
+  const opened = await executeBrowserOperation(context, "tabs.open", { url: "https://example.com" }, first.state);
+
+  assert.deepEqual(opened.result, { pageIndex: 1, url: "https://example.com" });
+
+  context.items.reverse();
+  const listed = await executeBrowserOperation(context, "tabs.list", {}, opened.state);
+  assert.deepEqual(
+    (listed.result as any).tabs.map((tab: any) => tab.url),
+    ["about:blank", "https://example.com"],
+  );
+
+  const closed = await executeBrowserOperation(context, "tabs.close", { pageIndex: 1 }, listed.state);
+  assert.equal((closed.result as any).closed, 1);
+  assert.equal(closed.state.tabOrder.length, 1);
+});
+
+test("shared operations reject unsafe URL schemes and invalid tab indexes", async () => {
+  const context = new FakeContext();
+
+  await assert.rejects(
+    () => executeBrowserOperation(context, "page.navigate", { url: "file:///etc/passwd" }, initialState()),
+    /HTTP or HTTPS/,
+  );
+  await assert.rejects(
+    () => executeBrowserOperation(context, "tabs.select", { pageIndex: 4 }, initialState()),
+    /Tab was not found/,
+  );
+});
+
+test("shared operations enforce the tab cap and preserve screenshot output", async () => {
+  const context = new FakeContext();
+  let state = initialState();
+
+  for (let index = 1; index < 10; index += 1) {
+    state = (await executeBrowserOperation(context, "tabs.open", {}, state)).state;
+  }
+
+  await assert.rejects(
+    () => executeBrowserOperation(context, "tabs.open", {}, state),
+    /tab limit/,
+  );
+
+  const screenshot = await executeBrowserOperation(context, "page.screenshot", {}, state);
+  assert.equal((screenshot.result as any).mimeType, "image/png");
+});
+
+test("provider selection defaults to Browser Run and supports self-hosted", () => {
+  assert.equal(createBrowserProvider({}).id, "cloudflare");
+  assert.equal(createBrowserProvider({ BROWSER_PROVIDER: "self-hosted" }).id, "self-hosted");
+  assert.throws(() => createBrowserProvider({ BROWSER_PROVIDER: "unknown" }), /BROWSER_PROVIDER/);
+});

@@ -354,6 +354,9 @@ jobs:
         run: npm run mcp:test
       - name: Build the self-hosted Playwright provider image
         run: docker build -f platform/browser/self-hosted/Dockerfile -t creator-workspace-playwright-provider .
+      - name: Type-check the self-hosted provider inside its runtime image
+        run: |
+          docker run --rm creator-workspace-playwright-provider npx tsc --noEmit --target ES2022 --module NodeNext --moduleResolution NodeNext --strict --skipLibCheck --types node --lib ES2022,DOM platform/browser/self-hosted/server.ts platform/browser/operations.ts platform/browser/contracts.ts platform/browser/validation.ts
       - name: Run self-hosted provider lifecycle and isolation acceptance
         env:
           BROWSER_API_TOKEN: ci-browser-provider-token-0123456789abcdef0123456789abcdef
