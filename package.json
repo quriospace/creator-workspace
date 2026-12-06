@@ -13,7 +13,8 @@
     "build:test-site": "bash scripts/build-test-site.sh",
     "playwright:mcp": "npx -y @playwright/mcp@latest --headless",
     "build:capabilities": "node scripts/build-capabilities.mjs",
-    "mcp:test": "tsx --test platform/mcp/tests/*.test.ts"
+    "mcp:test": "tsx --test platform/mcp/tests/*.test.ts platform/browser/tests/*.test.ts",
+    "browser:test": "tsx --test platform/browser/tests/*.test.ts"
   },
   "dependencies": {
     "react": "^19.1.1",

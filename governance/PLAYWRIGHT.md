@@ -1,5 +1,5 @@
-# Browser verification and Playwright
-Playwright is a workspace development/test tool, not an application capability. For browser-based changes, inspect existing behaviour, run the app, exercise the actual UI, inspect console/network errors, fix issues and repeat. Prefer connected Playwright MCP; use CLI or another available browser tool as fallback. The optional `.mcp.json.example` starts the local Playwright MCP server for clients that support project-local stdio configuration; copy it to `.mcp.json` only when you want that local connection. The hosted workspace MCP gateway and browser provider are documented in `platform/mcp/README.md`. A sample MCP config does not prove browser access is connected. Keep permanent tests for critical/repeated journeys and regressions, not every one-off change. Report what was actually observed.
+# Playwright operations
 
+Browser execution is a separately configurable platform capability with Cloudflare Browser Run and self-hosted container providers. Both implement the same operations and session contract. Start with [platform/browser/README.md](../platform/browser/README.md) for provider selection, isolation, lifecycle, security, monitoring and self-hosted deployment.
 
-The workspace MCP gateway is hosted by the existing workspace Worker. Browser automation is a provider, not a separate Worker or application capability. See `platform/mcp/README.md` for shared MCP, REST and durable-session contracts.
+The self-hosted provider currently uses isolated BrowserContexts in one bounded Chromium container. It is single-replica; do not scale horizontally without durable session placement and routing. Configure HTTPS/private ingress and host-level egress restrictions before connecting a Worker.

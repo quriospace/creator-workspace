@@ -31,7 +31,9 @@ test("every PR Preview scopes AI, MCP and browser bindings to the Preview withou
     "WorkspaceMCP", "BrowserSessionDO", "BrowserSessionDirectoryDO"
   ]);
   assert.equal(preview.vars.MCP_ENABLED, "true");
-  assert.equal(preview.vars.MCP_BROWSER_ENABLED, "true");
+  assert.equal(preview.vars.BROWSER_ENABLED, "true");
+  assert.equal(preview.vars.MCP_BROWSER_TOOLS_ENABLED, "true");
+  assert.equal(preview.vars.BROWSER_PROVIDER, "cloudflare");
   assert.equal(preview.vars.MCP_AUTH_MODE, "none");
   assert.equal("ratelimits" in preview, false);
   assert.equal(result.config.assets.binding, "ASSETS");

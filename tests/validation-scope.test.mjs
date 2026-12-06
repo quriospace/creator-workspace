@@ -11,6 +11,7 @@ const cases = [
   ["capability source",["capabilities/greeting/server/index.ts"],{workspace:true,browser:true}],
   ["capability Markdown input",["capabilities/greeting/README.md"],{workspace:true,browser:true}],
   ["platform runtime",["platform/runtime/router.ts"],{workspace:true,browser:true,mcp:true,production:true}],
+  ["browser provider implementation",["platform/browser/provider.ts"],{workspace:true,browser:true,mcp:true,production:true}],
   ["Worker entrypoint",["src/worker.ts"],{workspace:true,browser:true,mcp:true,production:true}],
   ["starter source",["starter/react-vite/src/App.tsx"],{workspace:true,browser:true}],
   ["starter Markdown input",["starter/react-vite/README.md"],{workspace:true,browser:true}],

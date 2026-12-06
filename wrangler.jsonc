@@ -49,6 +49,8 @@
   "vars": {
     "MCP_ENABLED": "false",
     "MCP_BROWSER_ENABLED": "false",
+    "BROWSER_ENABLED": "false",
+    "MCP_BROWSER_TOOLS_ENABLED": "false",
     "MCP_AUTH_MODE": "bearer"
   }
 }

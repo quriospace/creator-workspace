@@ -28,7 +28,9 @@ const config = {
       AI_ENABLED: "true",
       AI_MODEL: "@cf/meta/llama-3.1-8b-instruct-fast",
       MCP_ENABLED: "true",
-      MCP_BROWSER_ENABLED: "true",
+      BROWSER_ENABLED: "true",
+      MCP_BROWSER_TOOLS_ENABLED: "true",
+      BROWSER_PROVIDER: "cloudflare",
       MCP_AUTH_MODE: "none"
     }
   },

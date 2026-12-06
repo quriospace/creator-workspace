@@ -7,6 +7,8 @@ import { resolveMcpRuntimeConfig } from "./config.js";
 import { BrowserSessionDO, BrowserSessionDirectoryDO } from "./browser-session.js";
 import type { McpEnvironment } from "./environment.js";
 import { composeRuntime } from "../../runtime/compose.js";
+import { registerRuntimeToolProviders } from "./runtime-tool-adapter.js";
+import type { RuntimeToolProvider } from "../../runtime/contracts.js";
 import { buildType, capabilityModules, projectCatalog, projectModules } from "../../../src/generated/runtime-registry.js";
 import { browserToolProvider } from "./browser-provider.js";
 import { platformToolProvider } from "./platform-provider.js";
@@ -26,11 +28,11 @@ export class WorkspaceMCP extends McpAgent<McpEnvironment> {
     if (!config.ok || !config.config.enabled) throw new Error("Workspace MCP is disabled or misconfigured.");
     const composition = await composeRuntime({ capabilityModules, projectModules }, this.env, buildType, projectCatalog);
     const context = { env: this.env, buildType, projects: projectCatalog, capabilities: composition.capabilityServices, projectServices: composition.projectServices };
-    const providers = [platformToolProvider];
-    if (config.config.browserEnabled) providers.push(browserToolProvider);
+    const runtimeProviders: RuntimeToolProvider[] = [];
+    if (config.config.mcpBrowserToolsEnabled) runtimeProviders.push(browserToolProvider);
+    for (const module of composition.orderedCapabilities) if (composition.activeIds.has(module.id) && module.toolProvider) runtimeProviders.push(module.toolProvider);
     const selected = new Set(projectCatalog.map(project => project.id));
-    for (const module of composition.orderedCapabilities) if (composition.activeIds.has(module.id) && module.mcpToolProvider) providers.push(module.mcpToolProvider);
-    for (const module of projectModules) if (selected.has(module.id) && module.mcpToolProvider) providers.push(module.mcpToolProvider);
+    for (const module of projectModules) if (selected.has(module.id) && module.toolProvider) runtimeProviders.push(module.toolProvider);
     const ids = new Set<string>();
     const toolNames = new Set<string>();
     const providerServer = new Proxy(this.server, {
@@ -46,7 +48,8 @@ export class WorkspaceMCP extends McpAgent<McpEnvironment> {
         return typeof value === "function" ? value.bind(target) : value;
       },
     }) as McpServer;
-    for (const provider of providers) {
+    await registerRuntimeToolProviders(providerServer, runtimeProviders, context);
+    for (const provider of [platformToolProvider]) {
       if (ids.has(provider.id)) throw new Error("Duplicate MCP provider ID: " + provider.id);
       ids.add(provider.id);
       await provider.register(providerServer, context);
@@ -152,7 +155,7 @@ export async function handleMcpRequest(request: Request, workerEnv: McpEnvironme
 export async function handleBrowserApiRequest(request: Request, workerEnv: McpEnvironment): Promise<Response> {
   const config = resolveMcpRuntimeConfig(workerEnv);
   if (!config.ok) return new Response("MCP service configuration is invalid.", { status: 503 });
-  if (!config.config.enabled || !config.config.browserEnabled) return new Response("Not Found", { status: 404 });
+  if (!config.config.browserEnabled) return new Response("Not Found", { status: 404 });
   const authError = await authorize(request, workerEnv);
   if (authError) return authError;
   try { return await api(request, workerEnv); }
