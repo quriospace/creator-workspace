@@ -38,7 +38,7 @@ Tools cover session create/status/reset/close, tabs, navigation, snapshots, scre
 
 ## Verification
 
-Credential-free CI tests contracts and performs an integrated Worker dry-run. The Preview workflow deploys the prospective merge artifact to an isolated PR Worker with MCP and Browser bindings, protected by a Preview bearer secret. A trusted MCP smoke client discovers platform/browser tools, navigates to Idea Garden Preview, checks shared MCP/REST session state and closes the session. The developer must additionally connect ChatGPT's MCP client to the Preview endpoint to verify the intended interactive workflow. A type-check or dry-run is not live browser verification.
+Credential-free CI tests contracts and performs an integrated Worker dry-run. The trusted Preview workflow deploys the prospective merge artifact to an isolated PR Worker with MCP and Browser bindings. Its current inline MCP smoke checks tool discovery, workspace health, one browser session, navigation, REST visibility and screenshot output; it does not yet run multi-session or tab-management scenarios. The expanded standalone acceptance script at `platform/mcp/scripts/smoke-test.mjs` covers those scenarios but is not yet wired into the trusted workflow. A type-check or dry-run is not live browser verification. ChatGPT-side acceptance must additionally confirm that the connected MCP client can execute the same operations against the Preview endpoint.
 
 ## Production
 
