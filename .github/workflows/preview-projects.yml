@@ -1,4 +1,4 @@
-name: Deploy provider-selected PR preview
+name: Deploy Cloudflare PR preview
 on:
   issue_comment:
     types: [created]
@@ -6,7 +6,7 @@ on:
     types: [closed]
 permissions: {}
 concurrency:
-  group: provider-preview-pr-${{ github.event.issue.number || github.event.pull_request.number }}
+  group: cloudflare-preview-pr-${{ github.event.issue.number || github.event.pull_request.number }}
   cancel-in-progress: false
 
 jobs:
@@ -447,7 +447,7 @@ jobs:
               owner: context.repo.owner,
               repo: context.repo.repo,
               issue_number: context.issue.number,
-              body: "The provider-selected Preview request failed or became stale. Check the Deploy provider-selected PR preview workflow run for details. No production deployment was attempted."
+              body: "The Cloudflare Preview request failed or became stale. Check the Deploy Cloudflare PR preview workflow run for details. No production deployment was attempted."
             });
 
   cleanup:
