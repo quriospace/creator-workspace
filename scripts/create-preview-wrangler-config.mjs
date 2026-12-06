@@ -35,7 +35,7 @@ const config = {
     directory: "./_site",
     binding: "ASSETS",
     not_found_handling: "404-page",
-    run_worker_first: ["/", "/api/*", "/mcp"]
+    run_worker_first: ["/", "/api/*", "/mcp*"]
   }
 };
 
