@@ -6,7 +6,7 @@ Each project builds independently and emits a portable `dist/` artifact. Preview
 
 Home is an ordinary versioned project that owns `/`, selected or excluded through `releases/portfolio.json` and version-pinned like every other project. Every project API receives an explicit `buildType`; client builds receive `VITE_BUILD_TYPE`. Home's API currently returns hard-coded sample data in both modes and a catalogue generated from the selected project artifacts.
 
-Read AGENTS.md, governance/SESSION_PLAYBOOK.md, governance/PLATFORM_CONTRACT.md and governance/AI_STANDARD.md when a project opts into AI. Preview assembles every registered project from the prospective PR merge commit and enables the AI capability through trusted Preview-only bindings. Production assembles portfolio-selected immutable releases and keeps AI disabled. Supabase is an optional versioned capability; Development and Production use separate Supabase accounts.
+Read AGENTS.md, governance/SESSION_PLAYBOOK.md, governance/PLATFORM_CONTRACT.md and governance/PREVIEW_ENVIRONMENT.md. PR Preview is the pre-merge integration environment: it builds every registered project and its pinned capabilities from the prospective merge commit and deploys with trusted Preview-only bindings. Production assembles portfolio-selected immutable releases. Preview uses Development Supabase values and separately provisioned Preview resources; never reuse Production resources.
 
 ## Repository boundaries
 
