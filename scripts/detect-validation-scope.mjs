@@ -92,7 +92,7 @@ export function detectScope(files, { runAll = false, mcpSourcePresent = true } =
     }
     if (file.startsWith("platform/") || file.startsWith("src/") || file.startsWith("schemas/")) {
       scope.workspace = true; scope.browser = true; scope.production = true;
-      if (file === "src/worker.ts" && mcpSourcePresent) scope.mcp = true;
+      if ((file === "src/worker.ts" || file.startsWith("platform/runtime/")) && mcpSourcePresent) scope.mcp = true;
       continue;
     }
     if (file.startsWith("projects/") || file.startsWith("capabilities/") || file.startsWith("starter/")) {
