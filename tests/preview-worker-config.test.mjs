@@ -32,7 +32,9 @@ test("every PR Preview enables AI, anonymous MCP and browser resources inside Pr
     "WorkspaceMCP", "BrowserSessionDO", "BrowserSessionDirectoryDO"
   ]);
   assert.equal(preview.vars.MCP_ENABLED, "true");
-  assert.equal(preview.vars.MCP_BROWSER_ENABLED, "true");
+  assert.equal(preview.vars.BROWSER_ENABLED, "true");
+  assert.equal(preview.vars.MCP_BROWSER_TOOLS_ENABLED, "true");
+  assert.equal(preview.vars.BROWSER_PROVIDER, "cloudflare");
   assert.equal(preview.vars.MCP_AUTH_MODE, "none");
   assert.equal("ratelimits" in preview, false);
   assert.equal(result.config.assets.binding, "ASSETS");
@@ -48,7 +50,9 @@ test("legacy opt-in environment variables cannot disable Preview MCP", () => {
   const result = run({ PR_NUMBER: "42", MCP_PREVIEW_ENABLED: "false" });
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.config.previews.vars.MCP_ENABLED, "true");
-  assert.equal(result.config.previews.vars.MCP_BROWSER_ENABLED, "true");
+  assert.equal(result.config.previews.vars.BROWSER_ENABLED, "true");
+  assert.equal(result.config.previews.vars.MCP_BROWSER_TOOLS_ENABLED, "true");
+  assert.equal(result.config.previews.vars.BROWSER_PROVIDER, "cloudflare");
 });
 
 test("the trusted Preview workflow runs expanded MCP acceptance for every successful deployment", () => {
