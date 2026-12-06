@@ -11,7 +11,7 @@
     "run_worker_first": [
       "/",
       "/api/*",
-      "/mcp"
+      "/mcp*"
     ]
   },
   "compatibility_flags": [

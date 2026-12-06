@@ -34,7 +34,7 @@ test("every PR Preview enables AI without a rate-limiter binding or namespace ID
   assert.equal(result.config.vars.MCP_AUTH_MODE, "none");
   assert.equal("ratelimits" in result.config, false);
   assert.equal(result.config.assets.binding, "ASSETS");
-  assert.deepEqual(result.config.assets.run_worker_first, ["/", "/api/*", "/mcp"]);
+  assert.deepEqual(result.config.assets.run_worker_first, ["/", "/api/*", "/mcp*"]);
   assert.equal("MCP_BEARER_TOKEN" in result.config.vars, false);
 });
 
