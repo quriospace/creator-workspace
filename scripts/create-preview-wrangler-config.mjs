@@ -3,7 +3,7 @@ import { writeFileSync } from "node:fs";
 const fail = message => { throw new Error("Preview Worker configuration: " + message); };
 const prNumber = process.env.PR_NUMBER ?? "";
 
-if (!/^\\d+$/.test(prNumber) || Number(prNumber) < 1) fail("PR_NUMBER must be a positive integer.");
+if (!/^\d+$/.test(prNumber) || Number(prNumber) < 1) fail("PR_NUMBER must be a positive integer.");
 
 const config = {
   "$schema": "node_modules/wrangler/config-schema.json",
@@ -40,5 +40,5 @@ const config = {
   }
 };
 
-writeFileSync("wrangler.preview.jsonc", JSON.stringify(config, null, 2) + "\\n", { flag: "w" });
+writeFileSync("wrangler.preview.jsonc", JSON.stringify(config, null, 2) + "\n", { flag: "w" });
 console.log("Generated PR Preview config with Preview-scoped Workers AI, MCP and browser bindings; no rate limiter.");
