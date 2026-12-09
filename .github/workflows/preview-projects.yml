@@ -15,7 +15,7 @@ jobs:
       ${{ github.event_name == 'issue_comment' &&
           github.event.issue.pull_request &&
           github.event.comment.body == '/preview' &&
-          contains(fromJSON('["OWNER","COLLABORATOR"]'), github.event.comment.author_association) }}
+          contains(fromJSON('["OWNER","COLLABORATOR","MEMBER"]'), github.event.comment.author_association) }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -397,7 +397,7 @@ jobs:
               });
               active = comments.some(comment =>
                 comment.body.trim() === "/preview" &&
-                ["OWNER", "COLLABORATOR"].includes(comment.author_association)
+                ["OWNER", "COLLABORATOR", "MEMBER"].includes(comment.author_association)
               );
             }
             core.setOutput("active", String(active));
