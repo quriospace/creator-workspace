@@ -1,6 +1,6 @@
 # Cloudflare Workers hosting and previews
 
-One Cloudflare Worker with Static Assets serves the workspace. Wrangler's main entry is the compiled `_site/_worker.js`; `src/worker.ts` is the provider adapter. Worker-first routing is enabled for `/` and `/api/*`, so root asset handling and the API dispatcher run before static-asset matching. Platform APIs use `/api/platform/*`, capabilities `/api/capabilities/<id>/*`, and project APIs `/api/projects/<id>/*`. No Worker/deployment per project.
+One Cloudflare Worker with Static Assets serves the workspace. Wrangler's main entry is the compiled `_site/_worker.js`; `src/worker.ts` is the Cloudflare Workers entry point. Worker-first routing is enabled for application routes and the MCP endpoint, so the Worker handles APIs and optional MCP transport before static-asset matching. Platform APIs use `/api/platform/*`, capabilities `/api/capabilities/<id>/*`, and project APIs `/api/projects/<id>/*`. No Worker/deployment per project.
 
 ## Project artifact boundary
 
@@ -16,4 +16,6 @@ Preview is requested only by an authorized `/preview` PR comment. It builds the 
 
 The shared project contract exposes `buildType` (`preview` or `production`) to every project server API and `VITE_BUILD_TYPE` to client builds. This is not a data privacy mechanism. Supabase account separation remains the data boundary; privacy and data-source integration are separate follow-up work.
 
-Remote Playwright MCP is a separate developer-tool Worker.
+## MCP and browser capability
+
+The existing workspace Worker optionally exposes authenticated Streamable HTTP MCP at `/mcp`. MCP adapts protocol-neutral tools registered by platform, project and capability modules. The browser capability is shared by MCP and the versioned REST API and uses Durable Objects for session coordination. Cloudflare Browser Run is the sole execution provider; no separate MCP Worker or separately hosted browser service is required. Automated browser tests run on GitHub-hosted runners using local Playwright/Chromium or fakes, while Browser Run is reserved for live ChatGPT-driven sessions.
