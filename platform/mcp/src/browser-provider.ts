@@ -196,3 +196,4 @@ export function createBrowserToolProvider(projects: readonly ProjectModule[]): R
       },
     })),
   ]};
+}
