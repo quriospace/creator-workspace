@@ -3,6 +3,7 @@ import { DurableObject } from "cloudflare:workers";
 import { createBrowserProvider } from "./provider.js";
 import type { BrowserProviderEnvironment, BrowserSessionState } from "./contracts.js";
 import { isValidSessionId, MAX_ACTIVE_SESSIONS } from "./validation.js";
+import { reconcileActiveSessions } from "./directory-accounting.js";
 
 type DurableStub = { fetch(request: Request): Promise<Response> };
 type DurableNamespace = { getByName(name: string): DurableStub };
@@ -212,23 +213,33 @@ export class BrowserSessionDirectoryDO extends DurableObject<DirectoryEnvironmen
           return json({ error: { code: "invalid_session", message: "A valid session ID is required." } }, 400);
         }
 
-        const sessionResponse = await this.env.BROWSER_SESSION_DO.getByName(body.sessionId).fetch(
-          new Request("https://session.internal/internal/status", {
-            headers: { "x-session-id": body.sessionId },
-          }),
-        );
-        const sessionStatus = await sessionResponse.json() as { status?: string };
         const active = await this.ctx.storage.get<string[]>("activeSessions") ?? [];
+        let sessionStatus: { status?: string } | undefined;
+        try {
+          const sessionResponse = await this.env.BROWSER_SESSION_DO.getByName(body.sessionId).fetch(
+            new Request("https://session.internal/internal/status", {
+              headers: { "x-session-id": body.sessionId },
+            }),
+          );
+          if (sessionResponse.ok) sessionStatus = await sessionResponse.json() as { status?: string };
+        } catch {
+          // A provider/transport failure is unknown, never evidence of expiration.
+        }
 
-        if (sessionStatus.status === "active") {
+        if (sessionStatus?.status === "active") {
           if (!active.includes(body.sessionId)) {
             await this.ctx.storage.put("activeSessions", [...active, body.sessionId]);
           }
-        } else if (active.includes(body.sessionId)) {
-          await this.ctx.storage.put("activeSessions", active.filter((id) => id !== body.sessionId));
+          return json({ registered: true, status: "active" });
+        }
+        if (sessionStatus?.status === "absent" || sessionStatus?.status === "expired") {
+          if (active.includes(body.sessionId)) {
+            await this.ctx.storage.put("activeSessions", active.filter((id) => id !== body.sessionId));
+          }
+          return json({ registered: false, status: sessionStatus.status });
         }
 
-        return json({ registered: sessionStatus.status === "active" });
+        return json({ registered: active.includes(body.sessionId), status: "unknown" });
       });
     }
 
@@ -238,21 +249,18 @@ export class BrowserSessionDirectoryDO extends DurableObject<DirectoryEnvironmen
 
     return this.exclusive(async () => {
       const previous = await this.ctx.storage.get<string[]>("activeSessions") ?? [];
-      const active: string[] = [];
-
-      for (const sessionId of previous) {
-        try {
-          const response = await this.env.BROWSER_SESSION_DO.getByName(sessionId).fetch(
-            new Request("https://session.internal/internal/status", {
-              headers: { "x-session-id": sessionId },
-            }),
-          );
-          const status = await response.json() as { status?: string };
-          if (status.status === "active") active.push(sessionId);
-        } catch {
-          // Missing provider sessions are pruned and can be recreated.
-        }
-      }
+      const active = await reconcileActiveSessions(previous, async (sessionId) => {
+        const response = await this.env.BROWSER_SESSION_DO.getByName(sessionId).fetch(
+          new Request("https://session.internal/internal/status", {
+            headers: { "x-session-id": sessionId },
+          }),
+        );
+        if (!response.ok) return "unknown";
+        const status = await response.json() as { status?: string };
+        if (status.status === "active") return "active";
+        if (status.status === "absent" || status.status === "expired") return "inactive";
+        return "unknown";
+      });
 
       await this.ctx.storage.put("activeSessions", active);
       const configured = Number(this.env.BROWSER_MAX_SESSIONS ?? MAX_ACTIVE_SESSIONS);

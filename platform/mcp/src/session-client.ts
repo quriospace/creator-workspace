@@ -1,6 +1,25 @@
 import type { McpEnvironment } from "./environment.js";
 import { isValidSessionId } from "./validation.js";
 
+export class BrowserSessionError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly code: string,
+  ) {
+    super(message);
+    this.name = "BrowserSessionError";
+  }
+}
+
+function throwSessionResponse(response: Response, result: any): never {
+  throw new BrowserSessionError(
+    result?.error?.message ?? "Browser session request failed.",
+    response.status,
+    result?.error?.code ?? "browser_error",
+  );
+}
+
 export type SessionOperation =
   | "tabs.list" | "tabs.open" | "tabs.select" | "tabs.close"
   | "page.navigate" | "page.back" | "page.reload" | "page.snapshot" | "page.screenshot"
@@ -10,7 +29,7 @@ export async function createSession(environment: McpEnvironment, afterCreate?: (
   const directory = environment.BROWSER_SESSION_DIRECTORY.getByName("browser-session-directory");
   const response = await directory.fetch(new Request("https://directory.internal/internal/create", { method: "POST" }));
   const result = await response.json() as any;
-  if (!response.ok) throw new Error(result?.error?.message ?? "Unable to create browser session.");
+  if (!response.ok) throwSessionResponse(response, result);
   if (afterCreate && typeof result?.sessionId === "string") await afterCreate(result.sessionId);
   return result;
 }
@@ -33,7 +52,7 @@ export async function callSession(
     body: payload ? JSON.stringify(payload) : undefined,
   }));
   const result = await response.json() as any;
-  if (!response.ok) throw new Error(result?.error?.message ?? "Browser session request failed.");
+  if (!response.ok) throwSessionResponse(response, result);
 
   const directory = environment.BROWSER_SESSION_DIRECTORY.getByName("browser-session-directory");
   if (action === "close") {
@@ -42,8 +61,9 @@ export async function callSession(
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ sessionId }),
     }));
-  } else if (action !== "status" || result.status === "active") {
-    // Also registers legacy sessions lazily migrated from the old Browser Run storage keys.
+  } else if (action === "status" && result.status === "active") {
+    // A status read registers legacy sessions lazily migrated from old storage keys.
+    // Normal browser operations never trigger a provider status probe or directory write.
     await directory.fetch(new Request("https://directory.internal/internal/register", {
       method: "POST",
       headers: { "content-type": "application/json" },

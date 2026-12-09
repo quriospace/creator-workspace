@@ -17,11 +17,25 @@ const pageIndexSchema: RuntimeJsonSchemaProperty = {
   maximum: 50,
 };
 
-function objectSchema(properties: Record<string, RuntimeJsonSchemaProperty>) {
+const requiredArguments: Record<string, string[]> = {
+  browser_session_status: ["sessionId"],
+  browser_session_reset: ["sessionId"],
+  browser_session_close: ["sessionId"],
+  browser_tabs_list: ["sessionId"],
+  browser_tab_select: ["sessionId", "pageIndex"],
+  browser_tab_close: ["sessionId", "pageIndex"],
+  browser_navigate: ["sessionId", "url"],
+  browser_click: ["sessionId", "selector"],
+  browser_type: ["sessionId", "selector", "text"],
+  browser_press_key: ["sessionId", "key"],
+  browser_select_option: ["sessionId", "selector", "value"],
+};
+
+function objectSchema(properties: Record<string, RuntimeJsonSchemaProperty>, required: string[]) {
   return {
     type: "object" as const,
     properties,
-    required: properties.sessionId ? ["sessionId"] : [],
+    required,
   };
 }
 
@@ -34,7 +48,7 @@ function browserTool(
   return {
     name,
     description,
-    inputSchema: objectSchema(properties),
+    inputSchema: objectSchema(properties, requiredArguments[name] ?? []),
     execute: (args, context) => execute(args, context.env as McpEnvironment),
   };
 }

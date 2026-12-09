@@ -13,7 +13,7 @@ import { buildType, capabilityModules, projectCatalog, projectModules } from "..
 import { createBrowserToolProvider } from "./browser-provider.js";
 import { platformToolProvider } from "./platform-provider.js";
 import { isValidSessionId, parsePageIndex } from "./validation.js";
-import { createSession, callSession, type SessionOperation } from "./session-client.js";
+import { BrowserSessionError, createSession, callSession, type SessionOperation } from "./session-client.js";
 
 function json(data: unknown, status = 200): Response { return Response.json(data, { status }); }
 
@@ -162,8 +162,12 @@ export async function handleBrowserApiRequest(request: Request, workerEnv: McpEn
   try { return await api(request, workerEnv); }
   catch (error) {
     const message = error instanceof Error ? error.message : "Browser API request failed.";
-    const status = /Invalid browser session ID/.test(message) ? 400 : /No active browser session/.test(message) ? 409 : /expired|not found/i.test(message) ? 410 : /too large/i.test(message) ? 413 : /configured limit|capacity/i.test(message) ? 429 : error instanceof SyntaxError ? 400 : 502;
-    return json({ error: { code: "browser_error", message } }, status);
+    if (error instanceof BrowserSessionError) {
+      return json({ error: { code: error.code, message } }, error.status);
+    }
+    const status = /Invalid browser session ID/.test(message) ? 400 : /No active browser session/.test(message) ? 409 : /expired|not found/i.test(message) ? 410 : /too large/i.test(message) ? 413 : /429|rate.?limit|capacity/i.test(message) ? 429 : error instanceof SyntaxError ? 400 : 502;
+    const code = status === 429 ? "provider_capacity" : status === 409 ? "session_missing" : status === 410 ? "session_expired" : "browser_error";
+    return json({ error: { code, message } }, status);
   }
 }
 export { BrowserSessionDO, BrowserSessionDirectoryDO };

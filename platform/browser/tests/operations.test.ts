@@ -90,6 +90,29 @@ test("shared operations reject unsafe URL schemes and invalid tab indexes", asyn
   );
 });
 
+test("page operations reject an explicit missing index without touching the selected tab", async () => {
+  const context = new FakeContext();
+  const page = context.pages()[0];
+  const operations = [
+    ["page.navigate", { url: "https://wrong.example", pageIndex: 2 }],
+    ["page.click", { selector: "#submit", pageIndex: 2 }],
+    ["page.type", { selector: "#input", text: "wrong", pageIndex: 2 }],
+    ["page.press", { key: "Enter", pageIndex: 2 }],
+    ["page.reload", { pageIndex: 2 }],
+    ["page.snapshot", { pageIndex: 2 }],
+    ["page.screenshot", { pageIndex: 2 }],
+  ] as const;
+
+  for (const [operation, input] of operations) {
+    await assert.rejects(
+      () => executeBrowserOperation(context, operation, input, initialState()),
+      /Tab was not found/,
+      operation,
+    );
+  }
+  assert.equal(page.url(), "about:blank");
+});
+
 test("shared operations enforce the tab cap and preserve screenshot output", async () => {
   const context = new FakeContext();
   let state = initialState();

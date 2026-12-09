@@ -64,6 +64,9 @@ async function withPage(
   }
 
   const requestedIndex = parsePageIndex(input.pageIndex, state.selectedPageIndex);
+  if (input.pageIndex !== undefined && requestedIndex >= pages.length) {
+    throw new Error("Tab was not found.");
+  }
   const pageIndex = requestedIndex < pages.length ? requestedIndex : 0;
   state.selectedPageIndex = pageIndex;
   return work(pages[pageIndex]);

@@ -18,7 +18,7 @@ Navigation accepts HTTP and HTTPS URLs, but URL validation is not an SSRF firewa
 
 ## Provider and testing policy
 
-Cloudflare Browser Run is the only supported execution provider; there is no separately hosted browser service or provider-selection setting.
+Cloudflare Browser Run is the only supported execution provider; there is no separately hosted browser service or provider-selection setting. The retired optional remote Playwright MCP Worker exposed additional upstream Playwright MCP testing and coordinate-based vision tools. Those tools are not part of the consolidated kit-owned browser API and are intentionally not represented as equivalent capabilities. The replacement retains the browser workflows needed by this platform (sessions, navigation, interaction, tabs, snapshots and screenshots); test generation and coordinate-driven vision are retired with the separate service. Reintroducing either is a separate product-scope decision, not an implicit guarantee of this consolidation.
 
 Automated browser tests and deployed Preview UI smoke tests run on GitHub-hosted runners using local Playwright/Chromium or fake browser contexts. They must not create Browser Run sessions. Browser Run usage is reserved for live ChatGPT-driven sessions through MCP.
 
