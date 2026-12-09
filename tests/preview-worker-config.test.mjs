@@ -43,6 +43,7 @@ test("Preview provisions only the Cloudflare Browser Run session lifecycle bindi
 test("the Preview workflow does not acquire Browser Run sessions or provision another browser provider", () => {
   assert.ok(workflow.includes("node scripts/create-preview-wrangler-config.mjs"));
   assert.ok(workflow.includes("npx playwright install --with-deps chromium"));
+  assert.ok(workflow.includes('"OWNER","COLLABORATOR","MEMBER"'));
   assert.ok(!workflow.includes("PREVIEW_BROWSER_PROVIDER"));
   assert.ok(!workflow.includes("platform/mcp/scripts/smoke-test.mjs"));
   assert.ok(!workflow.includes("platform/browser/self-hosted/Dockerfile"));
