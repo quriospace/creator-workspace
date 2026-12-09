@@ -1,7 +1,5 @@
 # Playwright operations
 
-Browser execution is a provider-agnostic platform capability. The session coordinator owns application session IDs, lifecycle, tab state and REST/MCP sharing; Cloudflare Browser Run and self-hosted Playwright implement the same execution contract.
+Automated browser tests run on GitHub-hosted runners using local Playwright/Chromium or fake browser contexts. Deployed Preview UI smoke tests also run from GitHub Actions using local Chromium. CI and Preview workflows must not create Cloudflare Browser Run sessions.
 
-See [platform/browser/README.md](../platform/browser/README.md) for provider selection, self-hosted deployment, isolation, lifecycle, monitoring and security prerequisites.
-
-The self-hosted provider currently uses isolated BrowserContexts in one bounded Chromium container. It is single-replica; do not scale horizontally without durable session placement and routing. Existing Browser Run Durable Objects are lazily migrated on their next authenticated session request. Session ownership is workspace-deployment scoped today, not per-user.
+Cloudflare Browser Run is the sole managed browser execution provider and is reserved for live ChatGPT-driven browser sessions through the workspace MCP gateway. Reuse a session throughout a coherent task and explicitly close it when finished. Projects export optional browser bootstraps from their server module; MCP discovery lists the available scripts and their input schemas. Bootstrap scripts establish a starting state and are not tests.

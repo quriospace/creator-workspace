@@ -40,7 +40,22 @@ function browserTool(
 }
 
 function bootstrapEntries(projects: readonly ProjectModule[]) { return projects.flatMap(project => (project.browserBootstraps ?? []).map(bootstrap => ({ projectId: project.id, bootstrap }))); }
-function bootstrapInput(value: unknown): Record<string, unknown> { if (value === undefined) return {}; if (!value || typeof value !== "object" || Array.isArray(value) || JSON.stringify(value).length > 16384) throw new Error("bootstrapInput must be a JSON object no larger than 16 KiB."); return value as Record<string, unknown>; }
+function bootstrapInput(value: unknown, bootstrap: BrowserBootstrap): Record<string, unknown> {
+ if (value === undefined) value = {};
+ if (!value || typeof value !== "object" || Array.isArray(value) || JSON.stringify(value).length > 16384) throw new Error("bootstrapInput must be a JSON object no larger than 16 KiB.");
+ const input=value as Record<string,unknown>, schema=bootstrap.inputSchema, properties=schema.properties ?? {};
+ for (const key of schema.required ?? []) if (!(key in input)) throw new Error("Missing required bootstrap input: "+key);
+ if (schema.additionalProperties === false) for (const key of Object.keys(input)) if (!(key in properties)) throw new Error("Unexpected bootstrap input: "+key);
+ for (const [key,rule] of Object.entries(properties)) {
+  const item=input[key]; if (item === undefined) continue;
+  const valid=rule.type==="string"?typeof item==="string"&&item.length>=(rule.minLength??0)&&item.length<=(rule.maxLength??Number.MAX_SAFE_INTEGER)&&(!rule.enum||rule.enum.includes(item)):
+   rule.type==="integer"?typeof item==="number"&&Number.isInteger(item)&&item>=(rule.minimum??-Number.MAX_SAFE_INTEGER)&&item<=(rule.maximum??Number.MAX_SAFE_INTEGER):
+   rule.type==="number"?typeof item==="number"&&Number.isFinite(item):rule.type==="boolean"?typeof item==="boolean":
+   rule.type==="object"?!!item&&typeof item==="object"&&!Array.isArray(item):rule.type==="array"?Array.isArray(item):false;
+  if (!valid) throw new Error("Invalid bootstrap input: "+key);
+ }
+ return input;
+}
 async function runBootstrap(env: McpEnvironment, sessionId: string, projectId: string, bootstrap: BrowserBootstrap, input: Record<string, unknown>) {
  const op=(operation:string,payload:Record<string,unknown>={})=>callSession(env,sessionId,"operation",{operation:operation as any,input:payload});
  return bootstrap.run(input,{projectId,browser:{navigate:url=>op("page.navigate",{url}),click:selector=>op("page.click",{selector}),fill:(selector,value)=>op("page.type",{selector,text:value}),press:key=>op("page.press",{key}),waitFor:options=>op("page.waitFor",options),snapshot:()=>op("page.snapshot")}});
@@ -52,7 +67,7 @@ export function createBrowserToolProvider(projects: readonly ProjectModule[]): R
   if(hasProject!==hasBootstrap)throw new Error("projectId and bootstrapId must be supplied together.");
   const selected=hasProject?available.find(x=>x.projectId===args.projectId&&x.bootstrap.id===args.bootstrapId):undefined;
   if(hasProject&&!selected)throw new Error("Unknown browser bootstrap.");
-  const input=selected?bootstrapInput(args.bootstrapInput):{};
+  const input=selected?bootstrapInput(args.bootstrapInput,selected.bootstrap):{};
   return createSession(env,selected?async sessionId=>{try{await runBootstrap(env,sessionId,selected.projectId,selected.bootstrap,input);}catch(error){try{await callSession(env,sessionId,"close");}catch{}throw new Error("Bootstrap failed; the new browser session was closed: "+(error instanceof Error?error.message:"unknown error"));}}:undefined);
  };
  return { id:"browser", tools:[
