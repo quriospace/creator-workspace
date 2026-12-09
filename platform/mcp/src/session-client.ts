@@ -6,11 +6,12 @@ export type SessionOperation =
   | "page.navigate" | "page.back" | "page.reload" | "page.snapshot" | "page.screenshot"
   | "page.click" | "page.type" | "page.press" | "page.selectOption" | "page.waitFor";
 
-export async function createSession(environment: McpEnvironment): Promise<any> {
+export async function createSession(environment: McpEnvironment, afterCreate?: (sessionId: string) => Promise<void>): Promise<any> {
   const directory = environment.BROWSER_SESSION_DIRECTORY.getByName("browser-session-directory");
   const response = await directory.fetch(new Request("https://directory.internal/internal/create", { method: "POST" }));
   const result = await response.json() as any;
   if (!response.ok) throw new Error(result?.error?.message ?? "Unable to create browser session.");
+  if (afterCreate && typeof result?.sessionId === "string") await afterCreate(result.sessionId);
   return result;
 }
 

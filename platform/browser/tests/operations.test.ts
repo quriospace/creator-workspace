@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { executeBrowserOperation } from "../operations.js";
-import { resolveBrowserProviderId } from "../provider-selection.js";
 
 class FakePage {
   marker?: string;
@@ -108,8 +107,3 @@ test("shared operations enforce the tab cap and preserve screenshot output", asy
   assert.equal((screenshot.result as any).mimeType, "image/png");
 });
 
-test("provider selection defaults to Browser Run and supports self-hosted", () => {
-  assert.equal(resolveBrowserProviderId({}), "cloudflare");
-  assert.equal(resolveBrowserProviderId({ BROWSER_PROVIDER: "self-hosted" }), "self-hosted");
-  assert.throws(() => resolveBrowserProviderId({ BROWSER_PROVIDER: "unknown" }), /BROWSER_PROVIDER/);
-});

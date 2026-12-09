@@ -1,3 +1,4 @@
+import type { ProjectModule, BrowserBootstrap } from "../../runtime/contracts.js";
 import type {
   RuntimeJsonSchemaProperty,
   RuntimeTool,
@@ -38,10 +39,25 @@ function browserTool(
   };
 }
 
-export const browserToolProvider: RuntimeToolProvider = {
-  id: "browser",
-  tools: [
-    browserTool("browser_session_create", "Create a durable browser session.", {}, (_args, env) => createSession(env)),
+function bootstrapEntries(projects: readonly ProjectModule[]) { return projects.flatMap(project => (project.browserBootstraps ?? []).map(bootstrap => ({ projectId: project.id, bootstrap }))); }
+function bootstrapInput(value: unknown): Record<string, unknown> { if (value === undefined) return {}; if (!value || typeof value !== "object" || Array.isArray(value) || JSON.stringify(value).length > 16384) throw new Error("bootstrapInput must be a JSON object no larger than 16 KiB."); return value as Record<string, unknown>; }
+async function runBootstrap(env: McpEnvironment, sessionId: string, projectId: string, bootstrap: BrowserBootstrap, input: Record<string, unknown>) {
+ const op=(operation:string,payload:Record<string,unknown>={})=>callSession(env,sessionId,"operation",{operation:operation as any,input:payload});
+ return bootstrap.run(input,{projectId,browser:{navigate:url=>op("page.navigate",{url}),click:selector=>op("page.click",{selector}),fill:(selector,value)=>op("page.type",{selector,text:value}),press:key=>op("page.press",{key}),waitFor:options=>op("page.waitFor",options),snapshot:()=>op("page.snapshot")}});
+}
+export function createBrowserToolProvider(projects: readonly ProjectModule[]): RuntimeToolProvider {
+ const available=bootstrapEntries(projects);
+ const create=async(args:Record<string,unknown>,env:McpEnvironment)=>{
+  const hasProject=args.projectId!==undefined,hasBootstrap=args.bootstrapId!==undefined;
+  if(hasProject!==hasBootstrap)throw new Error("projectId and bootstrapId must be supplied together.");
+  const selected=hasProject?available.find(x=>x.projectId===args.projectId&&x.bootstrap.id===args.bootstrapId):undefined;
+  if(hasProject&&!selected)throw new Error("Unknown browser bootstrap.");
+  const input=selected?bootstrapInput(args.bootstrapInput):{};
+  return createSession(env,selected?async sessionId=>{try{await runBootstrap(env,sessionId,selected.projectId,selected.bootstrap,input);}catch(error){try{await callSession(env,sessionId,"close");}catch{}throw new Error("Bootstrap failed; the new browser session was closed: "+(error instanceof Error?error.message:"unknown error"));}}:undefined);
+ };
+ return { id:"browser", tools:[
+ browserTool("browser_bootstraps_list","Discover project-owned browser session bootstrap scripts.",{},async()=>available.map(x=>({projectId:x.projectId,id:x.bootstrap.id,name:x.bootstrap.name,description:x.bootstrap.description,inputSchema:x.bootstrap.inputSchema}))),
+ browserTool("browser_session_create","Create a durable browser session and optionally run a project bootstrap.",{projectId:{type:"string",maxLength:100},bootstrapId:{type:"string",maxLength:100},bootstrapInput:{type:"object",additionalProperties:true}},create),
     browserTool("browser_session_status", "Check browser session status.", { sessionId: sessionIdSchema },
       (args, env) => callSession(env, String(args.sessionId), "status")),
     browserTool("browser_session_reset", "Replace the browser session and clear its tabs.", { sessionId: sessionIdSchema },
@@ -164,5 +180,4 @@ export const browserToolProvider: RuntimeToolProvider = {
         pageIndex: args.pageIndex,
       },
     })),
-  ],
-};
+  ]};

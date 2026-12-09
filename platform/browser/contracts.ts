@@ -14,7 +14,7 @@ export type BrowserOperationResult = {
 };
 
 export interface BrowserExecutionProvider {
-  readonly id: "cloudflare" | "self-hosted";
+  readonly id: "cloudflare";
   create(sessionId: string): Promise<{ providerSessionId: string; startedAt: number }>;
   status(providerSessionId: string): Promise<BrowserSessionStatus>;
   close(providerSessionId: string): Promise<void>;
@@ -28,9 +28,5 @@ export interface BrowserExecutionProvider {
 
 export type BrowserProviderEnvironment = {
   BROWSER?: unknown;
-  BROWSER_PROVIDER?: string;
-  SELF_HOSTED_BROWSER_API_URL?: string;
-  SELF_HOSTED_BROWSER_API_TOKEN?: string;
-  SELF_HOSTED_BROWSER_API_AUTH_MODE?: string;
   BROWSER_MAX_SESSIONS?: string;
 };

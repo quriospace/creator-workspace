@@ -8,11 +8,11 @@ The workspace Worker optionally exposes Streamable HTTP MCP at `/mcp`. MCP is a 
 - `BROWSER_ENABLED=false` disables browser REST capability and provider sessions.
 - `MCP_BROWSER_TOOLS_ENABLED=false` independently controls browser tool exposure through MCP and requires both capabilities above.
 - Legacy `MCP_BROWSER_ENABLED` remains a compatibility alias for browser capability and MCP browser tools.
-- `BROWSER_PROVIDER=cloudflare` is the backward-compatible default; `self-hosted` selects the container API provider.
+- Cloudflare Browser Run is the sole browser execution provider; no separately hosted browser service is required.
 
 ## Browser capability
 
-MCP tools and versioned REST routes under `/api/v1/sessions` share the provider-neutral session coordinator. See [platform/browser/README.md](../browser/README.md) and [architecture](ARCHITECTURE.md). Both providers use the same browser operation implementation and acceptance contract.
+MCP tools and versioned REST routes under `/api/v1/sessions` share the durable session coordinator and Cloudflare Browser Run provider. Projects may export browserBootstraps from their server module. browser_bootstraps_list discovers their IDs, descriptions and input schemas; browser_session_create accepts optional projectId, bootstrapId and bootstrapInput. The selected project script runs after session creation using a narrow browser-operation facade. If bootstrap fails, the new session is closed. Bootstrap code is project-owned and establishes state; it is not a test.\n\nGitHub Actions browser tests and deployed Preview UI smoke tests use local Playwright/Chromium on GitHub-hosted runners. They never acquire Browser Run sessions. Browser Run is reserved for live ChatGPT-driven browser sessions.
 
 ## Authentication
 

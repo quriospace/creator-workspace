@@ -29,7 +29,7 @@ function propertyToZod(property: RuntimeJsonSchemaProperty): z.ZodTypeAny {
       field = z.boolean();
       break;
     case "object":
-      field = z.object(schemaToZodShape(property as RuntimeJsonSchema));
+      field = property.additionalProperties === false ? z.object(schemaToZodShape(property as RuntimeJsonSchema)) : z.object(schemaToZodShape(property as RuntimeJsonSchema)).passthrough();
       break;
     case "array":
       field = z.array(z.unknown());

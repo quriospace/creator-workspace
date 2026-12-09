@@ -47,6 +47,7 @@ export type RuntimeJsonSchemaProperty = {
   maxLength?: number;
   properties?: Record<string, RuntimeJsonSchemaProperty>;
   required?: string[];
+  additionalProperties?: boolean;
 };
 
 export type RuntimeJsonSchema = {
@@ -86,12 +87,16 @@ export type CapabilityModule<Env = unknown> = {
   toolProvider?: RuntimeToolProvider;
 };
 
+export type BrowserBootstrapContext = { projectId: string; browser: { navigate(url: string): Promise<unknown>; click(selector: string): Promise<unknown>; fill(selector: string, value: string): Promise<unknown>; press(key: string): Promise<unknown>; waitFor(options: { selector?: string; text?: string; timeoutMs?: number }): Promise<unknown>; snapshot(): Promise<unknown> } };
+export type BrowserBootstrap = { id: string; name: string; description: string; inputSchema: RuntimeJsonSchema; run(input: Record<string, unknown>, context: BrowserBootstrapContext): Promise<unknown> | unknown };
+
 export type ProjectModule<Env = unknown> = {
   kind: "project";
   id: string;
   capabilities?: string[];
   routes?: ApiRoute<Env>[];
   toolProvider?: RuntimeToolProvider;
+  browserBootstraps?: BrowserBootstrap[];
 };
 
 export type RuntimeModuleRegistry<Env = unknown> = {

@@ -88,7 +88,7 @@ export class BrowserSessionDO extends DurableObject<BrowserProviderEnvironment> 
     const legacyId = await this.ctx.storage.get<string>("browserSessionId");
     if (existingId || !legacyId) return;
 
-    const provider = createBrowserProvider(this.env, "cloudflare");
+    const provider = createBrowserProvider(this.env);
     const status = await provider.status(legacyId);
     if (status.status !== "active") {
       await this.ctx.storage.deleteAll();
@@ -98,7 +98,6 @@ export class BrowserSessionDO extends DurableObject<BrowserProviderEnvironment> 
     const selectedPageIndex = await this.ctx.storage.get<number>("selectedPageIndex") ?? 0;
     const tabOrder = await this.ctx.storage.get<string[]>("tabOrder") ?? [];
     await this.ctx.storage.put("sessionId", appSessionId);
-    await this.ctx.storage.put("providerId", "cloudflare");
     await this.ctx.storage.put("providerSessionId", legacyId);
     await this.ctx.storage.put("startedAt", status.startedAt ?? Date.now());
     await this.ctx.storage.put("browserState", { selectedPageIndex, tabOrder });
@@ -109,15 +108,14 @@ export class BrowserSessionDO extends DurableObject<BrowserProviderEnvironment> 
 
   private async createSession(sessionId: string) {
     const existingId = await this.ctx.storage.get<string>("providerSessionId");
-    const existingProvider = await this.ctx.storage.get<string>("providerId");
     if (existingId) {
-      const status = await createBrowserProvider(this.env, existingProvider).status(existingId);
+      const status = await createBrowserProvider(this.env).status(existingId);
       if (status.status === "active") {
         return {
           created: false,
           status: "active",
           startedAt: await this.ctx.storage.get<number>("startedAt") ?? status.startedAt ?? null,
-          provider: existingProvider,
+          provider: "cloudflare",
         };
       }
     }
@@ -125,7 +123,6 @@ export class BrowserSessionDO extends DurableObject<BrowserProviderEnvironment> 
     const provider = createBrowserProvider(this.env);
     const created = await provider.create(sessionId);
     await this.ctx.storage.put("sessionId", sessionId);
-    await this.ctx.storage.put("providerId", provider.id);
     await this.ctx.storage.put("providerSessionId", created.providerSessionId);
     await this.ctx.storage.put("startedAt", created.startedAt);
     await this.ctx.storage.put("browserState", emptyBrowserState());
@@ -136,7 +133,7 @@ export class BrowserSessionDO extends DurableObject<BrowserProviderEnvironment> 
     const providerSessionId = await this.ctx.storage.get<string>("providerSessionId");
     if (!providerSessionId) return { status: "absent" };
 
-    const provider = createBrowserProvider(this.env, await this.ctx.storage.get<string>("providerId"));
+    const provider = createBrowserProvider(this.env);
     const status = await provider.status(providerSessionId);
     if (status.status !== "active") {
       await this.ctx.storage.deleteAll();
@@ -151,9 +148,8 @@ export class BrowserSessionDO extends DurableObject<BrowserProviderEnvironment> 
 
   private async close() {
     const providerSessionId = await this.ctx.storage.get<string>("providerSessionId");
-    const providerId = await this.ctx.storage.get<string>("providerId");
     if (providerSessionId) {
-      const provider = createBrowserProvider(this.env, providerId);
+      const provider = createBrowserProvider(this.env);
       if ((await provider.status(providerSessionId)).status === "active") {
         await provider.close(providerSessionId);
       }

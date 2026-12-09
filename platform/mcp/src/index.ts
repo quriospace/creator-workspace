@@ -10,7 +10,7 @@ import { composeRuntime } from "../../runtime/compose.js";
 import { registerRuntimeToolProviders } from "./runtime-tool-adapter.js";
 import type { RuntimeToolProvider } from "../../runtime/contracts.js";
 import { buildType, capabilityModules, projectCatalog, projectModules } from "../../../src/generated/runtime-registry.js";
-import { browserToolProvider } from "./browser-provider.js";
+import { createBrowserToolProvider } from "./browser-provider.js";
 import { platformToolProvider } from "./platform-provider.js";
 import { isValidSessionId, parsePageIndex } from "./validation.js";
 import { createSession, callSession, type SessionOperation } from "./session-client.js";
@@ -29,7 +29,8 @@ export class WorkspaceMCP extends McpAgent<McpEnvironment> {
     const composition = await composeRuntime({ capabilityModules, projectModules }, this.env, buildType, projectCatalog);
     const context = { env: this.env, buildType, projects: projectCatalog, capabilities: composition.capabilityServices, projectServices: composition.projectServices };
     const runtimeProviders: RuntimeToolProvider[] = [];
-    if (config.config.mcpBrowserToolsEnabled) runtimeProviders.push(browserToolProvider);
+    const selectedProjectIds = new Set(projectCatalog.map(project => project.id));
+    if (config.config.mcpBrowserToolsEnabled) runtimeProviders.push(createBrowserToolProvider(projectModules.filter(module => selectedProjectIds.has(module.id))));
     for (const module of composition.orderedCapabilities) if (composition.activeIds.has(module.id) && module.toolProvider) runtimeProviders.push(module.toolProvider);
     const selected = new Set(projectCatalog.map(project => project.id));
     for (const module of projectModules) if (selected.has(module.id) && module.toolProvider) runtimeProviders.push(module.toolProvider);
