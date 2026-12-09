@@ -169,7 +169,7 @@ export class BrowserSessionDO extends DurableObject<BrowserProviderEnvironment> 
     const providerSessionId = await this.ctx.storage.get<string>("providerSessionId");
     if (!providerSessionId) throw new Error("No active browser session. Create a session first.");
 
-    const provider = createBrowserProvider(this.env, await this.ctx.storage.get<string>("providerId"));
+    const provider = createBrowserProvider(this.env);
     const state = await this.ctx.storage.get<BrowserSessionState>("browserState") ?? emptyBrowserState();
     const result = await provider.execute(providerSessionId, operation, input, state);
     await this.ctx.storage.put("browserState", result.state);
