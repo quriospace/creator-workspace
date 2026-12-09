@@ -14,6 +14,7 @@
     "playwright:mcp": "npx -y @playwright/mcp@latest --headless",
     "build:capabilities": "node scripts/build-capabilities.mjs",
     "mcp:test": "tsx --test platform/mcp/tests/*.test.ts platform/browser/tests/*.test.ts",
+    "mcp:smoke": "node platform/mcp/scripts/smoke-test.mjs",
     "browser:test": "tsx --test platform/browser/tests/*.test.ts"
   },
   "dependencies": {

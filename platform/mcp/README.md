@@ -12,7 +12,19 @@ The workspace Worker optionally exposes Streamable HTTP MCP at `/mcp`. MCP is a 
 
 ## Browser capability
 
-MCP tools and versioned REST routes under `/api/v1/sessions` share the durable session coordinator and Cloudflare Browser Run provider. Projects may export browserBootstraps from their server module. browser_bootstraps_list discovers their IDs, descriptions and input schemas; browser_session_create accepts optional projectId, bootstrapId and bootstrapInput. The selected project script runs after session creation using a narrow browser-operation facade. If bootstrap fails, the new session is closed. Bootstrap code is project-owned and establishes state; it is not a test.\n\nGitHub Actions browser tests and deployed Preview UI smoke tests use local Playwright/Chromium on GitHub-hosted runners. They never acquire Browser Run sessions. Browser Run is reserved for live ChatGPT-driven browser sessions.
+MCP tools and versioned REST routes under `/api/v1/sessions` share the durable session coordinator and Cloudflare Browser Run provider. Projects may export `browserBootstraps` from their server module. `browser_bootstraps_list` discovers their IDs, descriptions and input schemas; `browser_session_create` accepts optional `projectId`, `bootstrapId` and `bootstrapInput`. The selected project script runs after session creation using a narrow browser-operation facade. If bootstrap fails, the new session is closed. Bootstrap code is project-owned and establishes state; it is not a test.
+
+## Live smoke test
+
+The explicit live smoke test checks MCP tool discovery and, when browser tools are enabled, creates real Browser Run sessions to verify navigation, tab operations, concurrent-session isolation, reset, screenshot output, REST/MCP shared state in both directions, and cleanup. It is intentionally not part of routine CI because it consumes Browser Run capacity.
+
+Set `MCP_ENDPOINT` to the deployed `/mcp` URL and `MCP_AUTH_HEADER` to the complete authorization header value (for bearer auth, `Bearer <token>`). Then run:
+
+```sh
+npm run mcp:smoke
+```
+
+Set `MCP_BROWSER_TOOLS_ENABLED=true` to run the full browser-session smoke test; otherwise the script checks the platform MCP tools only. `MCP_BROWSER_ENABLED=true` remains supported for compatibility. The browser smoke test creates two sessions and closes both even when an assertion fails. It waits 20 seconds between Browser Run acquisitions by default; adjust `MCP_BROWSER_CREATE_COOLDOWN_MS` only when the provider's rate limits permit it. Use a disposable Preview deployment, never Production, and do not use sensitive data.
 
 ## Authentication
 

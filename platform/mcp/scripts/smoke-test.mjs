@@ -5,7 +5,7 @@ const endpoint = process.env.MCP_ENDPOINT;
 if (!endpoint) throw new Error("MCP_ENDPOINT is required.");
 
 const authMode = process.env.MCP_AUTH_MODE ?? "bearer";
-const browserEnabled = process.env.MCP_BROWSER_ENABLED === "true";
+const browserEnabled = process.env.MCP_BROWSER_TOOLS_ENABLED === "true" || process.env.MCP_BROWSER_ENABLED === "true";
 const headers = {};
 if (process.env.MCP_AUTH_HEADER) {
   headers.Authorization = process.env.MCP_AUTH_HEADER;
