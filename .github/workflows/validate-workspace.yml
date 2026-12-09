@@ -224,6 +224,8 @@ jobs:
           node-version: 22
       - name: Install workspace dependencies
         run: npm install --no-package-lock --no-audit --no-fund
+      - name: Test Browser Session Service and DevTools MCP helpers
+        run: npm run test:browser-service
       - name: Run Playwright browser tests
         run: |
           npx playwright install --with-deps chromium
