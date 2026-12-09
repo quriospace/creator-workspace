@@ -58,6 +58,7 @@ export function detectScope(files, { runAll = false, mcpSourcePresent = true } =
     if (file.startsWith(".github/workflows/") || file.startsWith(".github/actions/")) {
       selectAllValidation(scope); continue;
     }
+    if (file.startsWith("tools/chrome-devtools-mcp/")) { scope.browser = true; continue; }
     if (file.startsWith("tools/remote-playwright-mcp/") || file === "kit/manifest.json") {
       scope.mcp = true; continue;
     }

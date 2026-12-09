@@ -28,21 +28,13 @@ The trusted Preview generator declares the Workers AI binding and `AI_ENABLED=tr
 
 Production configuration is independent and remains `AI_ENABLED=false`. The existing per-PR Worker deployment and URL are unchanged.
 
-### Workspace MCP and browser sessions
+### Browser Run session service
 
-The trusted Preview generator declares `MCP_ENABLED=true`, `BROWSER_ENABLED=true`, `MCP_BROWSER_TOOLS_ENABLED=true` and `MCP_AUTH_MODE=none`, alongside Preview-scoped browser-session Durable Objects. The MCP asset matcher is `/mcp*`, so both the exact endpoint and subpaths reach the Worker handler. MCP and the shared `/api/v1/sessions` REST API are anonymous in Preview; use only disposable, non-sensitive test content.
+The Preview Worker provisions the Cloudflare Browser binding and the two session Durable Objects. The Browser Session API is enabled in Preview configuration but fails closed until BROWSER_SESSION_API_TOKEN is configured as a Preview secret. Do not make this API anonymous: creating sessions consumes account quota. CI never calls the session-create endpoint and never acquires Browser Run sessions.
 
-The browser execution provider is selected by the repository Actions variable `PREVIEW_BROWSER_PROVIDER`:
+The Kit owns session creation, provider status reconciliation, capacity accounting and verified close. It returns both its application sessionId and Cloudflare's providerSessionId. The official Chrome DevTools MCP connects directly to the provider CDP endpoint using providerSessionId; the Kit does not proxy browser operations.
 
-- `cloudflare` (default when the variable is unset) attaches the Preview Browser binding and selects `BROWSER_PROVIDER=cloudflare`.
-- `self-hosted` builds the Playwright provider from the exact prospective merge source, starts it with bounded container resources, exposes it through a pinned, temporary Cloudflare Quick Tunnel, and selects `BROWSER_PROVIDER=self-hosted`. The generated Preview config omits the Cloudflare Browser binding and supplies the temporary service URL.
-- The workflow deploys exactly one Worker Preview (`pr-<number>`) per `/preview` run. The expanded MCP/browser/REST acceptance suite runs in the same job while the selected provider is available. Change `PREVIEW_BROWSER_PROVIDER` and comment `/preview` again to test the other provider; no second Worker is created.
-- The self-hosted HTTP API is anonymous only for this ephemeral Preview service and tunnel. The public Preview Worker surfaces are also anonymous. These are temporary test settings, not Production authentication policy. Production self-hosted deployments default to bearer authentication and must use private TLS ingress; do not carry Preview's `none` mode into Production.
-
-The acceptance suite verifies tool discovery, stable tab ordering/list/open/select/close, concurrent session isolation, reset isolation, bidirectional REST/MCP state sharing, back navigation, screenshot PNG validity and cleanup. A Browser Run HTTP 429 before session acquisition is an incomplete provider-capacity result, not a passing acceptance run. Self-hosted acceptance does not validate Cloudflare Browser Run quotas or its remote execution.
-
-Anonymous access makes the Preview and the ephemeral self-hosted provider URL publicly reachable. Use synthetic, disposable data only. Production configuration and authentication remain independent and unchanged.
-
+The Preview deployment's Browser Session API must use a non-production token. Never reuse the Production token. Browser Run is subject to account-level capacity and inactivity expiry; a 429 or unavailable provider status is a blocker, not a successful test.
 ## Adding another capability integration
 
 When a capability needs a platform binding or secret, extend the trusted Preview config generator and its tests in the same change as the capability integration. Document any required Actions variable/secret names, resource ownership, least-privilege scope, Preview-only resource identifier, availability behavior, cost/abuse limits and cleanup procedure. Keep the binding name expected by the capability contract stable. Do not let PR manifests or PR scripts select arbitrary Cloudflare resources or inject arbitrary Wrangler configuration.

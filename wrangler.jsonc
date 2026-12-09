@@ -3,11 +3,44 @@
   "name": "creator-workspace-kit",
   "main": "./_site/_worker.js",
   "compatibility_date": "2026-11-29",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
   "previews": {},
+  "browser": {
+    "binding": "BROWSER"
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "BROWSER_SESSION_DO",
+        "class_name": "BrowserSessionDO"
+      },
+      {
+        "name": "BROWSER_SESSION_DIRECTORY",
+        "class_name": "BrowserSessionDirectoryDO"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "BrowserSessionDO",
+        "BrowserSessionDirectoryDO"
+      ]
+    }
+  ],
+  "vars": {
+    "BROWSER_SESSION_API_ENABLED": "false"
+  },
   "assets": {
     "directory": "./_site",
     "binding": "ASSETS",
     "not_found_handling": "404-page",
-    "run_worker_first": ["/", "/api/*"]
+    "run_worker_first": [
+      "/",
+      "/api/*"
+    ]
   }
 }

@@ -11,6 +11,7 @@ src/generated/runtime-registry.ts
 .env
 .env.*
 !.env.example
+.mcp.json
 *.log
 playwright-report/
 test-results/

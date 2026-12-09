@@ -2,7 +2,22 @@
   "mcpServers": {
     "playwright": {
       "command": "npx",
-      "args": ["-y", "@playwright/mcp@latest", "--headless"]
+      "args": [
+        "-y",
+        "@playwright/mcp@latest",
+        "--headless"
+      ]
+    },
+    "chrome-devtools": {
+      "command": "node",
+      "args": [
+        "tools/chrome-devtools-mcp/launch.mjs"
+      ],
+      "env": {
+        "CLOUDFLARE_ACCOUNT_ID": "replace-with-32-character-account-id",
+        "CLOUDFLARE_API_TOKEN": "replace-with-local-browser-rendering-token",
+        "BROWSER_PROVIDER_SESSION_ID": "provider-session-id-from-kit-api"
+      }
     }
   }
 }

@@ -12,11 +12,15 @@
     "build:runtime": "bash scripts/build-runtime.sh",
     "build:test-site": "bash scripts/build-test-site.sh",
     "playwright:mcp": "npx -y @playwright/mcp@latest --headless",
-    "build:capabilities": "node scripts/build-capabilities.mjs"
+    "build:capabilities": "node scripts/build-capabilities.mjs",
+    "browser:session": "node tools/chrome-devtools-mcp/session.mjs",
+    "browser:devtools": "node tools/chrome-devtools-mcp/launch.mjs",
+    "test:browser-service": "tsx --test platform/browser/tests/*.test.ts && node --test tools/chrome-devtools-mcp/tests/*.test.mjs"
   },
   "dependencies": {
     "react": "^19.1.1",
-    "react-dom": "^19.1.1"
+    "react-dom": "^19.1.1",
+    "@cloudflare/playwright": "1.3.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.56.1",

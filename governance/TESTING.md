@@ -4,7 +4,7 @@ One shared job compares the validated base and head SHAs, classifies the changed
 
 - **Workspace:** route normalization/collision tests, runtime API tests, runtime registry tests, workflow syntax, script syntax, project creation, isolated project builds and assembled Preview/Production build checks.
 - **Backend:** static Supabase schema, policy and data-contract validation.
-- **Browser:** Playwright UI and API tests. Unit suites are not rerun inside browser tests.
+- **Browser:** Playwright UI and API tests plus Browser Session Service unit tests and the Chrome DevTools MCP command-construction tests. CI uses local Chromium or fake contexts only; it never acquires a Cloudflare Browser Run session. Unit suites are not rerun inside browser tests.
 - **Release:** validation of actual newly added PR release requests against their manifests and portfolio selection; rejection of modified/deleted/renamed existing requests; immutable tag creation, idempotency, multi-commit push handling and portfolio publication tests.
 - **Remote MCP:** Worker type-check, authentication tests, dry-run build and generated-file cleanliness.
 

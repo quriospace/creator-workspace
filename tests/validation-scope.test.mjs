@@ -25,6 +25,7 @@ const cases = [
   ["release request validator",["scripts/validate-release-requests.mjs"],{release:true}],
   ["release request tests",["tests/release-requests.test.mjs"],{release:true}],
   ["browser specs",["tests/e2e/portfolio.spec.ts"],{browser:true}],
+  ["Chrome DevTools MCP launcher",["tools/chrome-devtools-mcp/launch.mjs"],{browser:true}],
   ["Playwright config",["playwright.config.ts"],{browser:true}],
   ["Supabase migrations",["supabase/migrations/example.sql"],{backend:true}],
   ["backend validator",["scripts/validate-backend.mjs"],{backend:true}],
