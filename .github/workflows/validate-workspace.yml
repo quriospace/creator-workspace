@@ -79,11 +79,8 @@ jobs:
         run: npm run test:runtime-registry
       - name: Validate current workspace
         run: node scripts/validate-workspace.mjs
-      - name: Install optional Preview browser MCP build dependencies
-        run: npm install --no-save --no-package-lock --no-audit --no-fund @cloudflare/playwright-mcp@0.0.6 agents@0.0.109
-      - name: Build the optional Preview browser MCP Worker without starting Browser Run
+      - name: Build the Preview Worker with the official Cloudflare Playwright MCP
         env:
-          PREVIEW_BROWSER_MCP_ENABLED: "true"
           VITE_SUPABASE_URL: https://test-project.supabase.co
           VITE_SUPABASE_PUBLISHABLE_KEY: playwright-public-test-key
           VITE_SUPABASE_APP_ID: idea-garden
@@ -110,7 +107,6 @@ jobs:
           NODE
       - name: Check build script syntax
         run: |
-          node --check scripts/create-preview-wrangler-config.mjs
           node --check scripts/detect-validation-scope.mjs
           node --check scripts/prepare-project-sources.mjs
           node --check scripts/build-capabilities.mjs

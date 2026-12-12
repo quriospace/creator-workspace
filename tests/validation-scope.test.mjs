@@ -18,7 +18,7 @@ const cases = [
   ["route implementation",["scripts/project-routes.mjs"],{workspace:true,production:true}],
   ["route unit test",["tests/project-routes.test.mjs"],{workspace:true}],
   ["Preview config test",["tests/preview-worker-config.test.mjs"],{workspace:true}],
-  ["Preview MCP health check",["scripts/check-preview-mcp-health.mjs"],{workspace:true}],
+  ["static Preview Wrangler config",["wrangler.preview.jsonc"],{workspace:true}],
   ["route validator",["scripts/validate-preview-artifact.mjs"],{workspace:true}],
   ["site route assembly",["scripts/build-site.sh"],{workspace:true,production:true}],
   ["runtime unit test",["tests/runtime.test.ts"],{workspace:true}],
@@ -55,7 +55,7 @@ test("unknown source, test, script and configuration paths fail safe",()=>{
   for(const file of ["new-root-config.toml","adapters/new-worker-adapter.ts","tests/new-suite.test.ts","scripts/new-tool.mjs",".github/dependabot.yml","config/runtime.json"]) assert.deepEqual(detectScope([file]),expected(all),file);
 });
 test("combined changes union selected jobs",()=>{
-  assert.deepEqual(detectScope(["governance/TESTING.md","scripts/project-routes.mjs","supabase/migrations/example.sql","releases/requests/demo-v1.0.0.json","scripts/check-preview-mcp-health.mjs"]),expected({workspace:true,backend:true,release:true,production:true,release_tags:true}));
+  assert.deepEqual(detectScope(["governance/TESTING.md","scripts/project-routes.mjs","supabase/migrations/example.sql","releases/requests/demo-v1.0.0.json"]),expected({workspace:true,backend:true,release:true,production:true,release_tags:true}));
 });
 test("validation selection is independent from Production and release-tag decisions",()=>{
   for(const file of ["projects/demo/src/App.tsx","capabilities/greeting/server/index.ts","starter/react-vite/src/App.tsx"]) assert.equal(detectScope([file]).production,false,file);

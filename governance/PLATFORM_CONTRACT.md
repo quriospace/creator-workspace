@@ -39,7 +39,7 @@ One workspace Worker serves platform, active capability and project APIs plus st
 
 Preview builds the exact prospective PR merge commit. The credentialed deployment job uses trusted tooling/config only and does not execute PR-controlled build scripts with Cloudflare credentials. Production uses immutable project and capability release tags plus the portfolio selection.
 
-The official Cloudflare Playwright MCP may be enabled as an optional developer endpoint in the isolated PR Preview Worker for supervised browser experiments; it is not a project capability or Production service.
+The official Cloudflare Playwright MCP is included as a developer endpoint in every isolated PR Preview Worker for ChatGPT integration; it is not a project capability or Production service.
 ## Runtime service lifecycle
 
 The Worker creates its API handler once per isolate. The first request initializes the capability dependency graph and each active capability's services once; the resulting composition is cached for that handler isolate. Capability service factories receive only isolate-stable bindings, build type, project catalogue and dependency services. They must not capture a Request or execution context. Route handlers receive a fresh request context on every invocation; request-specific data and mutable state belong in that handler/request scope, not in cached service construction.

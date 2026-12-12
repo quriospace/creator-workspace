@@ -16,6 +16,6 @@ Preview is requested only by an authorized `/preview` PR comment. It builds the 
 
 The shared project contract exposes `buildType` (`preview` or `production`) to every project server API and `VITE_BUILD_TYPE` to client builds. This is not a data privacy mechanism. Supabase account separation remains the data boundary; privacy and data-source integration are separate follow-up work.
 
-## Optional Preview browser MCP
+## Preview browser MCP
 
-The normal Preview serves the application Worker without browser infrastructure. A supervised browser experiment can opt in through `PREVIEW_BROWSER_MCP_ENABLED=true`. The build then uses `src/preview-worker.ts`, which adds `/mcp` while forwarding every other request to `src/worker.ts`. This remains a Preview-only developer endpoint, not a project capability or Production service.
+Every deployed Preview uses `src/preview-worker.ts`, which exposes the official Cloudflare Playwright MCP endpoint at `/mcp` while forwarding every other request to `src/worker.ts`. The static `wrangler.preview.jsonc` declares its Preview-only Browser Run binding, `WorkspaceMCP` Durable Object, variables, migration, compatibility flag and worker-first route. The ordinary `wrangler.jsonc` and Production Worker remain unchanged. ChatGPT is the primary MCP client; this is a Preview-only developer endpoint, not a project capability or Production service. Browser Run module-initialization and quota behaviour remains subject to a separately authorized runtime experiment.

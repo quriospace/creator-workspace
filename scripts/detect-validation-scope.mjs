@@ -36,7 +36,6 @@ const workspaceScripts = new Set([
   "scripts/validate-workspace.mjs", "scripts/validate-preview-artifact.mjs",
   "scripts/build-worker-assets.sh", "scripts/build-preview.sh",
   "scripts/build-runtime.sh", "scripts/build-site.sh", "scripts/build-test-site.sh",
-  "scripts/check-preview-mcp-health.mjs"
 ]);
 
 export function detectScope(files, { runAll = false } = {}) {
@@ -56,6 +55,9 @@ export function detectScope(files, { runAll = false } = {}) {
       selectAllValidation(scope); continue;
     }
     if (file === "kit/manifest.json") {
+      scope.workspace = true; continue;
+    }
+    if (file === "wrangler.preview.jsonc") {
       scope.workspace = true; continue;
     }
     if (file === "scripts/create-release-tags.sh" || file === "scripts/validate-release-requests.mjs") {

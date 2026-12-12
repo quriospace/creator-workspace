@@ -63,12 +63,9 @@ jobs:
           node-version: 22
       - name: Install workspace dependencies
         run: npm install --no-package-lock --no-audit --no-fund
-      - name: Install optional Preview browser MCP build dependencies
-        if: ${{ vars.PREVIEW_BROWSER_MCP_ENABLED == 'true' }}
-        run: npm install --no-save --no-package-lock --no-audit --no-fund @cloudflare/playwright-mcp@0.0.6 agents@0.0.109
+
       - name: Build the general-purpose Preview with every registered project from the PR
         env:
-          PREVIEW_BROWSER_MCP_ENABLED: ${{ vars.PREVIEW_BROWSER_MCP_ENABLED || 'false' }}
           VITE_SUPABASE_URL: ${{ vars.DEVELOPMENT_VITE_SUPABASE_URL }}
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.DEVELOPMENT_VITE_SUPABASE_PUBLISHABLE_KEY }}
           VITE_TURNSTILE_SITE_KEY: ${{ vars.DEVELOPMENT_VITE_TURNSTILE_SITE_KEY }}
@@ -94,7 +91,6 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       preview_url: ${{ steps.preview.outputs.preview_url }}
-      browser_mcp_enabled: ${{ steps.preview.outputs.browser_mcp_enabled }}
     permissions:
       contents: read
       pull-requests: write
@@ -102,7 +98,6 @@ jobs:
     env:
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
       WRANGLER_SEND_METRICS: "false"
-      PREVIEW_BROWSER_MCP_ENABLED: ${{ vars.PREVIEW_BROWSER_MCP_ENABLED || 'false' }}
     steps:
       - name: Check out trusted deployment configuration
         uses: actions/checkout@v4
@@ -126,11 +121,17 @@ jobs:
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Missing repository variable CLOUDFLARE_ACCOUNT_ID"; exit 1; }
           node --input-type=module <<'NODE'
           import fs from "node:fs";
-          const config = JSON.parse(fs.readFileSync("wrangler.jsonc", "utf8"));
-          if (!/^[a-z0-9-]+$/.test(config.name)) throw new Error("Worker name in wrangler.jsonc must use lowercase letters, digits and hyphens.");
-          if (Object.keys(config.previews ?? {}).length !== 0) {
-            throw new Error("Keep the trusted Preview configuration empty until isolated Preview-only bindings are deliberately designed.");
-          }
+          const production = JSON.parse(fs.readFileSync("wrangler.jsonc", "utf8"));
+          if (!/^[a-z0-9-]+$/.test(production.name)) throw new Error("Worker name in wrangler.jsonc must use lowercase letters, digits and hyphens.");
+          if (Object.keys(production.previews ?? {}).length !== 0) throw new Error("Production wrangler.jsonc must not contain Preview-only bindings.");
+          const config = JSON.parse(fs.readFileSync("wrangler.preview.jsonc", "utf8"));
+          const preview = config.previews ?? {};
+          const bindings = preview.durable_objects?.bindings ?? [];
+          if (preview.browser?.binding !== "BROWSER") throw new Error("Preview must bind Cloudflare Browser Run as BROWSER.");
+          if (bindings.length !== 1 || bindings[0].name !== "MCP_OBJECT" || bindings[0].class_name !== "WorkspaceMCP") throw new Error("Preview must bind only the official WorkspaceMCP Durable Object.");
+          if (preview.vars?.MCP_ENABLED !== "true" || preview.vars?.MCP_AUTH_MODE !== "none") throw new Error("Preview MCP must be enabled and explicitly anonymous.");
+          if (!config.compatibility_flags?.includes("no_websocket_standard_binary_type")) throw new Error("Preview MCP requires no_websocket_standard_binary_type.");
+          if (!config.assets?.run_worker_first?.includes("/mcp*")) throw new Error("Preview must route /mcp* to the Worker before static assets.");
           NODE
           node --input-type=module <<'NODE'
           import fs from "node:fs";
@@ -215,14 +216,6 @@ jobs:
           inspect(root);
           console.log("Trusted Preview artifact validation passed.");
           NODE
-      - name: Check out the exact prospective merge source for optional browser MCP readiness
-        uses: actions/checkout@v4
-        with:
-          repository: ${{ github.repository }}
-          ref: ${{ needs.build.outputs.merge_sha }}
-          path: pr-source
-          fetch-depth: 1
-          persist-credentials: false
       - name: Verify the PR has not changed before deployment
         uses: actions/github-script@v7
         env:
@@ -279,7 +272,6 @@ jobs:
           set -euo pipefail
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing repository secret CLOUDFLARE_API_TOKEN"; exit 1; }
           wrangler="$RUNNER_TEMP/wrangler/node_modules/.bin/wrangler"
-          node scripts/create-preview-wrangler-config.mjs
           set +e
           output="$("$wrangler" preview --ignore-base-config --config wrangler.preview.jsonc --name "pr-$PR_NUMBER" --tag "$HEAD_SHA" --message "PR #$PR_NUMBER merge preview for $HEAD_SHA" --json 2>&1)"
           status=$?
@@ -289,14 +281,6 @@ jobs:
           json="$(printf '%s\n' "$output" | sed -n '/^{/,$p')"
           preview_url="$(printf '%s\n' "$json" | jq -er '.preview.urls[0]')"
           echo "preview_url=$preview_url" >> "$GITHUB_OUTPUT"
-          echo "browser_mcp_enabled=$PREVIEW_BROWSER_MCP_ENABLED" >> "$GITHUB_OUTPUT"
-
-      - name: Check optional Preview browser MCP readiness without starting an MCP session
-        if: ${{ env.PREVIEW_BROWSER_MCP_ENABLED == 'true' }}
-        working-directory: pr-source
-        env:
-          MCP_ENDPOINT: ${{ steps.preview.outputs.preview_url }}/mcp
-        run: node scripts/check-preview-mcp-health.mjs
 
   smoke:
     needs: [build, deploy]
@@ -337,7 +321,6 @@ jobs:
           MERGE_SHA: ${{ needs.build.outputs.merge_sha }}
           HEAD_REF: ${{ needs.build.outputs.head_ref }}
           HEAD_REPO: ${{ needs.build.outputs.head_repo }}
-          BROWSER_MCP_ENABLED: ${{ needs.deploy.outputs.browser_mcp_enabled }}
         with:
           script: |
             const { data: pr } = await github.rest.pulls.get({
@@ -360,9 +343,7 @@ jobs:
               "- Preview: " + process.env.PREVIEW_URL,
               "",
               "This is the general-purpose pre-merge application Preview. It builds every registered project and pinned capability from the prospective merge, deploys one isolated Worker, and runs the project UI smoke tests.",
-              process.env.BROWSER_MCP_ENABLED === "true"
-                ? "The optional Cloudflare Playwright MCP endpoint is also enabled at /mcp. Automated acceptance checks only /mcp/health; they do not initialize MCP or invoke browser tools. It is anonymous and must only be used with disposable, non-sensitive content. Browser Run lifecycle and usage remain Cloudflare-owned."
-                : "Optional browser MCP is disabled for this Preview. The application UI, project APIs, capabilities and assets are unaffected."
+              "The Cloudflare Playwright MCP endpoint is available at /mcp. It is anonymous and must only be used with synthetic, disposable, non-sensitive content. Browser Run lifecycle and usage remain Cloudflare-owned. The workflow does not initialize MCP or invoke browser tools."
             ].join("\n");
             await github.rest.issues.createComment({
               owner: context.repo.owner,
