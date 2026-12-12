@@ -4,6 +4,8 @@
 - Added the independently versioned AI capability and its shared client to Idea Garden.
 - Added an AI study panel for explain, summarize, practice and tutor tasks.
 - Added availability, loading and error states. Production AI remains disabled; the Preview environment enables the capability.
+- Enabled the shared platform Turnstile gate for project pages and project APIs.
+- Declared anonymous login as enabled and email/password login as disabled; added Supabase Data v1.1.0 helpers with independently gated email/password, OAuth and anonymous login.
 
 ## 0.1.0 — Release requested
 - Added Idea Garden as a full-stack sample app for the creator workspace kit.
