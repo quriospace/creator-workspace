@@ -21,17 +21,21 @@ The Preview browser flow was manually verified in a fresh browser profile: Turns
 - Chat messages remain in browser memory for the current session. Only the most recent transcript content fitting the 4,000-character context limit is sent with each follow-up; the server does not persist conversations.
 - AI tutor prompt simplified for concise, natural conversation; long instruction-like output is rejected at the capability boundary.
 - Idea statistics appear below the AI chat so the conversation is the primary feature.
+- Root `tsx` development dependency pinned to the previously declared baseline version after Preview dependency installation attempted to fetch an unavailable newer release.
 
 ## Verification boundaries
 - Full PR validation passed on commit `03f2000072022ef5027cd25bd9c5c8ebb8c7b`, including workspace, backend, browser, release and required aggregate jobs.
 - The deployed PR Preview build, deployment, MCP discovery and UI/project-manifest smoke checks passed on an earlier revision.
+- Latest Preview request [run #49033925163](https://github.com/quriospace/creator-workspace-kit/actions/runs/49033925163) failed during `npm install`: the unpinned `tsx` range resolved to `4.23.16`, whose tarball returned registry HTTP 404. No Preview build, deployment or smoke test ran. The root `tsx` dependency is now pinned to `4.20.6`; retry Preview after the new revision passes validation.
 - Preview AI status was verified by the deployed smoke test; that check does not invoke inference. Live inference must be rechecked against this prompt/output-handling revision.
 - The Playwright isolation test mocks the Supabase HTTP boundary. It verifies app-level session scoping, UI CRUD and reload behavior deterministically; it does not claim to exercise the live Supabase service.
 - Database isolation is covered separately by the synthetic two-user RLS test and policy review.
 - Live CAPTCHA-protected sign-in is not automated by the current Playwright test. The fresh-profile browser verification above is a manual Preview check.
 
 ## Next
-1. Deploy this revision to Preview and test a normal question, two contextual follow-ups, and a new-chat reset. Confirm answers are brief, relevant and complete, with no prompt instructions or internal annotations.
-2. After merge, verify immutable tags `capability/ai/v1.0.0` and `project/idea-garden/v0.2.0`.
-3. Verify the main-branch validation and downstream Production workflow triggered by the Worker configuration change; confirm Production retains `AI_ENABLED=false`.
-4. Keep Idea Garden off the public portfolio. Publishing it and enabling Production inference require separate review and decisions.
+1. Confirm the pinned dependency installs and all PR validation jobs pass.
+2. Retry the explicit Preview workflow; confirm build, deploy, MCP discovery and UI smoke checks complete.
+3. Test a normal AI question, two contextual follow-ups, and a new-chat reset. Confirm answers are brief, relevant and complete, with no prompt instructions or internal annotations.
+4. After merge, verify immutable tags `capability/ai/v1.0.0` and `project/idea-garden/v0.2.0`.
+5. Verify the main-branch validation and downstream Production workflow triggered by the Worker configuration change; confirm Production retains `AI_ENABLED=false`.
+6. Keep Idea Garden off the public portfolio. Publishing it and enabling Production inference require separate review and decisions.
