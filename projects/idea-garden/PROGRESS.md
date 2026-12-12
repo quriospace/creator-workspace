@@ -32,6 +32,9 @@ The Preview browser flow was manually verified in a fresh browser profile: Turns
 - Database isolation is covered separately by the synthetic two-user RLS test and policy review.
 - Live CAPTCHA-protected sign-in is not automated by the current Playwright test. The fresh-profile browser verification above is a manual Preview check.
 
+
+- Validation note: run #49040362593 exposed that the generalized pipe normalizer had dropped the existing `Example:` payload identity. The identity comparison was restored and the regression fixture now also covers the unusual closing-fence label. Run #49040516088 validates that correction; the final code-intent check and its math-function regression are included in the latest follow-up.
+
 ## Next
 1. Confirm the pinned dependency installs and all PR validation jobs pass.
 2. Retry the explicit Preview workflow; confirm build, deploy, MCP discovery and UI smoke checks complete.
