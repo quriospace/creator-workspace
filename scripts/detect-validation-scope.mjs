@@ -1,10 +1,10 @@
-import { appendFileSync, existsSync, writeFileSync } from "node:fs";
+import { appendFileSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-const GROUPS = ["workspace", "backend", "browser", "release", "mcp", "production", "release_tags"];
-const VALIDATION_GROUPS = ["workspace", "backend", "browser", "release", "mcp"];
+const GROUPS = ["workspace", "backend", "browser", "release", "production", "release_tags"];
+const VALIDATION_GROUPS = ["workspace", "backend", "browser", "release"];
 const emptyScope = () => Object.fromEntries(GROUPS.map(group => [group, false]));
 const fullValidation = () => Object.fromEntries(VALIDATION_GROUPS.map(group => [group, true]));
 function selectAllValidation(scope) { for (const group of VALIDATION_GROUPS) scope[group] = true; }
@@ -35,15 +35,12 @@ const workspaceScripts = new Set([
   "scripts/generate-runtime-registry.mjs", "scripts/project-routes.mjs",
   "scripts/validate-workspace.mjs", "scripts/validate-preview-artifact.mjs",
   "scripts/build-worker-assets.sh", "scripts/build-preview.sh",
-  "scripts/build-runtime.sh", "scripts/build-site.sh", "scripts/build-test-site.sh"
+  "scripts/build-runtime.sh", "scripts/build-site.sh", "scripts/build-test-site.sh",
+  "scripts/check-preview-mcp-health.mjs"
 ]);
 
-export function detectScope(files, { runAll = false, mcpSourcePresent = true } = {}) {
-  if (runAll) {
-    const scope = { ...emptyScope(), ...fullValidation() };
-    if (!mcpSourcePresent) scope.mcp = false;
-    return scope;
-  }
+export function detectScope(files, { runAll = false } = {}) {
+  if (runAll) return { ...emptyScope(), ...fullValidation() };
   const scope = emptyScope();
   for (const raw of files) {
     const file = raw.replace(/^\.\//, "").replace(/\\/g, "/");
@@ -58,8 +55,8 @@ export function detectScope(files, { runAll = false, mcpSourcePresent = true } =
     if (file.startsWith(".github/workflows/") || file.startsWith(".github/actions/")) {
       selectAllValidation(scope); continue;
     }
-    if (file.startsWith("tools/remote-playwright-mcp/") || file === "kit/manifest.json") {
-      scope.mcp = true; continue;
+    if (file === "kit/manifest.json") {
+      scope.workspace = true; continue;
     }
     if (file === "scripts/create-release-tags.sh" || file === "scripts/validate-release-requests.mjs") {
       scope.release = true; continue;
@@ -77,7 +74,8 @@ export function detectScope(files, { runAll = false, mcpSourcePresent = true } =
     }
     if (file.startsWith("tests/")) {
       if (["tests/validation-scope.test.mjs", "tests/project-routes.test.mjs",
-        "tests/runtime.test.ts", "tests/runtime-registry.test.mjs"].includes(file)) scope.workspace = true;
+        "tests/runtime.test.ts", "tests/runtime-registry.test.mjs",
+        "tests/preview-worker-config.test.mjs"].includes(file)) scope.workspace = true;
       else if (file === "tests/release-requests.test.mjs") scope.release = true;
       else selectAllValidation(scope);
       continue;
@@ -87,12 +85,8 @@ export function detectScope(files, { runAll = false, mcpSourcePresent = true } =
       else selectAllValidation(scope);
       continue;
     }
-    if (file.startsWith("platform/mcp/")) {
-      scope.workspace = true; scope.browser = true; scope.production = true; scope.mcp = true; continue;
-    }
     if (file.startsWith("platform/") || file.startsWith("src/") || file.startsWith("schemas/")) {
       scope.workspace = true; scope.browser = true; scope.production = true;
-      if ((file === "src/worker.ts" || file.startsWith("platform/runtime/")) && mcpSourcePresent) scope.mcp = true;
       continue;
     }
     if (file.startsWith("projects/") || file.startsWith("capabilities/") || file.startsWith("starter/")) {
@@ -106,7 +100,6 @@ export function detectScope(files, { runAll = false, mcpSourcePresent = true } =
     }
     selectAllValidation(scope);
   }
-  if (!mcpSourcePresent) scope.mcp = false;
   return scope;
 }
 
@@ -128,7 +121,7 @@ function resolveFiles() {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const result = resolveFiles();
-  const scope = detectScope(result.files, { runAll: result.runAll, mcpSourcePresent: existsSync("platform/mcp/src/index.ts") });
+  const scope = detectScope(result.files, { runAll: result.runAll });
   scope.base_sha = result.base; scope.head_sha = result.head;
   const output = GROUPS.map(group => group + "=" + scope[group] + "\n").join("");
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, output);

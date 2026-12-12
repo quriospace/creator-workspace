@@ -49,7 +49,7 @@ export default {
 
     if (url.pathname === "/mcp") {
       if (workerEnv.MCP_ENABLED !== "true" || !workerEnv.BROWSER) {
-        return new Response("Preview MCP is unavailable.", { status: 503 });
+        return new Response("Preview browser MCP is unavailable.", { status: 503 });
       }
 
       if (!["GET", "POST", "DELETE"].includes(request.method)) {
@@ -62,6 +62,7 @@ export default {
       return mcpHandler.fetch(request, workerEnv, ctx);
     }
 
+    // Preserve every existing application API and static-asset route.
     return worker.fetch(request, workerEnv as never, ctx);
   },
 };
