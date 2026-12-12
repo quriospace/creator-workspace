@@ -24,17 +24,18 @@ The Preview browser flow was manually verified in a fresh browser profile: Turns
 - Root `tsx` development dependency pinned to the previously declared baseline version after Preview dependency installation attempted to fetch an unavailable newer release.
 
 ## Verification boundaries
-- The complete required validation suite passed on code commit `dd04754459b383599542106d1b575d4f964b55ed` in run [#49040656017](https://github.com/quriospace/creator-workspace-kit/actions/runs/49040656017). This included the AI output-cleaning tests, browser tests, workspace builds, backend checks and release checks.
-- A later documentation-only tree assembly omitted the explicit programming-intent helper from the branch tree. This was caught before merge; the current follow-up restores the tested server and regression-test contents. Validation for the corrected branch head is pending in run [#49041122927](https://github.com/quriospace/creator-workspace-kit/actions/runs/49041122927).
-- The explicit Preview workflow is being retried against the corrected branch. It now includes two live AI inference checks for the exact fractions and Newton's-third-law failure patterns, in addition to MCP discovery and the deployed UI smoke test.
-- Preview AI and MCP endpoints are unauthenticated and have no rate limiting. The live smoke uses only generic educational prompts and makes two model calls per explicit Preview request. Use synthetic, disposable, non-sensitive content only.
+- All six required validation jobs passed on code/workflow commit `09963e3be0e8c35d254edef03143916f666453fe` in run [#49041261009](https://github.com/quriospace/creator-workspace-kit/actions/runs/49041261009), including the AI response regressions, browser tests, workspace builds, backend checks and release checks.
+- Preview run [#49041268471](https://github.com/quriospace/creator-workspace-kit/actions/runs/49041268471) built and deployed the prospective merge for that head. MCP discovery passed over Streamable HTTP and SSE, and the deployed UI smoke test passed.
+- The PR adds two live AI inference checks for the fractions and Newton's-third-law prompts. However, GitHub runs `issue_comment` Preview workflows from the default branch; the current default-branch workflow does not yet contain this PR's new AI smoke step. It will become active only after the workflow change is merged. The current Preview run therefore did not invoke live AI inference.
+- Until the new smoke step is active, live model behavior still needs manual verification in the deployed Preview. The exact reported prompts should be checked for empty pipe separators, repeated content and unsolicited code.
+- Preview AI and MCP endpoints are unauthenticated and have no rate limiting. The planned live smoke uses only generic educational prompts and makes two model calls per explicit Preview request. Use synthetic, disposable, non-sensitive content only.
 - The Playwright isolation test mocks the Supabase HTTP boundary. It verifies app-level session scoping, UI CRUD and reload behavior deterministically; it does not claim to exercise the live Supabase service.
 - Database isolation is covered separately by the synthetic two-user RLS test and policy review.
 - Live CAPTCHA-protected sign-in is not automated by the current Playwright test. The fresh-profile browser verification above is a manual Preview check.
 
 ## Next
-1. Confirm the corrected branch validation run [#49041122927](https://github.com/quriospace/creator-workspace-kit/actions/runs/49041122927) and the latest explicit Preview run complete successfully.
-2. Verify both live AI smoke cases pass, then manually inspect the Idea Garden chat in Preview for paragraph formatting, follow-up context and new-chat reset.
+1. Manually verify the fractions and Newton's-third-law prompts in the current Preview URL; confirm no pipe separators, repeated content or unsolicited code appears.
+2. After merge, request `/preview` again so the default-branch workflow runs the two live AI inference checks added by this PR.
 3. After merge, verify immutable tags `capability/ai/v1.0.0` and `project/idea-garden/v0.2.0`.
 4. Verify the main-branch validation and downstream Production workflow triggered by the Worker configuration change; confirm Production retains `AI_ENABLED=false`.
 5. Keep Idea Garden off the public portfolio. Publishing it and enabling Production inference require separate review and decisions.
