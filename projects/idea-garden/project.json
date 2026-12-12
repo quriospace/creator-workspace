@@ -8,6 +8,7 @@
   "status": "building",
   "framework": "react-vite",
   "server_entry": "server/index.ts",
+  "features": { "turnstile": true, "login": false, "anonymous_login": true },
   "capabilities": [
     {
       "id": "greeting",
@@ -16,8 +17,8 @@
     },
     {
       "id": "supabase-data",
-      "version": "1.0.0",
-      "tag": "capability/supabase-data/v1.0.0"
+      "version": "1.1.0",
+      "tag": "capability/supabase-data/v1.1.0"
     },
     {
       "id": "ai",

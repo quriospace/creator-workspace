@@ -8,7 +8,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@creator-workspace/supabase-data": "^1.0.0",
+    "@creator-workspace/supabase-data": "^1.1.0",
     "@creator-workspace/ai": "^1.0.0",
     "@supabase/supabase-js": "^2.57.4",
     "react": "^19.1.1",
