@@ -7,7 +7,7 @@ Use Cloudflare's official `@cloudflare/playwright-mcp` package as the browser-op
 - Cloudflare owns Browser Run session creation, provider identifiers, quotas and inactivity expiry.
 - The official Playwright MCP package owns browser operations and MCP tool definitions.
 - ChatGPT chooses tools, sequences operations, interprets results and decides whether a new MCP connection is appropriate.
-- Kit hosts/routes the Preview endpoint at Streamable HTTP `/mcp`. All non-MCP requests continue through the standard application Worker.
+- Kit exposes Streamable HTTP at `/mcp` for Workbench and legacy SSE at `/sse` for Cloudflare Playground. Both transports use the official agent and tool definitions. All non-MCP requests continue through the standard application Worker.
 - Production never builds this package or receives the Browser binding.
 
 Do not implement custom navigation, clicking, DOM inspection, screenshots, tab management, session APIs, session directories, active-session accounting, heartbeats, keep-alive, retries, re-acquisition or browser recovery.
@@ -23,7 +23,7 @@ Do not implement custom navigation, clicking, DOM inspection, screenshots, tab m
 
 ## Application route preservation
 
-`src/preview-worker.ts` handles only `/mcp` and `/mcp/health`. Every other request is delegated to `src/worker.ts`, preserving the existing `/api/*` dispatcher and Static Assets behaviour. The integration does not replace the application Worker or change project routes.
+`src/preview-worker.ts` handles `/mcp`, `/mcp/health`, `/sse` and `/sse/message`. Both MCP transports are routed to the same official agent binding. Every other request is delegated to `src/worker.ts`, preserving the existing `/api/*` dispatcher and Static Assets behaviour. The integration does not replace the application Worker or change project routes.
 
 ## Lifecycle facts and unresolved runtime questions
 
@@ -44,11 +44,11 @@ Until the supervised runtime experiment establishes module initialization behavi
 
 ## Validation and supervised experiment
 
-CI installs the pinned build dependencies and bundles the Preview Worker but does not send MCP initialize requests or invoke browser tools. Deployed application smoke tests do make ordinary Worker requests; their Browser Run implications remain part of the unresolved module-lifecycle question.
+CI installs the pinned build dependencies and bundles the Preview Worker. After deployment, a discovery smoke test initializes both `/mcp` and `/sse`, calls `tools/list`, and checks every input schema has root type `object`. It does not invoke browser tools, create a page or navigate to a site. Browser Run operation and lifecycle remain a separate supervised experiment.
 
 A separately authorized experiment can establish the remaining lifecycle facts:
 
-1. Connect ChatGPT to the Preview `/mcp` endpoint and record MCP initialization/tool discovery.
+1. Connect Workbench/ChatGPT to Preview `/mcp`, or Cloudflare Playground to `/sse`, and record MCP initialization/tool discovery.
 2. Invoke one harmless browser operation and record the provider-side session observation.
 3. Repeat an operation in the same MCP session and check whether the same browser session is reused.
 4. Start a genuinely fresh MCP session and compare the provider-side session observation.

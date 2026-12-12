@@ -21,7 +21,7 @@ test("the checked-in Preview Wrangler config always enables the official Cloudfl
   assert.equal(preview.vars.AI_ENABLED, "true");
   assert.equal(preview.vars.MCP_ENABLED, "true");
   assert.equal(preview.vars.MCP_AUTH_MODE, "none");
-  assert.deepEqual(config.assets.run_worker_first, ["/", "/api/*", "/mcp*"]);
+  assert.deepEqual(config.assets.run_worker_first, ["/", "/api/*", "/sse*", "/mcp*"]);
 });
 
 test("Preview-only bindings remain isolated from Production Wrangler config", () => {
@@ -49,6 +49,10 @@ test("Preview MCP delegates every non-MCP request to the standard app Worker", (
   assert.ok(previewWorker.includes("export { PlaywrightMCP as WorkspaceMCP }"));
   assert.ok(previewWorker.includes('url.pathname === "/mcp/health"'));
   assert.ok(previewWorker.includes('url.pathname === "/mcp"'));
+  assert.ok(previewWorker.includes('PlaywrightMCP.serveSSE("/sse"'));
+  assert.ok(previewWorker.includes('url.pathname === "/sse" || url.pathname === "/sse/message"'));
+  assert.ok(previewWorker.includes('"GET", "POST", "DELETE", "OPTIONS"'));
+  assert.ok(previewWorker.includes('"GET", "POST", "OPTIONS"'));
   assert.ok(previewWorker.includes("return worker.fetch(request, workerEnv as never, ctx);"));
   assert.ok(appWorker.includes('url.pathname.startsWith("/api/")'));
   assert.ok(appWorker.includes("return env.ASSETS.fetch(request)"));
@@ -61,6 +65,7 @@ test("trusted workflows install pinned MCP build dependencies and deploy the sta
   assert.ok(!workflow.includes("PREVIEW_BROWSER_MCP_ENABLED"));
   assert.ok(!workflow.includes("create-preview-wrangler-config"));
   assert.ok(!workflow.includes("check-preview-mcp-health"));
+  assert.ok(workflow.includes("node scripts/smoke-preview-mcp.mjs"));
   assert.ok(validationWorkflow.includes("run: npm run build:preview"));
   assert.ok(validationWorkflow.includes("Build the Preview Worker with the official Cloudflare Playwright MCP"));
   assert.ok(!validationWorkflow.includes("PREVIEW_BROWSER_MCP_ENABLED"));

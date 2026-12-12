@@ -131,7 +131,7 @@ jobs:
           if (bindings.length !== 1 || bindings[0].name !== "MCP_OBJECT" || bindings[0].class_name !== "WorkspaceMCP") throw new Error("Preview must bind only the official WorkspaceMCP Durable Object.");
           if (preview.vars?.MCP_ENABLED !== "true" || preview.vars?.MCP_AUTH_MODE !== "none") throw new Error("Preview MCP must be enabled and explicitly anonymous.");
           if (!config.compatibility_flags?.includes("no_websocket_standard_binary_type")) throw new Error("Preview MCP requires no_websocket_standard_binary_type.");
-          if (!config.assets?.run_worker_first?.includes("/mcp*")) throw new Error("Preview must route /mcp* to the Worker before static assets.");
+          if (!config.assets?.run_worker_first?.includes("/mcp*") || !config.assets?.run_worker_first?.includes("/sse*")) throw new Error("Preview must route both /mcp* and /sse* to the Worker before static assets.");
           NODE
           node --input-type=module <<'NODE'
           import fs from "node:fs";
@@ -290,6 +290,7 @@ jobs:
       contents: read
     env:
       E2E_BASE_URL: ${{ needs.deploy.outputs.preview_url }}
+      MCP_ENDPOINT: ${{ needs.deploy.outputs.preview_url }}
     steps:
       - name: Check out the exact prospective merge commit for its smoke test
         uses: actions/checkout@v4
@@ -301,6 +302,10 @@ jobs:
         with:
           node-version: 22
       - run: npm install --no-package-lock --no-audit --no-fund
+      - name: Install the MCP client used by the discovery smoke test
+        run: npm install --no-save --no-package-lock --no-audit --no-fund @modelcontextprotocol/sdk@1.17.5
+      - name: Verify MCP tool discovery over Streamable HTTP and SSE
+        run: node scripts/smoke-preview-mcp.mjs
       - run: npx playwright install --with-deps chromium
       - name: Smoke-test the deployed Preview and its generated project manifest
         run: npx playwright test tests/e2e/portfolio-smoke.spec.ts
@@ -343,7 +348,7 @@ jobs:
               "- Preview: " + process.env.PREVIEW_URL,
               "",
               "This is the general-purpose pre-merge application Preview. It builds every registered project and pinned capability from the prospective merge, deploys one isolated Worker, and runs the project UI smoke tests.",
-              "The Cloudflare Playwright MCP endpoint is available at /mcp. It is anonymous and must only be used with synthetic, disposable, non-sensitive content. Browser Run lifecycle and usage remain Cloudflare-owned. The workflow does not initialize MCP or invoke browser tools."
+              "The Cloudflare Playwright MCP is available over Streamable HTTP at /mcp and SSE at /sse (the documented Cloudflare Playground endpoint). CI verifies initialize/tools/list and object input schemas over both transports without invoking browser tools. The endpoint is anonymous and must only be used with synthetic, disposable, non-sensitive content. Browser Run lifecycle and usage remain Cloudflare-owned."
             ].join("\n");
             await github.rest.issues.createComment({
               owner: context.repo.owner,

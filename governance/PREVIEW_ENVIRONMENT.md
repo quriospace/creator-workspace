@@ -15,7 +15,7 @@ A `/preview` request builds the exact prospective merge commit, builds every reg
 - Preview-specific runtime variables and bindings are declared in the checked-in `wrangler.preview.jsonc`. It is the static, declarative source of truth; no script generates or post-processes Wrangler configuration.
 - The Production `wrangler.jsonc` remains free of Preview-only bindings. Durable Object class migrations and Preview bindings are declared in the Preview config so Cloudflare provisions isolated Preview namespaces.
 - Preview AI is enabled by default for every PR. The Preview URL and AI endpoint are public and currently have no rate limiting or authentication. Supervise demos, use invented/non-personal educational content, and monitor account usage.
-- CI builds the Preview Worker but does not send MCP initialize requests or invoke browser tools. Deployed UI smoke tests do make ordinary Worker requests; whether module initialization acquires Browser Run remains unverified.
+- CI builds the Preview Worker, then verifies MCP initialize and `tools/list` over both supported transports. The discovery smoke test does not invoke browser tools or navigate to a page. Deployed UI smoke tests also make ordinary Worker requests.
 
 ## Current integrations
 
@@ -31,9 +31,9 @@ Production configuration is independent and remains `AI_ENABLED=false`.
 
 ### Cloudflare Playwright MCP
 
-Every deployed Preview uses `src/preview-worker.ts`, which adds the official Cloudflare `@cloudflare/playwright-mcp` endpoint at Streamable HTTP `/mcp`.
+Every deployed Preview uses `src/preview-worker.ts`, which exposes the official Cloudflare `@cloudflare/playwright-mcp` agent over Streamable HTTP `/mcp` and legacy SSE `/sse` (with `/sse/message` for client messages). Cloudflare Playground's package documentation specifies `/sse`; Workbench uses `/mcp`.
 
-- The wrapper delegates every non-MCP request to the standard application Worker, preserving its `/api/*` handlers and static asset serving.
+- The wrapper delegates every non-MCP request to the standard application Worker, preserving its `/api/*` handlers and static asset serving. Wrangler routes both `/mcp*` and `/sse*` to the Worker before static assets.
 - The trusted static `wrangler.preview.jsonc` declares the Cloudflare `BROWSER` binding, the `WorkspaceMCP` Durable Object binding, `MCP_ENABLED=true`, anonymous Preview mode and the required `no_websocket_standard_binary_type` compatibility flag.
 - The pinned packages `@cloudflare/playwright-mcp@0.0.6` and `agents@0.0.109` are installed for Preview builds only. Production configuration and the Production Worker entrypoint remain unchanged.
 - Cloudflare owns Browser Run acquisition, provider session identifiers, quotas and inactivity expiry. The official Playwright MCP package owns browser tools. Kit adds no browser-operation implementation, session API, session directory, accounting, keep-alive, retry or recovery logic.
@@ -53,7 +53,7 @@ Capabilities that need no external binding are automatically composed and tested
 1. Open/update a PR and wait for GitHub to calculate a clean prospective merge commit.
 2. Comment `/preview`. The workflow builds the Preview Worker and deploys using the trusted static Preview config.
 3. Open the PR-specific Preview URL and verify the project UI, health/API routes, capabilities and assets using synthetic, disposable data.
-4. Connect ChatGPT to the Preview `/mcp` endpoint when browser MCP verification is required. Treat any live connection as potentially quota-affecting until module initialization behaviour has been verified; use only disposable content.
+4. Connect Workbench/ChatGPT to the Preview `/mcp` endpoint, or Cloudflare Playground to `/sse`, when MCP verification is required. The CI discovery smoke test only initializes and lists tools; it does not invoke browser tools. Use only disposable content for any later browser operation.
 5. Verify capability status and feature flows relevant to the PR. AI status should report available when Cloudflare accepts the trusted Preview Workers AI binding.
 6. The result is tied to the exact PR head and prospective merge SHA. Close the PR to trigger managed Preview cleanup.
 
