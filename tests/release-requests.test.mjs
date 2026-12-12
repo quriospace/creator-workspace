@@ -4,7 +4,7 @@ import { mkdtempSync,mkdirSync,readFileSync,rmSync,writeFileSync } from "node:fs
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { validateReleaseRequestChanges } from "../scripts/validate-release-requests.mjs";
+import { resolvePushBaseSha, validateReleaseRequestChanges } from "../scripts/validate-release-requests.mjs";
 const git=(root,...args)=>execFileSync("git",args,{cwd:root,encoding:"utf8"}).trim();
 
 function fixture(version="1.2.3",withRequest=false) {
@@ -29,6 +29,16 @@ test("validates an added request against its current manifest and exact portfoli
   try {
     const head=addRequests(root,[{name:"sample-project-v1.2.3.json",value:{project_id:"sample-project",version:"1.2.3",publish:true}}]);
     assert.deepEqual(validateReleaseRequestChanges({root,baseSha:base,headSha:head}),[{file:"releases/requests/sample-project-v1.2.3.json",kind:"project",id:"sample-project",version:"1.2.3"}]);
+  } finally {rmSync(root,{recursive:true,force:true});}
+});
+
+test("falls back to the pushed commit's first parent when the push before SHA is unavailable",()=>{
+  const {root,base}=fixture();
+  try {
+    const head=addRequests(root,[{name:"sample-project-v1.2.3.json",value:{project_id:"sample-project",version:"1.2.3",publish:true}}]);
+    const resolved=resolvePushBaseSha({root,baseSha:"f".repeat(40),headSha:head});
+    assert.equal(resolved,base);
+    assert.deepEqual(validateReleaseRequestChanges({root,baseSha:resolved,headSha:head}),[{file:"releases/requests/sample-project-v1.2.3.json",kind:"project",id:"sample-project",version:"1.2.3"}]);
   } finally {rmSync(root,{recursive:true,force:true});}
 });
 

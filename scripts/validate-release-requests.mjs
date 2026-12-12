@@ -8,6 +8,23 @@ const validVersion=value=>typeof value==="string"&&/^\d+\.\d+\.\d+$/.test(value)
 const readJson=file=>JSON.parse(readFileSync(file,"utf8"));
 const fail=message=>{throw new Error("Release request validation failed: "+message);};
 
+export function resolvePushBaseSha({root=process.cwd(),baseSha,headSha}={}) {
+  if(!baseSha||/^0+$/.test(baseSha)) return baseSha;
+  try {
+    execFileSync("git",["cat-file","-e",baseSha+"^{commit}"],{cwd:root,stdio:"ignore"});
+    return baseSha;
+  } catch {}
+  if(!headSha) fail("push base commit is unavailable and the push head SHA is missing");
+  try {
+    const parent=execFileSync("git",["rev-parse",headSha+"^"],{cwd:root,encoding:"utf8"}).trim();
+    console.warn("Push base commit "+baseSha+" is unavailable; comparing release requests against the pushed commit's first parent "+parent+".");
+    return parent;
+  } catch {
+    console.warn("Push base commit "+baseSha+" is unavailable and the pushed commit has no parent; validating changes from the root commit.");
+    return "0".repeat(40);
+  }
+}
+
 function changedPaths(root,baseSha,headSha) {
   if(!baseSha||!headSha) return [];
   const args=/^0+$/.test(baseSha)
@@ -62,8 +79,9 @@ export function validateReleaseRequestChanges({root=process.cwd(),baseSha,headSh
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href) {
   const event=process.env.EVENT_NAME;
-  const baseSha=event==="pull_request"?process.env.PR_BASE_SHA:process.env.PUSH_BEFORE_SHA;
+  let baseSha=event==="pull_request"?process.env.PR_BASE_SHA:process.env.PUSH_BEFORE_SHA;
   const headSha=event==="pull_request"?process.env.PR_HEAD_SHA:process.env.HEAD_SHA;
+  if(event==="push") baseSha=resolvePushBaseSha({baseSha,headSha});
   const validated=validateReleaseRequestChanges({baseSha,headSha});
   if(!validated.length) console.log("No new release request files in this change; append-only checks passed.");
   else for(const item of validated) console.log("Validated new "+item.kind+" release request "+item.file);
