@@ -133,7 +133,7 @@ test("removes repeated unrequested code and keeps one copy of its useful prose o
     fence,
     "For every action, there is an equal and opposite reaction.",
     "When you push a wall, the wall pushes back on you with the same force.",
-    fence
+    fence + "python"
   ].join("\n");
   const raw = "What is Newton's third law?\n\n" + [python, python, python, python].join("\n");
   const env: Env = { AI_ENABLED: "true", AI: { async run() { return { response: raw }; } } };

@@ -92,7 +92,8 @@ function cleanModelResponse(response: string, allowCode: boolean) {
       const compact: string[] = [];
       for (const part of parts) {
         const value = part.trim();
-        const identity = normalizedIdentity(value);
+        const example = value.match(/\bExample:\s*["“]([\s\S]*?)["”]\s*\)?$/i);
+        const identity = normalizedIdentity(example?.[1] || value);
         if (!identity || seenParts.has(identity)) continue;
         seenParts.add(identity);
         compact.push(value);
