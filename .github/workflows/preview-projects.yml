@@ -157,8 +157,8 @@ jobs:
           function normalizeRoute(value) {
           if (typeof value !== "string" || !value.startsWith("/") || value.startsWith("//") ||
           value.includes("?") || value.includes("#") || value.includes("\\") || value.includes("..")) fail("Invalid project route: " + value);
-          const route = value.toLowerCase().replace(/\\/+$/, "") || "/";
-          if (route !== "/" && !/^\\/[a-z0-9]+(?:-[a-z0-9]+)*(?:\\/[a-z0-9]+(?:-[a-z0-9]+)*)*$/.test(route)) fail("Invalid project route: " + value);
+          const route = value.toLowerCase().replace(/\/+$/, "") || "/";
+          if (route !== "/" && !/^\/[a-z0-9]+(?:-[a-z0-9]+)*(?:\\/[a-z0-9]+(?:-[a-z0-9]+)*)*$/.test(route)) fail("Invalid project route: " + value);
           return route;
           }
           function collectManifests(dir, found = new Map()) {
@@ -179,7 +179,7 @@ jobs:
           if (fs.existsSync(path.join(root, "capabilities"))) fail("Capability files must not be public");
           const worker = required("_worker.js");
           if (fs.statSync(worker).size < 100) fail("Worker bundle too small");
-          if (!fs.readFileSync(required(".assetsignore"), "utf8").trim().split(/\\r?\\n/).includes("_worker.js")) fail("Worker entrypoint must be excluded from static assets");
+          if (!fs.readFileSync(required(".assetsignore"), "utf8").trim().split(/\r?\n/).includes("_worker.js")) fail("Worker entrypoint must be excluded from static assets");
           const portfolio = JSON.parse(fs.readFileSync(required("portfolio/portfolio.json"), "utf8"));
           if (portfolio.schema_version !== 1 || !Array.isArray(portfolio.projects)) fail("Invalid portfolio manifest");
           const manifests = collectManifests(root), selected = [], seen = new Set();
@@ -276,10 +276,10 @@ jobs:
           output="$("$wrangler" preview --ignore-base-config --config wrangler.preview.jsonc --name "pr-$PR_NUMBER" --tag "$HEAD_SHA" --message "PR #$PR_NUMBER merge preview for $HEAD_SHA" --json 2>&1)"
           status=$?
           set -e
-          printf '%s\\n' "$output"
+          printf '%s\n' "$output"
           if [ "$status" -ne 0 ]; then exit "$status"; fi
-          json="$(printf '%s\\n' "$output" | sed -n '/^{/,$p')"
-          preview_url="$(printf '%s\\n' "$json" | jq -er '.preview.urls[0]')"
+          json="$(printf '%s\n' "$output" | sed -n '/^{/,$p')"
+          preview_url="$(printf '%s\n' "$json" | jq -er '.preview.urls[0]')"
           echo "preview_url=$preview_url" >> "$GITHUB_OUTPUT"
 
   smoke:
@@ -452,7 +452,7 @@ jobs:
           output="$("$wrangler" preview delete --name "pr-$PR_NUMBER" --skip-confirmation 2>&1)"
           status=$?
           set -e
-          printf '%s\\n' "$output"
+          printf '%s\n' "$output"
           if [ "$status" -ne 0 ]; then
             if printf '%s' "$output" | grep -Eqi 'not found|does not exist|no preview|could not find'; then
               echo "No Preview remained to clean up."
