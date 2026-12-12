@@ -6,7 +6,7 @@ Each project builds independently and emits a portable `dist/` artifact. Preview
 
 Home is an ordinary versioned project that owns `/`, selected or excluded through `releases/portfolio.json` and version-pinned like every other project. Every project API receives an explicit `buildType`; client builds receive `VITE_BUILD_TYPE`. Home's API currently returns hard-coded sample data in both modes and a catalogue generated from the selected project artifacts.
 
-Read AGENTS.md, governance/SESSION_PLAYBOOK.md, governance/PLATFORM_CONTRACT.md and governance/PREVIEW_ENVIRONMENT.md. PR Preview is the pre-merge integration environment: it builds every registered project and its pinned capabilities from the prospective merge commit and deploys with trusted Preview-only bindings. Production assembles portfolio-selected immutable releases. Preview uses Development Supabase values and separately provisioned Preview resources; never reuse Production resources.
+Read AGENTS.md, governance/SESSION_PLAYBOOK.md, governance/PLATFORM_CONTRACT.md and governance/PREVIEW_ENVIRONMENT.md. PR Preview is the general-purpose pre-merge integration environment: it builds every registered project and its pinned capabilities from the prospective merge commit and deploys with trusted Preview-only bindings. Production assembles portfolio-selected immutable releases. Preview uses Development Supabase values and separately provisioned Preview resources; never reuse Production resources. Every PR Preview includes the hosted Cloudflare Playwright MCP endpoint for ChatGPT at `/mcp`; it supplements rather than replaces the application Preview. Production remains unchanged.
 
 ## Repository boundaries
 
@@ -16,4 +16,4 @@ Read AGENTS.md, governance/SESSION_PLAYBOOK.md, governance/PLATFORM_CONTRACT.md 
 - `projects/<id>/` contains independent, versioned applications; `capabilities/<id>/` contains opt-in reusable packages and server modules.
 - Project-specific assets stay inside their project; there is no shared design-token layer until projects actually consume one.
 - `projects/index.json` is the project discovery registry; `releases/portfolio.json` pins the Production selection. `schemas/`, `kit/` and `wrangler.jsonc` contain contracts and hosting configuration; `governance/` contains operating documentation.
-- `tests/`, `supabase/` and `tools/` contain verification, backend resources and auxiliary developer tools.
+- `tests/` and `supabase/` contain verification and backend resources. Browser verification uses local Playwright tooling and the always-present Preview browser MCP endpoint.
