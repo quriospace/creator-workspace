@@ -1,6 +1,6 @@
 export type AITask = "explain" | "summarize" | "practice" | "tutor";
 export type AILearningLevel = "primary" | "middle" | "secondary" | "general";
-export interface AIRequest { task: AITask; input: string; level?: AILearningLevel; /** Optional prior conversation or reference material, treated as untrusted context. */ context?: string; }
+export interface AIRequest { task: AITask; input: string; level?: AILearningLevel; context?: string; }
 export interface AIStatus { available: boolean; tasks: AITask[]; }
 interface Payload { response?: unknown; error?: unknown; available?: unknown; tasks?: unknown; }
 

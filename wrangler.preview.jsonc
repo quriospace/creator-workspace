@@ -5,7 +5,8 @@
   "compatibility_date": "2026-11-29",
   "compatibility_flags": [
     "nodejs_compat",
-    "no_websocket_standard_binary_type"
+    "no_websocket_standard_binary_type",
+    "global_fetch_strictly_public"
   ],
   "migrations": [
     {

@@ -1,5 +1,6 @@
 export type RuntimeExecutionContext={waitUntil(promise:Promise<unknown>):void};
-export type ProjectCatalogueEntry={id:string;title:string;summary:string;category:string;version:string;path:string};
+export type ProjectFeatures={turnstile:boolean;login:boolean;anonymous_login:boolean};
+export type ProjectCatalogueEntry={id:string;title:string;summary:string;category:string;version:string;path:string;features?:ProjectFeatures;capabilities?:string[]};
 export type CapabilityServices=Readonly<Record<string,unknown>>;
 export type ApiContext<Env=unknown>={request:Request;env:Env;executionContext:RuntimeExecutionContext;capabilities:CapabilityServices;buildType:"preview"|"production";projects:readonly ProjectCatalogueEntry[]};
 export type CapabilityServiceContext<Env=unknown>={env:Env;capabilities:CapabilityServices;buildType:"preview"|"production";projects:readonly ProjectCatalogueEntry[]};
