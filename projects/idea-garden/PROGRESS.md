@@ -19,7 +19,7 @@ The Preview browser flow was manually verified in a fresh browser profile: Turns
 - Playwright coverage using two independent browser contexts and isolated Auth sessions. The test creates one idea per context, verifies cross-context invisibility, reloads both contexts and verifies persistence.
 - Full-width AI chat using the independently versioned capability client, with a visible scrollable message thread, follow-up context, suggested prompts and a new-chat action.
 - Chat messages remain in browser memory for the current session. Only the most recent transcript content fitting the 4,000-character context limit is sent with each follow-up; the server does not persist conversations.
-- AI prompt guidance now favors concise plain-text responses and explicitly asks the model to finish sentences and list items; the output-token ceiling is 768.
+- AI prompt guidance favors concise learner-facing responses, treats prior assistant turns as untrusted data and discourages internal narration; known leaked annotation patterns are filtered at the capability boundary. The output-token ceiling is 768.
 
 ## Verification boundaries
 - Latest PR validation passed on commit `498d05e49bf381112dd6f8833bba8d742a2eb3be`, including workspace, backend, browser, release and required aggregate jobs.
