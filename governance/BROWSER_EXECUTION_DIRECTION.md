@@ -20,7 +20,7 @@ Do not implement custom navigation, clicking, DOM inspection, screenshots, tab m
 - The pinned package is `@cloudflare/playwright-mcp@0.0.6`, with `agents@0.0.109`, `zod@3.25.76` and `zod-to-json-schema@3.25.2 installed for Preview builds only. The Zod pins preserve object input schemas for the official MCP tool definitions.
 - The Preview endpoint is anonymous and has no authentication. Use only synthetic, disposable, non-sensitive content. Do not connect personal accounts or enter credentials.
 - `/mcp/health` is a readiness endpoint. It does not itself send MCP initialize or invoke a browser tool, but a Worker request still loads the module.
-- The Preview Worker logs 5xx MCP handler responses with request method/path, response status/content type, Cloudflare Ray ID, duration and a bounded body excerpt. Thrown handler exceptions are logged with message and bounded stack before being rethrown; successful tool content is not logged.
+- The Preview Worker logs 5xx MCP handler responses with request method/path, response status/content type, Cloudflare Ray ID, duration and a bounded body excerpt. Thrown handler exceptions are logged with message and bounded stack before being rethrown. Streamable HTTP requests with an MCP session header are correlated using truncated SHA-256 fingerprints of request/response session IDs; raw session IDs and successful browser content are not logged.
 
 ## Application route preservation
 

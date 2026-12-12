@@ -23,6 +23,16 @@ const json = (value: unknown, status = 200) =>
     headers: { "content-type": "application/json; charset=utf-8" },
   });
 
+async function mcpSessionFingerprint(sessionId: string | null): Promise<string | null> {
+  if (!sessionId) return null;
+  try {
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(sessionId));
+    return Array.from(new Uint8Array(digest).slice(0, 8), byte => byte.toString(16).padStart(2, "0")).join("");
+  } catch {
+    return "unavailable";
+  }
+}
+
 async function handleMcpRequest(
   fetchMcp: () => Promise<Response>,
   request: Request,
@@ -30,9 +40,22 @@ async function handleMcpRequest(
   const startedAt = Date.now();
   const path = new URL(request.url).pathname;
   const rayId = request.headers.get("cf-ray");
+  const requestSessionFingerprint = await mcpSessionFingerprint(request.headers.get("mcp-session-id"));
 
   try {
     const response = await fetchMcp();
+    const responseSessionFingerprint = await mcpSessionFingerprint(response.headers.get("mcp-session-id"));
+    if (requestSessionFingerprint || responseSessionFingerprint) {
+      console.log("preview-mcp-session-request", {
+        method: request.method,
+        path,
+        status: response.status,
+        rayId,
+        durationMs: Date.now() - startedAt,
+        requestSessionFingerprint,
+        responseSessionFingerprint,
+      });
+    }
     if (response.status >= 500) {
       const responseBody = await response.clone().text().catch(() => "");
       console.error("preview-mcp-handler-response-error", {
@@ -41,6 +64,8 @@ async function handleMcpRequest(
         status: response.status,
         contentType: response.headers.get("content-type"),
         rayId,
+        requestSessionFingerprint,
+        responseSessionFingerprint,
         durationMs: Date.now() - startedAt,
         responseBody: responseBody.slice(0, 4000),
       });
@@ -51,6 +76,7 @@ async function handleMcpRequest(
       method: request.method,
       path,
       rayId,
+      requestSessionFingerprint,
       durationMs: Date.now() - startedAt,
       message: error instanceof Error ? error.message : String(error),
       stack: error instanceof Error ? error.stack?.slice(0, 4000) : undefined,
