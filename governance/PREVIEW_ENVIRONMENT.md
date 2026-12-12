@@ -1,6 +1,6 @@
 # PR Preview environment
 
-A `/preview` request builds the prospective merge commit, includes every registered project and pinned capability, deploys an isolated Worker with trusted default-branch configuration, and runs deployed UI smoke tests. Production is independently configured and is not deployed by this workflow.
+A `/preview` request is the only way to deploy a PR Preview. Pushes, PR synchronization and validation completion never deploy automatically. The request builds the prospective merge commit, includes every registered project and pinned capability, deploys an isolated Worker with trusted default-branch configuration, and runs deployed UI smoke tests. A newer `/preview` request for the same PR cancels an older in-progress request. Closing a PR automatically cleans up its managed Preview; cleanup is not a deployment. Production is independently configured and is not deployed by this workflow.
 
 ## Configuration and isolation
 
@@ -26,3 +26,15 @@ CI verifies MCP initialization and tool schemas, not browser operations or the c
 4. Close the PR to trigger managed Preview cleanup.
 
 Local Playwright uses the standard application Worker; deployed Preview uses the MCP-enabled Worker.
+
+
+## Production deployment
+
+Production is never deployed automatically by a push, PR merge, validation completion or Preview request.
+
+1. Merge the reviewed change to `main` and wait for the complete **Validate workspace** workflow to succeed for that exact main commit.
+2. Open **Actions → Deploy Cloudflare production → Run workflow** and select `main`.
+3. Set the required `confirm_production` input to true. The workflow independently verifies that the selected SHA is still the current `main` head and has a successful main-branch validation run.
+4. The Production environment's configured approval rules remain in force. The deploy job rechecks freshness immediately before deployment, serializes production deployments, and runs the configured production smoke test afterward.
+
+After all required validation jobs succeed on a main-branch push, the Validate workspace workflow creates eligible immutable project/capability release tags in a separate, permission-scoped job when an append-only release request was included. Creating a source-control tag is not a Preview or Production deployment.

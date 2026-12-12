@@ -1,9 +1,9 @@
-import { appendFileSync, writeFileSync } from "node:fs";
+import { appendFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-const GROUPS = ["workspace", "backend", "browser", "release", "production", "release_tags"];
+const GROUPS = ["workspace", "backend", "browser", "release", "release_tags"];
 const VALIDATION_GROUPS = ["workspace", "backend", "browser", "release"];
 const emptyScope = () => Object.fromEntries(GROUPS.map(group => [group, false]));
 const fullValidation = () => Object.fromEntries(VALIDATION_GROUPS.map(group => [group, true]));
@@ -18,16 +18,6 @@ function isDocumentation(file) {
   return /^(?:LICENSE|NOTICE|CODE_OF_CONDUCT|CONTRIBUTING)(?:\..+)?$/i.test(file);
 }
 
-const productionBuildScripts = new Set([
-  "scripts/build-capabilities.mjs", "scripts/build-project.mjs",
-  "scripts/prepare-project-sources.mjs", "scripts/generate-runtime-registry.mjs",
-  "scripts/project-routes.mjs", "scripts/build-worker-assets.sh",
-  "scripts/build-runtime.sh", "scripts/build-site.sh"
-]);
-const productionBuildConfig = new Set([
-  "package.json", "package-lock.json", "npm-shrinkwrap.json",
-  "pnpm-lock.yaml", "yarn.lock", "bun.lock", "bun.lockb", "wrangler.jsonc"
-]);
 const workspaceScripts = new Set([
   "scripts/detect-validation-scope.mjs", "scripts/build-capabilities.mjs",
   "scripts/build-project.mjs", "scripts/prepare-project-sources.mjs",
@@ -45,7 +35,7 @@ export function detectScope(files, { runAll = false } = {}) {
     const file = raw.replace(/^\.\//, "").replace(/\\/g, "/");
     if (!file || isDocumentation(file)) continue;
     if (file === "releases/portfolio.json") {
-      Object.assign(scope, { workspace: true, browser: true, release: true, production: true });
+      Object.assign(scope, { workspace: true, browser: true, release: true });
       continue;
     }
     if (/^releases\/requests\/[^/]+\.json$/.test(file)) {
@@ -83,24 +73,19 @@ export function detectScope(files, { runAll = false } = {}) {
       continue;
     }
     if (file.startsWith("scripts/")) {
-      if (workspaceScripts.has(file)) { scope.workspace = true; if (productionBuildScripts.has(file)) scope.production = true; }
+      if (workspaceScripts.has(file)) scope.workspace = true;
       else selectAllValidation(scope);
       continue;
     }
     if (file === "src/preview-worker.ts" || file === "src/preview-worker-router.mjs") { scope.workspace = true; scope.browser = true; continue; }
     if (file.startsWith("platform/") || file.startsWith("src/") || file.startsWith("schemas/")) {
-      scope.workspace = true; scope.browser = true; scope.production = true;
+      scope.workspace = true; scope.browser = true;
       continue;
     }
     if (file.startsWith("projects/") || file.startsWith("capabilities/") || file.startsWith("starter/")) {
       scope.workspace = true; scope.browser = true; continue;
     }
     if (file === ".gitignore") { scope.workspace = true; scope.browser = true; continue; }
-    if (productionBuildConfig.has(file)) {
-      selectAllValidation(scope);
-      scope.production = true;
-      continue;
-    }
     selectAllValidation(scope);
   }
   return scope;
@@ -129,5 +114,4 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   const output = GROUPS.map(group => group + "=" + scope[group] + "\n").join("");
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, output);
   else process.stdout.write(output);
-  if (process.env.SCOPE_JSON_PATH) writeFileSync(process.env.SCOPE_JSON_PATH, JSON.stringify(scope) + "\n");
 }
