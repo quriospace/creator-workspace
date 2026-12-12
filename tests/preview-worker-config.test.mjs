@@ -7,6 +7,8 @@ const productionConfig = JSON.parse(readFileSync(new URL("../wrangler.jsonc", im
 const workflow = readFileSync(new URL("../.github/workflows/preview-projects.yml", import.meta.url), "utf8");
 const validationWorkflow = readFileSync(new URL("../.github/workflows/validate-workspace.yml", import.meta.url), "utf8");
 const runtimeBuild = readFileSync(new URL("../scripts/build-runtime.sh", import.meta.url), "utf8");
+const previewBuild = readFileSync(new URL("../scripts/build-preview.sh", import.meta.url), "utf8");
+const previewWorkerBuild = readFileSync(new URL("../scripts/build-preview-worker.sh", import.meta.url), "utf8");
 const appWorker = readFileSync(new URL("../src/worker.ts", import.meta.url), "utf8");
 const localBrowserBuild = readFileSync(new URL("../scripts/build-test-site.sh", import.meta.url), "utf8");
 
@@ -30,15 +32,15 @@ test("Preview-only bindings remain isolated from Production Wrangler config", ()
   assert.ok(!productionConfig.compatibility_flags?.includes("no_websocket_standard_binary_type"));
 });
 
-test("deployed Preview always bundles MCP while local E2E uses the standard Worker", () => {
-  assert.ok(runtimeBuild.includes('if [ "$build_type" = "preview" ] && [ "${PREVIEW_LOCAL:-0}" != "1" ]; then'));
-  assert.ok(runtimeBuild.includes("npx esbuild src/preview-worker.ts"));
+test("Preview MCP bundling is isolated from the shared Production runtime build", () => {
   assert.ok(runtimeBuild.includes("npx esbuild src/worker.ts"));
+  assert.ok(!runtimeBuild.includes("src/preview-worker.ts"));
+  assert.ok(previewBuild.includes('if [ "${PREVIEW_LOCAL:-0}" != "1" ]; then'));
+  assert.ok(previewBuild.includes("bash scripts/build-preview-worker.sh"));
+  assert.ok(previewWorkerBuild.includes("npm install --no-save --no-package-lock --no-audit --no-fund @cloudflare/playwright-mcp@0.0.6 agents@0.0.109"));
+  assert.ok(previewWorkerBuild.includes("npx esbuild src/preview-worker.ts"));
+  assert.ok(!previewWorkerBuild.includes("src/worker.ts"));
   assert.ok(localBrowserBuild.includes("PREVIEW_LOCAL=1 bash scripts/build-preview.sh"));
-  assert.ok(!runtimeBuild.includes("PREVIEW_BROWSER_MCP_ENABLED"));
-  const install = runtimeBuild.indexOf("npm install --no-save --no-package-lock --no-audit --no-fund @cloudflare/playwright-mcp@0.0.6 agents@0.0.109");
-  const bundle = runtimeBuild.indexOf("npx esbuild src/preview-worker.ts");
-  assert.ok(install >= 0 && install < bundle, "MCP dependencies must be installed immediately before Preview Worker bundling");
   assert.ok(!workflow.includes("npm install --no-save --no-package-lock --no-audit --no-fund @cloudflare/playwright-mcp"));
   assert.ok(!validationWorkflow.includes("npm install --no-save --no-package-lock --no-audit --no-fund @cloudflare/playwright-mcp"));
 });

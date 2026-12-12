@@ -119,6 +119,7 @@ jobs:
           node --check scripts/validate-preview-artifact.mjs
           bash -n scripts/build-worker-assets.sh
           bash -n scripts/build-preview.sh
+          bash -n scripts/build-preview-worker.sh
           bash -n scripts/build-runtime.sh
           bash -n scripts/build-site.sh
           bash -n scripts/build-test-site.sh

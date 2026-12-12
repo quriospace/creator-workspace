@@ -35,7 +35,7 @@ const workspaceScripts = new Set([
   "scripts/generate-runtime-registry.mjs", "scripts/project-routes.mjs",
   "scripts/validate-workspace.mjs", "scripts/validate-preview-artifact.mjs",
   "scripts/build-worker-assets.sh", "scripts/build-preview.sh",
-  "scripts/build-runtime.sh", "scripts/build-site.sh", "scripts/build-test-site.sh",
+  "scripts/build-runtime.sh", "scripts/build-site.sh", "scripts/build-test-site.sh", "scripts/build-preview-worker.sh",
 ]);
 
 export function detectScope(files, { runAll = false } = {}) {

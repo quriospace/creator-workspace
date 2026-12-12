@@ -17,6 +17,7 @@ const cases = [
   ["starter source",["starter/react-vite/src/App.tsx"],{workspace:true,browser:true}],
   ["starter Markdown input",["starter/react-vite/README.md"],{workspace:true,browser:true}],
   ["route implementation",["scripts/project-routes.mjs"],{workspace:true,production:true}],
+  ["Preview Worker builder",["scripts/build-preview-worker.sh"],{workspace:true}],
   ["route unit test",["tests/project-routes.test.mjs"],{workspace:true}],
   ["Preview config test",["tests/preview-worker-config.test.mjs"],{workspace:true}],
   ["static Preview Wrangler config",["wrangler.preview.jsonc"],{workspace:true}],
@@ -59,7 +60,7 @@ test("combined changes union selected jobs",()=>{
   assert.deepEqual(detectScope(["governance/TESTING.md","scripts/project-routes.mjs","supabase/migrations/example.sql","releases/requests/demo-v1.0.0.json"]),expected({workspace:true,backend:true,release:true,production:true,release_tags:true}));
 });
 test("validation selection is independent from Production and release-tag decisions",()=>{
-  for(const file of ["projects/demo/src/App.tsx","capabilities/greeting/server/index.ts","starter/react-vite/src/App.tsx"]) assert.equal(detectScope([file]).production,false,file);
+  for(const file of ["projects/demo/src/App.tsx","capabilities/greeting/server/index.ts","starter/react-vite/src/App.tsx","scripts/build-preview.sh","scripts/build-preview-worker.sh"]) assert.equal(detectScope([file]).production,false,file);
   for(const file of ["platform/runtime/router.ts","src/worker.ts","schemas/project.schema.json","scripts/build-site.sh","scripts/generate-runtime-registry.mjs"]) assert.equal(detectScope([file]).production,true,file);
   assert.equal(detectScope(["releases/requests/demo-v1.0.0.json"]).production,false);
   assert.equal(detectScope(["releases/portfolio.json"]).production,true);
