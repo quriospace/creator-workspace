@@ -49,6 +49,7 @@ test("trusted workflows install pinned MCP build dependencies and deploy the sta
   assert.ok(workflow.includes("--config wrangler.preview.jsonc"));
   assert.ok(workflow.includes("npx playwright test tests/e2e/portfolio-smoke.spec.ts"));
   assert.ok(workflow.includes('preview.vars?.MCP_ENABLED !== "true"'));
+  assert.ok(!workflow.includes("MCP_AUTH_MODE"));
   assert.ok(!workflow.includes("PREVIEW_BROWSER_MCP_ENABLED"));
   assert.ok(!workflow.includes("create-preview-wrangler-config"));
   assert.ok(!workflow.includes("check-preview-mcp-health"));
