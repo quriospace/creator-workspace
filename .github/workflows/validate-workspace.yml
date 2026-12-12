@@ -79,6 +79,11 @@ jobs:
         run: npm run test:runtime-registry
       - name: Validate current workspace
         run: node scripts/validate-workspace.mjs
+      - name: Install optional Preview browser MCP build dependencies
+        env:
+          PREVIEW_BROWSER_MCP_ENABLED: "true"
+        if: ${{ env.PREVIEW_BROWSER_MCP_ENABLED == 'true' }}
+        run: npm install --no-save --no-package-lock --no-audit --no-fund @cloudflare/playwright-mcp@0.0.6 agents@0.0.109
       - name: Build the optional Preview browser MCP Worker without starting Browser Run
         env:
           PREVIEW_BROWSER_MCP_ENABLED: "true"

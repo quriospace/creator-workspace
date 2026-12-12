@@ -14,6 +14,7 @@ const appWorker = readFileSync(new URL("../src/worker.ts", import.meta.url), "ut
 const localBrowserBuild = readFileSync(new URL("../scripts/build-test-site.sh", import.meta.url), "utf8");
 const validationWorkflow = readFileSync(new URL("../.github/workflows/validate-workspace.yml", import.meta.url), "utf8");
 const healthCheck = readFileSync(new URL("../scripts/check-preview-mcp-health.mjs", import.meta.url), "utf8");
+const packageJson = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
 
 function run(env = {}) {
   const cwd = mkdtempSync(path.join(os.tmpdir(), "kit-preview-config-"));
@@ -110,9 +111,13 @@ test("the trusted workflow gates the optional MCP health check and keeps app smo
   assert.ok(workflow.includes("if: ${{ env.PREVIEW_BROWSER_MCP_ENABLED == 'true' }}"));
   assert.ok(workflow.includes("node scripts/check-preview-mcp-health.mjs"));
   assert.ok(workflow.includes("npx playwright test tests/e2e/portfolio-smoke.spec.ts"));
+  assert.ok(workflow.includes("npm install --no-save --no-package-lock --no-audit --no-fund @cloudflare/playwright-mcp@0.0.6 agents@0.0.109"));
+  assert.equal("@cloudflare/playwright-mcp" in packageJson.dependencies, false);
+  assert.equal("agents" in packageJson.dependencies, false);
   assert.ok(healthCheck.includes('method: "GET"'));
   assert.ok(!healthCheck.includes("initialize"));
   assert.ok(validationWorkflow.includes('PREVIEW_BROWSER_MCP_ENABLED: "true"'));
+  assert.ok(validationWorkflow.includes("npm install --no-save --no-package-lock --no-audit --no-fund @cloudflare/playwright-mcp@0.0.6 agents@0.0.109"));
   assert.ok(validationWorkflow.includes("run: npm run build:preview"));
 });
 
