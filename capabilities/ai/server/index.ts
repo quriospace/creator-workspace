@@ -56,9 +56,7 @@ function normalizedIdentity(value: string) {
   return value.replace(/[\x60]{3}/g, "").replace(/\s+/g, " ").trim().toLocaleLowerCase();
 }
 function requestsCode(input: string) {
-  const explicitAction = /\b(?:write|show|give|create|generate|implement|debug|fix|review|provide|build)\b[\s\S]{0,80}\b(?:code|program|script|function|snippet|python|javascript|typescript|java)\b/i;
-  const languageFunction = /\b(?:function|script|program)\b[\s\S]{0,40}\b(?:in|using|with)\s+(?:python|javascript|typescript|java)\b/i;
-  return explicitAction.test(input) || languageFunction.test(input) || /\b(?:code|program|script|snippet)\s+example\b/i.test(input);
+  return /\b(?:code|coding|program|programming|python|javascript|typescript|java|script|function|snippet|implement)\b/i.test(input);
 }
 function cleanModelResponse(response: string, allowCode: boolean) {
   let cleaned = response

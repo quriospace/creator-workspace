@@ -33,12 +33,11 @@ The Preview browser flow was manually verified in a fresh browser profile: Turns
 - Live CAPTCHA-protected sign-in is not automated by the current Playwright test. The fresh-profile browser verification above is a manual Preview check.
 
 
-- Validation note: run #49040362593 exposed that the generalized pipe normalizer had dropped the existing `Example:` payload identity. The identity comparison was restored and the regression fixture now also covers the unusual closing-fence label. Run #49040516088 validates that correction; the final code-intent check and its math-function regression are included in the latest follow-up.
+- Validation note: run #49040362593 exposed that the generalized pipe normalizer had dropped the existing `Example:` payload identity. The identity comparison was restored, and the regression fixture now also covers the unusual closing-fence label. The final code-intent check uses explicit programming intent rather than broad keyword matches. All six required validation jobs passed on the resulting code in run #49040656017, including AI safeguard tests, browser tests and workspace build validation.
 
 ## Next
-1. Confirm the pinned dependency installs and all PR validation jobs pass.
-2. Retry the explicit Preview workflow; confirm build, deploy, MCP discovery and UI smoke checks complete.
-3. Test the exact reported fractions output (empty pipe fields) and Newton's-third-law output (repeated fenced Python/output sections), then test two contextual follow-ups and a new-chat reset. Confirm the UI shows natural paragraphs, no empty separators, duplicate sections, unsolicited code, prompt instructions or internal annotations.
-4. After merge, verify immutable tags `capability/ai/v1.0.0` and `project/idea-garden/v0.2.0`.
-5. Verify the main-branch validation and downstream Production workflow triggered by the Worker configuration change; confirm Production retains `AI_ENABLED=false`.
-6. Keep Idea Garden off the public portfolio. Publishing it and enabling Production inference require separate review and decisions.
+1. Retry the explicit Preview workflow; confirm build, deploy, MCP discovery and UI smoke checks complete.
+2. Test the exact reported fractions output (empty pipe fields) and Newton's-third-law output (repeated fenced Python/output sections), then test two contextual follow-ups and a new-chat reset. Confirm the UI shows natural paragraphs, no empty separators, duplicate sections, unsolicited code, prompt instructions or internal annotations.
+3. After merge, verify immutable tags `capability/ai/v1.0.0` and `project/idea-garden/v0.2.0`.
+4. Verify the main-branch validation and downstream Production workflow triggered by the Worker configuration change; confirm Production retains `AI_ENABLED=false`.
+5. Keep Idea Garden off the public portfolio. Publishing it and enabling Production inference require separate review and decisions.

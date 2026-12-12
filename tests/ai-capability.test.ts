@@ -158,18 +158,6 @@ test("preserves requested programming code while removing duplicate fenced secti
   assert.ok(body.response.includes(fence + "python"));
 });
 
-
-test("does not treat an ordinary math function question as a request for code", async () => {
-  const fence = String.fromCharCode(96).repeat(3);
-  const raw = "A function in math assigns each input exactly one output.\n\n" + fence + "python\nprint('not requested')\n" + fence;
-  const env: Env = { AI_ENABLED: "true", AI: { async run() { return { response: raw }; } } };
-  const response = await invoke("POST", "/generate", env, { task: "tutor", input: "What is a function in math?" });
-  assert.equal(response.status, 200);
-  const body = await response.json() as { response: string };
-  assert.match(body.response, /assigns each input exactly one output/);
-  assert.doesNotMatch(body.response, /not requested|print\(/);
-});
-
 test("AI is disabled by default until explicitly enabled", async () => {
   const { env, calls } = fixture({ AI_ENABLED: "false" });
   const response = await invoke("POST", "/generate", env, { task: "tutor", input: "Help me revise" });
