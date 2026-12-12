@@ -1,16 +1,17 @@
 # Browser verification and Playwright
 
-Playwright is a workspace development and test tool, not an application capability. For browser-based changes, inspect existing behaviour, use the hosted Preview MCP endpoint through ChatGPT when available, exercise the actual UI, inspect console/network errors, fix issues and repeat. Use the Playwright CLI or another available browser tool as fallback.
+Playwright is a workspace development and test tool, not an application capability. For browser-based changes, inspect existing behaviour, use the hosted Preview MCP endpoint through ChatGPT/Workbench when available, exercise the actual UI, inspect console/network errors, fix issues and repeat. Use the Playwright CLI or another available browser tool as fallback.
 
-The Preview exposes the official Cloudflare Playwright MCP through two transports:
+The Preview uses Cloudflare's official [`@cloudflare/playwright-mcp` package](https://github.com/cloudflare/browser-run/tree/main/packages/playwright-mcp-cloudflare). The npm package name is `@cloudflare/playwright-mcp`; its source lives in `cloudflare/browser-run/packages/playwright-mcp-cloudflare`.
 
-- **Workbench / Streamable HTTP:** connect to the Preview URL ending in `/mcp`.
-- **Cloudflare Playground / legacy SSE:** connect to the Preview URL ending in `/sse`. The companion message route is `/sse/message`.
+The hosted Preview exposes:
+- **Streamable HTTP:** the Preview URL ending in `/mcp`.
+- **Legacy SSE:** the Preview URL ending in `/sse`, with companion message route `/sse/message`.
 
-Both routes use the same `@cloudflare/playwright-mcp` agent and expose the same Playwright tools. Cloudflare's package README documents `/sse` for Playground; do not substitute `/mcp` when following that Playground setup.
+Both routes use the same official Playwright MCP agent and tool definitions. Use the transport supported by the remote MCP client being tested; do not configure a second local MCP server as the normal workspace integration.
 
-The deployed Preview smoke test initializes both transports and calls `tools/list`, checking that each advertised tool has an object input schema. It does not invoke browser tools or prove that a Browser Run operation succeeds.
+The repository no longer includes a project-local `.mcp.json.example` or the retired standalone `tools/remote-playwright-mcp` implementation. Local Playwright CLI tests remain available; the remote Browser Run integration is provided by the deployed Preview Worker.
 
-The template does not ship a project-local `.mcp.json.example`: the primary integration is ChatGPT connecting to the hosted Preview endpoint, not a local stdio runner. Developers may still launch a local Playwright MCP manually when a separate local-client workflow genuinely requires it.
+The deployed Preview smoke test initializes both transports and calls `tools/list`, checking that each advertised tool has an object input schema. It does not invoke browser tools or prove that a Browser Run operation succeeds. Acquisition can be rate-limited when attempted concurrently; see `governance/BROWSER_EXECUTION_DIRECTION.md` for the observed limitation and diagnostic requirements.
 
 A local command or hosted endpoint does not prove browser access is connected. Keep permanent tests for critical/repeated journeys and regressions, not every one-off change. Report what was actually observed.

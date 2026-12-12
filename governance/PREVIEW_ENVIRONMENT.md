@@ -1,6 +1,6 @@
 # PR Preview environment
 
-A `/preview` request builds the exact prospective merge commit, builds every registered project and its pinned capability dependency graph, assembles the application runtime, deploys it with trusted configuration, and runs deployed UI smoke tests. Preview is the general-purpose pre-merge integration environment for project UI, project APIs, capability routes, assets and integrations. The official Cloudflare Playwright MCP endpoint is included in every Preview for ChatGPT integration.
+A `/preview` request builds the exact prospective merge commit, builds every registered project and its pinned capability dependency graph, assembles the application runtime, deploys it with trusted configuration, and runs deployed UI smoke tests. Preview is the general-purpose pre-merge integration environment for project UI, project APIs, capability routes, assets and integrations. The official Cloudflare Playwright MCP endpoint is included in every Preview for remote browser verification.
 
 ## Hosting and source isolation
 
@@ -29,18 +29,26 @@ The trusted Preview config declares the Workers AI binding and `AI_ENABLED=true`
 
 Production configuration is independent and remains `AI_ENABLED=false`.
 
-### Cloudflare Playwright MCP
+### Cloudflare Playwright MCP / Browser Run
 
-Every deployed Preview uses `src/preview-worker.ts`, which exposes the official Cloudflare `@cloudflare/playwright-mcp` agent over Streamable HTTP `/mcp` and legacy SSE `/sse` (with `/sse/message` for client messages). Cloudflare Playground's package documentation specifies `/sse`; Workbench uses `/mcp`.
+Every deployed Preview uses `src/preview-worker.ts), which exposes the official [`@cloudflare/playwright-mcp` package](https://github.com/cloudflare/browser-run/tree/main/packages/playwright-mcp-cloudflare) over Streamable HTTP `/mcp` and legacy SSE `/sse` (with `/sse/message`). The npm package name remains `@cloudflare/playwright-mcp`; its source repository path is `cloudflare/browser-run/packages/playwright-mcp-cloudflare`.
 
 - The wrapper delegates every non-MCP request to the standard application Worker, preserving its `/api/*` handlers and static asset serving. Wrangler routes both `/mcp*` and `/sse*` to the Worker before static assets.
 - The trusted static `wrangler.preview.jsonc` declares the Cloudflare `BROWSER` binding, the `WorkspaceMCP` Durable Object binding, `MCP_ENABLED=true`, anonymous Preview mode and the required `no_websocket_standard_binary_type` compatibility flag.
-- The pinned Preview build dependencies are `@cloudflare/playwright-mcp@0.0.6`, `agents@0.0.109`, `zod@3.25.76` and `zod-to-json-schema@3.25.2`. The Zod pin is required because Microsoft Playwright MCP constructs tool schemas with the default `zod` import, while `zod-to-json-schema` consumes the Zod v3 schema representation. An unconstrained install can resolve Zod v4 and produce tool input schemas without the required root `type: "object"`. `scripts/check-preview-mcp-schema-deps.mjs` guards this compatibility before Worker bundling. Production configuration and the Production Worker entrypoint remain unchanged.
+- The pinned Preview build dependencies are `@cloudflare/playwright-mcp@0.0.6`, `agents@0.0.109`, `zod@3.25.76` and `zod-to-json-schema@3.25.2`. The Zod pins preserve valid object input schemas for the official MCP tool definitions. `scripts/check-preview-mcp-schema-deps.mjs` guards this compatibility before Worker bundling.
 - Cloudflare owns Browser Run acquisition, provider session identifiers, quotas and inactivity expiry. The official Playwright MCP package owns browser tools. Kit adds no browser-operation implementation, session API, session directory, accounting, keep-alive, retry or recovery logic.
-- ChatGPT is the primary client. The endpoint is anonymous; use only synthetic, disposable, non-sensitive content. Do not connect personal accounts or enter credentials.
+- The endpoint is anonymous; use only synthetic, disposable, non-sensitive content. Do not connect personal accounts or enter credentials.
 - `/mcp/health` is a readiness response, not proof of MCP initialization, tool discovery, browser acquisition, session reuse or recovery.
 
-The official factory creates a connection promise at module scope. Source inspection has not established whether that starts Browser Run acquisition during Worker module initialization. Until the supervised experiment answers this, do not assume deployment, cold starts, health checks, ordinary application requests or UI smoke tests are quota-neutral. No live Browser Run experiment is performed by CI.
+#### Observed concurrency and operation limitations
+
+The 2026-12-12 supervised Workbench logs show three acquisition attempts within approximately 2 ms. Two returned plain-text `Rate limit exceeded`; the third succeeded and was closed. The integration tried to parse the plain-text errors as JSON, so its event log displayed a JSON parse error rather than preserving the provider message and response metadata. The exact concurrency threshold and retry-after interval remain unknown. Do not interpret the integration's parser status 500 as the provider's HTTP status.
+
+The named Quick Tunnel MCP integration successfully listed 18 tools with object schemas. A separate direct Browser Run acquisition succeeded and was closed. However, browser tool invocations through the connected Preview MCP returned Cloudflare Worker Error 1101 before an operation result was produced. A complete same-session/fresh-session browser lifecycle is therefore not yet verified. See `governance/BROWSER_EXECUTION_DIRECTION.md` for the exact observed sequence and required follow-up.
+
+### Workspace MCP and browser sessions
+
+The Preview MCP endpoint is anonymous. It is a Preview-only developer integration and must be used only with disposable, non-sensitive browser content. Browser Run lifecycle and quotas remain Cloudflare-owned; do not add Kit-owned session tracking or acquisition recovery logic.
 
 ## Adding another capability integration
 
@@ -53,7 +61,7 @@ Capabilities that need no external binding are automatically composed and tested
 1. Open/update a PR and wait for GitHub to calculate a clean prospective merge commit.
 2. Comment `/preview`. The workflow builds the Preview Worker and deploys using the trusted static Preview config.
 3. Open the PR-specific Preview URL and verify the project UI, health/API routes, capabilities and assets using synthetic, disposable data.
-4. Connect Workbench/ChatGPT to the Preview `/mcp` endpoint, or Cloudflare Playground to `/sse`, when MCP verification is required. The CI discovery smoke test only initializes and lists tools; it does not invoke browser tools. Use only disposable content for any later browser operation.
+4. Connect the remote MCP client to the Preview `/mcp` endpoint (or the documented `/sse` transport when required). CI discovery verifies initialization and tool schemas only; it does not verify browser operations.
 5. Verify capability status and feature flows relevant to the PR. AI status should report available when Cloudflare accepts the trusted Preview Workers AI binding.
 6. The result is tied to the exact PR head and prospective merge SHA. Close the PR to trigger managed Preview cleanup.
 
