@@ -1,5 +1,5 @@
 import {test,expect} from "@playwright/test";
-test("home route, home API, build context and project APIs are available",async({page})=>{
+ await page.goto("/");await expect(page).toHaveURL(/\/$/);
  await page.goto("/");await expect(page).toHaveURL(/\\/$/);
  const home=await page.request.get("/api/projects/home/");expect(home.ok()).toBeTruthy();const data=await home.json();expect(data.schema_version).toBe(1);expect(["preview","production"]).toContain(data.buildType);expect(data.display_name).toBe("Curious Creator");expect(Array.isArray(data.projects)).toBeTruthy();
  const platform=await page.request.get("/api/platform/health");expect(await platform.json()).toMatchObject({ok:true,runtime:"creator-workspace",buildType:data.buildType});
