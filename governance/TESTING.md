@@ -2,12 +2,12 @@
 
 One shared job compares the validated base and head SHAs, classifies the changed paths, and publishes a scope artifact. Four independent validation jobs run in parallel when selected: workspace, backend, browser and release. A final required job verifies that every selected job succeeded and that no selected job was silently skipped.
 
-- **Workspace:** route normalization/collision tests, runtime API tests, runtime registry tests, workflow syntax, script syntax, static Preview Wrangler configuration tests, project creation, isolated project builds and assembled Preview/Production build checks. It installs the pinned Preview-only MCP build dependencies and bundles the Preview Worker with the official Cloudflare Playwright MCP. The build itself does not initialize MCP or invoke browser tools.
+- **Workspace:** route normalization/collision tests, runtime API tests, runtime registry tests, workflow syntax, script syntax, static Preview Wrangler configuration tests, project creation, isolated project builds and assembled Preview/Production build checks. It installs the pinned Preview-only MCP build dependencies and bundles the Preview Worker with the official Cloudflare Playwright MCP. This build does not initialize MCP or invoke browser tools.
 - **Backend:** static Supabase schema, policy and data-contract validation.
 - **Browser:** Playwright UI and API tests. Unit suites are not rerun inside browser tests.
 - **Release:** validation of actual newly added PR release requests against their manifests and portfolio selection; rejection of modified/deleted/renamed existing requests; immutable tag creation, idempotency, multi-commit push handling and portfolio publication tests.
 
-Every deployed Preview includes the `/mcp` endpoint. CI does not initialize MCP or invoke browser tools. The deployed UI smoke test makes ordinary Worker requests; whether the official factory's module-scope connection promise acquires Browser Run during Worker initialization remains unverified, so these requests must not be assumed quota-neutral.
+The separate deployed Preview smoke workflow initializes MCP over both Streamable HTTP and SSE, then calls `tools/list` and verifies the returned input schemas. Its Playwright smoke test checks the deployed application UI and project manifest. CI does not invoke MCP browser tools. The complete Browser Run session lifecycle—including same-session continuity and a fresh-session lifecycle—remains unverified.
 
 Markdown documentation does not need a separate scope category: documentation-only diffs in the root documentation files, `governance/` and `docs/` select no application jobs. Markdown under project, capability, starter or other build-input paths follows its owning path's validation mapping. Unknown source, test, script or configuration paths select every validation job rather than silently skipping checks.
 
