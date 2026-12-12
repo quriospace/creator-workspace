@@ -55,7 +55,8 @@ export default function App() {
     return () => controller.abort();
   }, [session]);
   useEffect(() => {
-    chatThreadRef.current?.scrollTo({ top: chatThreadRef.current.scrollHeight, behavior: "smooth" });
+    const thread = chatThreadRef.current;
+    thread?.scrollTo({ top: thread.scrollHeight, behavior: "smooth" });
   }, [chatMessages, aiBusy]);
   async function askAI(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
