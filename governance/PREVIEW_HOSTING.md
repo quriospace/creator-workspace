@@ -1,6 +1,6 @@
 # Cloudflare Workers hosting and previews
 
-One Cloudflare Worker with Static Assets serves the workspace. Wrangler's main entry is the compiled `_site/_worker.js`; `src/worker.ts` is the provider adapter. Worker-first routing is enabled for `/` and `/api/*`, so root asset handling and the API dispatcher run before static-asset matching. Platform APIs use `/api/platform/*`, capabilities `/api/capabilities/<id>/*`, and project APIs `/api/projects/<id>/*`. No Worker/deployment per project.
+One Cloudflare Worker with Static Assets serves the workspace. Wrangler's main entry is the compiled `_site/_worker.js`; `src/worker.ts` is the standard application entrypoint. Worker-first routing is enabled for `/` and `/api/*`, so the application API dispatcher and root asset handling run before static-asset matching. Platform APIs use `/api/platform/*`, capabilities `/api/capabilities/<id>/*`, and project APIs `/api/projects/<id>/*`. There is no Worker/deployment per project.
 
 ## Project artifact boundary
 
@@ -16,4 +16,6 @@ Preview is requested only by an authorized `/preview` PR comment. It builds the 
 
 The shared project contract exposes `buildType` (`preview` or `production`) to every project server API and `VITE_BUILD_TYPE` to client builds. This is not a data privacy mechanism. Supabase account separation remains the data boundary; privacy and data-source integration are separate follow-up work.
 
-Remote Playwright MCP is a separate developer-tool Worker.
+## Optional Preview browser MCP
+
+The normal Preview serves the application Worker without browser infrastructure. A supervised browser experiment can opt in through `PREVIEW_BROWSER_MCP_ENABLED=true`. The build then uses `src/preview-worker.ts`, which adds `/mcp` while forwarding every other request to `src/worker.ts`. This remains a Preview-only developer endpoint, not a project capability or Production service.
