@@ -77,7 +77,7 @@ export function detectScope(files, { runAll = false } = {}) {
     if (file.startsWith("tests/")) {
       if (["tests/validation-scope.test.mjs", "tests/project-routes.test.mjs",
         "tests/runtime.test.ts", "tests/runtime-registry.test.mjs",
-        "tests/preview-worker-config.test.mjs"].includes(file)) scope.workspace = true;
+        "tests/preview-worker-config.test.mjs", "tests/preview-worker-routing.test.mjs"].includes(file)) scope.workspace = true;
       else if (file === "tests/release-requests.test.mjs") scope.release = true;
       else selectAllValidation(scope);
       continue;
@@ -87,6 +87,7 @@ export function detectScope(files, { runAll = false } = {}) {
       else selectAllValidation(scope);
       continue;
     }
+    if (file === "src/preview-worker.ts" || file === "src/preview-worker-router.mjs") { scope.workspace = true; scope.browser = true; continue; }
     if (file.startsWith("platform/") || file.startsWith("src/") || file.startsWith("schemas/")) {
       scope.workspace = true; scope.browser = true; scope.production = true;
       continue;

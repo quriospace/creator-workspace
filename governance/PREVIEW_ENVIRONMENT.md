@@ -35,21 +35,17 @@ Every deployed Preview uses `src/preview-worker.ts`, which exposes the official 
 
 - The wrapper delegates every non-MCP request to the standard application Worker, preserving its `/api/*` handlers and static asset serving. Wrangler routes both `/mcp*` and `/sse*` to the Worker before static assets.
 - The trusted static `wrangler.preview.jsonc` declares the Cloudflare `BROWSER` binding, the `WorkspaceMCP` Durable Object binding, `MCP_ENABLED=true`, anonymous Preview mode and the required `no_websocket_standard_binary_type` compatibility flag.
-- The pinned Preview build dependencies are `@cloudflare/playwright-mcp@0.0.6`, `agents@0.0.109`, `zod@3.25.76` and `zod-to-json-schema@3.25.2`. The Zod pins preserve valid object input schemas for the official MCP tool definitions. `scripts/check-preview-mcp-schema-deps.mjs` guards this compatibility before Worker bundling.
+- The pinned Preview build dependencies are `@cloudflare/playwright-mcp@0.0.6`, `agents@0.0.109`, `zod@3.25.76` and `zod-to-json-schema@3.25.2`. The Zod v3 and converter pins preserve object input schemas for the official MCP tool definitions; `scripts/check-preview-mcp-schema-deps.mjs` guards this compatibility before Worker bundling. Update these pins only in a dedicated compatibility change: verify the official package's dependency expectations, update the compatibility assertion if needed, run workspace validation and the Preview build, then verify deployed MCP discovery.
 - Cloudflare owns Browser Run acquisition, provider session identifiers, quotas and inactivity expiry. The official Playwright MCP package owns browser tools. Kit adds no browser-operation implementation, session API, session directory, accounting, keep-alive, retry or recovery logic.
 - The endpoint is anonymous; use only synthetic, disposable, non-sensitive content. Do not connect personal accounts or enter credentials.
 - `/mcp/health` is a readiness response, not proof of MCP initialization, tool discovery, browser acquisition, session reuse or recovery.
-- The Preview Worker records 5xx responses from the official MCP handlers with method, path, status, content type, Cloudflare Ray ID, duration and a bounded response-body excerpt. Thrown handler exceptions are logged with message and bounded stack before being rethrown. Successful MCP responses and browser content are not logged.
+- The Preview Worker records 5xx responses with method, path, status, content type, Cloudflare Ray ID, duration and a fixed error classification. Thrown handler exceptions use a fixed classification; response bodies, exception messages and stack traces are not logged. MCP session correlation uses truncated SHA-256 fingerprints, never raw session IDs.
 
 #### Observed concurrency and operation limitations
 
 The 2026-12-12 supervised Workbench logs show three acquisition attempts within approximately 2 ms. Two returned plain-text `Rate limit exceeded`; the third succeeded and was closed. The integration tried to parse the plain-text errors as JSON, so its event log displayed a JSON parse error rather than preserving the provider message and response metadata. The exact concurrency threshold and retry-after interval remain unknown. Do not interpret the integration's parser status 500 as the provider's HTTP status.
 
 The named Quick Tunnel MCP integration successfully listed 18 tools with object schemas. A separate direct Browser Run acquisition succeeded and was closed. After adding bounded MCP handler error instrumentation, `browser_tab_list` returned an `about:blank` tab and synthetic `browser_navigate` returned the expected page title. A subsequent `browser_tab_list` returned provider HTTP 429 (`Rate limit exceeded`); a later close reported no open pages and the account-level active-session listing was empty. The earlier Error 1101 was not reproduced in these successful calls, but the exact cause was not isolated and the complete same-session/fresh-session lifecycle remains unverified. CI validation and Preview deployment/smoke passed for the instrumentation head. See `governance/BROWSER_EXECUTION_DIRECTION.md` for the exact observed sequence and follow-up.
-
-### Workspace MCP and browser sessions
-
-The Preview MCP endpoint is anonymous. It is a Preview-only developer integration and must be used only with disposable, non-sensitive browser content. Browser Run lifecycle and quotas remain Cloudflare-owned; do not add Kit-owned session tracking or acquisition recovery logic.
 
 ## Adding another capability integration
 

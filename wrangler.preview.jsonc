@@ -33,8 +33,7 @@
     "vars": {
       "AI_ENABLED": "true",
       "AI_MODEL": "@cf/meta/llama-3.1-8b-instruct-fast",
-      "MCP_ENABLED": "true",
-      "MCP_AUTH_MODE": "none"
+      "MCP_ENABLED": "true"
     }
   },
   "assets": {

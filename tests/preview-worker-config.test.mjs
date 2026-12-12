@@ -7,7 +7,6 @@ const productionConfig = JSON.parse(readFileSync(new URL("../wrangler.jsonc", im
 const workflow = readFileSync(new URL("../.github/workflows/preview-projects.yml", import.meta.url), "utf8");
 const validationWorkflow = readFileSync(new URL("../.github/workflows/validate-workspace.yml", import.meta.url), "utf8");
 const runtimeBuild = readFileSync(new URL("../scripts/build-runtime.sh", import.meta.url), "utf8");
-const previewWorker = readFileSync(new URL("../src/preview-worker.ts", import.meta.url), "utf8");
 const appWorker = readFileSync(new URL("../src/worker.ts", import.meta.url), "utf8");
 const localBrowserBuild = readFileSync(new URL("../scripts/build-test-site.sh", import.meta.url), "utf8");
 
@@ -20,7 +19,7 @@ test("the checked-in Preview Wrangler config always enables the official Cloudfl
   assert.deepEqual(config.compatibility_flags, ["nodejs_compat", "no_websocket_standard_binary_type"]);
   assert.equal(preview.vars.AI_ENABLED, "true");
   assert.equal(preview.vars.MCP_ENABLED, "true");
-  assert.equal(preview.vars.MCP_AUTH_MODE, "none");
+  assert.equal("MCP_AUTH_MODE" in preview.vars, false);
   assert.deepEqual(config.assets.run_worker_first, ["/", "/api/*", "/sse*", "/mcp*"]);
 });
 
@@ -42,20 +41,6 @@ test("deployed Preview always bundles MCP while local E2E uses the standard Work
   assert.ok(install >= 0 && install < bundle, "MCP dependencies must be installed immediately before Preview Worker bundling");
   assert.ok(!workflow.includes("npm install --no-save --no-package-lock --no-audit --no-fund @cloudflare/playwright-mcp"));
   assert.ok(!validationWorkflow.includes("npm install --no-save --no-package-lock --no-audit --no-fund @cloudflare/playwright-mcp"));
-});
-
-test("Preview MCP delegates every non-MCP request to the standard app Worker", () => {
-  assert.ok(previewWorker.includes("createMcpAgent(env.BROWSER"));
-  assert.ok(previewWorker.includes("export { PlaywrightMCP as WorkspaceMCP }"));
-  assert.ok(previewWorker.includes('url.pathname === "/mcp/health"'));
-  assert.ok(previewWorker.includes('url.pathname === "/mcp"'));
-  assert.ok(previewWorker.includes('PlaywrightMCP.serveSSE("/sse"'));
-  assert.ok(previewWorker.includes('url.pathname === "/sse" || url.pathname === "/sse/message"'));
-  assert.ok(previewWorker.includes('"GET", "POST", "DELETE", "OPTIONS"'));
-  assert.ok(previewWorker.includes('"GET", "POST", "OPTIONS"'));
-  assert.ok(previewWorker.includes("return worker.fetch(request, workerEnv as never, ctx);"));
-  assert.ok(appWorker.includes('url.pathname.startsWith("/api/")'));
-  assert.ok(appWorker.includes("return env.ASSETS.fetch(request)"));
 });
 
 test("trusted workflows install pinned MCP build dependencies and deploy the static config", () => {

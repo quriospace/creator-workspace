@@ -12,7 +12,8 @@ const cases = [
   ["capability Markdown input",["capabilities/greeting/README.md"],{workspace:true,browser:true}],
   ["platform runtime",["platform/runtime/router.ts"],{workspace:true,browser:true,production:true}],
   ["Worker entrypoint",["src/worker.ts"],{workspace:true,browser:true,production:true}],
-  ["Preview Worker entrypoint",["src/preview-worker.ts"],{workspace:true,browser:true,production:true}],
+  ["Preview Worker entrypoint",["src/preview-worker.ts"],{workspace:true,browser:true}],
+  ["Preview Worker router",["src/preview-worker-router.mjs"],{workspace:true,browser:true}],
   ["starter source",["starter/react-vite/src/App.tsx"],{workspace:true,browser:true}],
   ["starter Markdown input",["starter/react-vite/README.md"],{workspace:true,browser:true}],
   ["route implementation",["scripts/project-routes.mjs"],{workspace:true,production:true}],
@@ -59,7 +60,7 @@ test("combined changes union selected jobs",()=>{
 });
 test("validation selection is independent from Production and release-tag decisions",()=>{
   for(const file of ["projects/demo/src/App.tsx","capabilities/greeting/server/index.ts","starter/react-vite/src/App.tsx"]) assert.equal(detectScope([file]).production,false,file);
-  for(const file of ["platform/runtime/router.ts","src/worker.ts","src/preview-worker.ts","schemas/project.schema.json","scripts/build-site.sh","scripts/generate-runtime-registry.mjs"]) assert.equal(detectScope([file]).production,true,file);
+  for(const file of ["platform/runtime/router.ts","src/worker.ts","schemas/project.schema.json","scripts/build-site.sh","scripts/generate-runtime-registry.mjs"]) assert.equal(detectScope([file]).production,true,file);
   assert.equal(detectScope(["releases/requests/demo-v1.0.0.json"]).production,false);
   assert.equal(detectScope(["releases/portfolio.json"]).production,true);
 });

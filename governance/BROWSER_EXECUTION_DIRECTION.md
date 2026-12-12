@@ -20,7 +20,7 @@ Do not implement custom navigation, clicking, DOM inspection, screenshots, tab m
 - The pinned package is `@cloudflare/playwright-mcp@0.0.6`, with `agents@0.0.109`, `zod@3.25.76` and `zod-to-json-schema@3.25.2 installed for Preview builds only. The Zod pins preserve object input schemas for the official MCP tool definitions.
 - The Preview endpoint is anonymous and has no authentication. Use only synthetic, disposable, non-sensitive content. Do not connect personal accounts or enter credentials.
 - `/mcp/health` is a readiness endpoint. It does not itself send MCP initialize or invoke a browser tool, but a Worker request still loads the module.
-- The Preview Worker logs 5xx MCP handler responses with request method/path, response status/content type, Cloudflare Ray ID, duration and a bounded body excerpt. Thrown handler exceptions are logged with message and bounded stack before being rethrown. Streamable HTTP requests with an MCP session header are correlated using truncated SHA-256 fingerprints of request/response session IDs; raw session IDs and successful browser content are not logged.
+- The Preview Worker logs 5xx MCP handler responses with method/path, status, content type, Cloudflare Ray ID, duration and a fixed error classification. Thrown handler exceptions use a fixed classification; response bodies, exception messages and stack traces are never logged. Streamable HTTP requests are correlated using truncated SHA-256 fingerprints of request/response session IDs; raw session IDs and browser content are not logged.
 
 ## Application route preservation
 
@@ -43,7 +43,7 @@ The handler instrumentation is diagnostic, not a demonstrated root-cause fix for
 
 ## Validation and supervised experiment
 
-CI run `49004280019` passed workspace validation and run `49004304953` passed Preview build, deployment, Streamable HTTP/SSE discovery, Playwright installation and deployed Preview smoke for head `ae13b4b52131fa9a4cdb5e778876d9046d97296b`. The workflow's MCP discovery test still checks schemas, not browser operations. The separate supervised calls above verified one tab-list operation and one synthetic navigation, but the complete Browser Run lifecycle remains unverified.
+CI run `49004280019` passed workspace validation and run `49004304953` passed Preview build, deployment, Streamable HTTP/SSE discovery, Playwright installation and deployed Preview smoke for head `ae13b4b52131fa9a4cdb5e778876d9046d97296b` (2026-12-12). The workflow's MCP discovery test checks schemas, not browser operations. This historical result applies to that exact head, not later commits. The separate supervised calls above verified one tab-list operation and one synthetic navigation, but the complete Browser Run lifecycle remains unverified.
 
 A complete lifecycle verification must:
 1. Connect to the Preview MCP endpoint and record initialize/tool discovery.
