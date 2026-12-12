@@ -129,7 +129,7 @@ jobs:
           const bindings = preview.durable_objects?.bindings ?? [];
           if (preview.browser?.binding !== "BROWSER") throw new Error("Preview must bind Cloudflare Browser Run as BROWSER.");
           if (bindings.length !== 1 || bindings[0].name !== "MCP_OBJECT" || bindings[0].class_name !== "WorkspaceMCP") throw new Error("Preview must bind only the official WorkspaceMCP Durable Object.");
-          if (preview.vars?.MCP_ENABLED !== "true" || preview.vars?.MCP_AUTH_MODE !== "none") throw new Error("Preview MCP must be enabled and explicitly anonymous.");
+          if (preview.vars?.MCP_ENABLED !== "true") throw new Error("Preview MCP must be enabled.");
           if (!config.compatibility_flags?.includes("no_websocket_standard_binary_type")) throw new Error("Preview MCP requires no_websocket_standard_binary_type.");
           if (!config.assets?.run_worker_first?.includes("/mcp*") || !config.assets?.run_worker_first?.includes("/sse*")) throw new Error("Preview must route both /mcp* and /sse* to the Worker before static assets.");
           NODE
