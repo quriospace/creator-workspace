@@ -9,12 +9,3 @@ Capabilities are opt-in, versioned reusable packages and server modules; capabil
 The React/Vite and static-site starters are implementation choices; the project generator emits the same required metadata and documentation for both. Default React/Vite starter has no Supabase SDK. Add the supabase-data capability only when needed and bind it to a project-owned client. Authentication defaults off; anonymous demo auth requires CAPTCHA and RLS. Read BROWSER_VERIFICATION.md and verify browser changes in an available browser; never claim unobserved checks passed.
 
 Preview is the pre-merge integration environment: it builds every registered project and its pinned capabilities from the prospective PR merge commit, then deploys the assembled artifact using trusted, Preview-only bindings and Development resources. Read governance/PREVIEW_ENVIRONMENT.md before adding an integration. Production builds immutable portfolio-selected project releases. PR-controlled code never receives deployment credentials, and Preview must never attach Production resources. Do not merge without explicit approval. Report branch, PR, checks, Preview URL and blockers.
-
-
-## Task and commit discipline
-
-- One assigned task or review iteration produces one consolidated commit by default. Accumulate all related implementation, tests and documentation changes on the task branch; do not create incremental, file-by-file or intermediate commits.
-- Complete the agreed implementation, documentation and available validation before committing. Commit only the finished task, then push it to the task branch and update its PR.
-- Use the Git Data API (create blobs, one tree, one commit, then advance the branch ref with an expected-SHA check) when a task changes multiple files. Do not use separate Contents API writes for a multi-file task because each write creates a separate commit.
-- Multiple commits require explicit justification and authorization. Never commit directly to `main`, force-push, or rewrite shared history.
-- A new session must read and follow these instructions before making repository changes; do not rely on the user to repeat them.
