@@ -16,7 +16,7 @@ The Preview uses Development Supabase values (`DEVELOPMENT_VITE_SUPABASE_URL`, `
 
 Every deployed Preview exposes Cloudflare's official Playwright MCP over Streamable HTTP at `/mcp` and legacy SSE at `/sse` (with `/sse/message`). It uses the Preview-only `BROWSER` binding and `WorkspaceMCP` Durable Object; other requests continue through the standard application Worker.
 
-CI verifies MCP initialization and tool schemas, not browser operations or the complete Browser Run lifecycle. Cloudflare owns Browser Run sessions, quotas and inactivity expiry. See [Browser execution direction](BROWSER_EXECUTION_DIRECTION.md) for the authoritative architecture, experiment history, diagnostic findings and pending lifecycle verification. [Playwright guidance](PLAYWRIGHT.md) covers local and hosted test execution.
+The deployed UI smoke test verifies the generated project APIs and confirms that the Preview AI status endpoint reports availability without invoking inference. CI also verifies MCP initialization and tool schemas, not browser operations or the complete Browser Run lifecycle. Cloudflare owns Browser Run sessions, quotas and inactivity expiry. See [Browser execution direction](BROWSER_EXECUTION_DIRECTION.md) for the authoritative architecture, experiment history, diagnostic findings and pending lifecycle verification. [Playwright guidance](PLAYWRIGHT.md) covers local and hosted test execution.
 
 ## Developer flow
 
