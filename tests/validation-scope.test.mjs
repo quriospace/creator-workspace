@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { detectScope } from "../scripts/detect-validation-scope.mjs";
 const empty = { workspace:false, backend:false, browser:false, release:false, production:false, release_tags:false };
@@ -79,4 +80,14 @@ test("root dependency lockfiles and Wrangler config select Production as well as
   for(const file of ["package-lock.json","npm-shrinkwrap.json","pnpm-lock.yaml","yarn.lock","bun.lock","bun.lockb","wrangler.jsonc"]) {
     assert.deepEqual(detectScope([file]),expected({...all,production:true}),file);
   }
+});
+
+test("an unavailable push base selects every validation group but never release-tag creation",()=>{
+  assert.deepEqual(detectScope([],{runAll:true}),expected({workspace:true,backend:true,browser:true,release:true}));
+});
+test("the validation workflow preserves the event's original push before SHA",()=>{
+  const workflow=readFileSync(new URL("../.github/workflows/validate-workspace.yml",import.meta.url),"utf8");
+  assert.match(workflow,/PUSH_BEFORE_SHA:\s*\$\{\{\s*github\.event\.before\s*\}\}/);
+  assert.doesNotMatch(workflow,/git rev-parse HEAD\^/);
+  assert.doesNotMatch(workflow,/PUSH_BEFORE_SHA\s*=\s*\$\(/);
 });
