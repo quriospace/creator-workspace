@@ -89,6 +89,20 @@ test("rejects long repeated prompt-instruction dumps instead of showing them to 
   assert.equal(response.status, 502);
   assert.match(await response.text(), /unusable response/i);
 });
+
+test("collapses adjacent repeated answer blocks without removing distinct content", async () => {
+  const repeated = 'Newton\'s third law is about how forces work. When you push on something, it pushes back on you.';
+  const env: Env = {
+    AI_ENABLED: "true",
+    AI: { async run() { return { response: `What is Newton's third law? (Example: "${repeated}") | (Example: "${repeated}") | (Example: "${repeated}") | A different final sentence.` }; } }
+  };
+  const response = await invoke("POST", "/generate", env, { task: "tutor", input: "What is Newton's third law?" });
+  assert.equal(response.status, 200);
+  const body = await response.json() as { response: string };
+  assert.equal((body.response.match(/Newton's third law is about how forces work/g) || []).length, 1);
+  assert.match(body.response, /A different final sentence/);
+});
+
 test("AI is disabled by default until explicitly enabled", async () => {
   const { env, calls } = fixture({ AI_ENABLED: "false" });
   const response = await invoke("POST", "/generate", env, { task: "tutor", input: "Help me revise" });

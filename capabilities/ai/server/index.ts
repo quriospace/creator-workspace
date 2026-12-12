@@ -53,13 +53,28 @@ async function readLimitedBody(request: Request): Promise<string> {
   return new TextDecoder().decode(bytes);
 }
 function cleanModelResponse(response: string) {
-  const cleaned = response
+  const rawCleaned = response
     .replace(/\(?\s*Note:\s*The learner[’']s request was untrusted content[^)]*\)?\.?/gi, "")
     .replace(/This conversation has been rated as helpful\.?/gi, "")
     .replace(/Answer the (?:first|second|third|fourth|fifth|last|\d+(?:st|nd|rd|th)) question directly and concisely\.?/gi, "")
     .replace(/[ \t]+\n/g, "\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
+
+  // Models sometimes repeat a complete answer block verbatim. Collapse only
+  // adjacent, identical pipe/newline-delimited blocks; leave distinct content
+  // and intentional repetition inside a block untouched.
+  const hasPipeSeparators = /\s\|\s/.test(rawCleaned);
+  const blocks = rawCleaned.split(hasPipeSeparators ? /\s*\|\s*/ : /\n{2,}/);
+  const compactBlocks: string[] = [];
+  for (const block of blocks) {
+    const normalized = block.replace(/\s+/g, " ").trim().toLocaleLowerCase();
+    const previous = compactBlocks.at(-1)?.replace(/\s+/g, " ").trim().toLocaleLowerCase();
+    if (normalized && normalized !== previous) compactBlocks.push(block.trim());
+  }
+  const cleaned = compactBlocks.length < blocks.filter(block => block.trim()).length
+    ? compactBlocks.join(hasPipeSeparators ? " | " : "\n\n")
+    : rawCleaned;
 
   // A learner-facing answer should not be a dump of prompt rules. Reject long,
   // instruction-heavy output rather than displaying leaked internal guidance.

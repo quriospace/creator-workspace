@@ -7,4 +7,5 @@
 - Simplified tutor guidance to favor brief, natural conversational answers.
 - Rejects long, instruction-heavy model output rather than exposing leaked prompt guidance to learners; retains targeted cleanup for known annotation patterns.
 - No request rate limiter or authentication is included.
-- Updated prompt regression tests for JSON-encoded conversation context and prompt-instruction leakage.
+- Collapses adjacent, identical answer blocks separated by pipes or paragraph breaks while preserving distinct content.
+- Updated prompt regression tests for JSON-encoded conversation context, prompt-instruction leakage and repeated answer blocks.
