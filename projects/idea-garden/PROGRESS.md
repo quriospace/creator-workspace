@@ -35,3 +35,8 @@ The Preview browser flow was manually verified in a fresh browser profile: Turns
 2. After merge, verify immutable tags `capability/ai/v1.0.0` and `project/idea-garden/v0.2.0`.
 3. Verify the main-branch validation and downstream Production workflow triggered by the Worker configuration change; confirm Production retains `AI_ENABLED=false`.
 4. Keep Idea Garden off the public portfolio. Publishing it and enabling Production inference require separate review and decisions.
+
+## Shared security follow-up
+The shared platform security task adds default-on Turnstile protection for project UI and APIs, per-project opt-out, and independent `login` / `anonymous_login` feature flags (both default false). Idea Garden explicitly keeps anonymous login enabled and normal login disabled. The Preview MCP transports (`/mcp` and `/sse`) are separately protected by OAuth 2.1; their browser authorization page requires Turnstile and a shared private passphrase. This is a shared credential, not distinct human-user authentication.
+
+The updated security Worker and OAuth configuration have not yet been deployed. Preview verification requires the Development Turnstile secrets, the shared MCP passphrase, and a Development KV namespace ID. CI will verify OAuth metadata and unauthenticated challenges; an authenticated MCP connection and browser-tool smoke test remain manual.

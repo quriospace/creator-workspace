@@ -24,6 +24,16 @@
     "updated_at": { "type": "string" },
     "framework": { "enum": ["react-vite", "static-site"] },
     "route_prefix": { "type": "string", "pattern": "^(?:/|/[a-z0-9]+(?:-[a-z0-9]+)*(?:/[a-z0-9]+(?:-[a-z0-9]+)*)*)$" },
+    "features": {
+      "type": "object",
+      "properties": {
+        "turnstile": { "type": "boolean", "default": true },
+        "login": { "type": "boolean", "default": false },
+        "anonymous_login": { "type": "boolean", "default": false }
+      },
+      "additionalProperties": false,
+      "default": { "turnstile": true, "login": false, "anonymous_login": false }
+    },
     "capabilities": {
       "type": "array",
       "uniqueItems": true,
