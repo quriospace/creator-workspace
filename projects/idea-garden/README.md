@@ -1,6 +1,6 @@
 # Idea Garden
 
-A private idea board demonstrating independently versioned capabilities: per-visitor anonymous demo identity, Supabase persistence, row-level security and educational AI.
+A private idea board demonstrating independently versioned capabilities: per-visitor anonymous demo identity, Supabase persistence, row-level security and conversational educational AI.
 
 ## Build independently
 
@@ -16,7 +16,7 @@ Use invented ideas only. Anonymous identities cannot be recovered after browser 
 
 ## AI capability demo
 
-Version 0.2.0 adds the independently versioned `ai` capability. The Study with AI panel uses the shared `@creator-workspace/ai` client and demonstrates explain, summarize, practice and tutor tasks. The trusted PR Preview enables the Workers AI binding and reports the capability as available; the deployed smoke test checks status only and does not invoke inference. The Preview generation endpoint is public and has no authentication or request rate limiting, so use it only for supervised demonstrations with synthetic, non-sensitive content. Production remains disabled. AI output can be incorrect and should be checked against trusted learning material.
+Version 0.2.0 adds the independently versioned `ai` capability. The full-width AI chat uses the shared `@creator-workspace/ai` client and demonstrates multi-turn follow-up questions. The browser retains the visible thread only for the current session and sends a bounded recent transcript as context; the capability does not persist conversations and older turns may fall outside the 4,000-character context window. The trusted PR Preview enables the Workers AI binding and reports the capability as available; the deployed smoke test checks status only and does not invoke inference. The Preview generation endpoint is public and has no authentication or request rate limiting, so use it only for supervised demonstrations with synthetic, non-sensitive content. Production remains disabled. AI output can be incorrect and should be checked against trusted learning material.
 
 ## Configuration
 

@@ -2,9 +2,9 @@
 
 ## 0.2.0 — AI capability demo
 - Added the independently versioned AI capability and its shared client to Idea Garden.
-- Added a compact, expandable Study with AI assistant in the workspace sidebar for explain, summarize, practice and tutor tasks.
-- Added concise plain-text response guidance and raised the bounded generation ceiling to 768 tokens to reduce premature cut-offs.
-- Added availability, loading and error states. Production AI remains disabled; the Preview environment enables the capability.
+- Added a full-width conversational AI demo using the shared capability client, with a scrollable message thread, follow-up context, suggested prompts and a new-chat action.
+- Kept the visible conversation in browser memory and sent only bounded recent turns as context; the capability does not persist chat history.
+- Added concise plain-text response guidance and a 768-token generation ceiling, plus availability, loading and error states. Production AI remains disabled; the Preview environment enables the capability.
 
 ## 0.1.0 — Release requested
 - Added Idea Garden as a full-stack sample app for the creator workspace kit.

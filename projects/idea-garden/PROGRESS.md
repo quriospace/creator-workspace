@@ -1,7 +1,7 @@
 # Idea Garden — progress
 
 ## Current state
-Version 0.2.0 integrates the independently versioned `ai` capability through the shared `@creator-workspace/ai` client. The project is deployed in the PR Preview, which has the trusted Workers AI binding enabled; the status route reports availability without invoking inference. Production remains disabled and Idea Garden is not selected for the public portfolio.
+Version 0.2.0 integrates the independently versioned `ai` capability through the shared `@creator-workspace/ai` client. The project is deployed in the PR Preview, which has the trusted Workers AI binding enabled; the status route reports availability without invoking inference. The demo is a full-width multi-turn chat with a browser-memory transcript and bounded recent-turn context; conversations are not persisted. Production remains disabled and Idea Garden is not selected for the public portfolio.
 
 The Preview browser flow was manually verified in a fresh browser profile: Turnstile-protected anonymous demo sign-in succeeded and the garden opened. An existing browser profile had a stale Supabase refresh session that failed; using a fresh profile resolved the issue without application or Supabase configuration changes. Two manual Preview prompts reached live inference and returned relevant content; the second response visibly ended mid-sentence. This prompted a concise-answer/completion prompt update and a higher output-token ceiling. The updated behavior still requires a repeat browser check.
 
@@ -17,7 +17,8 @@ The Preview browser flow was manually verified in a fresh browser profile: Turns
 - Development schema migrations, RLS helper ACL hardening and event-trigger smoke test.
 - Synthetic two-user RLS regression test passed.
 - Playwright coverage using two independent browser contexts and isolated Auth sessions. The test creates one idea per context, verifies cross-context invisibility, reloads both contexts and verifies persistence.
-- Study with AI panel using the independently versioned capability client, placed as a compact expandable tool below idea creation in the workspace sidebar.
+- Full-width AI chat using the independently versioned capability client, with a visible scrollable message thread, follow-up context, suggested prompts and a new-chat action.
+- Chat messages remain in browser memory for the current session. Only the most recent transcript content fitting the 4,000-character context limit is sent with each follow-up; the server does not persist conversations.
 - AI prompt guidance now favors concise plain-text responses and explicitly asks the model to finish sentences and list items; the output-token ceiling is 768.
 
 ## Verification boundaries
@@ -29,7 +30,7 @@ The Preview browser flow was manually verified in a fresh browser profile: Turns
 - Live CAPTCHA-protected sign-in is not automated by the current Playwright test. The fresh-profile browser verification above is a manual Preview check.
 
 ## Next
-1. Re-run two controlled educational prompts in Preview and confirm responses are concise, complete and readable. The endpoint is public and has no authentication or rate limiting; keep the demo supervised.
+1. Re-run a multi-turn chat in Preview: ask an initial question, ask at least two follow-ups that rely on earlier turns, then start a new chat. Confirm messages remain distinct, responses are complete, and the new chat clears context. The endpoint is public and has no authentication or rate limiting; keep the demo supervised.
 2. After merge, verify immutable tags `capability/ai/v1.0.0` and `project/idea-garden/v0.2.0`.
 3. Verify the main-branch validation and downstream Production workflow triggered by the Worker configuration change; confirm Production retains `AI_ENABLED=false`.
 4. Keep Idea Garden off the public portfolio. Publishing it and enabling Production inference require separate review and decisions.

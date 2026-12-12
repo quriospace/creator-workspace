@@ -11,14 +11,14 @@ The independently versioned `ai` capability provides optional educational AI for
 - Persistence: none. Prompts and responses are not logged or stored.
 - Fallback: none. Provider failures return an unavailable response; there is no paid-provider fallback.
 
-Supported tasks are `explain`, `summarize`, `practice` and `tutor`. Learning levels are `primary`, `middle`, `secondary` and `general`. The server constructs the system prompt and validates all fields; clients cannot select a model or supply a system prompt. Use `ai.status()` to check bindings without inference and `ai.generate()` for a request. Handle `AIError` and provide loading, retry and unavailable UI states.
+Supported tasks are `explain`, `summarize`, `practice` and `tutor`. Learning levels are `primary`, `middle`, `secondary` and `general`. The server constructs the system prompt and validates all fields; clients cannot select a model or supply a system prompt. Use `ai.status()` to check bindings without inference and `ai.generate()` for a request. For multi-turn chat, clients may pass a bounded transcript of prior user and assistant messages in `context`; the server treats it as untrusted context. Handle `AIError` and provide loading, retry and unavailable UI states.
 
 ## Safeguards and privacy
 
-- Request bodies are limited to 12 KB; input and reference material are each limited to 4,000 characters.
+- Request bodies are limited to 12 KB; input and context/reference material are each limited to 4,000 characters.
 - Model output is limited to 768 tokens and 8,000 response characters. The prompt requests concise plain-text answers and explicitly instructs the model to finish sentences and list items; output limits cannot guarantee completeness, so verify longer responses in the target environment.
 - The prompt is age-aware, treats learner input as untrusted, and avoids unsafe or inappropriate instructions. Prompt guidance is not a guarantee of model correctness or safety; projects must display output responsibly and encourage checking important schoolwork with trusted learning material.
-- Do not send student names, contact details, exact locations, credentials or unrelated personal information. The capability stores no conversation history.
+- Do not send student names, contact details, exact locations, credentials or unrelated personal information. The capability stores no conversation history. A client-side chat thread is transient browser memory; send only the recent context that fits the 4,000-character limit, and do not imply unlimited model memory.
 
 The endpoint is publicly reachable when enabled and currently has no request rate limiting or authentication. Request, input, context and output sizes are bounded, but those bounds do not prevent repeated inference or control aggregate spend. Keep Preview use supervised, keep Production disabled, and add abuse controls before broader public exposure.
 

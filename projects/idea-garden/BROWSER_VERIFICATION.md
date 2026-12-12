@@ -11,6 +11,13 @@ Follow the workspace workflow in `governance/PLAYWRIGHT.md` and this project's g
 6. Check a narrow viewport after layout changes. Confirm the form and idea list remain usable.
 7. Inspect console errors and failed requests when a scenario behaves unexpectedly.
 
+## AI chat scenarios
+1. After opening a demo session, confirm the full-width AI chat reports availability.
+2. Ask an initial educational question and confirm the learner message and AI response appear as separate messages.
+3. Ask a follow-up that refers to the prior answer; confirm the response uses the conversation context rather than treating it as a new unrelated question.
+4. Send several turns, confirm the thread remains scrollable, and start a new chat. Confirm the visible history and follow-up context are cleared.
+5. Check loading, unavailable and failed-request states. The visible transcript is browser-session memory only; the server does not persist it and only the recent context fitting 4,000 characters is sent.
+
 ## Debugging and limits
 - Reproduce a reported issue using the smallest relevant scenario before changing code.
 - After a fix, repeat the reproduction steps and check adjacent behaviour that could regress.
