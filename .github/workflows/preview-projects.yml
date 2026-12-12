@@ -307,6 +307,10 @@ jobs:
         run: npm install --no-save --no-package-lock --no-audit --no-fund @modelcontextprotocol/sdk@1.17.5
       - name: Verify MCP tool discovery over Streamable HTTP and SSE
         run: node scripts/smoke-preview-mcp.mjs
+      - name: Verify live AI response normalization in deployed Preview
+        env:
+          AI_ENDPOINT: ${{ needs.deploy.outputs.preview_url }}
+        run: node scripts/smoke-preview-ai.mjs
       - run: npx playwright install --with-deps chromium
       - name: Smoke-test the deployed Preview and its generated project manifest
         run: npx playwright test tests/e2e/portfolio-smoke.spec.ts

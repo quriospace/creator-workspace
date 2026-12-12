@@ -11,6 +11,7 @@ const previewBuild = readFileSync(new URL("../scripts/build-preview.sh", import.
 const previewWorkerBuild = readFileSync(new URL("../scripts/build-preview-worker.sh", import.meta.url), "utf8");
 const appWorker = readFileSync(new URL("../src/worker.ts", import.meta.url), "utf8");
 const localBrowserBuild = readFileSync(new URL("../scripts/build-test-site.sh", import.meta.url), "utf8");
+const aiPreviewSmoke = readFileSync(new URL("../scripts/smoke-preview-ai.mjs", import.meta.url), "utf8");
 
 test("the checked-in Preview Wrangler config always enables the official Cloudflare Playwright MCP", () => {
   const preview = config.previews;
@@ -57,6 +58,16 @@ test("trusted workflows install pinned MCP build dependencies and deploy the sta
   assert.ok(validationWorkflow.includes("run: npm run build:preview"));
   assert.ok(validationWorkflow.includes("Build the Preview Worker with the official Cloudflare Playwright MCP"));
   assert.ok(!validationWorkflow.includes("PREVIEW_BROWSER_MCP_ENABLED"));
+});
+
+test("deployed Preview runs live AI response normalization checks for the reported examples", () => {
+  assert.ok(workflow.includes("node scripts/smoke-preview-ai.mjs"));
+  assert.ok(workflow.includes("AI_ENDPOINT: " + "$" + "{{ needs.deploy.outputs.preview_url }}"));
+  assert.ok(aiPreviewSmoke.includes("/api/capabilities/ai/generate"));
+  assert.ok(aiPreviewSmoke.includes("How do fractions work?"));
+  assert.ok(aiPreviewSmoke.includes("What is Newton's third law?"));
+  assert.ok(aiPreviewSmoke.includes("repeated sentence leaked"));
+  assert.ok(aiPreviewSmoke.includes("unrequested programming output leaked"));
 });
 
 test("local stdio config and generated Wrangler scripts are not shipped", () => {
