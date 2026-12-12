@@ -35,14 +35,15 @@ The supervised Workbench event-log experiment on 2026-12-12 recorded three Brows
 Subsequent verification established:
 - The Quick Tunnel custom MCP connection can list all 18 tools with object input schemas.
 - A direct Browser Run acquisition succeeded and its session was explicitly closed.
-- Browser operations invoked through the connected MCP returned Cloudflare Worker Error 1101. The same error was observed for tab listing and tab creation, and a later navigation attempt. These failures do not establish successful browser execution.
-- A final active-session listing was empty.
+- Before handler instrumentation, browser tool invocations returned Cloudflare Worker Error 1101. After the instrumentation commit `ae13b4b52131fa9a4cdb5e778876d9046d97296b` was deployed, `browser_tab_list` returned an `about:blank` tab and a synthetic `browser_navigate` to a `data:` page returned the expected URL and title. Error 1101 was not reproduced in those two calls.
+- A subsequent `browser_tab_list` call returned `Unable to create new browser: code: 429: message: Rate limit exceeded`. A following `browser_close` reported no open pages. The account-level active Browser Run session listing then returned an empty array.
+- This is evidence that browser-context initialization and one navigation can work, but it does not verify several operations in the same MCP/browser session or a fresh-session lifecycle. The connector's per-call session continuity could not be established before the provider rate limit was hit. No further acquisitions were attempted.
 
-Until the Worker Error 1101 is diagnosed and a complete lifecycle is verified, do not claim that the deployed MCP can navigate, reuse a Browser Run session, or recover by opening a fresh session. Do not run acquisition requests concurrently as a default strategy; serialize acquisition attempts while the provider's effective limit is unknown. Preserve raw response status, content type and body in diagnostics before attempting JSON parsing.
+The handler instrumentation is diagnostic, not a demonstrated root-cause fix for the earlier 1101. The later successful operations show that the 1101 did not reproduce after deployment, while the subsequent 429 is a distinct provider rate-limit response. Do not run acquisition requests concurrently as a default strategy; serialize acquisition attempts while the provider's effective limit is unknown. Preserve raw response status, content type and body in diagnostics before attempting JSON parsing.
 
 ## Validation and supervised experiment
 
-CI installs the pinned build dependencies and bundles the Preview Worker. The deployed discovery smoke test initializes the supported MCP transports, calls `tools/list`, and checks every input schema has root type `object`. It does not invoke browser tools, create a page or navigate to a site. Browser Run operation and lifecycle remain a separate supervised experiment.
+CI run `49004280019` passed workspace validation and run `49004304953` passed Preview build, deployment, Streamable HTTP/SSE discovery, Playwright installation and deployed Preview smoke for head `ae13b4b52131fa9a4cdb5e778876d9046d97296b`. The workflow's MCP discovery test still checks schemas, not browser operations. The separate supervised calls above verified one tab-list operation and one synthetic navigation, but the complete Browser Run lifecycle remains unverified.
 
 A complete lifecycle verification must:
 1. Connect to the Preview MCP endpoint and record initialize/tool discovery.
