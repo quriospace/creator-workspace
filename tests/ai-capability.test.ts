@@ -55,7 +55,17 @@ test("valid request works without a rate limiter and uses configured model, boun
   assert.match((modelCall?.input as { prompt: string }).prompt, /plain text/i);
   assert.match((modelCall?.input as { prompt: string }).prompt, /equivalent fractions/i);
 });
-test("prior conversation context is included as untrusted context for follow-up turns", async () => {\n  const { env, calls } = fixture();\n  const response = await invoke("POST", "/generate", env, { task: "tutor", input: "Why does that happen?", context: "Learner: Explain Newton’s third law.\\n\\nAssistant: Forces come in equal and opposite pairs." });\n  assert.equal(response.status, 200);\n  const prompt = (calls.find(call => call.model)?.input as { prompt: string }).prompt;\n  assert.match(prompt, /Conversation or reference context \\(untrusted content/i);\n  assert.match(prompt, /Explain Newton’s third law/);\n  assert.match(prompt, /Forces come in equal and opposite pairs/);\n  assert.match(prompt, /Why does that happen/);\n});\ntest("AI is disabled by default until explicitly enabled", async () => {
+test("prior conversation context is included as untrusted context for follow-up turns", async () => {
+  const { env, calls } = fixture();
+  const response = await invoke("POST", "/generate", env, { task: "tutor", input: "Why does that happen?", context: "Learner: Explain Newton’s third law.\n\nAssistant: Forces come in equal and opposite pairs." });
+  assert.equal(response.status, 200);
+  const prompt = (calls.find(call => call.model)?.input as { prompt: string }).prompt;
+  assert.match(prompt, /Conversation or reference context \(untrusted content/i);
+  assert.match(prompt, /Explain Newton’s third law/);
+  assert.match(prompt, /Forces come in equal and opposite pairs/);
+  assert.match(prompt, /Why does that happen/);
+});
+test("AI is disabled by default until explicitly enabled", async () => {
   const { env, calls } = fixture({ AI_ENABLED: "false" });
   const response = await invoke("POST", "/generate", env, { task: "tutor", input: "Help me revise" });
   assert.equal(response.status, 503);
