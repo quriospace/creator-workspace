@@ -4,17 +4,17 @@ A `/preview` request builds the exact prospective merge commit, builds every reg
 
 ## Existing hosting isolation
 
-- Each PR already receives its own Cloudflare Worker Preview deployment (`pr-<number>`) and stable Preview URL. Each deployment also has an immutable deployment URL; smoke tests and reviewers should use the stable per-PR Preview URL so it follows the latest deployment.
+- Each PR receives its own Cloudflare Worker Preview deployment (`pr-<number>`) and stable Preview URL.
 - Preview builds the prospective merge commit and every registered project, independently of Production portfolio selection.
 - The build consumes PR source, but the credentialed deploy job checks out trusted `main` configuration. PR-controlled code never receives the Cloudflare token.
 - Preview uses Development Supabase public build variables. Never map Production Supabase values or Production-only credentials into Preview.
 
 ## Resource isolation
 
-- Preview-specific runtime variables and bindings must be declared under the generated Wrangler `previews` block. Worker Previews do not inherit top-level Production settings. The trusted generator is `scripts/create-preview-wrangler-config.mjs`; keep Production configuration independent.
-- Worker assets and compatibility settings remain top-level where Cloudflare requires them. Durable Object class migrations remain top-level, while Preview Durable Object bindings belong under `previews.durable_objects.bindings`; Cloudflare provisions isolated Preview namespaces.
-- Preview AI is enabled by default for every PR. There is no per-PR opt-in flag. The Preview URL and AI endpoint are public and currently have no rate limiting or authentication. Supervise demos, use invented/non-personal educational content, and monitor account usage.
-- CI builds and smoke tests must not invoke inference or mutate external user data. Live AI checks are manual and should use small, controlled requests.
+- Preview-specific runtime variables and bindings are declared under the generated Wrangler `previews` block. Worker Previews do not inherit top-level Production settings. The trusted generator is `scripts/create-preview-wrangler-config.mjs`; keep Production configuration independent.
+- Durable Object class migrations remain top-level, while Preview Durable Object bindings belong under `previews.durable_objects.bindings`; Cloudflare provisions isolated Preview namespaces.
+- Preview AI is enabled by default for every PR. The Preview URL and AI endpoint are public and currently have no rate limiting or authentication. Supervise demos, use invented/non-personal educational content, and monitor account usage.
+- CI builds and smoke tests must not invoke inference, initialize MCP, acquire Browser Run sessions or mutate external user data.
 
 ## Current integrations
 
@@ -26,36 +26,40 @@ The client build receives `DEVELOPMENT_VITE_SUPABASE_URL`, `DEVELOPMENT_VITE_SUP
 
 The trusted Preview generator declares the Workers AI binding and `AI_ENABLED=true` in Preview-scoped configuration. The model is selected by trusted configuration. No rate-limiter binding or namespace is configured. The capability returns unavailable if the Workers AI binding is missing.
 
-Production configuration is independent and remains `AI_ENABLED=false`. The existing per-PR Worker deployment and URL are unchanged.
+Production configuration is independent and remains `AI_ENABLED=false`.
 
-### Workspace MCP and browser sessions
+### Official Cloudflare Playwright MCP
 
-The trusted Preview generator declares `MCP_ENABLED=true`, `BROWSER_ENABLED=true`, `MCP_BROWSER_TOOLS_ENABLED=true` and `MCP_AUTH_MODE=none`, alongside Preview-scoped browser-session Durable Objects. The MCP asset matcher is `/mcp*`, so both the exact endpoint and subpaths reach the Worker handler. MCP and the shared `/api/v1/sessions` REST API are anonymous in Preview; use only disposable, non-sensitive test content.
+The trusted Preview generator exposes the official `@cloudflare/playwright-mcp` package through the existing Preview Worker at Streamable HTTP `/mcp`.
 
-The browser execution provider is selected by the repository Actions variable `PREVIEW_BROWSER_PROVIDER`:
+- Preview builds use `src/preview-worker.ts`; Production builds continue to use `src/worker.ts`. Browser MCP code and the Cloudflare Browser binding are not included in the Production Worker build.
+- Cloudflare owns Browser Run acquisition, provider session identifiers, quotas and inactivity expiry. The official Playwright MCP package owns browser tools. Kit adds no browser-operation implementation, session API, session directory, accounting, keep-alive, retry or recovery logic.
+- The Preview Worker exports the MCP Durable Object class `WorkspaceMCP`, bound as `MCP_OBJECT`, and uses the Preview-only `BROWSER` binding. The required `no_websocket_standard_binary_type` compatibility flag is Preview-scoped.
+- `/mcp/health` is a readiness endpoint for deployment checks. Automated Preview acceptance must not send MCP initialize requests or invoke browser tools; those operations may acquire a real Browser Run session and consume account quota.
+- MCP is anonymous in Preview and has no authentication. Use only synthetic, disposable, non-sensitive content. Do not connect personal accounts or enter credentials.
+- Production configuration and Worker entrypoint remain unchanged.
 
-- `cloudflare` (default when the variable is unset) attaches the Preview Browser binding and selects `BROWSER_PROVIDER=cloudflare`.
-- `self-hosted` builds the Playwright provider from the exact prospective merge source, starts it with bounded container resources, exposes it through a pinned, temporary Cloudflare Quick Tunnel, and selects `BROWSER_PROVIDER=self-hosted`. The generated Preview config omits the Cloudflare Browser binding and supplies the temporary service URL.
-- The workflow deploys exactly one Worker Preview (`pr-<number>`) per `/preview` run. The expanded MCP/browser/REST acceptance suite runs in the same job while the selected provider is available. Change `PREVIEW_BROWSER_PROVIDER` and comment `/preview` again to test the other provider; no second Worker is created.
-- The self-hosted HTTP API is anonymous only for this ephemeral Preview service and tunnel. The public Preview Worker surfaces are also anonymous. These are temporary test settings, not Production authentication policy. Production self-hosted deployments default to bearer authentication and must use private TLS ingress; do not carry Preview's `none` mode into Production.
+The Preview deployment workflow uses trusted configuration from `main`. Changes to the trusted Preview generator/workflow in a PR do not take effect for that PR's `/preview` run until those changes have reached `main`. Do not work around this by executing PR-controlled deployment scripts with Cloudflare credentials.
 
-The acceptance suite verifies tool discovery, stable tab ordering/list/open/select/close, concurrent session isolation, reset isolation, bidirectional REST/MCP state sharing, back navigation, screenshot PNG validity and cleanup. A Browser Run HTTP 429 before session acquisition is an incomplete provider-capacity result, not a passing acceptance run. Self-hosted acceptance does not validate Cloudflare Browser Run quotas or its remote execution.
-
-Anonymous access makes the Preview and the ephemeral self-hosted provider URL publicly reachable. Use synthetic, disposable data only. Production configuration and authentication remain independent and unchanged.
+A successful `/mcp/health` check proves that the Preview Worker route and required Preview bindings are present; it does not prove MCP initialization, tool discovery, browser acquisition, session reuse or recovery. Those require a separately authorized, supervised ChatGPT connection experiment. See `governance/BROWSER_EXECUTION_DIRECTION.md`.
 
 ## Adding another capability integration
 
-When a capability needs a platform binding or secret, extend the trusted Preview config generator and its tests in the same change as the capability integration. Document any required Actions variable/secret names, resource ownership, least-privilege scope, Preview-only resource identifier, availability behavior, cost/abuse limits and cleanup procedure. Keep the binding name expected by the capability contract stable. Do not let PR manifests or PR scripts select arbitrary Cloudflare resources or inject arbitrary Wrangler configuration.
+When a capability needs a platform binding or secret, extend the trusted Preview config generator and its tests in the same change as the capability integration. Document required Actions variable/secret names, resource ownership, least-privilege scope, Preview-only resource identifier, availability behaviour, cost/abuse limits and cleanup procedure. Keep the binding name expected by the capability contract stable. Do not let PR manifests or PR scripts select arbitrary Cloudflare resources or inject arbitrary Wrangler configuration.
 
 Capabilities that need no external binding are automatically composed and tested with the prospective PR source. Every registered project is built and included in Preview regardless of Production portfolio selection.
 
 ## Developer flow
 
 1. Open/update a PR and wait for GitHub to calculate a clean prospective merge commit.
-2. Set the repository variable `PREVIEW_BROWSER_PROVIDER` to `cloudflare` or `self-hosted` (unset defaults to `cloudflare`).
-3. Comment `/preview` on the PR.
-4. Open the existing PR-specific Preview URL posted by the workflow. Verify the project UI, health/API routes and anonymous MCP/browser endpoints using only synthetic, disposable data.
-5. Verify capability status and the feature flows relevant to that PR. AI status should report available when Cloudflare accepts the trusted Preview Workers AI binding.
-6. For integrations that incur cost or mutate data, perform a small manual test against Preview-only resources; do not run those calls in CI.
-7. Change the provider variable and request a fresh `/preview` to test the other provider, or request a fresh run after further commits. The result is tied to the exact PR head and prospective merge SHA.
-8. Close the PR to trigger managed Preview cleanup.
+2. Ensure the trusted Preview generator/workflow changes have reached `main`, then comment `/preview` on the PR.
+3. Open the existing PR-specific Preview URL posted by the workflow. Verify the project UI, health/API routes and `/mcp/health` readiness endpoint using only synthetic, disposable data.
+4. Verify capability status and the feature flows relevant to that PR. AI status should report available when Cloudflare accepts the trusted Preview Workers AI binding.
+5. Do not run MCP initialize requests or browser tools in CI. A live MCP/browser experiment requires explicit authorization because it may acquire a Browser Run session and consume account quota.
+6. The result is tied to the exact PR head and prospective merge SHA. Close the PR to trigger managed Preview cleanup.
+
+
+**Quota caveat:** the official MCP factory creates a connection promise at module scope. Whether that alone starts Browser Run acquisition is unresolved. The automated readiness check does not send MCP initialize requests or browser tool calls, but this does not prove that loading the Worker is quota-neutral. Treat the first Preview deployment/request as part of the supervised experiment until this behaviour is observed.
+
+
+Local Playwright E2E tests retain Preview project composition but select the standard app Worker entrypoint because local Wrangler does not provide Cloudflare's remote Browser binding. CI separately builds the full Preview Worker with synthetic values but does not start it or issue requests to the Browser Run service.

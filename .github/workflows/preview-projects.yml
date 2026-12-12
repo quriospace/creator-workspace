@@ -90,7 +90,6 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       preview_url: ${{ steps.preview.outputs.preview_url }}
-      provider: ${{ steps.preview.outputs.provider }}
     permissions:
       contents: read
       pull-requests: write
@@ -98,7 +97,6 @@ jobs:
     env:
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
       WRANGLER_SEND_METRICS: "false"
-      PREVIEW_BROWSER_PROVIDER: ${{ vars.PREVIEW_BROWSER_PROVIDER || 'cloudflare' }}
     steps:
       - name: Check out trusted deployment configuration
         uses: actions/checkout@v4
@@ -120,7 +118,6 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Missing repository variable CLOUDFLARE_ACCOUNT_ID"; exit 1; }
-          case "$PREVIEW_BROWSER_PROVIDER" in cloudflare|self-hosted) ;; *) echo "PREVIEW_BROWSER_PROVIDER must be cloudflare or self-hosted (received: $PREVIEW_BROWSER_PROVIDER)"; exit 1 ;; esac
           node --input-type=module <<'NODE'
           import fs from "node:fs";
           const config = JSON.parse(fs.readFileSync("wrangler.jsonc", "utf8"));
@@ -220,59 +217,6 @@ jobs:
           path: pr-source
           fetch-depth: 1
           persist-credentials: false
-      - name: Build the self-hosted Playwright provider from PR source
-        if: ${{ env.PREVIEW_BROWSER_PROVIDER == 'self-hosted' }}
-        run: docker build --file pr-source/platform/browser/self-hosted/Dockerfile --tag creator-workspace-preview-browser:${{ github.run_id }} pr-source
-      - name: Start the ephemeral self-hosted provider
-        if: ${{ env.PREVIEW_BROWSER_PROVIDER == 'self-hosted' }}
-        env:
-          PR_NUMBER: ${{ github.event.issue.number }}
-        run: |
-          set -euo pipefail
-          docker run --detach --name "pr-${PR_NUMBER}-browser-provider" \
-            --publish 127.0.0.1:8788:8788 \
-            --read-only --tmpfs /tmp:size=512m,mode=1777 \
-            --memory=2g --cpus=2 --pids-limit=256 --shm-size=512m \
-            --security-opt no-new-privileges --cap-drop=ALL \
-            --env PORT=8788 --env BROWSER_API_AUTH_MODE=none \
-            --env BROWSER_MAX_SESSIONS=3 --env BROWSER_IDLE_TIMEOUT_MS=600000 \
-            "creator-workspace-preview-browser:${{ github.run_id }}"
-          for _ in $(seq 1 45); do
-            if curl --fail --silent http://127.0.0.1:8788/health >/dev/null; then exit 0; fi
-            sleep 2
-          done
-          docker logs "pr-${PR_NUMBER}-browser-provider"
-          exit 1
-      - name: Start a pinned temporary HTTPS tunnel to the self-hosted provider
-        id: self_hosted_tunnel
-        if: ${{ env.PREVIEW_BROWSER_PROVIDER == 'self-hosted' }}
-        run: |
-          set -euo pipefail
-          binary="$RUNNER_TEMP/cloudflared"
-          curl --fail --silent --show-error --location \
-            https://github.com/cloudflare/cloudflared/releases/download/2026.12.0/cloudflared-linux-amd64 \
-            --output "$binary"
-          echo "55a73f40dfac9bee4a3bde83d8e8ff9364ba35816c4921adca949dc4fb9ba3ef  $binary" | sha256sum --check -
-          chmod 0755 "$binary"
-          log="$RUNNER_TEMP/cloudflared.log"
-          nohup "$binary" tunnel --no-autoupdate --url http://127.0.0.1:8788 >"$log" 2>&1 </dev/null &
-          echo "$!" > "$RUNNER_TEMP/cloudflared.pid"
-          for _ in $(seq 1 60); do
-            api_url="$(grep -Eo 'https://[a-zA-Z0-9-]+\.trycloudflare\.com' "$log" | head -n 1 || true)"
-            if [ -n "$api_url" ]; then
-              echo "::add-mask::$api_url"
-              echo "api_url=$api_url" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
-            if ! kill -0 "$(cat "$RUNNER_TEMP/cloudflared.pid")" 2>/dev/null; then
-              cat "$log"
-              exit 1
-            fi
-            sleep 2
-          done
-          cat "$log"
-          echo "Timed out waiting for the Cloudflare quick tunnel URL."
-          exit 1
       - name: Verify the PR has not changed before deployment
         uses: actions/github-script@v7
         env:
@@ -319,14 +263,12 @@ jobs:
               issue_number: context.issue.number,
               labels: [label]
             });
-      - name: Deploy the built artifact to the single provider-selected Worker Preview
+      - name: Deploy the built artifact to the Cloudflare Browser Run Preview
         id: preview
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           PR_NUMBER: ${{ github.event.issue.number }}
           HEAD_SHA: ${{ needs.build.outputs.head_sha }}
-          BROWSER_PROVIDER: ${{ env.PREVIEW_BROWSER_PROVIDER }}
-          SELF_HOSTED_BROWSER_API_URL: ${{ steps.self_hosted_tunnel.outputs.api_url }}
         run: |
           set -euo pipefail
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing repository secret CLOUDFLARE_API_TOKEN"; exit 1; }
@@ -341,26 +283,15 @@ jobs:
           json="$(printf '%s\n' "$output" | sed -n '/^{/,$p')"
           preview_url="$(printf '%s\n' "$json" | jq -er '.preview.urls[0]')"
           echo "preview_url=$preview_url" >> "$GITHUB_OUTPUT"
-          echo "provider=$BROWSER_PROVIDER" >> "$GITHUB_OUTPUT"
 
       - name: Install PR acceptance dependencies without lifecycle scripts
         working-directory: pr-source
         run: npm install --no-package-lock --ignore-scripts --no-audit --no-fund
-      - name: Run expanded MCP, browser-session and REST acceptance against the selected provider
+      - name: Check Preview MCP route without sending an MCP initialize request
         working-directory: pr-source
         env:
           MCP_ENDPOINT: ${{ steps.preview.outputs.preview_url }}/mcp
-          MCP_AUTH_MODE: none
-          MCP_BROWSER_ENABLED: "true"
-          MCP_BROWSER_CREATE_COOLDOWN_MS: "20000"
         run: node platform/mcp/scripts/smoke-test.mjs
-      - name: Stop the ephemeral self-hosted provider and tunnel
-        if: ${{ always() && env.PREVIEW_BROWSER_PROVIDER == 'self-hosted' }}
-        env:
-          PR_NUMBER: ${{ github.event.issue.number }}
-        run: |
-          if [ -f "$RUNNER_TEMP/cloudflared.pid" ]; then kill "$(cat "$RUNNER_TEMP/cloudflared.pid")" 2>/dev/null || true; fi
-          docker rm --force "pr-${PR_NUMBER}-browser-provider" >/dev/null 2>&1 || true
 
   smoke:
     needs: [build, deploy]
@@ -397,7 +328,6 @@ jobs:
         uses: actions/github-script@v7
         env:
           PREVIEW_URL: ${{ needs.deploy.outputs.preview_url }}
-          BROWSER_PROVIDER: ${{ needs.deploy.outputs.provider }}
           HEAD_SHA: ${{ needs.build.outputs.head_sha }}
           MERGE_SHA: ${{ needs.build.outputs.merge_sha }}
           HEAD_REF: ${{ needs.build.outputs.head_ref }}
@@ -416,14 +346,14 @@ jobs:
               return;
             }
             const body = [
-              "### Preview is ready (" + process.env.BROWSER_PROVIDER + " provider)",
+              "### Preview is ready",
               "",
               "- PR source: " + process.env.HEAD_REPO + ":" + process.env.HEAD_REF,
               "- PR head: " + process.env.HEAD_SHA.slice(0, 12),
               "- Prospective merge: " + process.env.MERGE_SHA.slice(0, 12),
               "- Preview: " + process.env.PREVIEW_URL,
               "",
-              "This preview builds every registered project and pinned capability from the prospective merge and tests the selected browser provider through one Worker Preview. MCP and REST are anonymous in Preview. Self-hosted provider API access is also anonymous only for this ephemeral Preview service/tunnel; use disposable, non-sensitive test content. Production authentication and configuration are unchanged. Change the repository variable PREVIEW_BROWSER_PROVIDER to cloudflare or self-hosted, then comment /preview again to test the other provider."
+              "This preview builds every registered project and pinned capability from the prospective merge and exposes Cloudflare's official Playwright MCP at /mcp. Automated acceptance checks only /mcp/health; they do not initialize MCP or invoke browser tools. Browser Run lifecycle and usage remain Cloudflare-owned. Preview MCP is anonymous and must only be used with disposable, non-sensitive content. Production configuration is unchanged."
             ].join("\n");
             await github.rest.issues.createComment({
               owner: context.repo.owner,

@@ -80,6 +80,13 @@ jobs:
         run: npm run test:runtime-registry
       - name: Validate current workspace
         run: node scripts/validate-workspace.mjs
+      - name: Build the Preview Worker without starting a Browser Run session
+        env:
+          VITE_SUPABASE_URL: https://test-project.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: playwright-public-test-key
+          VITE_SUPABASE_APP_ID: idea-garden
+          VITE_TURNSTILE_SITE_KEY: playwright-test-site-key
+        run: npm run build:preview
       - name: Verify Preview uses Development backend variables
         run: |
           node --input-type=module <<'NODE'
