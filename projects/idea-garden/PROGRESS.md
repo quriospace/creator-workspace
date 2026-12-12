@@ -3,7 +3,7 @@
 ## Current state
 Version 0.2.0 integrates the independently versioned `ai` capability through the shared `@creator-workspace/ai` client. The project is deployed in the PR Preview, which has the trusted Workers AI binding enabled; the status route reports availability without invoking inference. The demo is a full-width multi-turn chat with a browser-memory transcript and bounded recent-turn context; conversations are not persisted. Production remains disabled and Idea Garden is not selected for the public portfolio.
 
-The Preview browser flow was manually verified in a fresh browser profile: Turnstile-protected anonymous demo sign-in succeeded and the garden opened. Earlier inference checks returned relevant content, but one response was truncated and a later response exposed repeated prompt instructions. The capability prompt has been simplified, instruction-heavy output is rejected, and adjacent identical answer blocks are collapsed. A regression test now covers the repeated Newton's third-law example; live Preview verification is still required.
+The Preview browser flow was manually verified in a fresh browser profile: Turnstile-protected anonymous demo sign-in succeeded and the garden opened. Earlier inference checks returned relevant content, but one response was truncated and a later response exposed repeated prompt instructions. The earlier adjacent-example filter did not cover empty pipe fields or repeated fenced code/output sections. The response pipeline now normalizes pipe-delimited output, removes duplicate fenced sections and unsolicited code, preserves useful prose output, and rejects malformed residual output. Regression coverage mirrors the reported fractions and Newton's-third-law responses; live Preview verification is still required.
 
 ## Version
 0.2.0 — release requested; the immutable tag is created only after the request reaches `main`.
@@ -19,7 +19,7 @@ The Preview browser flow was manually verified in a fresh browser profile: Turns
 - Playwright coverage using two independent browser contexts and isolated Auth sessions. The test creates one idea per context, verifies cross-context invisibility, reloads both contexts and verifies persistence.
 - Full-width AI chat using the independently versioned capability client, with a visible scrollable message thread, follow-up context, suggested prompts and a new-chat action.
 - Chat messages remain in browser memory for the current session. Only the most recent transcript content fitting the 4,000-character context limit is sent with each follow-up; the server does not persist conversations.
-- AI tutor prompt simplified for concise, natural conversation; long instruction-like output is rejected and adjacent identical answer blocks are collapsed at the capability boundary.
+- AI tutor prompt requires concise natural paragraphs and disallows pipe-delimited fields, empty segments, repeated explanations and unrequested code. The capability normalizes empty pipe fields, deduplicates repeated fenced sections/paragraphs, strips unsolicited code while preserving prose output, and rejects malformed residual output.
 - Idea statistics appear below the AI chat so the conversation is the primary feature.
 - Root `tsx` development dependency pinned to the previously declared baseline version after Preview dependency installation attempted to fetch an unavailable newer release.
 
@@ -35,7 +35,7 @@ The Preview browser flow was manually verified in a fresh browser profile: Turns
 ## Next
 1. Confirm the pinned dependency installs and all PR validation jobs pass.
 2. Retry the explicit Preview workflow; confirm build, deploy, MCP discovery and UI smoke checks complete.
-3. Test a normal AI question (including the repeated Newton's third-law example), two contextual follow-ups, and a new-chat reset. Confirm answers are brief, relevant and complete, with no repeated blocks, prompt instructions or internal annotations.
+3. Test the exact reported fractions output (empty pipe fields) and Newton's-third-law output (repeated fenced Python/output sections), then test two contextual follow-ups and a new-chat reset. Confirm the UI shows natural paragraphs, no empty separators, duplicate sections, unsolicited code, prompt instructions or internal annotations.
 4. After merge, verify immutable tags `capability/ai/v1.0.0` and `project/idea-garden/v0.2.0`.
 5. Verify the main-branch validation and downstream Production workflow triggered by the Worker configuration change; confirm Production retains `AI_ENABLED=false`.
 6. Keep Idea Garden off the public portfolio. Publishing it and enabling Production inference require separate review and decisions.

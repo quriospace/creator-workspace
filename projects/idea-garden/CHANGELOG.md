@@ -4,7 +4,7 @@
 - Added the independently versioned AI capability and its shared client to Idea Garden.
 - Added a full-width conversational AI demo using the shared capability client, with a scrollable message thread, follow-up context, suggested prompts and a new-chat action.
 - Kept the visible conversation in browser memory and sent only bounded recent turns as context; the capability does not persist chat history.
-- Added concise learner-facing response guidance, bounded output and availability/loading/error states. The shared capability now treats prior assistant turns as untrusted data and removes recognisable internal annotations from returned output. Production AI remains disabled; the Preview environment enables the capability.
+- Added concise learner-facing response guidance, bounded output and availability/loading/error states. The shared capability now treats prior assistant turns as untrusted data, normalizes malformed pipe-delimited output, removes repeated fenced sections and unsolicited code, and preserves natural paragraph breaks. Production AI remains disabled; the Preview environment enables the capability.
 
 ## 0.1.0 — Release requested
 - Added Idea Garden as a full-stack sample app for the creator workspace kit.

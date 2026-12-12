@@ -103,6 +103,61 @@ test("collapses adjacent repeated answer blocks without removing distinct conten
   assert.match(body.response, /A different final sentence/);
 });
 
+
+test("normalizes empty pipe-delimited fields without leaking separators", async () => {
+  const explanation = "Fractions are a way to show part of a whole. They have two numbers: a numerator and a denominator.";
+  const raw = "How do fractions work? | " + explanation + " | Do you have any questions about fractions? | " + " | ".repeat(35);
+  const env: Env = { AI_ENABLED: "true", AI: { async run() { return { response: raw }; } } };
+  const response = await invoke("POST", "/generate", env, { task: "tutor", input: "How do fractions work?" });
+  assert.equal(response.status, 200);
+  const body = await response.json() as { response: string };
+  assert.doesNotMatch(body.response, /\|/);
+  assert.doesNotMatch(body.response, /(?:\n\s*){3,}/);
+  assert.match(body.response, /How do fractions work\?/);
+  assert.match(body.response, /numerator and a denominator/);
+  assert.match(body.response, /questions about fractions/);
+});
+
+test("removes repeated unrequested code and keeps one copy of its useful prose output", async () => {
+  const fence = String.fromCharCode(96).repeat(3);
+  const python = [
+    fence + "python",
+    "# Define Newton's third law",
+    'newtons_third_law = "For every action, there is an equal and opposite reaction."',
+    'example = "When you push a wall, the wall pushes back on you with the same force."',
+    "print(newtons_third_law)",
+    "print(example)",
+    fence,
+    "",
+    "Output:",
+    fence,
+    "For every action, there is an equal and opposite reaction.",
+    "When you push a wall, the wall pushes back on you with the same force.",
+    fence
+  ].join("\n");
+  const raw = "What is Newton's third law?\n\n" + [python, python, python, python].join("\n");
+  const env: Env = { AI_ENABLED: "true", AI: { async run() { return { response: raw }; } } };
+  const response = await invoke("POST", "/generate", env, { task: "tutor", input: "What is Newton's third law?" });
+  assert.equal(response.status, 200);
+  const body = await response.json() as { response: string };
+  assert.doesNotMatch(body.response, /newtons_third_law|print\(/);
+  assert.doesNotMatch(body.response, /Output:/i);
+  assert.doesNotMatch(body.response, new RegExp(fence));
+  assert.equal((body.response.match(/For every action, there is an equal and opposite reaction/g) || []).length, 1);
+  assert.equal((body.response.match(/When you push a wall/g) || []).length, 1);
+});
+
+test("preserves requested programming code while removing duplicate fenced sections", async () => {
+  const fence = String.fromCharCode(96).repeat(3);
+  const block = fence + "python\nprint('hello')\n" + fence;
+  const env: Env = { AI_ENABLED: "true", AI: { async run() { return { response: block + "\n\n" + block }; } } };
+  const response = await invoke("POST", "/generate", env, { task: "tutor", input: "Show me Python code to print hello." });
+  assert.equal(response.status, 200);
+  const body = await response.json() as { response: string };
+  assert.equal((body.response.match(/print\('hello'\)/g) || []).length, 1);
+  assert.ok(body.response.includes(fence + "python"));
+});
+
 test("AI is disabled by default until explicitly enabled", async () => {
   const { env, calls } = fixture({ AI_ENABLED: "false" });
   const response = await invoke("POST", "/generate", env, { task: "tutor", input: "Help me revise" });
