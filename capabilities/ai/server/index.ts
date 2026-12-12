@@ -67,10 +67,15 @@ function cleanModelResponse(response: string) {
   const hasPipeSeparators = /\s\|\s/.test(rawCleaned);
   const blocks = rawCleaned.split(hasPipeSeparators ? /\s*\|\s*/ : /\n{2,}/);
   const compactBlocks: string[] = [];
+  let previousIdentity = "";
   for (const block of blocks) {
     const normalized = block.replace(/\s+/g, " ").trim().toLocaleLowerCase();
-    const previous = compactBlocks.at(-1)?.replace(/\s+/g, " ").trim().toLocaleLowerCase();
-    if (normalized && normalized !== previous) compactBlocks.push(block.trim());
+    const example = block.match(/\bExample:\s*["“]([\s\S]*?)["”]\s*\)?$/i);
+    const identity = (example?.[1] || normalized).replace(/\s+/g, " ").trim().toLocaleLowerCase();
+    if (normalized && identity !== previousIdentity) {
+      compactBlocks.push(block.trim());
+      previousIdentity = identity;
+    }
   }
   const cleaned = compactBlocks.length < blocks.filter(block => block.trim()).length
     ? compactBlocks.join(hasPipeSeparators ? " | " : "\n\n")
