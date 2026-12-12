@@ -48,9 +48,9 @@ test("fails closed when an earlier commit in a multi-commit push modifies a rele
     const file=path.join(root,"releases/requests/sample-project-v1.2.3.json");
     const request=JSON.parse(readFileSync(file,"utf8"));
     request.publish=false;
-    writeFileSync(file,JSON.stringify(request)+"\\n");
+    writeFileSync(file,JSON.stringify(request)+"\n");
     git(root,"add","."); git(root,"commit","-m","modify release request in first pushed commit");
-    writeFileSync(path.join(root,"unrelated.txt"),"unrelated final commit\\n");
+    writeFileSync(path.join(root,"unrelated.txt"),"unrelated final commit\n");
     git(root,"add","unrelated.txt"); git(root,"commit","-m","unrelated final pushed commit");
     const head=git(root,"rev-parse","HEAD");
     assert.throws(()=>validateReleaseRequestChanges({root,baseSha:base,headSha:head}),/append-only/);
