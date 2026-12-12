@@ -9,6 +9,9 @@ on:
 permissions:
   contents: read
   actions: read
+concurrency:
+  group: validate-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
 jobs:
   scope:
     runs-on: ubuntu-latest
@@ -68,7 +71,7 @@ jobs:
         run: |
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
           "$(go env GOPATH)/bin/actionlint" -color=false .github/workflows/validate-workspace.yml .github/workflows/preview-projects.yml .github/workflows/deploy-production.yml
-          node --test tests/validation-scope.test.mjs tests/preview-worker-config.test.mjs tests/preview-worker-routing.test.mjs
+          node --test tests/validation-scope.test.mjs tests/preview-worker-config.test.mjs tests/preview-worker-routing.test.mjs tests/deployment-policy.test.mjs
       - name: Install workspace dependencies
         run: npm install --no-package-lock --no-audit --no-fund
       - name: Test project route normalization and collision handling
@@ -383,3 +386,24 @@ jobs:
           }
           console.log("All selected validation jobs succeeded; unselected jobs were skipped.");
           NODE
+
+  create-release-tags:
+    needs: [scope, required]
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.scope.outputs.release_tags == 'true' && needs.required.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - name: Configure Git identity
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      - name: Create immutable tags for validated release requests
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_EVENT_BEFORE: ${{ github.event.before }}
+        run: bash scripts/create-release-tags.sh
