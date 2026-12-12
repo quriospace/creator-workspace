@@ -79,7 +79,8 @@ function cleanModelResponse(response: string, allowCode: boolean) {
     const language = info.trim();
     const looksLikeCode = /^(?:\s*#|import\s|from\s+\S+\s+import|(?:const|let|var|def|class|function)\s|print\s*\(|console\.log\s*\()/m.test(body);
     if (!allowCode && (language.length > 0 || looksLikeCode)) return "";
-    return prefix + body.trim();
+    const fence = String.fromCharCode(96).repeat(3);
+    return prefix + (allowCode ? fence + info + "\n" + body.trim() + "\n" + fence : body.trim());
   });
 
   // Normalize the whole pipe-delimited representation even when no duplicate
@@ -100,25 +101,27 @@ function cleanModelResponse(response: string, allowCode: boolean) {
     }
   }
 
-  // Collapse repeated substantial paragraphs and lines, including non-adjacent
-  // output sections emitted around malformed code fences, preserving new text.
-  const seenParagraphs = new Set<string>();
-  cleaned = cleaned.split(/\n{2,}/).map(part => part.trim()).filter(part => {
-    const identity = normalizedIdentity(part);
-    if (!identity) return false;
-    if (identity.length >= 40 && seenParagraphs.has(identity)) return false;
-    if (identity.length >= 40) seenParagraphs.add(identity);
-    return true;
-  }).join("\n\n");
-  const seenLines = new Set<string>();
-  cleaned = cleaned.split("\n").filter(line => {
-    const identity = normalizedIdentity(line);
-    if (identity.length >= 40 && seenLines.has(identity)) return false;
-    if (identity.length >= 40) seenLines.add(identity);
-    return true;
-  }).join("\n");
-
-  cleaned = cleaned.replace(/^\s*Output:\s*$/gim, "").replace(/\n{3,}/g, "\n\n").trim();
+  if (!allowCode) {
+    // Collapse repeated substantial paragraphs and lines, including non-adjacent
+    // output sections emitted around malformed code fences, preserving new text.
+    const seenParagraphs = new Set<string>();
+    cleaned = cleaned.split(/\n{2,}/).map(part => part.trim()).filter(part => {
+      const identity = normalizedIdentity(part);
+      if (!identity) return false;
+      if (identity.length >= 40 && seenParagraphs.has(identity)) return false;
+      if (identity.length >= 40) seenParagraphs.add(identity);
+      return true;
+    }).join("\n\n");
+    const seenLines = new Set<string>();
+    cleaned = cleaned.split("\n").filter(line => {
+      const identity = normalizedIdentity(line);
+      if (identity.length >= 40 && seenLines.has(identity)) return false;
+      if (identity.length >= 40) seenLines.add(identity);
+      return true;
+    }).join("\n");
+    cleaned = cleaned.replace(/^\s*Output:\s*$/gim, "");
+  }
+  cleaned = cleaned.replace(/\n{3,}/g, "\n\n").trim();
   const sentences = cleaned.split(/(?<=[.!?])\s+/);
   const instructionSentences = sentences.filter(sentence =>
     /^(?:do not|don't|never|always|use|if unsure|answer only|treat|keep|avoid|encourage)\b/i.test(sentence.trim())
