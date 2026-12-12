@@ -1,44 +1,66 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import { spawnSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
+import { existsSync, readFileSync } from "node:fs";
 
-const script = fileURLToPath(new URL("../scripts/create-preview-wrangler-config.mjs", import.meta.url));
-function run(env) {
-  const cwd = mkdtempSync(path.join(os.tmpdir(), "kit-preview-config-"));
-  try {
-    const result = spawnSync(process.execPath, [script], { cwd, env: { ...process.env, ...env }, encoding: "utf8" });
-    const configFile = path.join(cwd, "wrangler.preview.jsonc");
-    return { ...result, config: result.status === 0 ? JSON.parse(readFileSync(configFile, "utf8")) : null };
-  } finally { rmSync(cwd, { recursive: true, force: true }); }
-}
+const config = JSON.parse(readFileSync(new URL("../wrangler.preview.jsonc", import.meta.url), "utf8"));
+const productionConfig = JSON.parse(readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8"));
+const workflow = readFileSync(new URL("../.github/workflows/preview-projects.yml", import.meta.url), "utf8");
+const validationWorkflow = readFileSync(new URL("../.github/workflows/validate-workspace.yml", import.meta.url), "utf8");
+const runtimeBuild = readFileSync(new URL("../scripts/build-runtime.sh", import.meta.url), "utf8");
+const previewBuild = readFileSync(new URL("../scripts/build-preview.sh", import.meta.url), "utf8");
+const previewWorkerBuild = readFileSync(new URL("../scripts/build-preview-worker.sh", import.meta.url), "utf8");
+const appWorker = readFileSync(new URL("../src/worker.ts", import.meta.url), "utf8");
+const localBrowserBuild = readFileSync(new URL("../scripts/build-test-site.sh", import.meta.url), "utf8");
 
-test("every PR Preview enables AI without a rate-limiter binding or namespace ID", () => {
-  const result = run({ PR_NUMBER: "42" });
-  assert.equal(result.status, 0, result.stderr);
-  assert.equal(result.config.vars.AI_ENABLED, "true");
-  assert.equal(result.config.vars.AI_MODEL, "@cf/meta/llama-3.1-8b-instruct-fast");
-  assert.deepEqual(result.config.ai, { binding: "AI" });
-  assert.deepEqual(result.config.browser, { binding: "BROWSER" });
-  assert.deepEqual(result.config.durable_objects.bindings.map(binding => binding.class_name), [
-    "WorkspaceMCP", "BrowserSessionDO", "BrowserSessionDirectoryDO"
-  ]);
-  assert.deepEqual(result.config.migrations[0].new_sqlite_classes, [
-    "WorkspaceMCP", "BrowserSessionDO", "BrowserSessionDirectoryDO"
-  ]);
-  assert.equal(result.config.vars.MCP_ENABLED, "true");
-  assert.equal(result.config.vars.MCP_BROWSER_ENABLED, "true");
-  assert.equal(result.config.vars.MCP_AUTH_MODE, "none");
-  assert.equal("ratelimits" in result.config, false);
-  assert.equal(result.config.assets.binding, "ASSETS");
-  assert.deepEqual(result.config.assets.run_worker_first, ["/", "/api/*", "/mcp"]);
-  assert.equal("MCP_BEARER_TOKEN" in result.config.vars, false);
+test("the checked-in Preview Wrangler config always enables the official Cloudflare Playwright MCP", () => {
+  const preview = config.previews;
+  assert.deepEqual(preview.ai, { binding: "AI" });
+  assert.deepEqual(preview.browser, { binding: "BROWSER" });
+  assert.deepEqual(preview.durable_objects.bindings, [{ name: "MCP_OBJECT", class_name: "WorkspaceMCP" }]);
+  assert.deepEqual(config.migrations, [{ tag: "v1", new_sqlite_classes: ["WorkspaceMCP"] }]);
+  assert.deepEqual(config.compatibility_flags, ["nodejs_compat", "no_websocket_standard_binary_type"]);
+  assert.equal(preview.vars.AI_ENABLED, "true");
+  assert.equal(preview.vars.MCP_ENABLED, "true");
+  assert.equal("MCP_AUTH_MODE" in preview.vars, false);
+  assert.deepEqual(config.assets.run_worker_first, ["/", "/api/*", "/sse*", "/mcp*"]);
 });
 
-test("invalid PR numbers are rejected", () => {
-  assert.notEqual(run({ PR_NUMBER: "nope" }).status, 0);
-  assert.notEqual(run({ PR_NUMBER: "0" }).status, 0);
+test("Preview-only bindings remain isolated from Production Wrangler config", () => {
+  assert.deepEqual(productionConfig.previews, {});
+  assert.equal("browser" in (productionConfig.previews ?? {}), false);
+  assert.equal("durable_objects" in (productionConfig.previews ?? {}), false);
+  assert.ok(!productionConfig.compatibility_flags?.includes("no_websocket_standard_binary_type"));
+});
+
+test("Preview MCP bundling is isolated from the shared Production runtime build", () => {
+  assert.ok(runtimeBuild.includes("npx esbuild src/worker.ts"));
+  assert.ok(!runtimeBuild.includes("src/preview-worker.ts"));
+  assert.ok(previewBuild.includes('if [ "${PREVIEW_LOCAL:-0}" != "1" ]; then'));
+  assert.ok(previewBuild.includes("bash scripts/build-preview-worker.sh"));
+  assert.ok(previewWorkerBuild.includes("npm install --no-save --no-package-lock --no-audit --no-fund @cloudflare/playwright-mcp@0.0.6 agents@0.0.109"));
+  assert.ok(previewWorkerBuild.includes("npx esbuild src/preview-worker.ts"));
+  assert.ok(!previewWorkerBuild.includes("src/worker.ts"));
+  assert.ok(localBrowserBuild.includes("PREVIEW_LOCAL=1 bash scripts/build-preview.sh"));
+  assert.ok(!workflow.includes("npm install --no-save --no-package-lock --no-audit --no-fund @cloudflare/playwright-mcp"));
+  assert.ok(!validationWorkflow.includes("npm install --no-save --no-package-lock --no-audit --no-fund @cloudflare/playwright-mcp"));
+});
+
+test("trusted workflows install pinned MCP build dependencies and deploy the static config", () => {
+  assert.ok(workflow.includes("--config wrangler.preview.jsonc"));
+  assert.ok(workflow.includes("npx playwright test tests/e2e/portfolio-smoke.spec.ts"));
+  assert.ok(workflow.includes('preview.vars?.MCP_ENABLED !== "true"'));
+  assert.ok(!workflow.includes("MCP_AUTH_MODE"));
+  assert.ok(!workflow.includes("PREVIEW_BROWSER_MCP_ENABLED"));
+  assert.ok(!workflow.includes("create-preview-wrangler-config"));
+  assert.ok(!workflow.includes("check-preview-mcp-health"));
+  assert.ok(workflow.includes("node scripts/smoke-preview-mcp.mjs"));
+  assert.ok(validationWorkflow.includes("run: npm run build:preview"));
+  assert.ok(validationWorkflow.includes("Build the Preview Worker with the official Cloudflare Playwright MCP"));
+  assert.ok(!validationWorkflow.includes("PREVIEW_BROWSER_MCP_ENABLED"));
+});
+
+test("local stdio config and generated Wrangler scripts are not shipped", () => {
+  assert.equal(existsSync(new URL("../.mcp.json.example", import.meta.url)), false);
+  assert.equal(existsSync(new URL("../scripts/create-preview-wrangler-config.mjs", import.meta.url)), false);
+  assert.equal(existsSync(new URL("../scripts/check-preview-mcp-health.mjs", import.meta.url)), false);
 });

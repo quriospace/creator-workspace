@@ -1,6 +1,6 @@
 # Cloudflare Workers hosting and previews
 
-One Cloudflare Worker with Static Assets serves the workspace. Wrangler's main entry is the compiled `_site/_worker.js`; `src/worker.ts` is the provider adapter. Worker-first routing is enabled for `/` and `/api/*`, so root asset handling and the API dispatcher run before static-asset matching. Platform APIs use `/api/platform/*`, capabilities `/api/capabilities/<id>/*`, and project APIs `/api/projects/<id>/*`. No Worker/deployment per project.
+One Cloudflare Worker with Static Assets serves the workspace. Wrangler's main entry is the compiled `_site/_worker.js`; `src/worker.ts` is the standard application entrypoint. Worker-first routing is enabled for `/` and `/api/*`, so the application API dispatcher and root asset handling run before static-asset matching. Platform APIs use `/api/platform/*`, capabilities `/api/capabilities/<id>/*`, and project APIs `/api/projects/<id>/*`. There is no Worker/deployment per project.
 
 ## Project artifact boundary
 
@@ -16,4 +16,6 @@ Preview is requested only by an authorized `/preview` PR comment. It builds the 
 
 The shared project contract exposes `buildType` (`preview` or `production`) to every project server API and `VITE_BUILD_TYPE` to client builds. This is not a data privacy mechanism. Supabase account separation remains the data boundary; privacy and data-source integration are separate follow-up work.
 
-Remote Playwright MCP is a separate developer-tool Worker.
+## Preview browser MCP
+
+Every deployed Preview uses `src/preview-worker.ts`, which exposes the official Cloudflare Playwright MCP endpoint at `/mcp` while forwarding every other request to `src/worker.ts`. The static `wrangler.preview.jsonc` declares its Preview-only Browser Run binding, `WorkspaceMCP` Durable Object, variables, migration, compatibility flag and worker-first route. The ordinary `wrangler.jsonc` and Production Worker remain unchanged. ChatGPT is the primary MCP client; this is a Preview-only developer endpoint, not a project capability or Production service. Browser Run module-initialization and quota behaviour remains subject to a separately authorized runtime experiment.
