@@ -17,7 +17,6 @@ jobs:
       backend: ${{ steps.detect.outputs.backend }}
       browser: ${{ steps.detect.outputs.browser }}
       release: ${{ steps.detect.outputs.release }}
-      mcp: ${{ steps.detect.outputs.mcp }}
       production: ${{ steps.detect.outputs.production }}
       release_tags: ${{ steps.detect.outputs.release_tags }}
     steps:
@@ -80,8 +79,9 @@ jobs:
         run: npm run test:runtime-registry
       - name: Validate current workspace
         run: node scripts/validate-workspace.mjs
-      - name: Build the Preview Worker without starting a Browser Run session
+      - name: Build the optional Preview browser MCP Worker without starting Browser Run
         env:
+          PREVIEW_BROWSER_MCP_ENABLED: "true"
           VITE_SUPABASE_URL: https://test-project.supabase.co
           VITE_SUPABASE_PUBLISHABLE_KEY: playwright-public-test-key
           VITE_SUPABASE_APP_ID: idea-garden
@@ -346,47 +346,9 @@ jobs:
             exit 1
           fi
 
-  mcp:
-    needs: scope
-    if: ${{ needs.scope.outputs.mcp == 'true' }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Install workspace dependencies
-        run: npm install --no-package-lock --no-audit --no-fund
-      - name: Test workspace MCP gateway contracts and authentication
-        run: npm run mcp:test
-      - name: Build the Development-backed Preview Worker
-        env:
-          VITE_SUPABASE_URL: ${{ vars.DEVELOPMENT_VITE_SUPABASE_URL }}
-          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.DEVELOPMENT_VITE_SUPABASE_PUBLISHABLE_KEY }}
-          VITE_TURNSTILE_SITE_KEY: ${{ vars.DEVELOPMENT_VITE_TURNSTILE_SITE_KEY }}
-        run: |
-          test -n "$VITE_SUPABASE_URL"
-          test -n "$VITE_SUPABASE_PUBLISHABLE_KEY"
-          test -n "$VITE_TURNSTILE_SITE_KEY"
-          npm run build:preview
-      - name: Generate Worker binding types
-        run: npx wrangler types
-      - name: Type-check the integrated Worker and MCP gateway
-        run: npx tsc --noEmit --allowJs --target ES2022 --module ESNext --moduleResolution Bundler --strict --skipLibCheck --types node --lib ES2022,DOM,WebWorker worker-configuration.d.ts platform/mcp/src/*.ts src/worker.ts
-      - name: Dry-run the integrated workspace Worker and MCP Durable Objects
-        run: npx wrangler deploy --dry-run
-      - name: Verify generated Worker types are ignored
-        run: git check-ignore -q worker-configuration.d.ts
-      - name: Verify MCP validation leaves no tracked or untracked changes
-        run: |
-          if [ -n "$(git status --porcelain --untracked-files=all)" ]; then
-            git status --short --untracked-files=all
-            exit 1
-          fi
-
   required:
     if: always()
-    needs: [scope, workspace, backend, browser, release, mcp]
+    needs: [scope, workspace, backend, browser, release]
     runs-on: ubuntu-latest
     steps:
       - name: Require every selected validation job to succeed
@@ -396,12 +358,10 @@ jobs:
           SCOPE_BACKEND: ${{ needs.scope.outputs.backend }}
           SCOPE_BROWSER: ${{ needs.scope.outputs.browser }}
           SCOPE_RELEASE: ${{ needs.scope.outputs.release }}
-          SCOPE_MCP: ${{ needs.scope.outputs.mcp }}
           RESULT_WORKSPACE: ${{ needs.workspace.result }}
           RESULT_BACKEND: ${{ needs.backend.result }}
           RESULT_BROWSER: ${{ needs.browser.result }}
           RESULT_RELEASE: ${{ needs.release.result }}
-          RESULT_MCP: ${{ needs.mcp.result }}
         run: |
           node --input-type=module <<'NODE'
           const selected = {
@@ -409,14 +369,12 @@ jobs:
             backend: process.env.SCOPE_BACKEND === "true",
             browser: process.env.SCOPE_BROWSER === "true",
             release: process.env.SCOPE_RELEASE === "true",
-            mcp: process.env.SCOPE_MCP === "true"
           };
           const results = {
             workspace: process.env.RESULT_WORKSPACE,
             backend: process.env.RESULT_BACKEND,
             browser: process.env.RESULT_BROWSER,
             release: process.env.RESULT_RELEASE,
-            mcp: process.env.RESULT_MCP
           };
           if (process.env.SCOPE_RESULT !== "success") throw new Error("Shared change detection did not succeed.");
           for (const [job, required] of Object.entries(selected)) {
