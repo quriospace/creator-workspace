@@ -15,7 +15,7 @@ jobs:
       ${{ github.event_name == 'issue_comment' &&
           github.event.issue.pull_request &&
           github.event.comment.body == '/preview' &&
-          contains(fromJSON('["OWNER","COLLABORATOR"]'), github.event.comment.author_association) }}
+          contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -63,7 +63,8 @@ jobs:
           node-version: 22
       - name: Install workspace dependencies
         run: npm install --no-package-lock --no-audit --no-fund
-      - name: Build Preview with every registered project from the PR
+
+      - name: Build the general-purpose Preview with every registered project from the PR
         env:
           VITE_SUPABASE_URL: ${{ vars.DEVELOPMENT_VITE_SUPABASE_URL }}
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.DEVELOPMENT_VITE_SUPABASE_PUBLISHABLE_KEY }}
@@ -90,7 +91,6 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       preview_url: ${{ steps.preview.outputs.preview_url }}
-      provider: ${{ steps.preview.outputs.provider }}
     permissions:
       contents: read
       pull-requests: write
@@ -98,7 +98,6 @@ jobs:
     env:
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
       WRANGLER_SEND_METRICS: "false"
-      PREVIEW_BROWSER_PROVIDER: ${{ vars.PREVIEW_BROWSER_PROVIDER || 'cloudflare' }}
     steps:
       - name: Check out trusted deployment configuration
         uses: actions/checkout@v4
@@ -120,14 +119,28 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Missing repository variable CLOUDFLARE_ACCOUNT_ID"; exit 1; }
-          case "$PREVIEW_BROWSER_PROVIDER" in cloudflare|self-hosted) ;; *) echo "PREVIEW_BROWSER_PROVIDER must be cloudflare or self-hosted (received: $PREVIEW_BROWSER_PROVIDER)"; exit 1 ;; esac
           node --input-type=module <<'NODE'
           import fs from "node:fs";
-          const config = JSON.parse(fs.readFileSync("wrangler.jsonc", "utf8"));
-          if (!/^[a-z0-9-]+$/.test(config.name)) throw new Error("Worker name in wrangler.jsonc must use lowercase letters, digits and hyphens.");
-          if (Object.keys(config.previews ?? {}).length !== 0) {
-            throw new Error("Keep the trusted Preview configuration empty until isolated Preview-only bindings are deliberately designed.");
+          const production = JSON.parse(fs.readFileSync("wrangler.jsonc", "utf8"));
+          if (!/^[a-z0-9-]+$/.test(production.name)) throw new Error("Worker name in wrangler.jsonc must use lowercase letters, digits and hyphens.");
+          if (Object.keys(production.previews ?? {}).length !== 0) throw new Error("Production wrangler.jsonc must not contain Preview-only bindings.");
+          const config = JSON.parse(fs.readFileSync("wrangler.preview.jsonc", "utf8"));
+          const preview = config.previews ?? {};
+          const bindings = preview.durable_objects?.bindings ?? [];
+          const expectedBindings = [
+            { name: "MCP_OBJECT", class_name: "WorkspaceMCP" },
+            { name: "DIAGNOSTICS_MCP_OBJECT", class_name: "BrowserDiagnosticsMCP" }
+          ];
+          if (JSON.stringify(bindings) !== JSON.stringify(expectedBindings)) throw new Error("Preview must bind the official WorkspaceMCP and read-only BrowserDiagnosticsMCP Durable Objects.");
+          const migrations = config.migrations ?? [];
+          if (!migrations.some(item => item.tag === "v1" && item.new_sqlite_classes?.includes("WorkspaceMCP")) ||
+              !migrations.some(item => item.tag === "v2" && item.new_sqlite_classes?.includes("BrowserDiagnosticsMCP"))) {
+            throw new Error("Preview must declare v1 WorkspaceMCP and v2 BrowserDiagnosticsMCP Durable Object migrations.");
           }
+          if (preview.browser?.binding !== "BROWSER") throw new Error("Preview must bind Cloudflare Browser Run as BROWSER.");
+          if (preview.vars?.MCP_ENABLED !== "true" || preview.vars?.MCP_AUTH_MODE !== "none") throw new Error("Preview MCP must be enabled and explicitly anonymous.");
+          if (!config.compatibility_flags?.includes("no_websocket_standard_binary_type")) throw new Error("Preview MCP requires no_websocket_standard_binary_type.");
+          if (!config.assets?.run_worker_first?.includes("/mcp*")) throw new Error("Preview must route /mcp* to the Worker before static assets.");
           NODE
           node --input-type=module <<'NODE'
           import fs from "node:fs";
@@ -212,67 +225,6 @@ jobs:
           inspect(root);
           console.log("Trusted Preview artifact validation passed.");
           NODE
-      - name: Check out the exact prospective merge source for provider acceptance
-        uses: actions/checkout@v4
-        with:
-          repository: ${{ github.repository }}
-          ref: ${{ needs.build.outputs.merge_sha }}
-          path: pr-source
-          fetch-depth: 1
-          persist-credentials: false
-      - name: Build the self-hosted Playwright provider from PR source
-        if: ${{ env.PREVIEW_BROWSER_PROVIDER == 'self-hosted' }}
-        run: docker build --file pr-source/platform/browser/self-hosted/Dockerfile --tag creator-workspace-preview-browser:${{ github.run_id }} pr-source
-      - name: Start the ephemeral self-hosted provider
-        if: ${{ env.PREVIEW_BROWSER_PROVIDER == 'self-hosted' }}
-        env:
-          PR_NUMBER: ${{ github.event.issue.number }}
-        run: |
-          set -euo pipefail
-          docker run --detach --name "pr-${PR_NUMBER}-browser-provider" \
-            --publish 127.0.0.1:8788:8788 \
-            --read-only --tmpfs /tmp:size=512m,mode=1777 \
-            --memory=2g --cpus=2 --pids-limit=256 --shm-size=512m \
-            --security-opt no-new-privileges --cap-drop=ALL \
-            --env PORT=8788 --env BROWSER_API_AUTH_MODE=none \
-            --env BROWSER_MAX_SESSIONS=3 --env BROWSER_IDLE_TIMEOUT_MS=600000 \
-            "creator-workspace-preview-browser:${{ github.run_id }}"
-          for _ in $(seq 1 45); do
-            if curl --fail --silent http://127.0.0.1:8788/health >/dev/null; then exit 0; fi
-            sleep 2
-          done
-          docker logs "pr-${PR_NUMBER}-browser-provider"
-          exit 1
-      - name: Start a pinned temporary HTTPS tunnel to the self-hosted provider
-        id: self_hosted_tunnel
-        if: ${{ env.PREVIEW_BROWSER_PROVIDER == 'self-hosted' }}
-        run: |
-          set -euo pipefail
-          binary="$RUNNER_TEMP/cloudflared"
-          curl --fail --silent --show-error --location \
-            https://github.com/cloudflare/cloudflared/releases/download/2026.12.0/cloudflared-linux-amd64 \
-            --output "$binary"
-          echo "55a73f40dfac9bee4a3bde83d8e8ff9364ba35816c4921adca949dc4fb9ba3ef  $binary" | sha256sum --check -
-          chmod 0755 "$binary"
-          log="$RUNNER_TEMP/cloudflared.log"
-          nohup "$binary" tunnel --no-autoupdate --url http://127.0.0.1:8788 >"$log" 2>&1 </dev/null &
-          echo "$!" > "$RUNNER_TEMP/cloudflared.pid"
-          for _ in $(seq 1 60); do
-            api_url="$(grep -Eo 'https://[a-zA-Z0-9-]+\.trycloudflare\.com' "$log" | head -n 1 || true)"
-            if [ -n "$api_url" ]; then
-              echo "::add-mask::$api_url"
-              echo "api_url=$api_url" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
-            if ! kill -0 "$(cat "$RUNNER_TEMP/cloudflared.pid")" 2>/dev/null; then
-              cat "$log"
-              exit 1
-            fi
-            sleep 2
-          done
-          cat "$log"
-          echo "Timed out waiting for the Cloudflare quick tunnel URL."
-          exit 1
       - name: Verify the PR has not changed before deployment
         uses: actions/github-script@v7
         env:
@@ -319,19 +271,16 @@ jobs:
               issue_number: context.issue.number,
               labels: [label]
             });
-      - name: Deploy the built artifact to the single provider-selected Worker Preview
+      - name: Deploy the built artifact to this PR's isolated application Preview
         id: preview
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           PR_NUMBER: ${{ github.event.issue.number }}
           HEAD_SHA: ${{ needs.build.outputs.head_sha }}
-          BROWSER_PROVIDER: ${{ env.PREVIEW_BROWSER_PROVIDER }}
-          SELF_HOSTED_BROWSER_API_URL: ${{ steps.self_hosted_tunnel.outputs.api_url }}
         run: |
           set -euo pipefail
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing repository secret CLOUDFLARE_API_TOKEN"; exit 1; }
           wrangler="$RUNNER_TEMP/wrangler/node_modules/.bin/wrangler"
-          node scripts/create-preview-wrangler-config.mjs
           set +e
           output="$("$wrangler" preview --ignore-base-config --config wrangler.preview.jsonc --name "pr-$PR_NUMBER" --tag "$HEAD_SHA" --message "PR #$PR_NUMBER merge preview for $HEAD_SHA" --json 2>&1)"
           status=$?
@@ -341,26 +290,6 @@ jobs:
           json="$(printf '%s\n' "$output" | sed -n '/^{/,$p')"
           preview_url="$(printf '%s\n' "$json" | jq -er '.preview.urls[0]')"
           echo "preview_url=$preview_url" >> "$GITHUB_OUTPUT"
-          echo "provider=$BROWSER_PROVIDER" >> "$GITHUB_OUTPUT"
-
-      - name: Install PR acceptance dependencies without lifecycle scripts
-        working-directory: pr-source
-        run: npm install --no-package-lock --ignore-scripts --no-audit --no-fund
-      - name: Run expanded MCP, browser-session and REST acceptance against the selected provider
-        working-directory: pr-source
-        env:
-          MCP_ENDPOINT: ${{ steps.preview.outputs.preview_url }}/mcp
-          MCP_AUTH_MODE: none
-          MCP_BROWSER_ENABLED: "true"
-          MCP_BROWSER_CREATE_COOLDOWN_MS: "20000"
-        run: node platform/mcp/scripts/smoke-test.mjs
-      - name: Stop the ephemeral self-hosted provider and tunnel
-        if: ${{ always() && env.PREVIEW_BROWSER_PROVIDER == 'self-hosted' }}
-        env:
-          PR_NUMBER: ${{ github.event.issue.number }}
-        run: |
-          if [ -f "$RUNNER_TEMP/cloudflared.pid" ]; then kill "$(cat "$RUNNER_TEMP/cloudflared.pid")" 2>/dev/null || true; fi
-          docker rm --force "pr-${PR_NUMBER}-browser-provider" >/dev/null 2>&1 || true
 
   smoke:
     needs: [build, deploy]
@@ -397,7 +326,6 @@ jobs:
         uses: actions/github-script@v7
         env:
           PREVIEW_URL: ${{ needs.deploy.outputs.preview_url }}
-          BROWSER_PROVIDER: ${{ needs.deploy.outputs.provider }}
           HEAD_SHA: ${{ needs.build.outputs.head_sha }}
           MERGE_SHA: ${{ needs.build.outputs.merge_sha }}
           HEAD_REF: ${{ needs.build.outputs.head_ref }}
@@ -416,14 +344,15 @@ jobs:
               return;
             }
             const body = [
-              "### Preview is ready (" + process.env.BROWSER_PROVIDER + " provider)",
+              "### Preview is ready",
               "",
               "- PR source: " + process.env.HEAD_REPO + ":" + process.env.HEAD_REF,
               "- PR head: " + process.env.HEAD_SHA.slice(0, 12),
               "- Prospective merge: " + process.env.MERGE_SHA.slice(0, 12),
               "- Preview: " + process.env.PREVIEW_URL,
               "",
-              "This preview builds every registered project and pinned capability from the prospective merge and tests the selected browser provider through one Worker Preview. MCP and REST are anonymous in Preview. Self-hosted provider API access is also anonymous only for this ephemeral Preview service/tunnel; use disposable, non-sensitive test content. Production authentication and configuration are unchanged. Change the repository variable PREVIEW_BROWSER_PROVIDER to cloudflare or self-hosted, then comment /preview again to test the other provider."
+              "This is the general-purpose pre-merge application Preview. It builds every registered project and pinned capability from the prospective merge, deploys one isolated Worker, and runs the project UI smoke tests.",
+              "The Cloudflare Playwright MCP endpoint is available at /mcp. It is anonymous and must only be used with synthetic, disposable, non-sensitive content. Browser Run lifecycle and usage remain Cloudflare-owned. The workflow does not initialize MCP or invoke browser tools."
             ].join("\n");
             await github.rest.issues.createComment({
               owner: context.repo.owner,
@@ -483,7 +412,7 @@ jobs:
               });
               active = comments.some(comment =>
                 comment.body.trim() === "/preview" &&
-                ["OWNER", "COLLABORATOR"].includes(comment.author_association)
+                ["OWNER", "MEMBER", "COLLABORATOR"].includes(comment.author_association)
               );
             }
             core.setOutput("active", String(active));
