@@ -37,4 +37,4 @@ Production is never deployed automatically by a push, PR merge, validation compl
 3. Set the required `confirm_production` input to true. The workflow independently verifies that the selected SHA is still the current `main` head and has a successful main-branch validation run.
 4. The Production environment's configured approval rules remain in force. The deploy job rechecks freshness immediately before deployment, serializes production deployments, and runs the configured production smoke test afterward.
 
-Immutable project/capability release tags are created automatically by a separate, permission-scoped job after successful main-branch validation when an append-only release request was included. Creating a source-control tag is not a Preview or Production deployment.
+After all required validation jobs succeed on a main-branch push, the Validate workspace workflow creates eligible immutable project/capability release tags in a separate, permission-scoped job when an append-only release request was included. Creating a source-control tag is not a Preview or Production deployment.
