@@ -23,7 +23,7 @@ test("registry composes compiled modules with pinned transitive dependencies",as
   const source=readFileSync(path.join(root,"src/generated/runtime-registry.ts"),"utf8");
   assert.match(source,/dependencies: \["base"\]/);assert.match(source,/capabilities: \["base","feature"\]/);
   assert.match(source,/_build\/projects\/demo\/server.js/);assert.match(source,/_build\/capabilities\/base\/server.js/);
-  assert.match(source,/id:"static"/);assert.match(source,/export const projectCatalog =/);assert.match(source,/export const buildType = "preview"/);
+  assert.match(source,/id:"static"/);assert.match(source,/export const projectCatalog =/);assert.match(source,/"features":\{"turnstile":true,"login":false,"anonymous_login":false\}/);assert.match(source,/"capabilities":\["base","feature"\]/);assert.match(source,/export const buildType = "preview"/);
  }finally{rmSync(root,{recursive:true,force:true});}
 });
 test("unknown pins, version mismatches and dependency cycles fail",async()=>{
@@ -68,5 +68,15 @@ test("module exports must match manifest kind and id",async()=>{
   writeFileSync(capabilityFile,"export const capability = { kind: 'capability', id: 'feature' };");
   writeFileSync(path.join(root,"_build/projects/demo/server.js"),"export const project = { kind: 'project', id: 'wrong-id', routes: [] };");
   await assert.rejects(()=>generateRegistry(options(root)),/Runtime module identity mismatch for project demo/);
+ }finally{rmSync(root,{recursive:true,force:true});}
+});
+
+test("invalid project feature settings fail closed",async()=>{
+ const root=fixture();try{
+  const file=path.join(root,"_build/projects/demo/project.json");
+  writeFileSync(file,JSON.stringify({schema_version:1,id:"demo",features:{turnstile:"false"},capabilities:[]}));
+  await assert.rejects(()=>generateRegistry(options(root)),/Invalid project feature turnstile/);
+  writeFileSync(file,JSON.stringify({schema_version:1,id:"demo",features:{unexpected:true},capabilities:[]}));
+  await assert.rejects(()=>generateRegistry(options(root)),/Unknown project feature unexpected/);
  }finally{rmSync(root,{recursive:true,force:true});}
 });

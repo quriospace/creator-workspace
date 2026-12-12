@@ -22,7 +22,9 @@ test("the checked-in Preview Wrangler config always enables the official Cloudfl
   assert.equal(preview.vars.AI_ENABLED, "true");
   assert.equal(preview.vars.MCP_ENABLED, "true");
   assert.equal("MCP_AUTH_MODE" in preview.vars, false);
-  assert.deepEqual(config.assets.run_worker_first, ["/", "/api/*", "/sse*", "/mcp*"]);
+  assert.deepEqual(config.assets.run_worker_first, ["/*", "/sse*", "/mcp*"]);
+  assert.deepEqual(productionConfig.assets.run_worker_first, ["/*"]);
+  assert.ok(appWorker.includes("createTurnstileGate(projectCatalog)"));
 });
 
 test("Preview-only bindings remain isolated from Production Wrangler config", () => {

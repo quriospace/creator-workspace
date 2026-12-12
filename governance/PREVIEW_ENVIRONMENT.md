@@ -8,11 +8,11 @@ A `/preview` request builds the prospective merge commit, includes every registe
 - PR source is built without Cloudflare credentials; the deploy job checks out trusted configuration.
 - Use Development Supabase public build values and separately provisioned Preview resources only. Never reuse Production credentials or resources.
 - `wrangler.preview.jsonc` owns Preview bindings and variables; `wrangler.jsonc` remains the Production configuration.
-- Preview AI and MCP endpoints are currently unauthenticated and have no rate limiting. Use synthetic, disposable, non-sensitive content only.
+- Project UI pages and project APIs are protected by the shared Turnstile gate by default. The Preview Worker requires `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET` and `TURNSTILE_SESSION_SECRET`; the latter two are Worker secrets. Missing configuration fails closed. MCP remains separate and is not authenticated by the project UI cookie. Use synthetic, disposable, non-sensitive content only.
 
 ## Integrations
 
-The Preview uses Development Supabase values (`DEVELOPMENT_VITE_SUPABASE_URL`, `DEVELOPMENT_VITE_SUPABASE_PUBLISHABLE_KEY`, and `DEVELOPMENT_VITE_TURNSTILE_SITE_KEY`) and the trusted `AI` binding with `AI_ENABLED=true`. Production keeps AI disabled.
+The Preview uses Development Supabase values (`DEVELOPMENT_VITE_SUPABASE_URL`, `DEVELOPMENT_VITE_SUPABASE_PUBLISHABLE_KEY`, and `DEVELOPMENT_VITE_TURNSTILE_SITE_KEY`) and the trusted `AI` binding with `AI_ENABLED=true`. The deploy workflow reads `DEVELOPMENT_VITE_TURNSTILE_SITE_KEY` and requires `DEVELOPMENT_TURNSTILE_SECRET` plus `DEVELOPMENT_TURNSTILE_SESSION_SECRET` repository secrets. Production requires its own `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET` and `TURNSTILE_SESSION_SECRET` Worker secrets.
 
 Every deployed Preview exposes Cloudflare's official Playwright MCP over Streamable HTTP at `/mcp` and legacy SSE at `/sse` (with `/sse/message`). It uses the Preview-only `BROWSER` binding and `WorkspaceMCP` Durable Object; other requests continue through the standard application Worker.
 

@@ -9,5 +9,6 @@
   "framework": "static-site",
   "route_prefix": "/",
   "server_entry": "server/index.ts",
+  "features": { "turnstile": true, "login": false, "anonymous_login": false },
   "capabilities": []
 }

@@ -124,6 +124,7 @@ jobs:
           const production = JSON.parse(fs.readFileSync("wrangler.jsonc", "utf8"));
           if (!/^[a-z0-9-]+$/.test(production.name)) throw new Error("Worker name in wrangler.jsonc must use lowercase letters, digits and hyphens.");
           if (Object.keys(production.previews ?? {}).length !== 0) throw new Error("Production wrangler.jsonc must not contain Preview-only bindings.");
+          if (!production.assets?.run_worker_first?.includes("/*")) throw new Error("Production must route project assets through the Worker security gate.");
           const config = JSON.parse(fs.readFileSync("wrangler.preview.jsonc", "utf8"));
           const preview = config.previews ?? {};
           const bindings = preview.durable_objects?.bindings ?? [];
@@ -131,6 +132,7 @@ jobs:
           if (bindings.length !== 1 || bindings[0].name !== "MCP_OBJECT" || bindings[0].class_name !== "WorkspaceMCP") throw new Error("Preview must bind only the official WorkspaceMCP Durable Object.");
           if (preview.vars?.MCP_ENABLED !== "true") throw new Error("Preview MCP must be enabled.");
           if (!config.compatibility_flags?.includes("no_websocket_standard_binary_type")) throw new Error("Preview MCP requires no_websocket_standard_binary_type.");
+          if (!config.assets?.run_worker_first?.includes("/*")) throw new Error("Preview must route project assets through the Worker security gate.");
           if (!config.assets?.run_worker_first?.includes("/mcp*") || !config.assets?.run_worker_first?.includes("/sse*")) throw new Error("Preview must route both /mcp* and /sse* to the Worker before static assets.");
           NODE
           node --input-type=module <<'NODE'
@@ -266,11 +268,17 @@ jobs:
         id: preview
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          TURNSTILE_SITE_KEY: ${{ vars.DEVELOPMENT_VITE_TURNSTILE_SITE_KEY }}
+          TURNSTILE_SECRET: ${{ secrets.DEVELOPMENT_TURNSTILE_SECRET }}
+          TURNSTILE_SESSION_SECRET: ${{ secrets.DEVELOPMENT_TURNSTILE_SESSION_SECRET }}
           PR_NUMBER: ${{ github.event.issue.number }}
           HEAD_SHA: ${{ needs.build.outputs.head_sha }}
         run: |
           set -euo pipefail
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing repository secret CLOUDFLARE_API_TOKEN"; exit 1; }
+          test -n "$TURNSTILE_SITE_KEY" || { echo "Missing repository variable DEVELOPMENT_VITE_TURNSTILE_SITE_KEY"; exit 1; }
+          test -n "$TURNSTILE_SECRET" || { echo "Missing repository secret DEVELOPMENT_TURNSTILE_SECRET"; exit 1; }
+          test -n "$TURNSTILE_SESSION_SECRET" || { echo "Missing repository secret DEVELOPMENT_TURNSTILE_SESSION_SECRET"; exit 1; }
           wrangler="$RUNNER_TEMP/wrangler/node_modules/.bin/wrangler"
           set +e
           output="$("$wrangler" preview --ignore-base-config --config wrangler.preview.jsonc --name "pr-$PR_NUMBER" --tag "$HEAD_SHA" --message "PR #$PR_NUMBER merge preview for $HEAD_SHA" --json 2>&1)"
@@ -281,6 +289,9 @@ jobs:
           json="$(printf '%s\n' "$output" | sed -n '/^{/,$p')"
           preview_url="$(printf '%s\n' "$json" | jq -er '.preview.urls[0]')"
           echo "preview_url=$preview_url" >> "$GITHUB_OUTPUT"
+          printf '%s' "$TURNSTILE_SITE_KEY" | "$wrangler" secret put TURNSTILE_SITE_KEY --name "pr-$PR_NUMBER"
+          printf '%s' "$TURNSTILE_SECRET" | "$wrangler" secret put TURNSTILE_SECRET --name "pr-$PR_NUMBER"
+          printf '%s' "$TURNSTILE_SESSION_SECRET" | "$wrangler" secret put TURNSTILE_SESSION_SECRET --name "pr-$PR_NUMBER"
 
   smoke:
     needs: [build, deploy]
@@ -348,7 +359,7 @@ jobs:
               "- Preview: " + process.env.PREVIEW_URL,
               "",
               "Preview deploys the prospective merge and passes the deployed UI smoke test.",
-              "MCP discovery passed over Streamable HTTP and SSE (initialize, tools/list and input schemas); no browser tools were invoked. The endpoint is anonymous—use synthetic, disposable data only. Full Browser Run lifecycle remains unverified; Cloudflare manages its sessions and quotas."
+              "MCP discovery passed over Streamable HTTP and SSE (initialize, tools/list and input schemas); no browser tools were invoked. The MCP endpoint remains unauthenticated; Turnstile protects project UI and API routes only. Use synthetic, disposable data only. Full Browser Run lifecycle remains unverified; Cloudflare manages its sessions and quotas."
             ].join("\n");
             await github.rest.issues.createComment({
               owner: context.repo.owner,
