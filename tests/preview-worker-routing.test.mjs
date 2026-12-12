@@ -7,8 +7,8 @@ const request = (path, method = "GET", headers) => new Request("https://preview.
 function fixture({ mcpResponse = new Response("mcp"), sseResponse = new Response("sse"), appResponse = new Response("app"), logger = console } = {}) {
   const calls = [];
   const worker = { fetch: async (...args) => { calls.push(["app", ...args]); return appResponse; } };
-  const mcpHandler = { fetch: async (...args) => { calls.push(["mcp", ...args]); return mcpResponse; } };
-  const mcpSseHandler = { fetch: async (...args) => { calls.push(["sse", ...args]); return sseResponse; } };
+  const mcpHandler = { fetch: async (...args) => { calls.push(["mcp", ...args]); return mcpResponse.clone(); } };
+  const mcpSseHandler = { fetch: async (...args) => { calls.push(["sse", ...args]); return sseResponse.clone(); } };
   return { handler: createPreviewWorker({ worker, mcpHandler, mcpSseHandler, logger }), calls };
 }
 test("dispatches Streamable HTTP and legacy SSE routes to their official handlers", async () => {
