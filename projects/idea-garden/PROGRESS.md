@@ -3,7 +3,7 @@
 ## Current state
 Version 0.2.0 integrates the independently versioned `ai` capability through the shared `@creator-workspace/ai` client. The project is deployed in the PR Preview, which has the trusted Workers AI binding enabled; the status route reports availability without invoking inference. The demo is a full-width multi-turn chat with a browser-memory transcript and bounded recent-turn context; conversations are not persisted. Production remains disabled and Idea Garden is not selected for the public portfolio.
 
-The Preview browser flow was manually verified in a fresh browser profile: Turnstile-protected anonymous demo sign-in succeeded and the garden opened. An existing browser profile had a stale Supabase refresh session that failed; using a fresh profile resolved the issue without application or Supabase configuration changes. Two manual Preview prompts reached live inference and returned relevant content; the second response visibly ended mid-sentence. This prompted a concise-answer/completion prompt update and a higher output-token ceiling. The updated behavior still requires a repeat browser check.
+The Preview browser flow was manually verified in a fresh browser profile: Turnstile-protected anonymous demo sign-in succeeded and the garden opened. Earlier inference checks returned relevant content, but one response was truncated and a later response exposed repeated prompt instructions. The capability prompt has now been simplified and instruction-heavy output is rejected; this revision still requires live Preview verification.
 
 ## Version
 0.2.0 — release requested; the immutable tag is created only after the request reaches `main`.
@@ -19,18 +19,19 @@ The Preview browser flow was manually verified in a fresh browser profile: Turns
 - Playwright coverage using two independent browser contexts and isolated Auth sessions. The test creates one idea per context, verifies cross-context invisibility, reloads both contexts and verifies persistence.
 - Full-width AI chat using the independently versioned capability client, with a visible scrollable message thread, follow-up context, suggested prompts and a new-chat action.
 - Chat messages remain in browser memory for the current session. Only the most recent transcript content fitting the 4,000-character context limit is sent with each follow-up; the server does not persist conversations.
-- AI prompt guidance favors concise learner-facing responses, treats prior assistant turns as untrusted data and discourages internal narration; known leaked annotation patterns are filtered at the capability boundary. The output-token ceiling is 768.
+- AI tutor prompt simplified for concise, natural conversation; long instruction-like output is rejected at the capability boundary.
+- Idea statistics appear below the AI chat so the conversation is the primary feature.
 
 ## Verification boundaries
-- Latest PR validation passed on commit `498d05e49bf381112dd6f8833bba8d742a2eb3be`, including workspace, backend, browser, release and required aggregate jobs.
-- The deployed PR Preview build, deployment, MCP discovery and UI/project-manifest smoke checks passed.
-- Preview AI status was verified by the deployed smoke test; that check does not invoke inference. Two manual inference requests were relevant, but one response was cut off. The prompt and token ceiling have since been adjusted; the updated Preview behavior remains to be manually verified.
+- Full PR validation passed on commit `03f2000072022ef5027cd25bd9c5c8ebb8c7b`, including workspace, backend, browser, release and required aggregate jobs.
+- The deployed PR Preview build, deployment, MCP discovery and UI/project-manifest smoke checks passed on an earlier revision.
+- Preview AI status was verified by the deployed smoke test; that check does not invoke inference. Live inference must be rechecked against this prompt/output-handling revision.
 - The Playwright isolation test mocks the Supabase HTTP boundary. It verifies app-level session scoping, UI CRUD and reload behavior deterministically; it does not claim to exercise the live Supabase service.
 - Database isolation is covered separately by the synthetic two-user RLS test and policy review.
 - Live CAPTCHA-protected sign-in is not automated by the current Playwright test. The fresh-profile browser verification above is a manual Preview check.
 
 ## Next
-1. Re-run a multi-turn chat in Preview: ask an initial question, ask at least two follow-ups that rely on earlier turns, then start a new chat. Confirm messages remain distinct, responses are complete, and the new chat clears context. The endpoint is public and has no authentication or rate limiting; keep the demo supervised.
+1. Deploy this revision to Preview and test a normal question, two contextual follow-ups, and a new-chat reset. Confirm answers are brief, relevant and complete, with no prompt instructions or internal annotations.
 2. After merge, verify immutable tags `capability/ai/v1.0.0` and `project/idea-garden/v0.2.0`.
 3. Verify the main-branch validation and downstream Production workflow triggered by the Worker configuration change; confirm Production retains `AI_ENABLED=false`.
 4. Keep Idea Garden off the public portfolio. Publishing it and enabling Production inference require separate review and decisions.
