@@ -31,7 +31,7 @@ Production configuration is independent and remains `AI_ENABLED=false`.
 
 ### Cloudflare Playwright MCP / Browser Run
 
-Every deployed Preview uses `src/preview-worker.ts), which exposes the official [`@cloudflare/playwright-mcp` package](https://github.com/cloudflare/browser-run/tree/main/packages/playwright-mcp-cloudflare) over Streamable HTTP `/mcp` and legacy SSE `/sse` (with `/sse/message`). The npm package name remains `@cloudflare/playwright-mcp`; its source repository path is `cloudflare/browser-run/packages/playwright-mcp-cloudflare`.
+Every deployed Preview uses `src/preview-worker.ts`, which exposes the official [`@cloudflare/playwright-mcp` package](https://github.com/cloudflare/browser-run/tree/main/packages/playwright-mcp-cloudflare) over Streamable HTTP `/mcp` and legacy SSE `/sse` (with `/sse/message`). The npm package name remains `@cloudflare/playwright-mcp`; its source repository path is `cloudflare/browser-run/packages/playwright-mcp-cloudflare`.
 
 - The wrapper delegates every non-MCP request to the standard application Worker, preserving its `/api/*` handlers and static asset serving. Wrangler routes both `/mcp*` and `/sse*` to the Worker before static assets.
 - The trusted static `wrangler.preview.jsonc` declares the Cloudflare `BROWSER` binding, the `WorkspaceMCP` Durable Object binding, `MCP_ENABLED=true`, anonymous Preview mode and the required `no_websocket_standard_binary_type` compatibility flag.
@@ -39,6 +39,7 @@ Every deployed Preview uses `src/preview-worker.ts), which exposes the official 
 - Cloudflare owns Browser Run acquisition, provider session identifiers, quotas and inactivity expiry. The official Playwright MCP package owns browser tools. Kit adds no browser-operation implementation, session API, session directory, accounting, keep-alive, retry or recovery logic.
 - The endpoint is anonymous; use only synthetic, disposable, non-sensitive content. Do not connect personal accounts or enter credentials.
 - `/mcp/health` is a readiness response, not proof of MCP initialization, tool discovery, browser acquisition, session reuse or recovery.
+- The Preview Worker records 5xx responses from the official MCP handlers with method, path, status, content type, Cloudflare Ray ID, duration and a bounded response-body excerpt. Thrown handler exceptions are logged with message and bounded stack before being rethrown. Successful MCP responses and browser content are not logged.
 
 #### Observed concurrency and operation limitations
 

@@ -23,6 +23,42 @@ const json = (value: unknown, status = 200) =>
     headers: { "content-type": "application/json; charset=utf-8" },
   });
 
+async function handleMcpRequest(
+  fetchMcp: () => Promise<Response>,
+  request: Request,
+): Promise<Response> {
+  const startedAt = Date.now();
+  const path = new URL(request.url).pathname;
+  const rayId = request.headers.get("cf-ray");
+
+  try {
+    const response = await fetchMcp();
+    if (response.status >= 500) {
+      const responseBody = await response.clone().text().catch(() => "");
+      console.error("preview-mcp-handler-response-error", {
+        method: request.method,
+        path,
+        status: response.status,
+        contentType: response.headers.get("content-type"),
+        rayId,
+        durationMs: Date.now() - startedAt,
+        responseBody: responseBody.slice(0, 4000),
+      });
+    }
+    return response;
+  } catch (error) {
+    console.error("preview-mcp-handler-exception", {
+      method: request.method,
+      path,
+      rayId,
+      durationMs: Date.now() - startedAt,
+      message: error instanceof Error ? error.message : String(error),
+      stack: error instanceof Error ? error.stack?.slice(0, 4000) : undefined,
+    });
+    throw error;
+  }
+}
+
 export default {
   async fetch(
     request: Request,
@@ -63,7 +99,10 @@ export default {
         });
       }
 
-      return mcpHandler.fetch(request, workerEnv, ctx);
+      return handleMcpRequest(
+        () => mcpHandler.fetch(request, workerEnv, ctx),
+        request,
+      );
     }
 
     // Cloudflare Playground documents the legacy SSE endpoint. The same
@@ -80,7 +119,10 @@ export default {
         });
       }
 
-      return mcpSseHandler.fetch(request, workerEnv, ctx);
+      return handleMcpRequest(
+        () => mcpSseHandler.fetch(request, workerEnv, ctx),
+        request,
+      );
     }
 
     // Preserve every existing application API and static-asset route.

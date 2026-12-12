@@ -12,6 +12,6 @@ Both routes use the same official Playwright MCP agent and tool definitions. Use
 
 The repository no longer includes a project-local `.mcp.json.example` or the retired standalone `tools/remote-playwright-mcp` implementation. Local Playwright CLI tests remain available; the remote Browser Run integration is provided by the deployed Preview Worker.
 
-The deployed Preview smoke test initializes both transports and calls `tools/list`, checking that each advertised tool has an object input schema. It does not invoke browser tools or prove that a Browser Run operation succeeds. Acquisition can be rate-limited when attempted concurrently; see `governance/BROWSER_EXECUTION_DIRECTION.md` for the observed limitation and diagnostic requirements.
+The deployed Preview smoke test initializes both transports and calls `tools/list`, checking that each advertised tool has an object input schema. It does not invoke browser tools or prove that a Browser Run operation succeeds. The Preview Worker logs MCP handler 5xx responses and thrown exceptions with bounded diagnostics so failures can be correlated by Cloudflare Ray ID without logging successful browser content. Acquisition can be rate-limited when attempted concurrently; see `governance/BROWSER_EXECUTION_DIRECTION.md` for the observed limitation and diagnostic requirements.
 
 A local command or hosted endpoint does not prove browser access is connected. Keep permanent tests for critical/repeated journeys and regressions, not every one-off change. Report what was actually observed.
