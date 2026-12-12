@@ -1,96 +1,70 @@
 name: Deploy Cloudflare production
 on:
-  workflow_run:
-    workflows: ["Validate workspace"]
-    types: [completed]
-    branches: [main]
-permissions:
-  contents: read
+  workflow_dispatch:
+    inputs:
+      confirm_production:
+        description: Confirm that the current validated main commit should be deployed to Production
+        required: true
+        type: boolean
+        default: false
+permissions: {}
 concurrency:
   group: cloudflare-production
   cancel-in-progress: false
+
 jobs:
   scope:
-    if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' }}
     runs-on: ubuntu-latest
     permissions:
       actions: read
       contents: read
     outputs:
-      production: ${{ steps.scope.outputs.production }}
-      release_tags: ${{ steps.scope.outputs.release_tags }}
-      base_sha: ${{ steps.scope.outputs.base_sha }}
+      validation_run_id: ${{ steps.validation.outputs.run_id }}
     steps:
-      - name: Download the validated change scope
-        uses: actions/download-artifact@v4
-        with:
-          name: validation-scope-${{ github.event.workflow_run.id }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          repository: ${{ github.repository }}
-          run-id: ${{ github.event.workflow_run.id }}
-          path: scope
-      - name: Read validated deployment scope
-        id: scope
+      - name: Require an explicit Production confirmation from main
         env:
-          WORKFLOW_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          REQUESTED_REF: ${{ github.ref }}
+          CONFIRM_PRODUCTION: ${{ inputs.confirm_production }}
         run: |
-          node --input-type=module <<'NODE'
-          import fs from "node:fs";
-          const scope = JSON.parse(fs.readFileSync("scope/validation-scope.json", "utf8"));
-          for (const key of ["production", "release_tags"]) {
-            if (typeof scope[key] !== "boolean") throw new Error("Missing boolean deployment scope: " + key);
-            fs.appendFileSync(process.env.GITHUB_OUTPUT, key + "=" + scope[key] + "\n");
-          }
-          const shaPattern = /^[0-9a-f]{40}$/i;
-          if (typeof scope.base_sha !== "string" || !shaPattern.test(scope.base_sha)) {
-            throw new Error("Missing or invalid validation comparison base SHA");
-          }
-          if (typeof scope.head_sha !== "string" || !shaPattern.test(scope.head_sha)) {
-            throw new Error("Missing or invalid validation comparison head SHA");
-          }
-          if (scope.head_sha !== process.env.WORKFLOW_HEAD_SHA) {
-            throw new Error("Validation scope artifact head SHA does not match the triggering workflow run");
-          }
-          fs.appendFileSync(process.env.GITHUB_OUTPUT, "base_sha=" + scope.base_sha + "\n");
-          console.log("Validated production scope: production=" + scope.production + " release_tags=" + scope.release_tags + " base_sha=" + scope.base_sha + " head_sha=" + scope.head_sha);
-          NODE
-
-  create-release-tags:
-    needs: scope
-    permissions:
-      contents: write
-    if: ${{ needs.scope.result == 'success' && needs.scope.outputs.release_tags == 'true' }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
+          test "$REQUESTED_REF" = "refs/heads/main" || { echo "Production can only be dispatched from main."; exit 1; }
+          test "$CONFIRM_PRODUCTION" = "true" || { echo "Set confirm_production to true to authorize this deployment."; exit 1; }
+      - name: Find successful validation for this exact main commit
+        id: validation
+        uses: actions/github-script@v7
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
-          fetch-depth: 0
-      - name: Configure Git identity
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-      - name: Create immutable tags for reviewed release requests
-        env:
-          GITHUB_SHA: ${{ github.event.workflow_run.head_sha }}
-          GITHUB_EVENT_BEFORE: ${{ needs.scope.outputs.base_sha }}
-        run: bash scripts/create-release-tags.sh
+          script: |
+            const { data } = await github.rest.actions.listWorkflowRuns({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              workflow_id: "validate-workspace.yml",
+              branch: "main",
+              event: "push",
+              head_sha: context.sha,
+              status: "success",
+              per_page: 100
+            });
+            const run = data.workflow_runs.find(item =>
+              item.head_sha === context.sha &&
+              item.event === "push" &&
+              item.conclusion === "success"
+            );
+            if (!run) {
+              throw new Error("No successful Validate workspace push run exists for " + context.sha + ". Wait for validation on main to finish, then dispatch again.");
+            }
+            core.setOutput("run_id", String(run.id));
+            core.notice("Validated main SHA " + context.sha + " in workflow run " + run.id + ".");
 
   build:
-    needs: [scope, create-release-tags]
+    needs: scope
+    runs-on: ubuntu-latest
     permissions:
       contents: read
-    if: >-
-      ${{ always() &&
-          needs.scope.result == 'success' &&
-          needs.scope.outputs.production == 'true' &&
-          (needs.create-release-tags.result == 'success' || needs.create-release-tags.result == 'skipped') }}
-    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -111,38 +85,33 @@ jobs:
           retention-days: 1
 
   deploy:
+    needs: [scope, build]
+    runs-on: ubuntu-latest
+    environment: Production
     permissions:
       contents: read
     outputs:
       deployed: ${{ steps.freshness.outputs.deploy }}
-    needs: [scope, create-release-tags, build]
-    if: >-
-      ${{ always() &&
-          needs.scope.result == 'success' &&
-          needs.build.result == 'success' &&
-          (needs.create-release-tags.result == 'success' || needs.create-release-tags.result == 'skipped') }}
-    runs-on: ubuntu-latest
-    environment: Production
     env:
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
       WRANGLER_SEND_METRICS: "false"
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
-      - name: Check that this is still the latest validated main commit
+      - name: Check that the dispatched commit is still the latest main commit
         id: freshness
         env:
-          VALIDATED_SHA: ${{ github.event.workflow_run.head_sha }}
+          DEPLOY_SHA: ${{ github.sha }}
         run: |
-          git fetch origin main
+          git fetch --no-tags origin main
           current_main="$(git rev-parse origin/main)"
-          if [ "$current_main" = "$VALIDATED_SHA" ]; then
+          if [ "$current_main" = "$DEPLOY_SHA" ]; then
             echo "deploy=true" >> "$GITHUB_OUTPUT"
           else
             echo "deploy=false" >> "$GITHUB_OUTPUT"
-            echo "Skipping stale validation for $VALIDATED_SHA; main is now $current_main."
+            echo "Skipping stale dispatch for $DEPLOY_SHA; main is now $current_main."
           fi
       - uses: actions/setup-node@v4
         if: steps.freshness.outputs.deploy == 'true'
@@ -164,6 +133,18 @@ jobs:
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Missing repository variable CLOUDFLARE_ACCOUNT_ID"; exit 1; }
           test -x "$RUNNER_TEMP/wrangler/node_modules/.bin/wrangler" || { echo "Wrangler was not installed"; exit 1; }
           test -s _site/_worker.js || { echo "Production Worker artifact is missing"; exit 1; }
+      - name: Recheck main immediately before Production deployment
+        if: steps.freshness.outputs.deploy == 'true'
+        env:
+          DEPLOY_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin main
+          current_main="$(git rev-parse origin/main)"
+          test "$current_main" = "$DEPLOY_SHA" || {
+            echo "Refusing stale Production deployment: dispatched $DEPLOY_SHA, current main $current_main."
+            exit 1
+          }
       - name: Deploy production Worker
         if: steps.freshness.outputs.deploy == 'true'
         env:
@@ -183,7 +164,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
