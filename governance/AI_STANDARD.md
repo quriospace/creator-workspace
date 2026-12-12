@@ -16,7 +16,7 @@ Supported tasks are `explain`, `summarize`, `practice` and `tutor`. Learning lev
 ## Safeguards and privacy
 
 - Request bodies are limited to 12 KB; input and reference material are each limited to 4,000 characters.
-- Model output is limited to 512 tokens and 8,000 response characters.
+- Model output is limited to 768 tokens and 8,000 response characters. The prompt requests concise plain-text answers and explicitly instructs the model to finish sentences and list items; output limits cannot guarantee completeness, so verify longer responses in the target environment.
 - The prompt is age-aware, treats learner input as untrusted, and avoids unsafe or inappropriate instructions. Prompt guidance is not a guarantee of model correctness or safety; projects must display output responsibly and encourage checking important schoolwork with trusted learning material.
 - Do not send student names, contact details, exact locations, credentials or unrelated personal information. The capability stores no conversation history.
 

@@ -47,9 +47,12 @@ test("valid request works without a rate limiter and uses configured model, boun
   assert.deepEqual(await response.json(), { response: "A clear explanation." });
   const modelCall = calls.find(call => call.model);
   assert.equal(modelCall?.model, env.AI_MODEL);
-  assert.equal((modelCall?.input as { max_tokens: number }).max_tokens, 512);
+  assert.equal((modelCall?.input as { max_tokens: number }).max_tokens, 768);
   assert.match((modelCall?.input as { prompt: string }).prompt, /middle-school language/i);
   assert.match((modelCall?.input as { prompt: string }).prompt, /untrusted content/i);
+  assert.match((modelCall?.input as { prompt: string }).prompt, /keep answers concise/i);
+  assert.match((modelCall?.input as { prompt: string }).prompt, /finish every sentence/i);
+  assert.match((modelCall?.input as { prompt: string }).prompt, /plain text/i);
   assert.match((modelCall?.input as { prompt: string }).prompt, /equivalent fractions/i);
 });
 test("AI is disabled by default until explicitly enabled", async () => {

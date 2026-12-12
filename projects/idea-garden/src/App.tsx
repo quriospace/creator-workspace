@@ -152,19 +152,26 @@ export default function App() {
     </section>
     : <>
       <section className="stats"><div><strong>{ideas.length}</strong><span>planted</span></div><div><strong>{count("in_progress")}</strong><span>growing</span></div><div><strong>{count("done")}</strong><span>bloomed</span></div></section>
-      <section className="ai-panel panel">
-        <div className="ai-heading"><div><p className="eyebrow">A SHARED WORKSPACE CAPABILITY</p><h2>Study with AI</h2><p>Explore an idea with an educational assistant.</p></div><span className={aiStatus?.available ? "ai-state ready" : "ai-state"}>{aiStatus?.available ? "Available" : "Currently unavailable"}</span></div>
-        {!aiStatus?.available ? <p className="ai-note">{aiStatusError || (aiStatus ? "The AI capability is reachable, but inference is disabled or its bindings are unavailable in this environment. No AI request has been sent." : "Checking AI availability…")}</p> : <form className="ai-form" onSubmit={askAI}>
-          <label htmlFor="ai-task">What would you like help with?</label><select id="ai-task" value={aiTask} onChange={e=>setAiTask(e.target.value as AITask)}><option value="explain">Explain a topic</option><option value="summarize">Summarize material</option><option value="practice">Create practice questions</option><option value="tutor">Tutor me</option></select>
-          <label htmlFor="ai-input">Your question or topic</label><textarea id="ai-input" value={aiInput} onChange={e=>setAiInput(e.target.value)} placeholder="For example: Explain how plants make food" rows={3} maxLength={4000} required />
-          <label htmlFor="ai-context">Reference material <span>(optional, up to 4,000 characters)</span></label><textarea id="ai-context" value={aiContext} onChange={e=>setAiContext(e.target.value)} placeholder="Paste a short excerpt from your study notes" rows={2} maxLength={4000}/>
-          <button className="primary" disabled={aiBusy || !aiInput.trim()}>{aiBusy ? "Thinking…" : "Ask AI"}</button>
-        </form>}
-        <p className="ai-disclaimer">Do not include personal information. AI can make mistakes; check important answers with your textbook or teacher.</p>
-        {aiError&&<p className="error" role="alert">{aiError}</p>}{aiResponse&&<div className="ai-answer" aria-live="polite"><h3>Study response</h3><p>{aiResponse}</p></div>}
-      </section>
       <section className="workspace">
-        <form className="plant-form panel" onSubmit={addIdea}><p className="eyebrow">PLANT SOMETHING NEW</p><h2>What's on your mind?</h2><label htmlFor="idea-title">Idea title</label><input id="idea-title" value={title} onChange={e=>setTitle(e.target.value)} placeholder="A tiny robot that waters plants…" maxLength={90} required/><label htmlFor="idea-description">A little more about it <span>(optional)</span></label><textarea id="idea-description" value={description} onChange={e=>setDescription(e.target.value)} placeholder="What makes this idea interesting?" rows={3} maxLength={500}/><button className="primary" disabled={busy || !title.trim()}>＋ Plant this idea</button></form>
+        <aside className="workspace-sidebar">
+          <form className="plant-form panel" onSubmit={addIdea}><p className="eyebrow">PLANT SOMETHING NEW</p><h2>What's on your mind?</h2><label htmlFor="idea-title">Idea title</label><input id="idea-title" value={title} onChange={e=>setTitle(e.target.value)} placeholder="A tiny robot that waters plants…" maxLength={90} required/><label htmlFor="idea-description">A little more about it <span>(optional)</span></label><textarea id="idea-description" value={description} onChange={e=>setDescription(e.target.value)} placeholder="What makes this idea interesting?" rows={3} maxLength={500}/><button className="primary" disabled={busy || !title.trim()}>＋ Plant this idea</button></form>
+          <details className="ai-panel panel">
+            <summary className="ai-summary">
+              <span><strong>Study with AI</strong><small>Quick help with a topic</small></span>
+              <span className={aiStatus?.available ? "ai-state ready" : "ai-state"}>{aiStatus?.available ? "Available" : aiStatus ? "Unavailable" : "Checking"}</span>
+            </summary>
+            <div className="ai-content">
+              {!aiStatus?.available ? <p className="ai-note">{aiStatusError || (aiStatus ? "AI is disabled or its bindings are unavailable here. No request has been sent." : "Checking AI availability…")}</p> : <form className="ai-form" onSubmit={askAI}>
+                <label htmlFor="ai-task">Help me</label><select id="ai-task" value={aiTask} onChange={e=>setAiTask(e.target.value as AITask)}><option value="explain">Explain a topic</option><option value="summarize">Summarize material</option><option value="practice">Create practice questions</option><option value="tutor">Tutor me</option></select>
+                <label htmlFor="ai-input">Question or topic</label><textarea id="ai-input" value={aiInput} onChange={e=>setAiInput(e.target.value)} placeholder="For example: How do plants make food?" rows={3} maxLength={4000} required />
+                <label htmlFor="ai-context">Study notes <span>(optional)</span></label><textarea id="ai-context" value={aiContext} onChange={e=>setAiContext(e.target.value)} placeholder="Paste a short excerpt" rows={2} maxLength={4000}/>
+                <button className="primary" disabled={aiBusy || !aiInput.trim()}>{aiBusy ? "Thinking…" : "Ask AI"}</button>
+              </form>}
+              <p className="ai-disclaimer">Avoid personal information. Check important answers with your textbook or teacher.</p>
+              {aiError&&<p className="error" role="alert">{aiError}</p>}{aiResponse&&<div className="ai-answer" aria-live="polite"><h3>Study response</h3><p>{aiResponse}</p></div>}
+            </div>
+          </details>
+        </aside>
         <section className="idea-area"><div className="section-heading"><div><p className="eyebrow">YOUR COLLECTION</p><h2>Growing ideas</h2></div><span>{ideas.length} {ideas.length===1?"idea":"ideas"}</span></div>
           {loading ? <p className="empty panel">Loading your garden…</p> : ideas.length===0 ? <div className="empty panel"><span>✿</span><h3>Your garden is ready</h3><p>Plant your first idea and it will appear here.</p></div> : <div className="idea-list">{ideas.map(row=><article className="idea-card panel" key={row.id}>
             {editId===row.id ? <div className="edit-fields"><label htmlFor={"edit-title-"+row.id}>Title</label><input id={"edit-title-"+row.id} value={editTitle} onChange={e=>setEditTitle(e.target.value)} maxLength={90}/><label htmlFor={"edit-description-"+row.id}>Description</label><textarea id={"edit-description-"+row.id} value={editDescription} onChange={e=>setEditDescription(e.target.value)} rows={2} maxLength={500}/><div className="actions"><button className="small primary" onClick={()=>void saveEdit(row)} disabled={busy}>Save</button><button className="small ghost" onClick={()=>setEditId(null)}>Cancel</button></div></div>
