@@ -3,7 +3,7 @@
 ## 0.2.0 — AI capability demo
 - Added the independently versioned AI capability and its shared client to Idea Garden.
 - Added an AI study panel for explain, summarize, practice and tutor tasks.
-- Added unavailable, loading, rate-limit and error states; AI remains disabled by default.
+- Added availability, loading and error states. Production AI remains disabled; the Preview environment enables the capability.
 
 ## 0.1.0 — Release requested
 - Added Idea Garden as a full-stack sample app for the creator workspace kit.

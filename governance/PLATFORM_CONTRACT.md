@@ -46,4 +46,4 @@ The Worker creates its API handler once per isolate. The first request initializ
 
 ## AI capability
 
-The optional educational AI capability has ID `ai` and is consumed through the versioned `@creator-workspace/ai` client package. Its server module is composed by the shared runtime and owns Cloudflare Workers AI access. Production remains disabled. PR Preview enables AI by default through trusted configuration and a dedicated Preview-only rate-limit namespace shared across PRs; the endpoint is public and the limiter is not authentication or a global spend cap. See [AI standard](AI_STANDARD.md).
+The optional educational AI capability has ID `ai` and is consumed through the versioned `@creator-workspace/ai` client package. Its server module is composed by the shared runtime and owns Cloudflare Workers AI access. Production remains disabled. PR Preview enables AI by default through trusted configuration. The endpoint is public and currently has no authentication or request rate limiting; input and output bounds are not a global spend cap. See [AI standard](AI_STANDARD.md).

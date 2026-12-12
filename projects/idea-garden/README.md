@@ -16,7 +16,7 @@ Use invented ideas only. Anonymous identities cannot be recovered after browser 
 
 ## AI capability demo
 
-Version 0.2.0 adds the independently versioned `ai` capability. The Study with AI panel uses the shared `@creator-workspace/ai` client and demonstrates explain, summarize, practice and tutor tasks. AI remains disabled by default; the trusted Preview Worker intentionally has no AI binding, so Preview verifies route composition and displays the unavailable state without invoking inference. Do not submit personal information. AI output can be incorrect and should be checked against trusted learning material.
+Version 0.2.0 adds the independently versioned `ai` capability. The Study with AI panel uses the shared `@creator-workspace/ai` client and demonstrates explain, summarize, practice and tutor tasks. The trusted PR Preview enables the Workers AI binding and reports the capability as available; the deployed smoke test checks status only and does not invoke inference. The Preview generation endpoint is public and has no authentication or request rate limiting, so use it only for supervised demonstrations with synthetic, non-sensitive content. Production remains disabled. AI output can be incorrect and should be checked against trusted learning material.
 
 ## Configuration
 

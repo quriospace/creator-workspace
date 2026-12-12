@@ -11,4 +11,4 @@ For browser changes, read the relevant project's `BROWSER_VERIFICATION.md` and `
 Home release proposal: 0.1.0 is the proposed initial release; keep its manifest, project catalogue, Production portfolio and append-only request aligned. Do not propose 0.2.0 unless a separately versioned release is intentionally prepared.
 
 
-The optional educational AI capability is identified as `ai` and consumed through `@creator-workspace/ai`. Keep `AI_ENABLED=false` unless an explicit enablement review confirms identity/bot protection, privacy and Cloudflare cost controls. Use Preview to verify capability composition and route availability; Preview does not invoke inference.
+The optional educational AI capability is identified as `ai` and consumed through `@creator-workspace/ai`. Keep Production `AI_ENABLED=false` unless an explicit enablement review confirms identity/bot protection, privacy and Cloudflare cost controls. PR Preview enables AI through trusted configuration; verify status and, when needed, perform a supervised inference check using synthetic content. The Preview endpoint is public and has no authentication or request rate limiting.
