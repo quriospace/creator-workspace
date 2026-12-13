@@ -8,7 +8,7 @@ A `/preview` request is the only way to deploy a PR Preview. Pushes, PR synchron
 - PR source is built without Cloudflare credentials; the deploy job checks out trusted configuration.
 - Use Development Supabase public build values and separately provisioned Preview resources only. Never reuse Production credentials or resources.
 - `wrangler.preview.jsonc` owns Preview bindings and variables; `wrangler.jsonc` remains the Production configuration.
-- Preview AI and MCP endpoints are currently unauthenticated and have no rate limiting. Use synthetic, disposable, non-sensitive content only.
+- Preview MCP endpoints are protected by OAuth 2.1 with PKCE; authorization additionally requires Turnstile and the shared Preview passphrase. The Preview AI endpoint remains unauthenticated and has no rate limiting. Use synthetic, disposable, non-sensitive content only.
 
 ## Integrations
 
@@ -16,7 +16,7 @@ The Preview uses Development Supabase values (`DEVELOPMENT_VITE_SUPABASE_URL`, `
 
 Every deployed Preview exposes Cloudflare's official Playwright MCP over Streamable HTTP at `/mcp` and legacy SSE at `/sse` (with `/sse/message`). It uses the Preview-only `BROWSER` binding and `WorkspaceMCP` Durable Object; other requests continue through the standard application Worker.
 
-CI verifies MCP initialization and tool schemas, not browser operations or the complete Browser Run lifecycle. Cloudflare owns Browser Run sessions, quotas and inactivity expiry. See [Browser execution direction](BROWSER_EXECUTION_DIRECTION.md) for the authoritative architecture, experiment history, diagnostic findings and pending lifecycle verification. [Playwright guidance](PLAYWRIGHT.md) covers local and hosted test execution.
+The current Preview smoke test verifies unauthenticated OAuth challenges for Streamable HTTP and SSE, protected-resource and authorization-server metadata, PKCE/CIMD discovery, and the public health response. It does not complete interactive OAuth authorization or send authenticated MCP `initialize`, `tools/list`, or `tools/call` requests. Those authenticated protocol checks and browser operations remain separate manual verification items. Cloudflare owns Browser Run sessions, quotas and inactivity expiry. See [Browser execution direction](BROWSER_EXECUTION_DIRECTION.md) for the authoritative architecture, experiment history, diagnostic findings and pending lifecycle verification. [Playwright guidance](PLAYWRIGHT.md) covers local and hosted test execution.
 
 ## Developer flow
 

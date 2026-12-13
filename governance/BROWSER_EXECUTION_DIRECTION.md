@@ -18,9 +18,9 @@ Do not implement custom navigation, clicking, DOM inspection, screenshots, tab m
 - The checked-in `wrangler.preview.jsonc` is the declarative source of truth for Preview bindings, variables, migrations, compatibility flags and worker-first routes. `wrangler.jsonc` remains Production configuration and is unchanged.
 - The Preview-only `no_websocket_standard_binary_type` compatibility flag is required by the pinned Cloudflare Playwright adapter.
 - The pinned package is `@cloudflare/playwright-mcp@0.0.6`, with `agents@0.0.109`, `zod@3.25.76` and `zod-to-json-schema@3.25.2 installed for Preview builds only. The Zod pins preserve object input schemas for the official MCP tool definitions.
-- The Preview endpoint is anonymous and has no authentication. Use only synthetic, disposable, non-sensitive content. Do not connect personal accounts or enter credentials.
+- The Preview MCP endpoints require OAuth 2.1 authorization with PKCE; the authorization page also requires Turnstile and the shared passphrase. Browser operations must use synthetic, disposable, non-sensitive content only. Do not connect personal accounts or enter credentials.
 - `/mcp/health` is a readiness endpoint. It does not itself send MCP initialize or invoke a browser tool, but a Worker request still loads the module.
-- The Preview Worker logs 5xx MCP handler responses with method/path, status, content type, Cloudflare Ray ID, duration and a fixed error classification. Thrown handler exceptions use a fixed classification; response bodies, exception messages and stack traces are never logged. Streamable HTTP requests are correlated using truncated SHA-256 fingerprints of request/response session IDs; raw session IDs and browser content are not logged.
+- The Preview Worker logs 5xx MCP handler responses with method/path, status, content type, Cloudflare Ray ID, duration and a fixed error classification. Thrown handler exceptions include the exception class and redacted message/stack for diagnosis. Request bodies, authorization headers, OAuth tokens, passphrases and raw session IDs are never logged. Streamable HTTP requests are correlated using truncated SHA-256 fingerprints of request/response session IDs; raw session IDs and browser content are not logged.
 
 ## Application route preservation
 
@@ -43,7 +43,7 @@ The handler instrumentation is diagnostic, not a demonstrated root-cause fix for
 
 ## Validation and supervised experiment
 
-CI run `49004280019` passed workspace validation and run `49004304953` passed Preview build, deployment, Streamable HTTP/SSE discovery, Playwright installation and deployed Preview smoke for head `ae13b4b52131fa9a4cdb5e778876d9046d97296b` (2026-12-12). The workflow's MCP discovery test checks schemas, not browser operations. This historical result applies to that exact head, not later commits. The separate supervised calls above verified one tab-list operation and one synthetic navigation, but the complete Browser Run lifecycle remains unverified.
+Historical pre-OAuth CI run `49004280019` passed workspace validation and run `49004304953` passed Preview build, deployment, MCP discovery, Playwright installation and deployed Preview smoke for head `ae13b4b52131fa9a4cdb5e778876d9046d97296b` (2026-12-12). That historical discovery result applies only to that exact head. On the current OAuth-enabled implementation, `scripts/smoke-preview-mcp.mjs` checks unauthenticated OAuth challenges, discovery metadata, PKCE/CIMD and the health endpoint; it does not perform authenticated MCP initialization, tool listing or tool invocation. The separate supervised calls above verified one tab-list operation and one synthetic navigation, but the complete authenticated Browser Run lifecycle remains unverified.
 
 A complete lifecycle verification must:
 1. Connect to the Preview MCP endpoint and record initialize/tool discovery.
@@ -52,4 +52,4 @@ A complete lifecycle verification must:
 4. Establish a genuinely fresh MCP/browser session, perform a different harmless operation, then close it.
 5. Confirm no sessions remain active and record any provider rate-limit responses without losing their original status/body.
 
-Do not infer that an MCP session ID proves a Browser Run session is alive. Do not test idle expiry in the initial lifecycle pass. Authentication, personal-account sign-in and Production deployment are out of scope.
+Do not infer that an MCP session ID proves a Browser Run session is alive. Do not test idle expiry in the initial lifecycle pass. Complete the OAuth authorization flow before authenticated protocol verification; personal-account sign-in and Production deployment remain out of scope.
