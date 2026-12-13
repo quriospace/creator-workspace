@@ -8,6 +8,11 @@
   "status": "building",
   "framework": "react-vite",
   "server_entry": "server/index.ts",
+  "features": {
+    "turnstile": true,
+    "login": false,
+    "anonymous_login": true
+  },
   "capabilities": [
     {
       "id": "greeting",

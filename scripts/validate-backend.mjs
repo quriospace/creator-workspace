@@ -47,6 +47,9 @@ for(const marker of ["createWorkspaceDataCapability",'from("app_records")','eq("
 if(helper.includes("createClient")||helper.includes("@supabase/supabase-js")) fail("The reusable data capability must receive a project-owned client.");
 const adapter=readFileSync("projects/idea-garden/src/lib/workspace-data.ts","utf8");
 if(!adapter.includes("createWorkspaceDataCapability")||!adapter.includes("getSupabase")) fail("Idea Garden must bind the shared capability to its own client configuration.");
+const project=JSON.parse(readFileSync("projects/idea-garden/project.json","utf8"));
+if(project.features?.turnstile!==true||project.features?.login!==false||project.features?.anonymous_login!==true) fail("Idea Garden must enable Turnstile and anonymous login while keeping password/OAuth login disabled.");
+if(!adapter.includes("login: false")||!adapter.includes("anonymousLogin: true")) fail("Idea Garden's Supabase Data adapter must match its explicit project auth features.");
 const starter=JSON.parse(readFileSync("starter/react-vite/package.json","utf8"));
 if(starter.dependencies?.["@supabase/supabase-js"]) fail("The default starter must not install the optional Supabase SDK.");
-console.log("Backend contract valid: original SQL/RLS checks plus shared optional data capability and opt-in SDK boundary.");
+console.log("Backend contract valid: original SQL/RLS checks plus shared optional data capability and Idea Garden anonymous-demo opt-in.");
