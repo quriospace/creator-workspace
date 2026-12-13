@@ -34,4 +34,4 @@ Read `BROWSER_VERIFICATION.md` for the project-level verification contract. Use 
 
 - `tests/e2e/idea-garden-isolation.spec.ts` uses two independent Playwright contexts and mocked Supabase requests to verify user-isolated UI behavior.
 - Database isolation is covered separately by synthetic two-user SQL RLS tests.
-- Release request `releases/requests/idea-garden-v0.1.0.json` requests an immutable version tag only. Public portfolio selection requires a separate reviewed publish request.
+- Release request `releases/requests/idea-garden-v0.1.1.json` requests an immutable version tag only. Public portfolio selection requires a separate reviewed publish request.

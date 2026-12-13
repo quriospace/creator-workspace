@@ -1,4 +1,4 @@
-# AI Inference capability prototype
+# AI Inference capability
 
 AI Inference is an optional, server-side technical capability. It exposes a provider-neutral `generate()` service for other capabilities to consume through trusted runtime composition. It does not expose a public HTTP inference route.
 
@@ -23,8 +23,6 @@ The initial adapter uses Native Workers AI role-based `messages`. PR #40's two e
 - Provider errors are normalized without returning raw provider payloads.
 - This capability does not implement authentication, rate limiting, usage accounting or aggregate cost controls. It must not be exposed broadly until those controls are integrated. Request bounds are not abuse prevention or a spend cap.
 
+The capability is registered as an optional, server-side technical capability. It is composed only when a trusted consumer declares an exact dependency pin; Learning Assistant is the planned first domain consumer.
+
 The capability is intentionally domain-neutral. Educational instructions, age-aware behaviour, learning workflows and learner-facing output validation belong in Learning Assistant.
-
-## Staging location
-
-This source is temporarily staged under `prototypes/ai-inference/` so it can be developed and validated independently while PR #41 changes the shared capability registry and runtime. During the integration phase, move it into `capabilities/ai-inference/`, register it, wire its tests into standard CI and add its exact release request. It is not currently registered or included in any project runtime.

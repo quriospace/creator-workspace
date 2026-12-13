@@ -2,6 +2,11 @@
   "schema_version": 1,
   "capabilities": [
     {
+      "id": "ai-inference",
+      "version": "0.1.0",
+      "summary": "Optional provider-neutral text generation service backed initially by Native Workers AI."
+    },
+    {
       "id": "clock",
       "version": "1.0.0",
       "summary": "Provides a shared UTC clock service and API."
@@ -13,8 +18,8 @@
     },
     {
       "id": "supabase-data",
-      "version": "1.0.0",
-      "summary": "Optional browser-side Supabase anonymous identity and app-scoped record helpers."
+      "version": "1.1.0",
+      "summary": "Optional browser-side Supabase authentication and app-scoped record helpers."
     }
   ]
 }

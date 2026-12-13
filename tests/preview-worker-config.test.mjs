@@ -8,6 +8,7 @@ const workflow = readFileSync(new URL("../.github/workflows/preview-projects.yml
 const runtimeBuild = readFileSync(new URL("../scripts/build-runtime.sh", import.meta.url), "utf8");
 const previewBuild = readFileSync(new URL("../scripts/build-preview.sh", import.meta.url), "utf8");
 const previewWorkerBuild = readFileSync(new URL("../scripts/build-preview-worker.sh", import.meta.url), "utf8");
+const previewConfigScript = readFileSync(new URL("../scripts/prepare-preview-wrangler-config.mjs", import.meta.url), "utf8");
 
 test("Preview config enables worker-first assets and the OAuth-protected official MCP", () => {
   assert.deepEqual(config.previews.ai, { binding: "AI" });
@@ -17,7 +18,7 @@ test("Preview config enables worker-first assets and the OAuth-protected officia
   assert.ok(config.compatibility_flags.includes("global_fetch_strictly_public"));
   assert.equal(config.previews.vars.MCP_ENABLED, "true");
   assert.equal("MCP_AUTH_MODE" in config.previews.vars, false);
-  assert.deepEqual(config.assets.run_worker_first, ["/*", "/sse*", "/mcp*"]);
+  assert.deepEqual(config.assets.run_worker_first, ["/*"]);
 });
 
 test("Preview-only bindings remain isolated from Production Wrangler config", () => {
@@ -46,9 +47,28 @@ test("trusted Preview workflow validates Development secrets and deploys generat
     "DEVELOPMENT_MCP_OAUTH_PASSPHRASE",
     "DEVELOPMENT_OAUTH_KV_NAMESPACE_ID"
   ]) assert.ok(workflow.includes(name), "workflow must consume " + name);
+  assert.ok(workflow.includes('preview-config-${{ github.run_id }}'));
+  assert.ok(workflow.includes("_preview-config/wrangler.jsonc"));
+  assert.ok(workflow.includes("_preview-config/wrangler.preview.jsonc"));
   assert.ok(workflow.includes("scripts/prepare-preview-wrangler-config.mjs"));
+  assert.ok(previewConfigScript.includes('binding: "OAUTH_KV"'));
+  assert.ok(previewConfigScript.includes("wrangler.preview.runtime.jsonc"));
   assert.ok(workflow.includes("wrangler.preview.runtime.jsonc"));
   assert.ok(workflow.includes("scripts/smoke-preview-mcp.mjs"));
+  assert.ok(workflow.includes("assert.deepStrictEqual(actual, expected"));
+  for (const rejected of [
+    "unexpected R2 binding",
+    "unexpected D1 binding",
+    "unexpected service binding",
+    "unexpected Preview variable",
+    "unexpected nested AI binding property",
+    "unexpected nested assets property",
+    "unexpected top-level property"
+  ]) assert.ok(workflow.includes(rejected), "trusted deployment policy must test " + rejected);
+  assert.ok(workflow.includes("Production Wrangler config"));
+  assert.ok(workflow.includes("Preview Wrangler config"));
+  assert.ok(!workflow.includes('includes("/mcp*")'));
+  assert.ok(!workflow.includes('includes("/sse*")'));
   assert.ok(!workflow.includes("MCP_AUTH_MODE"));
 });
 

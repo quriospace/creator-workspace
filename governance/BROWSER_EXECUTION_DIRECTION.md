@@ -1,55 +1,35 @@
-# Browser execution direction
+# Preview browser MCP
 
-## Decision
+## Decisions
 
-Use Cloudflare's official `@cloudflare/playwright-mcp` package as the browser-operation implementation in every isolated PR Preview. The package is published from [`cloudflare/browser-run/packages/playwright-mcp-cloudflare`](https://github.com/cloudflare/browser-run/tree/main/packages/playwright-mcp-cloudflare). ChatGPT/Workbench is the primary MCP client. This is a Preview-only developer integration, not an application capability or Production service.
+- Use Cloudflare's official `@cloudflare/playwright-mcp` package for browser operations in isolated PR Previews. ChatGPT/Workbench is the primary MCP client; Cloudflare owns Browser Run session creation, identifiers, quotas and inactivity expiry.
+- The official package owns MCP tool definitions and browser operations. The workspace exposes it without implementing a parallel browser/session-management layer.
+- Streamable HTTP is exposed at `/mcp`; legacy SSE is exposed at `/sse` and `/sse/message`. Both transports use the same official agent and `WorkspaceMCP` Durable Object.
+- The integration is Preview-only. Production does not build the package or receive the Browser binding. Non-MCP requests continue through the standard application Worker.
+- Use synthetic, disposable, non-sensitive browser content only. Do not connect personal accounts or enter credentials.
 
-- Cloudflare owns Browser Run session creation, provider identifiers, quotas and inactivity expiry.
-- The official Playwright MCP package owns browser operations and MCP tool definitions.
-- ChatGPT chooses tools, sequences operations, interprets results and decides whether a new MCP connection is appropriate.
-- Kit exposes Streamable HTTP at `/mcp` and legacy SSE at `/sse` (with `/sse/message`). Both transports use the official agent and tool definitions. All non-MCP requests continue through the standard application Worker.
-- Production never builds this package or receives the Browser binding.
+## Implementation
 
-Do not implement custom navigation, clicking, DOM inspection, screenshots, tab management, session APIs, session directories, active-session accounting, heartbeats, keep-alive, retries, re-acquisition or browser recovery.
+- `src/preview-worker.ts` creates the official Playwright MCP agent and serves both transports.
+- `src/preview-worker-router.mjs` routes MCP and OAuth paths through the OAuth provider and delegates all other requests to `src/worker.ts`.
+- `wrangler.preview.jsonc` is the source of truth for the Preview-only `BROWSER` binding, `WorkspaceMCP` Durable Object, migration and compatibility settings. Production `wrangler.jsonc` remains separate.
+- Preview MCP requires OAuth 2.1 authorization code flow with PKCE S256. Authorization additionally requires Turnstile and the shared Preview passphrase. The required `mcp:access` scope is always included and enforced by the request handler.
+- OAuth state and tokens are stored in the Development KV namespace. Preview secrets are installed by the trusted deployment workflow; they are not Vite variables.
+- The authorization page posts to a same-origin endpoint using `fetch`, then navigates to the validated OAuth callback. The strict `form-action 'self'` CSP is retained.
+- MCP handler diagnostics include Cloudflare Ray ID, method/path, duration, exception class and redacted message/stack. Request bodies, authorization headers, OAuth tokens, passphrases and raw session IDs must not be logged. Session correlation uses truncated SHA-256 fingerprints.
 
-## Preview integration
+## Verification status
 
-- Every deployed PR Preview uses `src/preview-worker.ts` and includes the official `WorkspaceMCP` Durable Object and Cloudflare Preview-only `BROWSER` binding. There is no opt-in flag or alternate Preview mode.
-- The checked-in `wrangler.preview.jsonc` is the declarative source of truth for Preview bindings, variables, migrations, compatibility flags and worker-first routes. `wrangler.jsonc` remains Production configuration and is unchanged.
-- The Preview-only `no_websocket_standard_binary_type` compatibility flag is required by the pinned Cloudflare Playwright adapter.
-- The pinned package is `@cloudflare/playwright-mcp@0.0.6`, with `agents@0.0.109`, `zod@3.25.76` and `zod-to-json-schema@3.25.2 installed for Preview builds only. The Zod pins preserve object input schemas for the official MCP tool definitions.
-- The Preview endpoint is anonymous and has no authentication. Use only synthetic, disposable, non-sensitive content. Do not connect personal accounts or enter credentials.
-- `/mcp/health` is a readiness endpoint. It does not itself send MCP initialize or invoke a browser tool, but a Worker request still loads the module.
-- The Preview Worker logs 5xx MCP handler responses with method/path, status, content type, Cloudflare Ray ID, duration and a fixed error classification. Thrown handler exceptions use a fixed classification; response bodies, exception messages and stack traces are never logged. Streamable HTTP requests are correlated using truncated SHA-256 fingerprints of request/response session IDs; raw session IDs and browser content are not logged.
+- CI and the deployed Preview smoke test verify OAuth bearer challenges on Streamable HTTP and SSE, protected-resource and authorization-server metadata, PKCE/CIMD discovery, the health endpoint and the deployed application UI. They do not complete authenticated MCP requests.
+- The user confirmed successful ChatGPT OAuth authorization and authenticated Streamable HTTP tool use: tool discovery, `browser_tab_list` and a synthetic `browser_navigate` succeeded.
+- The user separately verified SSE tool listing with Cloudflare AI Playground. This confirms SSE discovery; it is not evidence of an SSE tool invocation.
+- A complete multi-operation Browser Run lifecycle and session continuity remain unverified. Browser Run may return provider rate limits; Cloudflare owns that quota. Do not add custom retries, session tracking, keep-alive or recovery logic without a separate design decision.
+- Error 1101 was observed during earlier testing but was not reproduced by the later successful Streamable HTTP calls. The diagnostic instrumentation improves future investigation; it is not claimed as a root-cause fix.
 
-## Application route preservation
+## Operational guidance
 
-`src/preview-worker.ts` handles `/mcp`, `/mcp/health`, `/sse` and `/sse/message`. Both MCP transports are routed to the same official agent binding. Every other request is delegated to `src/worker.ts`, preserving the existing `/api/*` dispatcher and Static Assets behaviour. The integration does not replace the application Worker or change project routes.
-
-## Lifecycle facts and observed limitations
-
-Cloudflare Browser Run owns provider sessions and quota enforcement. Kit does not own or independently track the provider's concurrency limit.
-
-The supervised Workbench event-log experiment on 2026-12-12 recorded three Browser Run acquisition attempts within approximately 2 ms. Two returned the plain-text body `Rate limit exceeded`; the third returned a session successfully and was later closed. The integration attempted to parse the two plain-text error bodies as JSON, replacing the useful provider message with a JSON parse error. This demonstrates that concurrent acquisition can encounter a rate-limit response, but it does not establish an exact concurrency threshold, retry-after interval, or whether every acquisition path shares the same quota. The integration's displayed status 500 is not proof of the provider's HTTP status; the raw status was not retained in that event.
-
-Subsequent verification established:
-- The Quick Tunnel custom MCP connection can list all 18 tools with object input schemas.
-- A direct Browser Run acquisition succeeded and its session was explicitly closed.
-- Before handler instrumentation, browser tool invocations returned Cloudflare Worker Error 1101. After the instrumentation commit `ae13b4b52131fa9a4cdb5e778876d9046d97296b` was deployed, `browser_tab_list` returned an `about:blank` tab and a synthetic `browser_navigate` to a `data:` page returned the expected URL and title. Error 1101 was not reproduced in those two calls.
-- A subsequent `browser_tab_list` call returned `Unable to create new browser: code: 429: message: Rate limit exceeded`. A following `browser_close` reported no open pages. The account-level active Browser Run session listing then returned an empty array.
-- This is evidence that browser-context initialization and one navigation can work, but it does not verify several operations in the same MCP/browser session or a fresh-session lifecycle. The connector's per-call session continuity could not be established before the provider rate limit was hit. No further acquisitions were attempted.
-
-The handler instrumentation is diagnostic, not a demonstrated root-cause fix for the earlier 1101. The later successful operations show that the 1101 did not reproduce after deployment, while the subsequent 429 is a distinct provider rate-limit response. Do not run acquisition requests concurrently as a default strategy; serialize acquisition attempts while the provider's effective limit is unknown. In a controlled client-side experiment, retain the provider's original status and content type before parsing; inspect any response body only in a disposable local test record. Do not emit response bodies, browser content, exception messages or stack traces to Worker logs.
-
-## Validation and supervised experiment
-
-CI run `49004280019` passed workspace validation and run `49004304953` passed Preview build, deployment, Streamable HTTP/SSE discovery, Playwright installation and deployed Preview smoke for head `ae13b4b52131fa9a4cdb5e778876d9046d97296b` (2026-12-12). The workflow's MCP discovery test checks schemas, not browser operations. This historical result applies to that exact head, not later commits. The separate supervised calls above verified one tab-list operation and one synthetic navigation, but the complete Browser Run lifecycle remains unverified.
-
-A complete lifecycle verification must:
-1. Connect to the Preview MCP endpoint and record initialize/tool discovery.
-2. Invoke several harmless operations in one MCP session and verify their results.
-3. Close that browser session and verify it is no longer active.
-4. Establish a genuinely fresh MCP/browser session, perform a different harmless operation, then close it.
-5. Confirm no sessions remain active and record any provider rate-limit responses without losing their original status/body.
-
-Do not infer that an MCP session ID proves a Browser Run session is alive. Do not test idle expiry in the initial lifecycle pass. Authentication, personal-account sign-in and Production deployment are out of scope.
+1. Request Preview with the `/preview` PR comment and wait for build, deploy and smoke checks.
+2. Complete OAuth authorization before testing authenticated tools.
+3. Serialize Browser Run acquisition attempts; avoid simultaneous session creation.
+4. Use harmless synthetic operations and close any session created for testing.
+5. Treat MCP tool discovery, tool invocation and Browser Run session lifecycle as separate verification claims.

@@ -61,7 +61,6 @@ export function detectScope(files, { runAll = false } = {}) {
       }
       continue;
     }
-    if (file.startsWith("prototypes/ai-inference/")) { scope.workspace = true; continue; }
     if (file.startsWith("tests/e2e/") || file === "playwright.config.ts") {
       scope.browser = true; continue;
     }

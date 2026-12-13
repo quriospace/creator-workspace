@@ -5,14 +5,15 @@
   "type": "module",
   "scripts": {
     "test:e2e": "playwright test",
-    "test:runtime": "tsx --test tests/runtime.test.ts",
+    "test:runtime": "tsx --test tests/runtime.test.ts tests/turnstile.test.ts tests/supabase-data.test.ts tests/preview-worker-router.test.mjs tests/preview-mcp-oauth-turnstile.test.mjs",
     "test:runtime-registry": "node --test tests/runtime-registry.test.mjs",
     "build:worker": "bash scripts/build-worker-assets.sh",
     "build:preview": "bash scripts/build-preview.sh",
     "build:runtime": "bash scripts/build-runtime.sh",
     "build:test-site": "bash scripts/build-test-site.sh",
     "playwright:mcp": "npx -y @playwright/mcp@latest --headless",
-    "build:capabilities": "node scripts/build-capabilities.mjs"
+    "build:capabilities": "node scripts/build-capabilities.mjs",
+    "test:ai-inference": "tsx --test tests/ai-inference.test.ts"
   },
   "dependencies": {
     "react": "^19.1.1",

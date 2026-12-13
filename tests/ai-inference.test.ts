@@ -6,7 +6,7 @@ import {
   createAIInferenceService,
   createNativeWorkersAIProvider,
   type GenerationRequest
-} from "../prototypes/ai-inference/server/index.js";
+} from "../capabilities/ai-inference/server/index.js";
 
 type Env = {
   AI_ENABLED?: string;
