@@ -141,7 +141,13 @@ export function createTurnstileGate(projects:readonly ProjectCatalogueEntry[],op
     if(!target||!isProtected(target.project))return null;
     const siteKey=asString(env.TURNSTILE_SITE_KEY),siteSecret=asString(env.TURNSTILE_SECRET_KEY),signingSecret=sessionSecret(env.TURNSTILE_SESSION_SECRET);
     if(!siteKey||!siteSecret||!signingSecret){
-      return pathname.startsWith("/api/")?json({error:"Turnstile is not configured."},503):Response.redirect(new URL(CHALLENGE_PATH+"?project="+encodeURIComponent(target.project.id)+"&return="+encodeURIComponent(url.pathname+url.search),url.origin),302);
+      const missing=[
+        !siteKey?"TURNSTILE_SITE_KEY":null,
+        !siteSecret?"TURNSTILE_SECRET_KEY":null,
+        !signingSecret?"TURNSTILE_SESSION_SECRET (minimum 32 characters)":null
+      ].filter((value):value is string=>value!==null);
+      console.error("[workspace-turnstile] Protected route blocked because required Worker configuration is missing or invalid.",{missing});
+      return json({error:"Protected access is temporarily unavailable. Configure the required Worker Turnstile settings: "+missing.join(", ")+"."},503);
     }
     if(await hasSession(request,target.allowedProjectIds,url.hostname,signingSecret,now()))return null;
     if(pathname.startsWith("/api/"))return json({error:"Turnstile verification required."},403);

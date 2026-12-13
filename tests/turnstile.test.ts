@@ -79,7 +79,10 @@ test("verification rejects cross-origin requests and invalid Siteverify claims",
 
 test("protected routes fail closed when Turnstile configuration is missing",async()=>{
   const gate=createTurnstileGate(projects);
-  assert.equal((await gate(page(),{}))?.status,302);
+  const pageResponse=await gate(page(),{});
+  assert.equal(pageResponse?.status,503);
+  assert.match(await pageResponse!.text(),/TURNSTILE_SITE_KEY/);
+  assert.match(await pageResponse!.text(),/TURNSTILE_SESSION_SECRET/);
   assert.equal((await gate(new Request("https://preview.example/api/projects/demo/records"),{...env,TURNSTILE_SESSION_SECRET:"weak"}))?.status,503);
   const challenge=await gate(new Request("https://preview.example/_platform/turnstile/challenge?project=demo"),{});
   assert.equal(challenge?.status,503);
@@ -89,4 +92,15 @@ test("shared capability APIs are public only when every consuming project opts o
   const optedOut=[{id:"open",title:"Open",summary:"",category:"test",version:"1.0.0",path:"/projects/open/",features:{turnstile:false,login:false,anonymous_login:false},capabilities:["ai"]}];
   const gate=createTurnstileGate(optedOut);
   assert.equal(await gate(new Request("https://preview.example/api/capabilities/ai/generate"),env),null);
+});
+
+
+test("shared capability APIs stay protected when consumers have mixed opt-in and opt-out policies",async()=>{
+  const mixed=[
+    {id:"protected",title:"Protected",summary:"",category:"test",version:"1.0.0",path:"/projects/protected/",features:{turnstile:true,login:false,anonymous_login:false},capabilities:["shared"]},
+    {id:"open",title:"Open",summary:"",category:"test",version:"1.0.0",path:"/projects/open/",features:{turnstile:false,login:false,anonymous_login:false},capabilities:["shared"]}
+  ];
+  const gate=createTurnstileGate(mixed);
+  assert.equal((await gate(new Request("https://preview.example/api/capabilities/shared/action"),env))?.status,403);
+  assert.equal(await gate(new Request("https://preview.example/api/capabilities/unshared/action"),env),null);
 });

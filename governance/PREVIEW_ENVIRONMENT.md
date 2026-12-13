@@ -48,3 +48,10 @@ Preview deployments require `DEVELOPMENT_VITE_TURNSTILE_SITE_KEY`, `DEVELOPMENT_
 ## MCP diagnostics
 
 Preview MCP exceptions are logged with the Cloudflare Ray ID, request method/path, duration, exception class, and redacted message/stack. Never log request bodies, authorization headers, OAuth tokens, passphrases, or raw session IDs. Use the Ray ID to correlate a client-side failure with the Worker exception trace.
+
+
+## Project-access Turnstile configuration
+
+Preview uses the Development Turnstile site key, Siteverify secret and session-signing secret as Worker runtime configuration. They are separate from the MCP OAuth passphrase and OAuth KV binding. The shared project gate fails closed with an actionable 503 if any required value is absent or the signing secret is shorter than 32 characters. The OAuth authorization challenge remains a separate policy with its own action validation; sharing a Siteverify secret does not share sessions or authorization decisions.
+
+Production requires GitHub Production environment variable `PRODUCTION_VITE_TURNSTILE_SITE_KEY` and secrets `PRODUCTION_TURNSTILE_SECRET_KEY` and `PRODUCTION_TURNSTILE_SESSION_SECRET`. The manual Production workflow validates these values before deploying and installs the Worker runtime secrets. The Production site key is also passed to the public client build as `VITE_TURNSTILE_SITE_KEY`; private Siteverify/signing secrets are never build variables.

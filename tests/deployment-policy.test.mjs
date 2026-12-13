@@ -53,3 +53,17 @@ test("repository instructions permanently require one consolidated task commit",
   assert.match(agents, /Do not use separate Contents API writes/);
   assert.match(playbook, /one consolidated commit/);
 });
+
+
+test("Production deployment validates and installs all required Turnstile settings before rollout", () => {
+  assert.match(production, /PRODUCTION_VITE_TURNSTILE_SITE_KEY/);
+  assert.match(production, /PRODUCTION_TURNSTILE_SECRET_KEY/);
+  assert.match(production, /PRODUCTION_TURNSTILE_SESSION_SECRET/);
+  assert.match(production, /TURNSTILE_SESSION_SECRET.*-ge 32/);
+  assert.match(production, /Install required Production Turnstile Worker secrets/);
+  for (const name of ["TURNSTILE_SITE_KEY", "TURNSTILE_SECRET_KEY", "TURNSTILE_SESSION_SECRET"]) {
+    assert.match(production, new RegExp("secret put " + name));
+  }
+  assert.ok(production.indexOf("Validate deployment configuration") < production.indexOf("Install required Production Turnstile Worker secrets"));
+  assert.ok(production.indexOf("Install required Production Turnstile Worker secrets") < production.indexOf("Deploy production Worker"));
+});

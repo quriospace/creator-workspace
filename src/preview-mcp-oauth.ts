@@ -1,4 +1,4 @@
-import { AuthorizationError, CimdFetchError, OAuthProvider, type AuthRequest } from "@cloudflare/workers-oauth-provider";
+import { AuthorizationError, CimdFetchError, OAuthProvider, type ConsentDescription, type OAuthHelpers } from "@cloudflare/workers-oauth-provider";
 import { handleMcpRequest } from "./preview-worker-router.mjs";
 import { renderConsentScopes, toSameOriginFormAction, withRequiredMcpScope } from "./preview-mcp-oauth-scopes.mjs";
 import { renderTurnstileWidget, verifyTurnstile } from "./preview-mcp-oauth-turnstile.mjs";
@@ -12,13 +12,14 @@ const encoder = new TextEncoder();
 
 type PreviewOAuthEnv = {
   OAUTH_KV: KVNamespace;
+  OAUTH_PROVIDER: OAuthHelpers;
   MCP_OAUTH_PASSPHRASE?: string;
   TURNSTILE_SITE_KEY?: string;
   TURNSTILE_SECRET_KEY?: string;
   [key: string]: unknown;
 };
-type McpHandler = { fetch(request: Request, env: any, ctx: any): Response | Promise<Response> };
-type WorkerHandler = { fetch(request: Request, env: any, ctx: any): Response | Promise<Response> };
+type McpHandler = { fetch(request: Request, env: PreviewOAuthEnv, ctx: ExecutionContext): Response | Promise<Response> };
+type WorkerHandler = { fetch(request: Request, env: unknown, ctx: ExecutionContext): Response | Promise<Response> };
 type Logger = { log(...args: unknown[]): void; error(...args: unknown[]): void };
 
 function escapeHtml(value: string) {
@@ -47,13 +48,7 @@ function authorizationRedirect(request: Request, redirectTo: string, baseHeaders
   headers.set("location", redirectTo);
   return new Response(null, { status: 302, headers });
 }
-function authorizationPage(details: {
-  clientName: string;
-  clientDomain?: string;
-  redirectHost: string;
-  redirectIsLoopback: boolean;
-  scope: string[];
-}, handle: string, siteKey: string, actionUrl: string, headers?: HeadersInit) {
+function authorizationPage(details: ConsentDescription, handle: string, siteKey: string, actionUrl: string, headers?: HeadersInit) {
   const scopes = renderConsentScopes(details.scope);
   const formAction = toSameOriginFormAction(actionUrl);
   const domain = details.clientDomain
@@ -78,14 +73,7 @@ async function constantTimePassphraseMatch(candidate: string, expected: string) 
 }
 async function authorize(request: Request, env: PreviewOAuthEnv, logger: Logger = console) {
   const url = new URL(request.url);
-  const oauth = env.OAUTH_PROVIDER as {
-    parseAuthRequest(request: Request): Promise<AuthRequest>;
-    describeConsent(request: AuthRequest): Promise<{ clientName: string; clientDomain?: string; redirectHost: string; redirectIsLoopback: boolean; scope: string[] }>;
-    beginConsent(request: AuthRequest): Promise<{ handle: string; headers: Headers }>;
-    approveConsent(request: Request, handle: string, options?: { scope?: string[] }): Promise<{ request: AuthRequest; headers: Headers }>;
-    denyConsent(request: Request, handle: string): Promise<{ headers: Headers }>;
-    completeAuthorization(options: { request: AuthRequest; userId: string; metadata: Record<string, unknown>; scope: string[]; props: Record<string, unknown> }): Promise<{ redirectTo: string }>;
-  };
+  const oauth = env.OAUTH_PROVIDER;
   const passphrase = typeof env.MCP_OAUTH_PASSPHRASE === "string" ? env.MCP_OAUTH_PASSPHRASE : "";
   const siteKey = typeof env.TURNSTILE_SITE_KEY === "string" ? env.TURNSTILE_SITE_KEY : "";
   const siteSecret = typeof env.TURNSTILE_SECRET_KEY === "string" ? env.TURNSTILE_SECRET_KEY : "";
@@ -173,7 +161,11 @@ export function createPreviewMcpOAuthProvider(
         const isMcp = pathname === "/mcp" || pathname.startsWith("/mcp/");
         const allowed = isMcp ? ["GET", "POST", "DELETE", "OPTIONS"] : ["GET", "POST", "OPTIONS"];
         if (!allowed.includes(request.method)) return new Response("Method Not Allowed", { status: 405, headers: { allow: allowed.join(", ") } });
-        const scopes = (ctx as ExecutionContext & { auth?: { scope?: string[] } }).auth?.scope ?? [];
+        // Cloudflare adds OAuth auth context to ExecutionContext at runtime; keep this compatibility cast narrow.
+        const authContext = ctx as ExecutionContext & { auth?: { scope?: unknown } };
+        const scopes = Array.isArray(authContext.auth?.scope)
+          ? authContext.auth.scope.filter((scope): scope is string => typeof scope === "string")
+          : [];
         if (!scopes.includes("mcp:access")) {
           const metadata = new URL("/.well-known/oauth-protected-resource", request.url).href;
           return new Response(null, { status: 403, headers: {
