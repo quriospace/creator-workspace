@@ -1,8 +1,8 @@
 # QurioSpace AI architecture decisions and implementation plan
 
-**Status:** Architecture agreed; implementation not started  
+**Status:** Architecture agreed; implementation started in PR #44  
 **Decision date:** 2026-12-13  
-**Related work:** [PR #17 — educational AI capability and Idea Garden demo](https://github.com/quriospace/creator-workspace-kit/pull/17); [PR #40 — Workers AI request-strategy experiment](https://github.com/quriospace/creator-workspace-kit/pull/40); [PR #41 — shared project/API security](https://github.com/quriospace/creator-workspace-kit/pull/41); [PR #43 — Preview deployment configuration](https://github.com/quriospace/creator-workspace-kit/pull/43)
+**Related work:** [PR #17 — educational AI capability and Idea Garden demo](https://github.com/quriospace/creator-workspace-kit/pull/17); [PR #40 — Workers AI request-strategy experiment](https://github.com/quriospace/creator-workspace-kit/pull/40); [PR #41 — shared project/API security](https://github.com/quriospace/creator-workspace-kit/pull/41); [PR #43 — Preview deployment configuration](https://github.com/quriospace/creator-workspace-kit/pull/43); [PR #44 — AI Inference foundation](https://github.com/quriospace/creator-workspace-kit/pull/44)
 
 This document records the agreed architecture, repository assessment, and smallest coherent implementation plan. It does not authorize merging, releasing, deploying, or changing the implementation in PR #17.
 
@@ -69,15 +69,7 @@ PR #40 compared flattened prompts, native role-based Workers AI messages and the
 
 Keep PR #40 as evidence. Do not turn it into a requirement to maintain both integrations.
 
-**Provider selection decision:** Before implementing the first adapter, make one focused comparison of Native Workers AI and AI SDK against current requirements:
-
-- implementation and maintenance complexity;
-- portability beyond Cloudflare;
-- dependency and server-build footprint;
-- maintainability and quality of the provider boundary;
-- Cloudflare Workers compatibility and operational fit.
-
-Select the simplest approach that satisfies current requirements and implement only that integration. Keep the internal adapter seam small enough to permit another provider later, but do not ship or maintain a second adapter without a demonstrated benefit. The flattened prompt strategy is not a production candidate based on PR #40's results.
+**Provider selection decision — completed for the first implementation slice:** PR #40's results show that both Native Workers AI role-based messages and the AI SDK path produced clean termination in the tested cases; they do not establish a reliable latency winner or universal quality advantage. Native Workers AI is selected for the initial adapter because it meets the current requirements while avoiding an additional provider SDK and using the existing Cloudflare binding. This is a simplicity/dependency decision, not a performance claim. The flattened prompt strategy is not a production candidate based on PR #40's results. Revisit the choice only when a concrete portability or capability requirement justifies another adapter. PR #44 implements this initial choice behind the provider-neutral contract.
 
 ### 3.3 PR #41 and PR #43 — security and Preview dependencies
 
@@ -195,18 +187,20 @@ The current implementation has no complete rate-limit, usage-accounting or aggre
 - [x] Keep the platform runtime AI-agnostic.
 - [x] Decide not to maintain both PR #40 integrations by default.
 - [x] Preserve PR #40 as an experiment record.
-- [ ] Complete the focused provider comparison and select one initial adapter.
-- [ ] Resolve branch synchronization and Preview prerequisites for the implementation branch.
-- [ ] Confirm the shared security-gate sequencing with PR #41 and Preview workflow sequencing with PR #43.
+- [x] Complete the focused provider comparison and select Native Workers AI role-based messages as the simplest initial adapter (PR #44).
+- [x] Start implementation on a fresh branch based on current `main`, without stacking on PR #17 or PR #41.
+- [ ] Resolve branch synchronization before runtime registration and reconcile protected Preview prerequisites with PR #41 and PR #43.
 
 ### Stage 1 — Minimal AI Inference foundation
 
-- [ ] Add the `ai-inference` capability manifest, server service, package metadata and tests.
-- [ ] Define the minimal canonical message, generation request/result and normalized error contracts.
-- [ ] Implement one selected provider adapter behind a small internal interface.
-- [ ] Keep provider/model selection and credentials in trusted server configuration.
-- [ ] Add deterministic contract tests using a fake provider; add live provider checks separately.
-- [ ] Verify no AI-specific contract or provider execution leaks into the platform runtime or project client.
+- [x] Add the isolated `ai-inference` capability manifest, server service, package metadata and documentation (PR #44).
+- [x] Define canonical messages, generation request/result and normalized error contracts (PR #44).
+- [x] Implement one Native Workers AI adapter behind a small provider interface (PR #44).
+- [x] Keep model selection in trusted server configuration; callers cannot select providers or models (PR #44).
+- [x] Author deterministic contract tests using a fake provider (PR #44); CI execution remains pending.
+- [x] Keep AI-specific contracts and provider execution inside the capability; no platform runtime or project-client changes are made (PR #44).
+- [ ] Wire and run focused contract tests in the standard validation workflow.
+- [ ] Register and build the capability after reconciling the shared registry/runtime integration with PR #41.
 
 ### Stage 2 — Extract Learning Assistant
 
@@ -261,7 +255,7 @@ Do not include these in the initial implementation without a concrete consumer r
 | Learning Assistant | Domain capability depending on AI Inference |
 | Domain knowledge | Instructions and trusted context initially; no subject-specific capabilities by default |
 | Other domains | Supported through AI Inference without educational assumptions or generic assistant abstractions |
-| Provider integration | Compare Native Workers AI and AI SDK once; select one simplest suitable implementation |
+| Provider integration | Native Workers AI role-based messages is the initial adapter; revisit only for a concrete requirement |
 | Runtime changes | None expected for the initial implementation |
 | Security | Authentication/bot protection, rate limits, usage tracking and cost controls are foundational |
 | Delivery | Incremental extraction from PR #17; migrate Idea Garden as the first consumer |
