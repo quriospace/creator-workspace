@@ -42,13 +42,25 @@ try {
   if (capability.private || capability.name !== "@creator-workspace/supabase-data" || !/^\d+\.\d+\.\d+$/.test(capability.version)) {
     throw new Error("Supabase data capability must be a publishable, semver-versioned package.");
   }
-  const tarballName = execFileSync("npm", ["pack", path.dirname(packageFile), "--pack-destination", packed, "--silent"], {
-    cwd: root,
-    encoding: "utf8"
-  }).trim().split("\n").at(-1);
-  const tarball = path.join(packed, tarballName);
-  if (!existsSync(tarball)) throw new Error("npm pack did not create the capability tarball.");
-  console.log("Packed capability package: " + tarballName);
+  function packCapability(packagePath, expectedName) {
+    const packageJson = JSON.parse(readFileSync(packagePath, "utf8"));
+    if (packageJson.private || packageJson.name !== expectedName || !/^\d+\.\d+\.\d+$/.test(packageJson.version)) {
+      throw new Error(expectedName + " capability must be a publishable, semver-versioned package.");
+    }
+    const name = execFileSync("npm", ["pack", path.dirname(packagePath), "--pack-destination", packed, "--silent"], {
+      cwd: root,
+      encoding: "utf8"
+    }).trim().split("\n").at(-1);
+    const file = path.join(packed, name);
+    if (!existsSync(file)) throw new Error("npm pack did not create the capability tarball for " + expectedName);
+    console.log("Packed capability package: " + name);
+    return { packageJson, file };
+  }
+  const supabasePackage = packCapability(packageFile, "@creator-workspace/supabase-data");
+  const learningPackage = packCapability(
+    path.resolve("capabilities/learning-assistant/package.json"),
+    "@creator-workspace/learning-assistant"
+  );
 
   copyProject(path.resolve("projects/idea-garden"), project);
   const manifestFile = path.join(project, "project.json");
@@ -59,6 +71,10 @@ try {
   // project's separately versioned immutable release pin.
   capabilityPin.version = capability.version;
   capabilityPin.tag = "capability/supabase-data/v" + capability.version;
+  const learningPin = manifest.capabilities?.find(pin => pin.id === "learning-assistant");
+  if (!learningPin) throw new Error("Idea Garden must explicitly pin the learning-assistant capability release.");
+  learningPin.version = learningPackage.packageJson.version;
+  learningPin.tag = "capability/learning-assistant/v" + learningPackage.packageJson.version;
   writeFileSync(manifestFile, JSON.stringify(manifest, null, 2) + "\n");
 
   const projectPackageFile = path.join(project, "package.json");

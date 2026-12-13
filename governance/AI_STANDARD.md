@@ -5,7 +5,7 @@ QurioSpace AI uses two independently versioned capabilities. The platform runtim
 ## Architecture
 
 - AI Inference (capabilities/ai-inference/) is an optional technical capability. It owns the provider-neutral message/generation contract, trusted provider configuration, Native Workers AI adapter, normalized responses/errors and common request bounds.
-- Learning Assistant (capabilities/learning-assistant/) is the educational domain capability. It depends on an exact AI Inference version and owns educational tasks, learning levels, age-appropriate behaviour, trusted instructions, safety policy, response cleanup and learner-facing validation.
+- Learning Assistant (capabilities/learning-assistant/) is the educational domain capability. It depends on an exact AI Inference version and owns educational tasks, learning levels, age-appropriate behaviour, trusted instructions, safety policy, response cleanup and learner-facing validation. Its composable, versioned instruction assets are maintained under capabilities/learning-assistant/instructions/.
 - Projects consume Learning Assistant. They must not import AI Inference directly, choose providers/models, add provider SDKs or construct trusted system instructions.
 - Platform runtime owns dependency resolution and service composition only; no AI-specific types or provider logic belong there.
 
@@ -22,6 +22,7 @@ Learning Assistant exposes the client package @creator-workspace/learning-assist
 - learningAssistant.generate({ task, input, level?, context? }) supports explain, summarize, practice and tutor.
 - Runtime routes are /api/capabilities/learning-assistant/status and /api/capabilities/learning-assistant/generate.
 - The capability depends on AI Inference through its exact manifest pin; projects depend only on Learning Assistant.
+- Safety, task, learning-level, response and retry guidance are composed from the versioned instruction asset module. Update the capability version and changelog when instruction behaviour changes.
 
 ## Safety, privacy and access
 
