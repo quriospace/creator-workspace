@@ -65,7 +65,7 @@ async function constantTimePassphraseMatch(candidate: string, expected: string) 
   for (let i = 0; i < a.length; i++) difference |= a[i] ^ b[i];
   return difference === 0;
 }
-async function authorize(request: Request, env: PreviewOAuthEnv) {
+async function authorize(request: Request, env: PreviewOAuthEnv, logger: Logger = console) {
   const url = new URL(request.url);
   const oauth = env.OAUTH_PROVIDER as {
     parseAuthRequest(request: Request): Promise<AuthRequest>;
@@ -106,9 +106,15 @@ async function authorize(request: Request, env: PreviewOAuthEnv) {
     const captcha = String(form.get("cf-turnstile-response") ?? "");
     const verification = await verifyTurnstile(captcha, request, siteSecret, TURNSTILE_ACTION);
     if (!verification.ok) {
-      if (verification.reason === "missing" || verification.reason === "expired") {
-        // Turnstile tokens are single-use; a fresh GET also creates a fresh consent handle.
-        return Response.redirect(url, 303);
+      logger.error("[preview-mcp-oauth] Turnstile verification failed", {
+        reason: verification.reason,
+        errorCodes: verification.errorCodes ?? []
+      });
+      if (verification.reason === "missing") {
+        return errorResponse("Turnstile did not include a verification token in the authorization form. Reload this page, complete the security check again, and retry.", 400);
+      }
+      if (verification.reason === "expired") {
+        return errorResponse("The Turnstile token was expired or already used. Reload this page, complete a fresh security check, and retry.", 400);
       }
       if (verification.reason === "unavailable") {
         return errorResponse("Cloudflare security verification is temporarily unavailable. Please retry the authorization.", 503);
@@ -175,7 +181,7 @@ export function createPreviewMcpOAuthProvider(
     },
     defaultHandler: {
       async fetch(request, env, ctx) {
-        if (new URL(request.url).pathname === AUTHORIZE_PATH) return authorize(request, env);
+        if (new URL(request.url).pathname === AUTHORIZE_PATH) return authorize(request, env, logger);
         return worker.fetch(request, env, ctx);
       }
     },

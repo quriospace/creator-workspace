@@ -49,7 +49,14 @@ export async function verifyTurnstile(token, request, secret, action, fetcher = 
     if (!response.ok) return { ok: false, reason: "unavailable" };
     const result = await response.json();
     if (result.success !== true) {
-      return { ok: false, reason: result["error-codes"]?.includes("timeout-or-duplicate") ? "expired" : "rejected" };
+      const errorCodes = Array.isArray(result["error-codes"])
+        ? result["error-codes"].filter(code => typeof code === "string")
+        : [];
+      return {
+        ok: false,
+        reason: errorCodes.includes("timeout-or-duplicate") ? "expired" : "rejected",
+        errorCodes
+      };
     }
     if (result.action !== action || result.hostname !== new URL(request.url).hostname) {
       return { ok: false, reason: "rejected" };

@@ -40,7 +40,7 @@ testCase("duplicate or expired Turnstile token is classified for a fresh challen
   const result = await verifyTurnstile("used-token", new Request("https://preview.example/_oauth/authorize"), "secret", "mcp_oauth_authorize", async () =>
     Response.json({ success: false, "error-codes": ["timeout-or-duplicate"] })
   );
-  assert.deepEqual(result, { ok: false, reason: "expired" });
+  assert.deepEqual(result, { ok: false, reason: "expired", errorCodes: ["timeout-or-duplicate"] });
 });
 
 testCase("Turnstile action and hostname mismatches are rejected", async () => {
