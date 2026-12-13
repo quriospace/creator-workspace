@@ -200,9 +200,11 @@ The current implementation has no complete rate-limit, usage-accounting or aggre
 - [x] Keep AI-specific contracts and provider execution inside the capability; no platform runtime or project-client changes are made (PR #44).
 - [x] Register AI Inference in `capabilities/index.json` and wire its focused contract tests into standard workspace CI (PR #44).
 - [x] Add the required append-only `capability-ai-inference-v0.1.0.json` release request. The immutable tag is created only if PR #44 is merged; no project consumes the capability yet.
-- [ ] Confirm focused contract tests and full workspace validation pass in CI.
+- [x] AI Inference contract tests and Learning Assistant educational regression tests pass in CI run #49137625608.
+- [x] Workspace validation and independent Idea Garden build pass in CI run #49137625608.
 - [x] Add Learning Assistant as the first exact-pinned consumer; its manifest dependency causes AI Inference to be included in Preview's capability closure.
-- [ ] Verify the assembled Preview Worker artifact and runtime service composition.
+- [x] Preview Worker build and browser tests pass in CI run #49137625608.
+- [ ] Verify protected Preview UI behaviour through a real Turnstile session after an explicitly requested deployment.
 
 ### Stage 2 — Extract Learning Assistant
 
