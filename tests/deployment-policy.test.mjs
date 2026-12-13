@@ -55,15 +55,19 @@ test("repository instructions permanently require one consolidated task commit",
 });
 
 
-test("Production deployment validates and installs all required Turnstile settings before rollout", () => {
+test("Production checks freshness before changing secrets and deploys only after a successful bulk update", () => {
   assert.match(production, /PRODUCTION_VITE_TURNSTILE_SITE_KEY/);
   assert.match(production, /PRODUCTION_TURNSTILE_SECRET_KEY/);
   assert.match(production, /PRODUCTION_TURNSTILE_SESSION_SECRET/);
   assert.match(production, /TURNSTILE_SESSION_SECRET.*-ge 32/);
-  assert.match(production, /Install required Production Turnstile Worker secrets/);
-  for (const name of ["TURNSTILE_SITE_KEY", "TURNSTILE_SECRET_KEY", "TURNSTILE_SESSION_SECRET"]) {
-    assert.match(production, new RegExp("secret put " + name));
-  }
-  assert.ok(production.indexOf("Validate deployment configuration") < production.indexOf("Install required Production Turnstile Worker secrets"));
-  assert.ok(production.indexOf("Install required Production Turnstile Worker secrets") < production.indexOf("Deploy production Worker"));
+  assert.match(production, /Final freshness check before Production secret changes/);
+  assert.match(production, /id: pre_secrets_freshness/);
+  assert.match(production, /Install required Production Turnstile Worker secrets in one bulk update/);
+  assert.match(production, /wrangler" secret bulk "\$secrets_file"/);
+  assert.doesNotMatch(production, /secret put TURNSTILE_/);
+  assert.match(production, /id: deploy_freshness/);
+  assert.ok(production.indexOf("Validate deployment configuration") < production.indexOf("Final freshness check before Production secret changes"));
+  assert.ok(production.indexOf("Final freshness check before Production secret changes") < production.indexOf("Install required Production Turnstile Worker secrets in one bulk update"));
+  assert.ok(production.indexOf("Install required Production Turnstile Worker secrets in one bulk update") < production.indexOf("Recheck main immediately before Production deployment"));
+  assert.ok(production.indexOf("Recheck main immediately before Production deployment") < production.indexOf("Deploy production Worker"));
 });

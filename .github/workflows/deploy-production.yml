@@ -94,7 +94,7 @@ jobs:
     permissions:
       contents: read
     outputs:
-      deployed: ${{ steps.freshness.outputs.deploy }}
+      deployed: ${{ steps.deploy_freshness.outputs.deploy }}
     env:
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
       WRANGLER_SEND_METRICS: "false"
@@ -143,17 +143,8 @@ jobs:
           test -n "$TURNSTILE_SECRET_KEY" || { echo "Missing Production environment secret PRODUCTION_TURNSTILE_SECRET_KEY"; exit 1; }
           test -n "$TURNSTILE_SESSION_SECRET" || { echo "Missing Production environment secret PRODUCTION_TURNSTILE_SESSION_SECRET"; exit 1; }
           test "${#TURNSTILE_SESSION_SECRET}" -ge 32 || { echo "PRODUCTION_TURNSTILE_SESSION_SECRET must contain at least 32 characters"; exit 1; }
-      - name: Install required Production Turnstile Worker secrets
-        if: steps.freshness.outputs.deploy == 'true'
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: |
-          set -euo pipefail
-          wrangler="$RUNNER_TEMP/wrangler/node_modules/.bin/wrangler"
-          printf '%s' "$TURNSTILE_SITE_KEY" | "$wrangler" secret put TURNSTILE_SITE_KEY
-          printf '%s' "$TURNSTILE_SECRET_KEY" | "$wrangler" secret put TURNSTILE_SECRET_KEY
-          printf '%s' "$TURNSTILE_SESSION_SECRET" | "$wrangler" secret put TURNSTILE_SESSION_SECRET
-      - name: Recheck main immediately before Production deployment
+      - name: Final freshness check before Production secret changes
+        id: pre_secrets_freshness
         if: steps.freshness.outputs.deploy == 'true'
         env:
           DEPLOY_SHA: ${{ github.sha }}
@@ -161,12 +152,55 @@ jobs:
           set -euo pipefail
           git fetch --no-tags origin main
           current_main="$(git rev-parse origin/main)"
-          test "$current_main" = "$DEPLOY_SHA" || {
-            echo "Refusing stale Production deployment: dispatched $DEPLOY_SHA, current main $current_main."
-            exit 1
+          if [ "$current_main" = "$DEPLOY_SHA" ]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+            echo "Skipping Production secret changes for stale dispatch $DEPLOY_SHA; main is now $current_main."
+          fi
+      - name: Install required Production Turnstile Worker secrets in one bulk update
+        if: steps.pre_secrets_freshness.outputs.deploy == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          wrangler="$RUNNER_TEMP/wrangler/node_modules/.bin/wrangler"
+          secrets_file="$(mktemp)"
+          chmod 600 "$secrets_file"
+          trap 'rm -f "$secrets_file"' EXIT
+          node --input-type=module - "$secrets_file" <<'NODE'
+          import { writeFileSync } from "node:fs";
+          const file = process.argv[2];
+          const secrets = {
+            TURNSTILE_SITE_KEY: process.env.TURNSTILE_SITE_KEY,
+            TURNSTILE_SECRET_KEY: process.env.TURNSTILE_SECRET_KEY,
+            TURNSTILE_SESSION_SECRET: process.env.TURNSTILE_SESSION_SECRET,
+          };
+          for (const [name, value] of Object.entries(secrets)) {
+            if (typeof value !== "string" || value.length === 0) {
+              throw new Error("Missing required Production Worker secret: " + name);
+            }
           }
+          writeFileSync(file, JSON.stringify(secrets), { mode: 0o600 });
+          NODE
+          "$wrangler" secret bulk "$secrets_file"
+      - name: Recheck main immediately before Production deployment
+        id: deploy_freshness
+        if: steps.pre_secrets_freshness.outputs.deploy == 'true'
+        env:
+          DEPLOY_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin main
+          current_main="$(git rev-parse origin/main)"
+          if [ "$current_main" = "$DEPLOY_SHA" ]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+            echo "Skipping stale Production Worker deployment: dispatched $DEPLOY_SHA, main is now $current_main."
+          fi
       - name: Deploy production Worker
-        if: steps.freshness.outputs.deploy == 'true'
+        if: steps.deploy_freshness.outputs.deploy == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
