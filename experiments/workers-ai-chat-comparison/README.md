@@ -114,6 +114,46 @@ The corrected smoke script completed all four cases across all three strategies 
 
 The four-case smoke output above was supplied by the user. The three added quality/context cases are test-harness additions only; no results are claimed for them yet. No GitHub Actions workflow, build, type check or deployment was run as part of this follow-up.
 
+### Expanded seven-case runs (user-run, 2026-12-13)
+
+The complete seven-case suite was run twice with unchanged configuration. Each run completed all 21 expected model calls (seven cases × three strategies), with zero request/strategy failures. Both timestamped JSON reports were generated locally under the Git-ignored `test-results/ai-chat-comparison/` directory and reviewed. These are user-run results, not CI results.
+
+| Run | Started (UTC) | Duration | Strategy | Mean | Median | Completion |
+|---|---|---:|---|---:|---:|---|
+| 1 | 03:35:11.102 | 37.921 s | direct-prompt | 3.32 s | 3.268 s | `length` 7/7 |
+| 1 | 03:35:11.102 | 37.921 s | native-chat-messages | 0.90 s | 0.827 s | `stop` 7/7 |
+| 1 | 03:35:11.102 | 37.921 s | ai-sdk-messages | 0.97 s | 0.838 s | `stop` 7/7 |
+| 2 | 03:40:08.338 | 44.705 s | direct-prompt | 3.62 s | 3.407 s | `length` 7/7 |
+| 2 | 03:40:08.338 | 44.705 s | native-chat-messages | 1.61 s | 1.158 s | `stop` 7/7 |
+| 2 | 03:40:08.338 | 44.705 s | ai-sdk-messages | 0.91 s | 0.902 s | `stop` 7/7 |
+
+Every direct-prompt response in both runs consumed the full 768-token output allowance and ended with `length`. Raw responses repeatedly contained echoed instruction snippets, repeated answer text, malformed/control-like fragments or unfinished placeholder-like content. This reproduces the original four-case failure pattern across the expanded set.
+
+Both role-based strategies completed every case with `stop` in both runs, without the same obvious repetition/control-token pattern. This is strong, repeatable evidence that flattened request serialization is a material contributor to the observed output-integrity failure in this harness. It does not establish that either role-based strategy is factually reliable or universally superior.
+
+**Quality findings across the two runs**
+
+- Fractions/GCD: both role-based approaches gave correct, understandable results.
+- Photosynthesis practice: both followed the instruction not to reveal the answers.
+- Longer context: both retained the earlier details about water/carbon dioxide, light captured by chlorophyll in chloroplasts, and glucose use.
+- Newton third-law and force-pair explanations remain a content-quality weakness. Tug-of-war and rope explanations can identify the interaction vaguely without precisely naming the two forces and the different objects they act on.
+- Photosynthesis accuracy exposed a factual issue in the native strategy's second run: it suggested mitochondria are only in animal cells. Plant cells also have mitochondria. The SDK response correctly distinguished chloroplasts from mitochondria, but explanations from both strategies should clarify that glucose is used in cellular respiration rather than implying glucose directly is energy.
+- Some answers used imprecise simplifications or extra analogies. A clean `stop` finish is not a pass on factual accuracy, learner level or completeness.
+
+**Timing interpretation**
+
+The second run's native mean was raised by a 5.724 s Newton request; its median was 1.158 s. The AI SDK was faster by mean and median in the second run, while native was slightly faster in the first. The results therefore do not identify a stable latency winner. These small, sequential, user-run samples are diagnostic only—not a benchmark.
+
+**Model identifier**
+
+The configured model remains `@cf/meta/llama-3.1-8b-instruct-fast`. Raw provider metadata reported the runtime identifier `@cf/meta/llama-3.1-8b-fast-v2`; the experiment does not establish whether that is a separate selectable model. Preserve it as observed metadata and do not change the configured model ID based on this alone. Seek Cloudflare clarification if the distinction affects a future decision.
+
+**Decision after both runs**
+
+Keep production unchanged. Native role-based messages remain the leading candidate for a separate implementation trial because they avoid an additional SDK dependency and repeatedly produced clean termination. This is a tentative engineering preference, not a performance win: the SDK also terminated cleanly and was faster in the second run. Before any production change, improve educational answer quality with targeted prompt/case refinements and deterministic regression coverage, especially Newton force-pair explanations and plant-cell mitochondria/cellular respiration accuracy. Keep the raw JSON reports as user-local evidence; they are Git-ignored and are not committed.
+
+The two reports were reviewed qualitatively. No per-dimension pass/fail scoring sheet was generated, so do not claim all six rubric dimensions passed. No GitHub Actions run, build, type-check, deployment or production inference was performed for these comparisons.
+
 ## Decision gates
 
 - If native chat messages materially improve output versus direct prompt, inspect the model's chat template and migrate the capability's request format in a separate change.
