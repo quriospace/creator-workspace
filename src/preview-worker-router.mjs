@@ -5,7 +5,7 @@ function diagnosticText(value, limit = 2000) {
   return String(value ?? "")
     .replace(/\bBearer\s+[A-Za-z0-9._~+\/-]+=*/gi, "Bearer [REDACTED]")
     .replace(/([?&](?:access_token|refresh_token|client_secret|code|state|token|passphrase|password)=)[^&#\s]*/gi, "$1[REDACTED]")
-    .replace(/\b(password|passphrase|secret|token|authorization|cookie)\b(\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s,;]+)/gi, "$1$2[REDACTED]")
+    .replace(/\b(access_token|refresh_token|client_secret|code|state|password|passphrase|secret|token|authorization|cookie)\b(\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s,;]+)/gi, "$1$2[REDACTED]")
     .replace(/\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g, "[REDACTED_JWT]")
     .slice(0, limit);
 }

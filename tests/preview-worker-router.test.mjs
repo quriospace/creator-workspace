@@ -57,7 +57,7 @@ test("MCP exceptions log a redacted message and stack with the Cloudflare Ray ID
     method: "POST",
     headers: { "cf-ray": "ray-example", authorization: "Bearer access-token-secret" }
   });
-  const error = new TypeError("Request failed: passphrase=private-value access_token=access-secret");
+  const error = new TypeError("Request failed: passphrase=private-value access_token=access-secret Bearer bearer-secret ?state=oauth-state-secret");
   await assert.rejects(handleMcpRequest(async () => { throw error; }, request, logger), error);
   assert.equal(entries.length, 1);
   assert.equal(entries[0].event, "preview-mcp-handler-exception");
@@ -66,7 +66,7 @@ test("MCP exceptions log a redacted message and stack with the Cloudflare Ray ID
   assert.ok(entries[0].details.message.includes("[REDACTED]"));
   assert.ok(entries[0].details.stack.includes("preview-worker-router.test.mjs"));
   const serialized = JSON.stringify(entries);
-  for (const secret of ["private-value", "access-secret", "oauth-state-secret", "access-token-secret"]) {
+  for (const secret of ["private-value", "access-secret", "oauth-state-secret", "access-token-secret", "bearer-secret"]) {
     assert.equal(serialized.includes(secret), false, secret);
   }
 });
