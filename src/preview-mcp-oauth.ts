@@ -1,6 +1,6 @@
 import { AuthorizationError, CimdFetchError, OAuthProvider, type AuthRequest } from "@cloudflare/workers-oauth-provider";
 import { handleMcpRequest } from "./preview-worker-router.mjs";
-import { renderConsentScopes, withRequiredMcpScope } from "./preview-mcp-oauth-scopes.mjs";
+import { renderConsentScopes, toSameOriginFormAction, withRequiredMcpScope } from "./preview-mcp-oauth-scopes.mjs";
 import { renderTurnstileWidget, verifyTurnstile } from "./preview-mcp-oauth-turnstile.mjs";
 
 const AUTHORIZE_PATH = "/_oauth/authorize";
@@ -44,6 +44,7 @@ function authorizationPage(details: {
   scope: string[];
 }, handle: string, siteKey: string, actionUrl: string, headers?: HeadersInit) {
   const scopes = renderConsentScopes(details.scope);
+  const formAction = toSameOriginFormAction(actionUrl);
   const domain = details.clientDomain
     ? '<p>Published by <strong>' + escapeHtml(details.clientDomain) + "</strong>.</p>"
     : "<p>This client's identity is not verified by a published domain.</p>";
@@ -51,7 +52,7 @@ function authorizationPage(details: {
     ? "<p><strong>This sends access to an app running on your computer.</strong> Continue only if you initiated this connection.</p>"
     : "";
   const widget = renderTurnstileWidget(siteKey, TURNSTILE_ACTION);
-  const html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Authorize browser access</title><style>body{font:16px system-ui,sans-serif;min-height:100vh;display:grid;place-items:center;margin:0;background:#f7f7f8;color:#202124}.panel{box-sizing:border-box;width:min(34rem,calc(100% - 2rem));padding:2rem;background:white;border:1px solid #ddd;border-radius:1rem}label{display:block;margin:.6rem 0}input[type=password]{box-sizing:border-box;width:100%;padding:.7rem;margin:.4rem 0 1rem}button{padding:.7rem 1rem;margin:.5rem .5rem 0 0}button:disabled{opacity:.55;cursor:not-allowed}small{color:#555}</style></head><body><main class="panel"><h1>Authorize Creator Workspace MCP</h1><p><strong>' + escapeHtml(details.clientName) + '</strong> is requesting access.</p>' + domain + '<p>Authorization will be returned to <strong>' + escapeHtml(details.redirectHost) + '</strong>.</p>' + loopback + "<h2>Permissions</h2>" + scopes + '<form id="mcp-oauth-authorization" method="post" action="' + escapeHtml(actionUrl) + '"><input type="hidden" name="handle" value="' + escapeHtml(handle) + '"><h2>Shared passphrase</h2><label for="passphrase">Enter the private workspace passphrase</label><input id="passphrase" name="passphrase" type="password" autocomplete="current-password" required>' + widget.html + '<p><small>The passphrase is sent only to this Worker over HTTPS and is never included in OAuth tokens.</small></p></form></main><script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script></body></html>';
+  const html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Authorize browser access</title><style>body{font:16px system-ui,sans-serif;min-height:100vh;display:grid;place-items:center;margin:0;background:#f7f7f8;color:#202124}.panel{box-sizing:border-box;width:min(34rem,calc(100% - 2rem));padding:2rem;background:white;border:1px solid #ddd;border-radius:1rem}label{display:block;margin:.6rem 0}input[type=password]{box-sizing:border-box;width:100%;padding:.7rem;margin:.4rem 0 1rem}button{padding:.7rem 1rem;margin:.5rem .5rem 0 0}button:disabled{opacity:.55;cursor:not-allowed}small{color:#555}</style></head><body><main class="panel"><h1>Authorize Creator Workspace MCP</h1><p><strong>' + escapeHtml(details.clientName) + '</strong> is requesting access.</p>' + domain + '<p>Authorization will be returned to <strong>' + escapeHtml(details.redirectHost) + '</strong>.</p>' + loopback + "<h2>Permissions</h2>" + scopes + '<form id="mcp-oauth-authorization" method="post" action="' + escapeHtml(formAction) + '"><input type="hidden" name="handle" value="' + escapeHtml(handle) + '"><h2>Shared passphrase</h2><label for="passphrase">Enter the private workspace passphrase</label><input id="passphrase" name="passphrase" type="password" autocomplete="current-password" required>' + widget.html + '<p><small>The passphrase is sent only to this Worker over HTTPS and is never included in OAuth tokens.</small></p></form></main><script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script></body></html>';
   return htmlResponse(html, headers, 200, widget.nonce);
 }
 async function constantTimePassphraseMatch(candidate: string, expected: string) {

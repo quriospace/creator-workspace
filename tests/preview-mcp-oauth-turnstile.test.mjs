@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import testCase from "node:test";
 import { renderTurnstileWidget, verifyTurnstile } from "../src/preview-mcp-oauth-turnstile.mjs";
+import { toSameOriginFormAction } from "../src/preview-mcp-oauth-scopes.mjs";
 
 testCase("authorization widget explicitly submits the Turnstile token with the form", () => {
   const widget = renderTurnstileWidget("site-key", "mcp_oauth_authorize");
@@ -58,4 +59,9 @@ testCase("Siteverify outage is not misreported as an expired token", async () =>
     new Response("unavailable", { status: 503 })
   );
   assert.deepEqual(result, { ok: false, reason: "unavailable" });
+});
+
+testCase("authorization form posts to a same-origin relative URL under form-action self", () => {
+  assert.equal(toSameOriginFormAction("https://preview.example/_oauth/authorize?client_id=abc"), "/_oauth/authorize?client_id=abc");
+  assert.equal(toSameOriginFormAction("https://preview.example/_oauth/authorize"), "/_oauth/authorize");
 });

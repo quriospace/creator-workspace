@@ -25,3 +25,8 @@ export function renderConsentScopes(scopes) {
     return '<label><input type="checkbox" form="mcp-oauth-authorization" name="scope" value="' + escaped + '" checked> ' + escaped + '</label>';
   }).join("<br>");
 }
+
+export function toSameOriginFormAction(actionUrl) {
+  const action = new URL(actionUrl);
+  return action.pathname + action.search;
+}
