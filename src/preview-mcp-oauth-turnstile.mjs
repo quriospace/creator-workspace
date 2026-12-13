@@ -29,7 +29,7 @@ export function renderTurnstileWidget(siteKey, action) {
     'window.onMcpTurnstileSuccess=function(token){responseField.value=token;authorizeButton.disabled=false;status.textContent="Security check complete. You can authorize now.";};' +
     'window.onMcpTurnstileExpired=function(){clearTurnstile();status.textContent="Security check expired. Complete it again.";};' +
     'window.onMcpTurnstileError=function(){clearTurnstile();status.textContent="Security check could not load. Reload this page and try again.";};' +
-    'form.addEventListener("submit",function(event){if(event.submitter&&event.submitter.value==="deny")return;if(!responseField.value){event.preventDefault();status.textContent="Complete the security check before authorizing.";return;}authorizeButton.disabled=true;});' +
+    'form.addEventListener("submit",function(event){if(event.submitter&&event.submitter.value==="deny")return;if(form.dataset.submitting==="true"){event.preventDefault();return;}if(!responseField.value){event.preventDefault();status.textContent="Complete the security check before authorizing.";return;}form.dataset.submitting="true";});' +
     '</script>';
   return { nonce, html };
 }
