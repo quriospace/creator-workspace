@@ -79,7 +79,8 @@ try {
 
   const projectPackageFile = path.join(project, "package.json");
   const projectPackage = JSON.parse(readFileSync(projectPackageFile, "utf8"));
-  projectPackage.dependencies["@creator-workspace/supabase-data"] = "file:" + tarball;
+  projectPackage.dependencies["@creator-workspace/supabase-data"] = "file:" + supabasePackage.file;
+  projectPackage.dependencies["@creator-workspace/learning-assistant"] = "file:" + learningPackage.file;
   writeFileSync(projectPackageFile, JSON.stringify(projectPackage, null, 2) + "\n");
 
   const env = { ...process.env };
