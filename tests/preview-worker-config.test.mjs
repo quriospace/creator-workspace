@@ -11,6 +11,7 @@ const previewBuild = readFileSync(new URL("../scripts/build-preview.sh", import.
 const previewWorkerBuild = readFileSync(new URL("../scripts/build-preview-worker.sh", import.meta.url), "utf8");
 const appWorker = readFileSync(new URL("../src/worker.ts", import.meta.url), "utf8");
 const localBrowserBuild = readFileSync(new URL("../scripts/build-test-site.sh", import.meta.url), "utf8");
+const previewConfigScript = readFileSync(new URL("../scripts/prepare-preview-wrangler-config.mjs", import.meta.url), "utf8");
 
 test("the checked-in Preview Wrangler config always enables the official Cloudflare Playwright MCP", () => {
   const preview = config.previews;
@@ -45,8 +46,15 @@ test("Preview MCP bundling is isolated from the shared Production runtime build"
   assert.ok(!validationWorkflow.includes("npm install --no-save --no-package-lock --no-audit --no-fund @cloudflare/playwright-mcp"));
 });
 
-test("trusted workflows install pinned MCP build dependencies and deploy the static config", () => {
-  assert.ok(workflow.includes("--config wrangler.preview.jsonc"));
+test("trusted Preview workflow validates PR Wrangler inputs and deploys generated OAuth runtime config", () => {
+  assert.ok(workflow.includes("preview-config-${{ github.run_id }}"));
+  assert.ok(workflow.includes("_preview-config/wrangler.jsonc"));
+  assert.ok(workflow.includes("_preview-config/wrangler.preview.jsonc"));
+  assert.ok(workflow.includes("cp _preview-config/wrangler.preview.jsonc wrangler.preview.jsonc"));
+  assert.ok(workflow.includes("scripts/prepare-preview-wrangler-config.mjs"));
+  assert.ok(previewConfigScript.includes('binding: "OAUTH_KV"'));
+  assert.ok(previewConfigScript.includes("wrangler.preview.runtime.jsonc"));
+  assert.ok(workflow.includes("--config wrangler.preview.runtime.jsonc"));
   assert.ok(workflow.includes("npx playwright test tests/e2e/portfolio-smoke.spec.ts"));
   assert.ok(workflow.includes('preview.vars?.MCP_ENABLED !== "true"'));
   assert.ok(!workflow.includes("MCP_AUTH_MODE"));
