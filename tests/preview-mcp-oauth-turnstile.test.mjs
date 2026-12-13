@@ -11,9 +11,16 @@ testCase("authorization widget explicitly submits the Turnstile token with the f
   assert.match(widget.html, /data-expired-callback="onMcpTurnstileExpired"/);
   assert.match(widget.html, /responseField\.value=token/);
   assert.match(widget.html, /authorizeButton\.disabled=true/);
-  const submitHandler = widget.html.match(/form\.addEventListener\("submit",function\(event\)\{([\s\S]*?)\}\);/)?.[1] ?? "";
+  const submitHandler = widget.html.slice(widget.html.indexOf('form.addEventListener("submit",'));
+  assert.match(submitHandler, /event\.preventDefault\(\)/);
   assert.match(submitHandler, /form\.dataset\.submitting="true"/);
+  assert.match(submitHandler, /new FormData\(form\)/);
+  assert.match(submitHandler, /headers:\{Accept:"application\/json"\}/);
+  assert.match(submitHandler, /redirect:"error"/);
+  assert.match(submitHandler, /response\.json\(\)/);
+  assert.match(submitHandler, /window\.location\.assign\(result\.redirectTo\)/);
   assert.doesNotMatch(submitHandler, /authorizeButton\.disabled/);
+  assert.doesNotMatch(submitHandler, /event\.submitter\.value==="deny"\)return/);
   assert.match(widget.html, new RegExp('<script nonce="' + widget.nonce + '">'));
 });
 

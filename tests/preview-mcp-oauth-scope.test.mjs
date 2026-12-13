@@ -37,3 +37,11 @@ testCase("consent scope controls are explicitly associated with the authorizatio
   assert.match(helper, /type="hidden" form="mcp-oauth-authorization" name="scope" value=/);
   assert.match(helper, /type="checkbox" form="mcp-oauth-authorization" name="scope" value=/);
 });
+
+testCase("OAuth authorization returns callback URLs as same-origin JSON for scripted form submission", () => {
+  const source = readFileSync(new URL("../src/preview-mcp-oauth.ts", import.meta.url), "utf8");
+  assert.match(source, /request\.headers\.get\("accept"\)\?\.includes\("application\/json"\)/);
+  assert.match(source, /JSON\.stringify\(\{ redirectTo \}\)/);
+  assert.match(source, /authorizationRedirect\(request, redirectTo, approved\.headers\)/);
+  assert.match(source, /authorizationRedirect\(request, denied\.redirectTo, denied\.headers\)/);
+});

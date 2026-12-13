@@ -36,6 +36,17 @@ function htmlResponse(html: string, baseHeaders?: HeadersInit, status = 200, scr
 function errorResponse(message: string, status: number) {
   return new Response(message, { status, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" } });
 }
+function authorizationRedirect(request: Request, redirectTo: string, baseHeaders?: HeadersInit) {
+  const headers = new Headers(baseHeaders);
+  headers.set("cache-control", "no-store");
+  if (request.headers.get("accept")?.includes("application/json")) {
+    headers.delete("location");
+    headers.set("content-type", "application/json; charset=utf-8");
+    return new Response(JSON.stringify({ redirectTo }), { status: 200, headers });
+  }
+  headers.set("location", redirectTo);
+  return new Response(null, { status: 302, headers });
+}
 function authorizationPage(details: {
   clientName: string;
   clientDomain?: string;
@@ -98,9 +109,7 @@ async function authorize(request: Request, env: PreviewOAuthEnv, logger: Logger 
     if (!handle) return errorResponse("Authorization form expired. Restart the MCP connection.", 400);
     if (form.get("decision") === "deny") {
       const denied = await oauth.denyConsent(request, handle);
-      const headers = new Headers(denied.headers);
-      headers.set("location", denied.redirectTo);
-      return new Response(null, { status: 302, headers });
+      return authorizationRedirect(request, denied.redirectTo, denied.headers);
     }
     if (form.get("decision") !== "approve") return errorResponse("Choose authorize or cancel.", 400);
     const captcha = String(form.get("cf-turnstile-response") ?? "");
@@ -135,13 +144,10 @@ async function authorize(request: Request, env: PreviewOAuthEnv, logger: Logger 
       scope: approved.request.scope,
       props: { principal: "shared-mcp-passphrase" }
     });
-    const headers = new Headers(approved.headers);
-    headers.set("location", redirectTo);
-    headers.set("cache-control", "no-store");
-    return new Response(null, { status: 302, headers });
+    return authorizationRedirect(request, redirectTo, approved.headers);
   } catch (error) {
     if (error instanceof AuthorizationError) {
-      if (error.redirectTo) return Response.redirect(error.redirectTo, 302);
+      if (error.redirectTo) return authorizationRedirect(request, error.redirectTo);
       return errorResponse(error.description, 400);
     }
     if (error instanceof CimdFetchError) return errorResponse("The requesting MCP client metadata could not be verified.", 400);
