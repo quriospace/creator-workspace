@@ -36,6 +36,7 @@ const metadata = {
   updated_at: today,
   framework: starterType,
   server_entry: "server/index.ts",
+  features: { turnstile: true, login: false, anonymous_login: false },
   capabilities: []
 };
 await writeFile(path.join(destination, "project.json"), JSON.stringify(metadata, null, 2) + "\n");
@@ -55,6 +56,8 @@ const documents = {
     "- Keep implementation, assets, tests and dependencies inside this project.",
     "- Keep `project.json` identity, version, framework, route and capability pins current.",
     "- Opt into reusable capabilities with exact ID, version and immutable tag pins.",
+    "- Turnstile is enabled by default; set features.turnstile to false only to opt out.",
+    "- Login and anonymous login are disabled by default; opt in independently with features.login and features.anonymous_login.",
     "- Do not import another project or capability through relative source paths.",
     "- Record meaningful work in `PROGRESS.md` and user-visible changes in `CHANGELOG.md`.",
     "- Read `BROWSER_VERIFICATION.md` before changing browser-visible behaviour."

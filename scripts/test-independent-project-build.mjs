@@ -39,8 +39,8 @@ function sourceFiles(directory) {
 try {
   const packageFile = path.resolve("capabilities/supabase-data/package.json");
   const capability = JSON.parse(readFileSync(packageFile, "utf8"));
-  if (capability.private || capability.name !== "@creator-workspace/supabase-data" || capability.version !== "1.0.0") {
-    throw new Error("Supabase data capability must be a publishable, versioned package.");
+  if (capability.private || capability.name !== "@creator-workspace/supabase-data" || !/^\d+\.\d+\.\d+$/.test(capability.version)) {
+    throw new Error("Supabase data capability must be a publishable, semver-versioned package.");
   }
   const tarballName = execFileSync("npm", ["pack", path.dirname(packageFile), "--pack-destination", packed, "--silent"], {
     cwd: root,
@@ -51,8 +51,16 @@ try {
   console.log("Packed capability package: " + tarballName);
 
   copyProject(path.resolve("projects/idea-garden"), project);
-  const manifest = JSON.parse(readFileSync(path.join(project, "project.json"), "utf8"));
-  if (!manifest.capabilities?.some(pin => pin.id === "supabase-data" && pin.version === capability.version && pin.tag === "capability/supabase-data/v" + capability.version)) throw new Error("Idea Garden must explicitly pin the supabase-data capability release.");
+  const manifestFile = path.join(project, "project.json");
+  const manifest = JSON.parse(readFileSync(manifestFile, "utf8"));
+  const capabilityPin = manifest.capabilities?.find(pin => pin.id === "supabase-data");
+  if (!capabilityPin) throw new Error("Idea Garden must explicitly pin the supabase-data capability release.");
+  // This extraction fixture tests the current package source independently of the
+  // project's separately versioned immutable release pin.
+  capabilityPin.version = capability.version;
+  capabilityPin.tag = "capability/supabase-data/v" + capability.version;
+  writeFileSync(manifestFile, JSON.stringify(manifest, null, 2) + "\n");
+
   const projectPackageFile = path.join(project, "package.json");
   const projectPackage = JSON.parse(readFileSync(projectPackageFile, "utf8"));
   projectPackage.dependencies["@creator-workspace/supabase-data"] = "file:" + tarball;

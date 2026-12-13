@@ -48,8 +48,16 @@ for (const item of selected) {
   mkdirSync(target, { recursive: true });
   if (buildType === "preview") copySafe(path.resolve("projects", item.id), target);
   else extractTag(item.tag, "projects/" + item.id, target);
-  const manifest = readManifest(path.join(target, "project.json"));
+  const manifestFile = path.join(target, "project.json");
+  const manifest = readManifest(manifestFile);
   if (manifest.id !== item.id) throw new Error("Project ID mismatch: " + item.id);
+  // The local Playwright fixture has no Cloudflare Turnstile verifier. Disable the
+  // gate only in this generated local test artifact; Preview and Production builds
+  // retain each project's declared protection setting.
+  if (buildType === "preview" && process.env.PREVIEW_LOCAL === "1") {
+    manifest.features = { ...(manifest.features ?? {}), turnstile: false };
+    writeFileSync(manifestFile, JSON.stringify(manifest, null, 2) + "\n");
+  }
   for (const pin of manifest.capabilities ?? []) registerPin(pin);
   projectEntries.push({ id: item.id, version: manifest.current_version, tag: item.tag ?? null });
 }

@@ -1,14 +1,14 @@
 {
   "name": "@creator-workspace/idea-garden",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "scripts": {
     "build": "npm run typecheck && node scripts/build.mjs",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@creator-workspace/supabase-data": "^1.0.0",
+    "@creator-workspace/supabase-data": "^1.1.0",
     "@supabase/supabase-js": "^2.57.4",
     "react": "^19.1.1",
     "react-dom": "^19.1.1"

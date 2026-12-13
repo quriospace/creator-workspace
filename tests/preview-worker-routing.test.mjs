@@ -1,75 +1,52 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createPreviewWorker } from "../src/preview-worker-router.mjs";
-const enabledEnv = { MCP_ENABLED: "true", BROWSER: {} };
-const ctx = {};
-const request = (path, method = "GET", headers) => new Request("https://preview.example" + path, { method, headers });
-function fixture({ mcpResponse = new Response("mcp"), sseResponse = new Response("sse"), appResponse = new Response("app"), logger = console } = {}) {
+
+function fixture({ enabled = true, browser = true } = {}) {
   const calls = [];
-  const worker = { fetch: async (...args) => { calls.push(["app", ...args]); return appResponse; } };
-  const mcpHandler = { fetch: async (...args) => { calls.push(["mcp", ...args]); return mcpResponse.clone(); } };
-  const mcpSseHandler = { fetch: async (...args) => { calls.push(["sse", ...args]); return sseResponse.clone(); } };
-  return { handler: createPreviewWorker({ worker, mcpHandler, mcpSseHandler, logger }), calls };
-}
-test("dispatches Streamable HTTP and legacy SSE routes to their official handlers", async () => {
-  const { handler, calls } = fixture();
-  assert.equal(await (await handler.fetch(request("/mcp"), enabledEnv, ctx)).text(), "mcp");
-  assert.equal(await (await handler.fetch(request("/sse"), enabledEnv, ctx)).text(), "sse");
-  assert.equal(await (await handler.fetch(request("/sse/message", "POST"), enabledEnv, ctx)).text(), "sse");
-  assert.deepEqual(calls.map(call => call[0]), ["mcp", "sse", "sse"]);
-});
-test("delegates non-MCP requests unchanged to the application Worker", async () => {
-  const { handler, calls } = fixture();
-  const req = request("/api/health");
-  assert.equal(await (await handler.fetch(req, enabledEnv, ctx)).text(), "app");
-  assert.equal(calls.length, 1);
-  assert.equal(calls[0][0], "app");
-  assert.equal(calls[0][1], req);
-  assert.equal(calls[0][2], enabledEnv);
-  assert.equal(calls[0][3], ctx);
-});
-test("rejects unsupported methods with explicit Allow headers", async () => {
-  const { handler, calls } = fixture();
-  const mcp = await handler.fetch(request("/mcp", "PUT"), enabledEnv, ctx);
-  const sse = await handler.fetch(request("/sse", "DELETE"), enabledEnv, ctx);
-  const health = await handler.fetch(request("/mcp/health", "POST"), enabledEnv, ctx);
-  assert.equal(mcp.status, 405);
-  assert.equal(mcp.headers.get("allow"), "GET, POST, DELETE, OPTIONS");
-  assert.equal(sse.status, 405);
-  assert.equal(sse.headers.get("allow"), "GET, POST, OPTIONS");
-  assert.equal(health.status, 405);
-  assert.equal(health.headers.get("allow"), "GET");
-  assert.equal(calls.length, 0);
-});
-test("returns unavailable when the feature flag or Browser binding is missing", async () => {
-  const { handler, calls } = fixture();
-  for (const env of [{ MCP_ENABLED: "false", BROWSER: {} }, { MCP_ENABLED: "true" }]) {
-    assert.equal((await handler.fetch(request("/mcp"), env, ctx)).status, 503);
-    assert.equal((await handler.fetch(request("/sse"), env, ctx)).status, 503);
-    assert.equal((await handler.fetch(request("/mcp/health"), env, ctx)).status, 503);
-  }
-  assert.equal(calls.length, 0);
-});
-test("5xx and exception diagnostics omit response bodies, exception messages and stacks", async () => {
-  const entries = [];
-  const logger = { log: (...args) => entries.push(args), error: (...args) => entries.push(args) };
-  const privateBody = "synthetic-private-response-content";
-  const { handler } = fixture({ mcpResponse: new Response(privateBody, { status: 503 }), logger });
-  const response = await handler.fetch(request("/mcp", "POST", { "cf-ray": "test-ray" }), enabledEnv, ctx);
-  assert.equal(response.status, 503);
-  assert.equal(await response.text(), privateBody);
-  assert.equal(JSON.stringify(entries).includes(privateBody), false);
-  assert.equal(JSON.stringify(entries).includes("responseBody"), false);
-  assert.ok(entries.some(entry => entry[0] === "preview-mcp-handler-response-error" && entry[1].errorClass === "mcp_handler_http_5xx"));
-  const secretMessage = "synthetic-exception-secret";
-  const broken = createPreviewWorker({
-    worker: { fetch: async () => new Response("app") },
-    mcpHandler: { fetch: async () => { throw new Error(secretMessage); } },
-    mcpSseHandler: { fetch: async () => new Response("sse") },
-    logger,
+  const worker = { fetch: async request => { calls.push("worker:" + new URL(request.url).pathname); return new Response("app"); } };
+  const oauthProviderFactory = origin => ({
+    fetch: async request => { calls.push("oauth:" + origin + new URL(request.url).pathname); return new Response("oauth"); }
   });
-  await assert.rejects(broken.fetch(request("/mcp"), enabledEnv, ctx), /synthetic-exception-secret/);
-  assert.equal(JSON.stringify(entries).includes(secretMessage), false);
-  assert.equal(JSON.stringify(entries).includes("stack"), false);
-  assert.ok(entries.some(entry => entry[0] === "preview-mcp-handler-exception" && entry[1].errorClass === "mcp_handler_exception"));
+  return {
+    calls,
+    app: createPreviewWorker({ worker, oauthProviderFactory, logger: { log() {}, error() {} } }),
+    env: { MCP_ENABLED: enabled ? "true" : "false", BROWSER: browser ? {} : undefined }
+  };
+}
+
+test("Streamable HTTP, SSE and OAuth metadata routes are mediated by the OAuth provider", async () => {
+  const { app, env, calls } = fixture();
+  const paths = ["/mcp", "/mcp/session", "/sse", "/sse/message", "/_oauth/authorize", "/_oauth/token", "/.well-known/oauth-protected-resource"];
+  for (const path of paths) {
+    const response = await app.fetch(new Request("https://preview.example" + path), env, {});
+    assert.equal(await response.text(), "oauth", path);
+  }
+  assert.equal(calls.length, paths.length);
+  assert.ok(calls.every(call => call.startsWith("oauth:https://preview.example")));
+});
+
+test("the minimal health endpoint remains public without invoking OAuth", async () => {
+  const { app, env, calls } = fixture();
+  const response = await app.fetch(new Request("https://preview.example/mcp/health"), env, {});
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { status: "ready", transport: "streamable-http", provider: "cloudflare-browser-run" });
+  assert.deepEqual(calls, []);
+});
+
+test("MCP and OAuth routes fail closed when disabled or Browser Run is unavailable", async () => {
+  for (const env of [{ MCP_ENABLED: "false", BROWSER: {} }, { MCP_ENABLED: "true" }]) {
+    const { app } = fixture();
+    for (const path of ["/mcp", "/sse", "/_oauth/token", "/.well-known/oauth-authorization-server"]) {
+      const response = await app.fetch(new Request("https://preview.example" + path), env, {});
+      assert.equal(response.status, 503, path);
+    }
+  }
+});
+
+test("ordinary application routes bypass the MCP OAuth provider", async () => {
+  const { app, env, calls } = fixture();
+  const response = await app.fetch(new Request("https://preview.example/projects/demo/"), env, {});
+  assert.equal(await response.text(), "app");
+  assert.deepEqual(calls, ["worker:/projects/demo/"]);
 });

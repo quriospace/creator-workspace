@@ -4,7 +4,7 @@
   "title": "Idea Garden",
   "summary": "A private idea board demonstrating per-visitor demo identity and user-isolated data.",
   "category": "creative",
-  "current_version": "0.1.0",
+  "current_version": "0.1.1",
   "status": "building",
   "framework": "react-vite",
   "server_entry": "server/index.ts",
@@ -16,8 +16,8 @@
     },
     {
       "id": "supabase-data",
-      "version": "1.0.0",
-      "tag": "capability/supabase-data/v1.0.0"
+      "version": "1.1.0",
+      "tag": "capability/supabase-data/v1.1.0"
     }
   ]
 }
