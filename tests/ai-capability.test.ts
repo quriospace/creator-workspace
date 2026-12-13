@@ -87,7 +87,7 @@ test("rejects long repeated prompt-instruction dumps instead of showing them to 
   const env: Env = { AI_ENABLED: "true", AI: { async run() { return { response: leaked }; } } };
   const response = await invoke("POST", "/generate", env, { task: "tutor", input: "What is photosynthesis?" });
   assert.equal(response.status, 502);
-  assert.match(await response.text(), /unusable response/i);
+  assert.match(await response.text(), /couldn't produce a clear answer/i);
 });
 
 test("collapses adjacent repeated answer blocks without removing distinct content", async () => {
