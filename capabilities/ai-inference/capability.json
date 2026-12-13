@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "id": "ai-inference",
+  "version": "0.1.0",
+  "summary": "Optional provider-neutral text generation service backed initially by Native Workers AI.",
+  "dependencies": [],
+  "server_entry": "server/index.ts"
+}
