@@ -55,7 +55,18 @@ test("trusted Preview workflow validates Development secrets and deploys generat
   assert.ok(previewConfigScript.includes("wrangler.preview.runtime.jsonc"));
   assert.ok(workflow.includes("wrangler.preview.runtime.jsonc"));
   assert.ok(workflow.includes("scripts/smoke-preview-mcp.mjs"));
-  assert.ok(workflow.includes('workerFirst[0] !== "/*"'));
+  assert.ok(workflow.includes("assert.deepStrictEqual(actual, expected"));
+  for (const rejected of [
+    "unexpected R2 binding",
+    "unexpected D1 binding",
+    "unexpected service binding",
+    "unexpected Preview variable",
+    "unexpected nested AI binding property",
+    "unexpected nested assets property",
+    "unexpected top-level property"
+  ]) assert.ok(workflow.includes(rejected), "trusted deployment policy must test " + rejected);
+  assert.ok(workflow.includes("Production Wrangler config"));
+  assert.ok(workflow.includes("Preview Wrangler config"));
   assert.ok(!workflow.includes('includes("/mcp*")'));
   assert.ok(!workflow.includes('includes("/sse*")'));
   assert.ok(!workflow.includes("MCP_AUTH_MODE"));
