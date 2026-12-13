@@ -1,265 +1,283 @@
-# QurioSpace AI architecture plan
+# QurioSpace AI architecture decisions and implementation plan
 
-**Status:** Architecture proposal and implementation checklist  
-**Assessment date:** 2026-12-13  
-**Related work:** [PR #17 — educational AI capability and Idea Garden demo](https://github.com/quriospace/creator-workspace-kit/pull/17); [PR #40 — Workers AI request-strategy experiment](https://github.com/quriospace/creator-workspace-kit/pull/40)
+**Status:** Architecture agreed; implementation not started  
+**Decision date:** 2026-12-13  
+**Related work:** [PR #17 — educational AI capability and Idea Garden demo](https://github.com/quriospace/creator-workspace-kit/pull/17); [PR #40 — Workers AI request-strategy experiment](https://github.com/quriospace/creator-workspace-kit/pull/40); [PR #41 — shared project/API security](https://github.com/quriospace/creator-workspace-kit/pull/41); [PR #43 — Preview deployment configuration](https://github.com/quriospace/creator-workspace-kit/pull/43)
 
-This document records the current implementation, recommended target boundaries, and staged work. It is a planning artifact: it does not merge, release, deploy, or authorize implementation changes to PR #17.
+This document records the agreed architecture, repository assessment, and smallest coherent implementation plan. It does not authorize merging, releasing, deploying, or changing the implementation in PR #17.
 
-## 1. Executive decision
+## 1. Accepted architecture
 
-Build on the repository's existing **versioned capability architecture**. Do not create a separate, monolithic AI platform or replace the workspace runtime.
+Build on the repository's existing independently versioned capability architecture. Do not create a separate AI platform subsystem, add AI-specific responsibilities to the platform runtime, or introduce generic assistant abstractions.
 
-The durable direction is:
+The guiding principle is:
 
-1. A small, provider-neutral **AI inference capability** owns the canonical request/response contract, provider selection, common validation/error normalization, and provider adapters.
-2. A domain capability such as **education assistant** owns educational tasks, learner-level behaviour, safety policy, instruction composition, and education-specific output processing.
-3. Projects consume the domain capability's stable client API. They do not choose providers, build prompts, import SDKs, or know provider-specific message formats.
-4. The AI inference capability may be consumed directly by another trusted domain capability when there is a real use case; ordinary projects should prefer a domain capability that supplies the appropriate policy and behaviour.
+> The platform manages capabilities, AI Inference manages AI execution, domain capabilities manage specialised behaviour, and projects manage product experiences.
 
-This separates reusable infrastructure from the educational behaviour already implemented, while using the existing capability dependency and release model. The AI inference layer is a reusable capability, not a new top-level platform subsystem.
+The layers are:
 
-**Recommendation for PR #17:** Do not abandon it or restart from main at this stage. Preserve its working educational behaviour, tests, Idea Garden integration and release safeguards. Reshape its capability boundary before the first immutable release. PR #40 remains the experiment record and is not an implementation dependency.
+1. **Platform runtime — AI-agnostic.** Owns capability discovery, dependency resolution, lifecycle, service composition and generic request context. Shared facilities such as secrets, environment configuration and generic observability remain platform services. Provider invocation, AI contracts and AI-specific execution do not belong here.
+2. **AI Inference — technical capability.** Optional and independently versioned. Owns the canonical AI contract, provider abstraction and trusted provider selection, adapters, request translation, response normalization, shared AI error handling and common inference bounds.
+3. **Learning Assistant — domain capability.** Depends on AI Inference. Owns educational workflows, composable instructions, age-appropriate behaviour, learning-specific safety policies, and education-specific validation and response processing.
+4. **Projects — product experiences.** Consume domain capability APIs and own their UI and product experience. They do not select providers, import provider SDKs or construct trusted system instructions.
 
-## 2. Repository constraints and conventions
+AI Inference must not contain educational assumptions. The architecture must allow future non-educational domain capabilities to use it without adding a generic assistant layer pre-emptively.
 
-The plan follows the current repository contracts:
+## 2. Repository conventions and constraints
 
-- Projects are independent applications. They own UI, domain logic, dependencies, tests and build commands.
-- Capabilities are opt-in, independently versioned packages/server modules. They may depend on other capabilities and are selected through exact version pins.
-- Projects consume declared capability packages or server services, never relative imports into another unit's implementation.
-- The platform owns provider-neutral runtime contracts and composition. Cloudflare is the current hosting adapter, not the application-facing AI contract.
-- Capability services are composed once per Worker isolate from trusted bindings and dependency services. Request-specific data belongs in route handlers.
-- Releases require manifests, changelogs, append-only release requests and immutable tags. A runtime currently selects one version per capability ID.
-- Preview and Production use separate trusted configuration. Production AI remains disabled unless explicitly approved.
+The existing repository already supplies the required packaging and composition model:
 
-Relevant conventions: AGENTS.md, capabilities/README.md, governance/PLATFORM_CONTRACT.md, governance/SESSION_PLAYBOOK.md, and governance/TESTING.md.
+- Capabilities are opt-in, independently versioned units. They can expose client packages, server services/routes, or both.
+- Capabilities declare dependencies through the existing manifest and exact-version pin conventions.
+- Projects consume declared capability packages or services, not relative imports into another unit's implementation.
+- The platform composes selected capability services and routes. Capability services are initialized from trusted environment bindings and dependency services; request-specific data stays in request handlers.
+- Releases use manifests, changelogs, append-only release requests and immutable tags. A runtime currently selects one version per capability ID.
+- Preview and Production configuration are separate. Production AI remains disabled unless separately approved.
 
-## 3. Current implementation assessment
+Therefore, AI Inference should be a normal technical capability, not a platform runtime feature. Learning Assistant should be a normal domain capability depending on it.
 
-### 3.1 Already covered by PR #17
+Relevant conventions include `AGENTS.md`, `capabilities/README.md`, `governance/PLATFORM_CONTRACT.md`, `governance/SESSION_PLAYBOOK.md` and `governance/TESTING.md`.
 
-| Area | Existing implementation | Assessment |
+## 3. Assessment of existing work
+
+### 3.1 PR #17 — preserve the implementation, correct its boundary
+
+PR #17 already contains substantial educational functionality:
+
+| Area | Existing work | Recommended treatment |
 |---|---|---|
-| Capability packaging | capabilities/ai/, manifest, package, changelog and registry entry | Keep the capability/release pattern |
-| Client boundary | @creator-workspace/ai exposes generate() and status() | Good project-consumption boundary; domain-specific API |
-| Runtime integration | Capability routes are composed under /api/capabilities/ai/* | Reuse existing runtime composition |
-| Provider | Cloudflare Workers AI binding and trusted model configuration | Works, but provider-specific |
-| Educational behaviour | explain, summarize, practice and tutor tasks; learning levels | Domain behaviour, not generic inference infrastructure |
-| Instructions | Safety, task and level guidance in server constants | Move out of implementation code and compose explicitly |
-| Request handling | JSON/type checks, body/input/context limits and output limits | Preserve; decide which limits belong in the shared layer |
-| Response handling | Cleanup, duplicate removal, learner-facing checks and one retry | Preserve as education-specific processing unless a rule is genuinely provider-neutral |
-| Conversation | Client-side transcript, bounded text context, no server persistence | Adequate for current demo; not a general conversation service |
-| Privacy and safety | No prompt/response logging or persistence; age-aware instructions | Preserve and test; prompts are not a substitute for access controls |
-| Tests | Capability route, validation, cleanup, retry and regression tests | Preserve and extend with shared provider contract tests |
-| Preview | AI binding and live smoke workflow changes | Existing workflow boundary is documented; live inference remains pending until the default-branch workflow includes the new step |
-| Release | Append-only capability and project release requests | Reconcile names, dependencies and pins before first immutable tags |
+| Packaging | `capabilities/ai/`, manifest, package, changelog and registry entry | Preserve the capability/release conventions; split responsibilities before first immutable release |
+| Client API | `@creator-workspace/ai` with educational task operations and status | Evolve into the Learning Assistant client API |
+| Runtime | Capability routes composed under `/api/capabilities/ai/*` | Reuse existing composition; keep runtime AI-agnostic |
+| Provider | Cloudflare Workers AI binding and trusted model configuration | Move invocation behind AI Inference |
+| Education | Explain, summarize, practice, tutor and learning levels | Move to Learning Assistant |
+| Instructions | Safety, task and level guidance in server constants | Move to composable, versioned Learning Assistant assets |
+| Validation | Request/body/input/context/output bounds | Keep common inference bounds in AI Inference and domain-specific validation in Learning Assistant |
+| Response processing | Cleanup, duplicate removal, learner-facing checks and bounded retry | Keep education-specific processing in Learning Assistant |
+| Conversation | Client-side transcript and bounded text context; no server persistence | Preserve for the current project; do not create a conversation service |
+| Privacy | No prompt/response logging or persistence; age-aware instructions | Preserve and test; instructions do not replace access controls |
+| Tests | Route, validation, cleanup, retry and regression coverage | Preserve and add inference-contract and domain-boundary tests |
+| Release | Append-only capability/project release requests | Reconcile capability IDs, dependency pins and release requests before tags |
 
-PR #17 currently has an open, non-draft PR targeting main, at head 9d5704c7d46f7d79a96854ef19f4833bfc1636ec when assessed. Its description records successful required validation for that head, but also records that live AI inference against the updated Preview is pending. The PR currently reports mergeable: false; recheck GitHub's current mergeability before implementation or merge decisions. No submitted PR reviews or inline review threads were returned by the review endpoints during this assessment.
+The main architectural defect is that the current `ai` capability combines provider invocation with educational tasks, instructions, safety, validation, cleanup and retry. Its public contract is education-specific, while its name implies generic inference.
 
-### 3.2 Gaps to address
+PR #17 remains open at head `9d5704c7d46f7d79a96854ef19f4833bfc1636ec`, targets `main`, and GitHub currently reports it as non-mergeable. Its recorded validation was successful for that head, but live inference against the updated Preview remains an outstanding verification item. Resolve branch/base synchronization and Preview prerequisites before implementation or merge decisions. No decision here authorizes merging PR #17.
 
-1. **Mixed responsibilities:** the current server module combines provider invocation, educational task definitions, learner levels, safety instructions, prompt construction, cleanup, output validation and retry behaviour.
-2. **Provider coupling:** the implementation calls env.AI.run() directly. Model selection is configurable, but provider invocation is not interchangeable.
-3. **No canonical conversation contract:** the current public request is task, input, level and a string context; it is appropriate for the education demo, not a general provider contract.
-4. **Instruction maintenance:** task, level and safety instructions are inline constants rather than composable, versioned assets with focused tests.
-5. **Provider response normalization:** the current API returns only a string; provider finish reasons, usage metadata and normalized error categories are not represented.
-6. **Security/abuse controls:** enabled Preview inference is publicly reachable without authentication or rate limiting. Size limits do not limit request frequency or aggregate spend.
-7. **Future features:** no streaming, cancellation contract beyond client fetch abort, tool calls or multimodal message model. These are not all immediate requirements.
+### 3.2 PR #40 — experiment record, not a production design mandate
 
-## 4. Proposed responsibility boundaries
+PR #40 compared flattened prompts, native role-based Workers AI messages and the AI SDK Workers AI provider. Its documented runs found that flattened prompts repeatedly produced poor/truncated output, while native role-based messages and the AI SDK approach both produced clean terminated outputs in the tested cases. The experiment did not establish a reliable latency winner or a universal winner between the two role-based integrations.
 
-    Project UI / project domain code
-              |
-              v
-    Domain capability client (e.g. education-assistant)
-      - task and domain API
-      - trusted instruction composition
-      - domain safety policy
-      - domain output validation/cleanup
-              |
-              v
-    AI inference capability
-      - canonical messages/options
-      - provider selection from trusted config
-      - shared request limits and error mapping
-      - normalized result and metadata
-              |
-              +-----------------------+
-              |                       |
-              v                       v
-    Native Workers AI adapter     AI SDK adapter
-              |                       |
-              +-----------+-----------+
-                          |
-                     Model provider
+Keep PR #40 as evidence. Do not turn it into a requirement to maintain both integrations.
 
-### 4.1 AI inference capability
+**Provider selection decision:** Before implementing the first adapter, make one focused comparison of Native Workers AI and AI SDK against current requirements:
 
-Own only provider-neutral inference concerns:
+- implementation and maintenance complexity;
+- portability beyond Cloudflare;
+- dependency and server-build footprint;
+- maintainability and quality of the provider boundary;
+- Cloudflare Workers compatibility and operational fit.
 
-- A canonical message type with explicit system, user and assistant roles.
-- A canonical generation request with messages and a small, documented set of generation options.
-- A normalized response containing text, completion/finish information, provider/model identity and usage metadata when supplied by the provider.
-- A small provider interface, for example generate(request): Promise<response>.
-- Provider selection from trusted Worker configuration. Callers cannot select arbitrary providers, models, endpoints or credentials.
-- Shared transport-independent error categories and common request bounds.
-- Provider adapters that translate our canonical request into provider-specific formats and normalize their responses.
+Select the simplest approach that satisfies current requirements and implement only that integration. Keep the internal adapter seam small enough to permit another provider later, but do not ship or maintain a second adapter without a demonstrated benefit. The flattened prompt strategy is not a production candidate based on PR #40's results.
 
-Do not expose Workers AI types, AI SDK types, provider-specific message formats or SDK dependencies through the consumer-facing contract.
+### 3.3 PR #41 and PR #43 — security and Preview dependencies
 
-### 4.2 Provider adapters
+PR #41 contains a shared Turnstile gate for project pages, project APIs and shared capability APIs. It is a useful existing security direction to reuse once its changes are available on the implementation base. It is currently open, not merged. Its implementation does not provide rate limiting, usage accounting or AI cost controls.
 
-Keep both experiment-proven message approaches behind the same interface:
+PR #43 addresses the Preview deployment configuration handoff. It is also open and currently reported non-mergeable, despite its recorded CI run succeeding. Keep this deployment concern separate from AI architecture; complete the Preview prerequisites before relying on live Preview inference.
 
-- **Native Workers AI adapter:** default path; direct binding integration, fewest dependencies and closest control over platform behaviour.
-- **AI SDK adapter:** supported alternative if its dependency/build footprint is contained and it passes the same contract suite.
+At assessment time, PR #41 was reported mergeable and PR #43 non-mergeable. Recheck both before sequencing implementation. Do not assume either has merged.
 
-The experiment's flattened direct-prompt strategy is a comparison baseline, not a production adapter candidate. It repeatedly hit the output-token limit and produced malformed/repetitive responses in both seven-case runs.
+## 4. Responsibility boundaries
 
-Provider choice is centralised in trusted configuration. There must not be provider-specific branches in projects or domain capabilities.
+### 4.1 Platform runtime
 
-The AI SDK adapter is retained only if it remains a small adapter rather than forcing SDK-specific types or patterns across the codebase. Confirm package size/build impact and provider feature parity before making it a mandatory dependency. Native remains the default unless later evidence supports a different choice.
+The runtime remains AI-agnostic. It owns:
 
-### 4.3 Education assistant capability
+- capability discovery and registry handling;
+- dependency resolution and exact-version selection;
+- capability lifecycle and service composition;
+- generic request context and routing;
+- generic facilities such as environment configuration, secrets access and observability.
 
-Move the existing educational behaviour into a domain capability (suggested ID: education-assistant):
+It does not own AI message types, model selection, provider adapters, inference execution, prompts or AI-specific retry policies. No runtime changes are expected for the initial architecture unless implementation reveals a concrete missing generic capability-composition contract.
 
-- Explain, summarize, practice and tutor use cases.
-- Learning levels and task-specific behaviour.
-- Age-appropriate safety and privacy instructions.
-- Prompt/instruction composition.
-- Education-specific response cleanup, validation and bounded retry.
-- A stable client API suitable for Idea Garden and future learning projects.
+### 4.2 AI Inference technical capability
 
-The education capability depends on the AI inference capability. Idea Garden consumes the education capability, not the raw provider adapter.
+Create an optional, independently versioned capability with ID `ai-inference`.
 
-### 4.4 Instruction assets and customisation
+It owns:
 
-- Store instruction assets alongside the domain capability, not in provider adapters or project UI code.
-- Compose a trusted base policy with task-specific and level-specific instructions.
-- Version instruction changes with the owning capability release and document the composition order.
-- Test instruction composition independently: required safety constraints must remain present, and learner/project input must never override trusted instructions.
-- Permit only bounded, trusted project customisation through server-owned configuration or named extension points. Do not accept arbitrary client-supplied system prompts.
-- Do not introduce a prompt registry, remote prompt-management service or dynamic policy editor until multiple real consumers need one.
+- one canonical, provider-neutral text-generation request/response contract;
+- a small provider interface and one selected adapter;
+- provider selection from trusted server configuration;
+- translation between the canonical contract and provider-specific request formats;
+- normalized text, finish information and usage metadata when available;
+- shared AI error categories and error normalization;
+- common request validation and inference bounds.
 
-### 4.5 Platform boundary
+A minimal contract direction is:
 
-Do not add provider-specific logic to the workspace runtime or hosting adapter. The existing platform runtime should continue to compose versioned capabilities and provide typed request context. Only add platform-level AI contracts if a concrete cross-capability need cannot be expressed cleanly in the AI inference capability.
+```ts
+type AIMessage = {
+  role: "system" | "user" | "assistant";
+  content: string;
+};
 
-## 5. Canonical contract direction
+type GenerationRequest = {
+  messages: AIMessage[];
+  options?: {
+    temperature?: number;
+    maxOutputTokens?: number;
+  };
+};
 
-The following is illustrative, not a final public TypeScript API:
+type GenerationResult = {
+  text: string;
+  finishReason?: string;
+  usage?: {
+    inputTokens?: number;
+    outputTokens?: number;
+  };
+};
+```
 
-    type ChatMessage = {
-      role: "system" | "user" | "assistant";
-      content: string;
-    };
+This is a starting point, not a final public API. Provider/model identity may be included in trusted diagnostics or normalized metadata where useful, but callers must not choose arbitrary providers, models, endpoints or credentials. Provider-specific types and SDK dependencies must not leak into consumers.
 
-    type GenerationRequest = {
-      messages: ChatMessage[];
-      options?: {
-        temperature?: number;
-        maxOutputTokens?: number;
-      };
-    };
+The first implementation should be server-side and capability-to-capability. Do not expose a generic public inference endpoint merely to make the capability reusable. Domain capabilities should invoke its service through trusted runtime composition.
 
-    type GenerationResult = {
-      text: string;
-      finishReason?: string;
-      provider: string;
-      model: string;
-      usage?: {
-        inputTokens?: number;
-        outputTokens?: number;
-      };
-    };
+### 4.3 Learning Assistant domain capability
 
-The domain capability owns construction of trusted system instructions and conversation messages. The generic inference client should not let an untrusted project/browser caller override the trusted policy or provider configuration.
+Create a separately versioned domain capability with ID `learning-assistant`, depending on `ai-inference`.
 
-Start with synchronous text generation. Keep the shape evolvable, but do not add speculative generic abstractions for every possible provider feature.
+It owns:
 
-## 6. Staged implementation checklist
+- educational workflows: explain, summarize, practice and tutor;
+- learning levels and teaching behaviour;
+- composable, versioned instructions;
+- age-appropriate behaviour and learning-specific safety policies;
+- trusted instruction composition and bounded trusted project customization;
+- learning-specific output cleanup, validation and retry;
+- a stable client API for learning projects.
 
-### Stage 0 — Architecture and scope
+Subject variations should initially be expressed through named instruction sets and trusted context within Learning Assistant. Do not create separate Math, Science, History or other subject capabilities without a distinct reusable workflow or functionality requirement.
 
-- [x] Inspect PR #17 implementation, PR metadata/activity and existing capability/platform conventions.
-- [x] Record what is already implemented and what is missing.
-- [x] Preserve PR #40 as an experiment record; do not turn it into a second implementation branch.
-- [ ] Agree the capability boundary and naming before changing release manifests or IDs.
-- [ ] Confirm whether the AI SDK adapter can remain optional/contained in the server build.
+Instructions define behaviour, pedagogy and policy; they are not a complete subject-knowledge store. Use trusted supplied context where a project has relevant content. Retrieval or other knowledge infrastructure should be considered only when a real content requirement justifies it.
 
-### Stage 1 — Provider-neutral inference foundation
+Never accept arbitrary browser/client-supplied system instructions or allow learner input to override trusted policy.
 
-- [ ] Introduce the canonical message, generation request/result and error contracts.
-- [ ] Add a minimal provider interface and central trusted provider factory/selection.
-- [ ] Implement the native Workers AI adapter as the default.
-- [ ] Implement the AI SDK adapter behind the same interface, subject to dependency/build-footprint review.
-- [ ] Add shared contract tests that run against both adapters using deterministic provider fakes; add live inference checks separately.
-- [ ] Verify that provider-specific types and branches do not leak into the domain capability or project client.
-- [ ] Preserve trusted model/provider configuration and ensure callers cannot supply credentials, endpoints or arbitrary model names.
+### 4.4 Projects
 
-### Stage 2 — Extract educational behaviour
+Projects consume Learning Assistant through its supported client API. They own the product UI, interaction flow and transient presentation state.
 
-- [ ] Rename/restructure the current educational capability as education-assistant before its first immutable release.
-- [ ] Make it depend on the generic AI inference capability.
-- [ ] Move task, learning-level, safety and response instructions into versioned instruction assets.
-- [ ] Add a tested instruction composer with an immutable trusted safety baseline.
-- [ ] Keep education-specific cleanup, learner-facing validation and bounded retry in the education capability.
-- [ ] Keep the existing Idea Garden user experience and use its client package as the consumer.
-- [ ] Update capability registry, manifests, package names, changelogs, release requests, project pins and documentation consistently.
-- [ ] Avoid retaining an alias or duplicate legacy capability unless a real released consumer requires migration support.
+Idea Garden is the first migration target. It should not import AI Inference directly, choose a provider, construct system instructions or depend on provider-specific response formats.
+
+## 5. Security and operational controls
+
+Treat security and operational controls as foundational, not post-launch enhancements.
+
+- Reuse the shared project/capability API authentication or bot-protection gate where appropriate. PR #41 is the current candidate implementation, but it must first be merged or otherwise made available through an approved branch dependency.
+- Authentication/bot checks are not rate limits. Add per-session and/or per-IP request limits appropriate to the Preview access model.
+- Add aggregate usage tracking and cost safeguards, including bounded output tokens and a kill switch. Define what happens when limits are reached.
+- Keep provider credentials and model configuration in trusted server environment bindings.
+- Do not log prompts, conversation content or sensitive provider payloads. Keep diagnostics to safe metadata and normalized error categories.
+- Keep Production AI disabled until separately reviewed and explicitly approved.
+- Request-size limits remain necessary but are not abuse prevention or spend controls.
+
+The current implementation has no complete rate-limit, usage-accounting or aggregate cost-control solution. Those controls must be designed and tested before broad Preview access or Production enablement.
+
+## 6. Smallest coherent implementation sequence
+
+### Stage 0 — Decisions and prerequisites
+
+- [x] Confirm the three-layer architecture and project-consumer boundary.
+- [x] Confirm AI Inference is an optional, independently versioned technical capability.
+- [x] Confirm Learning Assistant is the domain capability and subject variation starts with instructions/context.
+- [x] Keep the platform runtime AI-agnostic.
+- [x] Decide not to maintain both PR #40 integrations by default.
+- [x] Preserve PR #40 as an experiment record.
+- [ ] Complete the focused provider comparison and select one initial adapter.
+- [ ] Resolve branch synchronization and Preview prerequisites for the implementation branch.
+- [ ] Confirm the shared security-gate sequencing with PR #41 and Preview workflow sequencing with PR #43.
+
+### Stage 1 — Minimal AI Inference foundation
+
+- [ ] Add the `ai-inference` capability manifest, server service, package metadata and tests.
+- [ ] Define the minimal canonical message, generation request/result and normalized error contracts.
+- [ ] Implement one selected provider adapter behind a small internal interface.
+- [ ] Keep provider/model selection and credentials in trusted server configuration.
+- [ ] Add deterministic contract tests using a fake provider; add live provider checks separately.
+- [ ] Verify no AI-specific contract or provider execution leaks into the platform runtime or project client.
+
+### Stage 2 — Extract Learning Assistant
+
+- [ ] Restructure the existing educational implementation into `learning-assistant`.
+- [ ] Declare its exact-version dependency on `ai-inference`.
+- [ ] Move educational workflows, learning levels, safety policies and response validation into this capability.
+- [ ] Move instructions into versioned assets and test their trusted composition.
+- [ ] Preserve current educational behaviour, cleanup and bounded retry through regression tests.
+- [ ] Keep subject differences as instruction/context variants; do not add subject capabilities.
+- [ ] Update registry entries, manifests, package names, changelogs and documentation consistently.
 
 ### Stage 3 — Security and operational readiness
 
-- [ ] Decide the Preview access model; public unauthenticated inference must remain limited to supervised synthetic demonstrations.
-- [ ] Add an appropriate authentication/bot-protection and rate-limiting strategy before broader exposure.
-- [ ] Define per-request and aggregate usage/cost safeguards; request-size limits are not a spend control.
-- [ ] Ensure secrets and provider configuration remain in trusted environment bindings.
-- [ ] Verify that prompts, conversation content and provider errors are not inadvertently logged.
-- [ ] Keep Production AI disabled and Idea Garden outside the Production portfolio until separately approved.
-- [ ] Verify the actual deployed Preview live-inference suite after the workflow change is active on the default branch.
+- [ ] Integrate the approved shared API access gate.
+- [ ] Add and test rate limits, usage tracking, aggregate cost controls and a kill switch.
+- [ ] Verify secrets, model configuration and safe diagnostic logging.
+- [ ] Keep Production AI disabled.
+- [ ] Verify live inference against a protected Preview after the Preview workflow prerequisites are resolved.
 
-### Stage 4 — Consumer and release verification
+### Stage 4 — Migrate one project and release
 
-- [ ] Confirm Idea Garden imports only the domain capability client.
-- [ ] Confirm a second synthetic consumer can use the generic inference contract without provider-specific code (a contract fixture is sufficient; do not build a second product just to prove the point).
-- [ ] Run the applicable workspace, backend, browser and release validations.
-- [ ] Review generated bundles to confirm server adapters and provider dependencies are private and not copied into public client assets.
-- [ ] Verify capability dependency closure, exact version pins and append-only release requests.
-- [ ] Update PR description, changelogs, progress docs and this checklist with actual validation results.
+- [ ] Migrate Idea Garden to the Learning Assistant client API.
+- [ ] Confirm the project has no direct AI Inference/provider dependency.
+- [ ] Verify capability dependency closure and exact-version pins.
+- [ ] Run relevant workspace, backend, browser, capability and release validations.
+- [ ] Inspect assembled artifacts to ensure provider code and secrets are not exposed in client assets.
+- [ ] Add append-only release requests for the two capabilities and project version as appropriate.
+- [ ] Update project progress, changelogs, PR description and this checklist with actual results.
 - [ ] Do not merge or deploy without explicit approval.
 
-## 7. Defer until a real requirement exists
+## 7. Explicitly deferred
 
-These are intentionally out of the first foundation:
+Do not include these in the initial implementation without a concrete consumer requirement:
 
-- Streaming response transport and incremental UI rendering.
-- Audio, image and other multimodal inputs/outputs.
-- Tool/function calling and agent orchestration.
-- Server-side conversation persistence, memory and retrieval.
-- Automatic provider failover, load balancing and model routing.
-- Remote prompt registry/editor and tenant-managed prompt authoring.
-- A general evaluation platform or broad accuracy benchmark suite.
-- A generic workflow/agent platform built on top of AI.
+- a generic assistant, agent or workflow abstraction;
+- multiple production provider adapters;
+- subject-specific capabilities;
+- streaming and multimodal generation;
+- tool calling and agent orchestration;
+- server-side conversation persistence, memory or retrieval;
+- provider failover, load balancing or automatic model routing;
+- remote prompt registry/editor or tenant-managed prompt authoring;
+- a broad evaluation platform;
+- a second product built only to demonstrate provider neutrality.
 
-The contract should not make these impossible, but implementation should wait for a concrete consumer and acceptance criteria.
+## 8. Decision summary
 
-## 8. Key trade-offs and decision gates
-
-| Decision | Recommendation | Why |
-|---|---|---|
-| Start from scratch on main? | No, not yet | PR #17 already contains substantial tested educational functionality and follows capability conventions |
-| Keep one monolithic educational ai capability? | No | It conflates reusable inference with educational policy and behaviour |
-| Create a separate generic AI platform? | No | The existing versioned capability model already supplies the right packaging and dependency boundary |
-| Keep both native and AI SDK approaches? | Yes, behind one adapter contract, subject to footprint/parity checks | Preserves the experiment's useful option without multiplying consumer patterns |
-| Default provider | Native Workers AI | Fewer dependencies and direct platform integration |
-| Rename before release? | Yes | The current ai capability is educational; correct the identity before its first immutable tag |
-| Implement streaming/multimodal now? | No | No current consumer requirement or validated contract |
-| Make Preview public broadly? | No | Authentication/bot protection, rate limits and cost controls are not yet in place |
+| Decision | Agreed direction |
+|---|---|
+| Platform runtime | AI-agnostic; no AI execution or provider logic |
+| AI Inference | Optional, independently versioned technical capability |
+| Learning Assistant | Domain capability depending on AI Inference |
+| Domain knowledge | Instructions and trusted context initially; no subject-specific capabilities by default |
+| Other domains | Supported through AI Inference without educational assumptions or generic assistant abstractions |
+| Provider integration | Compare Native Workers AI and AI SDK once; select one simplest suitable implementation |
+| Runtime changes | None expected for the initial implementation |
+| Security | Authentication/bot protection, rate limits, usage tracking and cost controls are foundational |
+| Delivery | Incremental extraction from PR #17; migrate Idea Garden as the first consumer |
+| PR #40 | Retain as experiment evidence, not a production dependency |
 
 ## 9. Completion criteria
 
-The foundation is ready when a project uses one domain-facing client API; the domain capability owns its instructions and policy; the AI inference capability owns one canonical provider-neutral contract; native and AI SDK adapters pass the same contract tests; provider selection remains trusted and centralised; and adding or switching an adapter does not require changes across project consumers.
+The initial architecture is complete when:
 
-The implementation is not complete merely because both providers can return text. Shared error handling, configuration boundaries, test coverage, dependency/build footprint, release metadata and Preview security must also be verified.
+1. The platform runtime remains free of AI-specific execution and provider contracts.
+2. AI Inference is optional, independently versioned and exposes one canonical provider-neutral contract.
+3. Exactly one initial provider integration is maintained behind a small adapter boundary.
+4. Learning Assistant owns educational workflows, trusted instructions, age-appropriate behaviour, domain safety and education-specific validation.
+5. Idea Garden consumes Learning Assistant without provider-specific knowledge.
+6. Another non-educational domain can use AI Inference without educational assumptions or a generic assistant abstraction.
+7. Shared security, rate limits, usage tracking and cost safeguards are tested for the Preview access model.
+8. Tests, release metadata, dependency pins and project artifacts follow repository conventions.
+
+Passing tests or receiving text from a model alone does not establish completion. Provider isolation, safe configuration, operational controls, consumer boundaries and release correctness must also be verified.
