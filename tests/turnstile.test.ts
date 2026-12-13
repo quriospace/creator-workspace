@@ -81,8 +81,9 @@ test("protected routes fail closed when Turnstile configuration is missing",asyn
   const gate=createTurnstileGate(projects);
   const pageResponse=await gate(page(),{});
   assert.equal(pageResponse?.status,503);
-  assert.match(await pageResponse!.text(),/TURNSTILE_SITE_KEY/);
-  assert.match(await pageResponse!.text(),/TURNSTILE_SESSION_SECRET/);
+  const pageError=await pageResponse!.text();
+  assert.match(pageError,/TURNSTILE_SITE_KEY/);
+  assert.match(pageError,/TURNSTILE_SESSION_SECRET/);
   assert.equal((await gate(new Request("https://preview.example/api/projects/demo/records"),{...env,TURNSTILE_SESSION_SECRET:"weak"}))?.status,503);
   const challenge=await gate(new Request("https://preview.example/_platform/turnstile/challenge?project=demo"),{});
   assert.equal(challenge?.status,503);
