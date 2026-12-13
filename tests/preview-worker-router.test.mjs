@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createPreviewWorker } from "../src/preview-worker-router.mjs";
+import { createPreviewWorker, handleMcpRequest } from "../src/preview-worker-router.mjs";
 
 function fixture({ enabled = true, browser = true } = {}) {
   const calls = [];
@@ -48,4 +48,25 @@ test("ordinary application routes bypass the MCP OAuth provider", async () => {
   const response = await app.fetch(new Request("https://preview.example/projects/demo/"), env, {});
   assert.equal(await response.text(), "app");
   assert.deepEqual(calls, ["worker:/projects/demo/"]);
+});
+
+test("MCP exceptions log a redacted message and stack with the Cloudflare Ray ID", async () => {
+  const entries = [];
+  const logger = { log() {}, error: (event, details) => entries.push({event, details}) };
+  const request = new Request("https://preview.example/mcp?state=oauth-state-secret", {
+    method: "POST",
+    headers: { "cf-ray": "ray-example", authorization: "Bearer access-token-secret" }
+  });
+  const error = new TypeError("Request failed: passphrase=private-value access_token=access-secret");
+  await assert.rejects(handleMcpRequest(async () => { throw error; }, request, logger), error);
+  assert.equal(entries.length, 1);
+  assert.equal(entries[0].event, "preview-mcp-handler-exception");
+  assert.equal(entries[0].details.rayId, "ray-example");
+  assert.match(entries[0].details.message, /Request failed/);
+  assert.ok(entries[0].details.message.includes("[REDACTED]"));
+  assert.ok(entries[0].details.stack.includes("preview-worker-router.test.mjs"));
+  const serialized = JSON.stringify(entries);
+  for (const secret of ["private-value", "access-secret", "oauth-state-secret", "access-token-secret"]) {
+    assert.equal(serialized.includes(secret), false, secret);
+  }
 });

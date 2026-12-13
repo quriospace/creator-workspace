@@ -1,6 +1,14 @@
 function json(value, status = 200) {
   return new Response(JSON.stringify(value), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
 }
+function diagnosticText(value, limit = 2000) {
+  return String(value ?? "")
+    .replace(/\bBearer\s+[A-Za-z0-9._~+\/-]+=*/gi, "Bearer [REDACTED]")
+    .replace(/([?&](?:access_token|refresh_token|client_secret|code|state|token|passphrase|password)=)[^&#\s]*/gi, "$1[REDACTED]")
+    .replace(/\b(password|passphrase|secret|token|authorization|cookie)\b(\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s,;]+)/gi, "$1$2[REDACTED]")
+    .replace(/\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g, "[REDACTED_JWT]")
+    .slice(0, limit);
+}
 async function fingerprint(sessionId) {
   if (!sessionId) return null;
   try {
@@ -28,9 +36,13 @@ export async function handleMcpRequest(fetchMcp, request, logger = console) {
     });
     return response;
   } catch (error) {
+    const exception = error instanceof Error ? error : new Error(String(error));
     logger.error("preview-mcp-handler-exception", {
       method: request.method, path, rayId, requestSessionFingerprint,
-      durationMs: Date.now() - startedAt, errorClass: "mcp_handler_exception",
+      durationMs: Date.now() - startedAt,
+      errorClass: diagnosticText(exception.name, 100),
+      message: diagnosticText(exception.message, 1000),
+      stack: diagnosticText(exception.stack, 4000),
     });
     throw error;
   }

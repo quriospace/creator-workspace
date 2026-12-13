@@ -43,3 +43,8 @@ After all required validation jobs succeed on a main-branch push, the Validate w
 ## Turnstile and MCP OAuth (Development)
 
 Preview deployments require `DEVELOPMENT_VITE_TURNSTILE_SITE_KEY`, `DEVELOPMENT_TURNSTILE_SECRET_KEY`, `DEVELOPMENT_TURNSTILE_SESSION_SECRET`, `DEVELOPMENT_MCP_OAUTH_PASSPHRASE`, and `DEVELOPMENT_OAUTH_KV_NAMESPACE_ID`. The three secrets are installed as Worker secrets; the KV namespace ID is injected as the `OAUTH_KV` binding. Keep private keys out of Vite variables. `/mcp` and `/sse` require OAuth 2.1 authorization with PKCE; the authorization page also requires Turnstile and the shared passphrase. Its same-origin POST is submitted with `fetch`; the Worker returns the validated OAuth callback URL as same-origin JSON, and the page then navigates to that URL. This avoids browser differences where `form-action 'self'` blocks a cross-origin redirect after an otherwise successful same-origin form POST, without broadening the CSP. Only deploy reviewed, trusted PR source to Preview because PR code receives these runtime secrets.
+
+
+## MCP diagnostics
+
+Preview MCP exceptions are logged with the Cloudflare Ray ID, request method/path, duration, exception class, and redacted message/stack. Never log request bodies, authorization headers, OAuth tokens, passphrases, or raw session IDs. Use the Ray ID to correlate a client-side failure with the Worker exception trace.
