@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { capability } from "../capabilities/learning-assistant/server/index.js";
+import { learningInstructions } from "../capabilities/learning-assistant/instructions/index.js";
 
 type Env = {
   AI_ENABLED?: string;
@@ -39,6 +40,14 @@ function invoke(method: string, path: string, env: Env, body?: unknown, headers:
   };
   return route.handler({ request, env, executionContext: { waitUntil() {} }, capabilities: { "ai-inference": inference }, buildType: "preview", projects: [] } as never);
 }
+
+test("versioned instruction assets compose the safety, task, level and response guidance", () => {
+  assert.equal(learningInstructions.version, "0.1.0");
+  assert.deepEqual(Object.keys(learningInstructions.tasks), ["explain", "summarize", "practice", "tutor"]);
+  assert.deepEqual(Object.keys(learningInstructions.levels), ["primary", "middle", "secondary", "general"]);
+  assert.ok(learningInstructions.safety.some(value => value.includes("children and teenagers")));
+  assert.match(learningInstructions.response, /Do not reveal analysis/i);
+});
 
 test("Learning Assistant declares AI Inference as its technical dependency", () => {
   assert.equal(capability.id, "learning-assistant");

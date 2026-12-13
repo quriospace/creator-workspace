@@ -19,7 +19,7 @@
     {
       "id": "learning-assistant",
       "version": "0.1.0",
-      "summary": "Educational workflows and age-appropriate learning behaviour built on AI Inference."
+      "summary": "Educational workflows and age-appropriate learning behaviour built on the provider-neutral AI Inference capability."
     },
     {
       "id": "supabase-data",
