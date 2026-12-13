@@ -163,9 +163,20 @@ async function compare(caseId: string, env: Env) {
   }));
 
   results.push(await measure("ai-sdk-messages", model, async () => {
+    // AI SDK/provider expects system instructions separately; do not put a
+    // system-role message in the messages array.
+    const aiSdkMessages: ModelMessage[] = [
+      ...definition.history.map(message => ({
+        role: message.role,
+        content: message.content
+      } satisfies ModelMessage)),
+      { role: "user", content: definition.latest }
+    ];
+
     const result = await generateText({
       model: workersai(model),
-      messages: messages as ModelMessage[],
+      instructions: SYSTEM_INSTRUCTIONS,
+      messages: aiSdkMessages,
       temperature: TEMPERATURE,
       maxOutputTokens: MAX_OUTPUT_TOKENS
     });

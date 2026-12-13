@@ -4,19 +4,36 @@ if (!baseUrl) {
 }
 
 const cases = ["newton", "fractions", "followup", "photosynthesis"];
+const failures = [];
+
 for (const caseId of cases) {
-  const response = await fetch(baseUrl + "/compare", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ caseId })
-  });
-  const body = await response.json();
-  console.log(JSON.stringify(body, null, 2));
-  if (!response.ok) {
-    throw new Error(`Comparison failed for ${caseId}: HTTP ${response.status}`);
+  try {
+    const response = await fetch(baseUrl + "/compare", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ caseId })
+    });
+    const body = await response.json();
+    console.log(JSON.stringify(body, null, 2));
+
+    if (!response.ok) {
+      failures.push(`${caseId}: HTTP ${response.status}`);
+      continue;
+    }
+
+    const failed = body.results?.filter(result => !result.ok) ?? [];
+    for (const result of failed) {
+      failures.push(`${caseId}/${result.strategy}: ${result.error ?? "strategy failed"}`);
+    }
+  } catch (error) {
+    failures.push(`${caseId}: ${error instanceof Error ? error.message : "request failed"}`);
   }
-  const failed = body.results?.filter(result => !result.ok) ?? [];
-  if (failed.length) {
-    throw new Error(`One or more strategies failed for ${caseId}: ${failed.map(x => x.strategy).join(", ")}`);
-  }
+}
+
+if (failures.length) {
+  console.error("Comparison failures:");
+  for (const failure of failures) console.error(`- ${failure}`);
+  process.exitCode = 1;
+} else {
+  console.log("All four cases completed successfully.");
 }

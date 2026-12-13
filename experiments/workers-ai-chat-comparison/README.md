@@ -22,7 +22,7 @@ All strategies use the same configured model, system instructions, case history,
 2. **native-chat-messages** — sends the same system instructions and conversation as role-based `messages` directly to `env.AI.run()`, following Cloudflare's basic template.
 3. **ai-sdk-messages** — sends those same role-based messages through `generateText()` and `workers-ai-provider`, following Cloudflare's Workers AI SDK example.
 
-The endpoint returns the raw text from each strategy. It deliberately applies no sanitization, deduplication, retry, output repair or truncation handling. Provider errors are captured per strategy so one failure does not hide the others.
+The endpoint returns the raw text from each strategy. It deliberately applies no sanitization, deduplication, retry, output repair or truncation handling. Provider errors are captured per strategy so one failure does not hide the others. The AI SDK path passes system instructions through the SDK's `instructions` option and keeps only user/assistant turns in `messages`; the provider rejects a system-role message inside that array.
 
 ## Cases
 
@@ -31,7 +31,7 @@ The endpoint returns the raw text from each strategy. It deliberately applies no
 - `followup`: contextual Newton follow-up with a prior learner/assistant exchange.
 - `photosynthesis`: three practice questions.
 
-Each request runs three model calls. The smoke script runs all four cases (12 model calls total). Use only these generic prompts or other synthetic, non-sensitive content.
+Each request runs three model calls. The smoke script runs all four cases (12 model calls total). It records each case even when an individual strategy fails, then exits unsuccessfully at the end if any request/strategy failed. Use only these generic prompts or other synthetic, non-sensitive content.
 
 ## Run the isolated Worker
 
@@ -42,7 +42,9 @@ npm install
 npm run dev
 ```
 
-Wrangler uses remote development for the Workers AI binding. The Worker has a separate name, no route, no custom domain, `workers_dev: false` and Preview URLs disabled. No deploy script is provided; do not deploy it without a separate explicit decision.
+Wrangler uses remote development for the Workers AI binding. The Worker code runs in Cloudflare's development environment, while Wrangler exposes a temporary local development URL (normally `http://localhost:8787`) for your requests. This is not a production deployment or a public Worker URL. The Worker has a separate name, no route, no custom domain, `workers_dev: false` and Preview URLs disabled. No deploy script is provided; do not deploy it without a separate explicit decision.
+
+**Authentication and API keys:** this experiment uses Cloudflare's native `AI` binding, not an external AI API. You authenticate Wrangler to your Cloudflare account with `wrangler login` (browser-based Cloudflare authorization); the remote Worker accesses Workers AI through its binding. There is no model-provider API key to paste into this project, and no key should be committed or placed in the request body. If we later compare an external provider that requires a key, store it as a Wrangler secret (for example, `wrangler secret put PROVIDER_API_KEY`) and read it server-side from the Worker environment.
 
 In another terminal, after the local/remote development endpoint is available:
 
@@ -73,6 +75,10 @@ For each case, compare the three `text` values side by side:
 - Did the provider report a non-stop finish reason or unusual token usage?
 
 Record the model ID, date, case, strategy and exact raw output. Repeat a case before drawing conclusions; one response is not a quality benchmark. Timing is diagnostic only and should not decide the architecture from a single run.
+
+### Preliminary Newton observation (user-run)
+
+The first supplied Newton comparison showed a malformed `direct-prompt` response ending with `finish_reason: "length"`, while `native-chat-messages` returned a clean answer with `finish_reason: "stop"`. The AI SDK strategy did not generate a response: the provider rejected a system-role message in `messages` and instructed us to use the `instructions` option. This experiment commit corrects that integration and makes the smoke script continue through all four cases. The other three cases and a rerun of Newton remain pending; one case is not enough to choose a production architecture.
 
 ## Decision gates
 
