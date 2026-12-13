@@ -43,6 +43,12 @@ export class AIInferenceError extends Error {
 
 export type AIProvider = {
   generate(request: GenerationRequest): Promise<GenerationResult>;
+  isAvailable?(): boolean;
+};
+
+export type AIInferenceService = {
+  status(): { available: boolean };
+  generate(request: GenerationRequest): Promise<GenerationResult>;
 };
 
 type WorkersAI = {
@@ -141,6 +147,7 @@ export function createNativeWorkersAIProvider(
   env: AIInferenceEnvironment
 ): AIProvider {
   return {
+    isAvailable: () => typeof env.AI?.run === "function",
     async generate(request) {
       if (typeof env.AI?.run !== "function") {
         throw new AIInferenceError("configuration", "The Native Workers AI binding is not configured.");
@@ -165,15 +172,17 @@ export function createAIInferenceService(
   context: CapabilityServiceContext<AIInferenceEnvironment>,
   provider: AIProvider = createNativeWorkersAIProvider(context.env)
 ) {
+  const enabled = context.env.AI_ENABLED === "true";
+  const available = () => enabled && (provider.isAvailable?.() ?? true);
   return {
+    status: () => ({ available: available() }),
     async generate(request: GenerationRequest): Promise<GenerationResult> {
-      if (context.env.AI_ENABLED !== "true") {
-        throw new AIInferenceError("disabled", "AI inference is disabled.");
-      }
+      if (!enabled) throw new AIInferenceError("disabled", "AI inference is disabled.");
+      if (!available()) throw new AIInferenceError("configuration", "The AI provider is not configured.");
       assertRequest(request);
       return provider.generate(request);
     }
-  };
+  } satisfies AIInferenceService;
 }
 
 export const capability: CapabilityModule<AIInferenceEnvironment> = {

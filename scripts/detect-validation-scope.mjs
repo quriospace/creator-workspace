@@ -66,7 +66,7 @@ export function detectScope(files, { runAll = false } = {}) {
     }
     if (file.startsWith("tests/")) {
       if (["tests/validation-scope.test.mjs", "tests/project-routes.test.mjs",
-        "tests/runtime.test.ts", "tests/runtime-registry.test.mjs", "tests/ai-inference.test.ts",
+        "tests/runtime.test.ts", "tests/runtime-registry.test.mjs", "tests/ai-inference.test.ts", "tests/learning-assistant.test.ts",
         "tests/preview-worker-config.test.mjs", "tests/preview-worker-routing.test.mjs"].includes(file)) scope.workspace = true;
       else if (file === "tests/release-requests.test.mjs") scope.release = true;
       else selectAllValidation(scope);

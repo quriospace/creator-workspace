@@ -63,6 +63,8 @@ jobs:
         run: node --test tests/project-routes.test.mjs
       - name: Test provider-neutral AI Inference contract and adapter
         run: npm run test:ai-inference
+      - name: Test Learning Assistant educational workflows and response safeguards
+        run: npm run test:learning-assistant
       - name: Test runtime API composition
         run: npm run test:runtime
       - name: Test runtime registry assembly

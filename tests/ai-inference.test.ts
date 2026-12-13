@@ -90,6 +90,18 @@ test("uses bounded defaults and the default model when trusted values are absent
   });
 });
 
+test("status reports availability without invoking inference", () => {
+  const enabled = createAIInferenceService(context({
+    AI_ENABLED: "true",
+    AI: { async run() { return { response: "unused" }; } }
+  }));
+  const disabled = createAIInferenceService(context({ AI_ENABLED: "false" }));
+  const unconfigured = createAIInferenceService(context({ AI_ENABLED: "true" }));
+  assert.deepEqual(enabled.status(), { available: true });
+  assert.deepEqual(disabled.status(), { available: false });
+  assert.deepEqual(unconfigured.status(), { available: false });
+});
+
 test("disabled inference never invokes the provider", async () => {
   let invoked = false;
   const service = createAIInferenceService(context({ AI_ENABLED: "false" }), {

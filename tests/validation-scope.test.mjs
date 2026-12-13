@@ -29,6 +29,7 @@ const cases = [
   ["runtime schema",["schemas/project.schema.json"],{workspace:true,browser:true}],
   ["runtime registry test",["tests/runtime-registry.test.mjs"],{workspace:true}],
   ["AI Inference contract test",["tests/ai-inference.test.ts"],{workspace:true}],
+  ["Learning Assistant test",["tests/learning-assistant.test.ts"],{workspace:true}],
   ["release request validator",["scripts/validate-release-requests.mjs"],{release:true}],
   ["release request tests",["tests/release-requests.test.mjs"],{release:true}],
   ["browser specs",["tests/e2e/portfolio.spec.ts"],{browser:true}],

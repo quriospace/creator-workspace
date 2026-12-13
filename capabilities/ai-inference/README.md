@@ -14,6 +14,10 @@ AI Inference is an optional, server-side technical capability. It exposes a prov
 
 The initial adapter uses Native Workers AI role-based `messages`. PR #40's two expanded comparisons showed clean termination for both Native Workers AI messages and the AI SDK path, without a reliable latency winner. Native Workers AI is selected as the smallest implementation that meets current needs: it avoids an additional provider SDK and uses the platform's existing binding. This is a pragmatic initial choice, not a claim that it is universally faster or more accurate. A second adapter should be added only for a concrete portability or capability requirement.
 
+## Availability
+
+The internal service exposes `status()` so domain capabilities can check whether inference is enabled and its configured adapter is available without making a model call. `generate()` throws normalized errors when disabled, unconfigured or unavailable.
+
 ## Safety and limits
 
 - Disabled unless `AI_ENABLED=true`.

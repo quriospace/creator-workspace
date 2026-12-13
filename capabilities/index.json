@@ -17,6 +17,11 @@
       "summary": "Reusable greeting API and service; depends on the clock capability."
     },
     {
+      "id": "learning-assistant",
+      "version": "0.1.0",
+      "summary": "Educational workflows and age-appropriate learning behaviour built on AI Inference."
+    },
+    {
       "id": "supabase-data",
       "version": "1.1.0",
       "summary": "Optional browser-side Supabase authentication and app-scoped record helpers."
