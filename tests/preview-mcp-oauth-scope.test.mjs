@@ -18,7 +18,7 @@ testCase("authorization preserves requested scopes and does not duplicate mcp:ac
 
 testCase("consent page submits mcp:access as mandatory while optional scopes remain selectable", () => {
   const html = renderConsentScopes(["offline_access"]);
-  assert.match(html, /type="checkbox" checked disabled/);
+  assert.match(html, /type="checkbox" form="mcp-oauth-authorization" checked disabled/);
   assert.match(html, /mcp:access \(required\)/);
   assert.match(html, /type="hidden" form="mcp-oauth-authorization" name="scope" value="mcp:access"/);
   assert.match(html, /name="scope" value="offline_access" checked/);
