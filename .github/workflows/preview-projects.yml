@@ -125,6 +125,7 @@ jobs:
           const production = JSON.parse(fs.readFileSync("wrangler.jsonc", "utf8"));
           if (!/^[a-z0-9-]+$/.test(production.name)) throw new Error("Worker name in wrangler.jsonc must use lowercase letters, digits and hyphens.");
           if (Object.keys(production.previews ?? {}).length !== 0) throw new Error("Production wrangler.jsonc must not contain Preview-only bindings.");
+          if (!production.assets?.run_worker_first?.includes("/*")) throw new Error("Production must route project assets through the Worker security gate.");
           const config = JSON.parse(fs.readFileSync("wrangler.preview.jsonc", "utf8"));
           const preview = config.previews ?? {};
           const bindings = preview.durable_objects?.bindings ?? [];
@@ -132,6 +133,8 @@ jobs:
           if (bindings.length !== 1 || bindings[0].name !== "MCP_OBJECT" || bindings[0].class_name !== "WorkspaceMCP") throw new Error("Preview must bind only the official WorkspaceMCP Durable Object.");
           if (preview.vars?.MCP_ENABLED !== "true") throw new Error("Preview MCP must be enabled.");
           if (!config.compatibility_flags?.includes("no_websocket_standard_binary_type")) throw new Error("Preview MCP requires no_websocket_standard_binary_type.");
+          if (!config.compatibility_flags?.includes("global_fetch_strictly_public")) throw new Error("OAuth Client ID Metadata Documents require global_fetch_strictly_public.");
+          if (!config.assets?.run_worker_first?.includes("/*")) throw new Error("Preview must route project assets through the Worker security gate.");
           if (!config.assets?.run_worker_first?.includes("/mcp*") || !config.assets?.run_worker_first?.includes("/sse*")) throw new Error("Preview must route both /mcp* and /sse* to the Worker before static assets.");
           NODE
           node --input-type=module <<'NODE'
@@ -267,14 +270,28 @@ jobs:
         id: preview
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          TURNSTILE_SITE_KEY: ${{ vars.DEVELOPMENT_VITE_TURNSTILE_SITE_KEY }}
+          TURNSTILE_SECRET_KEY: ${{ secrets.DEVELOPMENT_TURNSTILE_SECRET_KEY }}
+          TURNSTILE_SESSION_SECRET: ${{ secrets.DEVELOPMENT_TURNSTILE_SESSION_SECRET }}
+          MCP_OAUTH_PASSPHRASE: ${{ secrets.DEVELOPMENT_MCP_OAUTH_PASSPHRASE }}
+          OAUTH_KV_NAMESPACE_ID: ${{ vars.DEVELOPMENT_OAUTH_KV_NAMESPACE_ID }}
           PR_NUMBER: ${{ github.event.issue.number }}
           HEAD_SHA: ${{ needs.build.outputs.head_sha }}
         run: |
           set -euo pipefail
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing repository secret CLOUDFLARE_API_TOKEN"; exit 1; }
+          test -n "$TURNSTILE_SITE_KEY" || { echo "Missing repository variable DEVELOPMENT_VITE_TURNSTILE_SITE_KEY"; exit 1; }
+          test -n "$TURNSTILE_SECRET_KEY" || { echo "Missing repository secret DEVELOPMENT_TURNSTILE_SECRET_KEY"; exit 1; }
+          test -n "$TURNSTILE_SESSION_SECRET" || { echo "Missing repository secret DEVELOPMENT_TURNSTILE_SESSION_SECRET"; exit 1; }
+          test -n "$MCP_OAUTH_PASSPHRASE" || { echo "Missing repository secret DEVELOPMENT_MCP_OAUTH_PASSPHRASE"; exit 1; }
+          test "${#MCP_OAUTH_PASSPHRASE}" -ge 32 || { echo "DEVELOPMENT_MCP_OAUTH_PASSPHRASE must contain at least 32 characters"; exit 1; }
+          test -n "$OAUTH_KV_NAMESPACE_ID" || { echo "Missing repository variable DEVELOPMENT_OAUTH_KV_NAMESPACE_ID"; exit 1; }
+          [[ "$OAUTH_KV_NAMESPACE_ID" =~ ^[a-fA-F0-9]{32}$ ]] || { echo "DEVELOPMENT_OAUTH_KV_NAMESPACE_ID must be a 32-character KV namespace ID"; exit 1; }
+          node scripts/prepare-preview-wrangler-config.mjs
+          test "${#TURNSTILE_SESSION_SECRET}" -ge 32 || { echo "DEVELOPMENT_TURNSTILE_SESSION_SECRET must contain at least 32 characters"; exit 1; }
           wrangler="$RUNNER_TEMP/wrangler/node_modules/.bin/wrangler"
           set +e
-          output="$("$wrangler" preview --ignore-base-config --config wrangler.preview.jsonc --name "pr-$PR_NUMBER" --tag "$HEAD_SHA" --message "PR #$PR_NUMBER merge preview for $HEAD_SHA" --json 2>&1)"
+          output="$("$wrangler" preview --ignore-base-config --config wrangler.preview.runtime.jsonc --name "pr-$PR_NUMBER" --tag "$HEAD_SHA" --message "PR #$PR_NUMBER merge preview for $HEAD_SHA" --json 2>&1)"
           status=$?
           set -e
           printf '%s\n' "$output"
@@ -282,6 +299,10 @@ jobs:
           json="$(printf '%s\n' "$output" | sed -n '/^{/,$p')"
           preview_url="$(printf '%s\n' "$json" | jq -er '.preview.urls[0]')"
           echo "preview_url=$preview_url" >> "$GITHUB_OUTPUT"
+          printf '%s' "$TURNSTILE_SITE_KEY" | "$wrangler" secret put TURNSTILE_SITE_KEY --name "pr-$PR_NUMBER"
+          printf '%s' "$TURNSTILE_SECRET_KEY" | "$wrangler" secret put TURNSTILE_SECRET_KEY --name "pr-$PR_NUMBER"
+          printf '%s' "$TURNSTILE_SESSION_SECRET" | "$wrangler" secret put TURNSTILE_SESSION_SECRET --name "pr-$PR_NUMBER"
+          printf '%s' "$MCP_OAUTH_PASSPHRASE" | "$wrangler" secret put MCP_OAUTH_PASSPHRASE --name "pr-$PR_NUMBER"
 
   smoke:
     needs: [build, deploy]
@@ -303,9 +324,7 @@ jobs:
         with:
           node-version: 22
       - run: npm install --no-package-lock --no-audit --no-fund
-      - name: Install the MCP client used by the discovery smoke test
-        run: npm install --no-save --no-package-lock --no-audit --no-fund @modelcontextprotocol/sdk@1.17.5
-      - name: Verify MCP tool discovery over Streamable HTTP and SSE
+      - name: Verify OAuth protection and metadata for Streamable HTTP and SSE
         run: node scripts/smoke-preview-mcp.mjs
       - run: npx playwright install --with-deps chromium
       - name: Smoke-test the deployed Preview and its generated project manifest
@@ -349,7 +368,7 @@ jobs:
               "- Preview: " + process.env.PREVIEW_URL,
               "",
               "Preview deploys the prospective merge and passes the deployed UI smoke test.",
-              "MCP discovery passed over Streamable HTTP and SSE (initialize, tools/list and input schemas); no browser tools were invoked. The endpoint is anonymous—use synthetic, disposable data only. Full Browser Run lifecycle remains unverified; Cloudflare manages its sessions and quotas."
+              "Unauthenticated requests to Streamable HTTP and SSE receive OAuth bearer challenges; protected-resource and authorization-server metadata advertise OAuth 2.1 with PKCE. The browser authorization page requires Turnstile and the shared passphrase. No browser tools were invoked by CI. Use synthetic, disposable data only. Full authenticated Browser Run lifecycle remains to be verified manually; Cloudflare manages Browser Run sessions and quotas."
             ].join("\n");
             await github.rest.issues.createComment({
               owner: context.repo.owner,
