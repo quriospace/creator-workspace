@@ -20,7 +20,9 @@ declare global {
 }
 const statusName: Record<IdeaStatus, string> = { new: "New", in_progress: "Growing", done: "Bloomed" };
 function conversationContext(messages: ChatMessage[]) {
-  const transcript = messages.map(message => `${message.role === "user" ? "Learner" : "Assistant"}: ${message.content}`).join("\n\n");
+  // Keep the most recent two turns: old assistant prose can otherwise accumulate
+  // and make follow-up prompts less focused. The server still treats this as untrusted data.
+  const transcript = messages.slice(-4).map(message => `${message.role === "user" ? "Learner" : "Assistant"}: ${message.content}`).join("\n\n");
   if (transcript.length <= 4000) return transcript;
   const prefix = "Earlier turns omitted. Recent conversation:\n";
   return prefix + transcript.slice(-(4000 - prefix.length));

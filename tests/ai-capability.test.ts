@@ -170,6 +170,91 @@ test("does not treat an ordinary math function question as a request for code", 
   assert.doesNotMatch(body.response, /not requested|print\(/);
 });
 
+test("retries practice output that exposes internal planning and rejects truncation", async () => {
+  const leaked = [
+    "Here are three practice questions about photosynthesis:",
+    "",
+    "1. What is the main product of photosynthesis?",
+    "2. What is the role of light in photosynthesis?",
+    "3. What is the role of carbon dioxide in photosynthesis?",
+    "",
+    "## Step 1: Understand the learner's question",
+    "The learner has asked for three practice questions about photosynthesis.",
+    "## Step 2: Provide the practice questions",
+    "## Step 3: Answer the learner's question directly and briefly",
+    "The final answer is: There is no final numerical answer to this problem.",
+    "1. What"
+  ].join("\n");
+  const calls: string[] = [];
+  const env: Env = {
+    AI_ENABLED: "true",
+    AI: { async run(_model, input) {
+      calls.push(input.prompt);
+      return { response: calls.length === 1 ? leaked : "Here are three practice questions about photosynthesis:\n\n1. What does chlorophyll do?\n2. Which gas do plants absorb?\n3. What do plants produce during photosynthesis?" };
+    } }
+  };
+  const response = await invoke("POST", "/generate", env, { task: "tutor", input: "Give me three practice questions about photosynthesis." });
+  assert.equal(response.status, 200);
+  assert.equal(calls.length, 2);
+  assert.match(calls[1], /Start over and return only the final learner-facing answer/i);
+  const body = await response.json() as { response: string };
+  assert.match(body.response, /chlorophyll/i);
+  assert.doesNotMatch(body.response, /Step 1|learner's question|final numerical answer|1\. What\s*$/i);
+});
+
+test("a follow-up turn retries leaked scaffolding and removes redundant generic closings", async () => {
+  const firstAnswer = [
+    "Newton's third law says every action has an equal and opposite reaction.",
+    "",
+    "When you pull a rope, the rope pulls back on you with an equal force.",
+    "",
+    "Do you have any other questions about Newton's third law?",
+    "",
+    "I am happy to help you explore this concept further.",
+    "",
+    "Please let me know if there's anything else I can help you with."
+  ].join("\n");
+  const leaked = "Step 1: Understand the learner's question\nThe learner has asked why the rope pulls back.\nThe final answer is that forces come in pairs.";
+  const calls: string[] = [];
+  const env: Env = {
+    AI_ENABLED: "true",
+    AI: { async run(_model, input) {
+      calls.push(input.prompt);
+      if (calls.length === 1) return { response: firstAnswer };
+      if (calls.length === 2) return { response: leaked };
+      return { response: "The rope pulls back because the forces between you and the rope are an equal-and-opposite pair. You pull the rope, and it pulls you with the same size force in the opposite direction." };
+    } }
+  };
+  const first = await invoke("POST", "/generate", env, { task: "tutor", input: "What is Newton's third law?" });
+  assert.equal(first.status, 200);
+  const firstBody = await first.json() as { response: string };
+  assert.doesNotMatch(firstBody.response, /Do you have any other questions|I am happy to help|Please let me know/i);
+  const second = await invoke("POST", "/generate", env, {
+    task: "tutor",
+    input: "Why does the rope pull back?",
+    context: "Learner: What is Newton's third law?\n\nAssistant: " + firstBody.response
+  });
+  assert.equal(second.status, 200);
+  assert.equal(calls.length, 3);
+  assert.match(calls[1], /Why does the rope pull back/);
+  assert.match(calls[1], /Newton's third law says every action/);
+  const secondBody = await second.json() as { response: string };
+  assert.match(secondBody.response, /equal-and-opposite pair/i);
+  assert.doesNotMatch(secondBody.response, /Step 1|learner's question|final answer is/i);
+});
+
+test("returns a clear retryable error only after both model attempts are unusable", async () => {
+  let calls = 0;
+  const env: Env = { AI_ENABLED: "true", AI: { async run() {
+    calls++;
+    return { response: "Step 1: Understand the learner's question. The final answer is unavailable." };
+  } } };
+  const response = await invoke("POST", "/generate", env, { task: "tutor", input: "Explain photosynthesis." });
+  assert.equal(response.status, 502);
+  assert.equal(calls, 2);
+  assert.match(await response.text(), /couldn't produce a clear answer/i);
+});
+
 test("AI is disabled by default until explicitly enabled", async () => {
   const { env, calls } = fixture({ AI_ENABLED: "false" });
   const response = await invoke("POST", "/generate", env, { task: "tutor", input: "Help me revise" });

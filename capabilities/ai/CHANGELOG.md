@@ -8,4 +8,6 @@
 - Rejects long, instruction-heavy model output rather than exposing leaked prompt guidance to learners; retains targeted cleanup for known annotation patterns.
 - No request rate limiter or authentication is included.
 - Normalizes malformed pipe-delimited output, removes empty fields, deduplicates repeated fenced sections and substantial repeated paragraphs, and omits unsolicited code from learner-facing answers.
-- Updated prompt regression tests for JSON-encoded conversation context, prompt-instruction leakage and repeated answer blocks.
+- Added strict learner-facing output checks and one bounded regeneration attempt for leaked planning scaffolds, internal reasoning and obviously truncated numbered items. The malformed draft is never fed back into the model.
+- Added follow-up-turn regression coverage, practice-question leakage coverage and cleanup of redundant generic closings.
+- Preview live smoke now checks fractions, Newton's third law, a follow-up turn and photosynthesis practice output.
