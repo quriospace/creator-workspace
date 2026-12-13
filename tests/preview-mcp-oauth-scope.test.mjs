@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import testCase from "node:test";
+import { readFileSync } from "node:fs";
 import { renderConsentScopes, withRequiredMcpScope } from "../src/preview-mcp-oauth-scopes.mjs";
 
 testCase("authorization always requests mcp:access when the client omits scopes", () => {
@@ -19,7 +20,7 @@ testCase("consent page submits mcp:access as mandatory while optional scopes rem
   const html = renderConsentScopes(["offline_access"]);
   assert.match(html, /type="checkbox" checked disabled/);
   assert.match(html, /mcp:access \(required\)/);
-  assert.match(html, /type="hidden" name="scope" value="mcp:access"/);
+  assert.match(html, /type="hidden" form="mcp-oauth-authorization" name="scope" value="mcp:access"/);
   assert.match(html, /name="scope" value="offline_access" checked/);
 });
 
@@ -27,4 +28,12 @@ testCase("consent scope rendering escapes client-controlled scope labels and val
   const html = renderConsentScopes(['custom"<scope>']);
   assert.match(html, /custom&quot;&lt;scope&gt;/);
   assert.doesNotMatch(html, /custom"<scope>/);
+});
+
+testCase("consent scope controls are explicitly associated with the authorization form", () => {
+  const source = readFileSync(new URL("../src/preview-mcp-oauth.ts", import.meta.url), "utf8");
+  assert.ok(source.includes('<form id=\\"mcp-oauth-authorization\\" method=\\"post\\"'));
+  const helper = readFileSync(new URL("../src/preview-mcp-oauth-scopes.mjs", import.meta.url), "utf8");
+  assert.match(helper, /form="mcp-oauth-authorization" name="scope" value="mcp:access"/);
+  assert.match(helper, /form="mcp-oauth-authorization" name="scope" value=/);
 });

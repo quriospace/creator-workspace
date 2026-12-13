@@ -19,9 +19,9 @@ export function renderConsentScopes(scopes) {
   return visibleScopes.map(scope => {
     const escaped = escapeHtml(scope);
     if (scope === REQUIRED_MCP_SCOPE) {
-      return '<label><input type="checkbox" checked disabled> ' + escaped + ' (required)</label>' +
-        '<input type="hidden" name="scope" value="' + escaped + '">';
+      return '<label><input type="checkbox" form="mcp-oauth-authorization" checked disabled> ' + escaped + ' (required)</label>' +
+        '<input type="hidden" form="mcp-oauth-authorization" name="scope" value="' + escaped + '">';
     }
-    return '<label><input type="checkbox" name="scope" value="' + escaped + '" checked> ' + escaped + '</label>';
+    return '<label><input type="checkbox" form="mcp-oauth-authorization" name="scope" value="' + escaped + '" checked> ' + escaped + '</label>';
   }).join("<br>");
 }
