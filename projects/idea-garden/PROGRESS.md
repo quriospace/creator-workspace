@@ -24,7 +24,7 @@ The shared Turnstile gate from merged PR #41 protects project and shared capabil
 
 ## Verification boundaries
 
-- PR #44 contains AI Inference and Learning Assistant contract tests in standard CI; final workflow status is pending.
+- PR #44's required validation workflow passed in run [#49137625608](https://github.com/quriospace/creator-workspace-kit/actions/runs/49137625608), including both capability test suites, workspace validation, independent Idea Garden build, Preview Worker build, browser tests, backend checks and release validation. Tests used fake providers; no live model inference or Cloudflare deployment occurred.
 - Existing browser isolation tests mock the Supabase HTTP boundary and verify app-level session scoping, UI CRUD and reload behaviour; they do not claim to exercise live Supabase.
 - Database isolation is covered separately by synthetic two-user RLS tests and policy review.
 - Turnstile-protected anonymous sign-in was manually verified in Preview before this migration. Verify the AI chat again after the new Preview build.
@@ -33,7 +33,6 @@ The shared Turnstile gate from merged PR #41 protects project and shared capabil
 
 ## Next
 
-1. Complete PR #44 CI and inspect the assembled Preview Worker build.
-2. Manually verify status, a normal explanation, a follow-up, practice output and unavailable/error behaviour through the Turnstile-protected Idea Garden UI.
-3. Add and test per-session/IP rate limits, usage accounting, aggregate cost controls and a kill switch before broad Preview access.
-4. Keep Idea Garden unpublished and Production AI disabled; publication and Production enablement require separate review.
+1. Manually verify status, a normal explanation, a follow-up, practice output and unavailable/error behaviour through the Turnstile-protected Idea Garden Preview UI after an explicitly requested deployment.
+2. Add and test per-session/IP rate limits, usage accounting, aggregate cost controls and a kill switch before broad Preview access.
+3. Keep Idea Garden unpublished and Production AI disabled; publication and Production enablement require separate review.

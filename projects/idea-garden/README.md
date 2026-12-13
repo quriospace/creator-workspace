@@ -20,7 +20,7 @@ Version 0.2.0 adds the `learning-assistant` domain capability, backed by the pro
 
 ## Configuration
 
-The project owns its Supabase client configuration. The workspace build resolves the opted-in `@creator-workspace/supabase-data` capability package locally; the package name/version remains stable for independent project builds. Preview uses Development public variables. Production uses the separate `PRODUCTION_VITE_*` variables. Never put service-role keys, CAPTCHA secrets, passwords or tokens in Git, Vite variables or chat.
+The project owns its Supabase client configuration. The workspace build resolves the opted-in `@creator-workspace/supabase-data` and `@creator-workspace/learning-assistant` client packages locally. Their package names and versions are declared by their capability manifests and project dependencies for independent project builds. Preview uses Development public variables. Production uses the separate `PRODUCTION_VITE_*` variables. Never put service-role keys, CAPTCHA secrets, passwords or tokens in Git, Vite variables or chat.
 
 ## Data and access
 

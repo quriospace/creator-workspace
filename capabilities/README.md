@@ -31,7 +31,7 @@ Projects must not import capability implementation files through relative paths.
 
 ## AI Inference
 
-The optional `ai-inference` capability provides a server-side, provider-neutral text-generation service. It currently uses Native Workers AI role-based messages. It does not expose a public endpoint; domain capabilities consume it through trusted runtime composition. Learning Assistant is the planned first domain consumer.
+The optional `ai-inference` capability provides a server-side, provider-neutral text-generation service. It currently uses Native Workers AI role-based messages. It does not expose a public endpoint; domain capabilities consume it through trusted runtime composition. Learning Assistant is the first domain consumer.
 
 ## Learning Assistant
 

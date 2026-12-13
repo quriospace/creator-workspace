@@ -27,6 +27,6 @@ The internal service exposes `status()` so domain capabilities can check whether
 - Provider errors are normalized without returning raw provider payloads.
 - This capability does not implement authentication, rate limiting, usage accounting or aggregate cost controls. It must not be exposed broadly until those controls are integrated. Request bounds are not abuse prevention or a spend cap.
 
-The capability is registered as an optional, server-side technical capability. It is composed only when a trusted consumer declares an exact dependency pin; Learning Assistant is the planned first domain consumer.
+The capability is registered as an optional, server-side technical capability. It is composed only when a trusted consumer declares an exact dependency pin; Learning Assistant is the first domain consumer.
 
 The capability is intentionally domain-neutral. Educational instructions, age-aware behaviour, learning workflows and learner-facing output validation belong in Learning Assistant.
