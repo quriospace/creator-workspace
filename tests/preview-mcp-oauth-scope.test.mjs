@@ -32,7 +32,7 @@ testCase("consent scope rendering escapes client-controlled scope labels and val
 
 testCase("consent scope controls are explicitly associated with the authorization form", () => {
   const source = readFileSync(new URL("../src/preview-mcp-oauth.ts", import.meta.url), "utf8");
-  assert.ok(source.includes('<form id=\\"mcp-oauth-authorization\\" method=\\"post\\"'));
+  assert.ok(source.includes('<form id="mcp-oauth-authorization" method="post"'));
   const helper = readFileSync(new URL("../src/preview-mcp-oauth-scopes.mjs", import.meta.url), "utf8");
   assert.match(helper, /form="mcp-oauth-authorization" name="scope" value="mcp:access"/);
   assert.match(helper, /form="mcp-oauth-authorization" name="scope" value=/);
