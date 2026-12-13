@@ -75,7 +75,10 @@ jobs:
           VITE_SUPABASE_URL: ${{ vars.PRODUCTION_VITE_SUPABASE_URL }}
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.PRODUCTION_VITE_SUPABASE_PUBLISHABLE_KEY }}
           VITE_TURNSTILE_SITE_KEY: ${{ vars.PRODUCTION_VITE_TURNSTILE_SITE_KEY }}
-        run: npm run build:worker
+        run: |
+          set -euo pipefail
+          test -n "$VITE_TURNSTILE_SITE_KEY" || { echo "Missing repository variable PRODUCTION_VITE_TURNSTILE_SITE_KEY"; exit 1; }
+          npm run build:worker
       - uses: actions/upload-artifact@v4
         with:
           name: production-assets-${{ github.run_id }}
@@ -95,6 +98,9 @@ jobs:
     env:
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
       WRANGLER_SEND_METRICS: "false"
+      TURNSTILE_SITE_KEY: ${{ vars.PRODUCTION_VITE_TURNSTILE_SITE_KEY }}
+      TURNSTILE_SECRET_KEY: ${{ secrets.PRODUCTION_TURNSTILE_SECRET_KEY }}
+      TURNSTILE_SESSION_SECRET: ${{ secrets.PRODUCTION_TURNSTILE_SESSION_SECRET }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -133,6 +139,20 @@ jobs:
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Missing repository variable CLOUDFLARE_ACCOUNT_ID"; exit 1; }
           test -x "$RUNNER_TEMP/wrangler/node_modules/.bin/wrangler" || { echo "Wrangler was not installed"; exit 1; }
           test -s _site/_worker.js || { echo "Production Worker artifact is missing"; exit 1; }
+          test -n "$TURNSTILE_SITE_KEY" || { echo "Missing Production environment variable PRODUCTION_VITE_TURNSTILE_SITE_KEY"; exit 1; }
+          test -n "$TURNSTILE_SECRET_KEY" || { echo "Missing Production environment secret PRODUCTION_TURNSTILE_SECRET_KEY"; exit 1; }
+          test -n "$TURNSTILE_SESSION_SECRET" || { echo "Missing Production environment secret PRODUCTION_TURNSTILE_SESSION_SECRET"; exit 1; }
+          test "${#TURNSTILE_SESSION_SECRET}" -ge 32 || { echo "PRODUCTION_TURNSTILE_SESSION_SECRET must contain at least 32 characters"; exit 1; }
+      - name: Install required Production Turnstile Worker secrets
+        if: steps.freshness.outputs.deploy == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          wrangler="$RUNNER_TEMP/wrangler/node_modules/.bin/wrangler"
+          printf '%s' "$TURNSTILE_SITE_KEY" | "$wrangler" secret put TURNSTILE_SITE_KEY
+          printf '%s' "$TURNSTILE_SECRET_KEY" | "$wrangler" secret put TURNSTILE_SECRET_KEY
+          printf '%s' "$TURNSTILE_SESSION_SECRET" | "$wrangler" secret put TURNSTILE_SESSION_SECRET
       - name: Recheck main immediately before Production deployment
         if: steps.freshness.outputs.deploy == 'true'
         env:
