@@ -1,6 +1,6 @@
 # QurioSpace AI architecture decisions and implementation plan
 
-**Status:** Architecture agreed; implementation started in PR #44  
+**Status:** Architecture agreed; AI Inference is registered in PR #44; Learning Assistant extraction and consumer integration remain  
 **Decision date:** 2026-12-13  
 **Related work:** [PR #17 — educational AI capability and Idea Garden demo](https://github.com/quriospace/creator-workspace-kit/pull/17); [PR #40 — Workers AI request-strategy experiment](https://github.com/quriospace/creator-workspace-kit/pull/40); [PR #41 — shared project/API security](https://github.com/quriospace/creator-workspace-kit/pull/41); [PR #43 — Preview deployment configuration](https://github.com/quriospace/creator-workspace-kit/pull/43); [PR #44 — AI Inference foundation](https://github.com/quriospace/creator-workspace-kit/pull/44)
 
@@ -61,7 +61,7 @@ PR #17 already contains substantial educational functionality:
 
 The main architectural defect is that the current `ai` capability combines provider invocation with educational tasks, instructions, safety, validation, cleanup and retry. Its public contract is education-specific, while its name implies generic inference.
 
-PR #17 remains open at head `9d5704c7d46f7d79a96854ef19f4833bfc1636ec`, targets `main`, and GitHub currently reports it as non-mergeable. Its recorded validation was successful for that head, but live inference against the updated Preview remains an outstanding verification item. Resolve branch/base synchronization and Preview prerequisites before implementation or merge decisions. No decision here authorizes merging PR #17.
+PR #17 remains open and is not the merge target for this architecture work. Its educational implementation remains the source to preserve and extract, but its branch predates the merged PR #41 security baseline and is not synchronized with current `main`. Reconcile its source selectively during Learning Assistant extraction; do not merge the existing PR unchanged.
 
 ### 3.2 PR #40 — experiment record, not a production design mandate
 
@@ -73,11 +73,9 @@ Keep PR #40 as evidence. Do not turn it into a requirement to maintain both inte
 
 ### 3.3 PR #41 and PR #43 — security and Preview dependencies
 
-PR #41 contains a shared Turnstile gate for project pages, project APIs and shared capability APIs. It is a useful existing security direction to reuse once its changes are available on the implementation base. It is currently open, not merged. Its implementation does not provide rate limiting, usage accounting or AI cost controls.
+PR #41 was merged into `main` at `9d3aa02` on 2026-12-13. Its shared Turnstile gate now protects project pages, project APIs and shared capability APIs by default, with explicit project opt-out. Reuse this gate for Learning Assistant routes. PR #41 does not provide rate limiting, usage accounting or AI cost controls.
 
-PR #43 addresses the Preview deployment configuration handoff. It is also open and currently reported non-mergeable, despite its recorded CI run succeeding. Keep this deployment concern separate from AI architecture; complete the Preview prerequisites before relying on live Preview inference.
-
-At assessment time, PR #41 was reported mergeable and PR #43 non-mergeable. Recheck both before sequencing implementation. Do not assume either has merged.
+PR #43 was closed without merging. The merged `main` Preview workflow subsequently completed a successful Preview deployment in GitHub Actions run [#49134600715](https://github.com/quriospace/creator-workspace-kit/actions/runs/49134600715), so PR #43 is no longer a separate sequencing prerequisite. Do not reopen or maintain it unless a new Preview deployment failure demonstrates a remaining issue.
 
 ## 4. Responsibility boundaries
 
@@ -167,7 +165,7 @@ Idea Garden is the first migration target. It should not import AI Inference dir
 
 Treat security and operational controls as foundational, not post-launch enhancements.
 
-- Reuse the shared project/capability API authentication or bot-protection gate where appropriate. PR #41 is the current candidate implementation, but it must first be merged or otherwise made available through an approved branch dependency.
+- Reuse the shared project/capability API Turnstile gate now available in `main` from merged PR #41. Turnstile is bot protection, not user identity or authorization.
 - Authentication/bot checks are not rate limits. Add per-session and/or per-IP request limits appropriate to the Preview access model.
 - Add aggregate usage tracking and cost safeguards, including bounded output tokens and a kill switch. Define what happens when limits are reached.
 - Keep provider credentials and model configuration in trusted server environment bindings.
@@ -189,7 +187,8 @@ The current implementation has no complete rate-limit, usage-accounting or aggre
 - [x] Preserve PR #40 as an experiment record.
 - [x] Complete the focused provider comparison and select Native Workers AI role-based messages as the simplest initial adapter (PR #44).
 - [x] Start implementation on a fresh branch based on current `main`, without stacking on PR #17 or PR #41.
-- [ ] Resolve branch synchronization before runtime registration and reconcile protected Preview prerequisites with PR #41 and PR #43.
+- [x] Reconcile the AI Inference implementation branch with current `main` after PR #41 merged.
+- [x] Confirm the merged shared security gate and successful Preview deployment workflow; PR #43 was closed without merging.
 
 ### Stage 1 — Minimal AI Inference foundation
 
@@ -199,8 +198,9 @@ The current implementation has no complete rate-limit, usage-accounting or aggre
 - [x] Keep model selection in trusted server configuration; callers cannot select providers or models (PR #44).
 - [x] Author deterministic contract tests using a fake provider (PR #44); CI execution remains pending.
 - [x] Keep AI-specific contracts and provider execution inside the capability; no platform runtime or project-client changes are made (PR #44).
-- [ ] Wire and run focused contract tests in the standard validation workflow.
-- [ ] Register and build the capability after reconciling the shared registry/runtime integration with PR #41.
+- [x] Register AI Inference in `capabilities/index.json` and wire its focused contract tests into standard workspace CI (PR #44).
+- [ ] Confirm focused contract tests pass in CI.
+- [ ] Build and compose AI Inference through the first Learning Assistant consumer; no project selects it yet.
 
 ### Stage 2 — Extract Learning Assistant
 
@@ -214,7 +214,8 @@ The current implementation has no complete rate-limit, usage-accounting or aggre
 
 ### Stage 3 — Security and operational readiness
 
-- [ ] Integrate the approved shared API access gate.
+- [x] Merge and make the shared Turnstile API access gate available in `main` (PR #41).
+- [ ] Verify Learning Assistant routes are protected by the shared gate by default.
 - [ ] Add and test rate limits, usage tracking, aggregate cost controls and a kill switch.
 - [ ] Verify secrets, model configuration and safe diagnostic logging.
 - [ ] Keep Production AI disabled.
