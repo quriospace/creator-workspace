@@ -62,6 +62,28 @@ const CASES: Record<string, CaseDefinition> = {
       { role: "assistant", content: "Newton's third law says forces come in equal and opposite pairs. When you pull a rope, the rope pulls back on you with the same size force in the opposite direction." }
     ],
     latest: "Why does the rope pull back?"
+  },
+  "newton-force-pair": {
+    title: "Newton force-pair accuracy",
+    history: [],
+    latest: "A learner pushes a wall with their hands. Explain the Newton's third-law force pair. Identify which object each force acts on, and explain why the two forces do not cancel each other on one object. Use simple language."
+  },
+  "photosynthesis-accuracy": {
+    title: "Photosynthesis concept accuracy",
+    history: [],
+    latest: "Explain photosynthesis for a middle-school learner. Include the roles of sunlight, water, carbon dioxide, chlorophyll, chloroplasts, glucose and oxygen. Clearly distinguish the role of chloroplasts from mitochondria. Keep it concise."
+  },
+  "long-context": {
+    title: "Longer conversation context",
+    history: [
+      { role: "user", content: "What do plants need for photosynthesis?" },
+      { role: "assistant", content: "Plants use light energy, water and carbon dioxide to make glucose. Oxygen is released." },
+      { role: "user", content: "Where does the light energy get captured?" },
+      { role: "assistant", content: "Chlorophyll in chloroplasts absorbs light energy." },
+      { role: "user", content: "What is glucose used for?" },
+      { role: "assistant", content: "The plant uses glucose for energy and as a building material to grow." }
+    ],
+    latest: "Based on what we discussed, name the two raw materials the plant takes in, where light is captured, and one use of the glucose. Keep the answer to three bullets."
   }
 };
 

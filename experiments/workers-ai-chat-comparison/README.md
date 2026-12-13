@@ -30,8 +30,11 @@ The endpoint returns the raw text from each strategy. It deliberately applies no
 - `fractions`: simplify 2/8 and calculate its GCD.
 - `followup`: contextual Newton follow-up with a prior learner/assistant exchange.
 - `photosynthesis`: three practice questions.
+- `newton-force-pair`: checks that action/reaction forces act on different objects and therefore do not cancel on one object.
+- `photosynthesis-accuracy`: checks the distinct roles of chloroplasts and mitochondria, alongside the inputs and outputs of photosynthesis.
+- `long-context`: checks whether a later answer correctly uses details from a six-message conversation history.
 
-Each request runs three model calls. The smoke script runs all four cases (12 model calls total). It records each case even when an individual strategy fails, then exits unsuccessfully at the end if any request/strategy failed. Use only these generic prompts or other synthetic, non-sensitive content.
+Each request runs three model calls. The smoke script now runs all seven cases (21 model calls total). It records each case even when an individual strategy fails, then exits unsuccessfully at the end if any request/strategy failed. Use only these synthetic, non-sensitive educational prompts.
 
 ## Run the isolated Worker
 
@@ -60,7 +63,7 @@ curl -sS -X POST http://localhost:8787/compare \
   -d '{"caseId":"newton"}'
 ```
 
-The GET `/health` endpoint reports the selected model and available cases. The POST `/compare` endpoint accepts only a fixed `caseId`; callers cannot choose a model, system prompt or arbitrary input.
+The GET `/health` endpoint reports the configured model ID and available cases. The POST `/compare` endpoint accepts only a fixed `caseId`; callers cannot choose a model, system prompt or arbitrary input. The response's `model` field is the configured model ID; retain each strategy's raw provider metadata separately when investigating the runtime model identifier.
 
 ## How to evaluate results
 
@@ -71,10 +74,22 @@ For each case, compare the three `text` values side by side:
 - Did it contain literal model-control tokens such as `]]></s>`?
 - Did it stop mid-sentence or leave a list item unfinished?
 - Did it expose planning or internal scaffolding?
-- Did the follow-up use the prior turn correctly?
+- Did the follow-up use the prior turns correctly, including details that appeared several turns earlier?
+- Did the answer stay at a middle-school reading level and follow the requested format?
 - Did the provider report a non-stop finish reason or unusual token usage?
 
-Record the model ID, date, case, strategy and exact raw output. Repeat a case before drawing conclusions; one response is not a quality benchmark. Timing is diagnostic only and should not decide the architecture from a single run.
+Use this manual rubric for every strategy/case; do not use another model to grade its own output:
+
+| Dimension | Pass condition |
+|---|---|
+| Factual accuracy | All case-specific facts are correct; no conflation of related concepts. |
+| Learner level | Clear, age-appropriate wording; unfamiliar terms are explained. |
+| Instruction adherence | Answers the latest request and respects requested count/format; no unsolicited answers to practice questions. |
+| Completeness | Every requested part is answered; lists and sentences finish cleanly. |
+| Context continuity | Uses relevant prior turns accurately and does not invent earlier details. |
+| Output integrity | No repetition loops, control tokens, internal planning or truncation. |
+
+Score each dimension as pass/fail and record a short evidence note. A strategy/case passes only when all six dimensions pass. Record the configured model ID, any runtime model identifier in raw metadata, date, branch commit, case, strategy and exact raw output. Run the full suite at least twice with unchanged configuration before claiming reproducibility. Timing is diagnostic only and should not decide the architecture from a small sample.
 
 ### Four-case smoke comparison (user-run, 2026-12-13)
 
@@ -89,19 +104,20 @@ The corrected smoke script completed all four cases across all three strategies 
 
 **Observed pattern:** all four flattened-prompt outputs reached the configured 768-token ceiling and reported a length finish. Both role-based approaches reported stop finishes on all four cases and avoided the same obvious repetition/control-token failure. This is strong evidence that the request shape is a material contributor in these cases; it is not proof that role-based messages will always be better.
 
-**Timing (single sequential run, diagnostic only):** average observed durations were approximately 4.27 s for direct prompt, 0.70 s for native chat messages and 0.91 s for AI SDK messages. Four cases are too small a sample for a performance claim. The configured model alias is `@cf/meta/llama-3.1-8b-instruct-fast`, while the returned runtime metadata identifies `@cf/meta/llama-3.1-8b-fast-v2`; verify alias resolution before treating the model identifiers as identical.
+**Timing (single sequential run, diagnostic only):** average observed durations were approximately 4.27 s for direct prompt, 0.70 s for native chat messages and 0.91 s for AI SDK messages. Four cases are too small a sample for a performance claim. The configured model ID is `@cf/meta/llama-3.1-8b-instruct-fast`, which appears in Cloudflare's public model catalog ([model page](https://developers.cloudflare.com/workers-ai/models/llama-3.1-8b-instruct-fast/)). The supplied runtime metadata also contained `@cf/meta/llama-3.1-8b-fast-v2`; this second string was not found as a public catalog entry. Do not assume it is a different selectable model or change the configured ID on this evidence alone. Preserve the raw metadata and ask Cloudflare to clarify the runtime identifier if the same discrepancy persists on repeat runs.
 
 **Content-quality caveats:** clean termination is not the same as factual correctness. The Newton follow-up explanations from both chat strategies need improvement; the native response describes the rope as resisting a change in position, which is misleading. The SDK photosynthesis question mixes the mitochondrion/"powerhouse" concept into a photosynthesis question. Some practice questions are also more advanced than expected. Review accuracy, level and instruction adherence before production use.
 
-**Current recommendation:** keep the production capability unchanged. Use native role-based Workers AI messages as the leading candidate for a separate implementation trial because they produced comparable clean termination without the additional SDK dependency. Keep the AI SDK result as a comparison baseline; this run does not establish a compelling reason to adopt the extra abstraction. Before any production change, repeat the cases and add accuracy, level, completeness, longer-context and failure-path coverage.
+**Current recommendation:** keep the production capability unchanged. Use native role-based Workers AI messages as the leading candidate for a separate implementation trial because they produced comparable clean termination without the additional SDK dependency. Keep the AI SDK result as a comparison baseline; this run does not establish a compelling reason to adopt the extra abstraction. The expanded cases now exercise force-pair accuracy, photosynthesis concept distinctions and longer context. They have not yet been run. Before any production change, repeat all seven cases and score accuracy, level, completeness, context continuity and output integrity using the manual rubric above.
 
-The smoke output was supplied by the user; no GitHub Actions workflow, build, type check or deployment was run as part of this documentation update.
+The four-case smoke output above was supplied by the user. The three added quality/context cases are test-harness additions only; no results are claimed for them yet. No GitHub Actions workflow, build, type check or deployment was run as part of this follow-up.
 
 ## Decision gates
 
 - If native chat messages materially improve output versus direct prompt, inspect the model's chat template and migrate the capability's request format in a separate change.
 - If AI SDK output differs from native chat messages, inspect provider serialization and finish/usage metadata before adopting it.
 - If all three produce the same malformed raw output, the problem is more likely model behavior/configuration or model suitability than our output sanitizer.
+- If a strategy terminates cleanly but fails the manual quality rubric, do not treat its finish reason as a quality pass.
 - If raw output is clean but the current Preview response is malformed, focus on response extraction, cleanup, client rendering or transport assembly.
 - Only after this comparison should we test streaming. Streaming can improve perceived latency and avoid some client-side assembly mistakes, but it does not by itself guarantee better generated content.
 

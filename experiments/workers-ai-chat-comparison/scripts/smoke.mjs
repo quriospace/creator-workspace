@@ -3,7 +3,7 @@ if (!baseUrl) {
   throw new Error("Set AI_CHAT_COMPARISON_URL to the isolated comparison Worker URL.");
 }
 
-const cases = ["newton", "fractions", "followup", "photosynthesis"];
+const cases = ["newton", "fractions", "followup", "photosynthesis", "newton-force-pair", "photosynthesis-accuracy", "long-context"];
 const failures = [];
 
 for (const caseId of cases) {
@@ -35,5 +35,5 @@ if (failures.length) {
   for (const failure of failures) console.error(`- ${failure}`);
   process.exitCode = 1;
 } else {
-  console.log("All four cases completed successfully.");
+  console.log(`All ${cases.length} cases completed successfully.`);
 }

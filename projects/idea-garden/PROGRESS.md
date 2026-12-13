@@ -36,9 +36,9 @@ The current AI capability sends one flattened prompt string to `env.AI.run()`, t
 - Live CAPTCHA-protected sign-in is not automated by the current Playwright test. The fresh-profile browser verification above is a manual Preview check.
 
 ## Next
-1. Repeat the four-case comparison (including Newton) to test whether the finish-reason and output-quality pattern is reproducible; retain raw output and metadata.
-2. Expand evaluation for factual correctness, learner level, instruction adherence, completeness, longer conversation context and provider failure handling.
-3. Verify the configured model alias against the runtime model identifier and record the exact model version used.
+1. Run the expanded seven-case, three-strategy comparison twice with unchanged configuration (21 model calls per run); preserve raw output and metadata.
+2. Score every result against the manual accuracy, learner-level, instruction-adherence, completeness, context-continuity and output-integrity rubric.
+3. Compare the configured model ID with raw runtime metadata across both runs; seek Cloudflare clarification if the `fast-v2` identifier persists.
 4. If repeat results support it, trial native role-based messages in a separate capability change with deterministic regression tests and live Preview verification; keep Production disabled.
 5. After merge, verify immutable tags `capability/ai/v1.0.0` and `project/idea-garden/v0.2.0`.
 6. Verify the main-branch validation and downstream Production workflow triggered by the Worker configuration change; confirm Production retains `AI_ENABLED=false`.
