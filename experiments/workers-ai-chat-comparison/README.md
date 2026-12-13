@@ -34,7 +34,7 @@ The endpoint returns the raw text from each strategy. It deliberately applies no
 - `photosynthesis-accuracy`: checks the distinct roles of chloroplasts and mitochondria, alongside the inputs and outputs of photosynthesis.
 - `long-context`: checks whether a later answer correctly uses details from a six-message conversation history.
 
-Each request runs three model calls. The smoke script now runs all seven cases (21 model calls total). It records each case even when an individual strategy fails, then exits unsuccessfully at the end if any request/strategy failed. Use only these synthetic, non-sensitive educational prompts.
+Each request runs three model calls. The smoke script now runs all seven cases (21 model calls total). It records every response and error in the JSON report even when an individual strategy fails, then exits unsuccessfully at the end if any request/strategy failed. The terminal output is intentionally concise; inspect or share the saved JSON report for full results. Use only these synthetic, non-sensitive educational prompts.
 
 ## Run the isolated Worker
 
@@ -54,6 +54,8 @@ In another terminal, after the local/remote development endpoint is available:
 ```sh
 AI_CHAT_COMPARISON_URL=http://localhost:8787 npm run smoke
 ```
+
+The smoke script prints only per-case progress and a final summary. It saves the complete raw responses, provider metadata, timings and request errors to a new timestamped JSON report under `test-results/ai-chat-comparison/`. That directory is already Git-ignored, so reports stay local and are not accidentally committed. Every run gets a distinct filename; running the command twice preserves both reports. To choose a different output path explicitly, set `AI_CHAT_COMPARISON_OUTPUT=/absolute/or/relative/path.json` before running the command.
 
 Or test one case:
 
