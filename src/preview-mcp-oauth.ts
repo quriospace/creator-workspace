@@ -1,5 +1,6 @@
 import { AuthorizationError, CimdFetchError, OAuthProvider, type AuthRequest } from "@cloudflare/workers-oauth-provider";
 import { handleMcpRequest } from "./preview-worker-router.mjs";
+import { renderConsentScopes, withRequiredMcpScope } from "./preview-mcp-oauth-scopes.mjs";
 
 const AUTHORIZE_PATH = "/_oauth/authorize";
 const TOKEN_PATH = "/_oauth/token";
@@ -40,7 +41,7 @@ function authorizationPage(details: {
   redirectIsLoopback: boolean;
   scope: string[];
 }, handle: string, siteKey: string, actionUrl: string, headers?: HeadersInit) {
-  const scopes = details.scope.map(scope => '<label><input type="checkbox" name="scope" value="' + escapeHtml(scope) + '" checked> ' + escapeHtml(scope) + '</label>').join("<br>");
+  const scopes = renderConsentScopes(details.scope);
   const domain = details.clientDomain
     ? '<p>Published by <strong>' + escapeHtml(details.clientDomain) + "</strong>.</p>"
     : "<p>This client's identity is not verified by a published domain.</p>";
@@ -98,7 +99,7 @@ async function authorize(request: Request, env: PreviewOAuthEnv) {
 
   try {
     if (request.method === "GET") {
-      const oauthRequest = await oauth.parseAuthRequest(request);
+      const oauthRequest = withRequiredMcpScope(await oauth.parseAuthRequest(request));
       const details = await oauth.describeConsent(oauthRequest);
       const transaction = await oauth.beginConsent(oauthRequest);
       return authorizationPage(details, transaction.handle, siteKey, request.url, transaction.headers);
