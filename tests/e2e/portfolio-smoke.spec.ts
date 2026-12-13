@@ -12,7 +12,7 @@ test("home route, security boundary and platform health are available",async({pa
   expect(home.status()).toBe(403);
   expect(await home.json()).toMatchObject({error:"Turnstile verification required."});
  }else{
-  await expect(page).toHaveURL(/\\/$/);
+  await expect(page).toHaveURL(/\/$/);
   const home=await page.request.get("/api/projects/home/");
   expect(home.ok()).toBeTruthy();
   const data=await home.json();
