@@ -78,6 +78,16 @@ jobs:
           npm run build:preview
       - name: Validate the generated Preview artifact
         run: node scripts/validate-preview-artifact.mjs _site
+      - name: Package PR Wrangler configuration for trusted deployment validation
+        run: |
+          mkdir -p _preview-config
+          cp wrangler.jsonc wrangler.preview.jsonc _preview-config/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: preview-config-${{ github.run_id }}
+          path: _preview-config/
+          if-no-files-found: error
+          retention-days: 1
       - uses: actions/upload-artifact@v4
         with:
           name: preview-assets-${{ github.run_id }}
@@ -109,6 +119,11 @@ jobs:
         with:
           name: preview-assets-${{ github.run_id }}
           path: _site
+      - name: Download the PR's validated Wrangler configuration inputs
+        uses: actions/download-artifact@v4
+        with:
+          name: preview-config-${{ github.run_id }}
+          path: _preview-config
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -122,11 +137,14 @@ jobs:
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Missing repository variable CLOUDFLARE_ACCOUNT_ID"; exit 1; }
           node --input-type=module <<'NODE'
           import fs from "node:fs";
-          const production = JSON.parse(fs.readFileSync("wrangler.jsonc", "utf8"));
+          const production = JSON.parse(fs.readFileSync("_preview-config/wrangler.jsonc", "utf8"));
+          if (production.name !== "creator-workspace-kit") throw new Error("Unexpected Production Worker name in the PR configuration.");
           if (!/^[a-z0-9-]+$/.test(production.name)) throw new Error("Worker name in wrangler.jsonc must use lowercase letters, digits and hyphens.");
           if (Object.keys(production.previews ?? {}).length !== 0) throw new Error("Production wrangler.jsonc must not contain Preview-only bindings.");
           if (!production.assets?.run_worker_first?.includes("/*")) throw new Error("Production must route project assets through the Worker security gate.");
-          const config = JSON.parse(fs.readFileSync("wrangler.preview.jsonc", "utf8"));
+          const config = JSON.parse(fs.readFileSync("_preview-config/wrangler.preview.jsonc", "utf8"));
+          if (config.name !== production.name || config.main !== "./_site/_worker.js") throw new Error("Preview must target the expected Worker and built entrypoint.");
+          if (config.assets?.directory !== "./_site" || config.assets?.binding !== "ASSETS") throw new Error("Preview must use the validated static artifact.");
           const preview = config.previews ?? {};
           const bindings = preview.durable_objects?.bindings ?? [];
           if (preview.browser?.binding !== "BROWSER") throw new Error("Preview must bind Cloudflare Browser Run as BROWSER.");
@@ -134,9 +152,10 @@ jobs:
           if (preview.vars?.MCP_ENABLED !== "true") throw new Error("Preview MCP must be enabled.");
           if (!config.compatibility_flags?.includes("no_websocket_standard_binary_type")) throw new Error("Preview MCP requires no_websocket_standard_binary_type.");
           if (!config.compatibility_flags?.includes("global_fetch_strictly_public")) throw new Error("OAuth Client ID Metadata Documents require global_fetch_strictly_public.");
-          if (!config.assets?.run_worker_first?.includes("/*")) throw new Error("Preview must route project assets through the Worker security gate.");
-          if (!config.assets?.run_worker_first?.includes("/mcp*") || !config.assets?.run_worker_first?.includes("/sse*")) throw new Error("Preview must route both /mcp* and /sse* to the Worker before static assets.");
+          const workerFirst = config.assets?.run_worker_first ?? [];
+          if (workerFirst.length !== 1 || workerFirst[0] !== "/*") throw new Error("Preview must use the non-overlapping catch-all Worker security route.");
           NODE
+          cp _preview-config/wrangler.preview.jsonc wrangler.preview.jsonc
           node --input-type=module <<'NODE'
           import fs from "node:fs";
           import path from "node:path";
