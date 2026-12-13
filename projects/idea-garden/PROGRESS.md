@@ -5,7 +5,7 @@ Version 0.2.0 integrates the independently versioned `ai` capability through the
 
 The latest live reports show raw-output symptoms that the current prompt/cleanup safeguards have not resolved: Newton's third-law text repeats with literal `]]></s>` control tokens, and the fractions response appends repetitive notes before stopping mid-sentence. The photosynthesis practice response was cleaner. This is not considered resolved by the existing deterministic tests or earlier Preview smoke results.
 
-The current AI capability sends one flattened prompt string to `env.AI.run()`, then cleans and validates the returned text. An isolated comparison has been added under `experiments/workers-ai-chat-comparison/`. It compares that prompt shape with native role-based Workers AI messages and the `workers-ai-provider` + Vercel AI SDK path, returning raw output without cleanup or retries. The first user-run Newton result showed malformed output from the flattened prompt path (including a length finish) and a clean native chat-messages response (stop finish). The AI SDK path initially failed because its system message was incorrectly included in `messages`; the experiment now passes system instructions separately and will rerun all four cases. This is preliminary evidence only, not a production decision. No change has been made to the production capability or Idea Garden integration.
+The current AI capability sends one flattened prompt string to `env.AI.run()`, then cleans and validates the returned text. The isolated comparison under `experiments/workers-ai-chat-comparison/` has now been run by the user across all four synthetic cases and all three strategies. In the supplied raw output, all four flattened-prompt responses hit the 768-token ceiling and reported `finish_reason: "length"`, with repetition or model-control-like output. Native role-based messages and the corrected AI SDK path each completed all four with `finish_reason: "stop"` and without the same obvious malformed-output pattern. This is meaningful evidence that request serialization is involved, but it is not a production decision: both chat strategies still have answer-quality issues (including an imprecise Newton follow-up and a photosynthesis question that mixes cell-respiration terminology). Native chat messages are the leading candidate for a separate trial because they avoid an extra SDK dependency; repeatability and content correctness remain to be established. No change has been made to the production capability or Idea Garden integration.
 
 ## Version
 0.2.0 — release requested; the immutable tag is created only after the request reaches `main`.
@@ -36,9 +36,10 @@ The current AI capability sends one flattened prompt string to `env.AI.run()`, t
 - Live CAPTCHA-protected sign-in is not automated by the current Playwright test. The fresh-profile browser verification above is a manual Preview check.
 
 ## Next
-1. Rerun the isolated three-strategy comparison against all four synthetic cases after the AI SDK integration correction; preserve raw outputs and note model finish metadata.
-2. Decide whether the malformed content originates in prompt serialization/model output, provider handling, or the production cleanup/client path.
-3. If evidence supports a different request format or provider, implement that change separately with regression tests and live Preview verification.
-4. After merge, verify immutable tags `capability/ai/v1.0.0` and `project/idea-garden/v0.2.0`.
-5. Verify the main-branch validation and downstream Production workflow triggered by the Worker configuration change; confirm Production retains `AI_ENABLED=false`.
-6. Keep Idea Garden off the public portfolio. Publishing it and enabling Production inference require separate review and decisions.
+1. Repeat the four-case comparison (including Newton) to test whether the finish-reason and output-quality pattern is reproducible; retain raw output and metadata.
+2. Expand evaluation for factual correctness, learner level, instruction adherence, completeness, longer conversation context and provider failure handling.
+3. Verify the configured model alias against the runtime model identifier and record the exact model version used.
+4. If repeat results support it, trial native role-based messages in a separate capability change with deterministic regression tests and live Preview verification; keep Production disabled.
+5. After merge, verify immutable tags `capability/ai/v1.0.0` and `project/idea-garden/v0.2.0`.
+6. Verify the main-branch validation and downstream Production workflow triggered by the Worker configuration change; confirm Production retains `AI_ENABLED=false`.
+7. Keep Idea Garden off the public portfolio. Publishing it and enabling Production inference require separate review and decisions.

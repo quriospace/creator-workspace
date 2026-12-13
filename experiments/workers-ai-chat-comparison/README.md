@@ -76,9 +76,26 @@ For each case, compare the three `text` values side by side:
 
 Record the model ID, date, case, strategy and exact raw output. Repeat a case before drawing conclusions; one response is not a quality benchmark. Timing is diagnostic only and should not decide the architecture from a single run.
 
-### Preliminary Newton observation (user-run)
+### Four-case smoke comparison (user-run, 2026-12-13)
 
-The first supplied Newton comparison showed a malformed `direct-prompt` response ending with `finish_reason: "length"`, while `native-chat-messages` returned a clean answer with `finish_reason: "stop"`. The AI SDK strategy did not generate a response: the provider rejected a system-role message in `messages` and instructed us to use the `instructions` option. This experiment commit corrects that integration and makes the smoke script continue through all four cases. The other three cases and a rerun of Newton remain pending; one case is not enough to choose a production architecture.
+The corrected smoke script completed all four cases across all three strategies (12 successful requests). The supplied raw output was captured before any production cleanup, retry, deduplication or truncation repair.
+
+| Case | direct-prompt | native-chat-messages | ai-sdk-messages |
+|---|---|---|---|
+| Newton's third law | Repetitive/malformed; `finish_reason: "length"`, 768 output tokens | Coherent; `stop`, 151 tokens | Coherent; `stop`, 169 tokens |
+| Fractions/GCD | Repetitive; `length`, 768 tokens | Coherent; `stop`, 173 tokens | Coherent; `stop`, 164 tokens |
+| Newton follow-up | Repeated instruction/safety text; `length`, 768 tokens | Completed; `stop`, 80 tokens | Completed; `stop`, 88 tokens |
+| Photosynthesis practice | Model-control-like output; `length`, 768 tokens | Completed; `stop`, 93 tokens | Completed; `stop`, 105 tokens |
+
+**Observed pattern:** all four flattened-prompt outputs reached the configured 768-token ceiling and reported a length finish. Both role-based approaches reported stop finishes on all four cases and avoided the same obvious repetition/control-token failure. This is strong evidence that the request shape is a material contributor in these cases; it is not proof that role-based messages will always be better.
+
+**Timing (single sequential run, diagnostic only):** average observed durations were approximately 4.27 s for direct prompt, 0.70 s for native chat messages and 0.91 s for AI SDK messages. Four cases are too small a sample for a performance claim. The configured model alias is `@cf/meta/llama-3.1-8b-instruct-fast`, while the returned runtime metadata identifies `@cf/meta/llama-3.1-8b-fast-v2`; verify alias resolution before treating the model identifiers as identical.
+
+**Content-quality caveats:** clean termination is not the same as factual correctness. The Newton follow-up explanations from both chat strategies need improvement; the native response describes the rope as resisting a change in position, which is misleading. The SDK photosynthesis question mixes the mitochondrion/"powerhouse" concept into a photosynthesis question. Some practice questions are also more advanced than expected. Review accuracy, level and instruction adherence before production use.
+
+**Current recommendation:** keep the production capability unchanged. Use native role-based Workers AI messages as the leading candidate for a separate implementation trial because they produced comparable clean termination without the additional SDK dependency. Keep the AI SDK result as a comparison baseline; this run does not establish a compelling reason to adopt the extra abstraction. Before any production change, repeat the cases and add accuracy, level, completeness, longer-context and failure-path coverage.
+
+The smoke output was supplied by the user; no GitHub Actions workflow, build, type check or deployment was run as part of this documentation update.
 
 ## Decision gates
 
