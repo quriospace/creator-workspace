@@ -308,9 +308,25 @@ jobs:
           [[ "$OAUTH_KV_NAMESPACE_ID" =~ ^[a-fA-F0-9]{32}$ ]] || { echo "DEVELOPMENT_OAUTH_KV_NAMESPACE_ID must be a 32-character KV namespace ID"; exit 1; }
           node scripts/prepare-preview-wrangler-config.mjs
           test "${#TURNSTILE_SESSION_SECRET}" -ge 32 || { echo "DEVELOPMENT_TURNSTILE_SESSION_SECRET must contain at least 32 characters"; exit 1; }
+          secrets_file="$RUNNER_TEMP/preview-secrets.env"
+          trap 'rm -f "$secrets_file"' EXIT
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          const values = {
+            TURNSTILE_SITE_KEY: process.env.TURNSTILE_SITE_KEY,
+            TURNSTILE_SECRET_KEY: process.env.TURNSTILE_SECRET_KEY,
+            TURNSTILE_SESSION_SECRET: process.env.TURNSTILE_SESSION_SECRET,
+            MCP_OAUTH_PASSPHRASE: process.env.MCP_OAUTH_PASSPHRASE
+          };
+          for (const [name, value] of Object.entries(values)) {
+            if (typeof value !== "string" || value.length === 0) throw new Error("Missing Preview secret " + name);
+          }
+          const contents = Object.entries(values).map(([name, value]) => name + "=" + JSON.stringify(value)).join("\n") + "\n";
+          fs.writeFileSync(process.env.RUNNER_TEMP + "/preview-secrets.env", contents, { mode: 0o600 });
+          NODE
           wrangler="$RUNNER_TEMP/wrangler/node_modules/.bin/wrangler"
           set +e
-          output="$("$wrangler" preview --ignore-base-config --config wrangler.preview.runtime.jsonc --name "pr-$PR_NUMBER" --tag "$HEAD_SHA" --message "PR #$PR_NUMBER merge preview for $HEAD_SHA" --json 2>&1)"
+          output="$("$wrangler" preview --ignore-base-config --config wrangler.preview.runtime.jsonc --secrets-file "$secrets_file" --name "pr-$PR_NUMBER" --tag "$HEAD_SHA" --message "PR #$PR_NUMBER merge preview for $HEAD_SHA" --json 2>&1)"
           status=$?
           set -e
           printf '%s\n' "$output"
@@ -318,10 +334,7 @@ jobs:
           json="$(printf '%s\n' "$output" | sed -n '/^{/,$p')"
           preview_url="$(printf '%s\n' "$json" | jq -er '.preview.urls[0]')"
           echo "preview_url=$preview_url" >> "$GITHUB_OUTPUT"
-          printf '%s' "$TURNSTILE_SITE_KEY" | "$wrangler" secret put TURNSTILE_SITE_KEY --name "pr-$PR_NUMBER"
-          printf '%s' "$TURNSTILE_SECRET_KEY" | "$wrangler" secret put TURNSTILE_SECRET_KEY --name "pr-$PR_NUMBER"
-          printf '%s' "$TURNSTILE_SESSION_SECRET" | "$wrangler" secret put TURNSTILE_SESSION_SECRET --name "pr-$PR_NUMBER"
-          printf '%s' "$MCP_OAUTH_PASSPHRASE" | "$wrangler" secret put MCP_OAUTH_PASSPHRASE --name "pr-$PR_NUMBER"
+          echo "Preview deployment includes its scoped secret bindings."
 
   smoke:
     needs: [build, deploy]
