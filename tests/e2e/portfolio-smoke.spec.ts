@@ -2,12 +2,20 @@ import {test,expect} from "@playwright/test";
 
 test("home route, security boundary and platform health are available",async({page})=>{
  const isDeployedPreview=Boolean(process.env.E2E_BASE_URL);
- await page.goto("/");
+ const navigation=await page.goto("/");
  if(isDeployedPreview){
+  const responseBody=await page.locator("body").innerText().catch(()=> "");
+  if(!navigation||navigation.status()!==200){
+   throw new Error("Preview challenge did not render successfully (HTTP "+(navigation?.status()??"no response")+"). "+responseBody.slice(0,300));
+  }
+  expect(navigation.headers()["content-type"]??"").toContain("text/html");
   const challengeUrl=new URL(page.url());
   expect(challengeUrl.pathname).toBe("/_platform/turnstile/challenge");
   expect(challengeUrl.searchParams.get("project")).toBe("home");
   await expect(page.getByRole("heading",{name:"Verify access"})).toBeVisible();
+  const widget=page.locator(".cf-turnstile");
+  await expect(widget).toBeVisible();
+  expect(await widget.getAttribute("data-sitekey")).toBeTruthy();
   const home=await page.request.get("/api/projects/home/");
   expect(home.status()).toBe(403);
   expect(await home.json()).toMatchObject({error:"Turnstile verification required."});
