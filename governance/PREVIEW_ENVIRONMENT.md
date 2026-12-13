@@ -38,8 +38,3 @@ Production is never deployed automatically by a push, PR merge, validation compl
 4. The Production environment's configured approval rules remain in force. The deploy job rechecks freshness immediately before deployment, serializes production deployments, and runs the configured production smoke test afterward.
 
 After all required validation jobs succeed on a main-branch push, the Validate workspace workflow creates eligible immutable project/capability release tags in a separate, permission-scoped job when an append-only release request was included. Creating a source-control tag is not a Preview or Production deployment.
-
-
-## Turnstile and MCP OAuth (Development)
-
-Preview deployments require `DEVELOPMENT_VITE_TURNSTILE_SITE_KEY`, `DEVELOPMENT_TURNSTILE_SECRET_KEY`, `DEVELOPMENT_TURNSTILE_SESSION_SECRET`, `DEVELOPMENT_MCP_OAUTH_PASSPHRASE`, and `DEVELOPMENT_OAUTH_KV_NAMESPACE_ID`. The three secrets are installed as Worker secrets; the KV namespace ID is injected as the `OAUTH_KV` binding. Keep private keys out of Vite variables. `/mcp` and `/sse` require OAuth 2.1 authorization with PKCE; the authorization page also requires Turnstile and the shared passphrase. Only deploy reviewed, trusted PR source to Preview because PR code receives these runtime secrets.

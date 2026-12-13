@@ -10,10 +10,6 @@ Capabilities live in `capabilities/<id>/`; their manifest declares client/server
 
 The workspace assembler builds Preview projects from current PR source and Production projects from immutable release tags. It assembles only the resulting project artifacts with platform/capability runtime code; it does not compile project source. Search matching branches and open PRs before starting. Preview and test the branch, then open one coherent PR to main. Never commit directly to main.
 
-## Project security features
-
-Project manifests default to Turnstile protection for project pages and project APIs. A project may explicitly opt out with `features.turnstile: false`. Login and anonymous login are independent opt-in features and default to false (`features.login` and `features.anonymous_login`). Supabase Data helpers default both auth modes to disabled; project code passes its manifest values into the helper. Shared capability APIs use the most restrictive Turnstile policy among their consuming projects. Turnstile proves only that a visitor passed a bot challenge, not their identity; sensitive operations still require real authentication and RLS. These feature settings remain in the extracted project manifest. Projects retain their own UI, auth-provider configuration and dependencies; the workspace gate is a hosting adapter, not a project runtime dependency.
-
 ## Project metadata
 
 `projects/<id>/project.json` is the canonical project manifest. Its required `framework` value is exactly `react-vite` or `static-site`, matching the selected starter. `react-vite` requires Vite configuration, React entry/components, styles and TypeScript configuration. `static-site` requires `index.html`, `styles.css` and `app.js`. Both own `package.json`, `scripts/build.mjs` and `server/index.ts` and emit the same portable artifact contract.
