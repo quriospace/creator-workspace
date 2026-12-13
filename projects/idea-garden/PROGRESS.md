@@ -21,10 +21,8 @@ The app is implemented and running in the Cloudflare branch preview. Supabase an
 - Database isolation is covered separately by the synthetic two-user RLS test and policy review.
 - Two real anonymous Auth identities and two Idea Garden memberships are present in the development project; one saved Garden record was present at the latest database audit.
 - Live CAPTCHA-protected sign-in is not automated by the current Playwright test. A true live-backend browser test would need a dedicated test Auth/CAPTCHA setup, not a bypass in the public preview.
-- Full GitHub Actions validation is pending on the updated PR head.
+- GitHub Actions validation passed on the final PR head (`b20dd8b`) in run [#49111466812](https://github.com/quriospace/creator-workspace-kit/actions/runs/49111466812).
 
 ## Next
-1. Complete GitHub Actions validation on the final PR head.
-2. Review the PR description and final file diff.
-3. After merge, confirm the immutable `project/idea-garden/v0.1.1` tag was created.
-4. Keep the app off the public portfolio until a separate public-release decision, abuse/cleanup plan and production configuration are complete.
+1. After merge, confirm the immutable `project/idea-garden/v0.1.1` tag was created.
+2. Keep the app off the public portfolio until a separate public-release decision, abuse/cleanup plan and production configuration are complete.
