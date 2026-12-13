@@ -83,7 +83,7 @@ function hasInternalScaffolding(value: string) {
 function isLearnerFacingResponse(value: string, allowCode: boolean) {
   if (value.length < 12 || hasInternalScaffolding(value)) return false;
   if (/(?:^|\n)\s*\d+[.)]\s*(?:what|which|who|where|when|why|how)\s*$/i.test(value)) return false;
-  if (/[\x60]{3}|\|/.test(value)) return false;
+  if (!allowCode && /[\x60]{3}|\|/.test(value)) return false;
   return true;
 }
 
