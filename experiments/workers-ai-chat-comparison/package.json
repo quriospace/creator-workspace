@@ -1,0 +1,19 @@
+{
+  "name": "quriospace-workers-ai-chat-comparison",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --remote",
+    "smoke": "node scripts/smoke.mjs"
+  },
+  "dependencies": {
+    "ai": "^7.0.11",
+    "workers-ai-provider": "^4.0.0"
+  },
+  "devDependencies": {
+    "wrangler": "^4.145.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

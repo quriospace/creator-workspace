@@ -3,7 +3,9 @@
 ## Current state
 Version 0.2.0 integrates the independently versioned `ai` capability through the shared `@creator-workspace/ai` client. The project is deployed in the PR Preview, which has the trusted Workers AI binding enabled; the status route reports availability without invoking inference. The demo is a full-width multi-turn chat with a browser-memory transcript and bounded recent-turn context; conversations are not persisted. Production remains disabled and Idea Garden is not selected for the public portfolio.
 
-The Preview browser flow was manually verified in a fresh browser profile: Turnstile-protected anonymous demo sign-in succeeded and the garden opened. Live Preview reports have since exposed additional gaps: the model sometimes returns its internal answer-planning steps, an unfinished practice-question list, redundant closing offers, or an unusable response on a follow-up turn. The capability now validates learner-facing output, retries once from the original prompt when it detects internal scaffolding or obvious truncation, and returns a retryable error if the retry also fails. It never feeds malformed output back into the model. Generic closing offers are removed, and the client limits context to the most recent two turns. Regression tests now reproduce the photosynthesis planning leak and a Newton follow-up; live Preview inference must still verify the fix.
+The latest live reports show raw-output symptoms that the current prompt/cleanup safeguards have not resolved: Newton's third-law text repeats with literal `]]></s>` control tokens, and the fractions response appends repetitive notes before stopping mid-sentence. The photosynthesis practice response was cleaner. This is not considered resolved by the existing deterministic tests or earlier Preview smoke results.
+
+The current AI capability sends one flattened prompt string to `env.AI.run()`, then cleans and validates the returned text. An isolated comparison has been added under `experiments/workers-ai-chat-comparison/`. It compares that prompt shape with native role-based Workers AI messages and the `workers-ai-provider` + Vercel AI SDK path, returning raw output without cleanup or retries. No change has been made to the production capability or Idea Garden integration. The experiment has not yet been executed against live inference.
 
 ## Version
 0.2.0 — release requested; the immutable tag is created only after the request reaches `main`.
@@ -34,8 +36,9 @@ The Preview browser flow was manually verified in a fresh browser profile: Turns
 - Live CAPTCHA-protected sign-in is not automated by the current Playwright test. The fresh-profile browser verification above is a manual Preview check.
 
 ## Next
-1. Manually verify fractions, Newton's third law, a Newton follow-up and photosynthesis practice questions in Preview; confirm no internal planning, truncated output, pipe separators or unsolicited code appears.
-2. After merge, request `/preview` again so the default-branch workflow runs the four live AI inference checks added by this PR.
-3. After merge, verify immutable tags `capability/ai/v1.0.0` and `project/idea-garden/v0.2.0`.
-4. Verify the main-branch validation and downstream Production workflow triggered by the Worker configuration change; confirm Production retains `AI_ENABLED=false`.
-5. Keep Idea Garden off the public portfolio. Publishing it and enabling Production inference require separate review and decisions.
+1. Run the isolated three-strategy comparison against all four synthetic cases; preserve raw outputs and note model finish metadata.
+2. Decide whether the malformed content originates in prompt serialization/model output, provider handling, or the production cleanup/client path.
+3. If evidence supports a different request format or provider, implement that change separately with regression tests and live Preview verification.
+4. After merge, verify immutable tags `capability/ai/v1.0.0` and `project/idea-garden/v0.2.0`.
+5. Verify the main-branch validation and downstream Production workflow triggered by the Worker configuration change; confirm Production retains `AI_ENABLED=false`.
+6. Keep Idea Garden off the public portfolio. Publishing it and enabling Production inference require separate review and decisions.
