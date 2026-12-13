@@ -51,7 +51,7 @@ testCase("Turnstile action and hostname mismatches are rejected", async () => {
     Response.json({ success: true, action: "mcp_oauth_authorize", hostname: "other.example" })
   );
   assert.deepEqual(action, { ok: false, reason: "rejected", errorCodes: [] });
-  assert.deepEqual(hostname, { ok: false, reason: "rejected" });
+  assert.deepEqual(hostname, { ok: false, reason: "rejected", errorCodes: [] });
 });
 
 testCase("Siteverify outage is not misreported as an expired token", async () => {
