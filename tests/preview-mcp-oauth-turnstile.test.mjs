@@ -23,7 +23,7 @@ testCase("missing Turnstile response is distinguished before Siteverify", async 
     called = true;
     return Response.json({ success: true });
   });
-  assert.deepEqual(result, { ok: false, reason: "missing" });
+  assert.deepEqual(result, { ok: false, reason: "missing", errorCodes: [] });
   assert.equal(called, false);
 });
 
@@ -50,7 +50,7 @@ testCase("Turnstile action and hostname mismatches are rejected", async () => {
   const hostname = await verifyTurnstile("token", new Request("https://preview.example/_oauth/authorize"), "secret", "mcp_oauth_authorize", async () =>
     Response.json({ success: true, action: "mcp_oauth_authorize", hostname: "other.example" })
   );
-  assert.deepEqual(action, { ok: false, reason: "rejected" });
+  assert.deepEqual(action, { ok: false, reason: "rejected", errorCodes: [] });
   assert.deepEqual(hostname, { ok: false, reason: "rejected" });
 });
 
@@ -58,7 +58,7 @@ testCase("Siteverify outage is not misreported as an expired token", async () =>
   const result = await verifyTurnstile("token", new Request("https://preview.example/_oauth/authorize"), "secret", "mcp_oauth_authorize", async () =>
     new Response("unavailable", { status: 503 })
   );
-  assert.deepEqual(result, { ok: false, reason: "unavailable" });
+  assert.deepEqual(result, { ok: false, reason: "unavailable", errorCodes: [] });
 });
 
 testCase("authorization form posts to a same-origin relative URL under form-action self", () => {

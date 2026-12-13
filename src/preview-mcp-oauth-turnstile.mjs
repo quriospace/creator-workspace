@@ -35,7 +35,7 @@ export function renderTurnstileWidget(siteKey, action) {
 }
 
 export async function verifyTurnstile(token, request, secret, action, fetcher = fetch) {
-  if (!token || token.length > 2048) return { ok: false, reason: "missing" };
+  if (!token || token.length > 2048) return { ok: false, reason: "missing", errorCodes: [] };
   const params = new URLSearchParams({ secret, response: token });
   const remoteIp = request.headers.get("cf-connecting-ip");
   if (remoteIp) params.set("remoteip", remoteIp);
@@ -46,7 +46,7 @@ export async function verifyTurnstile(token, request, secret, action, fetcher = 
       body: params,
       signal: AbortSignal.timeout(10000)
     });
-    if (!response.ok) return { ok: false, reason: "unavailable" };
+    if (!response.ok) return { ok: false, reason: "unavailable", errorCodes: [] };
     const result = await response.json();
     if (result.success !== true) {
       const errorCodes = Array.isArray(result["error-codes"])
@@ -59,7 +59,7 @@ export async function verifyTurnstile(token, request, secret, action, fetcher = 
       };
     }
     if (result.action !== action || result.hostname !== new URL(request.url).hostname) {
-      return { ok: false, reason: "rejected" };
+      return { ok: false, reason: "rejected", errorCodes: [] };
     }
     return { ok: true };
   } catch {
