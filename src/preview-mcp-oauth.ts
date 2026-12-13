@@ -2,6 +2,7 @@ import { AuthorizationError, CimdFetchError, OAuthProvider, type ConsentDescript
 import { handleMcpRequest } from "./preview-worker-router.mjs";
 import { renderConsentScopes, toSameOriginFormAction, withRequiredMcpScope } from "./preview-mcp-oauth-scopes.mjs";
 import { renderTurnstileWidget, verifyTurnstile } from "./preview-mcp-oauth-turnstile.mjs";
+import type { RuntimeEnvironment } from "../platform/runtime/contracts.js";
 
 const AUTHORIZE_PATH = "/_oauth/authorize";
 const TOKEN_PATH = "/_oauth/token";
@@ -10,7 +11,7 @@ const SCOPES = ["mcp:access", "offline_access"];
 const TURNSTILE_ACTION = "mcp_oauth_authorize";
 const encoder = new TextEncoder();
 
-type PreviewOAuthEnv = {
+type PreviewOAuthEnv = RuntimeEnvironment & {
   OAUTH_KV: KVNamespace;
   OAUTH_PROVIDER: OAuthHelpers;
   MCP_OAUTH_PASSPHRASE?: string;
@@ -19,7 +20,7 @@ type PreviewOAuthEnv = {
   [key: string]: unknown;
 };
 type McpHandler = { fetch(request: Request, env: PreviewOAuthEnv, ctx: ExecutionContext): Response | Promise<Response> };
-type WorkerHandler = { fetch(request: Request, env: unknown, ctx: ExecutionContext): Response | Promise<Response> };
+type WorkerHandler = { fetch(request: Request, env: RuntimeEnvironment, ctx: ExecutionContext): Response | Promise<Response> };
 type Logger = { log(...args: unknown[]): void; error(...args: unknown[]): void };
 
 function escapeHtml(value: string) {
