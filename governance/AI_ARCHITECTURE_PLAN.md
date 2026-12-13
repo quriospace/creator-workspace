@@ -1,6 +1,6 @@
 # QurioSpace AI architecture decisions and implementation plan
 
-**Status:** Architecture agreed; AI Inference is registered in PR #44; Learning Assistant extraction and consumer integration remain  
+**Status:** Architecture implemented in PR #44; CI, protected Preview verification and operational controls remain  
 **Decision date:** 2026-12-13  
 **Related work:** [PR #17 — educational AI capability and Idea Garden demo](https://github.com/quriospace/creator-workspace-kit/pull/17); [PR #40 — Workers AI request-strategy experiment](https://github.com/quriospace/creator-workspace-kit/pull/40); [PR #41 — shared project/API security](https://github.com/quriospace/creator-workspace-kit/pull/41); [PR #43 — Preview deployment configuration](https://github.com/quriospace/creator-workspace-kit/pull/43); [PR #44 — AI Inference foundation](https://github.com/quriospace/creator-workspace-kit/pull/44)
 
@@ -61,7 +61,7 @@ PR #17 already contains substantial educational functionality:
 
 The main architectural defect is that the current `ai` capability combines provider invocation with educational tasks, instructions, safety, validation, cleanup and retry. Its public contract is education-specific, while its name implies generic inference.
 
-PR #17 remains open and is not the merge target for this architecture work. Its educational implementation remains the source to preserve and extract, but its branch predates the merged PR #41 security baseline and is not synchronized with current `main`. Reconcile its source selectively during Learning Assistant extraction; do not merge the existing PR unchanged.
+PR #17 remains open but is marked superseded by PR #44. Its educational implementation and regression tests were selectively migrated into Learning Assistant; do not merge PR #17 unchanged. Keep it as source/history until PR #44 is validated and merged, then close it as superseded.
 
 ### 3.2 PR #40 — experiment record, not a production design mandate
 
@@ -201,22 +201,24 @@ The current implementation has no complete rate-limit, usage-accounting or aggre
 - [x] Register AI Inference in `capabilities/index.json` and wire its focused contract tests into standard workspace CI (PR #44).
 - [x] Add the required append-only `capability-ai-inference-v0.1.0.json` release request. The immutable tag is created only if PR #44 is merged; no project consumes the capability yet.
 - [ ] Confirm focused contract tests and full workspace validation pass in CI.
-- [ ] Build and compose AI Inference through the first Learning Assistant consumer; no project selects it yet.
+- [x] Add Learning Assistant as the first exact-pinned consumer; its manifest dependency causes AI Inference to be included in Preview's capability closure.
+- [ ] Verify the assembled Preview Worker artifact and runtime service composition.
 
 ### Stage 2 — Extract Learning Assistant
 
-- [ ] Restructure the existing educational implementation into `learning-assistant`.
-- [ ] Declare its exact-version dependency on `ai-inference`.
-- [ ] Move educational workflows, learning levels, safety policies and response validation into this capability.
-- [ ] Move instructions into versioned assets and test their trusted composition.
-- [ ] Preserve current educational behaviour, cleanup and bounded retry through regression tests.
-- [ ] Keep subject differences as instruction/context variants; do not add subject capabilities.
-- [ ] Update registry entries, manifests, package names, changelogs and documentation consistently.
+- [x] Restructure the existing educational implementation into `learning-assistant` (PR #44).
+- [x] Declare its exact-version dependency on `ai-inference@0.1.0` (PR #44).
+- [x] Move educational workflows, learning levels, safety policies and response validation into this capability.
+- [x] Move safety, task, level, response and retry instructions into versioned composable assets and test their composition.
+- [x] Preserve current educational behaviour, cleanup and bounded retry through migrated regression tests.
+- [x] Keep subject differences as instruction/context variants; do not add subject capabilities.
+- [x] Update registry entries, manifests, package names, changelogs and documentation consistently.
 
 ### Stage 3 — Security and operational readiness
 
 - [x] Merge and make the shared Turnstile API access gate available in `main` (PR #41).
-- [ ] Verify Learning Assistant routes are protected by the shared gate by default.
+- [x] Wire Learning Assistant routes through the shared capability API composition protected by the PR #41 Turnstile gate by default.
+- [ ] Verify the protected route in deployed Preview through the project UI.
 - [ ] Add and test rate limits, usage tracking, aggregate cost controls and a kill switch.
 - [ ] Verify secrets, model configuration and safe diagnostic logging.
 - [ ] Keep Production AI disabled.
