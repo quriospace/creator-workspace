@@ -1,6 +1,7 @@
 import { AuthorizationError, CimdFetchError, OAuthProvider, type AuthRequest } from "@cloudflare/workers-oauth-provider";
 import { handleMcpRequest } from "./preview-worker-router.mjs";
 import { renderConsentScopes, withRequiredMcpScope } from "./preview-mcp-oauth-scopes.mjs";
+import { renderTurnstileWidget, verifyTurnstile } from "./preview-mcp-oauth-turnstile.mjs";
 
 const AUTHORIZE_PATH = "/_oauth/authorize";
 const TOKEN_PATH = "/_oauth/token";
@@ -23,11 +24,12 @@ type Logger = { log(...args: unknown[]): void; error(...args: unknown[]): void }
 function escapeHtml(value: string) {
   return value.replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] ?? char);
 }
-function htmlResponse(html: string, baseHeaders?: HeadersInit, status = 200) {
+function htmlResponse(html: string, baseHeaders?: HeadersInit, status = 200, scriptNonce?: string) {
   const headers = new Headers(baseHeaders);
   headers.set("content-type", "text/html; charset=utf-8");
   headers.set("cache-control", "no-store");
-  headers.set("content-security-policy", "default-src 'none'; script-src https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; connect-src 'self' https://challenges.cloudflare.com; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+  const scriptPolicy = scriptNonce ? "'nonce-" + scriptNonce + "' https://challenges.cloudflare.com" : "https://challenges.cloudflare.com";
+  headers.set("content-security-policy", "default-src 'none'; script-src " + scriptPolicy + "; frame-src https://challenges.cloudflare.com; connect-src 'self' https://challenges.cloudflare.com; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
   headers.set("x-content-type-options", "nosniff");
   return new Response(html, { status, headers });
 }
@@ -48,8 +50,9 @@ function authorizationPage(details: {
   const loopback = details.redirectIsLoopback
     ? "<p><strong>This sends access to an app running on your computer.</strong> Continue only if you initiated this connection.</p>"
     : "";
-  const html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Authorize browser access</title><style>body{font:16px system-ui,sans-serif;min-height:100vh;display:grid;place-items:center;margin:0;background:#f7f7f8;color:#202124}.panel{box-sizing:border-box;width:min(34rem,calc(100% - 2rem));padding:2rem;background:white;border:1px solid #ddd;border-radius:1rem}label{display:block;margin:.6rem 0}input[type=password]{box-sizing:border-box;width:100%;padding:.7rem;margin:.4rem 0 1rem}button{padding:.7rem 1rem;margin:.5rem .5rem 0 0}small{color:#555}</style></head><body><main class="panel"><h1>Authorize Creator Workspace MCP</h1><p><strong>' + escapeHtml(details.clientName) + '</strong> is requesting access.</p>' + domain + '<p>Authorization will be returned to <strong>' + escapeHtml(details.redirectHost) + "</strong>.</p>" + loopback + "<h2>Permissions</h2>" + scopes + '<form id="mcp-oauth-authorization" method="post" action="' + escapeHtml(actionUrl) + '"><input type="hidden" name="handle" value="' + escapeHtml(handle) + '"><h2>Shared passphrase</h2><label for="passphrase">Enter the private workspace passphrase</label><input id="passphrase" name="passphrase" type="password" autocomplete="current-password" required><div class="cf-turnstile" data-sitekey="' + escapeHtml(siteKey) + '" data-action="' + TURNSTILE_ACTION + '"></div><p><small>The passphrase is sent only to this Worker over HTTPS and is never included in OAuth tokens.</small></p><button name="decision" value="approve">Authorize</button><button name="decision" value="deny" formnovalidate>Cancel</button></form></main><script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script></body></html>';
-  return htmlResponse(html, headers);
+  const widget = renderTurnstileWidget(siteKey, TURNSTILE_ACTION);
+  const html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Authorize browser access</title><style>body{font:16px system-ui,sans-serif;min-height:100vh;display:grid;place-items:center;margin:0;background:#f7f7f8;color:#202124}.panel{box-sizing:border-box;width:min(34rem,calc(100% - 2rem));padding:2rem;background:white;border:1px solid #ddd;border-radius:1rem}label{display:block;margin:.6rem 0}input[type=password]{box-sizing:border-box;width:100%;padding:.7rem;margin:.4rem 0 1rem}button{padding:.7rem 1rem;margin:.5rem .5rem 0 0}button:disabled{opacity:.55;cursor:not-allowed}small{color:#555}</style></head><body><main class="panel"><h1>Authorize Creator Workspace MCP</h1><p><strong>' + escapeHtml(details.clientName) + '</strong> is requesting access.</p>' + domain + '<p>Authorization will be returned to <strong>' + escapeHtml(details.redirectHost) + '</strong>.</p>' + loopback + "<h2>Permissions</h2>" + scopes + '<form id="mcp-oauth-authorization" method="post" action="' + escapeHtml(actionUrl) + '"><input type="hidden" name="handle" value="' + escapeHtml(handle) + '"><h2>Shared passphrase</h2><label for="passphrase">Enter the private workspace passphrase</label><input id="passphrase" name="passphrase" type="password" autocomplete="current-password" required>' + widget.html + '<p><small>The passphrase is sent only to this Worker over HTTPS and is never included in OAuth tokens.</small></p></form></main><script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script></body></html>';
+  return htmlResponse(html, headers, 200, widget.nonce);
 }
 async function constantTimePassphraseMatch(candidate: string, expected: string) {
   const [left, right] = await Promise.all([
@@ -60,25 +63,6 @@ async function constantTimePassphraseMatch(candidate: string, expected: string) 
   let difference = candidate.length ^ expected.length;
   for (let i = 0; i < a.length; i++) difference |= a[i] ^ b[i];
   return difference === 0;
-}
-async function verifyTurnstile(token: string, request: Request, secret: string) {
-  if (!token || token.length > 2048) return false;
-  const params = new URLSearchParams({ secret, response: token });
-  const remoteIp = request.headers.get("cf-connecting-ip");
-  if (remoteIp) params.set("remoteip", remoteIp);
-  try {
-    const response = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
-      method: "POST",
-      headers: { "content-type": "application/x-www-form-urlencoded" },
-      body: params,
-      signal: AbortSignal.timeout(10000)
-    });
-    if (!response.ok) return false;
-    const result = await response.json() as { success?: boolean; action?: string; hostname?: string };
-    return result.success === true && result.action === TURNSTILE_ACTION && result.hostname === new URL(request.url).hostname;
-  } catch {
-    return false;
-  }
 }
 async function authorize(request: Request, env: PreviewOAuthEnv) {
   const url = new URL(request.url);
@@ -119,8 +103,16 @@ async function authorize(request: Request, env: PreviewOAuthEnv) {
     }
     if (form.get("decision") !== "approve") return errorResponse("Choose authorize or cancel.", 400);
     const captcha = String(form.get("cf-turnstile-response") ?? "");
-    if (!await verifyTurnstile(captcha, request, siteSecret)) {
-      return errorResponse("Turnstile verification failed or expired. Restart the MCP connection and try again.", 403);
+    const verification = await verifyTurnstile(captcha, request, siteSecret, TURNSTILE_ACTION);
+    if (!verification.ok) {
+      if (verification.reason === "missing" || verification.reason === "expired") {
+        // Turnstile tokens are single-use; a fresh GET also creates a fresh consent handle.
+        return Response.redirect(url, 303);
+      }
+      if (verification.reason === "unavailable") {
+        return errorResponse("Cloudflare security verification is temporarily unavailable. Please retry the authorization.", 503);
+      }
+      return errorResponse("Cloudflare rejected the security check. Restart the connection; if this repeats, verify the Preview Turnstile hostname and site-key/secret pairing.", 403);
     }
     const submittedPassphrase = String(form.get("passphrase") ?? "");
     if (submittedPassphrase.length > 256 || !await constantTimePassphraseMatch(submittedPassphrase, passphrase)) {
