@@ -199,7 +199,8 @@ The current implementation has no complete rate-limit, usage-accounting or aggre
 - [x] Author deterministic contract tests using a fake provider (PR #44); CI execution remains pending.
 - [x] Keep AI-specific contracts and provider execution inside the capability; no platform runtime or project-client changes are made (PR #44).
 - [x] Register AI Inference in `capabilities/index.json` and wire its focused contract tests into standard workspace CI (PR #44).
-- [ ] Confirm focused contract tests pass in CI.
+- [x] Add the required append-only `capability-ai-inference-v0.1.0.json` release request. The immutable tag is created only if PR #44 is merged; no project consumes the capability yet.
+- [ ] Confirm focused contract tests and full workspace validation pass in CI.
 - [ ] Build and compose AI Inference through the first Learning Assistant consumer; no project selects it yet.
 
 ### Stage 2 — Extract Learning Assistant
@@ -228,7 +229,7 @@ The current implementation has no complete rate-limit, usage-accounting or aggre
 - [ ] Verify capability dependency closure and exact-version pins.
 - [ ] Run relevant workspace, backend, browser, capability and release validations.
 - [ ] Inspect assembled artifacts to ensure provider code and secrets are not exposed in client assets.
-- [ ] Add append-only release requests for the two capabilities and project version as appropriate.
+- [ ] Add the Learning Assistant and Idea Garden append-only release requests after consumer integration is validated. AI Inference's required `v0.1.0` request is already in PR #44.
 - [ ] Update project progress, changelogs, PR description and this checklist with actual results.
 - [ ] Do not merge or deploy without explicit approval.
 
