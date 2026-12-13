@@ -2,5 +2,5 @@
   "kind": "project",
   "project_id": "home",
   "version": "0.1.1",
-  "publish": false
+  "publish": true
 }
