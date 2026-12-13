@@ -27,7 +27,7 @@ The Preview browser flow was manually verified in a fresh browser profile: Turns
 - All six required validation jobs passed on code/workflow commit `09963e3be0e8c35d254edef03143916f666453fe` in run [#49041261009](https://github.com/quriospace/creator-workspace-kit/actions/runs/49041261009), including the AI response regressions, browser tests, workspace builds, backend checks and release checks.
 - Preview run [#49041268471](https://github.com/quriospace/creator-workspace-kit/actions/runs/49041268471) built and deployed the prospective merge for that head. MCP discovery passed over Streamable HTTP and SSE, and the deployed UI smoke test passed.
 - The PR adds four live AI inference checks for fractions, Newton's third law, a contextual Newton follow-up and photosynthesis practice questions. However, GitHub runs `issue_comment` Preview workflows from the default branch; the current default-branch workflow does not yet contain this PR's new AI smoke step. It will become active only after the workflow change is merged. The current Preview run therefore did not invoke live AI inference.
-- Until the new smoke step is active, live model behavior still needs manual verification in the deployed Preview. The exact reported prompts should be checked for empty pipe separators, repeated content and unsolicited code.
+- Until the new smoke step is active, live model behavior still needs manual verification in the deployed Preview. The exact reported prompts should be checked for internal planning text, truncated output, empty pipe separators, repeated content and unsolicited code.
 - Preview AI and MCP endpoints are unauthenticated and have no rate limiting. The planned live smoke uses only generic educational prompts and makes up to four model calls per explicit Preview request. Use synthetic, disposable, non-sensitive content only.
 - The Playwright isolation test mocks the Supabase HTTP boundary. It verifies app-level session scoping, UI CRUD and reload behavior deterministically; it does not claim to exercise the live Supabase service.
 - Database isolation is covered separately by the synthetic two-user RLS test and policy review.
@@ -35,7 +35,7 @@ The Preview browser flow was manually verified in a fresh browser profile: Turns
 
 ## Next
 1. Manually verify fractions, Newton's third law, a Newton follow-up and photosynthesis practice questions in Preview; confirm no internal planning, truncated output, pipe separators or unsolicited code appears.
-2. After merge, request `/preview` again so the default-branch workflow runs the two live AI inference checks added by this PR.
+2. After merge, request `/preview` again so the default-branch workflow runs the four live AI inference checks added by this PR.
 3. After merge, verify immutable tags `capability/ai/v1.0.0` and `project/idea-garden/v0.2.0`.
 4. Verify the main-branch validation and downstream Production workflow triggered by the Worker configuration change; confirm Production retains `AI_ENABLED=false`.
 5. Keep Idea Garden off the public portfolio. Publishing it and enabling Production inference require separate review and decisions.

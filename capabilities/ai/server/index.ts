@@ -80,7 +80,7 @@ function hasInternalScaffolding(value: string) {
   ].some(pattern => pattern.test(value));
 }
 
-function isLearnerFacingResponse(value: string) {
+function isLearnerFacingResponse(value: string, allowCode: boolean) {
   if (value.length < 12 || hasInternalScaffolding(value)) return false;
   if (/(?:^|\n)\s*\d+[.)]\s*(?:what|which|who|where|when|why|how)\s*$/i.test(value)) return false;
   if (/[\x60]{3}|\|/.test(value)) return false;
@@ -210,8 +210,8 @@ async function generate(context: ApiContext<AIEnvironment>) {
     // Small instruct models can occasionally return their planning scaffold or
     // stop in the middle of a generated list. Retry once from the original
     // trusted prompt; never feed the malformed draft back into the model.
-    if (!isLearnerFacingResponse(cleaned)) cleaned = await generateAttempt(true);
-    if (!isLearnerFacingResponse(cleaned)) {
+    if (!isLearnerFacingResponse(cleaned, allowCode)) cleaned = await generateAttempt(true);
+    if (!isLearnerFacingResponse(cleaned, allowCode)) {
       return json({ error: "AI couldn't produce a clear answer. Please try again." }, 502);
     }
     return json({ response: cleaned.slice(0, MAX_OUTPUT_CHARS) });
