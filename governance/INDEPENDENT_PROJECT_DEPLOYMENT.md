@@ -117,3 +117,20 @@ These are validation items, not assumptions:
 6. What should remain in the workspace integration deployment after the pilot succeeds?
 
 Resolve these questions against the actual Cloudflare and GitHub implementation during the pilot. Do not assume Preview cleanup, alias behaviour, or credential isolation without testing them.
+
+## 10. Findings from the current implementation
+
+Repository inspection confirms the main separation points:
+
+- The current Production workflow builds and deploys the `creator-workspace-kit` Worker.
+- The current PR Preview workflow builds the general workspace artifact and runs `wrangler preview --name pr-<number>`; PR-close cleanup deletes that named Preview. This is not the target stable-alias model.
+- The existing project build pipeline already emits project-specific runtime output under `_build/projects/<project-id>` and static assets under `_site/projects/<project-id>`. The independent Worker can be assembled from one selected project and its pinned server capabilities without changing the package model.
+- Wrangler supports `wrangler versions upload --preview-alias <alias>`. Its version-upload output includes the alias URL, following the `<alias>-<worker-name>.<account-subdomain>.workers.dev` pattern. Uploading a version does not shift Production traffic. This supports the required stable URL contract: upload the Idea Garden version with alias `pr<number>` to obtain `pr<number>-ideagarden.quriospace.workers.dev`.
+- Wrangler version upload also accepts a `--secrets-file`, so Preview-specific secret values can be attached to the uploaded Preview version rather than sharing Production credentials.
+- Cloudflare's current Workers API SDK exposes version deletion through the Worker resource API. The pilot must verify the account token permissions and exact Worker lookup/cleanup behaviour before treating PR-close cleanup as complete.
+
+### Idea Garden readiness
+
+The current Idea Garden manifest has `status: "building"` and the project is not in the Production portfolio. An immutable `project/idea-garden/v0.2.0` tag does exist. The pilot can proceed with Preview implementation, but no Production deployment should be triggered until the project is explicitly approved as Production-ready.
+
+These findings narrow the implementation work. They do not change the current workspace Worker or constitute a live Cloudflare deployment.
