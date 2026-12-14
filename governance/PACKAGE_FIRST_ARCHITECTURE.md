@@ -7,14 +7,14 @@
 
 Move to a **package-first architecture** in which every independently owned and versioned unit is a package. Applications, reusable libraries, platform components, developer tooling, and provider adapters use the same package identity, metadata, dependency, and release conventions.
 
-The Creator Workspace Kit becomes the **platform infrastructure** that allows those packages to build, compose, run, and deploy together consistently. It is not the exclusive owner or publisher of reusable functionality, and packages must not need to clone or execute the kit repository to work.
+The Creator Workspace Kit becomes the **platform infrastructure** that allows those packages to build, compose, and run together consistently. It is not the exclusive owner or publisher of reusable functionality, and packages must not need to clone or execute the kit repository to work.
 
 The terms *project* and *capability* describe useful roles in the current implementation, but they should stop defining separate distribution and versioning systems. Their responsibilities map to package types instead:
 
 - A current project becomes an **application package**.
 - A current capability becomes a **library package** or, where appropriate, a **service package**.
 - Platform runtime and contracts become **platform packages**.
-- Build, test, release, and deployment utilities become **tooling packages** and **provider-adapter packages**.
+- Build, test, and release utilities may become **tooling packages** when concrete reuse justifies it.
 
 A package can be created by any team or application owner. Reusable functionality is not something only the kit can provide. When an application contains a genuinely reusable component, its owner can extract that component into a separately owned library package with a public contract and independent lifecycle.
 
@@ -37,7 +37,6 @@ This is a target architecture, not a claim that the existing repository has alre
 
 - Turning every function or folder into its own package. A package boundary has real ownership, compatibility, dependency, and maintenance costs.
 - Making every package public. Packages may be private, internal, or unpublished application artifacts.
-- Requiring every package to run inside one shared Worker or one hosting provider.
 - Making npm the deployment control plane, secrets store, approval system, or runtime.
 - Requiring all packages to be authored in this repository.
 - Defining or changing deployment topology. The existing workspace Worker remains the current operating model; independent project deployment is a separate workstream.
