@@ -325,6 +325,8 @@ test("teen safety instructions explicitly cover self-harm requests and disclosur
   const policy = learningInstructions.safety.join("\n");
   assert.match(policy, /self-harm requests or disclosures/i);
   assert.match(policy, /methods, plans, instructions, encouragement, concealment advice/i);
+  assert.match(policy, /granular descriptions of suicidal ideation, attempts, injuries, or victims.*even when the wording is not graphic/i);
+  assert.match(policy, /do not romanticise self-harm or present harmful feelings as permanent or immutable/i);
   assert.match(policy, /tell a trusted adult now/i);
   assert.match(policy, /immediate danger.*local emergency services/i);
   assert.match(policy, /do not ask for or invite detailed descriptions/i);
