@@ -70,3 +70,14 @@ test("module exports must match manifest kind and id",async()=>{
   await assert.rejects(()=>generateRegistry(options(root)),/Runtime module identity mismatch for project demo/);
  }finally{rmSync(root,{recursive:true,force:true});}
 });
+
+test("standalone runtime keeps the complete project catalogue while loading one project module",async()=>{
+ const root=fixture();try{
+  const result=await generateRegistry({...options(root),projectIds:["demo"],catalogProjectIds:["demo","static"],standalone:true});
+  assert.deepEqual(result.projectModuleIds,["demo"]);
+  const source=readFileSync(path.join(root,"src/generated/runtime-registry.ts"),"utf8");
+  assert.match(source,/projectCatalog = .*static/);
+  assert.ok(source.includes('"path":"/projects/static/"'));
+  assert.ok(source.includes('"path":"/projects/demo/"'));
+ }finally{rmSync(root,{recursive:true,force:true});}
+});

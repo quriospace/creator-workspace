@@ -33,6 +33,7 @@ for (const item of selection.projects) {
     "--projects-dir", "_build/projects",
     "--capabilities-dir", "_build/capabilities",
     "--project-ids", id,
+    "--catalog-project-ids", selection.projects.map(project => project.id).join(","),
     "--build-type", selection.build_type,
     "--output", "src/generated/project-runtime-registry.ts",
     "--standalone"
