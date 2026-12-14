@@ -110,7 +110,15 @@ jobs:
       - name: Install trusted platform tooling and Wrangler without lifecycle scripts
         run: npm install --no-package-lock --no-audit --no-fund --ignore-scripts
       - name: Validate project-owned Wrangler configs against trusted deployment policy
-        run: node packages/platform/scripts/validate-project-worker-artifact.mjs
+        run: |
+          mkdir -p .platform-config
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          const id = process.env.PROJECT_ID;
+          fs.writeFileSync(".platform-config/validate.json", JSON.stringify({ projectId: id, buildType: "preview", artifactDir: process.cwd() + "/_project-workers/" + id }));
+          fs.writeFileSync(".platform-config/deploy-preview.json", JSON.stringify({ projectId: id, buildType: "preview", workingDirectory: process.cwd(), wranglerConfigPath: process.cwd() + "/_project-workers/" + id + "/wrangler.preview.jsonc" }));
+          NODE
+          node_modules/.bin/platform:validate:worker:artifact --config .platform-config/validate.json
       - name: Reject a stale or closed PR before using Preview credentials
         uses: actions/github-script@v7
         env:
@@ -126,7 +134,7 @@ jobs:
         id: deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: node_modules/.bin/platform:deploy:preview
+        run: node_modules/.bin/platform:deploy:worker:preview --config .platform-config/deploy-preview.json
 
   smoke:
     needs: [build, deploy]
@@ -227,7 +235,14 @@ jobs:
           import { spawnSync } from "node:child_process";
           const ids = JSON.parse(process.env.PROJECT_IDS);
           for (const id of ids) {
-            const result = spawnSync("node_modules/.bin/platform:delete:preview", [], {
+            const fs = await import("node:fs");
+            fs.mkdirSync(".platform-config", { recursive: true });
+            const configPath = ".platform-config/delete-" + id + ".json";
+            const projectConfig = fs.existsSync("projects/" + id + "/wrangler.preview.jsonc")
+              ? process.cwd() + "/projects/" + id + "/wrangler.preview.jsonc"
+              : process.cwd() + "/wrangler.preview.jsonc";
+            fs.writeFileSync(configPath, JSON.stringify({ projectId: id, buildType: "preview", workingDirectory: process.cwd(), wranglerConfigPath: projectConfig }));
+            const result = spawnSync("node_modules/.bin/platform:delete:worker:preview", ["--config", configPath], {
               env: { ...process.env, PROJECT_ID: id }, stdio: "inherit"
             });
             if (result.status !== 0) throw new Error("Failed to delete Preview for " + id);

@@ -20,9 +20,9 @@ function isDocumentation(file) {
 
 const workspaceScripts = new Set([
   "scripts/detect-validation-scope.mjs", "scripts/build-capabilities.mjs",
-  "scripts/build-project.mjs", "scripts/prepare-project-sources.mjs",
+  "scripts/build-project.mjs", "scripts/build-project-deployment.mjs", "scripts/deploy-project.mjs", "scripts/prepare-project-sources.mjs",
   "scripts/test-independent-project-build.mjs", "scripts/create-project.mjs",
-  "scripts/generate-runtime-registry.mjs", "packages/platform/scripts/build-project-worker.mjs", "packages/platform/scripts/validate-project-worker-artifact.mjs", "scripts/project-routes.mjs",
+  "scripts/generate-runtime-registry.mjs", "scripts/project-routes.mjs",
   "scripts/validate-workspace.mjs", "scripts/validate-preview-artifact.mjs",
   "scripts/build-worker-assets.sh", "scripts/build-preview.sh",
   "scripts/build-runtime.sh", "scripts/build-site.sh", "scripts/build-test-site.sh", "scripts/build-preview-worker.sh",

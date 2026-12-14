@@ -129,7 +129,15 @@ jobs:
         run: npm install --no-package-lock --no-audit --no-fund --ignore-scripts
       - name: Validate the one-project Production artifact
         if: steps.freshness.outputs.deploy == 'true'
-        run: node packages/platform/scripts/validate-project-worker-artifact.mjs
+        run: |
+          mkdir -p .platform-config
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          const id = process.env.PROJECT_ID;
+          fs.writeFileSync(".platform-config/validate.json", JSON.stringify({ projectId: id, buildType: "production", artifactDir: process.cwd() + "/_project-workers/" + id }));
+          fs.writeFileSync(".platform-config/deploy-production.json", JSON.stringify({ projectId: id, buildType: "production", workingDirectory: process.cwd(), wranglerConfigPath: process.cwd() + "/_project-workers/" + id + "/wrangler.jsonc" }));
+          NODE
+          node_modules/.bin/platform:validate:worker:artifact --config .platform-config/validate.json
       - name: Recheck main immediately before Production deployment
         id: final_freshness
         if: steps.freshness.outputs.deploy == 'true'
@@ -141,7 +149,7 @@ jobs:
         if: steps.final_freshness.outputs.deploy == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: node_modules/.bin/platform:deploy:production
+        run: node_modules/.bin/platform:deploy:worker:production --config .platform-config/deploy-production.json
 
   smoke:
     needs: [build, deploy]

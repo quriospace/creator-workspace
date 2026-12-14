@@ -6,10 +6,10 @@
   "scripts": {
     "build": "npm run typecheck && node scripts/build.mjs",
     "typecheck": "tsc --noEmit",
-    "build:preview": "platform:build:preview",
-    "build:production": "platform:build:production",
-    "deploy:preview": "platform:deploy:preview",
-    "deploy:production": "platform:deploy:production"
+    "build:preview": "node ../../scripts/build-project-deployment.mjs preview idea-garden",
+    "build:production": "node ../../scripts/build-project-deployment.mjs production idea-garden",
+    "deploy:preview": "node ../../scripts/deploy-project.mjs preview idea-garden",
+    "deploy:production": "node ../../scripts/deploy-project.mjs production idea-garden"
   },
   "dependencies": {
     "@creator-workspace/supabase-data": "^1.1.0",

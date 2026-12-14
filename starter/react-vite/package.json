@@ -8,10 +8,10 @@
     "dev": "vite --host 0.0.0.0",
     "preview": "vite preview --host 0.0.0.0",
     "typecheck": "tsc --noEmit",
-    "build:preview": "platform:build:preview",
-    "build:production": "platform:build:production",
-    "deploy:preview": "platform:deploy:preview",
-    "deploy:production": "platform:deploy:production"
+    "build:preview": "node ../../scripts/build-project-deployment.mjs preview {{PROJECT_ID}}",
+    "build:production": "node ../../scripts/build-project-deployment.mjs production {{PROJECT_ID}}",
+    "deploy:preview": "node ../../scripts/deploy-project.mjs preview {{PROJECT_ID}}",
+    "deploy:production": "node ../../scripts/deploy-project.mjs production {{PROJECT_ID}}"
   },
   "dependencies": {
     "react": "^19.1.1",

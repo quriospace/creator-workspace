@@ -5,10 +5,10 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "build:preview": "platform:build:preview",
-    "build:production": "platform:build:production",
-    "deploy:preview": "platform:deploy:preview",
-    "deploy:production": "platform:deploy:production"
+    "build:preview": "node ../../scripts/build-project-deployment.mjs preview {{PROJECT_ID}}",
+    "build:production": "node ../../scripts/build-project-deployment.mjs production {{PROJECT_ID}}",
+    "deploy:preview": "node ../../scripts/deploy-project.mjs preview {{PROJECT_ID}}",
+    "deploy:production": "node ../../scripts/deploy-project.mjs production {{PROJECT_ID}}"
   },
   "devDependencies": {
     "esbuild": "^0.25.12"

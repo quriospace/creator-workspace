@@ -90,7 +90,12 @@ jobs:
         run: |
           npm run build:preview -- idea-garden
           npm run build:preview --prefix projects/idea-garden
-          PROJECT_ID=idea-garden PROJECT_BUILD_TYPE=preview node packages/platform/scripts/validate-project-worker-artifact.mjs
+          mkdir -p .platform-config
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          fs.writeFileSync(".platform-config/validate.json", JSON.stringify({ projectId: "idea-garden", buildType: "preview", artifactDir: process.cwd() + "/_project-workers/idea-garden" }));
+          NODE
+          node_modules/.bin/platform:validate:worker:artifact --config .platform-config/validate.json
       - name: Verify Preview uses Development backend variables
         run: |
           node --input-type=module <<'NODE'

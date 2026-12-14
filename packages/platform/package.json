@@ -4,18 +4,18 @@
   "private": true,
   "type": "module",
   "description": "Private platform deployment orchestration, single-project Worker assembly, and artifact validation.",
-  "scripts": {
-    "test": "node --test tests/*.test.mjs"
-  },
+  "scripts": { "test": "node --test tests/*.test.mjs" },
   "exports": {
     "./deployment/preview": "./src/deployment/preview.mjs",
     "./deployment/production": "./src/deployment/production.mjs"
   },
   "bin": {
-    "platform:deploy:preview": "./bin/deploy-preview.mjs",
-    "platform:deploy:production": "./bin/deploy-production.mjs",
-    "platform:delete:preview": "./bin/delete-preview.mjs",
-    "platform:build:preview": "./bin/build-preview.mjs",
-    "platform:build:production": "./bin/build-production.mjs"
-  }
+    "platform:deploy:worker:preview": "./bin/deploy-preview.mjs",
+    "platform:deploy:worker:production": "./bin/deploy-production.mjs",
+    "platform:delete:worker:preview": "./bin/delete-preview.mjs",
+    "platform:build:worker:preview": "./bin/build-preview.mjs",
+    "platform:build:worker:production": "./bin/build-production.mjs",
+    "platform:validate:worker:artifact": "./scripts/validate-worker-artifact.mjs"
+  },
+  "dependencies": { "esbuild": "^0.25.12", "wrangler": "^4.136.3" }
 }

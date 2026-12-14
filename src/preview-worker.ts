@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { createMcpAgent } from "@cloudflare/playwright-mcp";
-import worker from "./application-worker.js";
+import worker from "./project-site-worker.js";
 import { createPreviewWorker } from "./preview-request-handler.mjs";
 import { createPreviewMcpOAuthProvider } from "./preview-mcp-oauth.js";
 
