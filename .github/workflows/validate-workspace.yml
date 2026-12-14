@@ -85,7 +85,9 @@ jobs:
           VITE_SUPABASE_PUBLISHABLE_KEY: playwright-public-test-key
           VITE_SUPABASE_APP_ID: idea-garden
           VITE_TURNSTILE_SITE_KEY: playwright-test-site-key
-        run: npm run build:preview
+        run: |
+          npm run build:preview
+          node scripts/build-project-workers.mjs preview
       - name: Verify Preview uses Development backend variables
         run: |
           node --input-type=module <<'NODE'
@@ -114,6 +116,9 @@ jobs:
           node --check scripts/test-independent-project-build.mjs
           node --check scripts/create-project.mjs
           node --check scripts/generate-runtime-registry.mjs
+          node --check scripts/build-project-workers.mjs
+          node --check scripts/project-worker-config.mjs
+          node --check scripts/smoke-project-previews.mjs
           node --check scripts/project-routes.mjs
           node --check scripts/validate-workspace.mjs
           node --check scripts/validate-preview-artifact.mjs
