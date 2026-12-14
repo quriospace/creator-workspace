@@ -1,3 +1,3 @@
 #!/usr/bin/env node
-import { deployProjectPreview } from "../src/deployment/preview.mjs";
-deployProjectPreview();
+import { deployPreview } from "../src/deployment/preview.mjs";
+deployPreview();

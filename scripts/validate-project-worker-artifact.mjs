@@ -47,7 +47,7 @@ function validateConfig(file, configMode) {
   const config = JSON.parse(readFileSync(path.join(root, file), "utf8"));
   assert.deepStrictEqual(Object.keys(config).sort(), [...expectedKeys].sort(), file + " contains unsupported Wrangler settings.");
   if (config.$schema !== "node_modules/wrangler/config-schema.json") fail(file + " has an unexpected schema reference.");
-  if (config.name !== "creator-" + id || config.name.length > 63) fail(file + " Worker name does not match the selected project.");
+  if (config.name !== id || config.name.length > 63) fail(file + " Worker name does not match the selected project.");
   if (config.main !== "./_worker.js") fail(file + " must point to the standalone Worker bundle.");
   if (typeof config.compatibility_date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(config.compatibility_date)) fail(file + " has an invalid compatibility date.");
   if (config.workers_dev !== true) fail(file + " must enable workers.dev for project hosting.");

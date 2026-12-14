@@ -155,6 +155,6 @@ jobs:
         run: |
           set -euo pipefail
           subdomain="$(node --input-type=module -e 'const u=new URL(process.env.WORKER_PRODUCTION_URL); if(!u.hostname.endsWith(".workers.dev")) process.exit(2); console.log(u.hostname.split(".").slice(1).join("."))')"
-          response="$(curl --fail --silent --show-error "https://creator-$PROJECT_ID.$subdomain/api/projects/$PROJECT_ID/health")"
+          response="$(curl --fail --silent --show-error "https://$PROJECT_ID.$subdomain/api/projects/$PROJECT_ID/health")"
           printf '%s\n' "$response"
           printf '%s' "$response" | jq -e --arg id "$PROJECT_ID" '.ok == true and .project == $id and .buildType == "production"' >/dev/null

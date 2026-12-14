@@ -97,7 +97,7 @@ jobs:
         run: |
           node --input-type=module <<'NODE'
           import fs from "node:fs";
-          const workflow = fs.readFileSync(".github/workflows/deploy-project-preview.yml", "utf8");
+          const workflow = fs.readFileSync(".github/workflows/project-deploy-preview.yml", "utf8");
           const expected = [
             "VITE_SUPABASE_URL: \u0024{{ vars.DEVELOPMENT_VITE_SUPABASE_URL }}",
             "VITE_SUPABASE_PUBLISHABLE_KEY: \u0024{{ vars.DEVELOPMENT_VITE_SUPABASE_PUBLISHABLE_KEY }}",
@@ -128,8 +128,8 @@ jobs:
           test -s projects/sample-project/scripts/build.mjs
           test -s projects/sample-project/wrangler.jsonc
           test -s projects/sample-project/wrangler.preview.jsonc
-          grep -Fq 'creator-sample-project' projects/sample-project/wrangler.jsonc
-          grep -Fq 'creator-sample-project' projects/sample-project/wrangler.preview.jsonc
+          grep -Fq 'sample-project' projects/sample-project/wrangler.jsonc
+          grep -Fq 'sample-project' projects/sample-project/wrangler.preview.jsonc
           test -s projects/sample-project/server/index.ts
           npm install --prefix projects/sample-project --no-package-lock --no-audit --no-fund
           npm run typecheck --prefix projects/sample-project
@@ -138,8 +138,8 @@ jobs:
           node scripts/create-project.mjs sample-static "Sample Static" "Temporary static starter fixture" learning static-site
           test -s projects/sample-static/wrangler.jsonc
           test -s projects/sample-static/wrangler.preview.jsonc
-          grep -Fq 'creator-sample-static' projects/sample-static/wrangler.jsonc
-          grep -Fq 'creator-sample-static' projects/sample-static/wrangler.preview.jsonc
+          grep -Fq 'sample-static' projects/sample-static/wrangler.jsonc
+          grep -Fq 'sample-static' projects/sample-static/wrangler.preview.jsonc
           npm install --prefix projects/sample-static --no-package-lock --no-audit --no-fund
           npm run build --prefix projects/sample-static
           test -s projects/sample-static/dist/server.js

@@ -4,8 +4,8 @@ import test from "node:test";
 
 const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const validation = read(".github/workflows/validate-workspace.yml");
-const preview = read(".github/workflows/deploy-project-preview.yml");
-const production = read(".github/workflows/deploy-project-production.yml");
+const preview = read(".github/workflows/project-deploy-preview.yml");
+const production = read(".github/workflows/project-deploy-production.yml");
 const agents = read("AGENTS.md");
 const playbook = read("governance/SESSION_PLAYBOOK.md");
 
@@ -69,7 +69,7 @@ test("project deployments use static per-project Wrangler configs, not a generat
     "scripts/project-worker-config.mjs",
     "scripts/build-project-workers.mjs"
   ]) assert.equal(existsSync(new URL("../" + path, import.meta.url)), false, path + " must be retired");
-  assert.equal(existsSync(new URL("../scripts/build-project-worker.mjs", import.meta.url)), true);
+  assert.equal(existsSync(new URL("../scripts/build-worker.mjs", import.meta.url)), true);
   for (const path of [
     "projects/home/wrangler.jsonc",
     "projects/home/wrangler.preview.jsonc",

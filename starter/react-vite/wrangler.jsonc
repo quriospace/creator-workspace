@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "creator-{{PROJECT_ID}}",
+  "name": "{{PROJECT_ID}}",
   "main": "./_worker.js",
   "compatibility_date": "2026-11-29",
   "workers_dev": true,

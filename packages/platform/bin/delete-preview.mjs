@@ -1,3 +1,3 @@
 #!/usr/bin/env node
-import { deleteProjectPreview } from "../src/deployment/preview.mjs";
-deleteProjectPreview();
+import { deletePreview } from "../src/deployment/preview.mjs";
+deletePreview();

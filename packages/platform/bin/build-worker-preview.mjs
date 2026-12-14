@@ -1,3 +1,3 @@
 #!/usr/bin/env node
-import { buildProjectWorkerPreview } from "../src/deployment/preview.mjs";
-buildProjectWorkerPreview();
+import { buildWorkerPreview } from "../src/deployment/preview.mjs";
+buildWorkerPreview();

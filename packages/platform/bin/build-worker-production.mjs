@@ -1,3 +1,3 @@
 #!/usr/bin/env node
-import { buildProjectWorkerProduction } from "../src/deployment/production.mjs";
-buildProjectWorkerProduction();
+import { buildWorkerProduction } from "../src/deployment/production.mjs";
+buildWorkerProduction();

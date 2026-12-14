@@ -26,8 +26,8 @@ test("platform package is private, unpublished, and exposes consistently named C
 });
 
 test("Preview and Production expose distinct project Worker APIs", () => {
-  assert.deepEqual(Object.keys(preview).sort(), ["buildProjectWorkerPreview", "deleteProjectPreview", "deployProjectPreview"]);
-  assert.deepEqual(Object.keys(production).sort(), ["buildProjectWorkerProduction", "deployProjectProduction"]);
+  assert.deepEqual(Object.keys(preview).sort(), ["buildWorkerPreview", "deletePreview", "deployPreview"]);
+  assert.deepEqual(Object.keys(production).sort(), ["buildWorkerProduction", "deployProduction"]);
   assert.ok(platform.exports["./deployment/preview"]);
   assert.ok(platform.exports["./deployment/production"]);
   assert.equal(platform.exports["./deployment"], undefined);
@@ -51,7 +51,7 @@ test("project source preparation and Worker assembly enforce one selected projec
   assert.doesNotMatch(prep, /selectedProjectId\s*\?\s*available/);
   const appBuilder = readFileSync(new URL("../scripts/build-project.mjs", import.meta.url), "utf8");
   assert.match(appBuilder, /selection\.projects\.length!==1/);
-  const workerBuilder = readFileSync(new URL("../scripts/build-project-worker.mjs", import.meta.url), "utf8");
+  const workerBuilder = readFileSync(new URL("../scripts/build-worker.mjs", import.meta.url), "utf8");
   assert.match(workerBuilder, /selection\.projects\.length !== 1/);
   assert.doesNotMatch(workerBuilder, /for\s*\(const item of selection\.projects\)/);
   assert.equal(existsSync(new URL("../scripts/build-project-workers.mjs", import.meta.url)), false);

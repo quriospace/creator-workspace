@@ -1,3 +1,3 @@
 #!/usr/bin/env node
-import { deployProjectProduction } from "../src/deployment/production.mjs";
-deployProjectProduction();
+import { deployProduction } from "../src/deployment/production.mjs";
+deployProduction();

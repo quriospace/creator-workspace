@@ -37,11 +37,11 @@ The public APIs are separate:
 - `@creator-workspace/platform/deployment/preview`
 - `@creator-workspace/platform/deployment/production`
 
-Do not introduce a public generic environment switch. Shared code belongs in private package internals.
+Do not introduce a public generic environment switch. Shared code belongs in private package internals. The mode-specific modules export `buildWorkerPreview`/`deployPreview`/`deletePreview` and `buildWorkerProduction`/`deployProduction`; the generic mode parameter is private to `src/internal`.
 
 ## Preview
 
-Preview uses current PR project source and Development-only Turnstile values. Required environment: `PR_NUMBER`, `PREVIEW_HEAD_SHA`, `CLOUDFLARE_API_TOKEN`, `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`, and `TURNSTILE_SESSION_SECRET`. The Preview deployment is PR-scoped and must be removed when its PR closes.
+Preview uses current PR project source and Development-only Turnstile values. Required environment: `PR_NUMBER`, `PREVIEW_HEAD_SHA`, `CLOUDFLARE_API_TOKEN`, `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`, and `TURNSTILE_SESSION_SECRET`. The Preview deployment is PR-scoped and must be removed when its PR closes. Wrangler `name` is exactly the project ID; the PR preview name is `pr-<number>` and cleanup targets that project ID.
 
 PR-controlled source and Wrangler JSONC are built without Cloudflare credentials. The trusted deploy job validates the uploaded config against a strict allowlist before using Development credentials. It does not execute PR-controlled scripts in the credentialed job.
 

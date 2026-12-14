@@ -17,7 +17,7 @@ function assertProjectConfig(id, productionPath, previewPath, usesAi) {
   const preview = config(previewPath);
   for (const [mode, value] of [["Production", production], ["Preview", preview]]) {
     assert.deepEqual(Object.keys(value).sort(), [...baseKeys].sort(), id + " " + mode + " config must not grow undeclared bindings.");
-    assert.equal(value.name, "creator-" + id);
+    assert.equal(value.name, id);
     assert.equal(value.main, "./_worker.js");
     assert.match(value.compatibility_date, /^\d{4}-\d{2}-\d{2}$/);
     assert.equal(value.workers_dev, true);
@@ -39,15 +39,15 @@ test("both project starters scaffold static project-owned Worker configs", () =>
   for (const starter of ["react-vite", "static-site"]) {
     const production = config("starter/" + starter + "/wrangler.jsonc");
     const preview = config("starter/" + starter + "/wrangler.preview.jsonc");
-    assert.equal(production.name, "creator-{{PROJECT_ID}}");
-    assert.equal(preview.name, "creator-{{PROJECT_ID}}");
+    assert.equal(production.name, "{{PROJECT_ID}}");
+    assert.equal(preview.name, "{{PROJECT_ID}}");
     assert.deepEqual(production.previews, {});
     assert.deepEqual(preview.previews, {});
   }
 });
 
 test("the project Worker builder copies checked-in configs and does not generate them", () => {
-  const builder = read("scripts/build-project-worker.mjs");
+  const builder = read("scripts/build-worker.mjs");
   assert.match(builder, /_src\/projects/);
   assert.match(builder, /wrangler\.jsonc/);
   assert.match(builder, /wrangler\.preview\.jsonc/);
@@ -58,7 +58,7 @@ test("the project Worker builder copies checked-in configs and does not generate
 
 test("trusted artifact validation enforces project identity and environment-specific binding allowlists", () => {
   const validator = read("scripts/validate-project-worker-artifact.mjs");
-  assert.match(validator, /creator-" \+ id/);
+  assert.match(validator, /config\.name !== id/);
   assert.match(validator, /expectedPreviewBindings/);
   assert.match(validator, /usesAi/);
   assert.match(validator, /Object\.keys\(config\)\.sort\(\)/);
@@ -69,7 +69,7 @@ test("trusted artifact validation enforces project identity and environment-spec
 test("all project deployment source preparation and build entrypoints require one project", () => {
   const prepare = read("scripts/prepare-project-sources.mjs");
   const appBuilder = read("scripts/build-project.mjs");
-  const workerBuilder = read("scripts/build-project-worker.mjs");
+  const workerBuilder = read("scripts/build-worker.mjs");
   assert.match(prepare, /<preview\|production> <project-id>/);
   assert.match(prepare, /available\.find\(item => item\.id === selectedProjectId\)/);
   assert.match(appBuilder, /selection\.projects\.length!==1/);
