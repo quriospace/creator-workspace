@@ -4,12 +4,12 @@
     {
       "id": "home",
       "title": "Home",
-      "current_version": "0.1.1"
+      "current_version": "0.1.2"
     },
     {
       "id": "idea-garden",
       "title": "Idea Garden",
-      "current_version": "0.2.0"
+      "current_version": "0.2.1"
     }
   ]
 }

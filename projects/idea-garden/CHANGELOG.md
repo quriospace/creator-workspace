@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.2.1
+- Added project-owned Preview and Production Worker build/deployment commands backed by the private platform package.
+
 ## 0.2.0 — Learning Assistant integration
 - Added the independently versioned Learning Assistant domain capability, backed by AI Inference, and consumed it through the shared Learning Assistant client.
 - Added a full-width conversational AI demo using the shared capability client, with a scrollable message thread, follow-up context, suggested prompts and a new-chat action.

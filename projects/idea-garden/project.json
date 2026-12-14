@@ -4,7 +4,7 @@
   "title": "Idea Garden",
   "summary": "A private idea board demonstrating reusable workspace capabilities, including Learning Assistant, per-visitor demo identity and user-isolated data.",
   "category": "creative",
-  "current_version": "0.2.0",
+  "current_version": "0.2.1",
   "status": "building",
   "framework": "react-vite",
   "server_entry": "server/index.ts",

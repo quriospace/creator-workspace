@@ -2,7 +2,7 @@
 
 ## Current state
 
-Version 0.2.0 adds a conversational learning experience through the independently versioned Learning Assistant domain capability. Learning Assistant depends on the provider-neutral AI Inference capability; Idea Garden consumes only the Learning Assistant client and does not select a provider or model.
+Version 0.2.1 adds project-owned independent Worker deployment commands. Version 0.2.0 added a conversational learning experience through the independently versioned Learning Assistant domain capability. Learning Assistant depends on the provider-neutral AI Inference capability; Idea Garden consumes only the Learning Assistant client and does not select a provider or model.
 
 The browser keeps the visible conversation in memory for the current session and sends only bounded recent-turn context. The server does not persist conversations or log prompt/response content. Production inference remains disabled and Idea Garden remains outside the public portfolio.
 

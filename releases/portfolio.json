@@ -3,8 +3,8 @@
   "projects": [
     {
       "project_id": "home",
-      "version": "0.1.1",
-      "tag": "project/home/v0.1.1",
+      "version": "0.1.2",
+      "tag": "project/home/v0.1.2",
       "title": "Home",
       "summary": "The creator's home page and project directory.",
       "category": "platform"
