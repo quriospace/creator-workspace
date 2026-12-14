@@ -4,8 +4,8 @@ import test from "node:test";
 
 const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const validation = read(".github/workflows/validate-workspace.yml");
-const preview = read(".github/workflows/project-deploy-preview.yml");
-const production = read(".github/workflows/project-deploy-production.yml");
+const preview = read(".github/workflows/deploy-preview.yml");
+const production = read(".github/workflows/deploy-production.yml");
 const agents = read("AGENTS.md");
 const playbook = read("governance/SESSION_PLAYBOOK.md");
 
@@ -31,7 +31,7 @@ test("Preview requires an authorized project-specific comment and deploys one pr
   assert.match(preview, /PROJECT_ID/);
   assert.match(preview, /project-preview-\$\{\{ github\.run_id \}\}/);
   assert.match(preview, /_project-workers\/\$\{\{ steps\.request\.outputs\.project_id \}\}/);
-  assert.match(preview, /npm run build:worker:preview --prefix/);
+  assert.match(preview, /npm run build:preview --prefix/);
   assert.match(preview, /node_modules\/\.bin\/platform:deploy:preview/);
   assert.match(preview, /api\/projects\/\$PROJECT_ID\/health/);
   assert.match(preview, /node_modules\/\.bin\/platform:delete:preview/);
@@ -56,7 +56,7 @@ test("Production dispatches only one portfolio-selected project from validated m
   assert.match(production, /environment: Production/);
   assert.match(production, /cancel-in-progress: false/);
   assert.match(production, /releases\/portfolio\.json/);
-  assert.match(production, /npm run build:worker:production --prefix/);
+  assert.match(production, /npm run build:production --prefix/);
   assert.match(production, /node_modules\/\.bin\/platform:deploy:production/);
   assert.match(production, /Recheck main immediately before Production deployment/);
   assert.doesNotMatch(production, /build:worker"/);
@@ -65,11 +65,12 @@ test("Production dispatches only one portfolio-selected project from validated m
 test("project deployments use static per-project Wrangler configs, not a generator", () => {
   for (const path of [
     ".github/workflows/preview-projects.yml",
-    ".github/workflows/deploy-production.yml",
     "scripts/project-worker-config.mjs",
     "scripts/build-project-workers.mjs"
   ]) assert.equal(existsSync(new URL("../" + path, import.meta.url)), false, path + " must be retired");
-  assert.equal(existsSync(new URL("../scripts/build-worker.mjs", import.meta.url)), true);
+  assert.equal(existsSync(new URL("../scripts/build-deployment.mjs", import.meta.url)), true);
+  assert.equal(existsSync(new URL("../.github/workflows/deploy-preview.yml", import.meta.url)), true);
+  assert.equal(existsSync(new URL("../.github/workflows/deploy-production.yml", import.meta.url)), true);
   for (const path of [
     "projects/home/wrangler.jsonc",
     "projects/home/wrangler.preview.jsonc",

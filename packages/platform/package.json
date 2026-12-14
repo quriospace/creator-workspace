@@ -9,10 +9,10 @@
     "./deployment/production": "./src/deployment/production.mjs"
   },
   "bin": {
-    "platform:build:worker:preview": "./bin/build-worker-preview.mjs",
-    "platform:build:worker:production": "./bin/build-worker-production.mjs",
     "platform:deploy:preview": "./bin/deploy-preview.mjs",
     "platform:deploy:production": "./bin/deploy-production.mjs",
-    "platform:delete:preview": "./bin/delete-preview.mjs"
+    "platform:delete:preview": "./bin/delete-preview.mjs",
+    "platform:build:preview": "./bin/build-preview.mjs",
+    "platform:build:production": "./bin/build-production.mjs"
   }
 }

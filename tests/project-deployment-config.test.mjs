@@ -46,8 +46,8 @@ test("both project starters scaffold static project-owned Worker configs", () =>
   }
 });
 
-test("the project Worker builder copies checked-in configs and does not generate them", () => {
-  const builder = read("scripts/build-worker.mjs");
+test("the project deployment builder copies checked-in configs and does not generate them", () => {
+  const builder = read("scripts/build-deployment.mjs");
   assert.match(builder, /_src\/projects/);
   assert.match(builder, /wrangler\.jsonc/);
   assert.match(builder, /wrangler\.preview\.jsonc/);
@@ -57,7 +57,7 @@ test("the project Worker builder copies checked-in configs and does not generate
 });
 
 test("trusted artifact validation enforces project identity and environment-specific binding allowlists", () => {
-  const validator = read("scripts/validate-project-worker-artifact.mjs");
+  const validator = read("scripts/validate-deployment-artifact.mjs");
   assert.match(validator, /config\.name !== id/);
   assert.match(validator, /expectedPreviewBindings/);
   assert.match(validator, /usesAi/);
@@ -69,7 +69,7 @@ test("trusted artifact validation enforces project identity and environment-spec
 test("all project deployment source preparation and build entrypoints require one project", () => {
   const prepare = read("scripts/prepare-project-sources.mjs");
   const appBuilder = read("scripts/build-project.mjs");
-  const workerBuilder = read("scripts/build-worker.mjs");
+  const workerBuilder = read("scripts/build-deployment.mjs");
   assert.match(prepare, /<preview\|production> <project-id>/);
   assert.match(prepare, /available\.find\(item => item\.id === selectedProjectId\)/);
   assert.match(appBuilder, /selection\.projects\.length!==1/);

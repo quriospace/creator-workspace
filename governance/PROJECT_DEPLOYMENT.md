@@ -19,16 +19,16 @@ Every project deployment requires exactly one project ID. Preview selects a regi
 
 From a project directory:
 
-- `npm run build:worker:preview`
+- `npm run build:preview`
 - `npm run deploy:preview`
-- `npm run build:worker:production`
+- `npm run build:production`
 - `npm run deploy:production`
 
 The platform CLI commands prepend `platform:` to the corresponding project script intent. Credentialed deployment workflows invoke the platform deploy binaries directly from the trusted workspace checkout; they do not execute project scripts from the PR artifact or require the project directory to exist in the trusted checkout. The platform commands are:
 
-- `platform:build:worker:preview`
+- `platform:build:preview`
 - `platform:deploy:preview`
-- `platform:build:worker:production`
+- `platform:build:production`
 - `platform:deploy:production`
 - `platform:delete:preview`
 
@@ -37,7 +37,7 @@ The public APIs are separate:
 - `@creator-workspace/platform/deployment/preview`
 - `@creator-workspace/platform/deployment/production`
 
-Do not introduce a public generic environment switch. Shared code belongs in private package internals. The mode-specific modules export `buildWorkerPreview`/`deployPreview`/`deletePreview` and `buildWorkerProduction`/`deployProduction`; the generic mode parameter is private to `src/internal`.
+Do not introduce a public generic environment switch. Shared code belongs in private package internals. The mode-specific modules export `buildPreview`/`deployPreview`/`deletePreview` and `buildProduction`/`deployProduction`; the generic mode parameter is private to `src/internal`.
 
 ## Preview
 

@@ -16,7 +16,7 @@
     "test:ai-inference": "tsx --test tests/ai-inference.test.ts",
     "test:learning-assistant": "tsx --test tests/learning-assistant.test.ts",
     "test:platform-deployment": "node --test tests/platform-deployment.test.mjs",
-    "test:project-worker": "node --test tests/project-worker-config.test.mjs"
+    "test:project-deployment": "node --test tests/project-deployment-config.test.mjs"
   },
   "dependencies": {
     "react": "^19.1.1",

@@ -8,8 +8,8 @@
     "dev": "vite --host 0.0.0.0",
     "preview": "vite preview --host 0.0.0.0",
     "typecheck": "tsc --noEmit",
-    "build:worker:preview": "platform:build:worker:preview",
-    "build:worker:production": "platform:build:worker:production",
+    "build:preview": "platform:build:preview",
+    "build:production": "platform:build:production",
     "deploy:preview": "platform:deploy:preview",
     "deploy:production": "platform:deploy:production"
   },

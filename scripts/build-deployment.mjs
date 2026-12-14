@@ -6,7 +6,7 @@ import { execFileSync } from "node:child_process";
 const selection = JSON.parse(readFileSync("_src/selection.json", "utf8"));
 const [requestedMode, selectedProjectId] = process.argv.slice(2);
 if (!["preview", "production"].includes(selection.build_type) || requestedMode !== selection.build_type) {
-  throw new Error("Usage: build-worker.mjs <preview|production> <project-id>.");
+  throw new Error("Usage: build-deployment.mjs <preview|production> <project-id>.");
 }
 if (!selectedProjectId || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(selectedProjectId)) {
   throw new Error("A valid project ID is required.");

@@ -79,7 +79,7 @@ jobs:
         run: |
           set -euo pipefail
           npm install --no-package-lock --no-audit --no-fund
-          npm run build:worker:production --prefix "projects/${{ steps.select.outputs.project_id }}"
+          npm run build:production --prefix "projects/${{ steps.select.outputs.project_id }}"
       - uses: actions/upload-artifact@v4
         with:
           name: project-production-${{ github.run_id }}
@@ -129,7 +129,7 @@ jobs:
         run: npm install --no-package-lock --no-audit --no-fund --ignore-scripts
       - name: Validate the one-project Production artifact
         if: steps.freshness.outputs.deploy == 'true'
-        run: node scripts/validate-project-worker-artifact.mjs
+        run: node scripts/validate-deployment-artifact.mjs
       - name: Recheck main immediately before Production deployment
         id: final_freshness
         if: steps.freshness.outputs.deploy == 'true'

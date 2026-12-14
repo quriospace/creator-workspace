@@ -1,16 +1,16 @@
-import { buildProjectWorker, deleteProjectPreviewArtifact, deployProjectPreviewArtifact } from "../internal/deploy.mjs";
+import { buildPreviewArtifact, deletePreviewArtifact, deployPreviewArtifact } from "../internal/deploy.mjs";
 
-/** Build the selected project's Preview Worker and pinned capability closure. */
-export function buildWorkerPreview() {
-  return buildProjectWorker("preview");
+/** Build the selected project's Preview deployment artifact. */
+export function buildPreview() {
+  return buildPreviewArtifact();
 }
 
 /** Deploy a previously built and trusted-validated Preview artifact. */
 export function deployPreview() {
-  return deployProjectPreviewArtifact();
+  return deployPreviewArtifact();
 }
 
 /** Delete the selected project's PR-scoped Preview deployment. */
 export function deletePreview() {
-  return deleteProjectPreviewArtifact();
+  return deletePreviewArtifact();
 }

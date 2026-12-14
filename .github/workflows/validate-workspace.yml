@@ -77,13 +77,13 @@ jobs:
         run: npm run test:runtime
       - name: Test runtime registry assembly
         run: npm run test:runtime-registry
-      - name: Test project Worker configs and one-project build contract
-        run: npm run test:project-worker
+      - name: Test project deployment configs and one-project build contract
+        run: npm run test:project-deployment
       - name: Test platform deployment API boundaries
         run: npm run test:platform-deployment
       - name: Validate current workspace
         run: node scripts/validate-workspace.mjs
-      - name: Build workspace Preview and one selected project Worker artifact
+      - name: Build workspace Preview and one selected project deployment artifact
         env:
           VITE_SUPABASE_URL: https://test-project.supabase.co
           VITE_SUPABASE_PUBLISHABLE_KEY: playwright-public-test-key
@@ -91,13 +91,13 @@ jobs:
           VITE_TURNSTILE_SITE_KEY: playwright-test-site-key
         run: |
           npm run build:preview
-          npm run build:worker:preview --prefix projects/idea-garden
-          PROJECT_ID=idea-garden PROJECT_BUILD_TYPE=preview node scripts/validate-project-worker-artifact.mjs
+          npm run build:preview --prefix projects/idea-garden
+          PROJECT_ID=idea-garden PROJECT_BUILD_TYPE=preview node scripts/validate-deployment-artifact.mjs
       - name: Verify Preview uses Development backend variables
         run: |
           node --input-type=module <<'NODE'
           import fs from "node:fs";
-          const workflow = fs.readFileSync(".github/workflows/project-deploy-preview.yml", "utf8");
+          const workflow = fs.readFileSync(".github/workflows/deploy-preview.yml", "utf8");
           const expected = [
             "VITE_SUPABASE_URL: \u0024{{ vars.DEVELOPMENT_VITE_SUPABASE_URL }}",
             "VITE_SUPABASE_PUBLISHABLE_KEY: \u0024{{ vars.DEVELOPMENT_VITE_SUPABASE_PUBLISHABLE_KEY }}",

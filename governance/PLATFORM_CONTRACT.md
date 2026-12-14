@@ -12,9 +12,9 @@ Projects do not import the workspace Worker or platform runtime implementation f
 
 ## Package contract
 
-The first platform package is a modular package with explicit public exports. Preview exports `buildWorkerPreview`, `deployPreview`, and `deletePreview`; Production exports `buildWorkerProduction` and `deployProduction`. Their private implementation shares a parameterized builder only under `src/internal`. It is private and unpublished for now. Preview and Production deployment APIs are separate public entrypoints; shared implementation is private. Do not add a generic public environment switch. Separate packages may be extracted later when independent versioning, ownership, dependency footprint, or release cadence justify them.
+The first platform package is a modular package with explicit public exports. Preview exports `buildPreview`, `deployPreview`, and `deletePreview`; Production exports `buildProduction` and `deployProduction`. Their private implementation uses a shared mode-parameterized helper under `src/internal`, with mode-specific artifact operations exported only to the deployment modules. It is private and unpublished for now. Preview and Production deployment APIs are separate public entrypoints; shared implementation is private. Do not add a generic public environment switch. Separate packages may be extracted later when independent versioning, ownership, dependency footprint, or release cadence justify them.
 
-Projects own `build:worker:preview`, `build:worker:production`, `deploy:preview` and `deploy:production` scripts. Each delegates to the matching `platform:`-prefixed CLI binary exposed by the local package. Deployment commands currently require a Creator Workspace checkout. Project application builds remain independently runnable and do not require the platform package.
+Projects own `build:preview`, `build:production`, `deploy:preview` and `deploy:production` scripts. Each delegates to the matching `platform:`-prefixed CLI binary exposed by the local package. Deployment commands currently require a Creator Workspace checkout. Project application builds remain independently runnable and do not require the platform package.
 
 ## Release and dependency contract
 

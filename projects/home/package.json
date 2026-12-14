@@ -6,8 +6,8 @@
   "scripts": {
     "build": "npm run typecheck && node scripts/build.mjs",
     "typecheck": "tsc --noEmit",
-    "build:worker:preview": "platform:build:worker:preview",
-    "build:worker:production": "platform:build:worker:production",
+    "build:preview": "platform:build:preview",
+    "build:production": "platform:build:production",
     "deploy:preview": "platform:deploy:preview",
     "deploy:production": "platform:deploy:production"
   },
