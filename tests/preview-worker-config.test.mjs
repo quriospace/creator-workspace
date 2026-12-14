@@ -4,11 +4,10 @@ import { existsSync, readFileSync } from "node:fs";
 
 const config = JSON.parse(readFileSync(new URL("../wrangler.preview.jsonc", import.meta.url), "utf8"));
 const productionConfig = JSON.parse(readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8"));
-const workflow = readFileSync(new URL("../.github/workflows/preview-projects.yml", import.meta.url), "utf8");
+const workflow = readFileSync(new URL("../.github/workflows/deploy-project-preview.yml", import.meta.url), "utf8");
 const runtimeBuild = readFileSync(new URL("../scripts/build-runtime.sh", import.meta.url), "utf8");
 const previewBuild = readFileSync(new URL("../scripts/build-preview.sh", import.meta.url), "utf8");
 const previewWorkerBuild = readFileSync(new URL("../scripts/build-preview-worker.sh", import.meta.url), "utf8");
-const previewConfigScript = readFileSync(new URL("../scripts/prepare-preview-wrangler-config.mjs", import.meta.url), "utf8");
 
 test("Preview config enables worker-first assets and the OAuth-protected official MCP", () => {
   assert.deepEqual(config.previews.ai, { binding: "AI" });
@@ -39,41 +38,23 @@ test("Preview OAuth dependencies are pinned and isolated from the Production run
   assert.ok(!previewWorkerBuild.includes("src/worker.ts"));
 });
 
-test("trusted Preview workflow validates Development secrets and deploys generated runtime config", () => {
-  for (const name of [
-    "DEVELOPMENT_VITE_TURNSTILE_SITE_KEY",
-    "DEVELOPMENT_TURNSTILE_SECRET_KEY",
-    "DEVELOPMENT_TURNSTILE_SESSION_SECRET",
-    "DEVELOPMENT_MCP_OAUTH_PASSPHRASE",
-    "DEVELOPMENT_OAUTH_KV_NAMESPACE_ID"
-  ]) assert.ok(workflow.includes(name), "workflow must consume " + name);
-  assert.ok(workflow.includes('preview-config-${{ github.run_id }}'));
-  assert.ok(workflow.includes("_preview-config/wrangler.jsonc"));
-  assert.ok(workflow.includes("_preview-config/wrangler.preview.jsonc"));
-  assert.ok(workflow.includes("scripts/prepare-preview-wrangler-config.mjs"));
-  assert.ok(previewConfigScript.includes('binding: "OAUTH_KV"'));
-  assert.ok(previewConfigScript.includes("wrangler.preview.runtime.jsonc"));
-  assert.ok(workflow.includes("wrangler.preview.runtime.jsonc"));
-  assert.ok(workflow.includes("scripts/smoke-preview-mcp.mjs"));
-  assert.ok(workflow.includes("assert.deepStrictEqual(actual, expected"));
-  for (const rejected of [
-    "unexpected R2 binding",
-    "unexpected D1 binding",
-    "unexpected service binding",
-    "unexpected Preview variable",
-    "unexpected nested AI binding property",
-    "unexpected nested assets property",
-    "unexpected top-level property"
-  ]) assert.ok(workflow.includes(rejected), "trusted deployment policy must test " + rejected);
-  assert.ok(workflow.includes("Production Wrangler config"));
-  assert.ok(workflow.includes("Preview Wrangler config"));
-  assert.ok(!workflow.includes('includes("/mcp*")'));
-  assert.ok(!workflow.includes('includes("/sse*")'));
-  assert.ok(!workflow.includes("MCP_AUTH_MODE"));
+test("project Preview workflow builds and deploys one selected artifact with Development configuration", () => {
+  assert.ok(workflow.includes("startsWith(github.event.comment.body, '/preview ')"));
+  assert.ok(workflow.includes("Use exactly /preview <project-id>."));
+  assert.ok(workflow.includes("npm run build:worker:preview --prefix"));
+  assert.ok(workflow.includes("DEVELOPMENT_VITE_SUPABASE_URL"));
+  assert.ok(workflow.includes("DEVELOPMENT_VITE_SUPABASE_PUBLISHABLE_KEY"));
+  assert.ok(workflow.includes("DEVELOPMENT_VITE_TURNSTILE_SITE_KEY"));
+  assert.ok(workflow.includes("scripts/validate-project-worker-artifact.mjs"));
+  assert.ok(workflow.includes("npm run deploy:preview --prefix"));
+  assert.ok(workflow.includes("/api/projects/$PROJECT_ID/health"));
+  assert.doesNotMatch(workflow, /PRODUCTION_VITE_/);
 });
 
 test("local stdio config and generated Wrangler scripts are not shipped", () => {
   assert.equal(existsSync(new URL("../.mcp.json.example", import.meta.url)), false);
   assert.equal(existsSync(new URL("../scripts/create-preview-wrangler-config.mjs", import.meta.url)), false);
   assert.equal(existsSync(new URL("../scripts/check-preview-mcp-health.mjs", import.meta.url)), false);
+  assert.equal(existsSync(new URL("../scripts/prepare-preview-wrangler-config.mjs", import.meta.url)), false);
+  assert.equal(existsSync(new URL("../scripts/smoke-preview-mcp.mjs", import.meta.url)), false);
 });

@@ -8,4 +8,4 @@ If a project opts into a client capability, its package dependency uses the capa
 
 If a project needs persistence, configure separate Development and Production Supabase projects and public Vite variables as described in `BACKEND_STANDARD.md`. Add `supabase-data` to the project manifest, declare its package dependency and create a project-owned client adapter. Never put service-role keys or passwords in browser variables.
 
-An authorized owner/collaborator comments exactly `/preview` on an open PR. Preview uses synthetic data and Development values. Production deploys from validated main and immutable selected release tags. Ask a trusted adult to review cloud permissions, secrets and production settings.
+An authorized owner/collaborator comments `/preview <project-id>` on an open PR to deploy exactly one selected project. Preview uses synthetic data and Development values. Production deploys from validated main and immutable selected release tags. Ask a trusted adult to review cloud permissions, secrets and production settings.

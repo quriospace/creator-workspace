@@ -126,7 +126,7 @@ jobs:
         id: deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: node packages/platform/bin/deploy-preview.mjs
+        run: npm run deploy:preview --prefix "projects/${{ needs.build.outputs.project_id }}"
 
   smoke:
     needs: [build, deploy]

@@ -6,10 +6,10 @@
   "scripts": {
     "build": "npm run typecheck && node scripts/build.mjs",
     "typecheck": "tsc --noEmit",
-    "build:worker:preview": "node ../../packages/platform/bin/build-preview.mjs",
-    "build:worker:production": "node ../../packages/platform/bin/build-production.mjs",
-    "deploy:preview": "node ../../packages/platform/bin/deploy-preview.mjs",
-    "deploy:production": "node ../../packages/platform/bin/deploy-production.mjs"
+    "build:worker:preview": "creator-platform-build-preview",
+    "build:worker:production": "creator-platform-build-production",
+    "deploy:preview": "creator-platform-deploy-preview",
+    "deploy:production": "creator-platform-deploy-production"
   },
   "devDependencies": {
     "esbuild": "^0.25.12",

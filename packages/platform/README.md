@@ -11,7 +11,7 @@ The package is a local workspace package and is intentionally not published. Pro
 - `@creator-workspace/platform/deployment/preview`: Preview-only build and deployment API.
 - `@creator-workspace/platform/deployment/production`: Production-only build and deployment API.
 
-Preview and Production have separate APIs, CLIs, environment contracts, and Wrangler operations. Shared implementation lives under `src/internal` and is not exported. There is no public generic environment switch.
+Preview and Production have separate APIs, package-provided CLI binaries, environment contracts, and Wrangler operations. Project manifests invoke package binaries by name rather than depending on repository-relative script paths. The package exposes `creator-platform-build-preview`, `creator-platform-build-production`, `creator-platform-deploy-preview`, `creator-platform-deploy-production`, and `creator-platform-delete-preview`. Shared implementation lives under `src/internal` and is not exported. There is no public generic environment switch.
 
 ## Project commands
 

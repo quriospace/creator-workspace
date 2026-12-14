@@ -5,16 +5,12 @@ Playwright is a workspace development and test tool, not an application capabili
 ## Available execution paths
 
 - **Local:** use the workspace Playwright CLI and existing E2E suites. Local Preview builds use the standard application Worker.
-- **Hosted Preview:** every deployed PR Preview exposes Cloudflare's official [Playwright MCP package](https://github.com/cloudflare/browser-run/tree/main/packages/playwright-mcp-cloudflare) through:
-  - Streamable HTTP: the Preview URL ending in `/mcp`.
-  - Legacy SSE: the Preview URL ending in `/sse`, with companion route `/sse/message`.
+- **Project Preview:** the selected-project Preview workflow deploys one project Worker and checks its health endpoint. It does not expose the legacy workspace Preview MCP/OAuth endpoint.
 
-Both transports use the same official MCP agent and tool definitions. Use the transport supported by the MCP client under test; the repository does not provide a second local MCP server.
+Use a browser integration that is actually available in the current environment. Do not assume a hosted `/mcp` endpoint exists or claim browser verification based only on a successful build or health check.
 
 ## Verification boundary
 
-The deployed smoke test initializes both transports and checks `tools/list` schemas. This confirms MCP discovery only; it does not establish browser access, session continuity, or a complete Browser Run lifecycle. Report only behaviour that was actually observed.
+The project Preview smoke check confirms the selected project's health endpoint only. It does not establish browser rendering, user journeys, or session continuity. Report only behaviour that was actually observed.
 
-The hosted endpoint is anonymous. Use synthetic, disposable, non-sensitive content only; do not connect personal accounts or enter credentials. Cloudflare owns Browser Run sessions and quotas.
-
-See [Browser execution direction](BROWSER_EXECUTION_DIRECTION.md) for the authoritative architecture, experiment history, diagnostic findings and remaining lifecycle verification.
+Use synthetic, disposable, non-sensitive content only; do not connect personal accounts or enter credentials.

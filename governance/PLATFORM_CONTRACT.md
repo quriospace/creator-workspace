@@ -30,8 +30,8 @@ Project deployment source preparation accepts one project ID. Preview selects th
 
 ## Runtime and deployment
 
-Every project Worker contains its own selected project API, pinned capability server modules, and bundled platform runtime. It serves that project's assets and API without calling the workspace Worker. The workspace Worker remains the whole-workspace integration surface.
+Every project Worker contains its own selected project API, pinned capability server modules, and bundled platform runtime. It serves that project's assets and API without calling the workspace Worker. The workspace Worker build remains a CI/local integration artifact, not a deployment target.
 
 Preview and Production have distinct public package APIs, CLIs, configuration, and authorization checks. The package does not grant credentials. Trusted GitHub workflows and protected environments remain the deployment security boundary; PR-controlled code must never receive deployment credentials. Production requires main-branch source, explicit confirmation, and protected Production environment approval.
 
-Workspace integration Preview and Production remain separate from independent project deployment.
+Workspace-wide Preview and Production deployment workflows are retired. Each deployment run targets exactly one project.

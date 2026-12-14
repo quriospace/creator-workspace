@@ -36,4 +36,4 @@ Production uses the project's immutable release tag and requires the project to 
 
 ## Workspace integration
 
-The workspace Preview and Production Workers remain distinct integration deployments. They are not substitutes for project deployment and must not be coupled to project-specific deployment credentials or lifecycle.
+The deployment workflows build and deploy exactly one selected project per run. There is no workspace-wide project Worker deployment path. The general workspace application build remains a separate local/CI validation concern, not a deployment target.

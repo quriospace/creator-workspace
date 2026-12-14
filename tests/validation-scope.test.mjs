@@ -22,7 +22,6 @@ const cases = [
   ["independent project Worker builder",["scripts/build-project-workers.mjs"],{workspace:true}],
   ["project Worker config",["scripts/project-worker-config.mjs"],{workspace:true}],
   ["standalone project Worker entrypoint",["src/project-worker.ts"],{workspace:true,browser:true}],
-  ["independent project Preview smoke test",["scripts/smoke-project-previews.mjs"],{workspace:true}],
   ["independent project Worker test",["tests/project-worker-build.test.mjs"],{workspace:true}],
   ["Preview Worker builder",["scripts/build-preview-worker.sh"],{workspace:true}],
   ["route unit test",["tests/project-routes.test.mjs"],{workspace:true}],
@@ -61,7 +60,7 @@ test("documentation mixed with code selects all affected jobs",()=>{
 });
 test("Markdown outside known documentation locations fails safe",()=>assert.deepEqual(detectScope(["content/about.md"]),expected(all)));
 test("workflow changes select every validation job but never deployment actions",()=>{
-  for(const file of [".github/workflows/validate-workspace.yml",".github/workflows/preview-projects.yml",".github/workflows/deploy-production.yml",".github/workflows/deploy-project-preview.yml",".github/workflows/deploy-project-production.yml",".github/actions/setup-node/action.yml"]) assert.deepEqual(detectScope([file]),expected(all),file);
+  for(const file of [".github/workflows/validate-workspace.yml",".github/workflows/deploy-project-preview.yml",".github/workflows/deploy-project-production.yml",".github/actions/setup-node/action.yml"]) assert.deepEqual(detectScope([file]),expected(all),file);
 });
 test("unknown source, test, script and configuration paths fail safe",()=>{
   for(const file of ["new-root-config.toml","adapters/new-worker-adapter.ts","tests/new-suite.test.ts","scripts/new-tool.mjs",".github/dependabot.yml","config/runtime.json"]) assert.deepEqual(detectScope([file]),expected(all),file);
