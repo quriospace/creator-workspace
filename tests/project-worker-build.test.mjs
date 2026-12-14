@@ -6,6 +6,7 @@ test("project Worker names are deterministic and namespaced", () => {
   assert.equal(projectWorkerName("home"), "creator-home");
   assert.equal(projectWorkerName("idea-garden"), "creator-idea-garden");
   assert.throws(() => projectWorkerName("../bad"), /Invalid project ID/);
+  assert.throws(() => projectWorkerName("workspace-kit"), /reserved workspace Worker/);
 });
 
 test("Production project Worker config has no Preview-only AI binding", () => {

@@ -24,3 +24,11 @@ for (const [id, rawUrl] of entries) {
   assert.equal(payload.buildType, "preview");
   console.log("Independent Preview healthy: " + id + " " + base.origin);
 }
+
+if (previews.home && previews["idea-garden"]) {
+  const home = new URL(previews.home);
+  const garden = new URL(previews["idea-garden"]);
+  const response = await fetch(new URL("/projects/idea-garden/", home), { redirect: "manual" });
+  assert.equal(response.status, 302, "Home project link must redirect to the independent project Worker");
+  assert.equal(new URL(response.headers.get("location"), home).origin, garden.origin);
+}

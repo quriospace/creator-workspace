@@ -1,6 +1,7 @@
 export function projectWorkerName(id) {
   if (typeof id !== "string" || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)) throw new Error("Invalid project ID: " + id);
   const name = "creator-" + id;
+  if (name === "creator-workspace-kit") throw new Error("Project ID collides with the reserved workspace Worker name.");
   if (name.length > 63) throw new Error("Project Worker name exceeds Cloudflare's DNS label limit: " + name);
   return name;
 }

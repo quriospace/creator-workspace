@@ -151,7 +151,7 @@ jobs:
             assets: { directory: "./assets", binding: "ASSETS", not_found_handling: "404-page", run_worker_first: ["/*"] }
           });
           for (const id of expected) {
-            if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id) || ("creator-" + id).length > 63) fail("Invalid Worker identity: " + id);
+            if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id) || ("creator-" + id).length > 63 || id === "workspace-kit") fail("Invalid or reserved Worker identity: " + id);
             const dir = path.join(root, id);
             const production = JSON.parse(fs.readFileSync(path.join(dir, "wrangler.jsonc"), "utf8"));
             const preview = JSON.parse(fs.readFileSync(path.join(dir, "wrangler.preview.jsonc"), "utf8"));
