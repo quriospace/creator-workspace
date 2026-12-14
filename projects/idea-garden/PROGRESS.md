@@ -24,7 +24,7 @@ The shared Turnstile gate from merged PR #41 protects project and shared capabil
 
 ## Verification boundaries
 
-- PR #44's required validation workflow passed in run [#49137625608](https://github.com/quriospace/creator-workspace-kit/actions/runs/49137625608), including both capability test suites, workspace validation, independent Idea Garden build, Preview Worker build, browser tests, backend checks and release validation. Tests used fake providers; no live model inference or Cloudflare deployment occurred.
+- The latest full required validation before this review-fix iteration passed in run [#49143708096](https://github.com/quriospace/creator-workspace-kit/actions/runs/49143708096), including both capability test suites, workspace validation, independent Idea Garden build, Preview Worker build, browser tests, backend checks and release validation. The review fixes are awaiting their own CI run. Tests used fake providers; no live model inference or Cloudflare deployment occurred.
 - Existing browser isolation tests mock the Supabase HTTP boundary and verify app-level session scoping, UI CRUD and reload behaviour; they do not claim to exercise live Supabase.
 - Database isolation is covered separately by synthetic two-user RLS tests and policy review.
 - Turnstile-protected anonymous sign-in was manually verified in Preview before this migration. Verify the AI chat again after the new Preview build.

@@ -134,7 +134,7 @@ test("rejects malformed provider responses", async () => {
   });
   await assert.rejects(
     () => provider.generate({ messages: [{ role: "user", content: "Hello" }] }),
-    (error: unknown) => error instanceof AIInferenceError && error.category === "provider_error"
+    (error: unknown) => error instanceof AIInferenceError && error.category === "provider_error" && error.retryable === false
   );
 });
 

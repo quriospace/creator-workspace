@@ -44,4 +44,4 @@ Read `BROWSER_VERIFICATION.md` for the project-level verification contract. Live
 
 - `tests/e2e/idea-garden-isolation.spec.ts` uses two independent Playwright contexts and mocked Supabase requests to verify user-isolated UI behaviour.
 - Database isolation is covered separately by synthetic two-user SQL RLS tests.
-- Release request `releases/requests/idea-garden-v0.1.0.json` records the initial immutable version. Version 0.2.0 adds the Learning Assistant integration and has a separate tag-only release request. Public portfolio selection requires a separate reviewed publish request; Idea Garden remains unpublished.
+- Release request `releases/requests/idea-garden-v0.2.0.json` records the current Learning Assistant integration. The historical `0.1.0` and `0.1.1` releases remain in the append-only changelog; the `0.1.1` release request records the `supabase-data@1.1.0` dependency alignment. Public portfolio selection requires a separate reviewed publish request; Idea Garden remains unpublished.

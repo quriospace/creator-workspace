@@ -28,7 +28,8 @@ Learning Assistant exposes `@creator-workspace/learning-assistant`:
 ## Safety, privacy and access
 
 - Learner messages and prior conversation are untrusted user content, separate from trusted system instructions.
-- Request bodies, input, context and output are bounded. An unusable response receives at most one retry from the original trusted messages; malformed drafts are never fed back into the model.
+- Request bodies, input, context and output are bounded. Oversized output and provider-reported length stops are rejected and receive at most one retry from the original trusted messages; no validated response is silently sliced. Malformed drafts are never fed back into the model.
+- Teen safety instructions explicitly prohibit self-harm methods, plans, encouragement and concealment advice; disclosures receive supportive trusted-adult escalation guidance.
 - Prompts, responses and conversation history are not logged or persisted. Project-side transcripts are transient and bounded.
 - Shared Turnstile protection applies to project and capability APIs by default. Turnstile is bot protection, not identity, authorization, rate limiting or cost control.
 - AI-specific rate limiting, usage accounting, aggregate cost controls and an operator-controlled kill switch are not implemented. They are prerequisites before broad access.

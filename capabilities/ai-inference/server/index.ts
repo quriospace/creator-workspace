@@ -122,7 +122,7 @@ function normalizeFinishReason(value: unknown): GenerationResult["finishReason"]
 function normalizeWorkersAIResponse(value: unknown): GenerationResult {
   const response = record(value);
   if (typeof response.response !== "string") {
-    throw new AIInferenceError("provider_error", "The AI provider returned an unusable response.", true);
+    throw new AIInferenceError("provider_error", "The AI provider returned an unusable response.");
   }
 
   const usage = record(response.usage);

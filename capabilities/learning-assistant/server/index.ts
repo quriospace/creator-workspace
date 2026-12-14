@@ -7,7 +7,7 @@ type AIInferenceService = {
   generate(request: {
     messages: Array<{ role: "system" | "user" | "assistant"; content: string }>;
     options?: { temperature?: number; maxOutputTokens?: number };
-  }): Promise<{ text: string }>;
+  }): Promise<{ text: string; finishReason?: "stop" | "length" | "other" }>;
 };
 function inferenceService(context: ApiContext<LearningAssistantEnvironment>) {
   return context.capabilities["ai-inference"] as AIInferenceService | undefined;
@@ -66,7 +66,7 @@ function hasInternalScaffolding(value: string) {
 }
 
 function isLearnerFacingResponse(value: string, allowCode: boolean) {
-  if (value.length < 12 || hasInternalScaffolding(value)) return false;
+  if (value.length < 12 || value.length > MAX_OUTPUT_CHARS || hasInternalScaffolding(value)) return false;
   if (/(?:^|\n)\s*\d+[.)]\s*(?:what|which|who|where|when|why|how)\s*$/i.test(value)) return false;
   if (!allowCode && /[\x60]{3}|\|/.test(value)) return false;
   return true;
@@ -191,6 +191,8 @@ async function generate(context: ApiContext<LearningAssistantEnvironment>) {
         ],
         options: { maxOutputTokens: strictRetry ? 512 : MAX_OUTPUT_TOKENS, temperature: 0.1 }
       });
+      // A provider length stop is incomplete even when cleanup leaves a plausible sentence.
+      if (result.finishReason === "length") return "";
       return cleanModelResponse(result.text, allowCode);
     }
     let cleaned = await generateAttempt(false);
@@ -201,7 +203,7 @@ async function generate(context: ApiContext<LearningAssistantEnvironment>) {
     if (!isLearnerFacingResponse(cleaned, allowCode)) {
       return json({ error: "AI couldn't produce a clear answer. Please try again." }, 502);
     }
-    return json({ response: cleaned.slice(0, MAX_OUTPUT_CHARS) });
+    return json({ response: cleaned });
   } catch { return json({ error: "The AI service is temporarily unavailable. Please try again later." }, 503); }
 }
 export const capability: CapabilityModule<LearningAssistantEnvironment> = {

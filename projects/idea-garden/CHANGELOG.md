@@ -6,6 +6,11 @@
 - Kept the visible conversation in browser memory and sent only bounded recent turns as context; the capability does not persist chat history.
 - Preserved concise learner-facing response guidance, bounded output, trusted educational safety instructions and availability/loading/error states in Learning Assistant. The domain capability uses AI Inference's role-based message contract; learner messages and prior turns remain untrusted user content. Production AI remains disabled; shared Turnstile protection applies to Preview capability APIs.
 
+## 0.1.1 — Release requested
+- Pin the project to the publishable `supabase-data@1.1.0` capability release.
+- Align the independently buildable package dependency with the capability version.
+- Keep the project out of the public portfolio; this is a tag-only project release.
+
 ## 0.1.0 — Release requested
 - Added Idea Garden as a full-stack sample app for the creator workspace kit.
 - Demonstrates per-visitor anonymous demo identity, Turnstile CAPTCHA, Supabase persistence and RLS-protected CRUD.
