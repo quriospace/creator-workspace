@@ -451,12 +451,12 @@ jobs:
       - name: Deploy every registered project to its isolated PR Preview
         id: project_previews
         env:
-          CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
-          TURNSTILE_SITE_KEY: \${{ vars.DEVELOPMENT_VITE_TURNSTILE_SITE_KEY }}
-          TURNSTILE_SECRET_KEY: \${{ secrets.DEVELOPMENT_TURNSTILE_SECRET_KEY }}
-          TURNSTILE_SESSION_SECRET: \${{ secrets.DEVELOPMENT_TURNSTILE_SESSION_SECRET }}
-          PR_NUMBER: \${{ github.event.issue.number }}
-          HEAD_SHA: \${{ needs.build.outputs.head_sha }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          TURNSTILE_SITE_KEY: ${{ vars.DEVELOPMENT_VITE_TURNSTILE_SITE_KEY }}
+          TURNSTILE_SECRET_KEY: ${{ secrets.DEVELOPMENT_TURNSTILE_SECRET_KEY }}
+          TURNSTILE_SESSION_SECRET: ${{ secrets.DEVELOPMENT_TURNSTILE_SESSION_SECRET }}
+          PR_NUMBER: ${{ github.event.issue.number }}
+          HEAD_SHA: ${{ needs.build.outputs.head_sha }}
         run: |
           set -euo pipefail
           secrets_file="$RUNNER_TEMP/project-preview-secrets.json"
@@ -494,7 +494,6 @@ jobs:
     env:
       E2E_BASE_URL: ${{ needs.deploy.outputs.preview_url }}
       MCP_ENDPOINT: ${{ needs.deploy.outputs.preview_url }}
-    env:
       PROJECT_PREVIEW_URLS: ${{ needs.deploy.outputs.project_preview_urls }}
     steps:
       - name: Check out the exact prospective merge commit for its smoke test
@@ -672,7 +671,7 @@ jobs:
       - name: Delete every registered project's PR Preview
         if: steps.marker.outputs.active == 'true'
         env:
-          CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           set -euo pipefail
           wrangler="$RUNNER_TEMP/wrangler/node_modules/.bin/wrangler"

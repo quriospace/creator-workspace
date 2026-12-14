@@ -221,7 +221,7 @@ jobs:
       - name: Deploy each Production portfolio project to its own Worker
         if: steps.deploy_freshness.outputs.deploy == 'true'
         env:
-          CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           set -euo pipefail
           wrangler="$RUNNER_TEMP/wrangler/node_modules/.bin/wrangler"
