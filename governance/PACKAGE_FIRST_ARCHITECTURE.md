@@ -375,3 +375,44 @@ These decisions should be resolved only when the pilot or a concrete consumer re
 8. **Decentralize functionality, not privileged governance or security authority.**
 9. **Prefer standard package tooling over custom registries and release machinery unless a proven platform requirement justifies custom behaviour.**
 10. **Migrate by proving one real application/library pair before redesigning the entire workspace.**
+
+
+## 14. Per-application Workers and pull-request Previews
+
+The preferred deployment topology is **one independently deployed Production Worker per application**, with branch/PR Previews isolated from that application's Production Worker.
+
+### Hostname convention
+
+For an application whose Worker name is `ideagarden`:
+
+- **Production:** `ideagarden.quriospace.workers.dev`
+- **Pull request 1 Preview:** `pr1-ideagarden.quriospace.workers.dev`
+- **Pull request 2 Preview:** `pr2-ideagarden.quriospace.workers.dev`
+
+The pattern generalizes to each application: one stable Production Worker name, and a Preview alias that identifies the pull request followed by the application Worker name.
+
+Cloudflare's workers.dev hostname is formed as `<worker-name>.<account-subdomain>.workers.dev`. Cloudflare Worker Previews use the form `<preview-name>-<worker-name>.<account-subdomain>.workers.dev`; this matches the desired hostname shape when the preview alias is `pr<number>` and the application Worker name is stable. The deployment implementation must explicitly configure or derive that PR-number alias from the GitHub pull request. If the selected Cloudflare Preview workflow cannot provide that alias directly, use a documented adapter-managed mapping rather than silently changing the public hostname convention.
+
+### Isolation and lifecycle
+
+- Production deploys only from the protected production branch/release process to the application's stable Worker.
+- Each open pull request receives its own Preview identity and URL. New commits to that pull request update its Preview without changing Production or another PR's Preview.
+- Preview bindings, environment variables, and secrets are distinct from Production. Preview uses test resources and synthetic/non-sensitive data.
+- Preview deployments must not receive Production credentials or write access to Production resources.
+- The PR workflow reports the stable Preview URL and the specific deployment/commit identity for review.
+- Closing a pull request or deleting its source branch must trigger Preview cleanup, or a documented reconciliation process must remove stale previews. Cleanup behaviour must be verified against the selected Cloudflare Preview mechanism; do not assume branch closure automatically deletes every associated resource.
+- Production rollback targets a previously recorded immutable artifact. Preview cleanup must not affect the Production Worker.
+
+Cloudflare documents branch Previews as isolated environments with their own variables, secrets, bindings, and observability. It also distinguishes a stable Preview URL (latest deployment for that branch) from a deployment URL (one specific deployment). The platform should retain the stable PR alias for review and record the immutable deployment URL or artifact identity for auditability.
+
+### Project-owned intent and centrally managed authority
+
+An application package declares whether it opts into Production and PR Preview deployment, its stable Worker identity, and any non-secret environment/resource requirements. The shared deployment tooling interprets that intent.
+
+The application manifest does not own credentials, account identifiers that grant authority, or production approval. Trusted CI configuration and the deployment control plane own provider credentials, resource provisioning, access policies, approval gates, and cleanup authorization.
+
+This topology intentionally replaces the current single workspace Worker deployment as the long-term default for independent applications. A workspace-level integration deployment may remain as an optional test surface, but it is not the Production owner of every application.
+
+### Operational note
+
+Cloudflare describes `workers.dev` as suitable for getting started and personal/hobby projects, and recommends a custom domain or Workers route for business-critical Production services. The hostname convention above is the selected initial topology for this platform; before treating it as a business-critical public production endpoint, review whether the application should move to a custom domain. The application/Worker ownership model remains the same either way.
