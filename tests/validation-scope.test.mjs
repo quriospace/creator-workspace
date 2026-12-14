@@ -47,7 +47,7 @@ const cases = [
 ];
 for (const [name,files,scopes] of cases) test("scope mapping: "+name,()=>assert.deepEqual(detectScope(files),expected(scopes)));
 test("known documentation-only changes select no application jobs",()=>{
-  assert.deepEqual(detectScope(["README.md","AGENTS.md","governance/TESTING.md","docs/architecture.md","releases/requests/README.md","LICENSE","NOTICE.txt"]),empty);
+  assert.deepEqual(detectScope(["README.md","AGENTS.md","governance/TESTING.md","docs/architecture.md","docs/proposals/INDEPENDENT_PACKAGES.md","releases/requests/README.md","LICENSE","NOTICE.txt"]),empty);
 });
 test("documentation mixed with code selects all affected jobs",()=>{
   assert.deepEqual(detectScope(["governance/TESTING.md","projects/demo/src/App.tsx","supabase/migrations/001.sql"]),expected({workspace:true,backend:true,browser:true}));
@@ -57,7 +57,7 @@ test("workflow changes select every validation job but never deployment actions"
   for(const file of [".github/workflows/validate-workspace.yml",".github/workflows/preview-projects.yml",".github/workflows/deploy-production.yml",".github/actions/setup-node/action.yml"]) assert.deepEqual(detectScope([file]),expected(all),file);
 });
 test("unknown source, test, script and configuration paths fail safe",()=>{
-  for(const file of ["new-root-config.toml","adapters/new-worker-adapter.ts","tests/new-suite.test.ts","scripts/new-tool.mjs",".github/dependabot.yml","config/runtime.json"]) assert.deepEqual(detectScope([file]),expected(all),file);
+  for(const file of ["new-root-config.toml","adapters/new-worker-adapter.ts","tests/new-suite.test.ts","scripts/new-tool.mjs",".github/dependabot.yml","config/runtime.json"]) assert.deepEqual(detectScope([file]),expected(all));
 });
 test("combined changes union selected jobs",()=>{
   assert.deepEqual(detectScope(["governance/TESTING.md","scripts/project-routes.mjs","supabase/migrations/example.sql","releases/requests/demo-v1.0.0.json"]),expected({workspace:true,backend:true,release:true,release_tags:true}));
@@ -76,7 +76,6 @@ test("root dependency lockfiles and Wrangler config select all validation jobs",
     assert.deepEqual(detectScope([file]),expected(all),file);
   }
 });
-
 test("an unavailable push base selects every validation group but never release-tag creation",()=>{
   assert.deepEqual(detectScope([],{runAll:true}),expected({workspace:true,backend:true,browser:true,release:true}));
 });
@@ -85,4 +84,14 @@ test("the validation workflow preserves the event's original push before SHA",()
   assert.match(workflow,/PUSH_BEFORE_SHA:\s*\$\{\{\s*github\.event\.before\s*\}\}/);
   assert.doesNotMatch(workflow,/git rev-parse HEAD\^/);
   assert.doesNotMatch(workflow,/PUSH_BEFORE_SHA\s*=\s*\$\(/);
+});
+test("draft PRs skip the validation jobs and active PR events still trigger validation",()=>{
+  const workflow=readFileSync(new URL("../.github/workflows/validate-workspace.yml",import.meta.url),"utf8");
+  const scope=workflow.match(/  scope:\n([\s\S]*?)\n  workspace:/)?.[1] ?? "";
+  const draft=workflow.match(/  draft-pr:\n([\s\S]*?)\n  scope:/)?.[1] ?? "";
+  const required=workflow.match(/  required:\n([\s\S]*?)\n  create-release-tags:/)?.[1] ?? "";
+  assert.match(workflow,/types:\s*\[opened, reopened, ready_for_review, synchronize\]/);
+  assert.match(scope,/if:\s*\$\{\{\s*github\.event_name\s*!=\s*'pull_request'\s*\|\|\s*github\.event\.pull_request\.draft\s*==\s*false\s*\}\}/);
+  assert.match(draft,/github\.event_name\s*==\s*'pull_request'\s*&&\s*github\.event\.pull_request\.draft\s*==\s*true/);
+  assert.match(required,/always\(\)\s*&&\s*\(github\.event_name\s*!=\s*'pull_request'/);
 });
