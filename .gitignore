@@ -6,6 +6,7 @@ _build/
 _preview/
 _runtime-source/
 src/generated/runtime-registry.ts
+src/generated/project-runtime-registry.ts
 .wrangler/
 .dev.vars*
 .env
