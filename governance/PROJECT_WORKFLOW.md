@@ -8,6 +8,7 @@ Add capability IDs to `project.json` when needed. Client capabilities are consum
 
 Capabilities live in `capabilities/<id>/`; their manifest declares client/server entry points, client package name/dependencies and other capability dependencies. Server services are injected by the runtime. Do not hand-edit a central project registry or copy capability internals.
 
+The workspace assembler builds Preview projects from current PR source and Production projects from immutable release tags. It assembles only the resulting project artifacts with platform/capability runtime code; it does not compile project source. Search matching branches and open PRs before starting. Preview and test the branch, then open one coherent PR to main. Never commit directly to main.
 
 ## Project security features
 

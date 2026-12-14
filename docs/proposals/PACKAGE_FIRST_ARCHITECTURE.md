@@ -39,7 +39,7 @@ This is a target architecture, not a claim that the existing repository has alre
 - Making every package public. Packages may be private, internal, or unpublished application artifacts.
 - Making npm the deployment control plane, secrets store, approval system, or runtime.
 - Requiring all packages to be authored in this repository.
-- Defining or changing deployment topology. The existing workspace Worker remains the current operating model; independent project deployment is a separate workstream.
+- Defining or changing deployment topology or hosting lifecycle.
 - Migrating the current implementation as part of this architecture-documentation change.
 
 ## 3. Package model
@@ -168,7 +168,7 @@ An application must be able to:
 6. Pin and deliberately upgrade its dependencies.
 7. Continue operating without an undocumented dependency on another application.
 
-Deployment topology and hosting lifecycle are deliberately outside this package-first proposal. The existing workspace Worker remains unchanged by this architecture direction; independent project deployment is tracked separately.
+Deployment topology and hosting lifecycle are deliberately outside this package-first proposal.
 
 The kit may provide optional templates, SDKs, runtime packages, build tools, and hosted services. It must not become a hidden source-code dependency of the application.
 
@@ -259,7 +259,7 @@ Migration should be incremental. The current implementation has useful independe
 
 Use one existing application and one genuinely reusable library to prove the target contract end to end.
 
-- Choose an existing application as the pilot; Idea Garden is a candidate.
+- Choose an existing application with a real reusable library boundary.
 - Identify one real reusable unit with a clean API and extract it into a separately versioned library package.
 - Give both packages standard package identity, versions, dependencies, scripts, documentation, and tests.
 - Publish or otherwise distribute the library through an npm-compatible registry and consume it as a normal package dependency.
@@ -300,7 +300,7 @@ Use one existing application and one genuinely reusable library to prove the tar
 - Publish packages with verifiable source-to-artifact provenance.
 - Keep application build outputs portable and independently verifiable.
 
-Deployment tooling, hosting topology, Preview lifecycle, and Production authorization are explicitly excluded from this package-first migration and are handled by a separate deployment initiative.
+Deployment tooling, hosting topology, Preview lifecycle, and Production authorization are explicitly excluded from this package-first migration.
 
 ### Goal 6 — Retire legacy mechanisms
 

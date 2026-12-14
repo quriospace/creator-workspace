@@ -22,7 +22,7 @@ const workspaceScripts = new Set([
   "scripts/detect-validation-scope.mjs", "scripts/build-capabilities.mjs",
   "scripts/build-project.mjs", "scripts/prepare-project-sources.mjs",
   "scripts/test-independent-project-build.mjs", "scripts/create-project.mjs",
-  "scripts/generate-runtime-registry.mjs", "scripts/project-routes.mjs",
+  "scripts/generate-runtime-registry.mjs", "scripts/build-project-workers.mjs", "scripts/project-worker-config.mjs", "scripts/project-routes.mjs",
   "scripts/validate-workspace.mjs", "scripts/validate-preview-artifact.mjs",
   "scripts/build-worker-assets.sh", "scripts/build-preview.sh",
   "scripts/build-runtime.sh", "scripts/build-site.sh", "scripts/build-test-site.sh", "scripts/build-preview-worker.sh",
@@ -67,7 +67,7 @@ export function detectScope(files, { runAll = false } = {}) {
     if (file.startsWith("tests/")) {
       if (["tests/validation-scope.test.mjs", "tests/project-routes.test.mjs",
         "tests/runtime.test.ts", "tests/runtime-registry.test.mjs", "tests/ai-inference.test.ts", "tests/learning-assistant.test.ts",
-        "tests/preview-worker-config.test.mjs", "tests/preview-worker-routing.test.mjs"].includes(file)) scope.workspace = true;
+        "tests/preview-worker-config.test.mjs", "tests/preview-worker-routing.test.mjs", "tests/project-worker-build.test.mjs"].includes(file)) scope.workspace = true;
       else if (file === "tests/release-requests.test.mjs") scope.release = true;
       else selectAllValidation(scope);
       continue;

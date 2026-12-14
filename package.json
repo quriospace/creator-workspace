@@ -6,7 +6,7 @@
   "scripts": {
     "test:e2e": "playwright test",
     "test:runtime": "tsx --test tests/runtime.test.ts tests/turnstile.test.ts tests/supabase-data.test.ts tests/preview-worker-router.test.mjs tests/preview-mcp-oauth-turnstile.test.mjs",
-    "test:runtime-registry": "node --test tests/runtime-registry.test.mjs",
+    "test:runtime-registry": "node --test tests/runtime-registry.test.mjs tests/project-worker-build.test.mjs",
     "build:worker": "bash scripts/build-worker-assets.sh",
     "build:preview": "bash scripts/build-preview.sh",
     "build:runtime": "bash scripts/build-runtime.sh",

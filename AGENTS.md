@@ -22,5 +22,5 @@ Preview is the pre-merge integration environment: a trusted `/preview` comment o
 
 - Inspect `main`, open PRs, and matching branches; reuse an existing PR when the work belongs to it.
 - Keep work in a draft PR while implementation is in progress. Draft PR events skip validation; marking the completed PR ready starts validation, and later commits to an active PR rerun it.
-- Use `.github/pull_request_template.md` for PR descriptions. Do not mark a PR ready just to obtain checks. Request Preview only through the documented `/preview` flow when needed.
+- Keep PR descriptions accurate and concise. Do not mark a PR ready just to obtain checks. Request Preview only through the documented `/preview` flow when needed.
 - Never merge without explicit user approval.
