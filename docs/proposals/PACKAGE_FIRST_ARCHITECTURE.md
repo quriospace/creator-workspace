@@ -1,6 +1,6 @@
 # Package-First Platform Architecture
 
-**Status:** Proposed target architecture  
+**Status:** Target architecture; first implementation slice is being added  
 **Scope:** Architecture and migration direction only. This document does not change the current build, release, runtime, or deployment implementation.
 
 ## 1. Executive summary
@@ -39,7 +39,6 @@ This is a target architecture, not a claim that the existing repository has alre
 - Making every package public. Packages may be private, internal, or unpublished application artifacts.
 - Making npm the deployment control plane, secrets store, approval system, or runtime.
 - Requiring all packages to be authored in this repository.
-- Defining or changing deployment topology or hosting lifecycle.
 - Migrating the current implementation as part of this architecture-documentation change.
 
 ## 3. Package model
@@ -168,7 +167,7 @@ An application must be able to:
 6. Pin and deliberately upgrade its dependencies.
 7. Continue operating without an undocumented dependency on another application.
 
-Deployment topology and hosting lifecycle are deliberately outside this package-first proposal.
+Application source and portable build outputs remain independent from hosting. The platform may provide separate deployment tooling and hosting adapters without making them application runtime dependencies.
 
 The kit may provide optional templates, SDKs, runtime packages, build tools, and hosted services. It must not become a hidden source-code dependency of the application.
 
@@ -216,7 +215,7 @@ A standard build flow should:
 4. Produce a portable application output that does not depend on workspace-relative source paths.
 5. Record source commit, package versions, dependency graph, and artifact identity where available.
 
-The workspace may continue to orchestrate integration and deployment using its existing operating model. This document does not redesign that process or prescribe per-application Workers, Preview hostnames, provider adapters, deployment credentials, or deployment lifecycle.
+The workspace may orchestrate integration deployments, while the platform package may provide project-specific deployment tooling as a separate concern. The current implementation uses one selected project per independent deployment run and bundles required platform runtime code into that project's Worker. GitHub workflows and protected environments—not the package—authorize credentialed deployments.
 
 
 
@@ -300,7 +299,7 @@ Use one existing application and one genuinely reusable library to prove the tar
 - Publish packages with verifiable source-to-artifact provenance.
 - Keep application build outputs portable and independently verifiable.
 
-Deployment tooling, hosting topology, Preview lifecycle, and Production authorization are explicitly excluded from this package-first migration.
+Project deployment tooling is the first platform-package consumer. Hosting credentials, Preview lifecycle authorization, and Production approval remain governed by trusted GitHub workflows and protected environments.
 
 ### Goal 6 — Retire legacy mechanisms
 
@@ -316,7 +315,7 @@ Only after all consumers have migrated:
 
 The following require focused design decisions and should not be guessed during the initial migration:
 
-1. **Registry and namespace:** public npm, private npm organization, GitHub Packages, or a combination; final package scope and naming policy.
+1. **Registry and namespace:** package distribution is deferred; the initial platform package remains private and unpublished. Select a registry and final package scope only when standalone deployment consumption is required.
 2. **Package metadata schema:** exact platform metadata file, schema versioning, and validation.
 3. **Repository strategy:** separate repository per package versus monorepo for selected related packages. Both must produce the same package contract.
 4. **Application distribution:** whether application packages are published as private npm artifacts, distributed as source repositories, or both.

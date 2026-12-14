@@ -4,7 +4,11 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "build": "node scripts/build.mjs"
+    "build": "node scripts/build.mjs",
+    "build:worker:preview": "node ../../packages/platform/bin/build-preview.mjs",
+    "build:worker:production": "node ../../packages/platform/bin/build-production.mjs",
+    "deploy:preview": "node ../../packages/platform/bin/deploy-preview.mjs",
+    "deploy:production": "node ../../packages/platform/bin/deploy-production.mjs"
   },
   "devDependencies": {
     "esbuild": "^0.25.12"

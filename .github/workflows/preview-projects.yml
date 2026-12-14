@@ -76,7 +76,6 @@ jobs:
           test -n "$VITE_SUPABASE_PUBLISHABLE_KEY" || { echo "Missing repository variable DEVELOPMENT_VITE_SUPABASE_PUBLISHABLE_KEY"; exit 1; }
           test -n "$VITE_TURNSTILE_SITE_KEY" || { echo "Missing repository variable DEVELOPMENT_VITE_TURNSTILE_SITE_KEY"; exit 1; }
           npm run build:preview
-          node scripts/build-project-workers.mjs preview
       - name: Validate the generated Preview artifact
         run: node scripts/validate-preview-artifact.mjs _site
       - name: Package PR Wrangler configuration for trusted deployment validation
@@ -96,12 +95,6 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 1
-      - uses: actions/upload-artifact@v4
-        with:
-          name: project-workers-${{ github.run_id }}
-          path: _project-workers/
-          if-no-files-found: error
-          retention-days: 1
 
   deploy:
     needs: build
@@ -109,7 +102,6 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       preview_url: ${{ steps.preview.outputs.preview_url }}
-      project_preview_urls: ${{ steps.project_previews.outputs.urls }}
     permissions:
       contents: read
       pull-requests: write
@@ -127,54 +119,6 @@ jobs:
         with:
           name: preview-assets-${{ github.run_id }}
           path: _site
-      - uses: actions/download-artifact@v4
-        with:
-          name: project-workers-${{ github.run_id }}
-          path: _project-workers
-      - name: Validate independent project Worker artifacts against trusted configuration
-        run: |
-          node --input-type=module <<'NODE'
-          import assert from "node:assert/strict";
-          import fs from "node:fs";
-          import path from "node:path";
-          const root = "_project-workers";
-          const fail = message => { throw new Error("Independent Worker artifact validation failed: " + message); };
-          const manifest = JSON.parse(fs.readFileSync(path.join(root, "manifest.json"), "utf8"));
-          const expected = JSON.parse(fs.readFileSync("_site/portfolio/portfolio.json", "utf8")).projects.map(item => item.project_id).sort();
-          if (manifest.schema_version !== 1 || manifest.build_type !== "preview" ||
-              JSON.stringify(manifest.projects) !== JSON.stringify(expected)) fail("Project selection does not match the validated workspace artifact.");
-          const dirs = fs.readdirSync(root).filter(name => fs.statSync(path.join(root, name)).isDirectory()).sort();
-          assert.deepStrictEqual(dirs, expected, "Worker directories must match the selected project set");
-          const base = id => ({
-            "$schema": "node_modules/wrangler/config-schema.json", name: "creator-" + id,
-            main: "./_worker.js", compatibility_date: "2026-11-29", workers_dev: true, previews: {},
-            assets: { directory: "./assets", binding: "ASSETS", not_found_handling: "404-page", run_worker_first: ["/*"] }
-          });
-          for (const id of expected) {
-            if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id) || ("creator-" + id).length > 63 || id === "workspace-kit") fail("Invalid or reserved Worker identity: " + id);
-            const dir = path.join(root, id);
-            const production = JSON.parse(fs.readFileSync(path.join(dir, "wrangler.jsonc"), "utf8"));
-            const preview = JSON.parse(fs.readFileSync(path.join(dir, "wrangler.preview.jsonc"), "utf8"));
-            assert.deepStrictEqual(production, base(id), "Production Worker config must match trusted schema for " + id);
-            const previewExpected = base(id);
-            previewExpected.previews = { ai: { binding: "AI" }, vars: { AI_ENABLED: "true", AI_MODEL: "@cf/meta/llama-3.1-8b-instruct-fast" } };
-            assert.deepStrictEqual(preview, previewExpected, "Preview Worker config must match trusted schema for " + id);
-            const worker = path.join(dir, "_worker.js"), index = path.join(dir, "assets", "index.html");
-            if (!fs.statSync(worker).isFile() || fs.statSync(worker).size < 100) fail("Missing or invalid Worker bundle: " + id);
-            if (!fs.statSync(index).isFile()) fail("Missing project index.html: " + id);
-            if (fs.existsSync(path.join(dir, "assets", "server.js"))) fail("Server module leaked into public assets: " + id);
-            const inspect = current => {
-              for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
-                const file = path.join(current, entry.name), lower = entry.name.toLowerCase();
-                if (entry.isSymbolicLink() || [".git","node_modules",".wrangler",".dev.vars",".npmrc",".netrc","credentials","credentials.json","secrets.json","token.json"].includes(lower) ||
-                    lower === ".env" || lower.startsWith(".env.") || /\.(pem|key|p12|pfx)$/i.test(lower)) fail("Forbidden artifact content: " + file);
-                if (entry.isDirectory()) inspect(file);
-              }
-            };
-            inspect(dir);
-          }
-          console.log("Validated " + expected.length + " independent project Worker artifact(s).");
-          NODE
       - name: Download the PR's validated Wrangler configuration inputs
         uses: actions/download-artifact@v4
         with:
@@ -448,43 +392,7 @@ jobs:
           preview_url="$(printf '%s\n' "$json" | jq -er '.preview.urls[0]')"
           echo "preview_url=$preview_url" >> "$GITHUB_OUTPUT"
           echo "Preview deployment includes its scoped secret bindings."
-      - name: Deploy every registered project to its isolated PR Preview
-        id: project_previews
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          TURNSTILE_SITE_KEY: ${{ vars.DEVELOPMENT_VITE_TURNSTILE_SITE_KEY }}
-          TURNSTILE_SECRET_KEY: ${{ secrets.DEVELOPMENT_TURNSTILE_SECRET_KEY }}
-          TURNSTILE_SESSION_SECRET: ${{ secrets.DEVELOPMENT_TURNSTILE_SESSION_SECRET }}
-          PR_NUMBER: ${{ github.event.issue.number }}
-          HEAD_SHA: ${{ needs.build.outputs.head_sha }}
-        run: |
-          set -euo pipefail
-          secrets_file="$RUNNER_TEMP/project-preview-secrets.env"
-          trap 'rm -f "$secrets_file"' EXIT
-          node --input-type=module <<'NODE'
-          import fs from "node:fs";
-          const values = {
-            TURNSTILE_SITE_KEY: process.env.TURNSTILE_SITE_KEY,
-            TURNSTILE_SECRET_KEY: process.env.TURNSTILE_SECRET_KEY,
-            TURNSTILE_SESSION_SECRET: process.env.TURNSTILE_SESSION_SECRET
-          };
-          for (const [name, value] of Object.entries(values)) if (typeof value !== "string" || !value) throw new Error("Missing project Preview secret " + name);
-          if (values.TURNSTILE_SESSION_SECRET.length < 32) throw new Error("Project Preview session secret must contain at least 32 characters.");
-          const contents = Object.entries(values).map(([name, value]) => name + "=" + JSON.stringify(value)).join("\n") + "\n";
-          fs.writeFileSync(process.env.RUNNER_TEMP + "/project-preview-secrets.env", contents, { mode: 0o600 });
-          NODE
-          wrangler="$RUNNER_TEMP/wrangler/node_modules/.bin/wrangler"
-          urls='{}'
-          for config in _project-workers/*/wrangler.preview.jsonc; do
-            id="$(basename "$(dirname "$config")")"
-            output="$("$wrangler" preview --ignore-base-config --config "$config" --secrets-file "$secrets_file" --name "pr-$PR_NUMBER" --tag "$HEAD_SHA" --message "PR #$PR_NUMBER project $id preview for $HEAD_SHA" --json)"
-            printf '%s\n' "$output"
-            json="$(printf '%s\n' "$output" | sed -n '/^{/,$p')"
-            url="$(printf '%s\n' "$json" | jq -er '.preview.urls[0]')"
-            urls="$(jq -cn --arg id "$id" --arg url "$url" --argjson current "$urls" '$current + {($id):$url}')"
-          done
-          echo "urls=$urls" >> "$GITHUB_OUTPUT"
-          echo "$urls"
+
 
   smoke:
     needs: [build, deploy]
@@ -495,7 +403,6 @@ jobs:
     env:
       E2E_BASE_URL: ${{ needs.deploy.outputs.preview_url }}
       MCP_ENDPOINT: ${{ needs.deploy.outputs.preview_url }}
-      PROJECT_PREVIEW_URLS: ${{ needs.deploy.outputs.project_preview_urls }}
     steps:
       - name: Check out the exact prospective merge commit for its smoke test
         uses: actions/checkout@v4
@@ -509,8 +416,6 @@ jobs:
       - run: npm install --no-package-lock --no-audit --no-fund
       - name: Verify OAuth protection and metadata for Streamable HTTP and SSE
         run: node scripts/smoke-preview-mcp.mjs
-      - name: Smoke-test every independent project Preview
-        run: node scripts/smoke-project-previews.mjs
       - run: npx playwright install --with-deps chromium
       - name: Smoke-test the deployed Preview and its generated project manifest
         run: npx playwright test tests/e2e/portfolio-smoke.spec.ts
@@ -527,7 +432,6 @@ jobs:
         uses: actions/github-script@v7
         env:
           PREVIEW_URL: ${{ needs.deploy.outputs.preview_url }}
-          PROJECT_PREVIEW_URLS: ${{ needs.deploy.outputs.project_preview_urls }}
           HEAD_SHA: ${{ needs.build.outputs.head_sha }}
           MERGE_SHA: ${{ needs.build.outputs.merge_sha }}
           HEAD_REF: ${{ needs.build.outputs.head_ref }}
@@ -552,9 +456,6 @@ jobs:
               "- PR head: " + process.env.HEAD_SHA.slice(0, 12),
               "- Prospective merge: " + process.env.MERGE_SHA.slice(0, 12),
               "- Workspace Preview: " + process.env.PREVIEW_URL,
-              "",
-              "Independent project Previews:",
-              ...Object.entries(JSON.parse(process.env.PROJECT_PREVIEW_URLS || "{}")).sort(([a],[b]) => a.localeCompare(b)).map(([id,url]) => "- " + id + ": " + url),
               "",
               "Preview deploys the prospective merge and passes the deployed UI smoke test.",
               "Unauthenticated requests to Streamable HTTP and SSE receive OAuth bearer challenges; protected-resource and authorization-server metadata advertise OAuth 2.1 with PKCE. The browser authorization page requires Turnstile and the shared passphrase. No browser tools were invoked by CI. Use synthetic, disposable data only. Full authenticated Browser Run lifecycle remains to be verified manually; Cloudflare manages Browser Run sessions and quotas."
@@ -622,41 +523,6 @@ jobs:
             }
             core.setOutput("active", String(active));
             if (!active) core.notice("No managed or legacy Preview request is recorded for this PR; cleanup is skipped.");
-      - name: Resolve project IDs from the exact closed PR revision
-        id: project_ids
-        if: steps.marker.outputs.active == 'true'
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const head = context.payload.pull_request.head;
-            const base = context.repo;
-            const candidates = [];
-            if (head.repo?.full_name) {
-              const [owner, repo] = head.repo.full_name.split("/");
-              candidates.push({ owner, repo, ref: head.sha });
-            }
-            candidates.push({ owner: base.owner, repo: base.repo, ref: head.sha });
-            candidates.push({ owner: base.owner, repo: base.repo, ref: context.payload.repository.default_branch });
-            let registry;
-            for (const candidate of candidates) {
-              try {
-                const { data } = await github.rest.repos.getContent({
-                  owner: candidate.owner, repo: candidate.repo,
-                  path: "projects/index.json", ref: candidate.ref
-                });
-                if (Array.isArray(data) || data.encoding !== "base64") throw new Error("Unexpected project registry response.");
-                registry = JSON.parse(Buffer.from(data.content, "base64").toString("utf8"));
-                break;
-              } catch (error) {
-                core.warning("Could not read project registry from " + candidate.owner + "/" + candidate.repo + "@" + candidate.ref + ": " + error.message);
-              }
-            }
-            if (!registry || !Array.isArray(registry.projects)) throw new Error("Could not resolve the closed PR's project registry.");
-            const ids = registry.projects.map(project => project.id);
-            if (new Set(ids).size !== ids.length || ids.some(id =>
-              typeof id !== "string" || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id) || ("creator-" + id).length > 63
-            )) throw new Error("The PR project registry contains invalid Worker identities.");
-            core.setOutput("ids", JSON.stringify(ids));
       - name: Check out trusted deployment configuration
         if: steps.marker.outputs.active == 'true'
         uses: actions/checkout@v4
@@ -704,23 +570,6 @@ jobs:
             fi
             exit "$status"
           fi
-      - name: Delete every registered project's PR Preview
-        if: steps.marker.outputs.active == 'true'
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          PROJECT_IDS_JSON: ${{ steps.project_ids.outputs.ids }}
-        run: |
-          set -euo pipefail
-          wrangler="$RUNNER_TEMP/wrangler/node_modules/.bin/wrangler"
-          while IFS= read -r id; do
-            test -n "$id" || continue
-            set +e
-            output="$("$wrangler" preview delete --config wrangler.jsonc --name "pr-$PR_NUMBER" --worker-name "creator-$id" --skip-confirmation 2>&1)"
-            status=$?
-            set -e
-            printf '%s\n' "$output"
-            if [ "$status" -ne 0 ] && ! printf '%s' "$output" | grep -Eqi 'not found|does not exist|no preview|could not find'; then exit "$status"; fi
-          done < <(node --input-type=module -e 'for (const id of JSON.parse(process.env.PROJECT_IDS_JSON)) console.log(id)')
       - name: Remove the managed Preview marker
         if: steps.marker.outputs.active == 'true'
         uses: actions/github-script@v7

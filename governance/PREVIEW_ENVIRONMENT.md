@@ -1,6 +1,6 @@
 # PR Preview environment
 
-A `/preview` request is the only way to deploy a PR Preview. Pushes, PR synchronization and validation completion never deploy automatically. The request builds the prospective merge commit, includes every registered project and pinned capability, deploys an isolated Worker with trusted default-branch configuration, and runs deployed UI smoke tests. A newer `/preview` request for the same PR cancels an older in-progress request. Closing a PR automatically cleans up its managed Preview; cleanup is not a deployment. Production is independently configured and is not deployed by this workflow.
+A `/preview` request deploys the workspace integration Preview. Pushes, PR synchronization and validation completion never deploy automatically. It builds the prospective merge commit and deploys the workspace Worker with trusted default-branch configuration and Preview-only bindings. A newer `/preview` request for the same PR cancels an older in-progress request. Closing a PR automatically cleans up the workspace Preview. Project Previews are separate: comment `/preview <project-id>` to build and deploy exactly one selected project through the platform package. See [Project deployment](PROJECT_DEPLOYMENT.md). Production is independently configured and is not deployed by this workflow.
 
 ## Configuration and isolation
 
@@ -21,9 +21,10 @@ The Preview smoke test verifies unauthenticated OAuth challenges for Streamable 
 ## Developer flow
 
 1. Open or update a PR and wait for a clean prospective merge commit.
-2. Comment `/preview`; wait for build, deployment and smoke checks.
-3. Verify the PR-specific URL using synthetic data. Treat MCP discovery separately from browser-operation verification.
-4. Close the PR to trigger managed Preview cleanup.
+2. Comment `/preview`; wait for workspace build, deployment and smoke checks.
+3. Optionally comment `/preview <project-id>` to deploy one isolated project Preview; only that project's pinned capability closure is built.
+4. Verify the returned URLs using synthetic data. Treat MCP discovery separately from browser-operation verification.
+5. Close the PR to trigger managed Preview cleanup.
 
 Local Playwright uses the standard application Worker; deployed Preview uses the MCP-enabled Worker.
 

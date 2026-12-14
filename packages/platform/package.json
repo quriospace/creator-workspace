@@ -1,0 +1,18 @@
+{
+  "name": "@creator-workspace/platform",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Private platform deployment orchestration and artifact validation utilities for Creator Workspace projects.",
+  "exports": {
+    "./deployment/preview": "./src/deployment/preview.mjs",
+    "./deployment/production": "./src/deployment/production.mjs"
+  },
+  "bin": {
+    "creator-platform-build-preview": "./bin/build-preview.mjs",
+    "creator-platform-build-production": "./bin/build-production.mjs",
+    "creator-platform-deploy-preview": "./bin/deploy-preview.mjs",
+    "creator-platform-deploy-production": "./bin/deploy-production.mjs",
+    "creator-platform-delete-preview": "./bin/delete-preview.mjs"
+  }
+}

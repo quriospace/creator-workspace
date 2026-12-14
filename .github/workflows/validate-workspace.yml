@@ -63,7 +63,7 @@ jobs:
       - name: Validate workflow syntax and change selection
         run: |
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
-          "$(go env GOPATH)/bin/actionlint" -color=false .github/workflows/validate-workspace.yml .github/workflows/preview-projects.yml .github/workflows/deploy-production.yml
+          "$(go env GOPATH)/bin/actionlint" -color=false .github/workflows/validate-workspace.yml .github/workflows/preview-projects.yml .github/workflows/deploy-production.yml .github/workflows/preview-project.yml .github/workflows/deploy-project-production.yml
           node --test tests/validation-scope.test.mjs tests/preview-worker-config.test.mjs tests/preview-worker-routing.test.mjs tests/preview-mcp-oauth-scope.test.mjs tests/deployment-policy.test.mjs
       - name: Install workspace dependencies
         run: npm install --no-package-lock --no-audit --no-fund
@@ -77,6 +77,8 @@ jobs:
         run: npm run test:runtime
       - name: Test runtime registry assembly
         run: npm run test:runtime-registry
+      - name: Test platform deployment API boundaries
+        run: npm run test:platform-deployment
       - name: Validate current workspace
         run: node scripts/validate-workspace.mjs
       - name: Build the Preview Worker with the official Cloudflare Playwright MCP
@@ -117,6 +119,16 @@ jobs:
           node --check scripts/create-project.mjs
           node --check scripts/generate-runtime-registry.mjs
           node --check scripts/build-project-workers.mjs
+          node --check scripts/validate-project-worker-artifact.mjs
+          node --check packages/platform/src/internal/workspace.mjs
+          node --check packages/platform/src/internal/deploy.mjs
+          node --check packages/platform/src/deployment/preview.mjs
+          node --check packages/platform/src/deployment/production.mjs
+          node --check packages/platform/bin/build-preview.mjs
+          node --check packages/platform/bin/build-production.mjs
+          node --check packages/platform/bin/deploy-preview.mjs
+          node --check packages/platform/bin/deploy-production.mjs
+          node --check packages/platform/bin/delete-preview.mjs
           node --check scripts/project-worker-config.mjs
           node --check scripts/smoke-project-previews.mjs
           node --check scripts/project-routes.mjs
@@ -131,7 +143,7 @@ jobs:
       - name: Test project creation, isolated builds and assembled artifacts
         run: |
           temp_dir="$(mktemp -d)"
-          cp -R projects starter scripts supabase governance capabilities platform src schemas releases package.json .gitignore wrangler.jsonc "$temp_dir/"
+          cp -R projects starter scripts supabase governance capabilities platform packages src schemas releases package.json .gitignore wrangler.jsonc "$temp_dir/"
           cd "$temp_dir"
           npm install --no-package-lock --no-audit --no-fund
           node scripts/create-project.mjs sample-project "Sample Project" "Temporary validation fixture" learning

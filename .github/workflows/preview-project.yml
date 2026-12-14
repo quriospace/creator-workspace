@@ -1,0 +1,235 @@
+name: Deploy one project Preview
+on:
+  issue_comment:
+    types: [created]
+  pull_request_target:
+    types: [closed]
+permissions: {}
+concurrency:
+  group: project-preview-${{ github.event.issue.number || github.event.pull_request.number }}-${{ github.event.comment.id || 'cleanup' }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: ${{ github.event_name == 'issue_comment' && github.event.issue.pull_request && github.event.issue.state == 'open' && startsWith(github.event.comment.body, '/preview ') && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      project_id: ${{ steps.request.outputs.project_id }}
+      head_sha: ${{ steps.request.outputs.head_sha }}
+      merge_sha: ${{ steps.request.outputs.merge_sha }}
+      head_ref: ${{ steps.request.outputs.head_ref }}
+      head_repo: ${{ steps.request.outputs.head_repo }}
+    steps:
+      - name: Resolve one requested project and the exact prospective merge
+        id: request
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const match = /^\/preview ([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(context.payload.comment.body.trim());
+            if (!match) throw new Error("Use exactly /preview <project-id>.");
+            const projectId = match[1];
+            const { data: pr } = await github.rest.pulls.get({ owner: context.repo.owner, repo: context.repo.repo, pull_number: context.issue.number });
+            if (pr.state !== "open" || pr.base.repo.full_name !== context.repo.owner + "/" + context.repo.repo || !pr.head.repo) throw new Error("The PR must be open and target this repository.");
+            if (pr.mergeable !== true || !pr.merge_commit_sha) throw new Error("GitHub has not produced a clean prospective merge commit.");
+            core.setOutput("project_id", projectId);
+            core.setOutput("head_sha", pr.head.sha);
+            core.setOutput("merge_sha", pr.merge_commit_sha);
+            core.setOutput("head_ref", pr.head.ref);
+            core.setOutput("head_repo", pr.head.repo.full_name);
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository }}
+          ref: ${{ steps.request.outputs.merge_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate the requested project exists in this PR revision
+        env:
+          PROJECT_ID: ${{ steps.request.outputs.project_id }}
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          const id = process.env.PROJECT_ID;
+          const registry = JSON.parse(fs.readFileSync("projects/index.json", "utf8"));
+          if (!registry.projects.some(project => project.id === id)) throw new Error("Project is not registered in the PR revision: " + id);
+          NODE
+      - name: Build only the selected project and its pinned capability closure without credentials
+        env:
+          VITE_SUPABASE_URL: ${{ vars.DEVELOPMENT_VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.DEVELOPMENT_VITE_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_TURNSTILE_SITE_KEY: ${{ vars.DEVELOPMENT_VITE_TURNSTILE_SITE_KEY }}
+        run: |
+          set -euo pipefail
+          npm install --no-package-lock --no-audit --no-fund
+          npm run build:worker:preview --prefix "projects/${{ steps.request.outputs.project_id }}"
+      - name: Upload only the selected project Worker artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: project-preview-${{ github.run_id }}
+          path: _project-workers/${{ steps.request.outputs.project_id }}
+          if-no-files-found: error
+          retention-days: 1
+
+  deploy:
+    needs: build
+    if: ${{ needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      preview_url: ${{ steps.deploy.outputs.preview_url }}
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      WRANGLER_SEND_METRICS: "false"
+      PROJECT_ID: ${{ needs.build.outputs.project_id }}
+      PROJECT_BUILD_TYPE: preview
+      PR_NUMBER: ${{ github.event.issue.number }}
+      PREVIEW_HEAD_SHA: ${{ needs.build.outputs.head_sha }}
+      PREVIEW_MERGE_SHA: ${{ needs.build.outputs.merge_sha }}
+      TURNSTILE_SITE_KEY: ${{ vars.DEVELOPMENT_VITE_TURNSTILE_SITE_KEY }}
+      TURNSTILE_SECRET_KEY: ${{ secrets.DEVELOPMENT_TURNSTILE_SECRET_KEY }}
+      TURNSTILE_SESSION_SECRET: ${{ secrets.DEVELOPMENT_TURNSTILE_SESSION_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: project-preview-${{ github.run_id }}
+          path: _project-workers/${{ needs.build.outputs.project_id }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install trusted platform tooling and Wrangler without lifecycle scripts
+        run: npm install --no-package-lock --no-audit --no-fund --ignore-scripts
+      - name: Validate artifact against trusted platform configuration
+        run: node scripts/validate-project-worker-artifact.mjs
+      - name: Reject a stale or closed PR before using Preview credentials
+        uses: actions/github-script@v7
+        env:
+          HEAD_SHA: ${{ needs.build.outputs.head_sha }}
+          MERGE_SHA: ${{ needs.build.outputs.merge_sha }}
+        with:
+          script: |
+            const { data: pr } = await github.rest.pulls.get({ owner: context.repo.owner, repo: context.repo.repo, pull_number: context.issue.number });
+            if (pr.state !== "open" || pr.head.sha !== process.env.HEAD_SHA || pr.merge_commit_sha !== process.env.MERGE_SHA) {
+              throw new Error("The PR changed or closed after the project artifact was built. Request a fresh project Preview.");
+            }
+      - name: Deploy the validated artifact to the isolated PR Preview
+        id: deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: node packages/platform/bin/deploy-preview.mjs
+
+  smoke:
+    needs: [build, deploy]
+    if: ${{ needs.deploy.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      PROJECT_ID: ${{ needs.build.outputs.project_id }}
+      PREVIEW_URL: ${{ needs.deploy.outputs.preview_url }}
+    steps:
+      - name: Verify the selected project Preview health endpoint
+        run: |
+          set -euo pipefail
+          test -n "$PREVIEW_URL"
+          response="$(curl --fail --silent --show-error "$PREVIEW_URL/api/projects/$PROJECT_ID/health")"
+          printf '%s\n' "$response"
+          printf '%s' "$response" | jq -e --arg id "$PROJECT_ID" '.ok == true and .project == $id and .buildType == "preview"' >/dev/null
+
+  comment:
+    needs: [build, deploy, smoke]
+    if: ${{ needs.smoke.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+      pull-requests: read
+    steps:
+      - uses: actions/github-script@v7
+        env:
+          PROJECT_ID: ${{ needs.build.outputs.project_id }}
+          PREVIEW_URL: ${{ needs.deploy.outputs.preview_url }}
+          HEAD_SHA: ${{ needs.build.outputs.head_sha }}
+          MERGE_SHA: ${{ needs.build.outputs.merge_sha }}
+          HEAD_REF: ${{ needs.build.outputs.head_ref }}
+          HEAD_REPO: ${{ needs.build.outputs.head_repo }}
+        with:
+          script: |
+            const { data: pr } = await github.rest.pulls.get({ owner: context.repo.owner, repo: context.repo.repo, pull_number: context.issue.number });
+            if (pr.state !== "open" || pr.head.sha !== process.env.HEAD_SHA || pr.merge_commit_sha !== process.env.MERGE_SHA) {
+              core.notice("Project Preview passed, but the PR changed before the result could be posted. Request it again.");
+              return;
+            }
+            await github.rest.issues.createComment({
+              owner: context.repo.owner, repo: context.repo.repo, issue_number: context.issue.number,
+              body: "### Project Preview is ready\n\n- Project: " + process.env.PROJECT_ID + "\n- PR source: " + process.env.HEAD_REPO + ":" + process.env.HEAD_REF + "\n- PR head: " + process.env.HEAD_SHA.slice(0,12) + "\n- Preview: " + process.env.PREVIEW_URL + "\n\nOnly this project and its pinned capability closure were built and deployed."
+            });
+
+  report-failure:
+    if: ${{ failure() && github.event_name == 'issue_comment' && startsWith(github.event.comment.body, '/preview ') }}
+    needs: [build, deploy, smoke, comment]
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            await github.rest.issues.createComment({ owner: context.repo.owner, repo: context.repo.repo, issue_number: context.issue.number, body: "The selected project Preview failed. Check the Deploy one project Preview workflow run. No Production deployment was attempted." });
+
+  cleanup:
+    if: ${{ github.event_name == 'pull_request_target' && github.event.action == 'closed' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: read
+    env:
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+    steps:
+      - name: Find project IDs with Preview requests on this PR
+        id: projects
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const comments = await github.paginate(github.rest.issues.listComments, { owner: context.repo.owner, repo: context.repo.repo, issue_number: context.issue.number, per_page: 100 });
+            const ids = [...new Set(comments.filter(comment => ["OWNER","MEMBER","COLLABORATOR"].includes(comment.author_association)).map(comment => /^\/preview ([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(comment.body.trim())?.[1]).filter(Boolean))].sort();
+            core.setOutput("ids", JSON.stringify(ids));
+      - uses: actions/checkout@v4
+        if: steps.projects.outputs.ids != '[]'
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        if: steps.projects.outputs.ids != '[]'
+        with:
+          node-version: 22
+      - name: Install trusted Wrangler
+        if: steps.projects.outputs.ids != '[]'
+        run: npm install --no-package-lock --no-audit --no-fund --ignore-scripts
+      - name: Delete only the selected project's PR Previews
+        if: steps.projects.outputs.ids != '[]'
+        env:
+          PROJECT_IDS: ${{ steps.projects.outputs.ids }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import { spawnSync } from "node:child_process";
+          const ids = JSON.parse(process.env.PROJECT_IDS);
+          for (const id of ids) {
+            const result = spawnSync(process.execPath, ["packages/platform/bin/delete-preview.mjs"], {
+              env: { ...process.env, PROJECT_ID: id }, stdio: "inherit"
+            });
+            if (result.status !== 0) throw new Error("Failed to delete Preview for " + id);
+          }
+          NODE

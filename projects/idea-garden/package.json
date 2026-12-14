@@ -5,7 +5,11 @@
   "type": "module",
   "scripts": {
     "build": "npm run typecheck && node scripts/build.mjs",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build:worker:preview": "node ../../packages/platform/bin/build-preview.mjs",
+    "build:worker:production": "node ../../packages/platform/bin/build-production.mjs",
+    "deploy:preview": "node ../../packages/platform/bin/deploy-preview.mjs",
+    "deploy:production": "node ../../packages/platform/bin/deploy-production.mjs"
   },
   "dependencies": {
     "@creator-workspace/supabase-data": "^1.1.0",

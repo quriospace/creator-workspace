@@ -7,7 +7,11 @@
     "build": "npm run typecheck && node scripts/build.mjs",
     "dev": "vite --host 0.0.0.0",
     "preview": "vite preview --host 0.0.0.0",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build:worker:preview": "node ../../packages/platform/bin/build-preview.mjs",
+    "build:worker:production": "node ../../packages/platform/bin/build-production.mjs",
+    "deploy:preview": "node ../../packages/platform/bin/deploy-preview.mjs",
+    "deploy:production": "node ../../packages/platform/bin/deploy-production.mjs"
   },
   "dependencies": {
     "react": "^19.1.1",

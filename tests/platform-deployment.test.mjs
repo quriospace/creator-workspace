@@ -1,0 +1,10 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+const platform=JSON.parse(readFileSync(new URL("../packages/platform/package.json",import.meta.url),"utf8"));
+const preview=await import("../packages/platform/src/deployment/preview.mjs");
+const production=await import("../packages/platform/src/deployment/production.mjs");
+test("platform package is private and unpublished",()=>{assert.equal(platform.name,"@creator-workspace/platform");assert.equal(platform.private,true);assert.equal(platform.publishConfig,undefined);});
+test("Preview and Production expose distinct APIs",()=>{assert.deepEqual(Object.keys(preview).sort(),["buildProjectPreview","deleteProjectPreview","deployProjectPreview"]);assert.deepEqual(Object.keys(production).sort(),["buildProjectProduction","deployProjectProduction"]);assert.ok(platform.exports["./deployment/preview"]);assert.ok(platform.exports["./deployment/production"]);assert.equal(platform.exports["./deployment"],undefined);});
+test("projects and starters expose independent build and deployment commands",()=>{for(const file of ["../projects/home/package.json","../projects/idea-garden/package.json","../starter/react-vite/package.json","../starter/static-site/package.json"]){const pkg=JSON.parse(readFileSync(new URL(file,import.meta.url),"utf8"));for(const key of ["build:worker:preview","build:worker:production","deploy:preview","deploy:production"])assert.equal(typeof pkg.scripts[key],"string",file+" missing "+key);}});
+test("project source preparation and Worker assembly enforce one selected project",()=>{const prep=readFileSync(new URL("../scripts/prepare-project-sources.mjs",import.meta.url),"utf8");assert.match(prep,/selectedProjectId/);assert.match(prep,/not selected in the Production portfolio/);const builder=readFileSync(new URL("../scripts/build-project-workers.mjs",import.meta.url),"utf8");assert.ok(builder.includes("selection.projects.length !== 1"));});

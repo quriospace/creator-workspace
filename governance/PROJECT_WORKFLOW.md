@@ -1,14 +1,18 @@
 # Project workflow
 
-Projects live in `projects/<id>/` in this workspace, but each directory is also a standalone repository boundary. A project owns its `project.json`, package manifest, source, assets, tests, build script and optional `server/index.ts`. It must build from its own directory using only its declared dependencies. The build emits `dist/index.html`, static assets, `dist/project.json`, and optional self-contained `dist/server.js`.
+Projects live in `projects/<id>/` in this workspace, but each directory is also a standalone application build boundary. A project owns its `project.json`, package manifest, source, assets, tests, build script and optional `server/index.ts`. It must build from its own directory using only its declared dependencies. The build emits `dist/index.html`, static assets, `dist/project.json`, and optional self-contained `dist/server.js`.
 
-Create a project on a branch with `node scripts/create-project.mjs <slug> "<title>" "<summary>" [category]`. New projects start without capability dependencies. The scaffold includes an empty project API module and a self-contained build command. Run `npm install`, `npm run typecheck`, and `npm run build` inside the project to verify it independently.
+Create a project on a branch with `node scripts/create-project.mjs <slug> "<title>" "<summary>" [category]`. New projects start without capability dependencies. The scaffold includes independent build commands plus `deploy:preview` and `deploy:production` commands. Run `npm install`, `npm run typecheck`, and `npm run build` inside the project to verify its application build.
+
+Project deployment commands delegate to the private local `@creator-workspace/platform` package. The package is not published; deployment currently requires this workspace checkout. Do not add it as a registry dependency or claim extracted projects can deploy independently until package distribution is approved. Application builds do not import platform runtime code.
 
 Add capability IDs to `project.json` when needed. Client capabilities are consumed through their versioned package names, never relative imports into the workspace. The workspace builder may resolve a local package copy while building here; an extracted project uses the same package name/version from its package registry. Publish a capability package before relying on it from an independently extracted repository.
 
-Capabilities live in `capabilities/<id>/`; their manifest declares client/server entry points, client package name/dependencies and other capability dependencies. Server services are injected by the runtime. Do not hand-edit a central project registry or copy capability internals.
+Capabilities live in `capabilities/<id>/`; their manifest declares client/server entry points, client package name/dependencies and other capability dependencies. Server services are injected by the platform runtime. Do not hand-edit a central project API registry or copy capability internals.
 
-The workspace assembler builds Preview projects from current PR source and Production projects from immutable release tags. It assembles only the resulting project artifacts with platform/capability runtime code; it does not compile project source. Search matching branches and open PRs before starting. Preview and test the branch, then open one coherent PR to main. Never commit directly to main.
+The workspace assembler builds workspace integration Preview from current PR source and Production from immutable release tags. Project deployment is separate and selects exactly one project per run. Preview uses current PR project source; Production uses the selected project's immutable release tag and requires it to be present in `releases/portfolio.json`. The platform package builds only the selected project's pinned capability closure and bundles platform runtime code into that project's independent Worker. The workspace Worker is not a project runtime dependency.
+
+Search matching branches and open PRs before starting. Preview and test the branch, then open one coherent PR to main. Never commit directly to main.
 
 ## Project security features
 

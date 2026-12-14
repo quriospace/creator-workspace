@@ -78,7 +78,7 @@ export function detectScope(files, { runAll = false } = {}) {
       continue;
     }
     if (file === "src/preview-worker.ts" || file === "src/preview-worker-router.mjs") { scope.workspace = true; scope.browser = true; continue; }
-    if (file.startsWith("platform/") || file.startsWith("src/") || file.startsWith("schemas/")) {
+    if (file.startsWith("platform/") || file.startsWith("packages/platform/") || file.startsWith("src/") || file.startsWith("schemas/")) {
       scope.workspace = true; scope.browser = true;
       continue;
     }

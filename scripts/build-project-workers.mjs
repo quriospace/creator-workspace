@@ -5,7 +5,12 @@ import { execFileSync } from "node:child_process";
 import { projectWorkerConfig } from "./project-worker-config.mjs";
 
 const selection = JSON.parse(readFileSync("_src/selection.json", "utf8"));
-if (!["preview", "production"].includes(selection.build_type)) throw new Error("Invalid prepared build type.");
+const requestedMode = process.argv[2] ?? selection.build_type;
+const selectedProjectId = process.argv[3] ?? null;
+if (!["preview", "production"].includes(selection.build_type) || requestedMode !== selection.build_type) throw new Error("Prepared project Worker build type mismatch.");
+if (selectedProjectId && (selection.projects.length !== 1 || selection.projects[0].id !== selectedProjectId)) {
+  throw new Error("A project deployment run must contain exactly its selected project.");
+}
 const outputRoot = path.resolve("_project-workers");
 rmSync(outputRoot, { recursive: true, force: true });
 mkdirSync(outputRoot, { recursive: true });

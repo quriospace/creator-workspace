@@ -14,7 +14,8 @@
     "playwright:mcp": "npx -y @playwright/mcp@latest --headless",
     "build:capabilities": "node scripts/build-capabilities.mjs",
     "test:ai-inference": "tsx --test tests/ai-inference.test.ts",
-    "test:learning-assistant": "tsx --test tests/learning-assistant.test.ts"
+    "test:learning-assistant": "tsx --test tests/learning-assistant.test.ts",
+    "test:platform-deployment": "node --test tests/platform-deployment.test.mjs"
   },
   "dependencies": {
     "react": "^19.1.1",
@@ -30,5 +31,8 @@
     "typescript": "^5.9.3",
     "vite": "^7.1.12",
     "wrangler": "^4.136.3"
-  }
+  },
+  "workspaces": [
+    "packages/platform"
+  ]
 }

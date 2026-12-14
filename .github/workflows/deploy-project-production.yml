@@ -1,0 +1,160 @@
+name: Deploy one project to Production
+on:
+  workflow_dispatch:
+    inputs:
+      project_id:
+        description: Registered project selected in releases/portfolio.json
+        required: true
+        type: string
+      confirm_production:
+        description: Confirm deployment of this one project to Production
+        required: true
+        type: boolean
+        default: false
+permissions: {}
+concurrency:
+  group: project-production
+  cancel-in-progress: false
+
+jobs:
+  scope:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Require main and explicit confirmation
+        env:
+          REQUESTED_REF: ${{ github.ref }}
+          CONFIRM_PRODUCTION: ${{ inputs.confirm_production }}
+        run: |
+          test "$REQUESTED_REF" = "refs/heads/main" || { echo "Production can only be dispatched from main."; exit 1; }
+          test "$CONFIRM_PRODUCTION" = "true" || { echo "Set confirm_production to true."; exit 1; }
+      - name: Require successful validation for this exact main commit
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { data } = await github.rest.actions.listWorkflowRuns({ owner: context.repo.owner, repo: context.repo.repo, workflow_id: "validate-workspace.yml", branch: "main", event: "push", head_sha: context.sha, status: "success", per_page: 100 });
+            if (!data.workflow_runs.some(run => run.head_sha === context.sha && run.event === "push" && run.conclusion === "success")) {
+              throw new Error("No successful Validate workspace run exists for this exact main SHA.");
+            }
+
+  build:
+    needs: scope
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      project_id: ${{ steps.select.outputs.project_id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate one portfolio selection
+        id: select
+        env:
+          PROJECT_ID: ${{ inputs.project_id }}
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          const id = process.env.PROJECT_ID;
+          if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)) throw new Error("Invalid project ID.");
+          const portfolio = JSON.parse(fs.readFileSync("releases/portfolio.json", "utf8"));
+          const entry = portfolio.projects.find(project => project.project_id === id);
+          if (!entry || entry.tag !== "project/" + id + "/v" + entry.version) throw new Error("Project is not selected with a valid immutable release tag in the Production portfolio.");
+          if (!fs.existsSync("projects/" + id + "/package.json")) throw new Error("Project package manifest is missing from main.");
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, "project_id=" + id + "\n");
+          NODE
+      - name: Build only the selected immutable project release without deployment credentials
+        env:
+          VITE_SUPABASE_URL: ${{ vars.PRODUCTION_VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.PRODUCTION_VITE_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_TURNSTILE_SITE_KEY: ${{ vars.PRODUCTION_VITE_TURNSTILE_SITE_KEY }}
+        run: |
+          set -euo pipefail
+          npm install --no-package-lock --no-audit --no-fund
+          npm run build:worker:production --prefix "projects/${{ steps.select.outputs.project_id }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: project-production-${{ github.run_id }}
+          path: _project-workers/${{ steps.select.outputs.project_id }}
+          if-no-files-found: error
+          retention-days: 1
+
+  deploy:
+    needs: [scope, build]
+    runs-on: ubuntu-latest
+    environment: Production
+    permissions:
+      contents: read
+    outputs:
+      deployed: ${{ steps.final_freshness.outputs.deploy }}
+    env:
+      PROJECT_ID: ${{ needs.build.outputs.project_id }}
+      PROJECT_BUILD_TYPE: production
+      CONFIRM_PRODUCTION: ${{ inputs.confirm_production }}
+      TURNSTILE_SITE_KEY: ${{ vars.PRODUCTION_VITE_TURNSTILE_SITE_KEY }}
+      TURNSTILE_SECRET_KEY: ${{ secrets.PRODUCTION_TURNSTILE_SECRET_KEY }}
+      TURNSTILE_SESSION_SECRET: ${{ secrets.PRODUCTION_TURNSTILE_SESSION_SECRET }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Reject stale dispatch before using Production credentials
+        id: freshness
+        run: |
+          git fetch --no-tags origin main
+          if [ "$(git rev-parse origin/main)" = "${{ github.sha }}" ]; then echo "deploy=true" >> "$GITHUB_OUTPUT"; else echo "deploy=false" >> "$GITHUB_OUTPUT"; echo "Main advanced; refusing stale project deployment."; fi
+      - uses: actions/setup-node@v4
+        if: steps.freshness.outputs.deploy == 'true'
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        if: steps.freshness.outputs.deploy == 'true'
+        with:
+          name: project-production-${{ github.run_id }}
+          path: _project-workers/${{ needs.build.outputs.project_id }}
+      - name: Install trusted platform tooling and Wrangler
+        if: steps.freshness.outputs.deploy == 'true'
+        run: npm install --no-package-lock --no-audit --no-fund --ignore-scripts
+      - name: Validate the one-project Production artifact
+        if: steps.freshness.outputs.deploy == 'true'
+        run: node scripts/validate-project-worker-artifact.mjs
+      - name: Recheck main immediately before Production deployment
+        id: final_freshness
+        if: steps.freshness.outputs.deploy == 'true'
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin main
+          if [ "$(git rev-parse origin/main)" = "${{ github.sha }}" ]; then echo "deploy=true" >> "$GITHUB_OUTPUT"; else echo "deploy=false" >> "$GITHUB_OUTPUT"; echo "Main advanced before project deployment; refusing stale deployment."; fi
+      - name: Deploy only the selected project Worker
+        if: steps.final_freshness.outputs.deploy == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: node packages/platform/bin/deploy-production.mjs
+
+  smoke:
+    needs: [build, deploy]
+    if: ${{ needs.deploy.result == 'success' && needs.deploy.outputs.deployed == 'true' && vars.WORKER_PRODUCTION_URL != '' }}
+    runs-on: ubuntu-latest
+    env:
+      PROJECT_ID: ${{ needs.build.outputs.project_id }}
+      WORKER_PRODUCTION_URL: ${{ vars.WORKER_PRODUCTION_URL }}
+    steps:
+      - name: Health-check only the deployed project Worker
+        run: |
+          set -euo pipefail
+          subdomain="$(node --input-type=module -e 'const u=new URL(process.env.WORKER_PRODUCTION_URL); if(!u.hostname.endsWith(".workers.dev")) process.exit(2); console.log(u.hostname.split(".").slice(1).join("."))')"
+          response="$(curl --fail --silent --show-error "https://creator-$PROJECT_ID.$subdomain/api/projects/$PROJECT_ID/health")"
+          printf '%s\n' "$response"
+          printf '%s' "$response" | jq -e --arg id "$PROJECT_ID" '.ok == true and .project == $id and .buildType == "production"' >/dev/null

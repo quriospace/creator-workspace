@@ -4,16 +4,26 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 
 const buildType = process.argv[2];
-if (!["preview", "production"].includes(buildType)) throw new Error("Usage: prepare-project-sources.mjs <preview|production>");
+const selectedProjectId = process.argv[3] ?? null;
+if (!["preview", "production"].includes(buildType)) throw new Error("Usage: prepare-project-sources.mjs <preview|production> [project-id]");
+if (selectedProjectId && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(selectedProjectId)) throw new Error("Invalid project ID: " + selectedProjectId);
 rmSync("_src", { recursive: true, force: true });
 mkdirSync("_src/projects", { recursive: true });
 mkdirSync("_src/capabilities", { recursive: true });
 
 const registry = JSON.parse(readFileSync("projects/index.json", "utf8"));
 const portfolio = JSON.parse(readFileSync("releases/portfolio.json", "utf8"));
-const selected = buildType === "preview"
+const available = buildType === "preview"
   ? registry.projects.map(({ id }) => ({ id }))
   : portfolio.projects.map(({ project_id: id, tag }) => ({ id, tag }));
+const selected = selectedProjectId
+  ? available.filter(item => item.id === selectedProjectId)
+  : available;
+if (selectedProjectId && selected.length !== 1) {
+  throw new Error(buildType === "preview"
+    ? "Project is not registered for Preview: " + selectedProjectId
+    : "Project is not selected in the Production portfolio: " + selectedProjectId);
+}
 const blocked = new Set([".git", "node_modules", "dist", ".wrangler", ".dev.vars", ".npmrc", ".netrc", ".aws", ".ssh", ".ds_store", "thumbs.db", "credentials", "credentials.json", "secrets.json", "token.json"]);
 function excluded(name) {
   const value = name.toLowerCase();
@@ -94,7 +104,7 @@ const published = buildType === "preview"
       const manifest = readManifest(path.join("_src/projects", item.id, "project.json"));
       return { project_id: item.id, version: item.version, tag: "project/" + item.id + "/v" + item.version, title: manifest.title, summary: manifest.summary, category: manifest.category, route_prefix: manifest.route_prefix ?? ("/projects/" + item.id) };
     })
-  : portfolio.projects.map(item => {
+  : portfolio.projects.filter(item => selected.some(project => project.id === item.project_id)).map(item => {
       const manifest = readManifest(path.join("_src/projects", item.project_id, "project.json"));
       return { ...item, route_prefix: manifest.route_prefix ?? ("/projects/" + item.project_id) };
     });
