@@ -33,6 +33,10 @@ The shared Turnstile gate from merged PR #41 protects project and shared capabil
 - Unavailable/error-state UI behaviour was not manually induced because there is no established safe failure-simulation control. Automated fake-provider tests cover provider failure, retry and response-validation paths; the live UI error state remains unverified.
 - No live AI smoke test is wired to bypass the shared Turnstile gate. Automated tests use deterministic fake providers and do not call Cloudflare or a live model.
 
+## Latest safety-policy refinement
+
+- PR #44 follow-up explicitly prohibits granular descriptions of suicidal ideation, attempts, injuries or victims even when non-graphic, and prohibits romanticising self-harm or presenting harmful feelings as permanent or immutable. Regression assertions cover both additions. This is an instruction-and-test-only refinement; no architecture or runtime changes.
+
 ## Next
 
 1. Before merge, optionally deploy the exact review-fix head to Preview and repeat the short UI smoke test if exact-head deployment verification is required.
