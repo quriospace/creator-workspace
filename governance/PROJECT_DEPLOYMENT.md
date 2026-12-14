@@ -7,13 +7,15 @@ Each project owns its application source, `project.json`, package manifest, buil
 - `projects/<id>/wrangler.jsonc` — Production Worker identity and bindings.
 - `projects/<id>/wrangler.preview.jsonc` — Preview Worker identity and Preview-only bindings.
 
-The same files are included in both starters. The project Worker build copies these checked-in files into the portable deployment artifact. There is no Wrangler config generator. The trusted deployment validator enforces the allowed Worker identity, entrypoint, assets routing, and environment-specific binding policy before Wrangler receives the artifact.
+The same files are included in both starters. The root workspace prepares the selected project and pinned capability closure, compiles the application, and generates the one-project runtime registry. The platform package receives those outputs and explicit paths to assemble the standalone Worker artifact, validate it, and invoke Wrangler. It does not discover the workspace root, infer project identity from the current directory, or execute root scripts.
 
-The private, unpublished `@creator-workspace/platform` package owns shared build/deploy mechanics. Project deployment commands use its package-provided CLI binaries. Application builds remain independently runnable; deployment currently requires this workspace checkout.
+There is no Wrangler config generator. The platform builder copies the checked-in project configs unchanged. The trusted validator enforces Worker identity, entrypoint, assets routing, and environment-specific binding policy before Wrangler receives the artifact.
+
+The private, unpublished `@creator-workspace/platform` package owns Worker assembly, artifact validation, and deployment mechanics. Project build/deploy commands delegate to root-owned orchestration and public package APIs. Deployment currently requires this workspace checkout.
 
 ## One project per run
 
-Every project deployment requires exactly one project ID. Preview selects a registered project from the PR source. Production selects a project already included in the immutable release portfolio. Only that project's pinned capability dependency closure is built. The project source-preparation, application-build, Worker-build, and deployment entrypoints reject multi-project selections.
+Every project deployment requires exactly one project ID. Preview selects a registered project from the PR source. Production selects a project already included in the immutable release portfolio. Only that project's pinned capability dependency closure is built. Root source preparation, application build, runtime-registry generation, and platform assembly each reject mismatched project identity or invalid inputs.
 
 ## Commands and API
 
@@ -24,20 +26,23 @@ From a project directory:
 - `npm run build:production`
 - `npm run deploy:production`
 
-The platform CLI commands prepend `platform:` to the corresponding project script intent. Credentialed deployment workflows invoke the platform deploy binaries directly from the trusted workspace checkout; they do not execute project scripts from the PR artifact or require the project directory to exist in the trusted checkout. The platform commands are:
+Project build scripts call root orchestration. Project deploy scripts call the public mode-specific platform API with explicit config. Credentialed workflows use the package-provided CLI binaries from the trusted workspace checkout and never execute project scripts from PR-controlled artifacts.
 
-- `platform:build:preview`
-- `platform:deploy:preview`
-- `platform:build:production`
-- `platform:deploy:production`
-- `platform:delete:preview`
+The public CLI commands are:
+
+- `platform:build:worker:preview --config <file>`
+- `platform:build:worker:production --config <file>`
+- `platform:validate:worker:artifact --config <file>`
+- `platform:deploy:worker:preview --config <file>`
+- `platform:deploy:worker:production --config <file>`
+- `platform:delete:worker:preview --config <file>`
+
+CLI config paths are resolved relative to the config file. Programmatic APIs receive explicit config objects. Do not introduce a public generic environment switch. Shared package implementation remains private under `src/internal`.
 
 The public APIs are separate:
 
 - `@creator-workspace/platform/deployment/preview`
 - `@creator-workspace/platform/deployment/production`
-
-Do not introduce a public generic environment switch. Shared code belongs in private package internals. The mode-specific modules export `buildPreview`/`deployPreview`/`deletePreview` and `buildProduction`/`deployProduction`; the generic mode parameter is private to `src/internal`.
 
 ## Preview
 
