@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { backendConfigured, supabase, turnstileSiteKey } from "./lib/supabase";
 import { createWorkspaceRecord, deleteWorkspaceRecord, joinEnabledDemoApp, listWorkspaceRecords, startAnonymousDemo, updateWorkspaceRecord, type WorkspaceRecord } from "./lib/workspace-data";
+import { learningAssistant, LearningAssistantError, type LearningAssistantStatus } from "@creator-workspace/learning-assistant";
 type IdeaStatus = "new" | "in_progress" | "done";
 type Idea = { title: string; description: string; status: IdeaStatus };
 type IdeaRecord = WorkspaceRecord<Idea>;
+type ChatMessage = { id: string; role: "user" | "assistant"; content: string };
 
 declare global {
   interface Window {
@@ -17,6 +19,14 @@ declare global {
   }
 }
 const statusName: Record<IdeaStatus, string> = { new: "New", in_progress: "Growing", done: "Bloomed" };
+function conversationContext(messages: ChatMessage[]) {
+  // Keep the most recent two turns: old assistant prose can otherwise accumulate
+  // and make follow-up prompts less focused. The server still treats this as untrusted data.
+  const transcript = messages.slice(-4).map(message => `${message.role === "user" ? "Learner" : "Assistant"}: ${message.content}`).join("\n\n");
+  if (transcript.length <= 4000) return transcript;
+  const prefix = "Earlier turns omitted. Recent conversation:\n";
+  return prefix + transcript.slice(-(4000 - prefix.length));
+}
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(null);
@@ -31,8 +41,43 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [aiStatus, setAiStatus] = useState<LearningAssistantStatus | null>(null);
+  const [aiStatusError, setAiStatusError] = useState("");
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
+  const [aiInput, setAiInput] = useState("");
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiError, setAiError] = useState("");
+  const chatThreadRef = useRef<HTMLDivElement>(null);
 
   const refresh = useCallback(async () => setIdeas(await listWorkspaceRecords<Idea>()), []);
+  useEffect(() => {
+    if (!session) { setAiStatus(null); setAiStatusError(""); return; }
+    const controller = new AbortController();
+    learningAssistant.status({ signal: controller.signal }).then(status => { setAiStatus(status); setAiStatusError(""); }).catch(() => { setAiStatus(null); setAiStatusError("AI availability could not be checked."); });
+    return () => controller.abort();
+  }, [session]);
+  useEffect(() => {
+    const thread = chatThreadRef.current;
+    thread?.scrollTo({ top: thread.scrollHeight, behavior: "smooth" });
+  }, [chatMessages, aiBusy]);
+  async function askAI(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const prompt = aiInput.trim();
+    if (!prompt || !aiStatus?.available || aiBusy) return;
+    const previousMessages = chatMessages;
+    const userMessage: ChatMessage = { id: crypto.randomUUID(), role: "user", content: prompt };
+    setChatMessages([...previousMessages, userMessage]);
+    setAiBusy(true); setAiError(""); setAiInput("");
+    try {
+      const response = await learningAssistant.generate({ task: "tutor", input: prompt, context: conversationContext(previousMessages) });
+      setChatMessages(current => [...current, { id: crypto.randomUUID(), role: "assistant", content: response }]);
+    } catch (e) {
+      setChatMessages(current => current.filter(message => message.id !== userMessage.id));
+      setAiInput(prompt);
+      setAiError(e instanceof LearningAssistantError ? e.message : "The AI request could not be completed. Please try again.");
+    } finally { setAiBusy(false); }
+  }
+  function startNewChat() { setChatMessages([]); setAiInput(""); setAiError(""); }
   useEffect(() => {
     if (!turnstileSiteKey) return;
     let script = document.querySelector<HTMLScriptElement>('script[data-turnstile="true"]');
@@ -129,13 +174,38 @@ export default function App() {
       <p className="fine-print">This temporary session is saved in this browser. Clearing browser data or losing the session means this garden cannot be recovered. Use made-up ideas only.</p>
     </section>
     : <>
+      <section className="ai-chat panel" aria-labelledby="ai-chat-heading">
+        <header className="ai-chat-header">
+          <div><p className="eyebrow">A CONVERSATION WITH AI</p><h2 id="ai-chat-heading">Ask AI</h2><p>Explore a topic, ask follow-up questions, and build on the conversation.</p></div>
+          <div className="ai-chat-tools">
+            <span className={aiStatus?.available ? "ai-state ready" : "ai-state"}>{aiStatus?.available ? "Available" : aiStatus ? "Unavailable" : "Checking"}</span>
+            <button className="ghost" type="button" onClick={startNewChat} disabled={aiBusy || chatMessages.length===0}>New chat</button>
+          </div>
+        </header>
+        {!aiStatus?.available ? <p className="ai-note">{aiStatusError || (aiStatus ? "AI is disabled or its bindings are unavailable here. No request has been sent." : "Checking AI availability…")}</p> : <>
+          <div className="ai-chat-thread" ref={chatThreadRef} role="log" aria-label="AI conversation" aria-live="polite">
+            {chatMessages.length===0 ? <div className="ai-welcome"><span>✦</span><h3>What would you like to explore?</h3><p>Ask a question, then keep going with follow-ups. Each reply builds on the recent conversation.</p><div className="ai-suggestions"><button type="button" onClick={()=>setAiInput("Explain Newton's third law with an everyday example.")}>Explain a concept</button><button type="button" onClick={()=>setAiInput("Help me understand how fractions work.")}>Break down a topic</button><button type="button" onClick={()=>setAiInput("Give me three practice questions about photosynthesis.")}>Try practice questions</button></div></div> : chatMessages.map(message => <article className={"ai-message "+message.role} key={message.id}><span className="ai-message-label">{message.role==="user" ? "You" : "AI"}</span><p>{message.content}</p></article>)}
+            {aiBusy && <article className="ai-message assistant"><span className="ai-message-label">AI</span><p>Thinking…</p></article>}
+          </div>
+          <form className="ai-chat-composer" onSubmit={askAI}>
+            <label className="sr-only" htmlFor="ai-input">Your message</label>
+            <textarea id="ai-input" value={aiInput} onChange={e=>setAiInput(e.target.value)} placeholder="Ask a question or follow up…" rows={2} maxLength={4000} required disabled={aiBusy}/>
+            <button className="primary" disabled={aiBusy || !aiInput.trim()}>{aiBusy ? "Thinking…" : "Send"}</button>
+          </form>
+          {aiError&&<p className="error ai-chat-error" role="alert">{aiError}</p>}
+          <p className="ai-disclaimer">Avoid personal information. AI can make mistakes, so check important answers. This chat stays in this browser session; only recent turns are sent as context.</p>
+        </>}
+      </section>
       <section className="stats"><div><strong>{ideas.length}</strong><span>planted</span></div><div><strong>{count("in_progress")}</strong><span>growing</span></div><div><strong>{count("done")}</strong><span>bloomed</span></div></section>
       <section className="workspace">
-        <form className="plant-form panel" onSubmit={addIdea}><p className="eyebrow">PLANT SOMETHING NEW</p><h2>What's on your mind?</h2><label htmlFor="idea-title">Idea title</label><input id="idea-title" value={title} onChange={e=>setTitle(e.target.value)} placeholder="A tiny robot that waters plants…" maxLength={90} required/><label htmlFor="idea-description">A little more about it <span>(optional)</span></label><textarea id="idea-description" value={description} onChange={e=>setDescription(e.target.value)} placeholder="What makes this idea interesting?" rows={3} maxLength={500}/><button className="primary" disabled={busy || !title.trim()}>＋ Plant this idea</button></form>
+        <aside className="workspace-sidebar">
+          <form className="plant-form panel" onSubmit={addIdea}><p className="eyebrow">PLANT SOMETHING NEW</p><h2>What's on your mind?</h2><label htmlFor="idea-title">Idea title</label><input id="idea-title" value={title} onChange={e=>setTitle(e.target.value)} placeholder="A tiny robot that waters plants…" maxLength={90} required/><label htmlFor="idea-description">A little more about it <span>(optional)</span></label><textarea id="idea-description" value={description} onChange={e=>setDescription(e.target.value)} placeholder="What makes this idea interesting?" rows={3} maxLength={500}/><button className="primary" disabled={busy || !title.trim()}>＋ Plant this idea</button></form>
+
+        </aside>
         <section className="idea-area"><div className="section-heading"><div><p className="eyebrow">YOUR COLLECTION</p><h2>Growing ideas</h2></div><span>{ideas.length} {ideas.length===1?"idea":"ideas"}</span></div>
           {loading ? <p className="empty panel">Loading your garden…</p> : ideas.length===0 ? <div className="empty panel"><span>✿</span><h3>Your garden is ready</h3><p>Plant your first idea and it will appear here.</p></div> : <div className="idea-list">{ideas.map(row=><article className="idea-card panel" key={row.id}>
             {editId===row.id ? <div className="edit-fields"><label htmlFor={"edit-title-"+row.id}>Title</label><input id={"edit-title-"+row.id} value={editTitle} onChange={e=>setEditTitle(e.target.value)} maxLength={90}/><label htmlFor={"edit-description-"+row.id}>Description</label><textarea id={"edit-description-"+row.id} value={editDescription} onChange={e=>setEditDescription(e.target.value)} rows={2} maxLength={500}/><div className="actions"><button className="small primary" onClick={()=>void saveEdit(row)} disabled={busy}>Save</button><button className="small ghost" onClick={()=>setEditId(null)}>Cancel</button></div></div>
-            : <><div className="card-top"><span className={"status status-"+row.payload.status}>{statusName[row.payload.status]}</span><span className="card-date">{new Date(row.created_at).toLocaleDateString()}</span></div><h3>{row.payload.title}</h3>{row.payload.description&&<p>{row.payload.description}</p>}<div className="card-bottom"><label className="status-control">Stage<select aria-label={"Stage for "+row.payload.title} value={row.payload.status} onChange={e=>void setStatus(row,e.target.value as IdeaStatus)} disabled={busy}><option value="new">New</option><option value="in_progress">Growing</option><option value="done">Bloomed</option></select></label><div className="actions"><button className="text-button" onClick={()=>{setEditId(row.id);setEditTitle(row.payload.title);setEditDescription(row.payload.description);}}>Edit</button><button className="text-button delete" onClick={()=>void remove(row)}>Remove</button></div></div></>}
+            : <><div className="card-top"><span className={"status status-"+row.payload.status}>{statusName[row.payload.status]}</span><span className="card-date">{new Date(row.created_at).toLocaleDateString()}</span></div><h3>{row.payload.title}</h3>{row.payload.description&&<p>{row.payload.description}</p>}<div className="card-bottom"><label className="status-control">Stage<select aria-label={"Stage for "+row.payload.title} value={row.payload.status} onChange={e=>void setStatus(row,e.target.value as IdeaStatus)} disabled={busy}><option value="new">New</option><option value="in_progress">Growing</option><option value="done">Bloomed</option></select></label><div className="actions"><button className="text-button" onClick={()=>{setEditId(row.id);setEditTitle(row.payload.title);setEditDescription(row.payload.description);}}>Edit</button><button className="text-button delete" onClick={()=>void remove(row)}>Remove</button></div></div></> }
           </article>)}</div>}
         </section>
       </section>

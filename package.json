@@ -12,7 +12,9 @@
     "build:runtime": "bash scripts/build-runtime.sh",
     "build:test-site": "bash scripts/build-test-site.sh",
     "playwright:mcp": "npx -y @playwright/mcp@latest --headless",
-    "build:capabilities": "node scripts/build-capabilities.mjs"
+    "build:capabilities": "node scripts/build-capabilities.mjs",
+    "test:ai-inference": "tsx --test tests/ai-inference.test.ts",
+    "test:learning-assistant": "tsx --test tests/learning-assistant.test.ts"
   },
   "dependencies": {
     "react": "^19.1.1",

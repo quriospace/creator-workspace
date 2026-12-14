@@ -11,7 +11,8 @@
     "@creator-workspace/supabase-data": "^1.1.0",
     "@supabase/supabase-js": "^2.57.4",
     "react": "^19.1.1",
-    "react-dom": "^19.1.1"
+    "react-dom": "^19.1.1",
+    "@creator-workspace/learning-assistant": "^0.1.0"
   },
   "devDependencies": {
     "@types/react": "^19.1.16",

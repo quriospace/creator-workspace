@@ -29,6 +29,14 @@ Capability dependencies are transitive. The build resolves the complete dependen
 
 Projects must not import capability implementation files through relative paths. They consume declared client packages or server services.
 
+## AI Inference
+
+The optional `ai-inference` capability provides a server-side, provider-neutral text-generation service. It currently uses Native Workers AI role-based messages. It does not expose a public endpoint; domain capabilities consume it through trusted runtime composition. Learning Assistant is the first domain consumer.
+
+## Learning Assistant
+
+The `learning-assistant` domain capability owns educational workflows, trusted instructions, age-appropriate behaviour and learner-facing validation. It depends on `ai-inference` and is the supported first consumer of that technical capability. Projects consume its client API rather than depending directly on AI Inference.
+
 ## Releasing a capability
 
 Update `capability.json`, `capabilities/index.json`, package version (if present) and `CHANGELOG.md`, then add `releases/requests/capability-<id>-v<version>.json`. The merged release request creates the immutable tag `capability/<id>/v<version>`. Consumers must explicitly update their version pins to adopt the new release.
