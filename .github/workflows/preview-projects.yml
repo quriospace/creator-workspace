@@ -459,7 +459,7 @@ jobs:
           HEAD_SHA: ${{ needs.build.outputs.head_sha }}
         run: |
           set -euo pipefail
-          secrets_file="$RUNNER_TEMP/project-preview-secrets.json"
+          secrets_file="$RUNNER_TEMP/project-preview-secrets.env"
           trap 'rm -f "$secrets_file"' EXIT
           node --input-type=module <<'NODE'
           import fs from "node:fs";
@@ -470,7 +470,8 @@ jobs:
           };
           for (const [name, value] of Object.entries(values)) if (typeof value !== "string" || !value) throw new Error("Missing project Preview secret " + name);
           if (values.TURNSTILE_SESSION_SECRET.length < 32) throw new Error("Project Preview session secret must contain at least 32 characters.");
-          fs.writeFileSync(process.env.RUNNER_TEMP + "/project-preview-secrets.json", JSON.stringify(values), { mode: 0o600 });
+          const contents = Object.entries(values).map(([name, value]) => name + "=" + JSON.stringify(value)).join("\n") + "\n";
+          fs.writeFileSync(process.env.RUNNER_TEMP + "/project-preview-secrets.env", contents, { mode: 0o600 });
           NODE
           wrangler="$RUNNER_TEMP/wrangler/node_modules/.bin/wrangler"
           urls='{}'
