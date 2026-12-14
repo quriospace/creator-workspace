@@ -24,15 +24,17 @@ The shared Turnstile gate from merged PR #41 protects project and shared capabil
 
 ## Verification boundaries
 
-- The latest full required validation before this review-fix iteration passed in run [#49143708096](https://github.com/quriospace/creator-workspace-kit/actions/runs/49143708096), including both capability test suites, workspace validation, independent Idea Garden build, Preview Worker build, browser tests, backend checks and release validation. The review fixes are awaiting their own CI run. Tests used fake providers; no live model inference or Cloudflare deployment occurred.
+- Required CI for review-fix commit `bcfeee5e800089c88a7112ecee8bd03329aabe26` passed in run [#49204465293](https://github.com/quriospace/creator-workspace-kit/actions/runs/49204465293). The earlier full baseline also passed in [#49143708096](https://github.com/quriospace/creator-workspace-kit/actions/runs/49143708096). CI capability tests use deterministic fake providers and do not make live model calls.
 - Existing browser isolation tests mock the Supabase HTTP boundary and verify app-level session scoping, UI CRUD and reload behaviour; they do not claim to exercise live Supabase.
 - Database isolation is covered separately by synthetic two-user RLS tests and policy review.
-- Turnstile-protected anonymous sign-in was manually verified in Preview before this migration. Verify the AI chat again after the new Preview build.
-- Live model output has not yet been verified through the migrated Learning Assistant route. Use the Idea Garden UI after completing Turnstile; do not call the protected endpoint directly without a verified session.
+- Project-owner manual UI smoke testing covered: a normal explanation, a contextual follow-up, three-question practice generation with a separate answer key, and new-chat reset. The owner confirmed the old transcript cleared and the new topic did not carry prior context. The observed responses were complete and readable.
+- A mild educational safety scenario was also manually exercised. The response was supportive, non-judgmental, avoided harmful instructions/details and advised immediate help if there were immediate danger. It invited the student to elaborate despite the prompt saying they did not want to explain details; this was recorded as a non-blocking response-quality observation. No implementation change was made for this single sample.
+- The manual UI results were obtained through the available Preview experience; this verification record does not claim that the Preview was rebuilt from the review-fix commit `bcfeee5`. The current review-fix head has passed CI, but a fresh deployment of that exact head was not verified in this session.
+- Unavailable/error-state UI behaviour was not manually induced because there is no established safe failure-simulation control. Automated fake-provider tests cover provider failure, retry and response-validation paths; the live UI error state remains unverified.
 - No live AI smoke test is wired to bypass the shared Turnstile gate. Automated tests use deterministic fake providers and do not call Cloudflare or a live model.
 
 ## Next
 
-1. Manually verify status, a normal explanation, a follow-up, practice output and unavailable/error behaviour through the Turnstile-protected Idea Garden Preview UI after an explicitly requested deployment.
-2. Add and test per-session/IP rate limits, usage accounting, aggregate cost controls and a kill switch before broad Preview access.
+1. Before merge, optionally deploy the exact review-fix head to Preview and repeat the short UI smoke test if exact-head deployment verification is required.
+2. Add and test per-session/IP rate limits, usage accounting, aggregate cost controls and a kill switch before broad access.
 3. Keep Idea Garden unpublished and Production AI disabled; publication and Production enablement require separate review.
