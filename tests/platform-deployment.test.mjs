@@ -1,10 +1,58 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
-const platform=JSON.parse(readFileSync(new URL("../packages/platform/package.json",import.meta.url),"utf8"));
-const preview=await import("../packages/platform/src/deployment/preview.mjs");
-const production=await import("../packages/platform/src/deployment/production.mjs");
-test("platform package is private, unpublished, and exposes the CLI binaries used by projects",()=>{assert.equal(platform.name,"@creator-workspace/platform");assert.equal(platform.private,true);assert.equal(platform.publishConfig,undefined);assert.deepEqual(Object.keys(platform.bin).sort(),["creator-platform-build-preview","creator-platform-build-production","creator-platform-deploy-preview","creator-platform-deploy-production","creator-platform-delete-preview"].sort());});
-test("Preview and Production expose distinct APIs",()=>{assert.deepEqual(Object.keys(preview).sort(),["buildProjectPreview","deleteProjectPreview","deployProjectPreview"]);assert.deepEqual(Object.keys(production).sort(),["buildProjectProduction","deployProjectProduction"]);assert.ok(platform.exports["./deployment/preview"]);assert.ok(platform.exports["./deployment/production"]);assert.equal(platform.exports["./deployment"],undefined);});
-test("projects and starters expose independent build and deployment commands",()=>{for(const file of ["../projects/home/package.json","../projects/idea-garden/package.json","../starter/react-vite/package.json","../starter/static-site/package.json"]){const pkg=JSON.parse(readFileSync(new URL(file,import.meta.url),"utf8"));for(const key of ["build:worker:preview","build:worker:production","deploy:preview","deploy:production"])assert.equal(typeof pkg.scripts[key],"string",file+" missing "+key);assert.equal(pkg.devDependencies["@creator-workspace/platform"],undefined,"the unpublished platform package must not block independent project installs");assert.ok(pkg.scripts["build:worker:preview"].startsWith("creator-platform-build-preview"));assert.ok(pkg.scripts["build:worker:production"].startsWith("creator-platform-build-production"));assert.ok(pkg.scripts["deploy:preview"].startsWith("creator-platform-deploy-preview"));assert.ok(pkg.scripts["deploy:production"].startsWith("creator-platform-deploy-production"));}});
-test("project source preparation and Worker assembly enforce one selected project",()=>{const prep=readFileSync(new URL("../scripts/prepare-project-sources.mjs",import.meta.url),"utf8");assert.match(prep,/selectedProjectId/);assert.match(prep,/not selected in the Production portfolio/);const builder=readFileSync(new URL("../scripts/build-project-workers.mjs",import.meta.url),"utf8");assert.ok(builder.includes("selection.projects.length !== 1"));assert.ok(builder.includes("const [requestedMode, selectedProjectId] = process.argv.slice(2)"));assert.ok(!builder.includes("for (const item of selection.projects)"));});
+
+const readJson = path => JSON.parse(readFileSync(new URL("../" + path, import.meta.url), "utf8"));
+const platform = readJson("packages/platform/package.json");
+const preview = await import("../packages/platform/src/deployment/preview.mjs");
+const production = await import("../packages/platform/src/deployment/production.mjs");
+
+const expectedBins = [
+  "platform:build:worker:preview",
+  "platform:build:worker:production",
+  "platform:deploy:preview",
+  "platform:deploy:production",
+  "platform:delete:preview"
+];
+
+test("platform package is private, unpublished, and exposes consistently named CLI commands", () => {
+  assert.equal(platform.name, "@creator-workspace/platform");
+  assert.equal(platform.private, true);
+  assert.equal(platform.publishConfig, undefined);
+  assert.deepEqual(Object.keys(platform.bin).sort(), [...expectedBins].sort());
+  for (const target of Object.values(platform.bin)) {
+    assert.ok(existsSync(new URL("../packages/platform/" + target, import.meta.url)), target);
+  }
+});
+
+test("Preview and Production expose distinct project Worker APIs", () => {
+  assert.deepEqual(Object.keys(preview).sort(), ["buildProjectWorkerPreview", "deleteProjectPreview", "deployProjectPreview"]);
+  assert.deepEqual(Object.keys(production).sort(), ["buildProjectWorkerProduction", "deployProjectProduction"]);
+  assert.ok(platform.exports["./deployment/preview"]);
+  assert.ok(platform.exports["./deployment/production"]);
+  assert.equal(platform.exports["./deployment"], undefined);
+});
+
+test("projects and starters map their project commands to the platform command prefix", () => {
+  for (const file of ["projects/home/package.json", "projects/idea-garden/package.json", "starter/react-vite/package.json", "starter/static-site/package.json"]) {
+    const pkg = readJson(file);
+    assert.equal(pkg.scripts["build:worker:preview"], "platform:build:worker:preview", file);
+    assert.equal(pkg.scripts["build:worker:production"], "platform:build:worker:production", file);
+    assert.equal(pkg.scripts["deploy:preview"], "platform:deploy:preview", file);
+    assert.equal(pkg.scripts["deploy:production"], "platform:deploy:production", file);
+    assert.equal(pkg.devDependencies?.["@creator-workspace/platform"], undefined);
+  }
+});
+
+test("project source preparation and Worker assembly enforce one selected project", () => {
+  const prep = readFileSync(new URL("../scripts/prepare-project-sources.mjs", import.meta.url), "utf8");
+  assert.match(prep, /<preview\|production> <project-id>/);
+  assert.match(prep, /available\.find\(item => item\.id === selectedProjectId\)/);
+  assert.doesNotMatch(prep, /selectedProjectId\s*\?\s*available/);
+  const appBuilder = readFileSync(new URL("../scripts/build-project.mjs", import.meta.url), "utf8");
+  assert.match(appBuilder, /selection\.projects\.length!==1/);
+  const workerBuilder = readFileSync(new URL("../scripts/build-project-worker.mjs", import.meta.url), "utf8");
+  assert.match(workerBuilder, /selection\.projects\.length !== 1/);
+  assert.doesNotMatch(workerBuilder, /for\s*\(const item of selection\.projects\)/);
+  assert.equal(existsSync(new URL("../scripts/build-project-workers.mjs", import.meta.url)), false);
+});

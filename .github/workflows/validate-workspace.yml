@@ -63,7 +63,7 @@ jobs:
       - name: Validate workflow syntax and change selection
         run: |
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
-          "$(go env GOPATH)/bin/actionlint" -color=false .github/workflows/validate-workspace.yml .github/workflows/deploy-project-preview.yml .github/workflows/deploy-project-production.yml
+          find .github/workflows -type f \( -name '*.yml' -o -name '*.yaml' \) -print0 | xargs -0 -r "$(go env GOPATH)/bin/actionlint" -color=false
           node --test tests/validation-scope.test.mjs tests/preview-worker-config.test.mjs tests/preview-worker-routing.test.mjs tests/preview-mcp-oauth-scope.test.mjs tests/deployment-policy.test.mjs
       - name: Install workspace dependencies
         run: npm install --no-package-lock --no-audit --no-fund
@@ -77,11 +77,13 @@ jobs:
         run: npm run test:runtime
       - name: Test runtime registry assembly
         run: npm run test:runtime-registry
+      - name: Test project Worker configs and one-project build contract
+        run: npm run test:project-worker
       - name: Test platform deployment API boundaries
         run: npm run test:platform-deployment
       - name: Validate current workspace
         run: node scripts/validate-workspace.mjs
-      - name: Build the Preview Worker with the official Cloudflare Playwright MCP
+      - name: Build workspace Preview and one selected project Worker artifact
         env:
           VITE_SUPABASE_URL: https://test-project.supabase.co
           VITE_SUPABASE_PUBLISHABLE_KEY: playwright-public-test-key
@@ -89,7 +91,8 @@ jobs:
           VITE_TURNSTILE_SITE_KEY: playwright-test-site-key
         run: |
           npm run build:preview
-          npm run build:worker:preview --prefix projects/home
+          npm run build:worker:preview --prefix projects/idea-garden
+          PROJECT_ID=idea-garden PROJECT_BUILD_TYPE=preview node scripts/validate-project-worker-artifact.mjs
       - name: Verify Preview uses Development backend variables
         run: |
           node --input-type=module <<'NODE'
@@ -111,8 +114,8 @@ jobs:
           NODE
       - name: Check JavaScript and shell script syntax
         run: |
-          find scripts packages/platform tests src -type f -name '*.mjs' -print0 | xargs -0 -r -n1 node --check
-          find scripts -type f -name '*.sh' -print0 | xargs -0 -r -n1 bash -n
+          find scripts packages/platform projects starter tests src -type f -name '*.mjs' -print0 | xargs -0 -r -n1 node --check
+          find scripts projects starter -type f -name '*.sh' -print0 | xargs -0 -r -n1 bash -n
       - name: Test project creation, isolated builds and assembled artifacts
         run: |
           temp_dir="$(mktemp -d)"
@@ -123,12 +126,20 @@ jobs:
           test -s projects/sample-project/README.md
           test -s projects/sample-project/tsconfig.json
           test -s projects/sample-project/scripts/build.mjs
+          test -s projects/sample-project/wrangler.jsonc
+          test -s projects/sample-project/wrangler.preview.jsonc
+          grep -Fq 'creator-sample-project' projects/sample-project/wrangler.jsonc
+          grep -Fq 'creator-sample-project' projects/sample-project/wrangler.preview.jsonc
           test -s projects/sample-project/server/index.ts
           npm install --prefix projects/sample-project --no-package-lock --no-audit --no-fund
           npm run typecheck --prefix projects/sample-project
           npm run build --prefix projects/sample-project
           test -s projects/sample-project/dist/server.js
           node scripts/create-project.mjs sample-static "Sample Static" "Temporary static starter fixture" learning static-site
+          test -s projects/sample-static/wrangler.jsonc
+          test -s projects/sample-static/wrangler.preview.jsonc
+          grep -Fq 'creator-sample-static' projects/sample-static/wrangler.jsonc
+          grep -Fq 'creator-sample-static' projects/sample-static/wrangler.preview.jsonc
           npm install --prefix projects/sample-static --no-package-lock --no-audit --no-fund
           npm run build --prefix projects/sample-static
           test -s projects/sample-static/dist/server.js
@@ -189,9 +200,13 @@ jobs:
           test -s starter/react-vite/tsconfig.json
           test -s starter/react-vite/scripts/build.mjs
           test -s starter/react-vite/server/index.ts
+          test -s starter/react-vite/wrangler.jsonc
+          test -s starter/react-vite/wrangler.preview.jsonc
           test -s starter/static-site/package.json
           test -s starter/static-site/scripts/build.mjs
           test -s starter/static-site/server/index.ts
+          test -s starter/static-site/wrangler.jsonc
+          test -s starter/static-site/wrangler.preview.jsonc
           test -s starter/static-site/index.html
           test -s releases/portfolio.json
 

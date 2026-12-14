@@ -1,0 +1,16 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "creator-idea-garden",
+  "main": "./_worker.js",
+  "compatibility_date": "2026-11-29",
+  "workers_dev": true,
+  "previews": {},
+  "assets": {
+    "directory": "./assets",
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    "run_worker_first": [
+      "/*"
+    ]
+  }
+}

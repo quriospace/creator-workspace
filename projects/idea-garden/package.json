@@ -6,10 +6,10 @@
   "scripts": {
     "build": "npm run typecheck && node scripts/build.mjs",
     "typecheck": "tsc --noEmit",
-    "build:worker:preview": "creator-platform-build-preview",
-    "build:worker:production": "creator-platform-build-production",
-    "deploy:preview": "creator-platform-deploy-preview",
-    "deploy:production": "creator-platform-deploy-production"
+    "build:worker:preview": "platform:build:worker:preview",
+    "build:worker:production": "platform:build:worker:production",
+    "deploy:preview": "platform:deploy:preview",
+    "deploy:production": "platform:deploy:production"
   },
   "dependencies": {
     "@creator-workspace/supabase-data": "^1.1.0",

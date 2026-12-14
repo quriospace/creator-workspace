@@ -1,4 +1,13 @@
-import { buildSelectedProject, deletePreviewArtifact, deployPreviewArtifact } from "../internal/deploy.mjs";
-export function buildProjectPreview(){return buildSelectedProject("preview");}
-export function deployProjectPreview(){return deployPreviewArtifact();}
-export function deleteProjectPreview(){return deletePreviewArtifact();}
+import { buildProjectWorker, deleteProjectPreviewArtifact, deployProjectPreviewArtifact } from "../internal/deploy.mjs";
+
+export function buildProjectWorkerPreview() {
+  return buildProjectWorker("preview");
+}
+
+export function deployProjectPreview() {
+  return deployProjectPreviewArtifact();
+}
+
+export function deleteProjectPreview() {
+  return deleteProjectPreviewArtifact();
+}

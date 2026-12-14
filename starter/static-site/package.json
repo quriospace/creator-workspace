@@ -5,10 +5,10 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "build:worker:preview": "creator-platform-build-preview",
-    "build:worker:production": "creator-platform-build-production",
-    "deploy:preview": "creator-platform-deploy-preview",
-    "deploy:production": "creator-platform-deploy-production"
+    "build:worker:preview": "platform:build:worker:preview",
+    "build:worker:production": "platform:build:worker:production",
+    "deploy:preview": "platform:deploy:preview",
+    "deploy:production": "platform:deploy:production"
   },
   "devDependencies": {
     "esbuild": "^0.25.12"

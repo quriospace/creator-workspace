@@ -10,9 +10,10 @@ function validateSource(directory){for(const name of readdirSync(directory)){con
 if(!["preview","production"].includes(buildType))throw new Error("Usage: build-project.mjs <preview|production>");
 const selection=JSON.parse(readFileSync("_src/selection.json","utf8"));
 if(selection.build_type!==buildType)throw new Error("Prepared source build type mismatch.");
+if(!Array.isArray(selection.projects)||selection.projects.length!==1)throw new Error("Project application build requires exactly one selected project.");
 rmSync("_build/projects",{recursive:true,force:true});rmSync("_site/projects",{recursive:true,force:true});
 mkdirSync("_build/projects",{recursive:true});mkdirSync("_site/projects",{recursive:true});
-for(const item of selection.projects){
+const item=selection.projects[0];
  const temp=mkdtempSync(path.join(os.tmpdir(),"creator-project-")),source=path.join(temp,item.id);
  try{
   cpSync(path.resolve("_src/projects",item.id),source,{recursive:true});
@@ -51,6 +52,5 @@ for(const item of selection.projects){
   cpSync(dist,runtime,{recursive:true});
   for(const entry of readdirSync(dist))if(entry!=="server.js")cpSync(path.join(dist,entry),path.join(publicDir,entry),{recursive:true});
  }finally{rmSync(temp,{recursive:true,force:true});}
-}
 cpSync("_src/portfolio/portfolio.json","_site/portfolio/portfolio.json");
-console.log("Built "+selection.projects.length+" portable project artifact(s) for "+buildType+".");
+console.log("Built project " + item.id + " application artifact for " + buildType + ".");

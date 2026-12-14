@@ -12,7 +12,7 @@
 
 - `src/preview-worker.ts` creates the official Playwright MCP agent and serves both transports.
 - `src/preview-worker-router.mjs` routes MCP and OAuth paths through the OAuth provider and delegates all other requests to `src/worker.ts`.
-- `wrangler.preview.jsonc` is the source of truth for the Preview-only `BROWSER` binding, `WorkspaceMCP` Durable Object, migration and compatibility settings. Production `wrangler.jsonc` remains separate.
+- The workspace-root `wrangler.preview.jsonc` is the source of truth for the legacy workspace Preview-only `BROWSER` binding, `WorkspaceMCP` Durable Object, migration and compatibility settings. The workspace-root Production `wrangler.jsonc` remains separate. Independent projects own their own `projects/<id>/wrangler.jsonc` and `projects/<id>/wrangler.preview.jsonc` files.
 - Preview MCP requires OAuth 2.1 authorization code flow with PKCE S256. Authorization additionally requires Turnstile and the shared Preview passphrase. The required `mcp:access` scope is always included and enforced by the request handler.
 - OAuth state and tokens are stored in the Development KV namespace. The former workspace Preview deployment path that installed these secrets has been retired.
 - The authorization page posts to a same-origin endpoint using `fetch`, then navigates to the validated OAuth callback. The strict `form-action 'self'` CSP is retained.

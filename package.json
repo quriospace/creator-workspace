@@ -6,7 +6,7 @@
   "scripts": {
     "test:e2e": "playwright test",
     "test:runtime": "tsx --test tests/runtime.test.ts tests/turnstile.test.ts tests/supabase-data.test.ts tests/preview-worker-router.test.mjs tests/preview-mcp-oauth-turnstile.test.mjs",
-    "test:runtime-registry": "node --test tests/runtime-registry.test.mjs tests/project-worker-build.test.mjs",
+    "test:runtime-registry": "node --test tests/runtime-registry.test.mjs",
     "build:worker": "bash scripts/build-worker-assets.sh",
     "build:preview": "bash scripts/build-preview.sh",
     "build:runtime": "bash scripts/build-runtime.sh",
@@ -15,7 +15,8 @@
     "build:capabilities": "node scripts/build-capabilities.mjs",
     "test:ai-inference": "tsx --test tests/ai-inference.test.ts",
     "test:learning-assistant": "tsx --test tests/learning-assistant.test.ts",
-    "test:platform-deployment": "node --test tests/platform-deployment.test.mjs"
+    "test:platform-deployment": "node --test tests/platform-deployment.test.mjs",
+    "test:project-worker": "node --test tests/project-worker-config.test.mjs"
   },
   "dependencies": {
     "react": "^19.1.1",

@@ -46,7 +46,7 @@ test("project Preview workflow builds and deploys one selected artifact with Dev
   assert.ok(workflow.includes("DEVELOPMENT_VITE_SUPABASE_PUBLISHABLE_KEY"));
   assert.ok(workflow.includes("DEVELOPMENT_VITE_TURNSTILE_SITE_KEY"));
   assert.ok(workflow.includes("scripts/validate-project-worker-artifact.mjs"));
-  assert.ok(workflow.includes("npm run deploy:preview --prefix"));
+  assert.ok(workflow.includes("node_modules/.bin/platform:deploy:preview"));
   assert.ok(workflow.includes("/api/projects/$PROJECT_ID/health"));
   assert.doesNotMatch(workflow, /PRODUCTION_VITE_/);
 });

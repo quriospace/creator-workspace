@@ -141,7 +141,7 @@ jobs:
         if: steps.final_freshness.outputs.deploy == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: npm run deploy:production --prefix "projects/${{ needs.build.outputs.project_id }}"
+        run: node_modules/.bin/platform:deploy:production
 
   smoke:
     needs: [build, deploy]

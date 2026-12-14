@@ -114,7 +114,7 @@ for (const item of registry.projects) {
   if (!validId(item.id) || seenProjects.has(item.id)) fail("Invalid project ID " + item.id);
   seenProjects.add(item.id);
   const directory = path.join("projects", item.id);
-  const required = ["project.json", "README.md", "PROGRESS.md", "CHANGELOG.md", "BROWSER_VERIFICATION.md", "package.json", "scripts/build.mjs", "index.html"];
+  const required = ["project.json", "README.md", "PROGRESS.md", "CHANGELOG.md", "BROWSER_VERIFICATION.md", "package.json", "scripts/build.mjs", "wrangler.jsonc", "wrangler.preview.jsonc", "index.html"];
   const project = read(path.join(directory, "project.json"));
   if (!["react-vite", "static-site"].includes(project.framework)) fail("Unsupported or missing framework for " + item.id);
   const react = project.framework === "react-vite";

@@ -5,14 +5,14 @@ A project Preview is requested by commenting `/preview <project-id>` on an open 
 ## Configuration and isolation
 
 - Each selected project has its own Worker identity and PR-scoped Preview.
-- PR-controlled source is built without Cloudflare credentials. The deploy job checks out trusted configuration and validates the uploaded artifact before exposing Preview credentials.
+- PR-controlled source and its static Preview JSONC config are built without Cloudflare credentials. The deploy job runs trusted validation code that rejects unapproved config fields and bindings before exposing Preview credentials.
 - Preview uses Development Supabase public build values and Development Turnstile settings only. Never reuse Production credentials or resources.
 - Closing a PR triggers cleanup for project Previews requested on that PR.
 - There is no workspace-wide project Worker deployment workflow. The workspace integration build is used for CI/local validation, not deployed as a bulk Preview.
 
 ## Required Preview configuration
 
-The build consumes `DEVELOPMENT_VITE_SUPABASE_URL`, `DEVELOPMENT_VITE_SUPABASE_PUBLISHABLE_KEY`, and `DEVELOPMENT_VITE_TURNSTILE_SITE_KEY`. The trusted deployment job installs `DEVELOPMENT_TURNSTILE_SECRET_KEY` and `DEVELOPMENT_TURNSTILE_SESSION_SECRET` as Worker secrets. The project Worker Preview also enables its configured AI binding; Production keeps AI disabled.
+The build consumes `DEVELOPMENT_VITE_SUPABASE_URL`, `DEVELOPMENT_VITE_SUPABASE_PUBLISHABLE_KEY`, and `DEVELOPMENT_VITE_TURNSTILE_SITE_KEY`. The trusted deployment job installs `DEVELOPMENT_TURNSTILE_SECRET_KEY` and `DEVELOPMENT_TURNSTILE_SESSION_SECRET` as Worker secrets. Only projects that declare an AI capability receive the Preview AI binding in their project-owned Preview config; Production keeps AI disabled.
 
 The shared project-access gate requires the site key, Siteverify secret and session-signing secret. The signing secret must contain at least 32 characters. Private Siteverify/signing secrets are never build variables.
 

@@ -7,6 +7,9 @@ const expected = values => ({ ...empty, ...values });
 const all = { workspace:true, backend:true, browser:true, release:true };
 const cases = [
   ["project source",["projects/demo/src/App.tsx"],{workspace:true,browser:true}],
+  ["project Production Worker config",["projects/demo/wrangler.jsonc"],{workspace:true,browser:true}],
+  ["project Preview Worker config",["projects/demo/wrangler.preview.jsonc"],{workspace:true,browser:true}],
+  ["starter Worker config",["starter/react-vite/wrangler.jsonc"],{workspace:true,browser:true}],
   ["project server",["projects/demo/server/index.ts"],{workspace:true,browser:true}],
   ["project Markdown input",["projects/demo/README.md"],{workspace:true,browser:true}],
   ["capability source",["capabilities/greeting/server/index.ts"],{workspace:true,browser:true}],
@@ -19,10 +22,10 @@ const cases = [
   ["starter source",["starter/react-vite/src/App.tsx"],{workspace:true,browser:true}],
   ["starter Markdown input",["starter/react-vite/README.md"],{workspace:true,browser:true}],
   ["route implementation",["scripts/project-routes.mjs"],{workspace:true}],
-  ["independent project Worker builder",["scripts/build-project-workers.mjs"],{workspace:true}],
-  ["project Worker config",["scripts/project-worker-config.mjs"],{workspace:true}],
+  ["independent project Worker builder",["scripts/build-project-worker.mjs"],{workspace:true}],
+  ["project Worker config",["tests/project-worker-config.test.mjs"],{workspace:true}],
   ["standalone project Worker entrypoint",["src/project-worker.ts"],{workspace:true,browser:true}],
-  ["independent project Worker test",["tests/project-worker-build.test.mjs"],{workspace:true}],
+  ["platform deployment API test",["tests/platform-deployment.test.mjs"],{workspace:true}],
   ["Preview Worker builder",["scripts/build-preview-worker.sh"],{workspace:true}],
   ["route unit test",["tests/project-routes.test.mjs"],{workspace:true}],
   ["Preview config test",["tests/preview-worker-config.test.mjs"],{workspace:true}],

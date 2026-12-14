@@ -14,6 +14,6 @@ Read AGENTS.md, governance/SESSION_PLAYBOOK.md, governance/PLATFORM_CONTRACT.md 
 - `scripts/` contains build, source preparation, validation, project generation and release tooling.
 - `starter/react-vite/` and `starter/static-site/` are implementation starters. The project generator adds the shared project manifest and required documentation.
 - `projects/<id>/` contains independent, versioned applications; `capabilities/<id>/` contains opt-in reusable packages and server modules.
-- Project-specific assets stay inside their project; there is no shared design-token layer until projects actually consume one.
+- Project-specific assets and Worker configuration stay inside their project. Each project owns `wrangler.jsonc` and `wrangler.preview.jsonc`; the workspace root configs remain for workspace integration tooling. There is no shared design-token layer until projects actually consume one.
 - `projects/index.json` is the project discovery registry; `releases/portfolio.json` pins the Production selection. `schemas/`, `kit/` and `wrangler.jsonc` contain contracts and hosting configuration; `governance/` contains operating documentation.
 - `tests/` and `supabase/` contain verification and backend resources. Browser verification uses local Playwright tooling; the legacy workspace Preview MCP endpoint is not deployed.

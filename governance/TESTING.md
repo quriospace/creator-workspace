@@ -2,7 +2,7 @@
 
 One shared job compares the validated base and head SHAs, classifies the changed paths, and publishes a scope artifact. Four independent validation jobs run in parallel when selected: workspace, backend, browser and release. A final required job verifies that every selected job succeeded and that no selected job was silently skipped.
 
-- **Workspace:** route normalization/collision tests, runtime API tests, runtime registry tests, workflow syntax, script syntax, static Preview Wrangler configuration tests, project creation, isolated project builds and assembled Preview/Production build checks. It compiles the local Preview Worker and validates the project-specific deployment workflows. The hosted workspace Preview MCP smoke workflow has been retired.
+- **Workspace:** route normalization/collision tests, runtime API and registry tests, automatically discovered workflow/JavaScript/shell syntax checks, workspace Preview Wrangler configuration tests, project-owned Preview/Production Wrangler config policy tests, project creation, one-project Worker artifact validation, isolated project builds and assembled Preview/Production build checks. It compiles the local Preview Worker and validates the project-specific deployment workflows. The hosted workspace Preview MCP smoke workflow has been retired.
 - **Backend:** static Supabase schema, policy and data-contract validation.
 - **Browser:** Playwright UI and API tests. Unit suites are not rerun inside browser tests.
 - **Release:** validation of actual newly added PR release requests against their manifests and portfolio selection; rejection of modified/deleted/renamed existing requests; immutable tag creation, idempotency, multi-commit push handling and portfolio publication tests.
