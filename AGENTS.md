@@ -20,9 +20,7 @@ Preview is the pre-merge integration environment: a trusted `/preview` comment o
 
 ## Pull request workflow
 
-- Inspect `main`, open PRs, and matching branches before creating work. Reuse an appropriate existing PR when the task belongs to it; do not create duplicate PRs for one coherent task.
-- For a new multi-step task, create a task branch and open a **draft PR** when the work is ready to be tracked. Accumulate the agreed changes and the single consolidated commit on that branch.
-- Draft PR creation and draft-branch commits intentionally skip validation. When the work is ready for review, mark the PR ready for review; that event starts the relevant validation workflow. Every subsequent commit to an active PR runs the relevant validations again.
-- Do not mark a PR ready merely to obtain a check run. Complete the work and review the diff first. If validation is needed while work is still draft, use an explicitly requested/manual validation path rather than changing the PR's review state.
-- PR descriptions should state the purpose, proposed change, and material boundaries. Do not add speculative implementation checklists or imply approval, sequencing, or commitment when recording proposals.
-- Request Preview only through the documented explicit `/preview` flow when it is actually needed. Never merge without explicit user approval.
+- Inspect `main`, open PRs, and matching branches; reuse an existing PR when the work belongs to it.
+- Keep work in a draft PR while implementation is in progress. Draft PR events skip validation; marking the completed PR ready starts validation, and later commits to an active PR rerun it.
+- Use `.github/pull_request_template.md` for PR descriptions. Do not mark a PR ready just to obtain checks. Request Preview only through the documented `/preview` flow when needed.
+- Never merge without explicit user approval.

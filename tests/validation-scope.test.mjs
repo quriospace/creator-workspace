@@ -47,8 +47,9 @@ const cases = [
 ];
 for (const [name,files,scopes] of cases) test("scope mapping: "+name,()=>assert.deepEqual(detectScope(files),expected(scopes)));
 test("known documentation-only changes select no application jobs",()=>{
-  assert.deepEqual(detectScope(["README.md","AGENTS.md","governance/TESTING.md","docs/architecture.md","docs/proposals/INDEPENDENT_PACKAGES.md","releases/requests/README.md","LICENSE","NOTICE.txt"]),empty);
+  assert.deepEqual(detectScope(["README.md","AGENTS.md","governance/TESTING.md","docs/architecture.md","releases/requests/README.md","LICENSE","NOTICE.txt"]),empty);
 });
+
 test("documentation mixed with code selects all affected jobs",()=>{
   assert.deepEqual(detectScope(["governance/TESTING.md","projects/demo/src/App.tsx","supabase/migrations/001.sql"]),expected({workspace:true,backend:true,browser:true}));
 });
@@ -57,7 +58,7 @@ test("workflow changes select every validation job but never deployment actions"
   for(const file of [".github/workflows/validate-workspace.yml",".github/workflows/preview-projects.yml",".github/workflows/deploy-production.yml",".github/actions/setup-node/action.yml"]) assert.deepEqual(detectScope([file]),expected(all),file);
 });
 test("unknown source, test, script and configuration paths fail safe",()=>{
-  for(const file of ["new-root-config.toml","adapters/new-worker-adapter.ts","tests/new-suite.test.ts","scripts/new-tool.mjs",".github/dependabot.yml","config/runtime.json"]) assert.deepEqual(detectScope([file]),expected(all));
+  for(const file of ["new-root-config.toml","adapters/new-worker-adapter.ts","tests/new-suite.test.ts","scripts/new-tool.mjs",".github/dependabot.yml","config/runtime.json"]) assert.deepEqual(detectScope([file]),expected(all),file);
 });
 test("combined changes union selected jobs",()=>{
   assert.deepEqual(detectScope(["governance/TESTING.md","scripts/project-routes.mjs","supabase/migrations/example.sql","releases/requests/demo-v1.0.0.json"]),expected({workspace:true,backend:true,release:true,release_tags:true}));

@@ -1,16 +1,7 @@
 # Session playbook
 
-Check actual GitHub, Actions, Cloudflare, Supabase and browser-tool access; never infer one integration from another. Inspect main, open PRs and matching branches; read project metadata, progress, changelog and source before resuming. Choose project or maintenance mode and work on a task branch. Read the root `AGENTS.md` first. One assigned task or review iteration means one consolidated commit: accumulate all related changes, tests and documentation, validate, then create one commit. Avoid incremental and per-file commits; use Git Data API blobs/tree/commit plus an expected-SHA ref update for multi-file changes. Multiple commits need explicit authorization.
+Check actual GitHub, Actions, Cloudflare, Supabase and browser-tool access; never infer one integration from another. Inspect main, open PRs and matching branches; read project metadata, progress, changelog and source before resuming. Choose project or maintenance mode and work on a task branch. Read the root `AGENTS.md` first. One assigned task or review iteration means one consolidated commit: accumulate all related changes, tests and documentation, validate, then create one commit. Avoid incremental and per-file commits; use Git Data API blobs/tree/commit plus an expected-SHA ref update for multi-file changes. Multiple commits need explicit authorization. Use `.github/pull_request_template.md` for PR descriptions; follow `AGENTS.md` for draft and validation rules.
 
-## Pull request creation and validation
-
-1. Inspect `main`, open PRs, and matching branches before starting. Reuse an existing PR when the work belongs to it; do not create a second PR for the same coherent task.
-2. Create a task branch from the current `main` head. For multi-file work, finish the changes first and create one consolidated commit with the Git Data API.
-3. Open or keep the PR as a **draft** while implementation is in progress. Draft creation and draft-branch commits do not run the validation workflow.
-4. Before marking the PR ready, review the complete diff, update relevant documentation, and ensure the PR description accurately describes the finished scope. Marking it ready triggers validation. Every later commit to an active PR triggers validation again.
-5. If work must be validated before it is ready for review, use an explicitly requested/manual validation path; do not mark it ready just to start CI.
-6. Keep PR descriptions concise and factual: purpose, proposed change, and important boundaries. A proposal-recording PR describes the ideas it records; it does not turn them into an implementation checklist or imply that all ideas are approved.
-7. Request Preview only through the explicit `/preview` comment when needed. Merge only with explicit user approval.
 
 Projects own complete apps, dependencies, tests, build commands and optional server APIs. Every project builds independently and emits a portable `dist/` artifact. The workspace assembler consumes project artifacts only; it must not import or compile project source. Capabilities are opt-in versioned packages/server modules and may depend on other capabilities. Platform owns contracts/runtime; Cloudflare is the current hosting adapter. Add project APIs in `server/index.ts` and declare capability opt-ins in `project.json`. Client capability imports use stable package names, never relative paths into the kit.
 

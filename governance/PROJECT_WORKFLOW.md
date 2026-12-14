@@ -8,7 +8,6 @@ Add capability IDs to `project.json` when needed. Client capabilities are consum
 
 Capabilities live in `capabilities/<id>/`; their manifest declares client/server entry points, client package name/dependencies and other capability dependencies. Server services are injected by the runtime. Do not hand-edit a central project registry or copy capability internals.
 
-Search matching branches and open PRs before starting. Work on a task branch, keep the change set focused, and use one consolidated commit for the completed task. Use a draft PR while changes are being assembled; draft creation and draft commits skip validation. Review the full diff and update documentation and the PR description before marking the PR ready. The ready-for-review event starts validation; subsequent commits to an active PR trigger validation again. Do not use a checklist in a proposal-recording PR unless the proposal is explicitly an execution plan. Never commit directly to `main` or merge without explicit approval.
 
 ## Project security features
 
