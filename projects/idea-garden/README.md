@@ -6,17 +6,23 @@ A private idea board demonstrating independently versioned capabilities: per-vis
 
 From this directory, run `npm install`, `npm run typecheck`, and `npm run build`. The build emits a self-contained `dist/` artifact containing the browser UI, `project.json`, and the compiled project API module `server.js`. The workspace assembler consumes this artifact; it does not compile or import this project's source.
 
-The project owns its build command, dependencies, UI, API routes, tests and data adapter. It can be moved to another repository without changing its source imports or build architecture. Workspace-only deployment configuration is supplied by the assembler.
+The project owns its build command, dependencies, UI, API routes, tests and data adapter. Workspace-only deployment configuration is supplied by the assembler.
 
 ## Try the preview
 
-Each browser receives its own temporary Supabase identity through CAPTCHA-protected anonymous sign-in. Ideas are private to that identity and persist in that browser's session. There is no shared username or password.
+Each browser receives a temporary Supabase identity through CAPTCHA-protected anonymous sign-in. Ideas are private to that identity and persist in that browser's session. Password and OAuth login are disabled.
 
 Use invented ideas only. Anonymous identities cannot be recovered after browser data is cleared or the session is lost. Supabase does not automatically clean up anonymous users, so review cleanup and abuse controls before a public launch.
 
-## AI capability demo
+## Learning Assistant
 
-Version 0.2.0 adds the `learning-assistant` domain capability, backed by the provider-neutral `ai-inference` technical capability. The full-width AI chat uses the shared `@creator-workspace/learning-assistant` client and demonstrates multi-turn follow-up questions. The browser retains the visible thread only for the current session and sends a bounded recent transcript as context; the capability does not persist conversations and older turns may fall outside the 4,000-character context window. The PR Preview enables the Workers AI binding. Shared Turnstile protection from PR #41 applies to capability APIs by default, so the browser must complete the verified-session flow before AI requests. AI-specific rate limiting, usage accounting and aggregate cost controls are not yet implemented; keep Preview use supervised and use synthetic, non-sensitive content. Production remains disabled. AI output can be incorrect and should be checked against trusted learning material.
+Version 0.2.0 consumes the `learning-assistant` domain capability, backed by the provider-neutral `ai-inference` technical capability. The chat uses `@creator-workspace/learning-assistant` and supports tutor interactions with bounded recent conversation context.
+
+The visible transcript is held in browser memory only. Conversation history is not persisted by the capability and is not restored after a page refresh. Older turns may fall outside the bounded context window.
+
+Shared Turnstile protection applies to capability APIs. The browser must complete the verified-session flow before AI requests. Preview inference uses trusted Worker configuration; Production AI remains disabled. AI output can be incorrect and should be checked against trusted learning material.
+
+AI-specific rate limiting, usage accounting, aggregate cost controls and an operator-controlled kill switch are not implemented. Keep Preview access limited and supervised, use synthetic non-sensitive content, and do not make the app publicly accessible until the operational safeguards are implemented and tested.
 
 ## Configuration
 
@@ -32,10 +38,10 @@ The project owns its Supabase client configuration. The workspace build resolves
 
 ## Session-driven browser verification
 
-Read `BROWSER_VERIFICATION.md` for the project-level verification contract. Use the connected Playwright MCP for interactive work when available. Live CAPTCHA-protected sign-in is not automated in the suite; that requires a dedicated test Auth/CAPTCHA environment rather than a CAPTCHA bypass in public Preview.
+Read `BROWSER_VERIFICATION.md` for the project-level verification contract. Live CAPTCHA-protected sign-in is not automated in the suite; that requires a dedicated test Auth/CAPTCHA environment rather than a CAPTCHA bypass in public Preview.
 
 ## Repeatable tests and release
 
-- `tests/e2e/idea-garden-isolation.spec.ts` uses two independent Playwright contexts and mocked Supabase requests to verify user-isolated UI behavior.
+- `tests/e2e/idea-garden-isolation.spec.ts` uses two independent Playwright contexts and mocked Supabase requests to verify user-isolated UI behaviour.
 - Database isolation is covered separately by synthetic two-user SQL RLS tests.
-- Release request `releases/requests/idea-garden-v0.1.0.json` records the initial immutable version. Version 0.2.0 adds the AI capability and has a separate tag-only release request. Public portfolio selection requires a separate reviewed publish request; Idea Garden remains unpublished.
+- Release request `releases/requests/idea-garden-v0.1.0.json` records the initial immutable version. Version 0.2.0 adds the Learning Assistant integration and has a separate tag-only release request. Public portfolio selection requires a separate reviewed publish request; Idea Garden remains unpublished.
