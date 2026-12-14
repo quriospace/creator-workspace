@@ -24,13 +24,13 @@ This is a target architecture, not a claim that the existing repository has alre
 
 ### Goals
 
-1. Establish one package model for all independently owned, versioned units.
-2. Allow applications and libraries to be created, owned, released, and distributed independently of the kit.
+1. Establish a package-first direction for independently owned applications and reusable libraries.
+2. Allow applications and libraries to be created, owned, versioned, and distributed independently of the kit.
 3. Use npm-compatible package metadata, semantic versions, dependency declarations, lockfiles, and registry distribution rather than maintaining separate project and capability versioning systems.
-4. Make each application independently installable, buildable, testable, runnable, and deployable.
-5. Provide shared platform contracts and tooling for consistent package composition and operations.
+4. Prove that an application can install dependencies, build, and test from its own repository boundary.
+5. Keep shared platform infrastructure focused on interoperability rather than owning application functionality.
 6. Separate reusable functionality from platform governance, authorization, and secrets.
-7. Support both standalone repositories and a monorepo development experience without making repository layout part of the package contract.
+7. Support standalone repositories and monorepo development without making repository layout part of the package contract.
 8. Migrate incrementally, preserving working applications and release history until replacements are proven.
 
 ### Non-goals
@@ -40,24 +40,19 @@ This is a target architecture, not a claim that the existing repository has alre
 - Requiring every package to run inside one shared Worker or one hosting provider.
 - Making npm the deployment control plane, secrets store, approval system, or runtime.
 - Requiring all packages to be authored in this repository.
+- Defining or changing deployment topology. The existing workspace Worker remains the current operating model; independent project deployment is a separate workstream.
 - Migrating the current implementation as part of this architecture-documentation change.
 
 ## 3. Package model
 
 A package is the unit of identity, ownership, dependency declaration, release, and distribution. It has a stable name, its own semantic version, declared interfaces and dependencies, build/test expectations, and an independently understandable lifecycle.
 
-Package roles describe what a package provides. They do not create separate registries or versioning systems.
+Keep the initial model deliberately small:
 
-| Package role | Responsibility | Illustrative examples |
-| --- | --- | --- |
-| **Application** | A complete user-facing product or deployable application. Owns its domain behaviour, UI, assets, tests, and application configuration. | Idea Garden, Home, a future creator product |
-| **Library** | Reusable client or server functionality consumed by other packages through supported APIs. | Analytics, scheduling, data access, content processing |
-| **Service** | A separately deployable or runtime-hosted service with a defined API and operational boundary. | A background processing service or shared API |
-| **Platform** | Shared contracts, runtime composition, request context, routing primitives, and common infrastructure. | Platform contracts and runtime |
-| **Tooling** | Build, test, package, release, scaffolding, and developer workflows. | Build tools, package validation, project scaffolding |
-| **Adapter** | A provider-specific implementation behind a provider-neutral contract. | Cloudflare deployment adapter, Supabase adapter |
+- **Application:** an independently owned product with its own source, dependencies, build, and tests.
+- **Library:** reusable functionality consumed through a declared package dependency.
 
-These roles may have different required metadata and lifecycle steps, but they use the same package identity and versioning conventions.
+Other distinctions—such as separately hosted services, platform infrastructure, tooling, or provider adapters—may be introduced when a concrete use case requires them. They are not six pre-defined package types, and this proposal does not establish separate implementation contracts, manifests, or lifecycle rules for them.
 
 ### Package ownership and extraction
 
@@ -160,8 +155,8 @@ At minimum, an application package should define:
 - Its build and test commands.
 - A portable build output contract, including static assets and any server entry or service artifact.
 - Runtime dependencies and supported interfaces.
-- Deployment configuration for the environments it opts into.
-- Operational health checks and any required resources.
+- Any application-specific runtime configuration and required resources.
+- Operational health checks where applicable.
 - Documentation for local development, build, test, and deployment.
 
 An application must be able to:
@@ -170,9 +165,11 @@ An application must be able to:
 2. Build and test without cloning the kit repository.
 3. Run locally with documented configuration.
 4. Produce a portable artifact with no dependency on workspace-specific source paths.
-5. Deploy through the shared deployment interface or a compatible implementation.
+5. Distribute and consume its outputs through documented package interfaces.
 6. Pin and deliberately upgrade its dependencies.
 7. Continue operating without an undocumented dependency on another application.
+
+Deployment topology and hosting lifecycle are deliberately outside this package-first proposal. The existing workspace Worker remains unchanged by this architecture direction; independent project deployment is tracked separately.
 
 The kit may provide optional templates, SDKs, runtime packages, build tools, and hosted services. It must not become a hidden source-code dependency of the application.
 
@@ -208,46 +205,21 @@ The platform may offer a common runtime that composes compatible application and
 
 Shared runtime use is an integration choice with explicit contracts—not a requirement that every application be deployed into one monolithic Worker.
 
-## 8. Build and deployment architecture
+## 8. Independent build and package distribution
 
-Build and deployment are platform tooling, not application capabilities that each project must reinvent.
+The package-first direction requires a clear boundary between an application's source and the workspace that may orchestrate it.
 
-### Build
-
-A provider-neutral build interface should:
+A standard build flow should:
 
 1. Read the application's package metadata and lockfile.
 2. Install or resolve its declared dependencies reproducibly.
-3. Validate package and platform compatibility.
-4. Build the application independently.
-5. Produce a portable artifact and machine-readable build metadata.
-6. Record source commit, package versions, dependency graph, and artifact digest.
-7. Run applicable package and application checks.
+3. Build and test the application from its own repository boundary.
+4. Produce a portable application output that does not depend on workspace-relative source paths.
+5. Record source commit, package versions, dependency graph, and artifact identity where available.
 
-The workspace may orchestrate several packages for integration, but the application build itself must not require workspace-specific source imports.
+The workspace may continue to orchestrate integration and deployment using its existing operating model. This document does not redesign that process or prescribe per-application Workers, Preview hostnames, provider adapters, deployment credentials, or deployment lifecycle.
 
-### Deployment packages and adapters
-
-Separate the deployment contract from provider-specific implementation. A future package split could include:
-
-- A provider-neutral deployment interface and CLI.
-- A Cloudflare deployment adapter.
-- Additional provider adapters only when there is a real requirement.
-
-The interface owns common operations such as build artifact handoff, deploy, status, and rollback contracts. The adapter owns provider-specific resource and API details.
-
-Preview and Production are **environments**, not separate package types or deployment capabilities. A project opts into the environments it needs and declares non-secret deployment configuration, such as its Worker identity and hostname intent.
-
-For Cloudflare, one application can own its own Preview and Production Worker and hostname configuration. The exact URL and custom-domain mapping is provider-specific and belongs in the adapter configuration, not in application source code.
-
-### Deployment security and authority
-
-- Application manifests may declare intent, but never contain deployment credentials.
-- Secrets and provider credentials are supplied by trusted CI environments or a centrally managed secret system.
-- Pull-request-controlled code must not receive Production deployment credentials.
-- Production deployment authorization, approvals, and environment protections remain centrally governed.
-- Build and deployment logs must identify the source commit, resolved package versions, artifact digest, environment, and deployment result.
-- Rollback must identify and redeploy a previously recorded immutable artifact rather than rebuild arbitrary old source with today's dependencies.
+Independent project deployment is a separate initiative and can proceed before, alongside, or independently of package-first adoption. It must not be treated as a prerequisite or an implementation phase of this architecture.
 
 ## 9. The control plane stays governed
 
@@ -261,12 +233,9 @@ The platform should decentralize reusable functionality while keeping privileged
 | Package versions and distribution | npm-compatible registry and package release pipeline |
 | Dependency graph | Package manager lockfile plus platform compatibility validation |
 | Build and test tooling | Shared, reusable developer tooling |
-| Runtime contracts and composition | Platform packages |
-| Provider-specific infrastructure | Adapter packages and provider accounts |
-| Application deployment intent | Application package metadata |
-| Deployment execution | Shared deployment tooling and provider adapter |
-| Production authorization and approvals | Central control plane / protected CI environments |
-| Secrets and privileged credentials | Central secret management and trusted CI |
+| Runtime contracts and composition | Platform infrastructure, where needed |
+| Package discovery/catalogue | Registry metadata or a lightweight catalogue; not a mandatory central source tree |
+| Cross-package policy and standards | Platform governance |
 | Package discovery/catalogue | Registry metadata or a lightweight catalogue; not a mandatory central source tree |
 | Cross-package policy and standards | Platform governance |
 
@@ -321,20 +290,18 @@ Use one existing application and one genuinely reusable library to prove the tar
 
 ### Goal 4 — Standardize runtime composition
 
-- Define how applications declare runtime dependencies.
-- Define service registration, route ownership, lifecycle, and isolation.
-- Resolve package dependency closure from lockfiles and validated metadata.
-- Reject incompatible runtime combinations explicitly.
-- Prove independent local execution and integration composition.
+- Define only the runtime composition rules required by the first real application/library consumers.
+- Resolve declared package dependencies reproducibly.
+- Prove independent local build/test and the integration behaviour that consumers actually need.
+- Defer service registration, multi-version isolation, and broader runtime abstractions until a concrete use case requires them.
 
-### Goal 5 — Standardize build, release, and deployment
+### Goal 5 — Standardize build and package release
 
 - Provide reusable build/test tooling for independent repositories.
 - Publish packages with verifiable source-to-artifact provenance.
-- Define provider-neutral deployment contracts and provider adapters.
-- Give applications independent Preview and Production deployment ownership where appropriate.
-- Centralize approvals, secrets, and privileged resource provisioning.
-- Support immutable artifact promotion and rollback.
+- Keep application build outputs portable and independently verifiable.
+
+Deployment tooling, hosting topology, Preview lifecycle, and Production authorization are explicitly excluded from this package-first migration and are handled by a separate deployment initiative.
 
 ### Goal 6 — Retire legacy mechanisms
 
@@ -354,12 +321,11 @@ The following require focused design decisions and should not be guessed during 
 2. **Package metadata schema:** exact platform metadata file, schema versioning, and validation.
 3. **Repository strategy:** separate repository per package versus monorepo for selected related packages. Both must produce the same package contract.
 4. **Application distribution:** whether application packages are published as private npm artifacts, distributed as source repositories, or both.
-5. **Runtime composition:** shared Worker versus independent application Workers, and which package types can be composed into each.
-6. **Server library model:** bundled library, runtime service, or separately deployed service depending on lifecycle and isolation needs.
-7. **Compatibility policy:** platform contract support windows, peer dependencies, and rules for multiple versions in one runtime.
+5. **Runtime composition:** the minimum composition model required by actual application/library consumers.
+6. **Server-side reuse:** whether a real use case needs a bundled library or a separately operated service.
+7. **Compatibility policy:** only the compatibility rules needed by the initial package consumers.
 8. **Provenance implementation:** attestation format, signing, artifact retention, and verification policy.
-9. **Deployment interface:** exact API/CLI and Cloudflare adapter contract, including resource provisioning and rollback.
-10. **Central catalogue:** whether a lightweight discovery catalogue is useful without becoming a mandatory package registry or release authority.
+9. **Central catalogue:** whether a lightweight discovery catalogue is useful without becoming a mandatory package registry or release authority.
 
 These decisions should be resolved only when the pilot or a concrete consumer requirement makes them necessary.
 
@@ -370,49 +336,8 @@ These decisions should be resolved only when the pilot or a concrete consumer re
 3. **The kit enables interoperability; it does not own the entire ecosystem.**
 4. **npm handles package versions and distribution; Git handles source history; provenance links source to artifacts.**
 5. **A package version is not the same thing as a deployed artifact.**
-6. **Independent means independently buildable, testable, and deployable—not merely stored in a separate directory.**
+6. **Independent package ownership means independently buildable, testable, and distributable—not merely stored in a separate directory.**
 7. **Runtime compatibility must be explicit; npm's ability to install versions does not guarantee safe runtime coexistence.**
 8. **Decentralize functionality, not privileged governance or security authority.**
 9. **Prefer standard package tooling over custom registries and release machinery unless a proven platform requirement justifies custom behaviour.**
 10. **Migrate by proving one real application/library pair before redesigning the entire workspace.**
-
-
-## 14. Per-application Workers and pull-request Previews
-
-The preferred deployment topology is **one independently deployed Production Worker per application**, with branch/PR Previews isolated from that application's Production Worker.
-
-### Hostname convention
-
-For an application whose Worker name is `ideagarden`:
-
-- **Production:** `ideagarden.quriospace.workers.dev`
-- **Pull request 1 Preview:** `pr1-ideagarden.quriospace.workers.dev`
-- **Pull request 2 Preview:** `pr2-ideagarden.quriospace.workers.dev`
-
-The pattern generalizes to each application: one stable Production Worker name, and a Preview alias that identifies the pull request followed by the application Worker name.
-
-Cloudflare's workers.dev hostname is formed as `<worker-name>.<account-subdomain>.workers.dev`. Cloudflare Worker Previews use the form `<preview-name>-<worker-name>.<account-subdomain>.workers.dev`; this matches the desired hostname shape when the preview alias is `pr<number>` and the application Worker name is stable. The deployment implementation must explicitly configure or derive that PR-number alias from the GitHub pull request. If the selected Cloudflare Preview workflow cannot provide that alias directly, use a documented adapter-managed mapping rather than silently changing the public hostname convention.
-
-### Isolation and lifecycle
-
-- Production deploys only from the protected production branch/release process to the application's stable Worker.
-- Each open pull request receives its own Preview identity and URL. New commits to that pull request update its Preview without changing Production or another PR's Preview.
-- Preview bindings, environment variables, and secrets are distinct from Production. Preview uses test resources and synthetic/non-sensitive data.
-- Preview deployments must not receive Production credentials or write access to Production resources.
-- The PR workflow reports the stable Preview URL and the specific deployment/commit identity for review.
-- Closing a pull request or deleting its source branch must trigger Preview cleanup, or a documented reconciliation process must remove stale previews. Cleanup behaviour must be verified against the selected Cloudflare Preview mechanism; do not assume branch closure automatically deletes every associated resource.
-- Production rollback targets a previously recorded immutable artifact. Preview cleanup must not affect the Production Worker.
-
-Cloudflare documents branch Previews as isolated environments with their own variables, secrets, bindings, and observability. It also distinguishes a stable Preview URL (latest deployment for that branch) from a deployment URL (one specific deployment). The platform should retain the stable PR alias for review and record the immutable deployment URL or artifact identity for auditability.
-
-### Project-owned intent and centrally managed authority
-
-An application package declares whether it opts into Production and PR Preview deployment, its stable Worker identity, and any non-secret environment/resource requirements. The shared deployment tooling interprets that intent.
-
-The application manifest does not own credentials, account identifiers that grant authority, or production approval. Trusted CI configuration and the deployment control plane own provider credentials, resource provisioning, access policies, approval gates, and cleanup authorization.
-
-This topology intentionally replaces the current single workspace Worker deployment as the long-term default for independent applications. A workspace-level integration deployment may remain as an optional test surface, but it is not the Production owner of every application.
-
-### Operational note
-
-Cloudflare describes `workers.dev` as suitable for getting started and personal/hobby projects, and recommends a custom domain or Workers route for business-critical Production services. The hostname convention above is the selected initial topology for this platform; before treating it as a business-critical public production endpoint, review whether the application should move to a custom domain. The application/Worker ownership model remains the same either way.
