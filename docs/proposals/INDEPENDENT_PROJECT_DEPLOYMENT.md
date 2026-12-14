@@ -5,7 +5,7 @@
 
 ## 1. Purpose
 
-Deploy each registered project as an independently addressable Cloudflare Worker without requiring a package-model migration or making the workspace Worker a runtime dependency.
+Deploy each registered project as an independently addressable Cloudflare Worker without changing the existing project/capability model or making the workspace Worker a runtime dependency.
 
 Preview deployment covers every project registered in projects/index.json. Production deployment covers every project selected by releases/portfolio.json. The existing project registry, capability dependencies, immutable release tags, and project build boundaries remain the source of truth.
 
@@ -75,7 +75,7 @@ The implementation is complete only when all of the following are demonstrated:
 - [ ] Failed or partial deployments are reported accurately; no workflow reports success when any selected project deployment failed.
 - [ ] The workspace integration Worker, its Preview, and its hosted MCP endpoint continue to operate independently.
 
-The workflows must not special-case a single application as a deployment pilot. Project coverage is derived from the validated registry for Preview and the validated Production portfolio for Production.
+The workflows must not special-case a single application. Project coverage is derived from the validated registry for Preview and the validated Production portfolio for Production.
 
 ## 7. Implementation sequence
 
@@ -89,7 +89,7 @@ The workflows must not special-case a single application as a deployment pilot. 
 
 ## 8. Explicit non-goals
 
-- Migrating the repository to a package-first architecture.
+- Changing the existing project/capability distribution model or release authority.
 - Replacing the project/capability manifests, registries, dependency model, or immutable release tags.
 - Creating a separately named Worker for every pull request.
 - Removing the workspace integration Worker or its MCP Preview.

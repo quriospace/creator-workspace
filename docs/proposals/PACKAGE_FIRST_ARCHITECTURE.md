@@ -218,7 +218,7 @@ A standard build flow should:
 
 The workspace may continue to orchestrate integration and deployment using its existing operating model. This document does not redesign that process or prescribe per-application Workers, Preview hostnames, provider adapters, deployment credentials, or deployment lifecycle.
 
-Independent project deployment is a separate initiative and can proceed before, alongside, or independently of package-first adoption. It must not be treated as a prerequisite or an implementation phase of this architecture.
+
 
 ## 9. The control plane stays governed
 
