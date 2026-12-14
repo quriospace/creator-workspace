@@ -222,6 +222,7 @@ jobs:
         if: steps.deploy_freshness.outputs.deploy == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          WORKER_PRODUCTION_URL: ${{ vars.WORKER_PRODUCTION_URL }}
         run: |
           set -euo pipefail
           wrangler="$RUNNER_TEMP/wrangler/node_modules/.bin/wrangler"
@@ -241,9 +242,25 @@ jobs:
           for config in _project-workers/*/wrangler.jsonc; do
             id="$(basename "$(dirname "$config")")"
             echo "Deploying Production portfolio project Worker: $id"
-            "$wrangler" secret bulk "$secrets_file" --config "$config"
             "$wrangler" deploy --config "$config"
+            "$wrangler" secret bulk "$secrets_file" --config "$config"
           done
+          if [ -n "$WORKER_PRODUCTION_URL" ]; then
+            subdomain="$(node --input-type=module -e "const url = new URL(process.env.WORKER_PRODUCTION_URL); if (!url.hostname.endsWith('.workers.dev')) process.exit(2); console.log(url.hostname.split('.').slice(1).join('.'))")" || subdomain=""
+            if [ -n "$subdomain" ]; then
+              for config in _project-workers/*/wrangler.jsonc; do
+                id="$(basename "$(dirname "$config")")"
+                response="$(curl --fail --silent --show-error "https://creator-$id.$subdomain/api/projects/$id/health")"
+                printf '%s\n' "$response"
+                printf '%s' "$response" | jq -e --arg id "$id" '.ok == true and .project == $id and .buildType == "production"' >/dev/null
+                echo "Production health check passed: $id"
+              done
+            else
+              echo "WORKER_PRODUCTION_URL is not a workers.dev URL; skipping independent Worker URL smoke checks."
+            fi
+          else
+            echo "WORKER_PRODUCTION_URL is unset; skipping independent Worker URL smoke checks."
+          fi
 
   smoke:
     needs: deploy
