@@ -35,6 +35,12 @@ Learning Assistant exposes `@creator-workspace/learning-assistant`:
 - AI-specific rate limiting, usage accounting, aggregate cost controls and an operator-controlled kill switch are not implemented. They are prerequisites before broad access.
 - Production AI remains disabled unless separately configured and approved. Idea Garden remains unpublished.
 
+### Future authentication and authorization direction
+
+- Authentication and approved-user enforcement should eventually be provided at the shared capability/runtime boundary, not implemented independently by individual projects or improvised specifically for Idea Garden.
+- The shared boundary should establish a verified principal and consistently enforce the applicable authentication and approval policy before protected capability execution. Project-specific experiences may configure or consume that shared policy, but should not recreate the enforcement mechanism.
+- This is an architectural direction only. It is not implemented by the current AI capability work; Turnstile remains bot verification and the current anonymous demo flow is not approved-user enforcement.
+
 ## Verification
 
 - Capability tests use deterministic fake providers and do not call Cloudflare or a live model.
