@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 
-const readJson = path => JSON.parse(readFileSync(new URL("../" + path, import.meta.url), "utf8"));
+const readJson = path => JSON.parse(readFileSync(new URL("../../../" + path, import.meta.url), "utf8"));
 const platform = readJson("packages/platform/package.json");
-const preview = await import("../packages/platform/src/deployment/preview.mjs");
-const production = await import("../packages/platform/src/deployment/production.mjs");
-const internal = await import("../packages/platform/src/internal/deploy.mjs");
+const preview = await import("../src/deployment/preview.mjs");
+const production = await import("../src/deployment/production.mjs");
+const internal = await import("../src/internal/deploy.mjs");
 
 const expectedBins = [
   "platform:build:preview",
@@ -22,7 +22,7 @@ test("platform package is private, unpublished, and exposes consistently named C
   assert.equal(platform.publishConfig, undefined);
   assert.deepEqual(Object.keys(platform.bin).sort(), [...expectedBins].sort());
   for (const target of Object.values(platform.bin)) {
-    assert.ok(existsSync(new URL("../packages/platform/" + target, import.meta.url)), target);
+    assert.ok(existsSync(new URL("../" + target, import.meta.url)), target);
   }
 });
 
@@ -47,14 +47,15 @@ test("projects and starters map their project commands to the platform command p
 });
 
 test("project source preparation and Worker assembly enforce one selected project", () => {
-  const prep = readFileSync(new URL("../scripts/prepare-project-sources.mjs", import.meta.url), "utf8");
+  const prep = readFileSync(new URL("../../../scripts/prepare-project-sources.mjs", import.meta.url), "utf8");
   assert.match(prep, /<preview\|production> <project-id>/);
   assert.match(prep, /available\.find\(item => item\.id === selectedProjectId\)/);
   assert.doesNotMatch(prep, /selectedProjectId\s*\?\s*available/);
-  const appBuilder = readFileSync(new URL("../scripts/build-project.mjs", import.meta.url), "utf8");
+  const appBuilder = readFileSync(new URL("../../../scripts/build-project.mjs", import.meta.url), "utf8");
   assert.match(appBuilder, /selection\.projects\.length!==1/);
-  const workerBuilder = readFileSync(new URL("../scripts/build-deployment.mjs", import.meta.url), "utf8");
+  const workerBuilder = readFileSync(new URL("../scripts/build-project-worker.mjs", import.meta.url), "utf8");
   assert.match(workerBuilder, /selection\.projects\.length !== 1/);
   assert.doesNotMatch(workerBuilder, /for\s*\(const item of selection\.projects\)/);
-  assert.equal(existsSync(new URL("../scripts/build-project-workers.mjs", import.meta.url)), false);
+  assert.equal(existsSync(new URL("../../../scripts/build-project-workers.mjs", import.meta.url)), false);
+  assert.equal(existsSync(new URL("../../../scripts/build-deployment.mjs", import.meta.url)), false);
 });

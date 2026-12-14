@@ -8,6 +8,7 @@ const workflow = readFileSync(new URL("../.github/workflows/deploy-preview.yml",
 const runtimeBuild = readFileSync(new URL("../scripts/build-runtime.sh", import.meta.url), "utf8");
 const previewBuild = readFileSync(new URL("../scripts/build-preview.sh", import.meta.url), "utf8");
 const previewWorkerBuild = readFileSync(new URL("../scripts/build-preview-worker.sh", import.meta.url), "utf8");
+const previewWorker = readFileSync(new URL("../src/preview-worker.ts", import.meta.url), "utf8");
 
 test("Preview config enables worker-first assets and the OAuth-protected official MCP", () => {
   assert.deepEqual(config.previews.ai, { binding: "AI" });
@@ -28,14 +29,16 @@ test("Preview-only bindings remain isolated from Production Wrangler config", ()
 });
 
 test("Preview OAuth dependencies are pinned and isolated from the Production runtime build", () => {
-  assert.ok(runtimeBuild.includes("npx esbuild src/worker.ts"));
+  assert.ok(runtimeBuild.includes("npx esbuild src/application-worker.ts"));
   assert.ok(!runtimeBuild.includes("src/preview-worker.ts"));
   assert.ok(previewBuild.includes('if [ "${PREVIEW_LOCAL:-0}" != "1" ]; then'));
   assert.ok(previewBuild.includes("bash scripts/build-preview-worker.sh"));
   assert.ok(previewWorkerBuild.includes("@cloudflare/workers-oauth-provider@1.4.2"));
   assert.ok(previewWorkerBuild.includes("@cloudflare/playwright-mcp@0.0.6"));
   assert.ok(previewWorkerBuild.includes("npx esbuild src/preview-worker.ts"));
-  assert.ok(!previewWorkerBuild.includes("src/worker.ts"));
+  assert.ok(!previewWorkerBuild.includes("src/application-worker.ts"));
+  assert.ok(previewWorker.includes('import worker from "./application-worker.js";'));
+  assert.ok(previewWorker.includes('import { createPreviewWorker } from "./preview-request-handler.mjs";'));
 });
 
 test("project Preview workflow builds and deploys one selected artifact with Development configuration", () => {
@@ -45,7 +48,7 @@ test("project Preview workflow builds and deploys one selected artifact with Dev
   assert.ok(workflow.includes("DEVELOPMENT_VITE_SUPABASE_URL"));
   assert.ok(workflow.includes("DEVELOPMENT_VITE_SUPABASE_PUBLISHABLE_KEY"));
   assert.ok(workflow.includes("DEVELOPMENT_VITE_TURNSTILE_SITE_KEY"));
-  assert.ok(workflow.includes("scripts/validate-deployment-artifact.mjs"));
+  assert.ok(workflow.includes("packages/platform/scripts/validate-project-worker-artifact.mjs"));
   assert.ok(workflow.includes("node_modules/.bin/platform:deploy:preview"));
   assert.ok(workflow.includes("/api/projects/$PROJECT_ID/health"));
   assert.doesNotMatch(workflow, /PRODUCTION_VITE_/);

@@ -2,7 +2,7 @@
 
 Each independently deployed project has its own Cloudflare Worker and Static Assets artifact. The project Worker contains only that project's API, pinned capability server dependency closure and bundled platform runtime. Each project checks in its own `wrangler.jsonc` and `wrangler.preview.jsonc`. These static files define the project Worker identity, assets routing and environment-specific bindings. The build copies them into the artifact; no config generator is involved. A trusted validator enforces a strict allowlist and verifies that the Worker name matches the selected project before deployment.
 
-The workspace integration build remains available for CI and local validation. It is not deployed as a workspace-wide Preview or Production Worker. There is no bulk project Worker build or deployment workflow.
+The workspace integration build remains available for CI and local validation, but each invocation selects exactly one project. It is not deployed as a workspace-wide Preview or Production Worker. There is no bulk project Worker build or deployment workflow. The independently deployed Worker entrypoint is `src/single-project-worker.ts`; it is a project-specific Cloudflare Worker, not a deployment script.
 
 ## Project artifact boundary
 

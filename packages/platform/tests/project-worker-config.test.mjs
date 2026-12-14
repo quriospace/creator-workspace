@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 
-const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+const read = path => readFileSync(new URL("../../../" + path, import.meta.url), "utf8");
 const config = path => JSON.parse(read(path));
 const baseKeys = ["$schema", "name", "main", "compatibility_date", "workers_dev", "previews", "assets"];
 const expectedAssets = {
@@ -47,17 +47,18 @@ test("both project starters scaffold static project-owned Worker configs", () =>
 });
 
 test("the project deployment builder copies checked-in configs and does not generate them", () => {
-  const builder = read("scripts/build-deployment.mjs");
+  const builder = read("packages/platform/scripts/build-project-worker.mjs");
   assert.match(builder, /_src\/projects/);
   assert.match(builder, /wrangler\.jsonc/);
   assert.match(builder, /wrangler\.preview\.jsonc/);
   assert.doesNotMatch(builder, /projectWorkerConfig|project-worker-config/);
-  assert.equal(existsSync(new URL("../scripts/project-worker-config.mjs", import.meta.url)), false);
-  assert.equal(existsSync(new URL("../scripts/build-project-workers.mjs", import.meta.url)), false);
+  assert.equal(existsSync(new URL("../../../scripts/project-worker-config.mjs", import.meta.url)), false);
+  assert.equal(existsSync(new URL("../../../scripts/build-project-workers.mjs", import.meta.url)), false);
+  assert.equal(existsSync(new URL("../../../scripts/build-deployment.mjs", import.meta.url)), false);
 });
 
 test("trusted artifact validation enforces project identity and environment-specific binding allowlists", () => {
-  const validator = read("scripts/validate-deployment-artifact.mjs");
+  const validator = read("packages/platform/scripts/validate-project-worker-artifact.mjs");
   assert.match(validator, /config\.name !== id/);
   assert.match(validator, /expectedPreviewBindings/);
   assert.match(validator, /usesAi/);
@@ -69,10 +70,16 @@ test("trusted artifact validation enforces project identity and environment-spec
 test("all project deployment source preparation and build entrypoints require one project", () => {
   const prepare = read("scripts/prepare-project-sources.mjs");
   const appBuilder = read("scripts/build-project.mjs");
-  const workerBuilder = read("scripts/build-deployment.mjs");
+  const workerBuilder = read("packages/platform/scripts/build-project-worker.mjs");
+  const siteBuilder = read("scripts/build-site.sh");
+  const runtimeBuilder = read("scripts/build-runtime.sh");
+  assert.match(siteBuilder, /prepare-project-sources\.mjs "\$build_type" "\$project_id"/);
+  assert.match(runtimeBuilder, /ids\.length!==1/);
+  assert.match(runtimeBuilder, /built_project_id.*project_id/);
   assert.match(prepare, /<preview\|production> <project-id>/);
   assert.match(prepare, /available\.find\(item => item\.id === selectedProjectId\)/);
   assert.match(appBuilder, /selection\.projects\.length!==1/);
   assert.match(workerBuilder, /selection\.projects\.length !== 1/);
+  assert.match(workerBuilder, /src\/single-project-worker\.ts/);
   assert.doesNotMatch(workerBuilder, /for\s*\(const item of selection\.projects\)/);
 });

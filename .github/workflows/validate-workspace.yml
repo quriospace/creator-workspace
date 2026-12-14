@@ -64,7 +64,7 @@ jobs:
         run: |
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
           find .github/workflows -type f \( -name '*.yml' -o -name '*.yaml' \) -print0 | xargs -0 -r "$(go env GOPATH)/bin/actionlint" -color=false
-          node --test tests/validation-scope.test.mjs tests/preview-worker-config.test.mjs tests/preview-worker-routing.test.mjs tests/preview-mcp-oauth-scope.test.mjs tests/deployment-policy.test.mjs
+          node --test tests/validation-scope.test.mjs tests/preview-worker-config.test.mjs tests/preview-request-handler.test.mjs tests/preview-request-routing.test.mjs tests/preview-mcp-oauth-scope.test.mjs tests/deployment-policy.test.mjs
       - name: Install workspace dependencies
         run: npm install --no-package-lock --no-audit --no-fund
       - name: Test project route normalization and collision handling
@@ -78,9 +78,7 @@ jobs:
       - name: Test runtime registry assembly
         run: npm run test:runtime-registry
       - name: Test project deployment configs and one-project build contract
-        run: npm run test:project-deployment
-      - name: Test platform deployment API boundaries
-        run: npm run test:platform-deployment
+        run: npm run test:platform
       - name: Validate current workspace
         run: node scripts/validate-workspace.mjs
       - name: Build workspace Preview and one selected project deployment artifact
@@ -90,9 +88,9 @@ jobs:
           VITE_SUPABASE_APP_ID: idea-garden
           VITE_TURNSTILE_SITE_KEY: playwright-test-site-key
         run: |
-          npm run build:preview
+          npm run build:preview -- idea-garden
           npm run build:preview --prefix projects/idea-garden
-          PROJECT_ID=idea-garden PROJECT_BUILD_TYPE=preview node scripts/validate-deployment-artifact.mjs
+          PROJECT_ID=idea-garden PROJECT_BUILD_TYPE=preview node packages/platform/scripts/validate-project-worker-artifact.mjs
       - name: Verify Preview uses Development backend variables
         run: |
           node --input-type=module <<'NODE'
@@ -163,7 +161,7 @@ jobs:
           git tag capability/greeting/v1.0.0
           node --input-type=module -e 'import fs from "node:fs"; const f="releases/portfolio.json"; const d=JSON.parse(fs.readFileSync(f,"utf8")); d.projects=[{project_id:"sample-project",version:"0.1.0",tag:"project/sample-project/v0.1.0",title:"Sample Project",summary:"Temporary fixture",category:"learning"}]; fs.writeFileSync(f,JSON.stringify(d,null,2)+"\n");'
           node scripts/validate-workspace.mjs
-          bash scripts/build-worker-assets.sh
+          bash scripts/build-worker-assets.sh sample-project
           test -s _site/_worker.js
           test -s _build/capabilities/clock/server.js
           test -s _build/capabilities/greeting/server.js
@@ -174,18 +172,18 @@ jobs:
           VITE_SUPABASE_URL="https://preview-dev.example.supabase.co" \
           VITE_SUPABASE_PUBLISHABLE_KEY="sb_publishable_preview_test" \
           VITE_TURNSTILE_SITE_KEY="preview-turnstile-site-key" \
-          bash scripts/build-preview.sh
+          bash scripts/build-preview.sh sample-project
           test -s _site/_worker.js
           test -s _build/capabilities/supabase-data/package.json
-          test -s _build/projects/home/server.js
+          test -s _build/projects/sample-project/server.js
           test ! -e _site/server.js
-          grep -R -Fq "https://preview-dev.example.supabase.co" _site/projects/idea-garden/assets
-          grep -R -Fq "sb_publishable_preview_test" _site/projects/idea-garden/assets
-          grep -R -Fq "preview-turnstile-site-key" _site/projects/idea-garden/assets
+          grep -R -Fq "https://preview-dev.example.supabase.co" _site/projects/sample-project/assets
+          grep -R -Fq "sb_publishable_preview_test" _site/projects/sample-project/assets
+          grep -R -Fq "preview-turnstile-site-key" _site/projects/sample-project/assets
           node scripts/validate-preview-artifact.mjs _site
-          test -s _site/projects/idea-garden/index.html
-          test -s _build/projects/idea-garden/server.js
-          test ! -e _site/projects/idea-garden/server.js
+          test -s _site/projects/sample-project/index.html
+          test -s _build/projects/sample-project/server.js
+          test ! -e _site/projects/sample-project/server.js
           git checkout -- releases/portfolio.json
           if [ -n "$(git status --porcelain --untracked-files=all)" ]; then
             git status --short --untracked-files=all

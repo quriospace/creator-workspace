@@ -129,7 +129,7 @@ jobs:
         run: npm install --no-package-lock --no-audit --no-fund --ignore-scripts
       - name: Validate the one-project Production artifact
         if: steps.freshness.outputs.deploy == 'true'
-        run: node scripts/validate-deployment-artifact.mjs
+        run: node packages/platform/scripts/validate-project-worker-artifact.mjs
       - name: Recheck main immediately before Production deployment
         id: final_freshness
         if: steps.freshness.outputs.deploy == 'true'

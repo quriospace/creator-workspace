@@ -10,8 +10,9 @@
 
 ## Implementation
 
-- `src/preview-worker.ts` creates the official Playwright MCP agent and serves both transports.
-- `src/preview-worker-router.mjs` routes MCP and OAuth paths through the OAuth provider and delegates all other requests to `src/worker.ts`.
+- `src/preview-worker.ts` is the Preview-only Cloudflare Worker entrypoint. It creates the official Playwright MCP agent, serves both transports, and wraps the shared application Worker.
+- `src/preview-request-handler.mjs` is supporting request-handling logic, not a Cloudflare Worker entrypoint. It routes MCP and OAuth paths through the OAuth provider and delegates all other requests to `src/application-worker.ts`.
+- `src/application-worker.ts` is the shared application Cloudflare Worker entrypoint used directly in Production and underneath Preview.
 - The workspace-root `wrangler.preview.jsonc` is the source of truth for the legacy workspace Preview-only `BROWSER` binding, `WorkspaceMCP` Durable Object, migration and compatibility settings. The workspace-root Production `wrangler.jsonc` remains separate. Independent projects own their own `projects/<id>/wrangler.jsonc` and `projects/<id>/wrangler.preview.jsonc` files.
 - Preview MCP requires OAuth 2.1 authorization code flow with PKCE S256. Authorization additionally requires Turnstile and the shared Preview passphrase. The required `mcp:access` scope is always included and enforced by the request handler.
 - OAuth state and tokens are stored in the Development KV namespace. The former workspace Preview deployment path that installed these secrets has been retired.

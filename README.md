@@ -2,7 +2,7 @@
 
 Agent-first GitHub template for independent creator projects and reusable opt-in capabilities. Projects are self-contained applications: each owns its source, dependencies, tests, build command and optional server APIs. Capabilities are versioned packages and server modules that projects opt into. The platform builds and deploys one selected project Worker at a time, with only that project's pinned capability closure.
 
-Each project builds independently and emits a portable `dist/` artifact. Preview and Production prepare their different project selections into generated `_src/`, then use the same build and site-assembly pipeline to produce `_build/` and `_site/`. The workspace integration build remains available for validation; project Preview and Production deployment use separate one-project Worker artifacts.
+Each project builds independently and emits a portable `dist/` artifact. Workspace integration builds require an explicit project ID, for example `npm run build:preview -- <project-id>` or `npm run build:worker -- <project-id>`. Every project build/deployment invocation selects exactly one project. Preview and Production prepare that project into generated `_src/`, then use the build and site-assembly pipeline to produce `_build/` and `_site/`. The workspace integration build is also explicitly scoped to one project; project Preview and Production deployment use separate single-project Worker artifacts.
 
 Home is an ordinary versioned project that owns `/`, selected or excluded through `releases/portfolio.json` and version-pinned like every other project. Every project API receives an explicit `buildType`; client builds receive `VITE_BUILD_TYPE`. Home's API currently returns hard-coded sample data in both modes and a catalogue generated from the selected project artifacts.
 
@@ -11,9 +11,10 @@ Read AGENTS.md, governance/SESSION_PLAYBOOK.md, governance/PLATFORM_CONTRACT.md 
 ## Repository boundaries
 
 - `platform/` contains provider-neutral runtime contracts, composition and routing.
-- `scripts/` contains build, source preparation, validation, project generation and release tooling.
+- `scripts/` contains workspace source preparation, application builds, validation, project generation and release tooling. `packages/platform/` owns the single-project Cloudflare Worker artifact builder, trusted artifact validator, deployment orchestration and their tests.
 - `starter/react-vite/` and `starter/static-site/` are implementation starters. The project generator adds the shared project manifest and required documentation.
 - `projects/<id>/` contains independent, versioned applications; `capabilities/<id>/` contains opt-in reusable packages and server modules.
 - Project-specific assets and Worker configuration stay inside their project. Each project owns `wrangler.jsonc` and `wrangler.preview.jsonc`; the workspace root configs remain for workspace integration tooling. There is no shared design-token layer until projects actually consume one.
 - `projects/index.json` is the project discovery registry; `releases/portfolio.json` pins the Production selection. `schemas/`, `kit/` and `wrangler.jsonc` contain contracts and hosting configuration; `governance/` contains operating documentation.
-- `tests/` and `supabase/` contain verification and backend resources. Browser verification uses local Playwright tooling; the legacy workspace Preview MCP endpoint is not deployed.
+- Worker entrypoints are named by their role: `src/application-worker.ts` is the shared application Cloudflare Worker used by Production and underneath Preview; `src/preview-worker.ts` is the Preview-only Cloudflare Worker wrapper; `src/single-project-worker.ts` is the independently deployed one-project Cloudflare Worker. `src/preview-request-handler.mjs` is supporting request-handling logic, not a deployable Worker.
+- `tests/` and `supabase/` contain workspace verification and backend resources; platform deployment and artifact tests live in `packages/platform/tests/`. Browser verification uses local Playwright tooling; the legacy workspace Preview MCP endpoint is not deployed.

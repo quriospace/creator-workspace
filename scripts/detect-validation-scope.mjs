@@ -22,7 +22,7 @@ const workspaceScripts = new Set([
   "scripts/detect-validation-scope.mjs", "scripts/build-capabilities.mjs",
   "scripts/build-project.mjs", "scripts/prepare-project-sources.mjs",
   "scripts/test-independent-project-build.mjs", "scripts/create-project.mjs",
-  "scripts/generate-runtime-registry.mjs", "scripts/build-project-worker.mjs", "scripts/validate-project-worker-artifact.mjs", "scripts/project-routes.mjs",
+  "scripts/generate-runtime-registry.mjs", "packages/platform/scripts/build-project-worker.mjs", "packages/platform/scripts/validate-project-worker-artifact.mjs", "scripts/project-routes.mjs",
   "scripts/validate-workspace.mjs", "scripts/validate-preview-artifact.mjs",
   "scripts/build-worker-assets.sh", "scripts/build-preview.sh",
   "scripts/build-runtime.sh", "scripts/build-site.sh", "scripts/build-test-site.sh", "scripts/build-preview-worker.sh",
@@ -64,10 +64,11 @@ export function detectScope(files, { runAll = false } = {}) {
     if (file.startsWith("tests/e2e/") || file === "playwright.config.ts") {
       scope.browser = true; continue;
     }
+    if (file.startsWith("packages/platform/tests/")) { scope.workspace = true; continue; }
     if (file.startsWith("tests/")) {
       if (["tests/validation-scope.test.mjs", "tests/project-routes.test.mjs",
         "tests/runtime.test.ts", "tests/runtime-registry.test.mjs", "tests/ai-inference.test.ts", "tests/learning-assistant.test.ts",
-        "tests/preview-worker-config.test.mjs", "tests/preview-worker-routing.test.mjs", "tests/project-worker-config.test.mjs", "tests/platform-deployment.test.mjs"].includes(file)) scope.workspace = true;
+        "tests/preview-worker-config.test.mjs", "tests/preview-request-handler.test.mjs", "tests/preview-request-routing.test.mjs"].includes(file)) scope.workspace = true;
       else if (file === "tests/release-requests.test.mjs") scope.release = true;
       else selectAllValidation(scope);
       continue;
@@ -77,8 +78,9 @@ export function detectScope(files, { runAll = false } = {}) {
       else selectAllValidation(scope);
       continue;
     }
-    if (file === "src/preview-worker.ts" || file === "src/preview-worker-router.mjs") { scope.workspace = true; scope.browser = true; continue; }
-    if (file.startsWith("platform/") || file.startsWith("packages/platform/") || file.startsWith("src/") || file.startsWith("schemas/")) {
+    if (file === "src/preview-worker.ts" || file === "src/preview-request-handler.mjs") { scope.workspace = true; scope.browser = true; continue; }
+    if (file.startsWith("packages/platform/")) { scope.workspace = true; continue; }
+    if (file.startsWith("platform/") || file.startsWith("src/") || file.startsWith("schemas/")) {
       scope.workspace = true; scope.browser = true;
       continue;
     }

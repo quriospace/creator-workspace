@@ -9,7 +9,7 @@ if (!id || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)) throw new Error("PROJECT_ID i
 if (!["preview", "production"].includes(mode)) throw new Error("PROJECT_BUILD_TYPE must be preview or production.");
 
 const root = path.resolve("_project-workers", id);
-const fail = message => { throw new Error("Project deployment artifact rejected: " + message); };
+const fail = message => { throw new Error("Single-project Worker artifact rejected: " + message); };
 const forbidden = new Set([".git", "node_modules", ".wrangler", ".dev.vars", ".npmrc", ".netrc", "credentials", "credentials.json", "secrets.json", "token.json"]);
 
 function inspect(directory) {
@@ -62,4 +62,4 @@ if (!lstatSync(selectedConfig).isFile()) fail("selected Wrangler config is missi
 if (!lstatSync(path.join(root, "_worker.js")).isFile() || lstatSync(path.join(root, "_worker.js")).size < 100) fail("Worker bundle is missing or too small.");
 if (!lstatSync(path.join(root, "assets/index.html")).isFile()) fail("project index.html is missing.");
 if (existsSync(path.join(root, "assets/server.js"))) fail("private server.js was copied into public assets.");
-console.log("Project deployment artifact passed trusted " + mode + " config and content validation for " + id + ".");
+console.log("Single-project Worker artifact passed trusted " + mode + " config and content validation for " + id + ".");

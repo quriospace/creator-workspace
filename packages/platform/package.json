@@ -3,7 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Private platform deployment orchestration and artifact validation utilities for Creator Workspace projects.",
+  "description": "Private platform deployment orchestration, single-project Worker assembly, and artifact validation.",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  },
   "exports": {
     "./deployment/preview": "./src/deployment/preview.mjs",
     "./deployment/production": "./src/deployment/production.mjs"

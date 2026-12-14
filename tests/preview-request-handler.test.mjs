@@ -64,7 +64,7 @@ test("MCP exceptions log a redacted message and stack with the Cloudflare Ray ID
   assert.equal(entries[0].details.rayId, "ray-example");
   assert.match(entries[0].details.message, /Request failed/);
   assert.ok(entries[0].details.message.includes("[REDACTED]"));
-  assert.ok(entries[0].details.stack.includes("preview-worker-router.test.mjs"));
+  assert.ok(entries[0].details.stack.includes("preview-request-handler.test.mjs"));
   const serialized = JSON.stringify(entries);
   for (const secret of ["private-value", "access-secret", "oauth-state-secret", "access-token-secret", "bearer-secret"]) {
     assert.equal(serialized.includes(secret), false, secret);
