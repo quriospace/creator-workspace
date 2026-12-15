@@ -1,0 +1,51 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, mkdirSync, writeFileSync, symlinkSync, rmSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { readConfig, requireAbsolutePaths } from "../src/internal/config.mjs";
+import { assertSafeOutputDirectory } from "../src/internal/build.mjs";
+import { validateArtifactTree } from "../src/internal/artifact-validation.mjs";
+
+test("CLI config path values resolve relative to the config file", () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), "platform-config-"));
+  try {
+    mkdirSync(path.join(root, "config"));
+    writeFileSync(path.join(root, "config", "build.json"), JSON.stringify({ projectId: "sample", buildType: "preview", outputDir: "../out" }));
+    const config = readConfig(path.join(root, "config", "build.json"));
+    assert.equal(config.outputDir, path.join(root, "out"));
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test("programmatic API rejects relative paths", () => {
+  assert.throws(() => requireAbsolutePaths({ outputDir: "relative" }, ["outputDir"]), /absolute path/);
+});
+
+test("cleanup rejects workspace roots, ancestors and protected source overlaps", () => {
+  const root = path.resolve("/tmp/platform-workspace");
+  assert.throws(() => assertSafeOutputDirectory(root, root, []), /Refusing to delete/);
+  assert.throws(() => assertSafeOutputDirectory("/tmp", root, []), /Refusing to delete/);
+  assert.throws(() => assertSafeOutputDirectory(path.join(root, "_src"), root, [path.join(root, "_src", "projects", "sample")]), /overlaps/);
+  assert.throws(() => assertSafeOutputDirectory(path.join(root, "_src", "projects", "sample"), root, [path.join(root, "_src")]), /overlaps/);
+  assert.equal(assertSafeOutputDirectory(path.join(root, "_project-workers", "sample"), root, [path.join(root, "_src", "projects", "sample")]), path.join(root, "_project-workers", "sample"));
+});
+
+test("artifact preflight rejects symlinks, credential files and unsupported entries", () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), "platform-artifact-"));
+  try {
+    writeFileSync(path.join(root, "index.html"), "<html/>");
+    writeFileSync(path.join(root, "bundle.js"), "export default 1");
+    validateArtifactTree(root);
+    writeFileSync(path.join(root, ".env"), "TOKEN=secret");
+    assert.throws(() => validateArtifactTree(root), /forbidden/);
+    rmSync(path.join(root, ".env"));
+    writeFileSync(path.join(root, "id_rsa"), "private");
+    assert.throws(() => validateArtifactTree(root), /forbidden/);
+    rmSync(path.join(root, "id_rsa"));
+    writeFileSync(path.join(root, "bundle.exe"), "binary");
+    assert.throws(() => validateArtifactTree(root), /unsupported file type/);
+    rmSync(path.join(root, "bundle.exe"));
+    symlinkSync(path.join(root, "index.html"), path.join(root, "linked.html"));
+    assert.throws(() => validateArtifactTree(root), /symlink/);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});

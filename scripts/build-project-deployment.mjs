@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
-import os from "node:os";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildPreview } from "@creator-workspace/platform/deployment/preview";
@@ -24,13 +23,10 @@ const registry = path.join(root, "src/generated/project-runtime-registry.ts");
 const worker = path.join(root, "src/project-worker.ts");
 if (!existsSync(registry) || !existsSync(worker)) throw new Error("Standalone Worker inputs are incomplete.");
 const outputDir = path.join(root, "_project-workers", projectId);
-rmSync(path.join(root, "_project-workers"), { recursive: true, force: true });
-mkdirSync(path.dirname(outputDir), { recursive: true });
 const config = {
   projectId, buildType,
   projectArtifactDir: path.join(root, "_build/projects", projectId),
   projectSourceDir: path.join(root, "_src/projects", projectId),
-  runtimeRegistryPath: registry,
   workerEntryPoint: worker,
   workingDirectory: root,
   outputDir
