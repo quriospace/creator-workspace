@@ -33,6 +33,18 @@ test("cleanup rejects workspace roots, outside paths and protected source overla
   assert.equal(assertSafeOutputDirectory(path.join(root, "_project-workers", "sample"), root, [path.join(root, "scripts")], "sample"), path.join(root, "_project-workers", "sample"));
 });
 
+test("cleanup rejects symlinked output ancestors", () => {
+  const temp = mkdtempSync(path.join(os.tmpdir(), "platform-output-"));
+  const workspace = path.join(temp, "workspace");
+  const external = path.join(temp, "external");
+  try {
+    mkdirSync(workspace);
+    mkdirSync(external);
+    symlinkSync(external, path.join(workspace, "_project-workers"));
+    assert.throws(() => assertSafeOutputDirectory(path.join(workspace, "_project-workers", "sample"), workspace, [], "sample"), /symlink/);
+  } finally { rmSync(temp, { recursive: true, force: true }); }
+});
+
 test("artifact preflight rejects symlinks, credential files and unsupported entries", () => {
   const root = mkdtempSync(path.join(os.tmpdir(), "platform-artifact-"));
   try {

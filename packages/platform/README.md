@@ -23,14 +23,14 @@ Platform owns the complete deployment lifecycle after those inputs exist: source
 
 ## Path contract
 
-Programmatic API calls must supply absolute filesystem paths for every path-valued property. Relative paths are rejected; the API never resolves them against `process.cwd()`.
+Programmatic API calls must supply absolute filesystem paths for every path-valued property, including each entry in `protectedPaths`. Relative paths are rejected; the API never resolves them against `process.cwd()`.
 
-CLI commands accept a config file path after `--config`. The config file itself is located relative to the invoking process when a relative config-file argument is supplied. Every relative path value inside that JSON file is resolved against the directory containing the config file. Absolute path values remain absolute. CLI parsing resolves those values before calling the same implementation used by the programmatic API.
+CLI commands accept a config file path after `--config`. The config file itself is located relative to the invoking process when a relative config-file argument is supplied. Every relative path value inside that JSON file, including `protectedPaths`, is resolved against the directory containing the config file. Absolute path values remain absolute. CLI parsing resolves those values before calling the same implementation used by the programmatic API.
 
 Worker build config requires `projectId`, `buildType`, `projectArtifactDir`, `projectSourceDir`, `workerEntryPoint`, `workingDirectory`, `outputDir`, and a non-empty `protectedPaths` array. Deploy/delete config requires `projectId`, `buildType`, `workingDirectory`, and `wranglerConfigPath`. Artifact validation requires `projectId`, `buildType`, and `artifactDir`.
 
 ## Safety
 
-The builder validates the complete project artifact tree before modifying output. It rejects symlinks, special filesystem entries, unsupported file types, credential files, and recognizable embedded credential material. It validates the output path before cleanup and requires a project-specific child of the supplied workspace root. It refuses filesystem roots, paths outside the workspace, workspace/source roots, and paths overlapping the explicit protected-path list or the project artifact/source directories and Worker entrypoint. The output may be a dedicated child directory such as `_project-workers/<project-id>`.
+The builder validates the complete project artifact tree before modifying output. It rejects symlinks, special filesystem entries, unsupported file types, credential files, and recognizable embedded credential material. It validates the output path before cleanup and requires a project-specific child of the supplied workspace root. It refuses filesystem roots, paths outside the workspace, workspace/source roots, symlinked ancestors, and paths overlapping the explicit protected-path list or the project artifact/source directories and Worker entrypoint. The output may be a dedicated child directory such as `_project-workers/<project-id>`.
 
 Project Wrangler configs remain checked in and are copied unchanged. No config generator is used. Production requires main and explicit confirmation; GitHub environment protection remains authoritative. The package remains private and unpublished pending distribution/provenance policy.
