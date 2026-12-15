@@ -29,7 +29,8 @@ const config = {
   projectSourceDir: path.join(root, "_src/projects", projectId),
   workerEntryPoint: worker,
   workingDirectory: root,
-  outputDir
+  outputDir,
+  protectedPaths: ["src", "scripts", "projects", "packages", "starter", "capabilities", "_src", "_build", "node_modules", ".github", "governance", "tests", "releases", "platform"].map(item => path.join(root, item))
 };
 if (buildType === "preview") await buildPreview(config); else await buildProduction(config);
 console.log("Completed one-project " + buildType + " build: " + projectId);

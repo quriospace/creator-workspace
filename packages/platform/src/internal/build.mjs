@@ -9,22 +9,23 @@ const within = (parent, candidate) => {
   return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
 };
 
-export function assertSafeOutputDirectory(outputDir, workspaceRoot, protectedPaths) {
+export function assertSafeOutputDirectory(outputDir, workspaceRoot, protectedPaths, projectId) {
   const output = path.resolve(outputDir);
   const workspace = path.resolve(workspaceRoot);
-  if (output === path.parse(output).root || output === workspace || within(output, workspace)) {
-    throw new Error("Refusing to delete a filesystem root, workspace root, or its ancestor: " + output);
+  if (output === path.parse(output).root || output === workspace || !within(workspace, output)) {
+    throw new Error("Refusing to delete a filesystem root, workspace root, or path outside the workspace: " + output);
+  }
+  if (path.basename(output) !== projectId) {
+    throw new Error("Worker output directory must be dedicated to the configured project ID: " + projectId);
   }
   for (const protectedPath of protectedPaths) {
     const protectedAbsolute = path.resolve(protectedPath);
     if (within(output, protectedAbsolute) || within(protectedAbsolute, output)) {
-      throw new Error("Worker output directory overlaps a protected source path: " + protectedAbsolute);
+      throw new Error("Worker output directory overlaps a protected path: " + protectedAbsolute);
     }
   }
   let cursor = output;
-  const missing = [];
   while (!existsSync(cursor)) {
-    missing.push(cursor);
     const parent = path.dirname(cursor);
     if (parent === cursor) break;
     cursor = parent;
@@ -33,13 +34,6 @@ export function assertSafeOutputDirectory(outputDir, workspaceRoot, protectedPat
   if (existing.isSymbolicLink() || !existing.isDirectory()) {
     throw new Error("Worker output path has a symlink or non-directory ancestor: " + cursor);
   }
-  for (const segment of missing.reverse()) {
-    const parent = path.dirname(segment);
-    if (existsSync(segment) && lstatSync(segment).isSymbolicLink()) {
-      throw new Error("Worker output path contains a symlink: " + segment);
-    }
-    if (parent === segment) break;
-  }
   if (existsSync(output) && (!lstatSync(output).isDirectory() || lstatSync(output).isSymbolicLink())) {
     throw new Error("Worker output path must be a real directory when it exists.");
   }
@@ -47,10 +41,19 @@ export function assertSafeOutputDirectory(outputDir, workspaceRoot, protectedPat
 }
 
 export async function buildWorkerArtifact(input) {
-  const c = requireAbsolutePaths(
-    requireProjectConfig(input, ["preview", "production"]),
-    ["projectArtifactDir", "projectSourceDir", "workerEntryPoint", "workingDirectory", "outputDir"]
-  );
+  const c = requireProjectConfig(input, ["preview", "production"]);
+  if (!Array.isArray(c.protectedPaths) || c.protectedPaths.length === 0) {
+    throw new Error("Build config must provide explicit protectedPaths.");
+  }
+  requireAbsolutePaths(c, [
+    "projectArtifactDir", "projectSourceDir", "workerEntryPoint",
+    "workingDirectory", "outputDir"
+  ]);
+  for (const protectedPath of c.protectedPaths) {
+    if (typeof protectedPath !== "string" || !path.isAbsolute(protectedPath)) {
+      throw new Error("Every protectedPaths entry must be an absolute path.");
+    }
+  }
   const manifestFile = path.join(c.projectArtifactDir, "project.json");
   if (!existsSync(manifestFile) || !existsSync(path.join(c.projectArtifactDir, "index.html"))) {
     throw new Error("Project build artifact is incomplete: " + c.projectId);
@@ -58,15 +61,16 @@ export async function buildWorkerArtifact(input) {
   const manifest = JSON.parse(readFileSync(manifestFile, "utf8"));
   if (manifest.id !== c.projectId) throw new Error("Project artifact identity mismatch.");
   for (const file of ["wrangler.jsonc", "wrangler.preview.jsonc"]) {
-    if (!existsSync(path.join(c.projectSourceDir, file))) throw new Error("Project-owned Worker config missing: " + file);
-    if (!lstatSync(path.join(c.projectSourceDir, file)).isFile()) throw new Error("Project-owned Worker config must be a regular file: " + file);
+    const configPath = path.join(c.projectSourceDir, file);
+    if (!existsSync(configPath)) throw new Error("Project-owned Worker config missing: " + file);
+    if (!lstatSync(configPath).isFile()) throw new Error("Project-owned Worker config must be a regular file: " + file);
   }
 
   // Complete source-tree preflight happens before output deletion or any copy.
   validateArtifactTree(c.projectArtifactDir);
   const output = assertSafeOutputDirectory(c.outputDir, c.workingDirectory, [
-    c.projectArtifactDir, c.projectSourceDir, c.workerEntryPoint
-  ]);
+    ...c.protectedPaths, c.projectArtifactDir, c.projectSourceDir, c.workerEntryPoint
+  ], c.projectId);
 
   rmSync(output, { recursive: true, force: true });
   mkdirSync(path.join(output, "assets"), { recursive: true });

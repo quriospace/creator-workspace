@@ -21,6 +21,12 @@ export function readConfig(file) {
     }
     value[field] = path.isAbsolute(value[field]) ? path.normalize(value[field]) : path.resolve(base, value[field]);
   }
+  if (value.protectedPaths !== undefined) {
+    if (!Array.isArray(value.protectedPaths) || value.protectedPaths.some(item => typeof item !== "string" || !item.trim())) {
+      throw new Error("Config protectedPaths must be an array of non-empty paths.");
+    }
+    value.protectedPaths = value.protectedPaths.map(item => path.isAbsolute(item) ? path.normalize(item) : path.resolve(base, item));
+  }
   return { ...value, configPath: absolute };
 }
 

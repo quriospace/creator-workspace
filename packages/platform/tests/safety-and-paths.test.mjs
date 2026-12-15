@@ -11,9 +11,10 @@ test("CLI config path values resolve relative to the config file", () => {
   const root = mkdtempSync(path.join(os.tmpdir(), "platform-config-"));
   try {
     mkdirSync(path.join(root, "config"));
-    writeFileSync(path.join(root, "config", "build.json"), JSON.stringify({ projectId: "sample", buildType: "preview", outputDir: "../out" }));
+    writeFileSync(path.join(root, "config", "build.json"), JSON.stringify({ projectId: "sample", buildType: "preview", outputDir: "../out", protectedPaths: ["../src"] }));
     const config = readConfig(path.join(root, "config", "build.json"));
     assert.equal(config.outputDir, path.join(root, "out"));
+    assert.deepEqual(config.protectedPaths, [path.join(root, "src")]);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
@@ -21,13 +22,15 @@ test("programmatic API rejects relative paths", () => {
   assert.throws(() => requireAbsolutePaths({ outputDir: "relative" }, ["outputDir"]), /absolute path/);
 });
 
-test("cleanup rejects workspace roots, ancestors and protected source overlaps", () => {
+test("cleanup rejects workspace roots, outside paths and protected source overlaps", () => {
   const root = path.resolve("/tmp/platform-workspace");
-  assert.throws(() => assertSafeOutputDirectory(root, root, []), /Refusing to delete/);
-  assert.throws(() => assertSafeOutputDirectory("/tmp", root, []), /Refusing to delete/);
-  assert.throws(() => assertSafeOutputDirectory(path.join(root, "_src"), root, [path.join(root, "_src", "projects", "sample")]), /overlaps/);
-  assert.throws(() => assertSafeOutputDirectory(path.join(root, "_src", "projects", "sample"), root, [path.join(root, "_src")]), /overlaps/);
-  assert.equal(assertSafeOutputDirectory(path.join(root, "_project-workers", "sample"), root, [path.join(root, "_src", "projects", "sample")]), path.join(root, "_project-workers", "sample"));
+  assert.throws(() => assertSafeOutputDirectory(root, root, [], "sample"), /Refusing to delete/);
+  assert.throws(() => assertSafeOutputDirectory("/tmp", root, [], "sample"), /Refusing to delete/);
+  assert.throws(() => assertSafeOutputDirectory(path.join(root, "_src"), root, [path.join(root, "_src", "projects", "sample")], "sample"), /overlaps/);
+  assert.throws(() => assertSafeOutputDirectory(path.join(root, "_src", "projects", "sample"), root, [path.join(root, "_src")], "sample"), /overlaps/);
+  assert.throws(() => assertSafeOutputDirectory(path.join(root, "scripts", "sample"), root, [path.join(root, "scripts")], "sample"), /overlaps/);
+  assert.throws(() => assertSafeOutputDirectory(path.join(root, "_project-workers"), root, [], "sample"), /dedicated/);
+  assert.equal(assertSafeOutputDirectory(path.join(root, "_project-workers", "sample"), root, [path.join(root, "scripts")], "sample"), path.join(root, "_project-workers", "sample"));
 });
 
 test("artifact preflight rejects symlinks, credential files and unsupported entries", () => {
