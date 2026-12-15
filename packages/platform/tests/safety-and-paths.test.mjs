@@ -58,6 +58,9 @@ test("artifact preflight rejects symlinks, credential files and unsupported entr
     writeFileSync(path.join(root, ".env"), "TOKEN=secret");
     assert.throws(() => validateArtifactTree(root), /forbidden/);
     rmSync(path.join(root, ".env"));
+    writeFileSync(path.join(root, "credentials.txt"), "a private token");
+    assert.throws(() => validateArtifactTree(root), /forbidden/);
+    rmSync(path.join(root, "credentials.txt"));
     writeFileSync(path.join(root, "id_rsa"), "private");
     assert.throws(() => validateArtifactTree(root), /forbidden/);
     rmSync(path.join(root, "id_rsa"));
