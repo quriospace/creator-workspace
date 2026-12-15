@@ -60,6 +60,10 @@ export async function buildWorkerArtifact(input) {
       throw new Error("Every protectedPaths entry must be an absolute path.");
     }
   }
+
+  // Reject the entire source tree before reading any artifact file or touching output.
+  validateArtifactTree(c.projectArtifactDir);
+
   const sourceDirectory = lstatSync(c.projectSourceDir);
   if (!sourceDirectory.isDirectory() || sourceDirectory.isSymbolicLink()) {
     throw new Error("Project source directory must be a real directory.");
@@ -81,8 +85,6 @@ export async function buildWorkerArtifact(input) {
     if (!stat.isFile() || stat.isSymbolicLink()) throw new Error("Project-owned Worker config must be a regular file: " + file);
   }
 
-  // Complete source-tree preflight happens before output deletion or any copy.
-  validateArtifactTree(c.projectArtifactDir);
   const output = assertSafeOutputDirectory(c.outputDir, c.workingDirectory, [
     ...c.protectedPaths, c.projectArtifactDir, c.projectSourceDir, c.workerEntryPoint
   ], c.projectId);
