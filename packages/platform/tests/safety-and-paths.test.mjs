@@ -23,14 +23,18 @@ test("programmatic API rejects relative paths", () => {
 });
 
 test("cleanup rejects workspace roots, outside paths and protected source overlaps", () => {
-  const root = path.resolve("/tmp/platform-workspace");
-  assert.throws(() => assertSafeOutputDirectory(root, root, [], "sample"), /Refusing to delete/);
-  assert.throws(() => assertSafeOutputDirectory("/tmp", root, [], "sample"), /Refusing to delete/);
-  assert.throws(() => assertSafeOutputDirectory(path.join(root, "_src"), root, [path.join(root, "_src", "projects", "sample")], "sample"), /overlaps/);
-  assert.throws(() => assertSafeOutputDirectory(path.join(root, "_src", "projects", "sample"), root, [path.join(root, "_src")], "sample"), /overlaps/);
-  assert.throws(() => assertSafeOutputDirectory(path.join(root, "scripts", "sample"), root, [path.join(root, "scripts")], "sample"), /overlaps/);
-  assert.throws(() => assertSafeOutputDirectory(path.join(root, "_project-workers"), root, [], "sample"), /dedicated/);
-  assert.equal(assertSafeOutputDirectory(path.join(root, "_project-workers", "sample"), root, [path.join(root, "scripts")], "sample"), path.join(root, "_project-workers", "sample"));
+  const temp = mkdtempSync(path.join(os.tmpdir(), "platform-workspace-"));
+  const root = path.join(temp, "workspace");
+  mkdirSync(root);
+  try {
+    assert.throws(() => assertSafeOutputDirectory(root, root, [], "sample"), /Refusing to delete/);
+    assert.throws(() => assertSafeOutputDirectory(temp, root, [], "sample"), /Refusing to delete/);
+    assert.throws(() => assertSafeOutputDirectory(path.join(root, "_src"), root, [path.join(root, "_src", "projects", "sample")], "sample"), /overlaps/);
+    assert.throws(() => assertSafeOutputDirectory(path.join(root, "_src", "projects", "sample"), root, [path.join(root, "_src")], "sample"), /overlaps/);
+    assert.throws(() => assertSafeOutputDirectory(path.join(root, "scripts", "sample"), root, [path.join(root, "scripts")], "sample"), /overlaps/);
+    assert.throws(() => assertSafeOutputDirectory(path.join(root, "_project-workers"), root, [], "sample"), /dedicated/);
+    assert.equal(assertSafeOutputDirectory(path.join(root, "_project-workers", "sample"), root, [path.join(root, "scripts")], "sample"), path.join(root, "_project-workers", "sample"));
+  } finally { rmSync(temp, { recursive: true, force: true }); }
 });
 
 test("cleanup rejects symlinked output ancestors", () => {
