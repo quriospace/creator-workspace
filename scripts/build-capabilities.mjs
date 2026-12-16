@@ -2,13 +2,14 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
+import { outputPaths } from "./build-output-paths.mjs";
 
-const selection = JSON.parse(readFileSync("_src/selection.json", "utf8"));
+const selection = JSON.parse(readFileSync(path.join(outputPaths.source, "selection.json"), "utf8"));
 if (!["preview", "production"].includes(selection.build_type)) throw new Error("Invalid prepared build type.");
-rmSync("_build/capabilities", { recursive: true, force: true });
-mkdirSync("_build/capabilities", { recursive: true });
+rmSync(outputPaths.compiledCapabilities, { recursive: true, force: true });
+mkdirSync(outputPaths.compiledCapabilities, { recursive: true });
 for (const pin of selection.capabilities ?? []) {
-  const source = path.resolve("_src/capabilities", pin.id);
+  const source = path.join(outputPaths.sourceCapabilities, pin.id);
   const manifest = JSON.parse(readFileSync(path.join(source, "capability.json"), "utf8"));
   if (manifest.id !== pin.id || manifest.version !== pin.version) throw new Error("Capability manifest/pin mismatch: " + pin.id);
   const packageFile = path.join(source, "package.json");
@@ -16,7 +17,7 @@ for (const pin of selection.capabilities ?? []) {
   if (pkg && (Object.keys(pkg.dependencies ?? {}).length || Object.keys(pkg.devDependencies ?? {}).length)) {
     execFileSync("npm", ["install", "--prefix", source, "--no-package-lock", "--no-audit", "--no-fund"], { stdio: "inherit" });
   }
-  const destination = path.resolve("_build/capabilities", pin.id);
+  const destination = path.join(outputPaths.compiledCapabilities, pin.id);
   mkdirSync(destination, { recursive: true });
   for (const entry of readdirSync(source)) {
     if (!["server", "node_modules", "dist"].includes(entry)) cpSync(path.join(source, entry), path.join(destination, entry), { recursive: true });

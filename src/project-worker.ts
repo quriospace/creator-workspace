@@ -1,6 +1,6 @@
 import {createApiHandler} from "../platform/runtime/router.js";
 import {createTurnstileGate} from "../platform/runtime/turnstile.js";
-import {buildType,capabilityModules,projectCatalog,projectModules} from "./generated/project-runtime-registry.js";
+import {buildType,capabilityModules,projectCatalog,projectModules} from "../_output/source/generated/project-runtime-registry.js";
 import type {RuntimeEnvironment} from "../platform/runtime/contracts.js";
 const api=createApiHandler({capabilityModules,projectModules},buildType,projectCatalog);
 const currentProjectId=projectModules[0]?.id;

@@ -71,7 +71,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: project-preview-${{ github.run_id }}
-          path: _project-workers/${{ steps.request.outputs.project_id }}
+          path: _output/deployment/${{ steps.request.outputs.project_id }}
           if-no-files-found: error
           retention-days: 1
 
@@ -103,7 +103,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: project-preview-${{ github.run_id }}
-          path: _project-workers/${{ needs.build.outputs.project_id }}
+          path: _output/deployment/${{ needs.build.outputs.project_id }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -115,8 +115,8 @@ jobs:
           node --input-type=module <<'NODE'
           import fs from "node:fs";
           const id = process.env.PROJECT_ID;
-          fs.writeFileSync(".platform-config/validate.json", JSON.stringify({ projectId: id, buildType: "preview", artifactDir: process.cwd() + "/_project-workers/" + id }));
-          fs.writeFileSync(".platform-config/deploy-preview.json", JSON.stringify({ projectId: id, buildType: "preview", workingDirectory: process.cwd(), wranglerConfigPath: process.cwd() + "/_project-workers/" + id + "/wrangler.preview.jsonc" }));
+          fs.writeFileSync(".platform-config/validate.json", JSON.stringify({ projectId: id, buildType: "preview", artifactDir: process.cwd() + "/_output/deployment/" + id }));
+          fs.writeFileSync(".platform-config/deploy-preview.json", JSON.stringify({ projectId: id, buildType: "preview", workingDirectory: process.cwd(), wranglerConfigPath: process.cwd() + "/_output/deployment/" + id + "/wrangler.preview.jsonc" }));
           NODE
           node_modules/.bin/platform:validate:worker:artifact --config .platform-config/validate.json
       - name: Reject a stale or closed PR before using Preview credentials

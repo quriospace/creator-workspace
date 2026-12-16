@@ -6,8 +6,8 @@
   "scripts": {
     "build": "npm run typecheck && node scripts/build.mjs",
     "typecheck": "tsc --noEmit",
-    "build:preview": "node ../../scripts/build-project-deployment.mjs preview idea-garden",
-    "build:production": "node ../../scripts/build-project-deployment.mjs production idea-garden",
+    "build:preview": "node ../../scripts/build-project-worker.mjs preview idea-garden",
+    "build:production": "node ../../scripts/build-project-worker.mjs production idea-garden",
     "deploy:preview": "node ../../scripts/deploy-project.mjs preview idea-garden",
     "deploy:production": "node ../../scripts/deploy-project.mjs production idea-garden"
   },

@@ -29,11 +29,11 @@ test("cleanup rejects workspace roots, outside paths and protected source overla
   try {
     assert.throws(() => assertSafeOutputDirectory(root, root, [], "sample"), /Refusing to delete/);
     assert.throws(() => assertSafeOutputDirectory(temp, root, [], "sample"), /Refusing to delete/);
-    assert.throws(() => assertSafeOutputDirectory(path.join(root, "_src"), root, [path.join(root, "_src", "projects", "sample")], "sample"), /overlaps/);
-    assert.throws(() => assertSafeOutputDirectory(path.join(root, "_src", "projects", "sample"), root, [path.join(root, "_src")], "sample"), /overlaps/);
+    assert.throws(() => assertSafeOutputDirectory(path.join(root, "_output", "source"), root, [path.join(root, "_output", "source", "projects", "sample")], "sample"), /overlaps/);
+    assert.throws(() => assertSafeOutputDirectory(path.join(root, "_output", "source", "projects", "sample"), root, [path.join(root, "_output", "source")], "sample"), /overlaps/);
     assert.throws(() => assertSafeOutputDirectory(path.join(root, "scripts", "sample"), root, [path.join(root, "scripts")], "sample"), /overlaps/);
-    assert.throws(() => assertSafeOutputDirectory(path.join(root, "_project-workers"), root, [], "sample"), /dedicated/);
-    assert.equal(assertSafeOutputDirectory(path.join(root, "_project-workers", "sample"), root, [path.join(root, "scripts")], "sample"), path.join(root, "_project-workers", "sample"));
+    assert.throws(() => assertSafeOutputDirectory(path.join(root, "_output", "deployment"), root, [], "sample"), /dedicated/);
+    assert.equal(assertSafeOutputDirectory(path.join(root, "_output", "deployment", "sample"), root, [path.join(root, "scripts")], "sample"), path.join(root, "_output", "deployment", "sample"));
   } finally { rmSync(temp, { recursive: true, force: true }); }
 });
 
@@ -44,8 +44,8 @@ test("cleanup rejects symlinked output ancestors", () => {
   try {
     mkdirSync(workspace);
     mkdirSync(external);
-    symlinkSync(external, path.join(workspace, "_project-workers"));
-    assert.throws(() => assertSafeOutputDirectory(path.join(workspace, "_project-workers", "sample"), workspace, [], "sample"), /symlink/);
+    symlinkSync(external, path.join(workspace, "_output/deployment"));
+    assert.throws(() => assertSafeOutputDirectory(path.join(workspace, "_output/deployment", "sample"), workspace, [], "sample"), /symlink/);
   } finally { rmSync(temp, { recursive: true, force: true }); }
 });
 

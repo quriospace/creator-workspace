@@ -2,14 +2,15 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
+import { outputPaths } from "./build-output-paths.mjs";
 
 const [buildType, selectedProjectId] = process.argv.slice(2);
 if (!["preview", "production"].includes(buildType) || !selectedProjectId || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(selectedProjectId)) {
   throw new Error("Usage: prepare-project-sources.mjs <preview|production> <project-id>.");
 }
-rmSync("_src", { recursive: true, force: true });
-mkdirSync("_src/projects", { recursive: true });
-mkdirSync("_src/capabilities", { recursive: true });
+rmSync(outputPaths.source, { recursive: true, force: true });
+mkdirSync(outputPaths.sourceProjects, { recursive: true });
+mkdirSync(outputPaths.sourceCapabilities, { recursive: true });
 
 const registry = JSON.parse(readFileSync("projects/index.json", "utf8"));
 const portfolio = JSON.parse(readFileSync("releases/portfolio.json", "utf8"));
@@ -52,7 +53,7 @@ function registerPin(pin) {
 }
 const projectEntries = [];
 const item = selectedProject;
-  const target = path.resolve("_src/projects", item.id);
+  const target = path.join(outputPaths.sourceProjects, item.id);
   mkdirSync(target, { recursive: true });
   if (buildType === "preview") copySafe(path.resolve("projects", item.id), target);
   else extractTag(item.tag, "projects/" + item.id, target);
@@ -75,7 +76,7 @@ function includeCapability(pin) {
   if (included.has(pin.id)) return;
   if (visiting.has(pin.id)) throw new Error("Capability dependency cycle includes " + pin.id);
   visiting.add(pin.id);
-  const target = path.resolve("_src/capabilities", pin.id);
+  const target = path.join(outputPaths.sourceCapabilities, pin.id);
   mkdirSync(target, { recursive: true });
   if (buildType === "preview") {
     let hasReleaseTag = true;
@@ -98,14 +99,14 @@ for (const pin of [...requiredCapabilities.values()]) includeCapability(pin);
 const capabilities = [...requiredCapabilities.values()].sort((a, b) => a.id.localeCompare(b.id));
 const published = buildType === "preview"
   ? projectEntries.map(item => {
-      const manifest = readManifest(path.join("_src/projects", item.id, "project.json"));
+      const manifest = readManifest(path.join(outputPaths.sourceProjects, item.id, "project.json"));
       return { project_id: item.id, version: item.version, tag: "project/" + item.id + "/v" + item.version, title: manifest.title, summary: manifest.summary, category: manifest.category, route_prefix: manifest.route_prefix ?? ("/projects/" + item.id) };
     })
   : portfolio.projects.filter(item => item.project_id === selectedProjectId).map(item => {
-      const manifest = readManifest(path.join("_src/projects", item.project_id, "project.json"));
+      const manifest = readManifest(path.join(outputPaths.sourceProjects, item.project_id, "project.json"));
       return { ...item, route_prefix: manifest.route_prefix ?? ("/projects/" + item.project_id) };
     });
-mkdirSync("_src/portfolio", { recursive: true });
-writeFileSync("_src/selection.json", JSON.stringify({ schema_version: 1, build_type: buildType, projects: projectEntries, capabilities }, null, 2) + "\n");
-writeFileSync("_src/portfolio/portfolio.json", JSON.stringify({ schema_version: 1, projects: published }, null, 2) + "\n");
+mkdirSync(outputPaths.sourcePortfolio, { recursive: true });
+writeFileSync(path.join(outputPaths.source, "selection.json"), JSON.stringify({ schema_version: 1, build_type: buildType, projects: projectEntries, capabilities }, null, 2) + "\n");
+writeFileSync(path.join(outputPaths.sourcePortfolio, "portfolio.json"), JSON.stringify({ schema_version: 1, projects: published }, null, 2) + "\n");
 console.log("Prepared project " + selectedProjectId + " and " + capabilities.length + " pinned capability release(s) for " + buildType + ".");

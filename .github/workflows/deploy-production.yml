@@ -83,7 +83,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: project-production-${{ github.run_id }}
-          path: _project-workers/${{ steps.select.outputs.project_id }}
+          path: _output/deployment/${{ steps.select.outputs.project_id }}
           if-no-files-found: error
           retention-days: 1
 
@@ -123,7 +123,7 @@ jobs:
         if: steps.freshness.outputs.deploy == 'true'
         with:
           name: project-production-${{ github.run_id }}
-          path: _project-workers/${{ needs.build.outputs.project_id }}
+          path: _output/deployment/${{ needs.build.outputs.project_id }}
       - name: Install trusted platform tooling and Wrangler
         if: steps.freshness.outputs.deploy == 'true'
         run: npm install --no-package-lock --no-audit --no-fund --ignore-scripts
@@ -134,8 +134,8 @@ jobs:
           node --input-type=module <<'NODE'
           import fs from "node:fs";
           const id = process.env.PROJECT_ID;
-          fs.writeFileSync(".platform-config/validate.json", JSON.stringify({ projectId: id, buildType: "production", artifactDir: process.cwd() + "/_project-workers/" + id }));
-          fs.writeFileSync(".platform-config/deploy-production.json", JSON.stringify({ projectId: id, buildType: "production", workingDirectory: process.cwd(), wranglerConfigPath: process.cwd() + "/_project-workers/" + id + "/wrangler.jsonc" }));
+          fs.writeFileSync(".platform-config/validate.json", JSON.stringify({ projectId: id, buildType: "production", artifactDir: process.cwd() + "/_output/deployment/" + id }));
+          fs.writeFileSync(".platform-config/deploy-production.json", JSON.stringify({ projectId: id, buildType: "production", workingDirectory: process.cwd(), wranglerConfigPath: process.cwd() + "/_output/deployment/" + id + "/wrangler.jsonc" }));
           NODE
           node_modules/.bin/platform:validate:worker:artifact --config .platform-config/validate.json
       - name: Recheck main immediately before Production deployment

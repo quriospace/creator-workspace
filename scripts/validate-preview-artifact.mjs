@@ -2,8 +2,9 @@
 import { existsSync, lstatSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { assertUniqueProjectRoutes, normalizeProjectRoute } from "./project-routes.mjs";
+import { outputPaths } from "./build-output-paths.mjs";
 
-const root = path.resolve(process.argv[2] ?? "_site");
+const root = path.resolve(process.argv[2] ?? outputPaths.site);
 const fail = message => { console.error("Site artifact validation failed: " + message); process.exit(1); };
 const required = relative => {
   const file = path.join(root, relative);

@@ -1,13 +1,8 @@
 node_modules/
 dist/
-_site/
-_src/
-_build/
-_project-workers/
+_output/
 _preview/
 _runtime-source/
-src/generated/runtime-registry.ts
-src/generated/project-runtime-registry.ts
 .wrangler/
 .dev.vars*
 .env

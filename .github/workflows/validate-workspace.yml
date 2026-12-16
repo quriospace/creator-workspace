@@ -93,7 +93,7 @@ jobs:
           mkdir -p .platform-config
           node --input-type=module <<'NODE'
           import fs from "node:fs";
-          fs.writeFileSync(".platform-config/validate.json", JSON.stringify({ projectId: "idea-garden", buildType: "preview", artifactDir: process.cwd() + "/_project-workers/idea-garden" }));
+          fs.writeFileSync(".platform-config/validate.json", JSON.stringify({ projectId: "idea-garden", buildType: "preview", artifactDir: process.cwd() + "/_output/deployment/idea-garden" }));
           NODE
           node_modules/.bin/platform:validate:worker:artifact --config .platform-config/validate.json
       - name: Verify Preview uses Development backend variables
@@ -166,29 +166,29 @@ jobs:
           git tag capability/greeting/v1.0.0
           node --input-type=module -e 'import fs from "node:fs"; const f="releases/portfolio.json"; const d=JSON.parse(fs.readFileSync(f,"utf8")); d.projects=[{project_id:"sample-project",version:"0.1.0",tag:"project/sample-project/v0.1.0",title:"Sample Project",summary:"Temporary fixture",category:"learning"}]; fs.writeFileSync(f,JSON.stringify(d,null,2)+"\n");'
           node scripts/validate-workspace.mjs
-          bash scripts/build-worker-assets.sh sample-project
-          test -s _site/_worker.js
-          test -s _build/capabilities/clock/server.js
-          test -s _build/capabilities/greeting/server.js
-          test -s _site/projects/sample-project/index.html
-          test ! -e _site/projects/idea-garden/index.html
-          test -s _site/projects/sample-project/project.json
-          test ! -e _site/projects/sample-project/server.js
+          bash scripts/build-project-site.sh production sample-project
+          test -s _output/site/_worker.js
+          test -s _output/compiled/capabilities/clock/server.js
+          test -s _output/compiled/capabilities/greeting/server.js
+          test -s _output/site/projects/sample-project/index.html
+          test ! -e _output/site/projects/idea-garden/index.html
+          test -s _output/site/projects/sample-project/project.json
+          test ! -e _output/site/projects/sample-project/server.js
           VITE_SUPABASE_URL="https://preview-dev.example.supabase.co" \
           VITE_SUPABASE_PUBLISHABLE_KEY="sb_publishable_preview_test" \
           VITE_TURNSTILE_SITE_KEY="preview-turnstile-site-key" \
           bash scripts/build-preview.sh sample-project
-          test -s _site/_worker.js
-          test -s _build/capabilities/supabase-data/package.json
-          test -s _build/projects/sample-project/server.js
-          test ! -e _site/server.js
-          grep -R -Fq "https://preview-dev.example.supabase.co" _site/projects/sample-project/assets
-          grep -R -Fq "sb_publishable_preview_test" _site/projects/sample-project/assets
-          grep -R -Fq "preview-turnstile-site-key" _site/projects/sample-project/assets
-          node scripts/validate-preview-artifact.mjs _site
-          test -s _site/projects/sample-project/index.html
-          test -s _build/projects/sample-project/server.js
-          test ! -e _site/projects/sample-project/server.js
+          test -s _output/site/_worker.js
+          test -s _output/compiled/capabilities/supabase-data/package.json
+          test -s _output/compiled/projects/sample-project/server.js
+          test ! -e _output/site/server.js
+          grep -R -Fq "https://preview-dev.example.supabase.co" _output/site/projects/sample-project/assets
+          grep -R -Fq "sb_publishable_preview_test" _output/site/projects/sample-project/assets
+          grep -R -Fq "preview-turnstile-site-key" _output/site/projects/sample-project/assets
+          node scripts/validate-preview-artifact.mjs _output/site
+          test -s _output/site/projects/sample-project/index.html
+          test -s _output/compiled/projects/sample-project/server.js
+          test ! -e _output/site/projects/sample-project/server.js
           git checkout -- releases/portfolio.json
           if [ -n "$(git status --porcelain --untracked-files=all)" ]; then
             git status --short --untracked-files=all
