@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from "node:fs";
 const config = JSON.parse(readFileSync(new URL("../wrangler.preview.jsonc", import.meta.url), "utf8"));
 const productionConfig = JSON.parse(readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8"));
 const workflow = readFileSync(new URL("../.github/workflows/deploy-preview.yml", import.meta.url), "utf8");
-const runtimeBuild = readFileSync(new URL("../scripts/build-runtime.sh", import.meta.url), "utf8");
+const runtimeBuild = readFileSync(new URL("../scripts/build-site-worker.sh", import.meta.url), "utf8");
 const previewBuild = readFileSync(new URL("../scripts/build-preview.sh", import.meta.url), "utf8");
 const previewWorkerBuild = readFileSync(new URL("../scripts/build-preview-worker.sh", import.meta.url), "utf8");
 const previewWorker = readFileSync(new URL("../src/preview-worker.ts", import.meta.url), "utf8");
