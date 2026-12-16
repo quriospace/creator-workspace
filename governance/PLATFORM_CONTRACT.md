@@ -14,7 +14,7 @@ Projects do not import the workspace Worker or platform runtime implementation f
 
 The first platform package is a modular package with explicit public exports. Preview exports `buildPreview`, `deployPreview`, and `deletePreview`; Production exports `buildProduction` and `deployProduction`. Their private implementation uses a shared mode-parameterized helper under `src/internal`, with mode-specific artifact operations exported only to the deployment modules. It is private and unpublished for now. Preview and Production deployment APIs are separate public entrypoints; shared implementation is private. Do not add a generic public environment switch. Separate packages may be extracted later when independent versioning, ownership, dependency footprint, or release cadence justify them.
 
-Projects own `build:preview`, `build:production`, `deploy:preview` and `deploy:production` scripts. Each delegates to the matching `platform:`-prefixed CLI binary exposed by the local package. Deployment commands currently require a Creator Workspace checkout. Project application builds remain independently runnable and do not require the platform package.
+Projects own `build:preview`, `build:production`, `deploy:preview` and `deploy:production` scripts. They delegate to root orchestration; root invokes the explicit `platform:build:worker:preview`, `platform:build:worker:production`, `platform:deploy:worker:preview` and `platform:deploy:worker:production` commands. Deployment commands currently require a Creator Workspace checkout. Project application builds remain independently runnable and do not require the platform package.
 
 ## Release and dependency contract
 
@@ -24,7 +24,7 @@ A runtime currently selects one version per capability ID. Conflicting version p
 
 ## Build boundary
 
-A capability is built independently into `_build/capabilities/<id>/`. Its server entry is bundled into a private runtime module; an optional client package is staged for project package resolution. A project builds independently from its own source into `_build/projects/<id>/`, with its UI, manifest and optional self-contained `server.js`.
+All workspace-generated files live under `_output/`, with path definitions centralized in `scripts/build-output-paths.mjs`. Prepared project/capability sources and generated registries live under `_output/source/`; isolated project build workspaces are temporary children of `_output/source/workspaces/`. Capabilities compile into `_output/compiled/capabilities/<id>/`; application builds write directly into `_output/compiled/projects/<id>/`. The application build scripts accept `PROJECT_BUILD_OUTPUT_DIR` and retain `dist/` only as their standalone default. Site composition copies only public files into `_output/site/`; project Worker assembly is written by the platform package into `_output/deployment/<project-id>/`.
 
 Every project owns static `wrangler.jsonc` and `wrangler.preview.jsonc` files; both starters scaffold them. No Worker config generator is used. Project deployment source preparation requires one project ID. Preview selects that registered project from PR source. Production selects that project's immutable release tag and rejects projects absent from the Production portfolio. Capability preparation resolves only the selected project's transitive pinned dependency closure. The generated standalone runtime registry contains only that project.
 
