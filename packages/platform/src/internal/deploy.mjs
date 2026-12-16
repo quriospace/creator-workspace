@@ -10,6 +10,13 @@ function env(name){const value=process.env[name];if(!value)throw new Error("Miss
 function secretFile(values,format="json"){const dir=mkdtempSync(path.join(os.tmpdir(),"platform-secrets-")),file=path.join(dir,format==="env"?"secrets.env":"secrets.json");writeFileSync(file,format==="env"?Object.entries(values).map(([k,v])=>k+"="+JSON.stringify(v)).join("\n")+"\n":JSON.stringify(values),{mode:0o600});return{file,cleanup:()=>rmSync(dir,{recursive:true,force:true})};}
 function turnstileSecrets(){const values={TURNSTILE_SITE_KEY:env("TURNSTILE_SITE_KEY"),TURNSTILE_SECRET_KEY:env("TURNSTILE_SECRET_KEY"),TURNSTILE_SESSION_SECRET:env("TURNSTILE_SESSION_SECRET")};if(values.TURNSTILE_SESSION_SECRET.length<32)throw new Error("TURNSTILE_SESSION_SECRET must contain at least 32 characters.");return values;}
 function run(c,args,capture=false){const result=execFileSync(process.execPath,[wrangler,...args],{cwd:c.workingDirectory,env:process.env,encoding:capture?"utf8":undefined,stdio:capture?["inherit","pipe","inherit"]:"inherit"});if(capture)process.stdout.write(result);return result;}
+function assertProductionFreshness(c){
+ const expected=env("GITHUB_SHA");
+ if(!/^[0-9a-f]{40}$/i.test(expected))throw new Error("GITHUB_SHA is invalid; refusing Production deployment.");
+ execFileSync("git",["fetch","--no-tags","origin","main"],{cwd:c.workingDirectory,env:process.env,stdio:"inherit"});
+ const current=execFileSync("git",["rev-parse","origin/main"],{cwd:c.workingDirectory,env:process.env,encoding:"utf8"}).trim();
+ if(current!==expected)throw new Error("Main advanced after Production secret verification; refusing stale Worker deployment.");
+}
 export function deployPreviewArtifact(input){
  const c=requireAbsolutePaths(requireProjectConfig(input,["preview"]),["wranglerConfigPath","workingDirectory"]);
  const pr=env("PR_NUMBER"),sha=env("PREVIEW_HEAD_SHA");if(!/^\d+$/.test(pr)||!/^[0-9a-f]{40}$/i.test(sha))throw new Error("Invalid Preview PR identity.");env("CLOUDFLARE_API_TOKEN");
@@ -26,6 +33,7 @@ export function deployProductionArtifact(input){
   for (const name of ["TURNSTILE_SITE_KEY", "TURNSTILE_SECRET_KEY", "TURNSTILE_SESSION_SECRET"]) {
    if (!listing.includes(name)) throw new Error("Production Worker secret verification failed: " + name);
   }
+  assertProductionFreshness(c);
   run(c, ["deploy", "--config", c.wranglerConfigPath]);
  } finally { secret.cleanup(); }
 }
