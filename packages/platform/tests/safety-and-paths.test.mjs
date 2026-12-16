@@ -43,6 +43,7 @@ test("cleanup rejects symlinked output ancestors", () => {
   const external = path.join(temp, "external");
   try {
     mkdirSync(workspace);
+    mkdirSync(path.join(workspace, "_output"));
     mkdirSync(external);
     symlinkSync(external, path.join(workspace, "_output/deployment"));
     assert.throws(() => assertSafeOutputDirectory(path.join(workspace, "_output/deployment", "sample"), workspace, [], "sample"), /symlink/);
