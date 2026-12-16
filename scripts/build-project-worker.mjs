@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { buildPreview } from "@creator-workspace/platform/deployment/preview";
 import { buildProduction } from "@creator-workspace/platform/deployment/production";
 import { outputRoot, outputPaths, projectOutputPaths } from "./build-output-paths.mjs";
+import { runtimeRegistryArgs } from "./project-worker-registry-args.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const [buildType, projectId] = process.argv.slice(2);
@@ -19,8 +20,8 @@ for (const directory of [outputPaths.source, outputPaths.compiled, outputPaths.d
 run("scripts/prepare-project-sources.mjs", [buildType, projectId]);
 run("scripts/build-capabilities.mjs", []);
 run("scripts/build-project-app.mjs", [buildType]);
-run("scripts/generate-runtime-registry.mjs", ["--projects-dir", path.relative(root, outputPaths.compiledProjects), "--capabilities-dir", path.relative(root, outputPaths.compiledCapabilities), "--project-ids", projectId, "--catalog-project-ids", projectId, "--build-type", buildType, "--output", path.relative(root, outputPaths.registry), "--standalone"]);
 const selection = JSON.parse(readFileSync(path.join(outputPaths.source, "selection.json"), "utf8"));
+run("scripts/generate-runtime-registry.mjs", runtimeRegistryArgs({ root, projectId, buildType, selection, paths: outputPaths }));
 if (selection.projects.length !== 1 || selection.projects[0].id !== projectId || selection.build_type !== buildType) throw new Error("Prepared build selection does not match requested project.");
 const registry = outputPaths.registry;
 const worker = path.join(root, "src/project-worker.ts");

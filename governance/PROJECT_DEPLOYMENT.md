@@ -30,3 +30,8 @@ The Worker entrypoint imports the root-generated registry from \`_output/source/
 Preview uses PR-scoped deployment identity and Development-only secrets. Production is dispatched from main with explicit confirmation and protected GitHub environment approval. Credentialed workflows check out trusted code, validate the downloaded artifact before deployment, and do not execute scripts or configs from the untrusted artifact except the explicitly validated project Wrangler JSON configs.
 
 Production freshness is checked twice: the workflow rejects a stale dispatch before using Production credentials, then the platform deploy command fetches \`origin/main\` again after uploading and verifying all required Worker secrets. It compares that ref with \`GITHUB_SHA\` and aborts before \`wrangler deploy\` if main has advanced. Keep this in-command check immediately adjacent to the deployment call; the earlier workflow check alone does not cover time spent installing/verifying secrets.
+
+
+## Standalone project catalogue
+
+The standalone Worker runtime imports only the selected project's server module and its pinned capability server closure. Its `projectCatalog` is intentionally broader: Preview uses every project registered in `projects/index.json`, while Production uses every project selected in `releases/portfolio.json`. Root stages only the corresponding project manifests under `_output/source/catalogue-projects/`; these metadata files do not cause other project server modules or capability modules to be compiled or loaded. The registry generator receives separate module and catalogue project IDs/directories so cross-project route redirects remain available from each standalone Worker.

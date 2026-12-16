@@ -10,6 +10,7 @@ if (!["preview", "production"].includes(buildType) || !selectedProjectId || !/^[
 }
 rmSync(outputPaths.source, { recursive: true, force: true });
 mkdirSync(outputPaths.sourceProjects, { recursive: true });
+mkdirSync(outputPaths.sourceCatalogProjects, { recursive: true });
 mkdirSync(outputPaths.sourceCapabilities, { recursive: true });
 
 const registry = JSON.parse(readFileSync("projects/index.json", "utf8"));
@@ -40,6 +41,22 @@ function extractTag(tag, sourcePath, destination) {
   execFileSync("tar", ["-x", "-C", destination, "--strip-components=2"], { input: archive });
 }
 const readManifest = file => JSON.parse(readFileSync(file, "utf8"));
+const catalogProjectIds = available.map(({ id }) => id).sort();
+for (const item of available) {
+  const target = path.join(outputPaths.sourceCatalogProjects, item.id);
+  mkdirSync(target, { recursive: true });
+  let manifest;
+  if (buildType === "preview") {
+    manifest = readManifest(path.join("projects", item.id, "project.json"));
+  } else {
+    const match = item.tag.match(new RegExp("^project/" + item.id + "/v(\\d+\\.\\d+\\.\\d+)$"));
+    if (!match) throw new Error("Invalid immutable project release tag: " + item.tag);
+    manifest = JSON.parse(execFileSync("git", ["show", item.tag + ":projects/" + item.id + "/project.json"], { encoding: "utf8" }));
+    if (manifest.current_version !== match[1]) throw new Error("Project catalogue release version mismatch: " + item.id);
+  }
+  if (manifest.schema_version !== 1 || manifest.id !== item.id) throw new Error("Project catalogue manifest mismatch: " + item.id);
+  writeFileSync(path.join(target, "project.json"), JSON.stringify(manifest, null, 2) + "\n");
+}
 const validPin = pin => pin && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(pin.id) &&
   /^\d+\.\d+\.\d+$/.test(pin.version) && pin.tag === "capability/" + pin.id + "/v" + pin.version;
 const requiredCapabilities = new Map();
@@ -107,6 +124,6 @@ const published = buildType === "preview"
       return { ...item, route_prefix: manifest.route_prefix ?? ("/projects/" + item.project_id) };
     });
 mkdirSync(outputPaths.sourcePortfolio, { recursive: true });
-writeFileSync(path.join(outputPaths.source, "selection.json"), JSON.stringify({ schema_version: 1, build_type: buildType, projects: projectEntries, capabilities }, null, 2) + "\n");
+writeFileSync(path.join(outputPaths.source, "selection.json"), JSON.stringify({ schema_version: 1, build_type: buildType, projects: projectEntries, catalog_project_ids: catalogProjectIds, capabilities }, null, 2) + "\n");
 writeFileSync(path.join(outputPaths.sourcePortfolio, "portfolio.json"), JSON.stringify({ schema_version: 1, projects: published }, null, 2) + "\n");
 console.log("Prepared project " + selectedProjectId + " and " + capabilities.length + " pinned capability release(s) for " + buildType + ".");

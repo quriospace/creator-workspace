@@ -4,7 +4,7 @@ Projects live in `projects/<id>/` and own their application source, `project.jso
 
 ## Deployment ownership
 
-Root orchestration owns project selection, source preparation, pinned capability resolution/compilation, application build orchestration, and generation of the one-project runtime registry. It then calls the public `@creator-workspace/platform/deployment/preview` or `/production` API with explicit project identity and absolute paths.
+Root orchestration owns project selection, source preparation, pinned capability resolution/compilation, application build orchestration, and generation of the one-project runtime registry. The standalone registry loads only the selected project server module, while its routing catalogue is populated from every registered Preview project or every project in the Production portfolio using manifest-only metadata. It then calls the public `@creator-workspace/platform/deployment/preview` or `/production` API with explicit project identity and absolute paths.
 
 The platform package owns Worker artifact preflight and assembly, trusted artifact validation, deployment config/path validation, Wrangler environment and command handling, deployment, and Preview cleanup. Platform does not discover the workspace, infer project identity from a working directory, import root/project files, or execute root scripts. Workflows use the public CLI binaries only.
 

@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { outputRoot, outputPaths, projectOutputPaths, workspaceRoot } from "../scripts/build-output-paths.mjs";
+import { runtimeRegistryArgs } from "../scripts/project-worker-registry-args.mjs";
 
 test("all workspace-generated artifacts share one canonical output root", () => {
   assert.equal(outputRoot, path.join(workspaceRoot, "_output"));
@@ -35,8 +36,28 @@ test("project builds write directly to canonical compiled output and Worker regi
   assert.match(app, /PROJECT_BUILD_OUTPUT_DIR/);
   assert.match(app, /outputPaths\.compiledProjects/);
   assert.match(app, /process\.argv\.includes\("--site"\)/);
+  assert.match(worker, /runtimeRegistryArgs/);
   assert.match(worker, /projectOutputPaths\(projectId\)\.deployment/);
   assert.match(projectWorker, /\.\.\/_output\/source\/generated\/project-runtime-registry\.js/);
   assert.match(siteWorker, /\.\.\/_output\/source\/generated\/runtime-registry\.js/);
   assert.doesNotMatch(app + worker, /_src\/|_build\/|_site\/|_project-workers\//);
+});
+
+test("standalone Worker orchestration loads one project but passes the full prepared catalogue", () => {
+  const args = runtimeRegistryArgs({
+    root: workspaceRoot,
+    projectId: "idea-garden",
+    buildType: "preview",
+    selection: { catalog_project_ids: ["home", "idea-garden"] },
+    paths: outputPaths
+  });
+  const value = flag => args[args.indexOf(flag) + 1];
+  assert.equal(value("--project-ids"), "idea-garden");
+  assert.equal(value("--catalog-project-ids"), "home,idea-garden");
+  assert.equal(value("--catalog-projects-dir"), path.relative(workspaceRoot, outputPaths.sourceCatalogProjects));
+  assert.ok(args.includes("--standalone"));
+  assert.throws(() => runtimeRegistryArgs({
+    root: workspaceRoot, projectId: "idea-garden", buildType: "preview",
+    selection: { catalog_project_ids: ["home"] }, paths: outputPaths
+  }), /must uniquely include/);
 });

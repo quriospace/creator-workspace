@@ -81,3 +81,21 @@ test("standalone runtime keeps the complete project catalogue while loading one 
   assert.ok(source.includes('"path":"/projects/demo/"'));
  }finally{rmSync(root,{recursive:true,force:true});}
 });
+
+test("standalone registry reads catalogue metadata separately from compiled project modules",async()=>{
+ const root=fixture();
+ try {
+  const catalogDir=path.join(root,"_output/source/catalogue-projects");
+  mkdirSync(path.join(catalogDir,"demo"),{recursive:true});
+  mkdirSync(path.join(catalogDir,"remote"),{recursive:true});
+  writeFileSync(path.join(catalogDir,"demo/project.json"),JSON.stringify({schema_version:1,id:"demo",route_prefix:"/projects/demo",capabilities:[{id:"feature",version:"1.0.0",tag:"capability/feature/v1.0.0"}]}));
+  writeFileSync(path.join(catalogDir,"remote/project.json"),JSON.stringify({schema_version:1,id:"remote",title:"Remote",route_prefix:"/projects/remote",capabilities:[{id:"not-compiled-here",version:"2.0.0",tag:"capability/not-compiled-here/v2.0.0"}]}));
+  const result=await generateRegistry({...options(root),projectIds:["demo"],catalogProjectIds:["demo","remote"],catalogProjectsDir:"_output/source/catalogue-projects",standalone:true});
+  assert.deepEqual(result.projectModuleIds,["demo"]);
+  const source=readFileSync(path.join(root,"_output/source/generated/runtime-registry.ts"),"utf8");
+  assert.match(source,/projectCatalog = .*remote/);
+  assert.ok(source.includes('"/projects/remote/"'));
+  assert.ok(!source.includes("not-compiled-here/server.js"));
+  assert.ok(!source.includes("remote/server.js"));
+ } finally { rmSync(root,{recursive:true,force:true}); }
+});

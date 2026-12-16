@@ -5,6 +5,7 @@ export const outputRoot = path.join(workspaceRoot, "_output");
 export const outputPaths = Object.freeze({
   source: path.join(outputRoot, "source"),
   sourceProjects: path.join(outputRoot, "source", "projects"),
+  sourceCatalogProjects: path.join(outputRoot, "source", "catalogue-projects"),
   sourceCapabilities: path.join(outputRoot, "source", "capabilities"),
   sourcePortfolio: path.join(outputRoot, "source", "portfolio"),
   compiled: path.join(outputRoot, "compiled"),
