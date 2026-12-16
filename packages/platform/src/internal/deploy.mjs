@@ -19,7 +19,15 @@ export function deployPreviewArtifact(input){
 export function deployProductionArtifact(input){
  const c=requireAbsolutePaths(requireProjectConfig(input,["production"]),["wranglerConfigPath","workingDirectory"]);
  if(process.env.GITHUB_REF!=="refs/heads/main"||process.env.CONFIRM_PRODUCTION!=="true")throw new Error("Production deployment requires main and explicit confirmation.");env("CLOUDFLARE_API_TOKEN");
- const secret=secretFile(turnstileSecrets());try{run(c,["deploy","--config",c.wranglerConfigPath]);run(c,["secret","bulk",secret.file,"--config",c.wranglerConfigPath]);}finally{secret.cleanup();}
+ const secret=secretFile(turnstileSecrets());
+ try {
+  run(c, ["secret", "bulk", secret.file, "--config", c.wranglerConfigPath]);
+  const listing = run(c, ["secret", "list", "--config", c.wranglerConfigPath], true);
+  for (const name of ["TURNSTILE_SITE_KEY", "TURNSTILE_SECRET_KEY", "TURNSTILE_SESSION_SECRET"]) {
+   if (!listing.includes(name)) throw new Error("Production Worker secret verification failed: " + name);
+  }
+  run(c, ["deploy", "--config", c.wranglerConfigPath]);
+ } finally { secret.cleanup(); }
 }
 export function deletePreviewArtifact(input){
  const c=requireAbsolutePaths(requireProjectConfig(input,["preview"]),["wranglerConfigPath","workingDirectory"]),pr=env("PR_NUMBER");if(!/^\d+$/.test(pr))throw new Error("PR_NUMBER is invalid.");env("CLOUDFLARE_API_TOKEN");
