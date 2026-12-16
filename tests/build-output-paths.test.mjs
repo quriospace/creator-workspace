@@ -34,6 +34,7 @@ test("project builds write directly to canonical compiled output and Worker regi
   const siteWorker = readFileSync(new URL("../src/project-site-worker.ts", import.meta.url), "utf8");
   assert.match(app, /PROJECT_BUILD_OUTPUT_DIR/);
   assert.match(app, /outputPaths\.compiledProjects/);
+  assert.match(app, /process\.argv\.includes\("--site"\)/);
   assert.match(worker, /projectOutputPaths\(projectId\)\.deployment/);
   assert.match(projectWorker, /\.\.\/_output\/source\/generated\/project-runtime-registry\.js/);
   assert.match(siteWorker, /\.\.\/_output\/source\/generated\/runtime-registry\.js/);

@@ -15,7 +15,7 @@ if (!["preview", "production"].includes(buildType) || !/^[a-z0-9]+(?:-[a-z0-9]+)
 const run = (script, args) => execFileSync(process.execPath, [path.join(root, script), ...args], { cwd: root, stdio: "inherit" });
 run("scripts/validate-workspace.mjs", []);
 rmSync(outputRoot, { recursive: true, force: true });
-for (const directory of [outputPaths.source, outputPaths.compiled, outputPaths.site, outputPaths.deployment]) mkdirSync(directory, { recursive: true });
+for (const directory of [outputPaths.source, outputPaths.compiled, outputPaths.deployment]) mkdirSync(directory, { recursive: true });
 run("scripts/prepare-project-sources.mjs", [buildType, projectId]);
 run("scripts/build-capabilities.mjs", []);
 run("scripts/build-project-app.mjs", [buildType]);

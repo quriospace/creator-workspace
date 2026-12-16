@@ -5,6 +5,7 @@ import { normalizeProjectRoute } from "./project-routes.mjs";
 import {execFileSync} from "node:child_process";
 import { outputPaths, projectOutputPaths } from "./build-output-paths.mjs";
 const buildType=process.argv[2]??"preview";
+const assembleSite=process.argv.includes("--site");
 const excluded=new Set([".git","node_modules","dist",".wrangler",".dev.vars",".npmrc",".netrc",".aws",".ssh","credentials","credentials.json","secrets.json","token.json"]);
 function validateSource(directory){for(const name of readdirSync(directory)){const lower=name.toLowerCase();if(excluded.has(lower)||lower===".env"||lower.startsWith(".env.")||[".pem",".key",".p12",".pfx"].some(ext=>lower.endsWith(ext)))continue;const entry=path.join(directory,name),stat=lstatSync(entry);if(stat.isSymbolicLink())throw new Error("Project source must not contain symlinks: "+entry);if(stat.isDirectory())validateSource(entry);}}
 if(!["preview","production"].includes(buildType))throw new Error("Usage: build-project-app.mjs <preview|production>");
@@ -13,7 +14,7 @@ if(selection.build_type!==buildType)throw new Error("Prepared source build type 
 if(!Array.isArray(selection.projects)||selection.projects.length!==1)throw new Error("Project application build requires exactly one selected project.");
 rmSync(outputPaths.compiledProjects,{recursive:true,force:true});
 mkdirSync(outputPaths.compiledProjects,{recursive:true});
-mkdirSync(outputPaths.site,{recursive:true});
+if(assembleSite)mkdirSync(outputPaths.site,{recursive:true});
 const item=selection.projects[0];
  const workspaceRoot=path.join(outputPaths.source,"workspaces");
  mkdirSync(workspaceRoot,{recursive:true});
@@ -50,11 +51,15 @@ const item=selection.projects[0];
   if(!existsSync(path.join(dist,"project.json")))cpSync(manifestFile,path.join(dist,"project.json"));
   if(!existsSync(path.join(dist,"index.html")))throw new Error(item.id+" build did not produce dist/index.html");
   if(manifest.server_entry&&!existsSync(path.join(dist,"server.js")))throw new Error(item.id+" did not produce dist/server.js");
+  if(assembleSite){
   const routePrefix=normalizeProjectRoute(manifest.route_prefix??("/projects/"+item.id));
   const publicDir=path.join(outputPaths.site,routePrefix.replace(/^\\/+|\\/+$/g,""));
   mkdirSync(publicDir,{recursive:true});
   for(const entry of readdirSync(dist))if(entry!=="server.js")cpSync(path.join(dist,entry),path.join(publicDir,entry),{recursive:true});
+  }
  }finally{rmSync(temp,{recursive:true,force:true});}
-mkdirSync(path.join(outputPaths.site,"portfolio"),{recursive:true});
-cpSync(path.join(outputPaths.sourcePortfolio,"portfolio.json"),path.join(outputPaths.site,"portfolio/portfolio.json"));
+if(assembleSite){
+  mkdirSync(path.join(outputPaths.site,"portfolio"),{recursive:true});
+  cpSync(path.join(outputPaths.sourcePortfolio,"portfolio.json"),path.join(outputPaths.site,"portfolio/portfolio.json"));
+}
 console.log("Built project " + item.id + " application artifact for " + buildType + ".");

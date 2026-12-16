@@ -17,6 +17,6 @@ for (const directory of [outputPaths.source, outputPaths.compiled, outputPaths.s
 NODE
 node scripts/prepare-project-sources.mjs "$build_type" "$project_id"
 node scripts/build-capabilities.mjs
-node scripts/build-project-app.mjs "$build_type"
+node scripts/build-project-app.mjs "$build_type" --site
 bash scripts/build-site-worker.sh "$build_type" "$project_id"
 node scripts/validate-preview-artifact.mjs
