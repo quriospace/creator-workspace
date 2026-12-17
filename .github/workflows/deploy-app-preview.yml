@@ -58,6 +58,7 @@ jobs:
           npm install --prefix packages/idea-garden --no-audit --no-fund
 
       - name: Run platform lifecycle tests
+        id: platform-tests
         run: npm test --prefix packages/platform
 
       - name: Build and deploy app preview
@@ -76,22 +77,30 @@ jobs:
           test -n "$url" || { echo "Deployment completed without a reported workers.dev URL."; exit 1; }
           echo "deployment_url=$url" >> "$GITHUB_OUTPUT"
 
-      - name: Report the result on the pull request
+      - name: Update the triggering comment with the result
+        if: always()
         uses: actions/github-script@v7
         env:
           DEPLOYMENT_URL: ${{ steps.deploy.outputs.deployment_url }}
           SOURCE_SHA: ${{ steps.pr.outputs.head_sha }}
+          TEST_OUTCOME: ${{ steps.platform-tests.outcome }}
+          DEPLOY_OUTCOME: ${{ steps.deploy.outcome }}
         with:
           script: |
-            await github.rest.issues.createComment({
+            const succeeded = process.env.DEPLOY_OUTCOME === "success";
+            const lines = [
+              succeeded ? "App preview deployment succeeded." : "App preview deployment failed.",
+              "",
+              "- PR source commit: " + (process.env.SOURCE_SHA || "not resolved"),
+              "- Platform lifecycle tests: " + (process.env.TEST_OUTCOME || "not run"),
+              "- Build and deployment: " + (process.env.DEPLOY_OUTCOME || "not run")
+            ];
+            if (process.env.DEPLOYMENT_URL) {
+              lines.push("- URL: " + process.env.DEPLOYMENT_URL);
+            }
+            await github.rest.issues.updateComment({
               owner: context.repo.owner,
               repo: context.repo.repo,
-              issue_number: context.issue.number,
-              body: [
-                "App preview deployment completed.",
-                "",
-                "- URL: " + process.env.DEPLOYMENT_URL,
-                "- PR source commit: " + process.env.SOURCE_SHA,
-                "- Build, deployment and HTTP verification ran through the platform package."
-              ].join("\n")
+              comment_id: context.payload.comment.id,
+              body: lines.join("\n")
             });

@@ -4,7 +4,7 @@
 
 Define the package-based flow for building and deploying independently structured applications through the platform package.
 
-The first application using this flow is Idea Garden. It is a standalone application package with its own source, build command, lifecycle hooks, deployable artifact, Worker entry point, and provider configuration.
+The first application using this flow is Idea Garden. It is a standalone application package with its own source, build command, lifecycle hooks, deployable artifact, Worker entry point, and provider configuration. Its Cloudflare Worker is named `idea-garden`.
 
 ## Package responsibilities
 
@@ -34,16 +34,16 @@ GitHub coordinates the package invocation without owning application build or de
 - Select the pull request's exact head commit.
 - Check out that commit.
 - Install the platform and application package dependencies.
+- Run the platform lifecycle tests.
 - Supply deployment credentials to the platform command.
 - Invoke the platform CLI.
-- Report the deployment URL and tested source commit on the PR.
+- Update the original deployment-trigger comment with the outcome, tested source commit, and deployment URL on success.
 
 The workflow is `.github/workflows/deploy-app-preview.yml` and its display name is **Deploy app preview**. It listens for the exact PR comment `/deploy-app-preview`, verifies that the PR is open, targets `main`, and comes from a branch in this repository, then checks out the PR head SHA rather than the default branch.
 
-GitHub loads `issue_comment` workflow definitions from the default branch. To enable this workflow before merging the package changes, cherry-pick these two workflow-only commits to `main`, in order:\n\n1. Add `.github/workflows/deploy-app-preview.yml`: `cb557c3b91cd79b1abd7b7e9c5922f99fb1e53d0`.\n2. Remove the superseded `.github/workflows/deploy-package-idea-garden.yml`: `3ab3369453f56cad3ad864477d860338b3ceaaee`.
-3. Enable PR comment reporting and platform lifecycle tests: `6c4a026fe4a2ace449a09dc4526f1636e64ac084`.\n\nThese changes only enable and update the comment-triggered workflow; they do not merge the package implementation. Once both are on `main`, commenting `/deploy-app-preview` on this PR deploys the exact current PR revision.
+GitHub loads `issue_comment` workflow definitions from the default branch. Therefore, updates to this workflow on the PR branch do not take effect for comment-triggered runs until the workflow changes are also included in the default-branch workflow. The current default-branch workflow already enables platform tests and PR comment permissions; the triggering-comment update in this PR must also be copied into the temporary default-branch workflow before that behavior is active.
 
-The workflow grants deployment credentials only to the platform invocation step. Dependency installation happens before credentials are exposed. The workflow is restricted to authorized collaborators and same-repository PR branches; package source is trusted repository code.
+The workflow grants deployment credentials only to the platform invocation step. Dependency installation and platform tests happen before credentials are exposed. The workflow is restricted to authorized collaborators and same-repository PR branches; package source is trusted repository code.
 
 Required repository configuration:
 
