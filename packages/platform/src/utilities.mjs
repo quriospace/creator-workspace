@@ -40,9 +40,6 @@ async function assertArtifactRootIsRealDirectory(directory, applicationRoot) {
     if (!stat.isDirectory()) {
       throw new Error("Artifact path component must be a directory: " + current);
     }
-    if (index === segments.length - 1 && !stat.isDirectory()) {
-      throw new Error("Artifact root must be a directory: " + current);
-    }
   }
   if (segments.length === 0 && !appStat.isDirectory()) {
     throw new Error("Artifact root must be a directory: " + root);
