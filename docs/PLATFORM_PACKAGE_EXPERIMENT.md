@@ -44,7 +44,7 @@ The workflow does not implement application build steps, artifact handling, or C
 
 The temporary workflow is `.github/workflows/deploy-package-idea-garden.yml`. It listens for the exact PR comment `/deploy-package-idea-garden`, verifies that the PR is open, targets `main`, and comes from a branch in this repository, then checks out the PR head SHA rather than the default branch.
 
-Because GitHub's `issue_comment` workflow definition is loaded from the default branch, the workflow-only commit is intentionally the first commit in this PR. It can be cherry-picked to `main` as a temporary workflow-enablement change without merging the package experiment. Once present on `main`, commenting the command on this PR will build and deploy the exact PR revision.
+Because GitHub's `issue_comment` workflow definition is loaded from the default branch, the workflow-only commit is intentionally the first commit in this PR (`35b44d2f6db58ae7219fb618347244fdeec79f1d`). Cherry-pick that exact commit to `main` as a temporary workflow-enablement change without merging the package experiment. Once present on `main`, commenting the command on this PR will build and deploy the exact PR revision.
 
 The workflow grants deployment credentials only to the platform invocation step. Dependency installation happens before credentials are exposed. The package is trusted code; the temporary workflow is not intended as a general untrusted-fork deployment service.
 
