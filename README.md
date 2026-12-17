@@ -17,3 +17,6 @@ Read AGENTS.md, governance/SESSION_PLAYBOOK.md, governance/PLATFORM_CONTRACT.md 
 - Project-specific assets stay inside their project; there is no shared design-token layer until projects actually consume one.
 - `projects/index.json` is the project discovery registry; `releases/portfolio.json` pins the Production selection. `schemas/`, `kit/` and `wrangler.jsonc` contain contracts and hosting configuration; `governance/` contains operating documentation.
 - `tests/` and `supabase/` contain verification and backend resources. Browser verification uses local Playwright tooling and the always-present Preview browser MCP endpoint.
+
+
+Showing demo to duggu - Readme.

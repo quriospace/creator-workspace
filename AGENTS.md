@@ -18,3 +18,5 @@ Preview is the pre-merge integration environment: a trusted `/deploy-preview` co
 - Use the Git Data API (create blobs, one tree, one commit, then advance the branch ref with an expected-SHA check) when a task changes multiple files. Do not use separate Contents API writes for a multi-file task because each write creates a separate commit.
 - Multiple commits require explicit justification and authorization. Never commit directly to `main`, force-push, or rewrite shared history.
 - A new session must read and follow these instructions before making repository changes; do not rely on the user to repeat them.
+
+Showing demo to duggu - Agent.
