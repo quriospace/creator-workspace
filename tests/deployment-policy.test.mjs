@@ -29,7 +29,8 @@ test("Preview builds and deploys exactly one selected project after exact valida
  assert.match(preview,/api\/projects\/\$PROJECT_ID\/health/);
  assert.match(preview,/browser_smoke:/);
  assert.match(preview,/portfolio-smoke\.spec\.ts/);
- assert.doesNotMatch(preview,/CLOUDFLARE_API_TOKEN: \$\{\{ secrets/);
+ const previewBuild=preview.slice(preview.indexOf("  build:"),preview.indexOf("\n  deploy:"));
+ assert.doesNotMatch(previewBuild,/CLOUDFLARE_API_TOKEN/);
  assert.doesNotMatch(preview,/PRODUCTION_VITE_/);
  assert.doesNotMatch(preview,/^  cleanup:/m);
  assert.match(cleanup,/platform:delete:worker:preview/);
