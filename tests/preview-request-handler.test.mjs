@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createPreviewWorker, handleMcpRequest } from "../src/preview-worker-router.mjs";
+import { createPreviewWorker, handleMcpRequest } from "../src/preview-request-handler.mjs";
 
 function fixture({ enabled = true, browser = true } = {}) {
   const calls = [];

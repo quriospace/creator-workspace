@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "test:e2e": "playwright test",
-    "test:runtime": "tsx --test tests/runtime.test.ts tests/turnstile.test.ts tests/supabase-data.test.ts tests/preview-mcp-oauth-turnstile.test.mjs",
+    "test:runtime": "tsx --test tests/runtime.test.ts tests/turnstile.test.ts tests/supabase-data.test.ts tests/preview-request-handler.test.mjs tests/preview-mcp-oauth-turnstile.test.mjs",
     "test:runtime-registry": "node --test tests/runtime-registry.test.mjs",
     "test:platform": "npm run test --workspace=@creator-workspace/platform",
     "build:project:app": "node scripts/build-project-app.mjs",
@@ -19,7 +19,7 @@
     "test:learning-assistant": "tsx --test tests/learning-assistant.test.ts",
     "build:site:production": "bash scripts/build-project-site.sh production",
     "build:site:worker": "bash scripts/build-site-worker.sh",
-    "test:fast": "node --test tests/validation-scope.test.mjs tests/project-routes.test.mjs tests/preview-worker-config.test.mjs tests/preview-mcp-oauth-scope.test.mjs tests/preview-mcp-oauth-turnstile.test.mjs tests/deployment-policy.test.mjs tests/workflow-policy-behavior.test.mjs tests/preview-revision-guard.test.mjs tests/governance.test.mjs"
+    "test:fast": "node --test tests/validation-scope.test.mjs tests/project-routes.test.mjs tests/preview-worker-config.test.mjs tests/preview-request-handler.test.mjs tests/preview-request-routing.test.mjs tests/preview-mcp-oauth-scope.test.mjs tests/preview-mcp-oauth-turnstile.test.mjs tests/deployment-policy.test.mjs tests/workflow-policy-behavior.test.mjs tests/preview-revision-guard.test.mjs tests/governance.test.mjs"
   },
   "dependencies": {
     "react": "^19.1.1",
