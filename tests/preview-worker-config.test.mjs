@@ -15,7 +15,6 @@ const previewBuild = read("scripts/build-preview.sh");
 const previewWorkerBuild = read("scripts/build-preview-worker.sh");
 const previewConfigScript = new URL("../scripts/prepare-preview-wrangler-config.mjs", import.meta.url);
 const previewWorkflow = read(".github/workflows/deploy-preview.yml");
-const validationWorkflow = read(".github/workflows/validate-workspace.yml");
 const deploymentPolicyStart = previewWorkflow.indexOf("const productionExpected = {");
 const deploymentPolicyEnd = previewWorkflow.indexOf("const production = JSON.parse", deploymentPolicyStart);
 assert.ok(deploymentPolicyStart >= 0 && deploymentPolicyEnd > deploymentPolicyStart, "trusted deployment policy must be present in the workflow");

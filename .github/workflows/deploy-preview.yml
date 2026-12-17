@@ -95,7 +95,7 @@ jobs:
             const validatedHeadSha = process.env.VALIDATED_HEAD_SHA;
             const validatedBaseSha = process.env.VALIDATED_BASE_SHA;
             function assertValidatedRevision(validatedHead, currentHead, validatedBase, currentBase) {
-              const validSha = value => /^[0-9a-f]{40}$/i.test(value || "");
+              const validSha = value => typeof value === "string" && /^[0-9a-f]{40}$/i.test(value);
               if (!validSha(validatedHead) || !validSha(currentHead) ||
                   !validSha(validatedBase) || !validSha(currentBase) ||
                   currentHead.toLowerCase() !== validatedHead.toLowerCase() ||

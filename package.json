@@ -15,7 +15,7 @@
     "build:capabilities": "node scripts/build-capabilities.mjs",
     "test:ai-inference": "tsx --test tests/ai-inference.test.ts",
     "test:learning-assistant": "tsx --test tests/learning-assistant.test.ts",
-    "test:fast": "node --test tests/validation-scope.test.mjs tests/project-routes.test.mjs tests/preview-worker-config.test.mjs tests/preview-worker-router.test.mjs tests/preview-mcp-oauth-scope.test.mjs tests/preview-mcp-oauth-turnstile.test.mjs tests/deployment-policy.test.mjs tests/governance.test.mjs"
+    "test:fast": "node --test tests/validation-scope.test.mjs tests/project-routes.test.mjs tests/preview-worker-config.test.mjs tests/preview-revision-guard.test.mjs tests/preview-worker-router.test.mjs tests/preview-mcp-oauth-scope.test.mjs tests/preview-mcp-oauth-turnstile.test.mjs tests/deployment-policy.test.mjs tests/governance.test.mjs"
   },
   "dependencies": {
     "react": "^19.1.1",

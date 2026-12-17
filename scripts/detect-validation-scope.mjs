@@ -69,7 +69,7 @@ export function detectScope(files, { runAll = false } = {}) {
         "tests/validation-scope.test.mjs", "tests/project-routes.test.mjs",
         "tests/runtime.test.ts", "tests/runtime-registry.test.mjs", "tests/turnstile.test.ts", "tests/supabase-data.test.ts",
         "tests/ai-inference.test.ts", "tests/learning-assistant.test.ts",
-        "tests/preview-worker-config.test.mjs", "tests/preview-worker-router.test.mjs",
+        "tests/preview-worker-config.test.mjs", "tests/preview-revision-guard.test.mjs", "tests/preview-worker-router.test.mjs",
         "tests/preview-mcp-oauth-scope.test.mjs", "tests/preview-mcp-oauth-turnstile.test.mjs",
         "tests/deployment-policy.test.mjs", "tests/governance.test.mjs"
       ].includes(file)) scope.workspace = true;

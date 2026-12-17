@@ -20,6 +20,7 @@ const cases = [
   ["Preview Worker builder",["scripts/build-preview-worker.sh"],{workspace:true}],
   ["route unit test",["tests/project-routes.test.mjs"],{workspace:true}],
   ["Preview config test",["tests/preview-worker-config.test.mjs"],{workspace:true}],
+  ["Preview revision guard test",["tests/preview-revision-guard.test.mjs"],{workspace:true}],
   ["static Preview Wrangler config",["wrangler.preview.jsonc"],{workspace:true}],
   ["route validator",["scripts/validate-preview-artifact.mjs"],{workspace:true}],
   ["site route assembly",["scripts/build-site.sh"],{workspace:true}],

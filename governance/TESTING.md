@@ -30,7 +30,7 @@ Use Node 22. The fast suite is dependency-light and can run directly from a chec
 npm run test:fast
 ```
 
-It runs the change-scope, route, Preview configuration and revision-policy, OAuth, deployment-policy and repository-governance tests. These are real tests against the files in the current checkout; no GitHub validation action is needed to execute them.
+It runs the change-scope, route, Preview configuration, behavioral Preview revision-guard, OAuth, deployment-policy and repository-governance tests. The Preview revision-guard suite executes the actual `assertValidatedRevision` function extracted from the trusted pre-checkout workflow script. It covers matching SHAs, changed HEAD, changed base, and invalid or missing values for every SHA input. It also checks that the guard remains wired before checkout and that the build/deploy freshness checks remain present. These are real tests against the files in the current checkout; no GitHub validation action is needed to execute them.
 
 The remaining runtime, registry, AI Inference and Learning Assistant suites run after workspace dependencies are installed:
 
