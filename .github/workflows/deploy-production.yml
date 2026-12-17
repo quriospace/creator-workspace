@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   scope:
-    runs-on: ${{ vars.PREFERRED_RUNNER == 'self-hosted' && 'self-hosted' || 'ubuntu-latest' }}
+    runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
     permissions:
       actions: read
       checks: read
@@ -41,17 +41,17 @@ jobs:
               per_page: 100
             });
             const latest = data.check_runs
-              .filter(check => check.name === "main-validation" && check.app?.slug === "github-actions")
+              .filter(check => check.name === "Main validation" && check.app?.slug === "github-actions")
               .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0];
             if (!latest || latest.status !== "completed" || latest.conclusion !== "success") {
-              throw new Error("The latest explicit main-validation check for " + context.sha + " is not successful. Dispatch Validate workspace from main without a PR number and retry.");
+              throw new Error("The latest explicit Main validation check for " + context.sha + " is not successful. Dispatch Validate workspace from main without a PR number and retry.");
             }
             core.setOutput("run_id", String(latest.id));
             core.notice("Validated main SHA " + context.sha + " in check " + latest.id + ".");
 
   build:
     needs: scope
-    runs-on: ${{ vars.PREFERRED_RUNNER == 'self-hosted' && 'self-hosted' || 'ubuntu-latest' }}
+    runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
     permissions:
       contents: read
     steps:
@@ -84,7 +84,7 @@ jobs:
 
   deploy:
     needs: [scope, build]
-    runs-on: ${{ vars.PREFERRED_RUNNER == 'self-hosted' && 'self-hosted' || 'ubuntu-latest' }}
+    runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
     environment: Production
     permissions:
       contents: read
@@ -205,7 +205,7 @@ jobs:
   smoke:
     needs: deploy
     if: ${{ needs.deploy.result == 'success' && needs.deploy.outputs.deployed == 'true' && vars.WORKER_PRODUCTION_URL != '' }}
-    runs-on: ${{ vars.PREFERRED_RUNNER == 'self-hosted' && 'self-hosted' || 'ubuntu-latest' }}
+    runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
     permissions:
       contents: read
     env:

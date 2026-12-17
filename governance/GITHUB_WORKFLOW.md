@@ -1,0 +1,77 @@
+# GitHub workflow operations
+
+This is the single operational reference for repository GitHub Actions. Other governance documents link here rather than repeating workflow triggers, validation rules, runner selection or operating procedures.
+
+## Workflow inventory
+
+| File | Display name | Trigger | Responsibility |
+| --- | --- | --- | --- |
+| `.github/workflows/validate-workspace.yml` | Validate workspace | Manual `workflow_dispatch` only | Validate a PR HEAD (`pr_number` supplied) or exact current `main` commit (`pr_number` blank). |
+| `.github/workflows/deploy-preview.yaml` | Deploy Cloudflare PR preview | Authorized `/preview` PR comment | Require PR validation for the exact current PR HEAD, build the prospective merge commit, deploy an isolated Preview and run smoke tests. |
+| `.github/workflows/deploy-production.yml` | Deploy Cloudflare production | Manual `workflow_dispatch` only | Require confirmation and Main validation for the exact current `main` SHA, then deploy through the Production environment. |
+| `.github/workflows/pr-lifecycle.yml` | PR lifecycle automation | Automatic `pull_request_target` closed event | Clean up a managed Preview whenever a PR closes; after a merged PR to `main`, create immutable release tags only if its exact PR HEAD passed validation. |
+
+Validation, Preview deployment and Production deployment are never triggered automatically by pushes, PR updates, validation completion or merges. The two automatic lifecycle actions are Preview cleanup and post-merge release tagging.
+
+## Validation check names and merge protection
+
+The validation workflow creates a GitHub Check Run directly on the commit being validated:
+
+- **`PR validation`** — all selected validation groups passed for the exact PR HEAD, and the PR head and base did not change during validation.
+- **`Main validation`** — all selected validation groups passed for the exact main commit, and `main` did not advance during the run.
+
+The word *required* is not part of either check name. It is a branch-protection setting: GitHub can block merging unless a selected check has succeeded. Configure branch protection/rulesets for `main` to require the check named **`PR validation`** from **GitHub Actions**, and require the branch to be up to date. Do not select `Main validation` as the PR merge check; it is the post-merge Production prerequisite.
+
+Checks are commit-specific. A new PR commit needs a new successful `PR validation` check. Preview and post-merge tagging look up the latest `PR validation` check on the exact PR HEAD; Production looks up `Main validation` on the exact current `main` SHA.
+
+## Running validation
+
+1. Open **Actions → Validate workspace → Run workflow**.
+2. Keep the workflow ref set to `main`.
+3. For a PR, enter its number in `pr_number`. The workflow checks out and validates the exact PR HEAD while running the workflow definition from trusted `main`.
+4. For main validation, leave `pr_number` blank. The check is attached to the exact main SHA selected by the dispatch.
+5. Wait for **PR validation** or **Main validation** to complete successfully.
+
+Fork PRs are not currently eligible; the PR branch must be in this repository. Downstream actions use the most recently created matching check for the same commit.
+
+## Preview procedure
+
+1. Dispatch PR validation and wait for **PR validation** to succeed on the current PR HEAD.
+2. Comment exactly `/preview` on the open PR as an owner, member or collaborator.
+3. Preview independently verifies the current PR HEAD's latest successful check before building. It builds the prospective merge commit and deploys with trusted configuration; PR-controlled build code does not receive Cloudflare deployment credentials.
+4. Verify the PR-specific Preview URL with synthetic, disposable data. Resource and security details are in [PR Preview environment](PREVIEW_ENVIRONMENT.md).
+5. When the PR closes, lifecycle automation checks the managed Preview marker and removes the isolated Preview. Cleanup is independent of validation.
+
+## Production procedure
+
+Production deployment is never automatic.
+
+1. Merge only after the exact PR HEAD has a successful **PR validation** check and branch protection accepts it.
+2. After merge, dispatch **Validate workspace** from `main` with `pr_number` blank.
+3. Wait for **Main validation** to succeed on the exact current main commit.
+4. Dispatch **Deploy Cloudflare production** from `main` and set `confirm_production` to `true`.
+5. Production independently checks **Main validation**, checks main freshness before changing Worker secrets and again before deployment, then runs the configured smoke test. GitHub Production environment approvals remain in force.
+
+## Automatic PR lifecycle and release tags
+
+For every closed PR, lifecycle automation checks for a managed Preview marker (including the legacy marker/comment fallback), deletes the Preview if one exists, and removes marker labels. For a PR merged into `main`, it separately requires the latest successful **PR validation** check for the exact merged PR HEAD before running the trusted release-tagging script against the merge commit's tree.
+
+These lifecycle actions are automatic by design. They do not trigger Preview or Production deployments. Release tags are immutable; release requests are append-only. See [Versions and releases](VERSIONING.md).
+
+## Runner selection
+
+Every workflow job uses this expression:
+
+```yaml
+runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
+```
+
+- Unset/empty `PREFERRED_RUNNER` selects GitHub-hosted `ubuntu-latest`.
+- Set it to `self-hosted` to select a runner carrying the `self-hosted` label.
+- Other exact runner labels supported by the repository can also be passed through.
+
+The value is passed directly to GitHub Actions. A typo or unavailable label may leave a job queued rather than selecting a fallback. There is deliberately no automatic cross-runner fallback. Self-hosted runners must be isolated appropriately for executing PR-controlled validation and build code.
+
+## Bootstrap and testing
+
+A `workflow_dispatch` workflow must exist on the default branch to be dispatchable. A new manual workflow revision can be tested on a selected branch only after its workflow file exists on the default branch. Keep bootstrap testing separate from merging the feature PR; do not temporarily push the full PR to `main` or rewrite shared history merely to test workflow syntax. Prefer actionlint and policy tests on the task branch, then test non-production dispatches on a dedicated test ref once the workflow is available. Never test Production deployment or real Cloudflare cleanup against live resources without an explicit approved test plan.

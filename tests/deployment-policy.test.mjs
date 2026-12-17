@@ -4,7 +4,7 @@ import test from "node:test";
 
 const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const validation = read(".github/workflows/validate-workspace.yml");
-const preview = read(".github/workflows/preview-projects.yml");
+const preview = read(".github/workflows/deploy-preview.yaml");
 const production = read(".github/workflows/deploy-production.yml");
 const lifecycle = read(".github/workflows/pr-lifecycle.yml");
 const agents = read("AGENTS.md");
@@ -16,7 +16,7 @@ test("validation is explicit-only and registers an exact PR-head check from trus
   assert.ok(validation.includes("pr_number:"));
   assert.ok(validation.includes("Run this trusted workflow from main"));
   assert.ok(validation.includes("github.rest.checks.create"));
-  assert.ok(validation.includes('name: "main-validation"'));
+  assert.ok(validation.includes('name: "Main validation"'));
   assert.ok(validation.includes("head_sha: pr.head.sha"));
   assert.ok(validation.includes("github.rest.checks.update"));
   assert.ok(validation.includes("Complete the PR check"));
@@ -67,7 +67,7 @@ test("Production remains a separate explicit workflow and requires latest main v
   assert.ok(production.includes("type: boolean"));
   assert.ok(production.includes("REQUESTED_REF:"));
   assert.ok(production.includes("CONFIRM_PRODUCTION:"));
-  assert.ok(production.includes('check.name === "main-validation"'));
+  assert.ok(production.includes('check.name === "Main validation"'));
   assert.ok(production.includes("ref: context.sha"));
   assert.ok(production.includes('latest.conclusion !== "success"'));
   assert.ok(production.includes("environment: Production"));
@@ -77,9 +77,10 @@ test("Production remains a separate explicit workflow and requires latest main v
   assert.ok(production.includes("PREFERRED_RUNNER"));
 });
 
-test("runner selection defaults to GitHub-hosted and supports self-hosted", () => {
+test("runner selection passes PREFERRED_RUNNER through and defaults to GitHub-hosted", () => {
   for (const workflow of [validation, preview, production, lifecycle]) {
-    assert.ok(workflow.includes("vars.PREFERRED_RUNNER == 'self-hosted' && 'self-hosted' || 'ubuntu-latest'"));
+    assert.ok(workflow.includes("vars.PREFERRED_RUNNER || 'ubuntu-latest'"));
+    assert.ok(!workflow.includes("vars.PREFERRED_RUNNER =="));
   }
 });
 
