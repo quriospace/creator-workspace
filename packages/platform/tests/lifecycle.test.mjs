@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, writeFile, symlink, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -105,4 +105,29 @@ test("artifact inspection requires index.html and rejects environment files", as
 
 test("application paths cannot escape their package root", () => {
   assert.throws(() => resolveWithin("/tmp/app", "../outside"), /escapes/);
+});
+
+
+test("artifact inspection rejects a symlinked artifact root and symlinked path components", async () => {
+  const root = await fixture();
+  const external = await mkdtemp(path.join(os.tmpdir(), "platform-artifact-target-"));
+  try {
+    await writeFile(path.join(external, "index.html"), "<main>outside</main>");
+    await rm(path.join(root, "dist"), { recursive: true, force: true });
+    await symlink(external, path.join(root, "dist"), "dir");
+    await assert.rejects(
+      () => inspectArtifact(path.join(root, "dist"), { applicationRoot: root }),
+      /symbolic links/
+    );
+
+    await rm(path.join(root, "dist"));
+    await symlink(external, path.join(root, "linked-parent"), "dir");
+    await assert.rejects(
+      () => inspectArtifact(path.join(root, "linked-parent", "dist"), { applicationRoot: root }),
+      /symbolic links/
+    );
+  } finally {
+    await rm(root, { recursive: true, force: true });
+    await rm(external, { recursive: true, force: true });
+  }
 });
