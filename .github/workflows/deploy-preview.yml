@@ -347,7 +347,7 @@ jobs:
             if (pr.state !== "open" ||
                 pr.head.sha !== process.env.EXPECTED_HEAD_SHA ||
                 pr.merge_commit_sha !== process.env.EXPECTED_MERGE_SHA) {
-              throw new Error("The PR changed while this Preview was building. A newer /preview request is required.");
+              throw new Error("The PR changed while this Preview was building. A newer /deploy-preview request is required.");
             }
       - name: Mark this PR as having a Cloudflare Preview
         uses: actions/github-script@v7

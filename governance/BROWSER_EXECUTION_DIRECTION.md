@@ -28,7 +28,7 @@
 
 ## Operational guidance
 
-1. Request Preview with the `/preview` PR comment and wait for build, deploy and smoke checks.
+1. Complete `/validate-workspace` and wait for the exact PR HEAD's **PR validation** check to succeed. Request Preview with `/deploy-preview` and wait for build, deploy and smoke checks. If the PR changes during the build, retry with `/deploy-preview` after validation succeeds for the new HEAD.
 2. Complete OAuth authorization before testing authenticated tools.
 3. Serialize Browser Run acquisition attempts; avoid simultaneous session creation.
 4. Use harmless synthetic operations and close any session created for testing.
