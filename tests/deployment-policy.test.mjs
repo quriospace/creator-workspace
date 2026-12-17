@@ -6,7 +6,8 @@ const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8"
 const validation = read(".github/workflows/validate-workspace.yml");
 const preview = read(".github/workflows/deploy-preview.yml");
 const production = read(".github/workflows/deploy-production.yml");
-const lifecycle = read(".github/workflows/post-merge-automation.yml");
+const cleanup = read(".github/workflows/cleanup-preview.yml");
+const releaseTags = read(".github/workflows/create-release-tags.yml");
 
 test("validation accepts manual dispatch and authorized exact /validate-workspace PR comments", () => {
   assert.ok(validation.startsWith("name: Validate workspace\non:\n  workflow_dispatch:"));
@@ -31,25 +32,28 @@ test("validation accepts manual dispatch and authorized exact /validate-workspac
   assert.ok(!validation.includes("create-release-tags:"));
 });
 
-test("release tagging is automatic after merged PRs and verifies exact-head validation", () => {
-  assert.ok(lifecycle.startsWith("name: Post-merge automation\non:\n  pull_request_target:\n    types: [closed]"));
-  assert.ok(lifecycle.includes("create-release-tags:"));
-  assert.ok(lifecycle.includes("github.event.pull_request.merged == true"));
-  assert.ok(lifecycle.includes("checks.listForRef"));
-  assert.ok(lifecycle.includes("ref: pr.head.sha"));
-  assert.ok(lifecycle.includes('latest.conclusion !== "success"'));
-  assert.ok(lifecycle.includes('merge-base "$PR_HEAD_SHA" "$MERGE_SHA^1"'));
-  assert.ok(lifecycle.includes("scripts/create-release-tags.sh"));
-  assert.ok(lifecycle.includes("contents: write"));
-  assert.ok(lifecycle.includes("Check out trusted release automation from the default branch"));
+test("release tagging supports automatic merged PRs and manual main-branch retries", () => {
+  assert.ok(releaseTags.startsWith("name: Create release tags\non:\n  pull_request_target:\n    types: [closed]\n  workflow_dispatch:"));
+  assert.ok(releaseTags.includes("github.event.pull_request.merged == true"));
+  assert.ok(releaseTags.includes("required: true"));
+  assert.ok(releaseTags.includes("github.event.pull_request.base.ref == 'main'"));
+  assert.ok(releaseTags.includes("git merge-base --is-ancestor"));
+  assert.ok(releaseTags.includes('merge-base "$PR_HEAD_SHA" "$MERGE_SHA^1"'));
+  assert.ok(releaseTags.includes("scripts/create-release-tags.sh"));
+  assert.ok(releaseTags.includes("checks: read"));
+  assert.ok(releaseTags.includes("contents: write"));
+  assert.ok(releaseTags.includes("pull-requests: read"));
+  assert.ok(releaseTags.includes("Check out trusted release automation from the default branch"));
 });
 
-test("Preview is an explicit trusted comment and requires the latest exact-head validation", () => {
+test("Preview is an explicit trusted comment and runs its Preview-only security contract", () => {
   assert.ok(preview.startsWith("name: Deploy preview\non:\n  issue_comment:"));
   assert.ok(!preview.includes("pull_request_target:"));
   assert.ok(!/^  pull_request:\s*$/m.test(preview));
   assert.ok(preview.includes("github.event.comment.body == '/deploy-preview'"));
   assert.ok(preview.includes('requireLatestSuccessfulCheck(\n              data.check_runs,\n              "PR validation"'));
+  assert.ok(preview.includes('npx playwright test tests/e2e/portfolio-smoke.spec.ts'));
+  assert.ok(preview.includes('npx playwright test tests/e2e/preview-security.spec.ts'));
   assert.ok(preview.includes('["OWNER","MEMBER","COLLABORATOR"]'));
   assert.ok(preview.includes("cancel-in-progress: false"));
   assert.ok(preview.includes("needs: validation"));
@@ -59,13 +63,17 @@ test("Preview is an explicit trusted comment and requires the latest exact-head 
   assert.ok(!preview.includes("cleanup-preview:"));
 });
 
-test("PR cleanup runs automatically on closure and is independent of validation", () => {
-  assert.ok(lifecycle.includes("cleanup-preview:"));
-  assert.ok(lifecycle.includes("github.event.action == 'closed'"));
-  assert.ok(lifecycle.includes('wrangler" preview delete --name "pr-$PR_NUMBER"'));
-  const cleanupSection = lifecycle.slice(lifecycle.indexOf("  cleanup-preview:"), lifecycle.indexOf("  create-release-tags:"));
-  assert.ok(!cleanupSection.includes("needs:"));
-  assert.ok(lifecycle.includes("PREFERRED_RUNNER"));
+test("cleanup is automatic on PR closure and manually dispatchable for any existing PR", () => {
+  assert.ok(cleanup.startsWith("name: Cleanup Preview\non:\n  pull_request_target:\n    types: [closed]\n  workflow_dispatch:"));
+  assert.ok(cleanup.includes("pr_number:"));
+  assert.ok(cleanup.includes('wrangler" preview delete --name "pr-$PR_NUMBER"'));
+  assert.ok(cleanup.includes("Remove stale Preview marker labels"));
+  assert.ok(cleanup.includes("pull-requests: write"));
+  assert.ok(cleanup.includes("contents: read"));
+  assert.ok(!cleanup.includes("steps.marker.outputs.active"));
+  assert.ok(!cleanup.includes("github.event.pull_request.merged == true"));
+  assert.ok(!cleanup.includes("pr.state !=="));
+  assert.ok(cleanup.includes("PREFERRED_RUNNER"));
 });
 
 test("Production remains a separate explicit workflow and requires latest main validation", () => {
@@ -88,12 +96,11 @@ test("Production remains a separate explicit workflow and requires latest main v
 });
 
 test("runner selection passes PREFERRED_RUNNER through and defaults to GitHub-hosted", () => {
-  for (const workflow of [validation, preview, production, lifecycle]) {
+  for (const workflow of [validation, preview, production, cleanup, releaseTags]) {
     assert.ok(workflow.includes("vars.PREFERRED_RUNNER || 'ubuntu-latest'"));
     assert.ok(!workflow.includes("vars.PREFERRED_RUNNER =="));
   }
 });
-
 
 test("Production checks freshness before changing secrets and deploys only after a successful bulk update", () => {
   assert.ok(production.includes("PRODUCTION_VITE_SUPABASE_URL"));

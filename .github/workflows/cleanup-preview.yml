@@ -1,0 +1,134 @@
+name: Cleanup Preview
+on:
+  pull_request_target:
+    types: [closed]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: PR number whose Cloudflare Preview should be checked and removed
+        required: true
+        type: number
+permissions: {}
+concurrency:
+  group: preview-cleanup-${{ github.event.pull_request.number || inputs.pr_number || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  cleanup-preview:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.action == 'closed' }}
+    runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      PR_NUMBER: ${{ github.event_name == 'workflow_dispatch' && inputs.pr_number || github.event.pull_request.number }}
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - name: Resolve the PR without gating on its state or labels
+        id: target
+        uses: actions/github-script@v7
+        with:
+          script: |
+            function parsePullRequestNumber(value) {
+              const text = String(value ?? "");
+              if (!/^[1-9]\d*$/.test(text)) {
+                throw new Error("Supply a valid positive PR number.");
+              }
+              return Number(text);
+            }
+            function isCleanupEligiblePullRequest(pr, repositoryFullName) {
+              return Boolean(pr && pr.base?.repo?.full_name === repositoryFullName);
+            }
+            function isDefaultBranchDispatch(eventName, ref, defaultBranch) {
+              return eventName !== "workflow_dispatch" || ref === "refs/heads/" + defaultBranch;
+            }
+            const defaultBranch = context.payload.repository?.default_branch || "main";
+            if (!isDefaultBranchDispatch(context.eventName, context.ref, defaultBranch)) {
+              throw new Error("Run Preview cleanup from the repository default branch.");
+            }
+            const pullNumber = parsePullRequestNumber(process.env.PR_NUMBER);
+            const repositoryFullName = context.repo.owner + "/" + context.repo.repo;
+            const { data: pr } = await github.rest.pulls.get({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: pullNumber
+            });
+            if (!isCleanupEligiblePullRequest(pr, repositoryFullName)) {
+              throw new Error("Cleanup target must be a PR targeting this repository.");
+            }
+            core.setOutput("pr_number", String(pullNumber));
+            core.notice("Checking Cloudflare Preview for PR #" + pullNumber +
+              "; PR state is " + pr.state + " and merged=" + pr.merged +
+              ". PR state and labels do not determine whether cleanup runs.");
+
+      - name: Check out trusted cleanup configuration
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install isolated Wrangler CLI without lifecycle scripts
+        run: |
+          mkdir -p "$RUNNER_TEMP/wrangler"
+          npm install --prefix "$RUNNER_TEMP/wrangler" --no-save --no-package-lock --ignore-scripts --no-audit --no-fund wrangler@4.136.3
+
+      - name: Validate Cloudflare Preview target configuration
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Missing repository variable CLOUDFLARE_ACCOUNT_ID"; exit 1; }
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          const config = JSON.parse(fs.readFileSync("wrangler.jsonc", "utf8"));
+          if (!/^[a-z0-9-]+$/.test(config.name)) {
+            throw new Error("Invalid Worker name in trusted wrangler.jsonc.");
+          }
+          NODE
+
+      - name: Delete the PR Preview if Cloudflare still has it
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          PR_NUMBER: ${{ steps.target.outputs.pr_number }}
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing repository secret CLOUDFLARE_API_TOKEN"; exit 1; }
+          wrangler="$RUNNER_TEMP/wrangler/node_modules/.bin/wrangler"
+          is_missing_preview_error() {
+            printf '%s' "$1" | grep -Eqi 'Preview not found\. \[code: 10025\]'
+          }
+          set +e
+          output="$("$wrangler" preview delete --name "pr-$PR_NUMBER" --skip-confirmation 2>&1)"
+          status=$?
+          set -e
+          printf '%s\n' "$output"
+          if [ "$status" -ne 0 ]; then
+            if is_missing_preview_error "$output"; then
+              echo "No Cloudflare Preview exists for PR #$PR_NUMBER; nothing to delete."
+              exit 0
+            fi
+            exit "$status"
+          fi
+          echo "Deleted Cloudflare Preview for PR #$PR_NUMBER."
+
+      - name: Remove stale Preview marker labels
+        uses: actions/github-script@v7
+        env:
+          PR_NUMBER: ${{ steps.target.outputs.pr_number }}
+        with:
+          script: |
+            for (const name of ["preview-active", "cloudflare-preview-active"]) {
+              try {
+                await github.rest.issues.removeLabel({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: Number(process.env.PR_NUMBER),
+                  name
+                });
+              } catch (error) {
+                if (error.status !== 404) throw error;
+              }
+            }

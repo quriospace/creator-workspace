@@ -1,12 +1,15 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
+import { execFileSync } from "node:child_process";
 import test from "node:test";
 
 const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const validation = read(".github/workflows/validate-workspace.yml");
 const preview = read(".github/workflows/deploy-preview.yml");
 const production = read(".github/workflows/deploy-production.yml");
+const cleanup = read(".github/workflows/cleanup-preview.yml");
+const releaseTags = read(".github/workflows/create-release-tags.yml");
 
 function extractFunction(source, name) {
   const marker = "function " + name + "(";
@@ -116,4 +119,77 @@ test("Production dispatch requires main and an explicit true confirmation", () =
   for (const confirmation of ["false", "TRUE", "", undefined]) {
     assert.throws(() => authorize("refs/heads/main", confirmation), /confirm_production to true/);
   }
+});
+
+test("Preview cleanup accepts open, closed-unmerged and merged PRs in this repository", () => {
+  const parseNumber = workflowFunction(cleanup, "parsePullRequestNumber");
+  const eligible = workflowFunction(cleanup, "isCleanupEligiblePullRequest");
+  const repository = "owner/repo";
+  assert.equal(parseNumber("52"), 52);
+  for (const value of ["", "0", "-1", "52abc", "1.5", undefined]) {
+    assert.throws(() => parseNumber(value), /valid positive PR number/);
+  }
+  for (const state of ["open", "closed"]) {
+    for (const merged of [false, true]) {
+      assert.equal(eligible({ state, merged, base: { repo: { full_name: repository } } }, repository), true);
+    }
+  }
+  assert.equal(eligible({ state: "closed", merged: true, base: { repo: { full_name: "other/repo" } } }, repository), false);
+});
+
+test("release tagging accepts only merged same-repository PRs targeting main", () => {
+  const eligible = workflowFunction(releaseTags, "isEligibleReleasePullRequest");
+  const repository = "owner/repo";
+  const valid = { merged: true, base: { ref: "main", repo: { full_name: repository } }, head: { sha: "a".repeat(40), repo: { full_name: repository } }, merge_commit_sha: "b".repeat(40) };
+  assert.equal(eligible(valid, repository), true);
+  assert.equal(eligible({ ...valid, merged: false }, repository), false);
+  assert.equal(eligible({ ...valid, base: { ...valid.base, ref: "release" } }, repository), false);
+  assert.equal(eligible({ ...valid, base: { ...valid.base, repo: { full_name: "other/repo" } } }, repository), false);
+  assert.equal(eligible({ ...valid, head: { ...valid.head, repo: { full_name: "fork/repo" } } }, repository), false);
+  assert.equal(eligible({ ...valid, merge_commit_sha: null }, repository), false);
+});
+
+
+test("Preview cleanup dispatch is restricted to the default branch and only the exact missing-resource error is a no-op", () => {
+  const allowedRef = workflowFunction(cleanup, "isDefaultBranchDispatch");
+  const shellStart = cleanup.indexOf("          is_missing_preview_error() {");
+  assert.notEqual(shellStart, -1, "cleanup workflow must define the missing-Preview classifier");
+  const shellEnd = cleanup.indexOf("\n          }", shellStart);
+  assert.notEqual(shellEnd, -1, "missing-Preview classifier must be terminated");
+  const shellFunction = cleanup.slice(shellStart + 10, shellEnd + 12);
+  const isMissing = output => {
+    try {
+      execFileSync("bash", ["-c", shellFunction + "\nis_missing_preview_error \"$1\"", "test", output]);
+      return true;
+    } catch (error) {
+      if (error.status === 1) return false;
+      throw error;
+    }
+  };
+  assert.equal(allowedRef("workflow_dispatch", "refs/heads/main", "main"), true);
+  assert.equal(allowedRef("workflow_dispatch", "refs/heads/feature", "main"), false);
+  assert.equal(allowedRef("pull_request_target", "refs/pull/53/merge", "main"), true);
+  assert.equal(isMissing("Preview not found. [code: 10025]"), true);
+  assert.equal(isMissing("Cloudflare API authentication failed"), false);
+  assert.equal(isMissing("Worker not found. [code: 10025]"), false);
+  assert.equal(isMissing("Network request failed: endpoint not found"), false);
+});
+
+test("release-tag dispatch requires the default branch and only the newest exact PR validation can authorize tagging", () => {
+  const allowedRef = workflowFunction(releaseTags, "isDefaultBranchDispatch");
+  const latestValidation = workflowFunction(releaseTags, "latestSuccessfulPrValidationCheck");
+  assert.equal(allowedRef("workflow_dispatch", "refs/heads/main", "main"), true);
+  assert.equal(allowedRef("workflow_dispatch", "refs/heads/release", "main"), false);
+  assert.equal(allowedRef("pull_request_target", "refs/pull/53/merge", "main"), true);
+
+  const check = (id, created_at, conclusion = "success", status = "completed", app = "github-actions") => ({
+    id, name: "PR validation", created_at, conclusion, status, app: { slug: app }
+  });
+  const olderSuccess = check(1, "2026-12-01T00:00:00Z");
+  const newestSuccess = check(2, "2026-12-02T00:00:00Z");
+  assert.equal(latestValidation([olderSuccess, newestSuccess]).id, 2);
+  assert.equal(latestValidation([olderSuccess, check(3, "2026-12-03T00:00:00Z", "failure")]), null);
+  assert.equal(latestValidation([olderSuccess, check(4, "2026-12-03T00:00:00Z", "success", "in_progress")]), null);
+  assert.equal(latestValidation([check(5, "2026-12-03T00:00:00Z", "success", "completed", "third-party")]), null);
+  assert.equal(latestValidation([]), null);
 });

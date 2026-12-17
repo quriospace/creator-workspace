@@ -523,6 +523,8 @@ jobs:
           fi
       - name: Smoke-test the deployed Preview and its generated project manifest
         run: npx playwright test tests/e2e/portfolio-smoke.spec.ts
+      - name: Verify Preview-specific Turnstile protection
+        run: npx playwright test tests/e2e/preview-security.spec.ts
 
   comment:
     needs: [build, deploy, smoke]

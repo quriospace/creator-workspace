@@ -40,6 +40,7 @@ const cases = [
   ["release request validator",["scripts/validate-release-requests.mjs"],{release:true}],
   ["release request tests",["tests/release-requests.test.mjs"],{release:true}],
   ["browser specs",["tests/e2e/portfolio.spec.ts"],{browser:true}],
+  ["Preview security smoke spec",["tests/e2e/preview-security.spec.ts"],{browser:true}],
   ["Playwright config",["playwright.config.ts"],{browser:true}],
   ["Supabase migrations",["supabase/migrations/example.sql"],{backend:true}],
   ["backend validator",["scripts/validate-backend.mjs"],{backend:true}],
@@ -64,7 +65,7 @@ test("documentation mixed with code selects all affected jobs",()=>{
 });
 test("Markdown outside known documentation locations fails safe",()=>assert.deepEqual(detectScope(["content/about.md"]),expected(all)));
 test("workflow changes select every validation job but never deployment actions",()=>{
-  for(const file of [".github/workflows/validate-workspace.yml",".github/workflows/deploy-preview.yml",".github/workflows/deploy-production.yml",".github/workflows/post-merge-automation.yml",".github/actions/setup-node/action.yml"]) assert.deepEqual(detectScope([file]),expected(all),file);
+  for(const file of [".github/workflows/validate-workspace.yml",".github/workflows/deploy-preview.yml",".github/workflows/deploy-production.yml",".github/workflows/cleanup-preview.yml",".github/workflows/create-release-tags.yml",".github/actions/setup-node/action.yml"]) assert.deepEqual(detectScope([file]),expected(all),file);
 });
 test("unknown source, test, script and configuration paths fail safe",()=>{
   for(const file of ["new-root-config.toml","adapters/new-worker-adapter.ts","tests/new-suite.test.ts","scripts/new-tool.mjs",".github/dependabot.yml","config/runtime.json"]) assert.deepEqual(detectScope([file]),expected(all),file);
