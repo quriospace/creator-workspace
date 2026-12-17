@@ -73,7 +73,7 @@ export function validateReleaseRequestChanges({root=process.cwd(),baseSha,headSh
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href) {
   const event=process.env.EVENT_NAME;
-  let baseSha=event==="pull_request"?process.env.PR_BASE_SHA:process.env.PUSH_BEFORE_SHA;
+  let baseSha=event==="pull_request"?process.env.PR_BASE_SHA:event==="push"?process.env.PUSH_BEFORE_SHA:process.env.VALIDATION_BASE_SHA;
   const headSha=event==="pull_request"?process.env.PR_HEAD_SHA:process.env.HEAD_SHA;
   if(event==="push") baseSha=resolvePushBaseSha({baseSha});
   const validated=validateReleaseRequestChanges({baseSha,headSha});

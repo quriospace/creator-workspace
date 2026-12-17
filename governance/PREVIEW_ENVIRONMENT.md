@@ -1,6 +1,18 @@
 # PR Preview environment
 
-A `/preview` request is the only way to deploy a PR Preview. Pushes, PR synchronization and validation completion never deploy automatically. The request builds the prospective merge commit, includes every registered project and pinned capability, deploys an isolated Worker with trusted default-branch configuration, and runs deployed UI smoke tests. A newer `/preview` request for the same PR cancels an older in-progress request. Closing a PR automatically cleans up its managed Preview; cleanup is not a deployment. Production is independently configured and is not deployed by this workflow.
+A `/preview` comment from an owner, member or collaborator is the only way to deploy a PR Preview. Before building, the Preview workflow requires the latest completed **Validate workspace** check to have succeeded for the exact current PR HEAD.
+
+Validation is manual and runs from trusted `main`: open **Actions → Validate workspace → Run workflow**, leave the ref as `main`, and enter the PR number. The workflow validates the exact PR HEAD and creates the required `required` check on that commit. Fork PRs are not currently eligible for this validation path; use a branch in this repository. For a main-branch validation, leave the PR number blank.
+
+The Preview workflow builds the prospective merge commit, includes every registered project and pinned capability, deploys an isolated Worker with trusted default-branch configuration, and runs deployed UI smoke tests. A newer `/preview` request for the same PR cancels an older in-progress request. Closing a PR automatically triggers the separate PR lifecycle workflow to clean up its managed Preview; cleanup does not depend on validation. Production is independently configured and is not deployed by this workflow.
+
+## Runner selection
+
+All workflow jobs use the repository variable `PREFERRED_RUNNER`:
+- Unset or `github`: GitHub-hosted `ubuntu-latest` (default).
+- `self-hosted`: a runner with the `self-hosted` label.
+
+The selected runner is used directly; an offline runner does not automatically fail over to the other runner type. Self-hosted runners must be isolated appropriately for executing PR-controlled validation and build code.
 
 ## Configuration and isolation
 
@@ -20,35 +32,33 @@ The Preview smoke test verifies unauthenticated OAuth challenges for Streamable 
 
 ## Developer flow
 
-1. Open or update a PR and wait for a clean prospective merge commit.
-2. Comment `/preview`; wait for build, deployment and smoke checks.
-3. Verify the PR-specific URL using synthetic data. Treat MCP discovery separately from browser-operation verification.
-4. Close the PR to trigger managed Preview cleanup.
+1. Open or update a PR.
+2. Run **Actions → Validate workspace → Run workflow** from `main`, enter the PR number, and wait for the `required` check to succeed on the exact PR HEAD.
+3. Comment `/preview`; wait for build, deployment and smoke checks.
+4. Verify the PR-specific URL using synthetic data. Treat MCP discovery separately from browser-operation verification.
+5. Close the PR. The PR lifecycle workflow automatically removes its managed Preview. If the PR was merged to `main`, it independently verifies the latest successful validation check for the exact PR HEAD and creates eligible immutable release tags on the merge commit.
 
 Local Playwright uses the standard application Worker; deployed Preview uses the MCP-enabled Worker.
-
 
 ## Production deployment
 
 Production is never deployed automatically by a push, PR merge, validation completion or Preview request.
 
-1. Merge the reviewed change to `main` and wait for the complete **Validate workspace** workflow to succeed for that exact main commit.
-2. Open **Actions → Deploy Cloudflare production → Run workflow** and select `main`.
-3. Set the required `confirm_production` input to true. The workflow independently verifies that the selected SHA is still the current `main` head and has a successful main-branch validation run.
-4. The Production environment's configured approval rules remain in force. The deploy job rechecks freshness immediately before deployment, serializes production deployments, and runs the configured production smoke test afterward.
+1. Configure GitHub branch protection for `main` to require the `required` check from GitHub Actions and require the branch to be up to date. The repository API connection used for this change cannot administer branch protection, so this setting must be enabled in GitHub repository settings.
+2. Merge the reviewed PR only after the exact PR HEAD's `required` check succeeds.
+3. After merge, run **Actions → Validate workspace → Run workflow** from `main` with the PR number blank. Wait for validation of the exact current main commit.
+4. Run **Actions → Deploy Cloudflare production → Run workflow** from `main`, and set `confirm_production` to true. The workflow independently verifies the latest successful explicit validation run for that exact SHA and rechecks main freshness before Production secret changes and deployment.
+5. The Production environment's configured approval rules remain in force. Production deployments are serialized and run the configured smoke test afterward.
 
-After all required validation jobs succeed on a main-branch push, the Validate workspace workflow creates eligible immutable project/capability release tags in a separate, permission-scoped job when an append-only release request was included. Creating a source-control tag is not a Preview or Production deployment.
-
+Release tagging is separate from deployment. The PR lifecycle workflow creates immutable project/capability tags automatically after a merged PR to `main`, but only after confirming that the latest explicit validation check succeeded for the exact PR HEAD. It executes trusted release automation from the default branch against the merged commit's tree.
 
 ## Turnstile and MCP OAuth (Development)
 
 Preview deployments require `DEVELOPMENT_VITE_TURNSTILE_SITE_KEY`, `DEVELOPMENT_TURNSTILE_SECRET_KEY`, `DEVELOPMENT_TURNSTILE_SESSION_SECRET`, `DEVELOPMENT_MCP_OAUTH_PASSPHRASE`, and `DEVELOPMENT_OAUTH_KV_NAMESPACE_ID`. The three secrets are installed as Worker secrets; the KV namespace ID is injected as the `OAUTH_KV` binding. Keep private keys out of Vite variables. `/mcp` and `/sse` require OAuth 2.1 authorization with PKCE; the authorization page also requires Turnstile and the shared passphrase. Its same-origin POST is submitted with `fetch`; the Worker returns the validated OAuth callback URL as same-origin JSON, and the page then navigates to that URL. This avoids browser differences where `form-action 'self'` blocks a cross-origin redirect after an otherwise successful same-origin form POST, without broadening the CSP. Only deploy reviewed, trusted PR source to Preview because PR code receives these runtime secrets.
 
-
 ## MCP diagnostics
 
 Preview MCP exceptions are logged with the Cloudflare Ray ID, request method/path, duration, exception class, and redacted message/stack. Never log request bodies, authorization headers, OAuth tokens, passphrases, or raw session IDs. Use the Ray ID to correlate a client-side failure with the Worker exception trace.
-
 
 ## Project-access Turnstile configuration
 

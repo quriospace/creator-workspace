@@ -1,30 +1,122 @@
 name: Validate workspace
 on:
-  pull_request:
-    types: [opened, reopened, ready_for_review, synchronize]
-    branches: [main]
-  push:
-    branches: [main]
   workflow_dispatch:
+    inputs:
+      pr_number:
+        description: PR number to validate; leave blank to validate the current main commit
+        required: false
+        type: number
 permissions:
   contents: read
   actions: read
 concurrency:
-  group: validate-${{ github.event.pull_request.number || github.sha }}
+  group: validate-${{ inputs.pr_number || github.sha }}
   cancel-in-progress: true
 jobs:
   scope:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.PREFERRED_RUNNER == 'self-hosted' && 'self-hosted' || 'ubuntu-latest' }}
+    permissions:
+      actions: read
+      checks: write
+      contents: read
+      pull-requests: read
     outputs:
+      validation_sha: ${{ steps.target.outputs.validation_sha }}
+      validation_repo: ${{ steps.target.outputs.validation_repo }}
+      validation_base_sha: ${{ steps.base.outputs.base_sha }}
+      pr_base_sha: ${{ steps.target.outputs.base_sha }}
+      pr_number: ${{ steps.target.outputs.pr_number }}
+      check_run_id: ${{ steps.target.outputs.check_run_id }}
       workspace: ${{ steps.detect.outputs.workspace }}
       backend: ${{ steps.detect.outputs.backend }}
       browser: ${{ steps.detect.outputs.browser }}
       release: ${{ steps.detect.outputs.release }}
-      release_tags: ${{ steps.detect.outputs.release_tags }}
     steps:
+      - name: Resolve and register the exact validation target
+        id: target
+        uses: actions/github-script@v7
+        env:
+          PR_NUMBER: ${{ inputs.pr_number }}
+        with:
+          script: |
+            if (context.ref !== "refs/heads/main") {
+              throw new Error("Run this trusted workflow from main. Supply pr_number to validate a PR, or leave it blank to validate main.");
+            }
+            const repoFullName = context.repo.owner + "/" + context.repo.repo;
+            const prNumber = process.env.PR_NUMBER;
+            if (prNumber) {
+              const { data: pr } = await github.rest.pulls.get({
+                owner: context.repo.owner, repo: context.repo.repo, pull_number: Number(prNumber)
+              });
+              if (pr.state !== "open" || pr.base.ref !== "main" || pr.base.repo.full_name !== repoFullName) {
+                throw new Error("PR validation requires an open PR targeting this repository's main branch.");
+              }
+              if (!pr.head.repo || pr.head.repo.full_name !== repoFullName) {
+                throw new Error("PR validation currently requires a branch in this repository, not a fork.");
+              }
+              const { data: check } = await github.rest.checks.create({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                name: "required",
+                head_sha: pr.head.sha,
+                status: "in_progress",
+                external_id: String(context.runId),
+                details_url: "https://github.com/" + repoFullName + "/actions/runs/" + context.runId,
+                output: {
+                  title: "Workspace validation in progress",
+                  summary: "Explicit validation was dispatched for PR #" + pr.number + " at " + pr.head.sha + "."
+                }
+              });
+              core.setOutput("validation_sha", pr.head.sha);
+              core.setOutput("validation_repo", repoFullName);
+              core.setOutput("base_sha", pr.base.sha);
+              core.setOutput("pr_number", String(pr.number));
+              core.setOutput("check_run_id", String(check.id));
+              core.notice("Validating PR #" + pr.number + " exact HEAD " + pr.head.sha + ".");
+            } else {
+              const { data: commit } = await github.rest.repos.getCommit({
+                owner: context.repo.owner, repo: context.repo.repo, ref: context.sha
+              });
+              const { data: check } = await github.rest.checks.create({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                name: "main-validation",
+                head_sha: context.sha,
+                status: "in_progress",
+                external_id: String(context.runId),
+                details_url: "https://github.com/" + repoFullName + "/actions/runs/" + context.runId,
+                output: {
+                  title: "Main validation in progress",
+                  summary: "Explicit validation was dispatched for main commit " + context.sha + "."
+                }
+              });
+              core.setOutput("validation_sha", context.sha);
+              core.setOutput("validation_repo", repoFullName);
+              core.setOutput("base_sha", commit.parents[0]?.sha || "");
+              core.setOutput("pr_number", "");
+              core.setOutput("check_run_id", String(check.id));
+              core.notice("Validating main commit " + context.sha + ".");
+            }
       - uses: actions/checkout@v4
         with:
+          repository: ${{ steps.target.outputs.validation_repo }}
+          ref: ${{ steps.target.outputs.validation_sha }}
           fetch-depth: 0
+      - name: Resolve the PR comparison base
+        id: base
+        env:
+          PR_NUMBER: ${{ steps.target.outputs.pr_number }}
+          TARGET_BASE_SHA: ${{ steps.target.outputs.base_sha }}
+          TARGET_SHA: ${{ steps.target.outputs.validation_sha }}
+        run: |
+          set -euo pipefail
+          if [ -n "$PR_NUMBER" ]; then
+            git fetch --no-tags origin main
+            base_sha="$(git merge-base "$TARGET_SHA" origin/main)"
+          else
+            base_sha="$TARGET_BASE_SHA"
+          fi
+          echo "base_sha=$base_sha" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -35,16 +127,18 @@ jobs:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PUSH_BEFORE_SHA: ${{ github.event.before }}
-          HEAD_SHA: ${{ github.sha }}
+          HEAD_SHA: ${{ steps.target.outputs.validation_sha }}
         run: node scripts/detect-validation-scope.mjs
 
   workspace:
     needs: scope
     if: ${{ needs.scope.outputs.workspace == 'true' }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.PREFERRED_RUNNER == 'self-hosted' && 'self-hosted' || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
         with:
+          repository: ${{ needs.scope.outputs.validation_repo }}
+          ref: ${{ needs.scope.outputs.validation_sha }}
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
@@ -55,7 +149,7 @@ jobs:
       - name: Validate workflow syntax and change selection
         run: |
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
-          "$(go env GOPATH)/bin/actionlint" -color=false .github/workflows/validate-workspace.yml .github/workflows/preview-projects.yml .github/workflows/deploy-production.yml
+          "$(go env GOPATH)/bin/actionlint" -color=false .github/workflows/validate-workspace.yml .github/workflows/preview-projects.yml .github/workflows/deploy-production.yml .github/workflows/pr-lifecycle.yml
           node --test tests/validation-scope.test.mjs tests/preview-worker-config.test.mjs tests/preview-worker-routing.test.mjs tests/preview-mcp-oauth-scope.test.mjs tests/deployment-policy.test.mjs
       - name: Install workspace dependencies
         run: npm install --no-package-lock --no-audit --no-fund
@@ -200,9 +294,12 @@ jobs:
   backend:
     needs: scope
     if: ${{ needs.scope.outputs.backend == 'true' }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.PREFERRED_RUNNER == 'self-hosted' && 'self-hosted' || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          repository: ${{ needs.scope.outputs.validation_repo }}
+          ref: ${{ needs.scope.outputs.validation_sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -214,7 +311,7 @@ jobs:
   browser:
     needs: scope
     if: ${{ needs.scope.outputs.browser == 'true' }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.PREFERRED_RUNNER == 'self-hosted' && 'self-hosted' || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -243,7 +340,7 @@ jobs:
   release:
     needs: scope
     if: ${{ needs.scope.outputs.release == 'true' }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.PREFERRED_RUNNER == 'self-hosted' && 'self-hosted' || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -253,11 +350,11 @@ jobs:
           node-version: 22
       - name: Validate actual changed release requests and append-only history
         env:
-          EVENT_NAME: ${{ github.event_name }}
-          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          PUSH_BEFORE_SHA: ${{ github.event.before }}
-          HEAD_SHA: ${{ github.sha }}
+          EVENT_NAME: ${{ needs.scope.outputs.pr_number != '' && 'pull_request' || 'workflow_dispatch' }}
+          PR_BASE_SHA: ${{ needs.scope.outputs.validation_base_sha }}
+          PR_HEAD_SHA: ${{ needs.scope.outputs.validation_sha }}
+          VALIDATION_BASE_SHA: ${{ needs.scope.outputs.validation_base_sha }}
+          HEAD_SHA: ${{ needs.scope.outputs.validation_sha }}
         run: node scripts/validate-release-requests.mjs
       - name: Check release automation syntax
         run: |
@@ -340,9 +437,13 @@ jobs:
           fi
 
   required:
-    if: always()
+    if: ${{ always() }}
     needs: [scope, workspace, backend, browser, release]
-    runs-on: ubuntu-latest
+    permissions:
+      checks: write
+      contents: read
+      pull-requests: read
+    runs-on: ${{ vars.PREFERRED_RUNNER == 'self-hosted' && 'self-hosted' || 'ubuntu-latest' }}
     steps:
       - name: Require every selected validation job to succeed
         env:
@@ -378,23 +479,92 @@ jobs:
           console.log("All selected validation jobs succeeded; unselected jobs were skipped.");
           NODE
 
-  create-release-tags:
-    needs: [scope, required]
-    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.scope.outputs.release_tags == 'true' && needs.required.result == 'success' }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.sha }}
-          fetch-depth: 0
-      - name: Configure Git identity
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-      - name: Create immutable tags for validated release requests
+      - name: Complete the PR check or verify the main ref is still current
+        if: always()
+        uses: actions/github-script@v7
         env:
-          GITHUB_SHA: ${{ github.sha }}
-          GITHUB_EVENT_BEFORE: ${{ github.event.before }}
-        run: bash scripts/create-release-tags.sh
+          PR_NUMBER: ${{ needs.scope.outputs.pr_number }}
+          PR_BASE_SHA: ${{ needs.scope.outputs.pr_base_sha }}
+          CHECK_RUN_ID: ${{ needs.scope.outputs.check_run_id }}
+          VALIDATION_SHA: ${{ needs.scope.outputs.validation_sha }}
+          SCOPE_RESULT: ${{ needs.scope.result }}
+          SCOPE_WORKSPACE: ${{ needs.scope.outputs.workspace }}
+          SCOPE_BACKEND: ${{ needs.scope.outputs.backend }}
+          SCOPE_BROWSER: ${{ needs.scope.outputs.browser }}
+          SCOPE_RELEASE: ${{ needs.scope.outputs.release }}
+          RESULT_WORKSPACE: ${{ needs.workspace.result }}
+          RESULT_BACKEND: ${{ needs.backend.result }}
+          RESULT_BROWSER: ${{ needs.browser.result }}
+          RESULT_RELEASE: ${{ needs.release.result }}
+        with:
+          script: |
+            const selected = {
+              workspace: process.env.SCOPE_WORKSPACE === "true",
+              backend: process.env.SCOPE_BACKEND === "true",
+              browser: process.env.SCOPE_BROWSER === "true",
+              release: process.env.SCOPE_RELEASE === "true"
+            };
+            const results = {
+              scope: process.env.SCOPE_RESULT,
+              workspace: process.env.RESULT_WORKSPACE,
+              backend: process.env.RESULT_BACKEND,
+              browser: process.env.RESULT_BROWSER,
+              release: process.env.RESULT_RELEASE
+            };
+            const failures = [];
+            if (results.scope !== "success") failures.push("scope=" + results.scope);
+            for (const [name, isSelected] of Object.entries(selected)) {
+              const result = results[name];
+              if (isSelected && result !== "success") failures.push(name + "=" + result);
+              if (!isSelected && !["skipped", "success"].includes(result)) failures.push(name + "=" + result);
+            }
+            if (process.env.PR_NUMBER) {
+              const { data: pr } = await github.rest.pulls.get({
+                owner: context.repo.owner, repo: context.repo.repo, pull_number: Number(process.env.PR_NUMBER)
+              });
+              if (pr.state !== "open" || pr.head.sha !== process.env.VALIDATION_SHA) failures.push("PR HEAD changed or PR closed during validation");
+              if (pr.base.sha !== process.env.PR_BASE_SHA) failures.push("PR base advanced during validation");
+              const checkRunId = Number(process.env.CHECK_RUN_ID);
+              if (!checkRunId) throw new Error("The PR required check was not created; merge must remain blocked.");
+              const conclusion = failures.length ? "failure" : "success";
+              await github.rest.checks.update({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                check_run_id: checkRunId,
+                status: "completed",
+                conclusion,
+                completed_at: new Date().toISOString(),
+                output: {
+                  title: conclusion === "success" ? "Workspace validation passed" : "Workspace validation failed",
+                  summary: conclusion === "success"
+                    ? "All selected validation jobs passed for exact PR HEAD " + process.env.VALIDATION_SHA + "."
+                    : "Validation did not pass for the current PR HEAD. " + failures.join("; ")
+                }
+              });
+              if (failures.length) throw new Error("PR validation failed: " + failures.join("; "));
+              core.notice("The required PR check passed for exact HEAD " + process.env.VALIDATION_SHA + ".");
+            } else {
+              const { data: branch } = await github.rest.repos.getBranch({
+                owner: context.repo.owner, repo: context.repo.repo, branch: "main"
+              });
+              if (branch.commit.sha !== context.sha) failures.push("main advanced during validation");
+              const checkRunId = Number(process.env.CHECK_RUN_ID);
+              if (!checkRunId) throw new Error("The main-validation check was not created.");
+              const conclusion = failures.length ? "failure" : "success";
+              await github.rest.checks.update({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                check_run_id: checkRunId,
+                status: "completed",
+                conclusion,
+                completed_at: new Date().toISOString(),
+                output: {
+                  title: conclusion === "success" ? "Main validation passed" : "Main validation failed",
+                  summary: conclusion === "success"
+                    ? "All selected validation jobs passed for main commit " + context.sha + "."
+                    : "Main validation did not pass. " + failures.join("; ")
+                }
+              });
+              if (failures.length) throw new Error("Main validation failed: " + failures.join("; "));
+              core.notice("The latest main commit passed validation.");
+            }
