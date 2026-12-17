@@ -31,7 +31,7 @@ async function assertArtifactRootIsRealDirectory(directory, applicationRoot) {
 
   let current = appRoot;
   const segments = relative ? relative.split(path.sep) : [];
-  for (const [index, segment] of segments.entries()) {
+  for (const segment of segments) {
     current = path.join(current, segment);
     const stat = await lstat(current);
     if (stat.isSymbolicLink()) {
