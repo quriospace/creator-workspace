@@ -27,6 +27,8 @@ A build-only invocation stops after artifact inspection. A deploy invocation per
 
 Application hooks execute in worker threads with a filtered environment. This keeps the platform's Cloudflare credentials out of the hook context and hook worker environment. This is environment separation, not a sandbox for untrusted code: package source is trusted repository code.
 
+The Idea Garden verification hook checks the root HTML, `/health`, `/app.js`, and `/styles.css` independently. It collects all four responses before reporting failures so an unavailable root page does not hide health or asset diagnostics. Its package tests cover both successful verification and the multi-endpoint failure-reporting behavior.
+
 ## GitHub orchestration
 
 GitHub coordinates the package invocation without owning application build or deployment logic:
@@ -34,16 +36,16 @@ GitHub coordinates the package invocation without owning application build or de
 - Select the pull request's exact head commit.
 - Check out that commit.
 - Install the platform and application package dependencies.
-- Run the platform lifecycle tests.
+- Run platform and application lifecycle tests.
 - Supply deployment credentials to the platform command.
 - Invoke the platform CLI.
 - Update the original deployment-trigger comment with the outcome, tested source commit, and deployment URL on success.
 
 The workflow is `.github/workflows/deploy-app-preview.yml` and its display name is **Deploy app preview**. It listens for the exact PR comment `/deploy-app-preview`, verifies that the PR is open, targets `main`, and comes from a branch in this repository, then checks out the PR head SHA rather than the default branch.
 
-GitHub loads `issue_comment` workflow definitions from the default branch. Therefore, updates to this workflow on the PR branch do not take effect for comment-triggered runs until the workflow changes are also included in the default-branch workflow. The current default-branch workflow already enables platform tests and PR comment permissions; the triggering-comment update in this PR must also be copied into the temporary default-branch workflow before that behavior is active.
+GitHub loads `issue_comment` workflow definitions from the default branch. The temporary default-branch workflow currently contains the exact-head checkout, platform tests, and original-comment update. The application-test step added here must also be applied to that temporary default-branch workflow before it can run from a comment-triggered deployment.
 
-The workflow grants deployment credentials only to the platform invocation step. Dependency installation and platform tests happen before credentials are exposed. The workflow is restricted to authorized collaborators and same-repository PR branches; package source is trusted repository code.
+The workflow grants deployment credentials only to the platform invocation step. Dependency installation and both test suites happen before credentials are exposed. The workflow is restricted to authorized collaborators and same-repository PR branches; package source is trusted repository code.
 
 Required repository configuration:
 

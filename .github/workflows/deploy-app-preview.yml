@@ -61,6 +61,10 @@ jobs:
         id: platform-tests
         run: npm test --prefix packages/platform
 
+      - name: Run application lifecycle tests
+        id: app-tests
+        run: npm test --prefix packages/idea-garden
+
       - name: Build and deploy app preview
         id: deploy
         env:
@@ -84,6 +88,7 @@ jobs:
           DEPLOYMENT_URL: ${{ steps.deploy.outputs.deployment_url }}
           SOURCE_SHA: ${{ steps.pr.outputs.head_sha }}
           TEST_OUTCOME: ${{ steps.platform-tests.outcome }}
+          APP_TEST_OUTCOME: ${{ steps.app-tests.outcome }}
           DEPLOY_OUTCOME: ${{ steps.deploy.outcome }}
         with:
           script: |
@@ -93,6 +98,7 @@ jobs:
               "",
               "- PR source commit: " + (process.env.SOURCE_SHA || "not resolved"),
               "- Platform lifecycle tests: " + (process.env.TEST_OUTCOME || "not run"),
+              "- Application lifecycle tests: " + (process.env.APP_TEST_OUTCOME || "not run"),
               "- Build and deployment: " + (process.env.DEPLOY_OUTCOME || "not run")
             ];
             if (process.env.DEPLOYMENT_URL) {

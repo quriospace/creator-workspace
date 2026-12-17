@@ -37,16 +37,61 @@ export async function deployPrepare() {
 export async function verify(context) {
   const url = context.results.deployment?.url;
   if (!url) throw new Error("Cloudflare did not report a workers.dev URL.");
-  const page = await fetch(url);
-  if (!page.ok) throw new Error("Idea Garden returned HTTP " + page.status + ".");
-  const html = await page.text();
-  if (!html.includes("Idea Garden")) throw new Error("Deployed page does not contain the expected application title.");
 
-  const health = await fetch(new URL("/health", url));
-  if (!health.ok) throw new Error("Idea Garden health endpoint returned HTTP " + health.status + ".");
-  const status = await health.json();
-  if (status.application !== "idea-garden" || status.status !== "ok") {
-    throw new Error("Idea Garden health endpoint returned an unexpected response.");
+  const request = async pathname => {
+    try {
+      const response = await fetch(new URL(pathname, url));
+      const body = pathname === "/" || pathname === "/health" ? await response.text() : null;
+      return { pathname, status: response.status, ok: response.ok, body };
+    } catch (error) {
+      return {
+        pathname,
+        error: error instanceof Error ? error.message : String(error)
+      };
+    }
+  };
+
+  // Collect every result before evaluating the deployment so one failure does not
+  // hide the health or static-asset diagnostics.
+  const [page, health, appScript, styles] = await Promise.all([
+    request("/"),
+    request("/health"),
+    request("/app.js"),
+    request("/styles.css")
+  ]);
+
+  const failures = [];
+  for (const result of [page, health, appScript, styles]) {
+    if (result.error) failures.push(result.pathname + " request failed: " + result.error);
+    else if (!result.ok) failures.push(result.pathname + " returned HTTP " + result.status + ".");
   }
-  return { verified: true, url, pageStatus: page.status, healthStatus: health.status };
+
+  if (page.ok && !page.body.includes("Idea Garden")) {
+    failures.push("/ did not contain the expected Idea Garden title.");
+  }
+
+  let healthStatus;
+  if (health.ok) {
+    try {
+      const status = JSON.parse(health.body);
+      if (status.application !== "idea-garden" || status.status !== "ok") {
+        failures.push("/health returned an unexpected response.");
+      }
+    } catch {
+      failures.push("/health did not return valid JSON.");
+    }
+  }
+
+  if (failures.length) {
+    throw new Error("Idea Garden live verification failed: " + failures.join(" "));
+  }
+
+  return {
+    verified: true,
+    url,
+    pageStatus: page.status,
+    healthStatus: health.status,
+    appScriptStatus: appScript.status,
+    stylesStatus: styles.status
+  };
 }
