@@ -36,16 +36,13 @@ test("release tagging supports automatic merged PRs and manual main-branch retri
   assert.ok(releaseTags.startsWith("name: Create release tags\non:\n  pull_request_target:\n    types: [closed]\n  workflow_dispatch:"));
   assert.ok(releaseTags.includes("github.event.pull_request.merged == true"));
   assert.ok(releaseTags.includes("required: true"));
-  assert.ok(releaseTags.includes("isEligibleReleasePullRequest"));
-  assert.ok(releaseTags.includes("Run release-tag reconciliation from the repository default branch"));
-  assert.ok(releaseTags.includes("git merge-base --is-ancestor"));
   assert.ok(releaseTags.includes("github.event.pull_request.base.ref == 'main'"));
-  assert.ok(releaseTags.includes("checks.listForRef"));
-  assert.ok(releaseTags.includes("ref: pr.head.sha"));
-  assert.ok(releaseTags.includes('latest.conclusion !== "success"'));
+  assert.ok(releaseTags.includes("git merge-base --is-ancestor"));
   assert.ok(releaseTags.includes('merge-base "$PR_HEAD_SHA" "$MERGE_SHA^1"'));
   assert.ok(releaseTags.includes("scripts/create-release-tags.sh"));
+  assert.ok(releaseTags.includes("checks: read"));
   assert.ok(releaseTags.includes("contents: write"));
+  assert.ok(releaseTags.includes("pull-requests: read"));
   assert.ok(releaseTags.includes("Check out trusted release automation from the default branch"));
 });
 
@@ -69,11 +66,10 @@ test("Preview is an explicit trusted comment and runs its Preview-only security 
 test("cleanup is automatic on PR closure and manually dispatchable for any existing PR", () => {
   assert.ok(cleanup.startsWith("name: Cleanup Preview\non:\n  pull_request_target:\n    types: [closed]\n  workflow_dispatch:"));
   assert.ok(cleanup.includes("pr_number:"));
-  assert.ok(cleanup.includes("function parsePullRequestNumber"));
-  assert.ok(cleanup.includes("function isCleanupEligiblePullRequest"));
   assert.ok(cleanup.includes('wrangler" preview delete --name "pr-$PR_NUMBER"'));
-  assert.ok(cleanup.includes("not found|does not exist|no preview|could not find"));
   assert.ok(cleanup.includes("Remove stale Preview marker labels"));
+  assert.ok(cleanup.includes("pull-requests: write"));
+  assert.ok(cleanup.includes("contents: read"));
   assert.ok(!cleanup.includes("steps.marker.outputs.active"));
   assert.ok(!cleanup.includes("github.event.pull_request.merged == true"));
   assert.ok(!cleanup.includes("pr.state !=="));

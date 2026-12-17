@@ -46,11 +46,18 @@ jobs:
                 pr.merge_commit_sha
               );
             }
-            if (context.eventName === "workflow_dispatch") {
-              const defaultBranch = context.payload.repository?.default_branch || "main";
-              if (context.ref !== "refs/heads/" + defaultBranch) {
-                throw new Error("Run release-tag reconciliation from the repository default branch.");
-              }
+            function isDefaultBranchDispatch(eventName, ref, defaultBranch) {
+              return eventName !== "workflow_dispatch" || ref === "refs/heads/" + defaultBranch;
+            }
+            function latestSuccessfulPrValidationCheck(checkRuns) {
+              const latest = checkRuns
+                .filter(check => check.name === "PR validation" && check.app?.slug === "github-actions")
+                .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0];
+              return latest?.status === "completed" && latest?.conclusion === "success" ? latest : null;
+            }
+            const defaultBranch = context.payload.repository?.default_branch || "main";
+            if (!isDefaultBranchDispatch(context.eventName, context.ref, defaultBranch)) {
+              throw new Error("Run release-tag reconciliation from the repository default branch.");
             }
             const pullNumber = parsePullRequestNumber(process.env.PR_NUMBER);
             const repositoryFullName = context.repo.owner + "/" + context.repo.repo;
@@ -68,10 +75,8 @@ jobs:
               ref: pr.head.sha,
               per_page: 100
             });
-            const latest = data.check_runs
-              .filter(check => check.name === "PR validation" && check.app?.slug === "github-actions")
-              .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0];
-            if (!latest || latest.status !== "completed" || latest.conclusion !== "success") {
+            const latest = latestSuccessfulPrValidationCheck(data.check_runs);
+            if (!latest) {
               throw new Error("The latest explicit PR validation check for merged PR HEAD " + pr.head.sha + " is not successful; refusing to create release tags.");
             }
             core.setOutput("pr_number", String(pullNumber));

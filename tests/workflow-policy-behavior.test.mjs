@@ -147,3 +147,35 @@ test("release tagging accepts only merged same-repository PRs targeting main", (
   assert.equal(eligible({ ...valid, head: { ...valid.head, repo: { full_name: "fork/repo" } } }, repository), false);
   assert.equal(eligible({ ...valid, merge_commit_sha: null }, repository), false);
 });
+
+
+test("Preview cleanup dispatch is restricted to the default branch and only the exact missing-resource error is a no-op", () => {
+  const allowedRef = workflowFunction(cleanup, "isDefaultBranchDispatch");
+  const isMissing = workflowFunction(cleanup, "isMissingPreviewError");
+  assert.equal(allowedRef("workflow_dispatch", "refs/heads/main", "main"), true);
+  assert.equal(allowedRef("workflow_dispatch", "refs/heads/feature", "main"), false);
+  assert.equal(allowedRef("pull_request_target", "refs/pull/53/merge", "main"), true);
+  assert.equal(isMissing("Preview not found. [code: 10025]"), true);
+  assert.equal(isMissing("Cloudflare API authentication failed"), false);
+  assert.equal(isMissing("Worker not found. [code: 10025]"), false);
+  assert.equal(isMissing("Network request failed: endpoint not found"), false);
+});
+
+test("release-tag dispatch requires the default branch and only the newest exact PR validation can authorize tagging", () => {
+  const allowedRef = workflowFunction(releaseTags, "isDefaultBranchDispatch");
+  const latestValidation = workflowFunction(releaseTags, "latestSuccessfulPrValidationCheck");
+  assert.equal(allowedRef("workflow_dispatch", "refs/heads/main", "main"), true);
+  assert.equal(allowedRef("workflow_dispatch", "refs/heads/release", "main"), false);
+  assert.equal(allowedRef("pull_request_target", "refs/pull/53/merge", "main"), true);
+
+  const check = (id, created_at, conclusion = "success", status = "completed", app = "github-actions") => ({
+    id, name: "PR validation", created_at, conclusion, status, app: { slug: app }
+  });
+  const olderSuccess = check(1, "2026-12-01T00:00:00Z");
+  const newestSuccess = check(2, "2026-12-02T00:00:00Z");
+  assert.equal(latestValidation([olderSuccess, newestSuccess]).id, 2);
+  assert.equal(latestValidation([olderSuccess, check(3, "2026-12-03T00:00:00Z", "failure")]), null);
+  assert.equal(latestValidation([olderSuccess, check(4, "2026-12-03T00:00:00Z", "success", "in_progress")]), null);
+  assert.equal(latestValidation([check(5, "2026-12-03T00:00:00Z", "success", "completed", "third-party")]), null);
+  assert.equal(latestValidation([]), null);
+});
