@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Applies selected file snapshots from a PR as one local commit; it does not replay the PR's original commits.
+
 usage() {
   cat <<'EOF'
 Usage:
-  cherry-pick-pr.sh <PR_NUMBER> [START_COMMIT] [OPTIONS]
+  apply-pr-changes.sh <PR_NUMBER> [START_COMMIT] [OPTIONS]
 
 Arguments:
   PR_NUMBER              GitHub PR number
@@ -16,32 +18,33 @@ Options:
   --include-ext REGEX    Include extensions matching regex (repeatable)
   --exclude-path PATH    Exclude file or folder (repeatable)
   --exclude-ext REGEX    Exclude extensions matching regex (repeatable)
+  --dry-run              Show selected files without changing files or creating a commit
   -h, --help             Show help
 
 Examples:
 
   # Entire PR
-  ./cherry-pick-pr.sh 52
+  ./apply-pr-changes.sh 52
 
   # Start from a specific PR commit (inclusive)
-  ./cherry-pick-pr.sh 52 abc1234
+  ./apply-pr-changes.sh 52 abc1234
 
   # Using named argument
-  ./cherry-pick-pr.sh 52 --start-commit abc1234
+  ./apply-pr-changes.sh 52 --start-commit abc1234
 
   # Multiple paths
-  ./cherry-pick-pr.sh 52 \
+  ./apply-pr-changes.sh 52 \
     --include-path src/ \
     --include-path tests/ \
     --include-path package.json
 
   # Extension filtering
-  ./cherry-pick-pr.sh 52 \
+  ./apply-pr-changes.sh 52 \
     --include-ext '^(js|ts|json)$' \
     --exclude-ext '^(lock|snap)$'
 
   # Combined filtering
-  ./cherry-pick-pr.sh 52 abc1234 \
+  ./apply-pr-changes.sh 52 abc1234 \
     --include-path src/ \
     --include-path .github/ \
     --include-ext '^(json|yml|yaml)$' \
@@ -70,6 +73,7 @@ fi
 shift
 
 START_COMMIT=""
+DRY_RUN=0
 
 INCLUDE_PATHS=()
 INCLUDE_EXTS=()
@@ -125,6 +129,11 @@ while (($#)); do
       EXCLUDE_EXTS+=("$2")
       EXCLUDE_EXT_COUNT=$((EXCLUDE_EXT_COUNT + 1))
       shift 2
+      ;;
+
+    --dry-run)
+      DRY_RUN=1
+      shift
       ;;
 
     -h|--help)
@@ -184,6 +193,12 @@ CURRENT_BRANCH=$(git branch --show-current)
 
 if [[ -z "$CURRENT_BRANCH" ]]; then
   echo "Error: Detached HEAD. Check out a branch first."
+  exit 1
+fi
+
+DEFAULT_BRANCH=${DEFAULT_BRANCH:-main}
+if [[ "$CURRENT_BRANCH" == "$DEFAULT_BRANCH" || "$CURRENT_BRANCH" == "main" || "$CURRENT_BRANCH" == "master" ]]; then
+  echo "Error: Refusing to apply PR changes directly to the default/protected branch '$CURRENT_BRANCH'. Check out a task branch first."
   exit 1
 fi
 
@@ -367,6 +382,11 @@ for ((i = 0; i < SELECTED_COUNT; i++)); do
 done
 
 echo "--------------------------------"
+
+if ((DRY_RUN)); then
+  echo "Dry run: no files changed and no commit created."
+  exit 0
+fi
 
 # --------------------------------------------------
 # Apply selected files from PR tree

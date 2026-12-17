@@ -93,3 +93,7 @@ test("path normalization treats equivalent repository paths identically", () => 
   assert.deepEqual(detectScope(["projects/demo/src/App.tsx"]), expectedScope);
   assert.deepEqual(detectScope(["./projects\\demo\\src\\App.tsx"]), expectedScope);
 });
+
+test("local maintainer tooling does not trigger kit validation", () => {
+  assert.deepEqual(detectScope(["tools/local/git/apply-pr-changes.sh"]), empty);
+});
