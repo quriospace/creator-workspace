@@ -49,7 +49,7 @@ test("Preview is an explicit trusted comment and requires the latest exact-head 
   assert.ok(!preview.includes("pull_request_target:"));
   assert.ok(!/^  pull_request:\s*$/m.test(preview));
   assert.ok(preview.includes("github.event.comment.body == '/deploy-preview'"));
-  assert.ok(preview.includes("A newer /deploy-preview request is required."));
+  assert.ok(preview.includes("Comment /validate-workspace on this PR, wait for its check to pass, then retry /deploy-preview."));
   assert.ok(preview.includes('["OWNER","MEMBER","COLLABORATOR"]'));
   assert.ok(preview.includes("cancel-in-progress: false"));
   assert.ok(preview.includes("needs: validation"));
