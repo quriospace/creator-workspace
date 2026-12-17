@@ -15,6 +15,54 @@ test("runtime registers capability services behind stable names", async () => {
   assert.deepEqual(await runtime.invoke("fixture.echo", { value: "hello" }), { value: "hello" });
 });
 
+test("runtime injects host services without exposing provider-specific bindings", async () => {
+  const createRecordsCapability = async ({ services }) => ({
+    id: "records",
+    version: "1.0.0",
+    services: {
+      "records.list": ({ ownerId }) => services.database.list(ownerId)
+    }
+  });
+
+  const localRuntime = await createCapabilityRuntime([
+    { id: "records", create: createRecordsCapability }
+  ], {
+    services: {
+      database: {
+        async list(ownerId) {
+          return [{ id: "local-1", ownerId }];
+        }
+      }
+    }
+  });
+
+  const hostedRuntime = await createCapabilityRuntime([
+    { id: "records", create: createRecordsCapability }
+  ], {
+    services: {
+      database: {
+        async list(ownerId) {
+          return [{ id: "hosted-1", ownerId }];
+        }
+      }
+    }
+  });
+
+  assert.deepEqual(await localRuntime.invoke("records.list", { ownerId: "user-1" }), [
+    { id: "local-1", ownerId: "user-1" }
+  ]);
+  assert.deepEqual(await hostedRuntime.invoke("records.list", { ownerId: "user-1" }), [
+    { id: "hosted-1", ownerId: "user-1" }
+  ]);
+});
+
+test("runtime rejects invalid platform service registries", async () => {
+  await assert.rejects(
+    () => createCapabilityRuntime([], { services: [] }),
+    /Platform services must be an object/
+  );
+});
+
 test("runtime rejects duplicate capability services", async () => {
   await assert.rejects(() => createCapabilityRuntime([
     { id: "first", create: async () => ({ id: "first", services: { "shared.run": async () => 1 } }) },
