@@ -46,7 +46,8 @@ test("Production selects one immutable portfolio project and requires exact Main
  assert.match(production,/_output\/deployment\/\$\{\{ steps\.select\.outputs\.project_id \}\}/);
  assert.match(production,/platform:deploy:worker:production/);
  assert.match(production,/final_freshness/);
- assert.match(production,/GITHUB_SHA/);
+ assert.match(production,/github\\.sha/);
+ assert.match(production,/origin\\/main/);
  assert.doesNotMatch(production,/workflow_id: "validate-workspace\.yml"/);
 });
 test("project deployments use static per-project Wrangler configs, not a generator",()=>{

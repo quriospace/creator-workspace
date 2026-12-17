@@ -27,8 +27,8 @@ jobs:
         with:
           script: |
             function isAuthorizedPreviewComment(event) { return Boolean(event.issue?.pull_request && event.issue.state === "open" && /^[/]preview [a-z0-9]+(?:-[a-z0-9]+)*$/.test(event.comment?.body || "") && ["OWNER","MEMBER","COLLABORATOR"].includes(event.comment.author_association)); }
-            function isEligiblePreviewPullRequest(pr, repositoryFullName) { return Boolean(pr?.state === "open" && pr.base?.ref === "main" && pr.base.repo?.full_name === repositoryFullName && pr.head?.repo?.full_name === repositoryFullName && pr.head.sha && pr.base.sha); }
-            function isEligiblePreviewPullRequest(pr, repositoryFullName) { return Boolean(pr?.state === "open" && pr.base?.ref === "main" && pr.base.repo?.full_name === repositoryFullName && pr.head?.repo?.full_name === repositoryFullName && pr.head.sha && pr.base.sha); }
+            function isEligiblePreviewPullRequest(pr, repositoryFullName) { return Boolean(pr?.state === "open" && pr.base?.ref === "main" && pr.base.repo?.full_name === repositoryFullName && pr.head?.repo?.full_name === repositoryFullName); }
+            function isEligiblePreviewPullRequest(pr, repositoryFullName) { return Boolean(pr?.state === "open" && pr.base?.ref === "main" && pr.base.repo?.full_name === repositoryFullName && pr.head?.repo?.full_name === repositoryFullName); }
             function requireLatestSuccessfulCheck(checkRuns, checkName, failureMessage) { const latest=checkRuns.filter(check=>check.name===checkName&&check.app?.slug==="github-actions").sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))[0]; if(!latest||latest.status!=="completed"||latest.conclusion!=="success")throw new Error(failureMessage||"The latest "+checkName+" check is not successful."); return latest; }
             if (!isAuthorizedPreviewComment(context.payload)) throw new Error("Use exactly /preview <project-id> from an owner, member or collaborator on an open PR.");
             const {data:pr}=await github.rest.pulls.get({owner:context.repo.owner,repo:context.repo.repo,pull_number:context.issue.number});
@@ -62,7 +62,7 @@ jobs:
           VALIDATED_BASE_SHA: ${{ needs.validation.outputs.validated_base_sha }}
         with:
           script: |
-            function isEligiblePreviewPullRequest(pr, repositoryFullName) { return Boolean(pr?.state === "open" && pr.base?.ref === "main" && pr.base.repo?.full_name === repositoryFullName && pr.head?.repo?.full_name === repositoryFullName && pr.head.sha && pr.base.sha); }
+            function isEligiblePreviewPullRequest(pr, repositoryFullName) { return Boolean(pr?.state === "open" && pr.base?.ref === "main" && pr.base.repo?.full_name === repositoryFullName && pr.head?.repo?.full_name === repositoryFullName); }
             function requireLatestSuccessfulCheck(checkRuns, checkName, failureMessage) { const latest=checkRuns.filter(check=>check.name===checkName&&check.app?.slug==="github-actions").sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))[0]; if(!latest||latest.status!=="completed"||latest.conclusion!=="success")throw new Error(failureMessage||"The latest "+checkName+" check is not successful."); return latest; }
             function assertValidatedRevision(validatedHeadSha, actualHeadSha, validatedBaseSha, actualBaseSha) { const valid=value=>typeof value==="string"&&/^[0-9a-f]{40}$/.test(value); if(!valid(validatedHeadSha)||!valid(actualHeadSha)||!valid(validatedBaseSha)||!valid(actualBaseSha)||validatedHeadSha!==actualHeadSha||validatedBaseSha!==actualBaseSha)throw new Error("PR HEAD or base changed after validation; run /validate-workspace again."); }
             const match = /^\/preview ([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(context.payload.comment.body.trim());
