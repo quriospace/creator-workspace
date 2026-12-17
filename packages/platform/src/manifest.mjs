@@ -1,0 +1,111 @@
+import path from "node:path";
+import { access, readFile } from "node:fs/promises";
+import { createRequire } from "node:module";
+import { resolveWithin } from "./utilities.mjs";
+
+export const APPLICATION_CONTRACT_VERSION = 1;
+
+function assert(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+export function validateApplicationManifest(manifest) {
+  const contract = manifest?.creatorWorkspace;
+  assert(manifest && typeof manifest.name === "string" && manifest.name.length > 0, "Application package.json must declare a package name.");
+  assert(manifest && typeof manifest.version === "string", "Application package.json must declare a package version.");
+  assert(contract && contract.contractVersion === APPLICATION_CONTRACT_VERSION,
+    "Application must declare creatorWorkspace.contractVersion = " + APPLICATION_CONTRACT_VERSION + ".");
+  assert(typeof contract.id === "string" && /^[a-z0-9][a-z0-9-]*$/.test(contract.id),
+    "creatorWorkspace.id must be a lowercase application identifier.");
+  assert(typeof contract.lifecycle === "string" && contract.lifecycle.startsWith("./"),
+    "creatorWorkspace.lifecycle must be a relative module path.");
+  assert(typeof contract.artifact?.directory === "string" && contract.artifact.directory.length > 0,
+    "creatorWorkspace.artifact.directory is required.");
+  assert(typeof contract.artifact?.entry === "string" && contract.artifact.entry.length > 0,
+    "creatorWorkspace.artifact.entry is required.");
+  assert(contract.deployment && typeof contract.deployment.provider === "string",
+    "creatorWorkspace.deployment.provider must name a provider package.");
+  assert(contract.deployment.config && typeof contract.deployment.config === "object",
+    "creatorWorkspace.deployment.config must be a provider configuration object.");
+  assert(contract.capabilities && typeof contract.capabilities === "object" && !Array.isArray(contract.capabilities),
+    "creatorWorkspace.capabilities must be an object, even when empty.");
+  for (const [id, declaration] of Object.entries(contract.capabilities)) {
+    assert(/^[a-z0-9][a-z0-9-]*$/.test(id), "Invalid capability identifier: " + id);
+    assert(declaration && typeof declaration.package === "string", "Capability " + id + " must declare its package.");
+    assert(typeof declaration.version === "string", "Capability " + id + " must declare an expected version.");
+    assert(declaration.config === undefined || (declaration.config && typeof declaration.config === "object" && !Array.isArray(declaration.config)),
+      "Capability " + id + " config must be an object.");
+  }
+  return contract;
+}
+
+export async function readApplicationManifest(applicationDirectory) {
+  const root = path.resolve(applicationDirectory);
+  const manifestPath = path.join(root, "package.json");
+  const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
+  const contract = validateApplicationManifest(manifest);
+  const lifecyclePath = resolveWithin(root, contract.lifecycle);
+  const artifactDirectory = resolveWithin(root, contract.artifact.directory);
+  const artifactEntry = resolveWithin(artifactDirectory, contract.artifact.entry);
+  const deploymentConfig = Object.freeze({ ...contract.deployment.config });
+  await access(lifecyclePath);
+  return Object.freeze({
+    root,
+    manifestPath,
+    manifest,
+    contract,
+    lifecyclePath,
+    artifactDirectory,
+    artifactEntry,
+    deploymentConfig
+  });
+}
+
+function versionMatches(actual, expected) {
+  if (actual === expected) return true;
+  const match = expected.match(/^\^(\d+)\.(\d+)\.(\d+)$/);
+  if (!match) return false;
+  const found = actual.match(/^(\d+)\.(\d+)\.(\d+)$/);
+  if (!found) return false;
+  const [, major, minor, patch] = match;
+  const [, actualMajor, actualMinor, actualPatch] = found;
+  if (Number(actualMajor) !== Number(major)) return false;
+  const actualParts = [Number(actualMinor), Number(actualPatch)];
+  const expectedParts = [Number(minor), Number(patch)];
+  return actualParts[0] > expectedParts[0] ||
+    (actualParts[0] === expectedParts[0] && actualParts[1] >= expectedParts[1]);
+}
+
+export async function resolveApplicationCapabilities(applicationDirectory, contract) {
+  const require = createRequire(path.join(path.resolve(applicationDirectory), "package.json"));
+  const resolved = {};
+  for (const [id, declaration] of Object.entries(contract.capabilities)) {
+    let packageManifestPath;
+    try {
+      packageManifestPath = require.resolve(declaration.package + "/package.json");
+    } catch {
+      throw new Error("Capability package " + declaration.package + " is not installed for application " + id + ".");
+    }
+    const packageManifest = JSON.parse(await readFile(packageManifestPath, "utf8"));
+    const metadata = packageManifest.creatorWorkspaceCapability;
+    assert(metadata && metadata.contractVersion === APPLICATION_CONTRACT_VERSION,
+      "Capability " + id + " does not implement Creator Workspace capability contract v" + APPLICATION_CONTRACT_VERSION + ".");
+    assert(metadata.id === id, "Capability package " + declaration.package + " declares id " + String(metadata.id) + ", expected " + id + ".");
+    assert(versionMatches(packageManifest.version, declaration.version),
+      "Capability " + id + " version " + packageManifest.version + " does not satisfy " + declaration.version + ".");
+    assert(Array.isArray(metadata.provides) && metadata.provides.every(value => typeof value === "string"),
+      "Capability " + id + " must declare its provided service names.");
+    const packageRoot = path.dirname(packageManifestPath);
+    const entry = resolveWithin(packageRoot, metadata.entry);
+    await access(entry);
+    resolved[id] = Object.freeze({
+      id,
+      package: declaration.package,
+      version: packageManifest.version,
+      entry,
+      provides: Object.freeze([...metadata.provides]),
+      config: Object.freeze({ ...(declaration.config || {}) })
+    });
+  }
+  return Object.freeze(resolved);
+}

@@ -23,37 +23,30 @@ async function assertArtifactRootIsRealDirectory(directory, applicationRoot) {
   if (relative.startsWith(".." + path.sep) || relative === ".." || path.isAbsolute(relative)) {
     throw new Error("Artifact directory escapes its application directory: " + directory);
   }
-
   const appStat = await lstat(appRoot);
   if (appStat.isSymbolicLink() || !appStat.isDirectory()) {
     throw new Error("Application directory must be a real directory: " + appRoot);
   }
-
   let current = appRoot;
   const segments = relative ? relative.split(path.sep) : [];
   for (const segment of segments) {
     current = path.join(current, segment);
     const stat = await lstat(current);
-    if (stat.isSymbolicLink()) {
-      throw new Error("Artifact path must not contain symbolic links: " + current);
-    }
-    if (!stat.isDirectory()) {
-      throw new Error("Artifact path component must be a directory: " + current);
-    }
-  }
-  if (segments.length === 0 && !appStat.isDirectory()) {
-    throw new Error("Artifact root must be a directory: " + root);
+    if (stat.isSymbolicLink()) throw new Error("Artifact path must not contain symbolic links: " + current);
+    if (!stat.isDirectory()) throw new Error("Artifact path component must be a directory: " + current);
   }
 }
 
-export async function inspectArtifact(directory, { applicationRoot = path.dirname(path.resolve(directory)) } = {}) {
+export async function inspectArtifact(directory, {
+  applicationRoot = path.dirname(path.resolve(directory)),
+  entry = "index.html"
+} = {}) {
   const root = path.resolve(directory);
   await assertArtifactRootIsRealDirectory(root, applicationRoot);
   const files = [];
   async function visit(current) {
     for (const name of await readdir(current)) {
-      if ([".env", ".dev.vars", ".wrangler", "node_modules", ".git"].includes(name) ||
-          name.startsWith(".env.")) {
+      if ([".env", ".dev.vars", ".wrangler", "node_modules", ".git"].includes(name) || name.startsWith(".env.")) {
         throw new Error("Artifact contains a prohibited path: " + path.relative(root, path.join(current, name)));
       }
       const absolute = path.join(current, name);
@@ -65,6 +58,6 @@ export async function inspectArtifact(directory, { applicationRoot = path.dirnam
     }
   }
   await visit(root);
-  if (!files.includes("index.html")) throw new Error("Application artifact is missing index.html.");
+  if (!files.includes(entry)) throw new Error("Application artifact is missing its declared entry: " + entry);
   return Object.freeze({ directory: root, files: Object.freeze(files) });
 }

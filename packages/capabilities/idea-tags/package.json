@@ -1,0 +1,19 @@
+{
+  "name": "@creator-workspace/capability-idea-tags",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.mjs",
+    "./package.json": "./package.json"
+  },
+  "creatorWorkspaceCapability": {
+    "contractVersion": 1,
+    "id": "idea-tags",
+    "entry": "./src/index.mjs",
+    "provides": ["ideas.suggestTags"]
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  }
+}
