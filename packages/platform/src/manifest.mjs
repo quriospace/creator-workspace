@@ -67,13 +67,23 @@ function versionMatches(actual, expected) {
   if (!match) return false;
   const found = actual.match(/^(\d+)\.(\d+)\.(\d+)$/);
   if (!found) return false;
-  const [, major, minor, patch] = match;
-  const [, actualMajor, actualMinor, actualPatch] = found;
-  if (Number(actualMajor) !== Number(major)) return false;
-  const actualParts = [Number(actualMinor), Number(actualPatch)];
-  const expectedParts = [Number(minor), Number(patch)];
-  return actualParts[0] > expectedParts[0] ||
-    (actualParts[0] === expectedParts[0] && actualParts[1] >= expectedParts[1]);
+
+  const expectedMajor = Number(match[1]);
+  const expectedMinor = Number(match[2]);
+  const expectedPatch = Number(match[3]);
+  const actualMajor = Number(found[1]);
+  const actualMinor = Number(found[2]);
+  const actualPatch = Number(found[3]);
+
+  if (actualMajor !== expectedMajor) return false;
+  if (expectedMajor > 0) {
+    return actualMinor > expectedMinor ||
+      (actualMinor === expectedMinor && actualPatch >= expectedPatch);
+  }
+  if (expectedMinor > 0) {
+    return actualMinor === expectedMinor && actualPatch >= expectedPatch;
+  }
+  return actualMinor === 0 && actualPatch === expectedPatch;
 }
 
 export async function resolveApplicationCapabilities(applicationDirectory, contract) {

@@ -89,6 +89,16 @@ Application hooks receive application metadata, safe `APP_CONFIG_*` configuratio
 
 The platform owns mandatory artifact inspection, including path containment, symbolic-link rejection, prohibited secret/config paths, and the declared artifact entry. Artifact entry paths are application-declared rather than hard-coded to HTML.
 
+## Preview deployment
+
+A repository collaborator can request a preview for an application package on an open pull request with:
+
+```text
+/deploy-app-preview packages/apps/<application-directory>
+```
+
+The workflow checks out the exact pull-request head, validates the selected package's application contract, installs that application's dependencies (including its declared provider), runs platform tests and the application's test script when present, then asks the platform to deploy the selected app. The command accepts only a direct child directory under `packages/apps/`; it does not accept arbitrary filesystem paths.
+
 ## Deployment provider contract
 
 A provider is an independently installed package named by the application manifest. Its package manifest declares `creatorWorkspaceProvider.contractVersion = 1`. It exports `createDeploymentProvider({ applicationDirectory })`, returning an adapter with `deploy(input)`. The platform loads the declared package from the application's dependency graph, checks its contract version, and passes it opaque provider configuration and the deployment environment.

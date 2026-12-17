@@ -18,6 +18,38 @@ const valid = {
   }
 };
 
+async function capabilityVersionSatisfies(actual, expected) {
+  const root = await mkdtemp(path.join(os.tmpdir(), "workspace-semver-"));
+  try {
+    const packageRoot = path.join(root, "node_modules", "@creator-workspace", "capability-fixture");
+    await mkdir(path.join(packageRoot, "src"), { recursive: true });
+    await writeFile(path.join(packageRoot, "package.json"), JSON.stringify({
+      name: "@creator-workspace/capability-fixture",
+      version: actual,
+      exports: { "./package.json": "./package.json" },
+      creatorWorkspaceCapability: {
+        contractVersion: 1,
+        id: "fixture",
+        entry: "./src/index.mjs",
+        provides: ["fixture.run"]
+      }
+    }));
+    await writeFile(path.join(packageRoot, "src", "index.mjs"), "export const ready = true;");
+    await writeFile(path.join(root, "package.json"), JSON.stringify({ name: "fixture-app", version: "1.0.0" }));
+    try {
+      await resolveApplicationCapabilities(root, {
+        capabilities: { fixture: { package: "@creator-workspace/capability-fixture", version: expected } }
+      });
+      return true;
+    } catch (error) {
+      if (error.message.includes("does not satisfy")) return false;
+      throw error;
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}
+
 test("accepts a complete versioned application contract", () => {
   assert.equal(validateApplicationManifest(valid).id, "example");
 });
@@ -74,6 +106,15 @@ test("resolves and validates installed capability packages", async () => {
   } finally {
     await rm(root, { recursive: true, force: true });
   }
+});
+
+test("applies npm caret compatibility boundaries for stable and zero-major versions", async () => {
+  assert.equal(await capabilityVersionSatisfies("1.9.0", "^1.2.3"), true);
+  assert.equal(await capabilityVersionSatisfies("2.0.0", "^1.2.3"), false);
+  assert.equal(await capabilityVersionSatisfies("0.2.9", "^0.2.3"), true);
+  assert.equal(await capabilityVersionSatisfies("0.3.0", "^0.2.3"), false);
+  assert.equal(await capabilityVersionSatisfies("0.0.3", "^0.0.3"), true);
+  assert.equal(await capabilityVersionSatisfies("0.0.4", "^0.0.3"), false);
 });
 
 test("rejects missing capability packages", async () => {
