@@ -96,13 +96,14 @@ test("the validation workflow preserves the event's original push before SHA",()
   assert.doesNotMatch(workflow,/git rev-parse HEAD\^/);
   assert.doesNotMatch(workflow,/PUSH_BEFORE_SHA\s*=\s*\$\(/);
 });
-test("draft PRs skip the validation jobs and active PR events still trigger validation",()=>{
+test("validation runs only through trusted explicit PR comments or main dispatch",()=>{
   const workflow=readFileSync(new URL("../.github/workflows/validate-workspace.yml",import.meta.url),"utf8");
-  const scope=workflow.match(/  scope:\n([\s\S]*?)\n  workspace:/)?.[1] ?? "";
-  const draft=workflow.match(/  draft-pr:\n([\s\S]*?)\n  scope:/)?.[1] ?? "";
-  const required=workflow.match(/  required:\n([\s\S]*?)\n  create-release-tags:/)?.[1] ?? "";
-  assert.match(workflow,/types:\s*\[opened, reopened, ready_for_review, synchronize\]/);
-  assert.match(scope,/if:\s*\$\{\{\s*github\.event_name\s*!=\s*'pull_request'\s*\|\|\s*github\.event\.pull_request\.draft\s*==\s*false\s*\}\}/);
-  assert.match(draft,/github\.event_name\s*==\s*'pull_request'\s*&&\s*github\.event\.pull_request\.draft\s*==\s*true/);
-  assert.match(required,/always\(\)\s*&&\s*\(github\.event_name\s*!=\s*'pull_request'/);
+  assert.ok(workflow.includes("  issue_comment:"));
+  assert.ok(workflow.includes("    types: [created]"));
+  assert.ok(workflow.includes("  workflow_dispatch:"));
+  assert.doesNotMatch(workflow,/^  pull_request:/m);
+  assert.ok(workflow.includes("github.event_name != 'issue_comment'"));
+  assert.ok(workflow.includes("function isAuthorizedValidationComment"));
+  assert.ok(workflow.includes('event.comment?.body === "/validate-workspace"'));
+  assert.ok(workflow.includes("validation-summary") || workflow.includes("Validation summary"));
 });
