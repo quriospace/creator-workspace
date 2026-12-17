@@ -15,6 +15,37 @@ test("runtime registers capability services behind stable names", async () => {
   assert.deepEqual(await runtime.invoke("fixture.echo", { value: "hello" }), { value: "hello" });
 });
 
+test("runtime rejects a manifest-declared capability that is not registered", async () => {
+  await assert.rejects(
+    () => createCapabilityRuntime([], {
+      expectedCapabilities: [{ id: "declared", provides: ["declared.run"] }]
+    }),
+    /Declared capability is not registered: declared/
+  );
+});
+
+test("runtime rejects a registered capability that is not declared", async () => {
+  await assert.rejects(
+    () => createCapabilityRuntime([{
+      id: "undeclared",
+      create: async () => ({ id: "undeclared", services: { "undeclared.run": async () => true } })
+    }], { expectedCapabilities: [] }),
+    /Runtime capability is not declared: undeclared/
+  );
+});
+
+test("runtime checks registered services against capability package metadata", async () => {
+  await assert.rejects(
+    () => createCapabilityRuntime([{
+      id: "fixture",
+      create: async () => ({ id: "fixture", services: { "fixture.actual": async () => true } })
+    }], {
+      expectedCapabilities: [{ id: "fixture", provides: ["fixture.expected"] }]
+    }),
+    /runtime services do not match declared provides metadata/
+  );
+});
+
 test("runtime injects host services without exposing provider-specific bindings", async () => {
   const createRecordsCapability = async ({ services }) => ({
     id: "records",
