@@ -79,6 +79,37 @@ jobs:
           npm install --prefix "$APP_PATH" --no-audit --no-fund
           npm install --prefix packages/platform --no-audit --no-fund
 
+      - name: Install selected deployment provider dependencies
+        env:
+          APP_PATH: ${{ steps.pr.outputs.app_path }}
+        run: |
+          provider_path="$(node --input-type=module <<'NODE'
+          import { readFileSync, realpathSync } from "node:fs";
+          import path from "node:path";
+
+          const appPath = path.resolve(process.env.APP_PATH);
+          const appManifest = JSON.parse(readFileSync(path.join(appPath, "package.json"), "utf8"));
+          const providerName = appManifest.creatorWorkspace?.deployment?.provider;
+          const packagePart = /^[a-z0-9][a-z0-9._-]*$/i;
+          const providerParts = typeof providerName === "string" ? providerName.split("/") : [];
+          const validProviderName =
+            (providerParts.length === 1 && packagePart.test(providerParts[0])) ||
+            (providerParts.length === 2 && providerParts[0].startsWith("@") &&
+              packagePart.test(providerParts[0].slice(1)) && packagePart.test(providerParts[1]));
+          if (!validProviderName) {
+            throw new Error("Selected application must declare a valid deployment provider package name.");
+          }
+
+          const providerPath = realpathSync(path.join(appPath, "node_modules", ...providerName.split("/")));
+          const providerManifest = JSON.parse(readFileSync(path.join(providerPath, "package.json"), "utf8"));
+          if (providerManifest.name !== providerName) {
+            throw new Error("Installed deployment provider does not match the application manifest.");
+          }
+          process.stdout.write(providerPath);
+          NODE
+          )"
+          npm install --prefix "$provider_path" --no-audit --no-fund
+
       - name: Run platform lifecycle tests
         id: platform-tests
         run: npm test --prefix packages/platform
