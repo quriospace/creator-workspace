@@ -29,6 +29,7 @@ const item=selection.projects[0];
   if(manifest.framework==="static-site"&&(!existsSync(path.join(source,"styles.css"))||!existsSync(path.join(source,"app.js"))))throw new Error("Static-site project is missing styles.css or app.js: "+item.id);
   const packageFile=path.join(source,"package.json");
   if(!existsSync(packageFile))throw new Error("Project package.json is required: "+item.id);
+  const outputDir=projectOutputPaths(item.id).compiled;
   {
    const pkg=JSON.parse(readFileSync(packageFile,"utf8"));
    for(const pin of manifest.capabilities??[]){
@@ -39,7 +40,6 @@ const item=selection.projects[0];
     if(cap.client_package){if(!pkg.dependencies?.[cap.client_package])throw new Error(item.id+" must declare "+cap.client_package);pkg.dependencies[cap.client_package]="file:"+capRoot;}
    }
    writeFileSync(packageFile,JSON.stringify(pkg,null,2)+"\n");
-   const outputDir=projectOutputPaths(item.id).compiled;
    rmSync(outputDir,{recursive:true,force:true});mkdirSync(outputDir,{recursive:true});
    const env={...process.env,BUILD_TYPE:buildType,VITE_BUILD_TYPE:buildType,VITE_SUPABASE_APP_ID:item.id,PROJECT_BUILD_OUTPUT_DIR:outputDir};
    for(const key of ["CLOUDFLARE_API_TOKEN","CF_API_TOKEN","CLOUDFLARE_API_KEY","SUPABASE_SERVICE_ROLE_KEY"])delete env[key];
