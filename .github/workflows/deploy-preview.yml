@@ -5,7 +5,7 @@ on:
 permissions: {}
 concurrency:
   group: cloudflare-preview-pr-${{ github.event.issue.number }}-${{ github.event.comment.body == '/deploy-preview' && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) && 'request' || github.run_id }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   validation:

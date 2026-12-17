@@ -7,8 +7,8 @@ This is the single operational reference for repository GitHub Actions. Other go
 | File | Display name | Trigger | Responsibility |
 | --- | --- | --- | --- |
 | `.github/workflows/validate-workspace.yml` | Validate workspace | Authorized `/validate-workspace` PR comment; manual `workflow_dispatch` for main validation (or compatibility PR dispatch) | Validate the exact PR HEAD or current `main` commit. |
-| `.github/workflows/deploy-preview.yaml` | Deploy preview | Authorized `/deploy-preview` PR comment | Require PR validation for the exact current PR HEAD, build the prospective merge commit, deploy an isolated Preview and run smoke tests. |
-| `.github/workflows/deploy-production.yml` | Deploy Cloudflare production | Manual `workflow_dispatch` only | Require confirmation and Main validation for the exact current `main` SHA, then deploy through the Production environment. |
+| `.github/workflows/deploy-preview.yml` | Deploy preview | Authorized `/deploy-preview` PR comment | Require PR validation for the exact current PR HEAD, build the prospective merge commit, deploy an isolated Preview and run smoke tests. |
+| `.github/workflows/deploy-production.yml` | Deploy production | Manual `workflow_dispatch` only | Require confirmation and Main validation for the exact current `main` SHA, then deploy through the Production environment. |
 | `.github/workflows/post-merge-automation.yml` | Post-merge automation | Automatic `pull_request_target` closed event | Clean up a managed Preview whenever a PR closes; after a merged PR to `main`, create immutable release tags only if its exact PR HEAD passed validation. |
 
 Validation and Preview deployment require explicit commands; Production deployment requires manual dispatch. None is triggered automatically by pushes, PR updates, validation completion or merges. Post-merge automation handles Preview cleanup and validated release tagging.
@@ -36,6 +36,7 @@ Fork PRs are not currently eligible; the PR branch must be in this repository. D
 
 1. Comment exactly `/validate-workspace` and wait for **PR validation** to succeed on the current PR HEAD.
 2. Comment exactly `/deploy-preview` on the open PR as an owner, member or collaborator.
+   Requests for the same PR are serialized: an active deployment is not cancelled, and the exact-head freshness checks reject stale work.
 3. Preview independently verifies the current PR HEAD's latest successful check before building. It builds the prospective merge commit and deploys with trusted configuration; PR-controlled build code does not receive Cloudflare deployment credentials.
 4. Verify the PR-specific Preview URL with synthetic, disposable data. Resource and security details are in [PR Preview environment](PREVIEW_ENVIRONMENT.md).
 5. When the PR closes, post-merge automation checks the managed Preview marker and removes the isolated Preview. Cleanup is independent of validation.
@@ -47,7 +48,7 @@ Production deployment is never automatic.
 1. Merge only after the exact PR HEAD has a successful **PR validation** check and branch protection accepts it.
 2. After merge, dispatch **Validate workspace** from `main` with `pr_number` blank.
 3. Wait for **Main validation** to succeed on the exact current main commit.
-4. Dispatch **Deploy Cloudflare production** from `main` and set `confirm_production` to `true`.
+4. Dispatch **Deploy production** from `main` and set `confirm_production` to `true`.
 5. Production independently checks **Main validation**, checks main freshness before changing Worker secrets and again before deployment, then runs the configured smoke test. GitHub Production environment approvals remain in force.
 
 ## Automatic PR lifecycle and release tags

@@ -4,7 +4,7 @@ import test from "node:test";
 
 const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const validation = read(".github/workflows/validate-workspace.yml");
-const preview = read(".github/workflows/deploy-preview.yaml");
+const preview = read(".github/workflows/deploy-preview.yml");
 const production = read(".github/workflows/deploy-production.yml");
 const lifecycle = read(".github/workflows/post-merge-automation.yml");
 const agents = read("AGENTS.md");
@@ -14,6 +14,8 @@ test("validation accepts manual dispatch and authorized exact /validate-workspac
   assert.ok(validation.startsWith("name: Validate workspace\non:\n  workflow_dispatch:"));
   assert.ok(!/^  (pull_request|push):/m.test(validation));
   assert.ok(validation.includes("pr_number:"));
+  assert.ok(validation.includes("format('ignored-{0}', github.run_id)"));
+  assert.ok(validation.includes("github.event.issue.state == 'open'"));
   assert.ok(validation.includes("issue_comment:"));
   assert.ok(validation.includes("github.event.issue.number"));
   assert.ok(validation.includes("issue.number) || ''"));
@@ -51,7 +53,7 @@ test("Preview is an explicit trusted comment and requires the latest exact-head 
   assert.ok(!/^  pull_request:\s*$/m.test(preview));
   assert.ok(preview.includes("github.event.comment.body == '/deploy-preview'"));
   assert.ok(preview.includes('["OWNER","MEMBER","COLLABORATOR"]'));
-  assert.ok(preview.includes("cancel-in-progress: true"));
+  assert.ok(preview.includes("cancel-in-progress: false"));
   assert.ok(preview.includes("needs: validation"));
   assert.ok(preview.includes("checks.listForRef"));
   assert.ok(preview.includes('latest.conclusion !== "success"'));
@@ -69,7 +71,9 @@ test("PR cleanup runs automatically on closure and is independent of validation"
 });
 
 test("Production remains a separate explicit workflow and requires latest main validation", () => {
-  assert.ok(production.startsWith("name: Deploy Cloudflare production\non:\n  workflow_dispatch:"));
+  assert.ok(production.startsWith("name: Deploy production\non:\n  workflow_dispatch:"));
+  assert.ok(!production.includes("issue_comment:"));
+  assert.ok(!production.includes("/deploy-production"));
   assert.ok(!/^  (push|pull_request|workflow_run):/m.test(production));
   assert.ok(production.includes("confirm_production:"));
   assert.ok(production.includes("type: boolean"));
