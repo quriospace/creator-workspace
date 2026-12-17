@@ -1,53 +1,151 @@
-name: Deploy Cloudflare PR preview
+name: Deploy preview
 on:
   issue_comment:
     types: [created]
-  pull_request_target:
-    types: [closed]
 permissions: {}
 concurrency:
-  group: cloudflare-preview-pr-${{ github.event.issue.number || github.event.pull_request.number }}-${{ ((github.event_name == 'pull_request_target' && github.event.action == 'closed') || (github.event_name == 'issue_comment' && github.event.issue.state == 'open' && github.event.comment.body == '/preview' && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association))) && 'request' || github.run_id }}
-  cancel-in-progress: true
+  group: cloudflare-preview-pr-${{ github.event.issue.number }}-${{ github.event.comment.body == '/deploy-preview' && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) && 'request' || github.run_id }}
+  cancel-in-progress: false
 
 jobs:
-  build:
+  validation:
+    outputs:
+      validated_head_sha: ${{ steps.validation.outputs.validated_head_sha }}
+      validated_base_sha: ${{ steps.validation.outputs.validated_base_sha }}
     if: >-
       ${{ github.event_name == 'issue_comment' &&
           github.event.issue.pull_request &&
           github.event.issue.state == 'open' &&
-          github.event.comment.body == '/preview' &&
+          github.event.comment.body == '/deploy-preview' &&
           contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
+    permissions:
+      checks: read
+      pull-requests: read
+    steps:
+      - name: Verify the latest successful PR validation for the exact PR HEAD
+        id: validation
+        uses: actions/github-script@v7
+        with:
+          script: |
+            function isAuthorizedPreviewComment(event) {
+              return Boolean(
+                event.issue?.pull_request &&
+                event.issue.state === "open" &&
+                event.comment?.body === "/deploy-preview" &&
+                ["OWNER", "MEMBER", "COLLABORATOR"].includes(event.comment.author_association)
+              );
+            }
+            if (!isAuthorizedPreviewComment(context.payload)) {
+              throw new Error("Preview requires an exact /deploy-preview comment from an owner, member or collaborator on an open PR.");
+            }
+            function requireLatestSuccessfulCheck(checkRuns, checkName, failureMessage) {
+              const latest = checkRuns
+                .filter(check => check.name === checkName && check.app?.slug === "github-actions")
+                .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0];
+              if (!latest || latest.status !== "completed" || latest.conclusion !== "success") {
+                throw new Error(failureMessage || ("The latest explicit " + checkName + " check is not successful."));
+              }
+              return latest;
+            }
+            function isEligiblePreviewPullRequest(pr, repositoryFullName) {
+              return Boolean(
+                pr?.state === "open" &&
+                pr.base?.ref === "main" &&
+                pr.base.repo?.full_name === repositoryFullName &&
+                pr.head.repo?.full_name === repositoryFullName
+              );
+            }
+            const { data: pr } = await github.rest.pulls.get({
+              owner: context.repo.owner, repo: context.repo.repo, pull_number: context.issue.number
+            });
+            const repositoryFullName = context.repo.owner + "/" + context.repo.repo;
+            if (!isEligiblePreviewPullRequest(pr, repositoryFullName)) {
+              throw new Error("Preview requires an open same-repository PR targeting this repository's main branch.");
+            }
+            const { data } = await github.rest.checks.listForRef({
+              owner: context.repo.owner, repo: context.repo.repo, ref: pr.head.sha, per_page: 100
+            });
+            const latest = requireLatestSuccessfulCheck(
+              data.check_runs,
+              "PR validation",
+              "The latest explicit PR validation check for PR HEAD " + pr.head.sha + " is not successful. Comment /validate-workspace on this PR, wait for its check to pass, then retry /deploy-preview."
+            );
+            const baseMatch = latest.output?.summary?.match(/Validated PR base SHA: ([0-9a-f]{40})\./);
+            if (!baseMatch) {
+              throw new Error("The successful PR validation check does not record its validated base SHA. Run /validate-workspace again, wait for it to pass, then retry /deploy-preview.");
+            }
+            const validatedBaseSha = baseMatch[1];
+            if (pr.base.sha !== validatedBaseSha) {
+              throw new Error("The PR base advanced after validation. Comment /validate-workspace, wait for it to pass, then retry /deploy-preview.");
+            }
+            core.setOutput("validated_head_sha", pr.head.sha);
+            core.setOutput("validated_base_sha", validatedBaseSha);
+            core.notice("PR #" + pr.number + " HEAD " + pr.head.sha + " passed validation in check " + latest.id + ".");
+
+  build:
+    needs: validation
+    if: >-
+      ${{ github.event_name == 'issue_comment' &&
+          github.event.issue.pull_request &&
+          github.event.issue.state == 'open' &&
+          github.event.comment.body == '/deploy-preview' &&
+          contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) }}
+    runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
     permissions:
       contents: read
       pull-requests: read
     outputs:
       head_sha: ${{ steps.pr.outputs.head_sha }}
+      base_sha: ${{ steps.pr.outputs.base_sha }}
       merge_sha: ${{ steps.pr.outputs.merge_sha }}
       head_ref: ${{ steps.pr.outputs.head_ref }}
       head_repo: ${{ steps.pr.outputs.head_repo }}
     steps:
-      - name: Resolve the open PR and its prospective merge commit
+      - name: Verify the PR HEAD and base still match validated revisions before checkout
         id: pr
         uses: actions/github-script@v7
+        env:
+          VALIDATED_HEAD_SHA: ${{ needs.validation.outputs.validated_head_sha }}
+          VALIDATED_BASE_SHA: ${{ needs.validation.outputs.validated_base_sha }}
         with:
           script: |
-            const number = context.issue.number;
             const { data: pr } = await github.rest.pulls.get({
               owner: context.repo.owner,
               repo: context.repo.repo,
-              pull_number: number
+              pull_number: context.issue.number
             });
             const baseRepository = context.repo.owner + "/" + context.repo.repo;
-            if (pr.state !== "open") throw new Error("The pull request must be open.");
-            if (pr.base.repo.full_name !== baseRepository) {
-              throw new Error("The pull request must target this repository.");
+            // Each github-script step runs in its own process, so keep this
+            // eligibility helper local to the build step as well.
+            function isEligiblePreviewPullRequest(pr, repositoryFullName) {
+              return Boolean(
+                pr?.state === "open" &&
+                pr.base?.ref === "main" &&
+                pr.base.repo?.full_name === repositoryFullName &&
+                pr.head.repo?.full_name === repositoryFullName
+              );
             }
-            if (!pr.head.repo) throw new Error("The pull request source repository is unavailable.");
+            const validatedHeadSha = process.env.VALIDATED_HEAD_SHA;
+            const validatedBaseSha = process.env.VALIDATED_BASE_SHA;
+            function assertValidatedRevision(validatedHead, currentHead, validatedBase, currentBase) {
+              const validSha = value => typeof value === "string" && /^[0-9a-f]{40}$/i.test(value);
+              if (!validSha(validatedHead) || !validSha(currentHead) ||
+                  !validSha(validatedBase) || !validSha(currentBase) ||
+                  currentHead.toLowerCase() !== validatedHead.toLowerCase() ||
+                  currentBase.toLowerCase() !== validatedBase.toLowerCase()) {
+                throw new Error("The PR HEAD or base changed after validation. Re-run /validate-workspace, wait for it to pass, then retry /deploy-preview.");
+              }
+            }
+            assertValidatedRevision(validatedHeadSha, pr.head.sha, validatedBaseSha, pr.base.sha);
+            if (!isEligiblePreviewPullRequest(pr, baseRepository)) {
+              throw new Error("Preview requires an open same-repository PR targeting main.");
+            }
             if (pr.mergeable !== true || !pr.merge_commit_sha) {
-              throw new Error("GitHub has not produced a clean prospective merge commit. Resolve conflicts and retry /preview.");
+              throw new Error("GitHub has not produced a clean prospective merge commit. Resolve conflicts and retry /deploy-preview.");
             }
-            core.setOutput("head_sha", pr.head.sha);
+            core.setOutput("head_sha", validatedHeadSha);
+            core.setOutput("base_sha", validatedBaseSha);
             core.setOutput("merge_sha", pr.merge_commit_sha);
             core.setOutput("head_ref", pr.head.ref);
             core.setOutput("head_repo", pr.head.repo.full_name);
@@ -99,7 +197,7 @@ jobs:
   deploy:
     needs: build
     if: ${{ needs.build.result == 'success' }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
     outputs:
       preview_url: ${{ steps.preview.outputs.preview_url }}
     permissions:
@@ -139,9 +237,6 @@ jobs:
           import assert from "node:assert/strict";
           import fs from "node:fs";
 
-          // The artifact comes from an untrusted PR. Compare the complete parsed
-          // documents with trusted, exact schemas: unknown keys and every
-          // additional binding type are rejected by the same deep comparison.
           const productionExpected = {
             "$schema": "node_modules/wrangler/config-schema.json",
             name: "creator-workspace-kit",
@@ -189,27 +284,29 @@ jobs:
           function validateExact(actual, expected, label) {
             assert.deepStrictEqual(actual, expected, label + " must match the complete trusted Wrangler schema");
           }
-          function expectRejected(mutator, label) {
-            const candidate = structuredClone(previewExpected);
-            mutator(candidate);
-            assert.throws(() => validateExact(candidate, previewExpected, label), label + " must be rejected");
-          }
+          function validatePreviewDeploymentConfigs(production, preview) {
+            validateExact(production, productionExpected, "Production Wrangler config");
+            validateExact(preview, previewExpected, "Preview Wrangler config");
 
-          // Negative policy tests run in the trusted deployment job on every
-          // Preview request, so additions to this allowlist cannot silently
-          // weaken the deployment boundary.
-          expectRejected(config => { config.r2_buckets = [{ binding: "EXTRA", bucket_name: "attacker-controlled" }]; }, "unexpected R2 binding");
-          expectRejected(config => { config.d1_databases = [{ binding: "EXTRA", database_id: "attacker-controlled" }]; }, "unexpected D1 binding");
-          expectRejected(config => { config.services = [{ binding: "EXTRA", service: "attacker-controlled" }]; }, "unexpected service binding");
-          expectRejected(config => { config.previews.vars.EXTRA = "unexpected"; }, "unexpected Preview variable");
-          expectRejected(config => { config.previews.ai.extra = "unexpected"; }, "unexpected nested AI binding property");
-          expectRejected(config => { config.assets.extra = true; }, "unexpected nested assets property");
-          expectRejected(config => { config.unrecognized_top_level = true; }, "unexpected top-level property");
+            // Keep the negative policy checks alongside the trusted schema. The
+            // test suite executes this same function against malicious variants.
+            function expectRejected(mutator, label) {
+              const candidate = JSON.parse(JSON.stringify(previewExpected));
+              mutator(candidate);
+              assert.throws(() => validateExact(candidate, previewExpected, label), label + " must be rejected");
+            }
+            expectRejected(config => { config.r2_buckets = [{ binding: "EXTRA", bucket_name: "attacker-controlled" }]; }, "unexpected R2 binding");
+            expectRejected(config => { config.d1_databases = [{ binding: "EXTRA", database_id: "attacker-controlled" }]; }, "unexpected D1 binding");
+            expectRejected(config => { config.services = [{ binding: "EXTRA", service: "attacker-controlled" }]; }, "unexpected service binding");
+            expectRejected(config => { config.previews.vars.EXTRA = "unexpected"; }, "unexpected Preview variable");
+            expectRejected(config => { config.previews.ai.extra = "unexpected"; }, "unexpected nested AI binding property");
+            expectRejected(config => { config.assets.extra = true; }, "unexpected nested assets property");
+            expectRejected(config => { config.unrecognized_top_level = true; }, "unexpected top-level property");
+          }
 
           const production = JSON.parse(fs.readFileSync("_preview-config/wrangler.jsonc", "utf8"));
           const preview = JSON.parse(fs.readFileSync("_preview-config/wrangler.preview.jsonc", "utf8"));
-          validateExact(production, productionExpected, "Production Wrangler config");
-          validateExact(preview, previewExpected, "Preview Wrangler config");
+          validatePreviewDeploymentConfigs(production, preview);
           console.log("Trusted Wrangler allowlist and negative policy tests passed.");
           NODE
           cp _preview-config/wrangler.preview.jsonc wrangler.preview.jsonc
@@ -296,23 +393,6 @@ jobs:
           inspect(root);
           console.log("Trusted Preview artifact validation passed.");
           NODE
-      - name: Verify the PR has not changed before deployment
-        uses: actions/github-script@v7
-        env:
-          EXPECTED_HEAD_SHA: ${{ needs.build.outputs.head_sha }}
-          EXPECTED_MERGE_SHA: ${{ needs.build.outputs.merge_sha }}
-        with:
-          script: |
-            const { data: pr } = await github.rest.pulls.get({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              pull_number: context.issue.number
-            });
-            if (pr.state !== "open" ||
-                pr.head.sha !== process.env.EXPECTED_HEAD_SHA ||
-                pr.merge_commit_sha !== process.env.EXPECTED_MERGE_SHA) {
-              throw new Error("The PR changed while this Preview was building. A newer /preview request is required.");
-            }
       - name: Mark this PR as having a Cloudflare Preview
         uses: actions/github-script@v7
         with:
@@ -342,6 +422,25 @@ jobs:
               issue_number: context.issue.number,
               labels: [label]
             });
+      - name: Verify the validated PR revision is still current immediately before deployment
+        uses: actions/github-script@v7
+        env:
+          EXPECTED_HEAD_SHA: ${{ needs.build.outputs.head_sha }}
+          EXPECTED_BASE_SHA: ${{ needs.build.outputs.base_sha }}
+          EXPECTED_MERGE_SHA: ${{ needs.build.outputs.merge_sha }}
+        with:
+          script: |
+            const { data: pr } = await github.rest.pulls.get({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: context.issue.number
+            });
+            if (pr.state !== "open" ||
+                pr.head.sha !== process.env.EXPECTED_HEAD_SHA ||
+                pr.base.sha !== process.env.EXPECTED_BASE_SHA ||
+                pr.merge_commit_sha !== process.env.EXPECTED_MERGE_SHA) {
+              throw new Error("The PR HEAD or base changed after validation/build. Re-run /validate-workspace, wait for it to pass, then retry /deploy-preview.");
+            }
       - name: Deploy the built artifact to this PR's isolated application Preview
         id: preview
         env:
@@ -389,14 +488,14 @@ jobs:
           printf '%s\n' "$output"
           if [ "$status" -ne 0 ]; then exit "$status"; fi
           json="$(printf '%s\n' "$output" | sed -n '/^{/,$p')"
-          preview_url="$(printf '%s\n' "$json" | jq -er '.preview.urls[0]')"
+          preview_url="$(printf '%s\n' "$json" | node --input-type=module -e 'let s=""; for await (const chunk of process.stdin) s += chunk; const d=JSON.parse(s); const url=d.preview?.urls?.[0]; if (typeof url !== "string" || !url) process.exit(1); process.stdout.write(url + "\n");')"
           echo "preview_url=$preview_url" >> "$GITHUB_OUTPUT"
           echo "Preview deployment includes its scoped secret bindings."
 
   smoke:
     needs: [build, deploy]
     if: ${{ needs.deploy.result == 'success' }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
     permissions:
       contents: read
     env:
@@ -415,14 +514,20 @@ jobs:
       - run: npm install --no-package-lock --no-audit --no-fund
       - name: Verify OAuth protection and metadata for Streamable HTTP and SSE
         run: node scripts/smoke-preview-mcp.mjs
-      - run: npx playwright install --with-deps chromium
+      - name: Install Playwright Chromium
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            npx playwright install --with-deps chromium
+          else
+            npx playwright install chromium
+          fi
       - name: Smoke-test the deployed Preview and its generated project manifest
         run: npx playwright test tests/e2e/portfolio-smoke.spec.ts
 
   comment:
     needs: [build, deploy, smoke]
     if: ${{ needs.deploy.result == 'success' && needs.smoke.result == 'success' }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
     permissions:
       issues: write
       pull-requests: write
@@ -432,6 +537,7 @@ jobs:
         env:
           PREVIEW_URL: ${{ needs.deploy.outputs.preview_url }}
           HEAD_SHA: ${{ needs.build.outputs.head_sha }}
+          BASE_SHA: ${{ needs.build.outputs.base_sha }}
           MERGE_SHA: ${{ needs.build.outputs.merge_sha }}
           HEAD_REF: ${{ needs.build.outputs.head_ref }}
           HEAD_REPO: ${{ needs.build.outputs.head_repo }}
@@ -444,8 +550,9 @@ jobs:
             });
             if (pr.state !== "open" ||
                 pr.head.sha !== process.env.HEAD_SHA ||
+                pr.base.sha !== process.env.BASE_SHA ||
                 pr.merge_commit_sha !== process.env.MERGE_SHA) {
-              core.notice("Preview passed, but the PR changed before the result could be posted. Request a fresh /preview.");
+              core.notice("Preview passed, but the PR changed before the result could be posted. Request a fresh /deploy-preview.");
               return;
             }
             const body = [
@@ -467,9 +574,9 @@ jobs:
             });
 
   report-failure:
-    if: ${{ failure() && github.event_name == 'issue_comment' && github.event.comment.body == '/preview' }}
-    needs: [build, deploy, smoke, comment]
-    runs-on: ubuntu-latest
+    if: ${{ failure() && github.event_name == 'issue_comment' && github.event.comment.body == '/deploy-preview' && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) }}
+    needs: [validation, build, deploy, smoke, comment]
+    runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
     permissions:
       issues: write
       pull-requests: write
@@ -481,107 +588,6 @@ jobs:
               owner: context.repo.owner,
               repo: context.repo.repo,
               issue_number: context.issue.number,
-              body: "The Cloudflare Preview request failed or became stale. Check the Deploy Cloudflare PR preview workflow run for details. No production deployment was attempted."
+              body: "The Preview request failed or became stale. Check the Deploy preview workflow run for details. No production deployment was attempted."
             });
 
-  cleanup:
-    if: ${{ github.event_name == 'pull_request_target' && github.event.action == 'closed' }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pull-requests: write
-    env:
-      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-      PR_NUMBER: ${{ github.event.pull_request.number }}
-      WRANGLER_SEND_METRICS: "false"
-    steps:
-      - name: Check whether this PR has a managed Preview
-        id: marker
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const label = "preview-active";
-            const { data: pr } = await github.rest.pulls.get({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              pull_number: context.issue.number
-            });
-            let active = pr.labels.some(item => item.name === label || item.name === "cloudflare-preview-active");
-            if (!active) {
-              // Backward compatibility: clean up Previews created before the marker label existed.
-              const comments = await github.paginate(github.rest.issues.listComments, {
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                issue_number: context.issue.number,
-                per_page: 100
-              });
-              active = comments.some(comment =>
-                comment.body.trim() === "/preview" &&
-                ["OWNER", "MEMBER", "COLLABORATOR"].includes(comment.author_association)
-              );
-            }
-            core.setOutput("active", String(active));
-            if (!active) core.notice("No managed or legacy Preview request is recorded for this PR; cleanup is skipped.");
-      - name: Check out trusted deployment configuration
-        if: steps.marker.outputs.active == 'true'
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.repository.default_branch }}
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        if: steps.marker.outputs.active == 'true'
-        with:
-          node-version: 22
-      - name: Install isolated Wrangler CLI without lifecycle scripts
-        if: steps.marker.outputs.active == 'true'
-        run: |
-          mkdir -p "$RUNNER_TEMP/wrangler"
-          npm install --prefix "$RUNNER_TEMP/wrangler" --no-save --no-package-lock --ignore-scripts --no-audit --no-fund wrangler@4.136.3
-      - name: Validate Preview Worker target
-        if: steps.marker.outputs.active == 'true'
-        run: |
-          set -euo pipefail
-          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Missing repository variable CLOUDFLARE_ACCOUNT_ID"; exit 1; }
-          node --input-type=module <<'NODE'
-          import fs from "node:fs";
-          const config = JSON.parse(fs.readFileSync("wrangler.jsonc", "utf8"));
-          if (!/^[a-z0-9-]+$/.test(config.name)) {
-            throw new Error("Invalid Worker name in trusted wrangler.jsonc.");
-          }
-          NODE
-      - name: Delete the closed PR Preview
-        if: steps.marker.outputs.active == 'true'
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: |
-          set -euo pipefail
-          test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing repository secret CLOUDFLARE_API_TOKEN"; exit 1; }
-          wrangler="$RUNNER_TEMP/wrangler/node_modules/.bin/wrangler"
-          set +e
-          output="$("$wrangler" preview delete --name "pr-$PR_NUMBER" --skip-confirmation 2>&1)"
-          status=$?
-          set -e
-          printf '%s\n' "$output"
-          if [ "$status" -ne 0 ]; then
-            if printf '%s' "$output" | grep -Eqi 'not found|does not exist|no preview|could not find'; then
-              echo "No Preview remained to clean up."
-              exit 0
-            fi
-            exit "$status"
-          fi
-      - name: Remove the managed Preview marker
-        if: steps.marker.outputs.active == 'true'
-        uses: actions/github-script@v7
-        with:
-          script: |
-            await github.rest.issues.removeLabel({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              issue_number: context.issue.number,
-              name: "preview-active"
-            });
-            try {
-              await github.rest.issues.removeLabel({ owner: context.repo.owner, repo: context.repo.repo, issue_number: context.issue.number, name: "cloudflare-preview-active" });
-            } catch (error) {
-              if (error.status !== 404) throw error;
-            }

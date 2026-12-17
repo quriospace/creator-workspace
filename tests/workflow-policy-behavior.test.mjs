@@ -1,0 +1,119 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+import test from "node:test";
+
+const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+const validation = read(".github/workflows/validate-workspace.yml");
+const preview = read(".github/workflows/deploy-preview.yml");
+const production = read(".github/workflows/deploy-production.yml");
+
+function extractFunction(source, name) {
+  const marker = "function " + name + "(";
+  const start = source.indexOf(marker);
+  assert.notEqual(start, -1, "workflow must define " + name);
+  const open = source.indexOf("{", start);
+  let depth = 0;
+  for (let i = open; i < source.length; i++) {
+    if (source[i] === "{") depth++;
+    if (source[i] === "}") {
+      depth--;
+      if (depth === 0) return source.slice(start, i + 1);
+    }
+  }
+  assert.fail("unterminated workflow function " + name);
+}
+
+function workflowFunction(source, name) {
+  return vm.runInNewContext("(" + extractFunction(source, name) + ")");
+}
+
+test("validation authorization accepts only exact commands from trusted members on open PRs", () => {
+  const authorize = workflowFunction(validation, "isAuthorizedValidationComment");
+  const base = {
+    issue: { pull_request: {}, state: "open" },
+    comment: { body: "/validate-workspace", author_association: "MEMBER" }
+  };
+  assert.equal(authorize(base), true);
+  for (const association of ["OWNER", "MEMBER", "COLLABORATOR"]) {
+    assert.equal(authorize({ ...base, comment: { ...base.comment, author_association: association } }), true);
+  }
+  for (const association of ["CONTRIBUTOR", "FIRST_TIME_CONTRIBUTOR", "NONE", undefined]) {
+    assert.equal(authorize({ ...base, comment: { ...base.comment, author_association: association } }), false);
+  }
+  assert.equal(authorize({ ...base, comment: { ...base.comment, body: "/validate-workspace " } }), false);
+  assert.equal(authorize({ ...base, issue: { ...base.issue, state: "closed" } }), false);
+  assert.equal(authorize({ ...base, issue: { state: "open" } }), false);
+  assert.equal(authorize({ comment: base.comment }), false);
+});
+
+test("Preview authorization rejects closed issues, untrusted authors and near-match commands", () => {
+  const authorize = workflowFunction(preview, "isAuthorizedPreviewComment");
+  const base = {
+    issue: { pull_request: {}, state: "open" },
+    comment: { body: "/deploy-preview", author_association: "COLLABORATOR" }
+  };
+  assert.equal(authorize(base), true);
+  assert.equal(authorize({ ...base, comment: { ...base.comment, author_association: "CONTRIBUTOR" } }), false);
+  assert.equal(authorize({ ...base, comment: { ...base.comment, body: "/deploy-preview " } }), false);
+  assert.equal(authorize({ ...base, issue: { ...base.issue, state: "closed" } }), false);
+  assert.equal(authorize({ ...base, issue: { state: "open" } }), false);
+});
+test("Preview eligibility is independently defined and rejects invalid PRs in both jobs", () => {
+  const buildStart = preview.indexOf("\n  build:");
+  const deployStart = preview.indexOf("\n  deploy:", buildStart);
+  assert.notEqual(buildStart, -1, "Preview workflow must define a build job");
+  assert.notEqual(deployStart, -1, "Preview workflow must define a deploy job");
+  const buildJob = preview.slice(buildStart, deployStart);
+  const repository = "owner/repo";
+  const base = {
+    state: "open",
+    base: { ref: "main", repo: { full_name: repository } },
+    head: { repo: { full_name: repository } }
+  };
+
+  // github-script steps execute independently; exercise the helper extracted
+  // from each job's own script rather than relying on the other job's scope.
+  for (const [job, source] of [["validation", preview], ["build", buildJob]]) {
+    const eligible = workflowFunction(source, "isEligiblePreviewPullRequest");
+    assert.equal(eligible(base, repository), true, job + " accepts an eligible PR");
+    assert.equal(eligible({ ...base, head: { repo: { full_name: "contributor/repo" } } }, repository), false, job + " rejects fork heads");
+    assert.equal(eligible({ ...base, base: { ...base.base, repo: { full_name: "other/repo" } } }, repository), false, job + " rejects foreign base repositories");
+    assert.equal(eligible({ ...base, state: "closed" }, repository), false, job + " rejects closed PRs");
+    assert.equal(eligible({ ...base, base: { ...base.base, ref: "release" } }, repository), false, job + " rejects non-main base branches");
+    assert.equal(eligible({ ...base, head: { repo: null } }, repository), false, job + " rejects missing head repositories");
+  }
+});
+
+test("Preview and Production require the newest GitHub Actions validation check to have succeeded", () => {
+  const previewSelect = workflowFunction(preview, "requireLatestSuccessfulCheck");
+  const productionSelect = workflowFunction(production, "requireLatestSuccessfulCheck");
+  const check = (id, name, created_at, conclusion = "success", app = "github-actions") => ({
+    id, name, created_at, status: "completed", conclusion, app: { slug: app }
+  });
+  const checks = [
+    check(1, "PR validation", "2026-01-01T00:00:00Z", "success"),
+    check(2, "PR validation", "2026-01-02T00:00:00Z", "success"),
+    check(3, "PR validation", "2026-01-03T00:00:00Z", "failure"),
+    check(4, "PR validation", "2026-01-04T00:00:00Z", "success", "third-party"),
+    check(5, "Main validation", "2026-01-02T00:00:00Z", "success")
+  ];
+  for (const select of [previewSelect, productionSelect]) {
+    assert.throws(() => select(checks, "PR validation"), /not successful/);
+    assert.equal(select(checks, "Main validation").id, 5);
+    assert.throws(() => select([], "Main validation"), /not successful/);
+    assert.throws(() => select([check(6, "Main validation", "2026-01-05T00:00:00Z", "in_progress", "github-actions")], "Main validation"), /not successful/);
+  }
+  assert.equal(previewSelect([checks[0], checks[1]], "PR validation").id, 2);
+});
+
+test("Production dispatch requires main and an explicit true confirmation", () => {
+  const authorize = workflowFunction(production, "assertProductionDispatch");
+  assert.doesNotThrow(() => authorize("refs/heads/main", "true"));
+  for (const ref of ["refs/heads/feature", "refs/tags/v1.0.0", "", undefined]) {
+    assert.throws(() => authorize(ref, "true"), /only be dispatched from main/);
+  }
+  for (const confirmation of ["false", "TRUE", "", undefined]) {
+    assert.throws(() => authorize("refs/heads/main", confirmation), /confirm_production to true/);
+  }
+});

@@ -13,9 +13,9 @@ A single runtime currently permits only one selected version per capability ID. 
 
 ## Release approval and automation boundary
 
-A release request in a pull request is a proposal, not a release. Pull-request validation checks newly added request files against the current project/capability manifest and, for public project releases, the exact portfolio selection. The PR validation workflow has read-only repository contents permission and does not create or push release tags.
+A release request in a pull request is a proposal, not a release. PR validation checks newly added request files against the current project/capability manifest and, for public project releases, the exact portfolio selection. The PR validation workflow has read-only repository contents permission and does not create or push release tags.
 
-Existing JSON request files are immutable once they exist on the base branch. Modifications, deletions and renames fail PR validation. The post-merge tag script independently enforces the same append-only rule and processes additions only. Only a successful validation run caused by a push to `main` can activate the trusted Production workflow and create release tags. The Production workflow does not act on `pull_request` validation runs.
+Existing JSON request files are immutable once they exist on the base branch. Modifications, deletions and renames fail PR validation. The post-merge tag script independently enforces the same append-only rule and processes additions only. The post-merge automation workflow creates tags automatically after a merged PR to `main`, but only after checking the latest successful **PR validation** check for the exact merged PR HEAD. See [GitHub workflow operations](GITHUB_WORKFLOW.md) for the complete trigger and permission boundaries.
 
 Merge is the human approval boundary. Tag creation and Production publication happen after merge, never while a release is merely proposed in a PR.
 

@@ -1,14 +1,28 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import test from "node:test";
-import { existsSync, readFileSync } from "node:fs";
+import vm from "node:vm";
 
-const config = JSON.parse(readFileSync(new URL("../wrangler.preview.jsonc", import.meta.url), "utf8"));
-const productionConfig = JSON.parse(readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8"));
-const workflow = readFileSync(new URL("../.github/workflows/preview-projects.yml", import.meta.url), "utf8");
-const runtimeBuild = readFileSync(new URL("../scripts/build-runtime.sh", import.meta.url), "utf8");
-const previewBuild = readFileSync(new URL("../scripts/build-preview.sh", import.meta.url), "utf8");
-const previewWorkerBuild = readFileSync(new URL("../scripts/build-preview-worker.sh", import.meta.url), "utf8");
-const previewConfigScript = readFileSync(new URL("../scripts/prepare-preview-wrangler-config.mjs", import.meta.url), "utf8");
+
+const read = file => readFileSync(new URL("../" + file, import.meta.url), "utf8");
+const config = JSON.parse(read("wrangler.preview.jsonc"));
+const productionConfig = JSON.parse(read("wrangler.jsonc"));
+const runtimeBuild = read("scripts/build-runtime.sh");
+const previewBuild = read("scripts/build-preview.sh");
+const previewWorkerBuild = read("scripts/build-preview-worker.sh");
+const previewConfigScript = new URL("../scripts/prepare-preview-wrangler-config.mjs", import.meta.url);
+const previewWorkflow = read(".github/workflows/deploy-preview.yml");
+const deploymentPolicyStart = previewWorkflow.indexOf("const productionExpected = {");
+const deploymentPolicyEnd = previewWorkflow.indexOf("const production = JSON.parse", deploymentPolicyStart);
+assert.ok(deploymentPolicyStart >= 0 && deploymentPolicyEnd > deploymentPolicyStart, "trusted deployment policy must be present in the workflow");
+const deploymentPolicySource = previewWorkflow.slice(deploymentPolicyStart, deploymentPolicyEnd);
+const { validatePreviewDeploymentConfigs } = vm.runInNewContext(
+  "(() => { " + deploymentPolicySource + "; return { validatePreviewDeploymentConfigs: (production, preview) => validatePreviewDeploymentConfigs(JSON.parse(production), JSON.parse(preview)) }; })()",
+  { assert }
+);
 
 test("Preview config enables worker-first assets and the OAuth-protected official MCP", () => {
   assert.deepEqual(config.previews.ai, { binding: "AI" });
@@ -21,59 +35,82 @@ test("Preview config enables worker-first assets and the OAuth-protected officia
   assert.deepEqual(config.assets.run_worker_first, ["/*"]);
 });
 
-test("Preview-only bindings remain isolated from Production Wrangler config", () => {
-  assert.deepEqual(productionConfig.previews, {});
-  assert.equal("browser" in (productionConfig.previews ?? {}), false);
-  assert.equal("durable_objects" in (productionConfig.previews ?? {}), false);
-  assert.ok(!productionConfig.compatibility_flags?.includes("no_websocket_standard_binary_type"));
+test("Production and Preview deployment configurations enforce separate exact allowlists", () => {
+  assert.doesNotThrow(() => validatePreviewDeploymentConfigs(JSON.stringify(productionConfig), JSON.stringify(config)));
+  const productionSecretLeak = structuredClone(productionConfig);
+  productionSecretLeak.vars = { PRODUCTION_API_SECRET: "must-not-enter-preview" };
+  assert.throws(() => validatePreviewDeploymentConfigs(JSON.stringify(productionSecretLeak), JSON.stringify(config)), /Production Wrangler config/);
+
+  for (const mutate of [
+    candidate => { candidate.vars = { PRODUCTION_API_SECRET: "leak" }; },
+    candidate => { candidate.env = { production: { vars: { API_SECRET: "leak" } } }; },
+    candidate => { candidate.r2_buckets = [{ binding: "PRODUCTION_DATA", bucket_name: "private" }]; },
+    candidate => { candidate.d1_databases = [{ binding: "PRODUCTION_DB", database_id: "private" }]; },
+    candidate => { candidate.services = [{ binding: "PRODUCTION_SERVICE", service: "private" }]; },
+    candidate => { candidate.previews.vars.PRODUCTION_API_SECRET = "leak"; },
+    candidate => { candidate.previews.kv_namespaces = [{ binding: "PRODUCTION_KV", id: "private" }]; }
+  ]) {
+    const contaminated = structuredClone(config);
+    mutate(contaminated);
+    assert.throws(() => validatePreviewDeploymentConfigs(JSON.stringify(productionConfig), JSON.stringify(contaminated)));
+  }
 });
 
+test("Preview build and deployment use each Development application setting exactly once", () => {
+  const expectedMappings = [
+    "VITE_SUPABASE_URL: ${{ vars.DEVELOPMENT_VITE_SUPABASE_URL }}",
+    "VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.DEVELOPMENT_VITE_SUPABASE_PUBLISHABLE_KEY }}",
+    "VITE_TURNSTILE_SITE_KEY: ${{ vars.DEVELOPMENT_VITE_TURNSTILE_SITE_KEY }}",
+    "TURNSTILE_SECRET_KEY: ${{ secrets.DEVELOPMENT_TURNSTILE_SECRET_KEY }}",
+    "TURNSTILE_SESSION_SECRET: ${{ secrets.DEVELOPMENT_TURNSTILE_SESSION_SECRET }}",
+    "MCP_OAUTH_PASSPHRASE: ${{ secrets.DEVELOPMENT_MCP_OAUTH_PASSPHRASE }}",
+    "OAUTH_KV_NAMESPACE_ID: ${{ vars.DEVELOPMENT_OAUTH_KV_NAMESPACE_ID }}"
+  ];
+  for (const mapping of expectedMappings) {
+    assert.equal(previewWorkflow.split("\n").filter(line => line.trim() === mapping).length, 1, mapping);
+  }
+  assert.doesNotMatch(previewWorkflow, /PRODUCTION_/);
+});
 test("Preview OAuth dependencies are pinned and isolated from the Production runtime build", () => {
-  assert.ok(runtimeBuild.includes("npx esbuild src/worker.ts"));
-  assert.ok(!runtimeBuild.includes("src/preview-worker.ts"));
-  assert.ok(previewBuild.includes('if [ "${PREVIEW_LOCAL:-0}" != "1" ]; then'));
-  assert.ok(previewBuild.includes("bash scripts/build-preview-worker.sh"));
-  assert.ok(previewWorkerBuild.includes("@cloudflare/workers-oauth-provider@1.4.2"));
-  assert.ok(previewWorkerBuild.includes("@cloudflare/playwright-mcp@0.0.6"));
-  assert.ok(previewWorkerBuild.includes("npx esbuild src/preview-worker.ts"));
-  assert.ok(!previewWorkerBuild.includes("src/worker.ts"));
+  assert.match(runtimeBuild, /esbuild\s+src\/worker\.ts/);
+  assert.doesNotMatch(runtimeBuild, /src\/preview-worker\.ts/);
+  assert.match(previewBuild, /PREVIEW_LOCAL/);
+  assert.match(previewBuild, /build-preview-worker\.sh/);
+  assert.match(previewWorkerBuild, /@cloudflare\/workers-oauth-provider@1\.4\.2/);
+  assert.match(previewWorkerBuild, /@cloudflare\/playwright-mcp@0\.0\.6/);
+  assert.match(previewWorkerBuild, /esbuild\s+src\/preview-worker\.ts/);
+  assert.doesNotMatch(previewWorkerBuild, /esbuild\s+src\/worker\.ts/);
 });
 
-test("trusted Preview workflow validates Development secrets and deploys generated runtime config", () => {
-  for (const name of [
-    "DEVELOPMENT_VITE_TURNSTILE_SITE_KEY",
-    "DEVELOPMENT_TURNSTILE_SECRET_KEY",
-    "DEVELOPMENT_TURNSTILE_SESSION_SECRET",
-    "DEVELOPMENT_MCP_OAUTH_PASSPHRASE",
-    "DEVELOPMENT_OAUTH_KV_NAMESPACE_ID"
-  ]) assert.ok(workflow.includes(name), "workflow must consume " + name);
-  assert.ok(workflow.includes('preview-config-${{ github.run_id }}'));
-  assert.ok(workflow.includes("_preview-config/wrangler.jsonc"));
-  assert.ok(workflow.includes("_preview-config/wrangler.preview.jsonc"));
-  assert.ok(workflow.includes("scripts/prepare-preview-wrangler-config.mjs"));
-  assert.ok(previewConfigScript.includes('binding: "OAUTH_KV"'));
-  assert.ok(previewConfigScript.includes("wrangler.preview.runtime.jsonc"));
-  assert.ok(workflow.includes("wrangler.preview.runtime.jsonc"));
-  assert.ok(workflow.includes("scripts/smoke-preview-mcp.mjs"));
-  assert.ok(workflow.includes("assert.deepStrictEqual(actual, expected"));
-  for (const rejected of [
-    "unexpected R2 binding",
-    "unexpected D1 binding",
-    "unexpected service binding",
-    "unexpected Preview variable",
-    "unexpected nested AI binding property",
-    "unexpected nested assets property",
-    "unexpected top-level property"
-  ]) assert.ok(workflow.includes(rejected), "trusted deployment policy must test " + rejected);
-  assert.ok(workflow.includes("Production Wrangler config"));
-  assert.ok(workflow.includes("Preview Wrangler config"));
-  assert.ok(!workflow.includes('includes("/mcp*")'));
-  assert.ok(!workflow.includes('includes("/sse*")'));
-  assert.ok(!workflow.includes("MCP_AUTH_MODE"));
+test("Preview config generation adds only a validated Development OAuth KV binding", () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), "preview-config-test-"));
+  try {
+    writeFileSync(path.join(root, "wrangler.preview.jsonc"), JSON.stringify(config));
+    execFileSync(process.execPath, [previewConfigScript.pathname], {
+      cwd: root,
+      env: { ...process.env, OAUTH_KV_NAMESPACE_ID: "a".repeat(32) },
+      stdio: "pipe"
+    });
+    const generated = JSON.parse(readFileSync(path.join(root, "wrangler.preview.runtime.jsonc"), "utf8"));
+    assert.deepEqual(generated.previews.kv_namespaces, [{ binding: "OAUTH_KV", id: "a".repeat(32) }]);
+    assert.deepEqual(generated.previews.ai, config.previews.ai);
+    assert.deepEqual(generated.previews.browser, config.previews.browser);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
-test("local stdio config and generated Wrangler scripts are not shipped", () => {
-  assert.equal(existsSync(new URL("../.mcp.json.example", import.meta.url)), false);
-  assert.equal(existsSync(new URL("../scripts/create-preview-wrangler-config.mjs", import.meta.url)), false);
-  assert.equal(existsSync(new URL("../scripts/check-preview-mcp-health.mjs", import.meta.url)), false);
+test("Preview config generation rejects malformed OAuth KV namespace IDs without writing output", () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), "preview-config-test-"));
+  try {
+    writeFileSync(path.join(root, "wrangler.preview.jsonc"), JSON.stringify(config));
+    assert.throws(() => execFileSync(process.execPath, [previewConfigScript.pathname], {
+      cwd: root,
+      env: { ...process.env, OAUTH_KV_NAMESPACE_ID: "not-a-namespace-id" },
+      stdio: "pipe"
+    }));
+    assert.equal(existsSync(path.join(root, "wrangler.preview.runtime.jsonc")), false);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
