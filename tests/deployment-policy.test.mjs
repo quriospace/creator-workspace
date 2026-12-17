@@ -19,6 +19,10 @@ test("release tags are a separate post-merge workflow gated by exact PR validati
  assert.doesNotMatch(validation,/create-release-tags:/);
 });
 test("Preview builds and deploys exactly one selected project after exact validation",()=>{
+ assert.ok(preview.includes("group: project-preview-${{ github.event.issue.number || github.event.pull_request.number }}"));
+ assert.match(preview,/cancel-in-progress: false/);
+ assert.match(preview,/repos\\.createDeployment/);
+ assert.match(preview,/state: "success"/);
  assert.match(preview,/Use exactly \/preview <project-id>/);
  assert.match(preview,/needs: validation/);
  assert.match(preview,/needs\.validation\.outputs\.validated_head_sha/);
@@ -34,6 +38,9 @@ test("Preview builds and deploys exactly one selected project after exact valida
  assert.doesNotMatch(preview,/PRODUCTION_VITE_/);
  assert.doesNotMatch(preview,/^  cleanup:/m);
  assert.match(cleanup,/platform:delete:worker:preview/);
+ assert.match(cleanup,/repos\\.listDeployments/);
+ assert.match(cleanup,/isOwnedPreviewDeployment/);
+ assert.match(cleanup,/cleanup_legacy_worker/);
 });
 test("Production selects one immutable portfolio project and requires exact Main validation",()=>{
  assert.match(production,/^on:\n  workflow_dispatch:/m);

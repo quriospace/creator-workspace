@@ -124,6 +124,7 @@ test("Production dispatch requires main and an explicit true confirmation", () =
 test("Preview cleanup accepts open, closed-unmerged and merged PRs in this repository", () => {
   const parseNumber = workflowFunction(cleanup, "parsePullRequestNumber");
   const eligible = workflowFunction(cleanup, "isCleanupEligiblePullRequest");
+  const owned = workflowFunction(cleanup, "isOwnedPreviewDeployment");
   const repository = "owner/repo";
   assert.equal(parseNumber("52"), 52);
   for (const value of ["", "0", "-1", "52abc", "1.5", undefined]) {
@@ -135,6 +136,12 @@ test("Preview cleanup accepts open, closed-unmerged and merged PRs in this repos
     }
   }
   assert.equal(eligible({ state: "closed", merged: true, base: { repo: { full_name: "other/repo" } } }, repository), false);
+  const deployment = { environment: "cloudflare-preview/pr-52", payload: { schema: 1, repository, pr_number: 52, project_id: "idea-garden", worker_name: "idea-garden", preview_name: "pr-52" } };
+  assert.equal(owned(deployment, repository, 52), true);
+  assert.equal(owned({ ...deployment, payload: { ...deployment.payload, repository: "other/repo" } }, repository, 52), false);
+  assert.equal(owned({ ...deployment, payload: { ...deployment.payload, pr_number: 51 } }, repository, 52), false);
+  assert.equal(owned({ ...deployment, payload: { ...deployment.payload, worker_name: "other-worker" } }, repository, 52), false);
+  assert.equal(owned({ ...deployment, payload: "not-json" }, repository, 52), false);
 });
 
 test("release tagging accepts only merged same-repository PRs targeting main", () => {
