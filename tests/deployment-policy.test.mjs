@@ -15,6 +15,8 @@ test("validation accepts manual dispatch and authorized exact /validate-workspac
   assert.ok(!/^  (pull_request|push):/m.test(validation));
   assert.ok(validation.includes("pr_number:"));
   assert.ok(validation.includes("issue_comment:"));
+  assert.ok(validation.includes("github.event.issue.number"));
+  assert.ok(validation.includes("github.event.comment.body == '/validate-workspace'"));
   assert.ok(validation.includes("/validate-workspace"));
   assert.ok(validation.includes('event.comment.body !== "/validate-workspace"'));
   assert.ok(validation.includes("event.comment.author_association"));
