@@ -10,9 +10,7 @@ concurrency:
 jobs:
   deploy:
     if: >-
-      ${{ github.event.issue.pull_request &&
-          github.event.comment.body == '/deploy-app-preview' &&
-          contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) }}
+      ${{ github.event.issue.pull_request && (github.event.comment.body == '/deploy-app-preview' || startsWith(github.event.comment.body, '/deploy-app-preview ')) && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -21,12 +19,19 @@ jobs:
     outputs:
       deployment_url: ${{ steps.deploy.outputs.deployment_url }}
       source_sha: ${{ steps.pr.outputs.head_sha }}
+      app_path: ${{ steps.pr.outputs.app_path }}
     steps:
-      - name: Resolve and authorize the pull request revision
+      - name: Resolve and authorize the pull request revision and application
         id: pr
         uses: actions/github-script@v7
         with:
           script: |
+            const command = context.payload.comment.body.trim();
+            const match = command.match(/^\/deploy-app-preview(?:\s+(packages\/apps\/[a-z0-9][a-z0-9-]*))?$/);
+            if (!match || !match[1]) {
+              throw new Error("Usage: /deploy-app-preview packages/apps/<application-directory>");
+            }
+            const appPath = match[1];
             const { data: pr } = await github.rest.pulls.get({
               owner: context.repo.owner,
               repo: context.repo.repo,
@@ -39,7 +44,8 @@ jobs:
               throw new Error("Deployment requires an open PR targeting main from a branch in this repository.");
             }
             core.setOutput("head_sha", pr.head.sha);
-            core.notice("Building PR #" + pr.number + " at exact head " + pr.head.sha + ".");
+            core.setOutput("app_path", appPath);
+            core.notice("Building " + appPath + " from PR #" + pr.number + " at exact head " + pr.head.sha + ".");
 
       - name: Check out the exact pull request head
         uses: actions/checkout@v4
@@ -52,22 +58,46 @@ jobs:
         with:
           node-version: 22
 
-      - name: Install platform and application dependencies
+      - name: Validate the selected application package
+        env:
+          APP_PATH: ${{ steps.pr.outputs.app_path }}
         run: |
+          node --input-type=module <<'NODE'
+          import { readFile } from "node:fs/promises";
+          import path from "node:path";
+          const manifest = JSON.parse(await readFile(path.join(process.env.APP_PATH, "package.json"), "utf8"));
+          if (!manifest.name || manifest.creatorWorkspace?.contractVersion !== 1 ||
+              !manifest.creatorWorkspace.deployment?.provider) {
+            throw new Error("Selected package must declare a valid Creator Workspace application contract and deployment provider.");
+          }
+          NODE
+
+      - name: Install platform and selected application dependencies
+        env:
+          APP_PATH: ${{ steps.pr.outputs.app_path }}
+        run: |
+          npm install --prefix "$APP_PATH" --no-audit --no-fund
           npm install --prefix packages/platform --no-audit --no-fund
-          npm install --prefix packages/idea-garden --no-audit --no-fund
 
       - name: Run platform lifecycle tests
         id: platform-tests
         run: npm test --prefix packages/platform
 
-      - name: Run application lifecycle tests
+      - name: Run selected application tests when defined
         id: app-tests
-        run: npm test --prefix packages/idea-garden
+        env:
+          APP_PATH: ${{ steps.pr.outputs.app_path }}
+        run: |
+          if node -e 'const manifest = require("./" + process.env.APP_PATH + "/package.json"); process.exit(manifest.scripts?.test ? 0 : 1)'; then
+            npm test --prefix "$APP_PATH"
+          else
+            echo "Selected application does not define a test script; skipping application tests."
+          fi
 
-      - name: Build and deploy app preview
+      - name: Build and deploy selected application preview
         id: deploy
         env:
+          APP_PATH: ${{ steps.pr.outputs.app_path }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           SOURCE_COMMIT: ${{ steps.pr.outputs.head_sha }}
@@ -76,7 +106,7 @@ jobs:
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing repository secret CLOUDFLARE_API_TOKEN"; exit 1; }
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Missing repository variable CLOUDFLARE_ACCOUNT_ID"; exit 1; }
           output="$RUNNER_TEMP/app-preview-deploy.log"
-          node packages/platform/bin/platform.mjs deploy --app packages/idea-garden 2>&1 | tee "$output"
+          node packages/platform/bin/platform.mjs deploy --app "$APP_PATH" 2>&1 | tee "$output"
           url="$(grep -Eo 'https://[a-z0-9.-]+\.workers\.dev' "$output" | tail -n 1 || true)"
           test -n "$url" || { echo "Deployment completed without a reported workers.dev URL."; exit 1; }
           echo "deployment_url=$url" >> "$GITHUB_OUTPUT"
@@ -85,6 +115,7 @@ jobs:
         if: always()
         uses: actions/github-script@v7
         env:
+          APP_PATH: ${{ steps.pr.outputs.app_path }}
           DEPLOYMENT_URL: ${{ steps.deploy.outputs.deployment_url }}
           SOURCE_SHA: ${{ steps.pr.outputs.head_sha }}
           TEST_OUTCOME: ${{ steps.platform-tests.outcome }}
@@ -96,9 +127,10 @@ jobs:
             const lines = [
               succeeded ? "App preview deployment succeeded." : "App preview deployment failed.",
               "",
+              "- Application: " + (process.env.APP_PATH || "not resolved"),
               "- PR source commit: " + (process.env.SOURCE_SHA || "not resolved"),
               "- Platform lifecycle tests: " + (process.env.TEST_OUTCOME || "not run"),
-              "- Application lifecycle tests: " + (process.env.APP_TEST_OUTCOME || "not run"),
+              "- Application tests: " + (process.env.APP_TEST_OUTCOME || "not run"),
               "- Build and deployment: " + (process.env.DEPLOY_OUTCOME || "not run")
             ];
             if (process.env.DEPLOYMENT_URL) {
