@@ -10,7 +10,7 @@ Capabilities are opt-in, versioned reusable packages and server modules; capabil
 
 The React/Vite and static-site starters are implementation choices; the project generator emits the same required metadata and documentation for both. Default React/Vite starter has no Supabase SDK. Add the supabase-data capability only when needed and bind it to a project-owned client. Authentication defaults off; anonymous demo auth requires CAPTCHA and RLS. Read BROWSER_VERIFICATION.md and verify browser changes in an available browser; never claim unobserved checks passed.
 
-Project Preview is requested with `/preview <project-id>` on an open PR. Each Preview and Production run builds and deploys exactly one selected project and its pinned capability closure; there are no workspace-wide project Worker deployment workflows. Production uses an immutable project release tag and requires the protected Production environment and explicit confirmation. PR-controlled code never receives deployment credentials, and Preview must never attach Production resources. Do not merge without explicit approval. Report branch, PR, checks, Preview URL and blockers.
+Project Preview is requested with `/deploy-preview <project-id>` on an open PR. Each Preview and Production run builds and deploys exactly one selected project and its pinned capability closure; there are no workspace-wide project Worker deployment workflows. Production uses an immutable project release tag and requires the protected Production environment and explicit confirmation. PR-controlled code never receives deployment credentials, and Preview must never attach Production resources. Do not merge without explicit approval. Report branch, PR, checks, Preview URL and blockers.
 
 ## Task and commit discipline
 
@@ -23,5 +23,5 @@ Project Preview is requested with `/preview <project-id>` on an open PR. Each Pr
 
 - Inspect `main`, open PRs, and matching branches; reuse an existing PR when the work belongs to it.
 - Keep work in a draft PR while implementation is in progress. Draft PR events skip validation; marking the completed PR ready starts validation, and later commits to an active PR rerun it.
-- Keep PR descriptions accurate and concise. Do not mark a PR ready just to obtain checks. Request a project Preview with `/preview <project-id>` when needed.
+- Keep PR descriptions accurate and concise. Do not mark a PR ready just to obtain checks. Request a project Preview with `/deploy-preview <project-id>` when needed.
 - Never merge without explicit user approval.

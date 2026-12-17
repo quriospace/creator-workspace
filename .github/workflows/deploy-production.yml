@@ -1,4 +1,4 @@
-name: Deploy one project to Production
+name: Deploy production
 on:
   workflow_dispatch:
     inputs:

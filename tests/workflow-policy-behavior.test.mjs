@@ -54,11 +54,11 @@ test("Preview authorization rejects closed issues, untrusted authors and near-ma
   const authorize = workflowFunction(preview, "isAuthorizedPreviewComment");
   const base = {
     issue: { pull_request: {}, state: "open" },
-    comment: { body: "/preview idea-garden", author_association: "COLLABORATOR" }
+    comment: { body: "/deploy-preview idea-garden", author_association: "COLLABORATOR" }
   };
   assert.equal(authorize(base), true);
   assert.equal(authorize({ ...base, comment: { ...base.comment, author_association: "CONTRIBUTOR" } }), false);
-  assert.equal(authorize({ ...base, comment: { ...base.comment, body: "/preview idea-garden " } }), false);
+  assert.equal(authorize({ ...base, comment: { ...base.comment, body: "/deploy-preview idea-garden " } }), false);
   assert.equal(authorize({ ...base, issue: { ...base.issue, state: "closed" } }), false);
   assert.equal(authorize({ ...base, issue: { state: "open" } }), false);
 });
@@ -157,13 +157,14 @@ test("release tagging accepts only merged same-repository PRs targeting main", (
 });
 
 
-test("Preview cleanup dispatch is restricted to the default branch and only the exact missing-resource error is a no-op", () => {
+test("Preview cleanup is restricted to the default branch for manual dispatch and ignores only the exact missing-resource error", () => {
   const allowedRef = workflowFunction(cleanup, "isDefaultBranchDispatch");
-  const shellStart = cleanup.indexOf("          is_missing_preview_error() {");
-  assert.notEqual(shellStart, -1, "cleanup workflow must define the missing-Preview classifier");
-  const shellEnd = cleanup.indexOf("\n          }", shellStart);
-  assert.notEqual(shellEnd, -1, "missing-Preview classifier must be terminated");
-  const shellFunction = cleanup.slice(shellStart + 10, shellEnd + 12);
+  assert.equal(allowedRef("workflow_dispatch", "refs/heads/main", "main"), true);
+  assert.equal(allowedRef("workflow_dispatch", "refs/heads/feature", "main"), false);
+  assert.equal(allowedRef("pull_request_target", "refs/pull/53/merge", "main"), true);
+  const match = cleanup.match(/          is_missing_preview_error\(\) \{\n([\s\S]*?)          \}/);
+  assert.ok(match, "cleanup workflow must define the missing-Preview classifier");
+  const shellFunction = "is_missing_preview_error() {\n" + match[1] + "\n}";
   const isMissing = output => {
     try {
       execFileSync("bash", ["-c", shellFunction + "\nis_missing_preview_error \"$1\"", "test", output]);
@@ -173,13 +174,21 @@ test("Preview cleanup dispatch is restricted to the default branch and only the 
       throw error;
     }
   };
-  assert.equal(allowedRef("workflow_dispatch", "refs/heads/main", "main"), true);
-  assert.equal(allowedRef("workflow_dispatch", "refs/heads/feature", "main"), false);
-  assert.equal(allowedRef("pull_request_target", "refs/pull/53/merge", "main"), true);
   assert.equal(isMissing("Preview not found. [code: 10025]"), true);
   assert.equal(isMissing("Cloudflare API authentication failed"), false);
   assert.equal(isMissing("Worker not found. [code: 10025]"), false);
   assert.equal(isMissing("Network request failed: endpoint not found"), false);
+});
+
+test("workflow display names and Preview command stay aligned without legacy cleanup", () => {
+  assert.match(cleanup, /^name: Cleanup preview$/m);
+  assert.match(preview, /^name: Deploy preview$/m);
+  assert.match(production, /^name: Deploy production$/m);
+  assert.match(preview, /startsWith\(github\.event\.comment\.body, '\/deploy-preview '\)/);
+  assert.match(preview, /Use exactly \/deploy-preview <project-id>/);
+  assert.doesNotMatch(cleanup, /cleanup_legacy_worker|legacy PR-wide|pr-\$PR_NUMBER/);
+  assert.doesNotMatch(cleanup, /wrangler preview delete/);
+  assert.match(cleanup, /function isDefaultBranchDispatch/);
 });
 
 test("release-tag dispatch requires the default branch and only the newest exact PR validation can authorize tagging", () => {
