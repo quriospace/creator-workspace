@@ -16,8 +16,42 @@ export function resolveWithin(root, relativePath) {
   return absolutePath;
 }
 
-export async function inspectArtifact(directory) {
+async function assertArtifactRootIsRealDirectory(directory, applicationRoot) {
   const root = path.resolve(directory);
+  const appRoot = path.resolve(applicationRoot);
+  const relative = path.relative(appRoot, root);
+  if (relative.startsWith(".." + path.sep) || relative === ".." || path.isAbsolute(relative)) {
+    throw new Error("Artifact directory escapes its application directory: " + directory);
+  }
+
+  const appStat = await lstat(appRoot);
+  if (appStat.isSymbolicLink() || !appStat.isDirectory()) {
+    throw new Error("Application directory must be a real directory: " + appRoot);
+  }
+
+  let current = appRoot;
+  const segments = relative ? relative.split(path.sep) : [];
+  for (const [index, segment] of segments.entries()) {
+    current = path.join(current, segment);
+    const stat = await lstat(current);
+    if (stat.isSymbolicLink()) {
+      throw new Error("Artifact path must not contain symbolic links: " + current);
+    }
+    if (!stat.isDirectory()) {
+      throw new Error("Artifact path component must be a directory: " + current);
+    }
+    if (index === segments.length - 1 && !stat.isDirectory()) {
+      throw new Error("Artifact root must be a directory: " + current);
+    }
+  }
+  if (segments.length === 0 && !appStat.isDirectory()) {
+    throw new Error("Artifact root must be a directory: " + root);
+  }
+}
+
+export async function inspectArtifact(directory, { applicationRoot = path.dirname(path.resolve(directory)) } = {}) {
+  const root = path.resolve(directory);
+  await assertArtifactRootIsRealDirectory(root, applicationRoot);
   const files = [];
   async function visit(current) {
     for (const name of await readdir(current)) {
