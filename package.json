@@ -18,7 +18,8 @@
     "test:ai-inference": "tsx --test tests/ai-inference.test.ts",
     "test:learning-assistant": "tsx --test tests/learning-assistant.test.ts",
     "build:site:production": "bash scripts/build-project-site.sh production",
-    "build:site:worker": "bash scripts/build-site-worker.sh"
+    "build:site:worker": "bash scripts/build-site-worker.sh",
+    "test:fast": "node --test tests/validation-scope.test.mjs tests/project-routes.test.mjs tests/preview-worker-config.test.mjs tests/preview-request-handler.test.mjs tests/preview-request-routing.test.mjs tests/preview-mcp-oauth-scope.test.mjs tests/preview-mcp-oauth-turnstile.test.mjs tests/deployment-policy.test.mjs tests/workflow-policy-behavior.test.mjs tests/preview-revision-guard.test.mjs"
   },
   "dependencies": {
     "react": "^19.1.1",

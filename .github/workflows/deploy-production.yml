@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   scope:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
     permissions:
       actions: read
       contents: read
@@ -34,14 +34,23 @@ jobs:
         uses: actions/github-script@v7
         with:
           script: |
-            const { data } = await github.rest.actions.listWorkflowRuns({ owner: context.repo.owner, repo: context.repo.repo, workflow_id: "validate-workspace.yml", branch: "main", event: "push", head_sha: context.sha, status: "success", per_page: 100 });
-            if (!data.workflow_runs.some(run => run.head_sha === context.sha && run.event === "push" && run.conclusion === "success")) {
-              throw new Error("No successful Validate workspace run exists for this exact main SHA.");
+            function assertProductionDispatch(requestedRef, confirmation) {
+              if (requestedRef !== "refs/heads/main") throw new Error("Production can only be dispatched from main.");
+              if (confirmation !== "true") throw new Error("Set confirm_production to true.");
             }
+            function requireLatestSuccessfulCheck(checkRuns, checkName, failureMessage) {
+              const latest=checkRuns.filter(check=>check.name===checkName&&check.app?.slug==="github-actions").sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))[0];
+              if(!latest||latest.status!=="completed"||latest.conclusion!=="success")throw new Error(failureMessage||"The latest "+checkName+" check is not successful.");
+              return latest;
+            }
+            assertProductionDispatch(context.ref, String("${{ inputs.confirm_production }}"));
+            const {data}=await github.rest.checks.listForRef({owner:context.repo.owner,repo:context.repo.repo,ref:context.sha,per_page:100});
+            const latest=requireLatestSuccessfulCheck(data.check_runs,"Main validation","No successful Main validation check exists for this exact main SHA.");
+            core.notice("Main validation check "+latest.id+" succeeded for "+context.sha+".");
 
   build:
     needs: scope
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
     permissions:
       contents: read
     outputs:
@@ -89,7 +98,7 @@ jobs:
 
   deploy:
     needs: [scope, build]
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
     environment: Production
     permissions:
       contents: read
@@ -154,7 +163,7 @@ jobs:
   smoke:
     needs: [build, deploy]
     if: ${{ needs.deploy.result == 'success' && needs.deploy.outputs.deployed == 'true' && vars.WORKER_PRODUCTION_URL != '' }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
     env:
       PROJECT_ID: ${{ needs.build.outputs.project_id }}
       WORKER_PRODUCTION_URL: ${{ vars.WORKER_PRODUCTION_URL }}

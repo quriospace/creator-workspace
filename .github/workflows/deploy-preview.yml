@@ -10,9 +10,38 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
+  validation:
     if: ${{ github.event_name == 'issue_comment' && github.event.issue.pull_request && github.event.issue.state == 'open' && startsWith(github.event.comment.body, '/preview ') && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
+    permissions:
+      checks: read
+      contents: read
+      pull-requests: read
+    outputs:
+      validated_head_sha: ${{ steps.validate.outputs.validated_head_sha }}
+      validated_base_sha: ${{ steps.validate.outputs.validated_base_sha }}
+    steps:
+      - name: Require exact authorized project Preview command and current successful validation
+        id: validate
+        uses: actions/github-script@v7
+        with:
+          script: |
+            function isAuthorizedPreviewComment(event) { return Boolean(event.issue?.pull_request && event.issue.state === "open" && /^[/]preview [a-z0-9]+(?:-[a-z0-9]+)*$/.test(event.comment?.body?.trim() || "") && ["OWNER","MEMBER","COLLABORATOR"].includes(event.comment.author_association)); }
+            function isEligiblePreviewPullRequest(pr, repositoryFullName) { return Boolean(pr?.state === "open" && pr.base?.ref === "main" && pr.base.repo?.full_name === repositoryFullName && pr.head?.repo?.full_name === repositoryFullName && pr.head.sha && pr.base.sha); }
+            function requireLatestSuccessfulCheck(checkRuns, checkName, failureMessage) { const latest=checkRuns.filter(check=>check.name===checkName&&check.app?.slug==="github-actions").sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))[0]; if(!latest||latest.status!=="completed"||latest.conclusion!=="success")throw new Error(failureMessage||"The latest "+checkName+" check is not successful."); return latest; }
+            if (!isAuthorizedPreviewComment(context.payload)) throw new Error("Use exactly /preview <project-id> from an owner, member or collaborator on an open PR.");
+            const {data:pr}=await github.rest.pulls.get({owner:context.repo.owner,repo:context.repo.repo,pull_number:context.issue.number});
+            const repoFull=context.repo.owner+"/"+context.repo.repo;
+            if(!isEligiblePreviewPullRequest(pr,repoFull))throw new Error("Preview requires an open same-repository PR targeting main.");
+            const {data}=await github.rest.checks.listForRef({owner:context.repo.owner,repo:context.repo.repo,ref:pr.head.sha,per_page:100});
+            const latest=requireLatestSuccessfulCheck(data.check_runs,"PR validation","The latest PR validation for this exact PR HEAD is not successful.");
+            const baseMatch=latest.output?.summary?.match(/Validated PR base SHA: ([0-9a-f]{40})/), validatedBaseSha=baseMatch?.[1];
+            if(!validatedBaseSha||validatedBaseSha!==pr.base.sha)throw new Error("The validated PR base SHA is missing or stale. Re-run /validate-workspace.");
+            core.setOutput("validated_head_sha",pr.head.sha);core.setOutput("validated_base_sha",validatedBaseSha);
+  build:
+    needs: validation
+    if: ${{ needs.validation.result == 'success' }}
+    runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
     permissions:
       contents: read
       pull-requests: read
@@ -22,20 +51,32 @@ jobs:
       merge_sha: ${{ steps.request.outputs.merge_sha }}
       head_ref: ${{ steps.request.outputs.head_ref }}
       head_repo: ${{ steps.request.outputs.head_repo }}
+      base_sha: ${{ steps.request.outputs.base_sha }}
     steps:
       - name: Resolve one requested project and the exact prospective merge
         id: request
         uses: actions/github-script@v7
+        env:
+          VALIDATED_HEAD_SHA: ${{ needs.validation.outputs.validated_head_sha }}
+          VALIDATED_BASE_SHA: ${{ needs.validation.outputs.validated_base_sha }}
         with:
           script: |
+            function isEligiblePreviewPullRequest(pr, repositoryFullName) { return Boolean(pr?.state === "open" && pr.base?.ref === "main" && pr.base.repo?.full_name === repositoryFullName && pr.head?.repo?.full_name === repositoryFullName && pr.head.sha && pr.base.sha); }
+            function requireLatestSuccessfulCheck(checkRuns, checkName, failureMessage) { const latest=checkRuns.filter(check=>check.name===checkName&&check.app?.slug==="github-actions").sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))[0]; if(!latest||latest.status!=="completed"||latest.conclusion!=="success")throw new Error(failureMessage||"The latest "+checkName+" check is not successful."); return latest; }
+            function assertValidatedRevision(validatedHeadSha, actualHeadSha, validatedBaseSha, actualBaseSha) { const valid=value=>typeof value==="string"&&/^[0-9a-f]{40}$/.test(value); if(!valid(validatedHeadSha)||!valid(actualHeadSha)||!valid(validatedBaseSha)||!valid(actualBaseSha)||validatedHeadSha!==actualHeadSha||validatedBaseSha!==actualBaseSha)throw new Error("PR HEAD or base changed after validation; run /validate-workspace again."); }
             const match = /^\/preview ([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(context.payload.comment.body.trim());
             if (!match) throw new Error("Use exactly /preview <project-id>.");
             const projectId = match[1];
             const { data: pr } = await github.rest.pulls.get({ owner: context.repo.owner, repo: context.repo.repo, pull_number: context.issue.number });
-            if (pr.state !== "open" || pr.base.repo.full_name !== context.repo.owner + "/" + context.repo.repo || !pr.head.repo) throw new Error("The PR must be open and target this repository.");
+            const repoFull = context.repo.owner + "/" + context.repo.repo;
+            if (!isEligiblePreviewPullRequest(pr, repoFull)) throw new Error("The PR must be open and target this repository from a same-repository branch.");
+            assertValidatedRevision(process.env.VALIDATED_HEAD_SHA, pr.head.sha, process.env.VALIDATED_BASE_SHA, pr.base.sha);
+            const { data: checks } = await github.rest.checks.listForRef({ owner: context.repo.owner, repo: context.repo.repo, ref: pr.head.sha, per_page: 100 });
+            requireLatestSuccessfulCheck(checks.check_runs, "PR validation", "The latest PR validation check is no longer successful.");
             if (pr.mergeable !== true || !pr.merge_commit_sha) throw new Error("GitHub has not produced a clean prospective merge commit.");
             core.setOutput("project_id", projectId);
             core.setOutput("head_sha", pr.head.sha);
+            core.setOutput("base_sha", pr.base.sha);
             core.setOutput("merge_sha", pr.merge_commit_sha);
             core.setOutput("head_ref", pr.head.ref);
             core.setOutput("head_repo", pr.head.repo.full_name);
@@ -78,7 +119,7 @@ jobs:
   deploy:
     needs: build
     if: ${{ needs.build.result == 'success' }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
     permissions:
       contents: read
       pull-requests: read
@@ -92,6 +133,9 @@ jobs:
       PR_NUMBER: ${{ github.event.issue.number }}
       PREVIEW_HEAD_SHA: ${{ needs.build.outputs.head_sha }}
       PREVIEW_MERGE_SHA: ${{ needs.build.outputs.merge_sha }}
+      EXPECTED_HEAD_SHA: ${{ needs.build.outputs.head_sha }}
+      EXPECTED_BASE_SHA: ${{ needs.build.outputs.base_sha }}
+      EXPECTED_MERGE_SHA: ${{ needs.build.outputs.merge_sha }}
       TURNSTILE_SITE_KEY: ${{ vars.DEVELOPMENT_VITE_TURNSTILE_SITE_KEY }}
       TURNSTILE_SECRET_KEY: ${{ secrets.DEVELOPMENT_TURNSTILE_SECRET_KEY }}
       TURNSTILE_SESSION_SECRET: ${{ secrets.DEVELOPMENT_TURNSTILE_SESSION_SECRET }}
@@ -127,7 +171,7 @@ jobs:
         with:
           script: |
             const { data: pr } = await github.rest.pulls.get({ owner: context.repo.owner, repo: context.repo.repo, pull_number: context.issue.number });
-            if (pr.state !== "open" || pr.head.sha !== process.env.HEAD_SHA || pr.merge_commit_sha !== process.env.MERGE_SHA) {
+            if (pr.state !== "open" || pr.head.sha !== process.env.EXPECTED_HEAD_SHA || pr.base.sha !== process.env.EXPECTED_BASE_SHA || pr.merge_commit_sha !== process.env.EXPECTED_MERGE_SHA) {
               throw new Error("The PR changed or closed after the project artifact was built. Request a fresh project Preview.");
             }
       - name: Deploy the validated artifact to the isolated PR Preview
@@ -139,7 +183,7 @@ jobs:
   smoke:
     needs: [build, deploy]
     if: ${{ needs.deploy.result == 'success' }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
     permissions:
       contents: read
     env:
@@ -157,7 +201,7 @@ jobs:
   comment:
     needs: [build, deploy, smoke]
     if: ${{ needs.smoke.result == 'success' }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
     permissions:
       issues: write
       pull-requests: read
@@ -185,7 +229,7 @@ jobs:
   report-failure:
     if: ${{ failure() && github.event_name == 'issue_comment' && startsWith(github.event.comment.body, '/preview ') }}
     needs: [build, deploy, smoke, comment]
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
     permissions:
       issues: write
     steps:
@@ -194,57 +238,3 @@ jobs:
           script: |
             await github.rest.issues.createComment({ owner: context.repo.owner, repo: context.repo.repo, issue_number: context.issue.number, body: "The selected project Preview failed. Check the Deploy one project Preview workflow run. No Production deployment was attempted." });
 
-  cleanup:
-    if: ${{ github.event_name == 'pull_request_target' && github.event.action == 'closed' }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      issues: read
-    env:
-      PR_NUMBER: ${{ github.event.pull_request.number }}
-    steps:
-      - name: Find project IDs with Preview requests on this PR
-        id: projects
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const comments = await github.paginate(github.rest.issues.listComments, { owner: context.repo.owner, repo: context.repo.repo, issue_number: context.issue.number, per_page: 100 });
-            const ids = [...new Set(comments.filter(comment => ["OWNER","MEMBER","COLLABORATOR"].includes(comment.author_association)).map(comment => /^\/preview ([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(comment.body.trim())?.[1]).filter(Boolean))].sort();
-            core.setOutput("ids", JSON.stringify(ids));
-      - uses: actions/checkout@v4
-        if: steps.projects.outputs.ids != '[]'
-        with:
-          ref: ${{ github.event.repository.default_branch }}
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        if: steps.projects.outputs.ids != '[]'
-        with:
-          node-version: 22
-      - name: Install trusted Wrangler
-        if: steps.projects.outputs.ids != '[]'
-        run: npm install --no-package-lock --no-audit --no-fund --ignore-scripts
-      - name: Delete only the selected project's PR Previews
-        if: steps.projects.outputs.ids != '[]'
-        env:
-          PROJECT_IDS: ${{ steps.projects.outputs.ids }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          set -euo pipefail
-          node --input-type=module <<'NODE'
-          import { spawnSync } from "node:child_process";
-          const ids = JSON.parse(process.env.PROJECT_IDS);
-          for (const id of ids) {
-            const fs = await import("node:fs");
-            fs.mkdirSync(".platform-config", { recursive: true });
-            const configPath = ".platform-config/delete-" + id + ".json";
-            const projectConfig = fs.existsSync("projects/" + id + "/wrangler.preview.jsonc")
-              ? process.cwd() + "/projects/" + id + "/wrangler.preview.jsonc"
-              : process.cwd() + "/wrangler.preview.jsonc";
-            fs.writeFileSync(configPath, JSON.stringify({ projectId: id, buildType: "preview", workingDirectory: process.cwd(), wranglerConfigPath: projectConfig }));
-            const result = spawnSync("node_modules/.bin/platform:delete:worker:preview", ["--config", configPath], {
-              env: { ...process.env, PROJECT_ID: id }, stdio: "inherit"
-            });
-            if (result.status !== 0) throw new Error("Failed to delete Preview for " + id);
-          }
-          NODE
