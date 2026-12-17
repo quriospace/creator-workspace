@@ -26,11 +26,9 @@ Checks are commit-specific. A new PR commit needs a new successful `PR validatio
 
 ## Running validation
 
-1. Open **Actions → Validate workspace → Run workflow**.
-2. Keep the workflow ref set to `main`.
-3. For a PR, enter its number in `pr_number`. The workflow checks out and validates the exact PR HEAD while running the workflow definition from trusted `main`.
-4. For main validation, leave `pr_number` blank. The check is attached to the exact main SHA selected by the dispatch.
-5. Wait for **PR validation** or **Main validation** to complete successfully.
+For PR validation, comment exactly `/validate-workspace` on the open PR as an owner, member or collaborator. The workflow runs from trusted `main`, checks out the PR's exact HEAD, detects the PR diff against its merge base and creates the **PR validation** check on that HEAD. Only the exact command is accepted; extra words do not trigger it.
+
+For Main validation, open **Actions → Validate workspace → Run workflow**, keep the workflow ref set to `main`, and leave `pr_number` blank. The check is attached to the exact main SHA selected by the dispatch. The optional PR-number dispatch input remains available as a compatibility/manual path, but the supported PR command is `/validate-workspace`.
 
 Fork PRs are not currently eligible; the PR branch must be in this repository. Downstream actions use the most recently created matching check for the same commit.
 
@@ -40,7 +38,7 @@ Fork PRs are not currently eligible; the PR branch must be in this repository. D
 2. Comment exactly `/deploy-preview` on the open PR as an owner, member or collaborator.
 3. Preview independently verifies the current PR HEAD's latest successful check before building. It builds the prospective merge commit and deploys with trusted configuration; PR-controlled build code does not receive Cloudflare deployment credentials.
 4. Verify the PR-specific Preview URL with synthetic, disposable data. Resource and security details are in [PR Preview environment](PREVIEW_ENVIRONMENT.md).
-5. When the PR closes, lifecycle automation checks the managed Preview marker and removes the isolated Preview. Cleanup is independent of validation.
+5. When the PR closes, post-merge automation checks the managed Preview marker and removes the isolated Preview. Cleanup is independent of validation.
 
 ## Production procedure
 
@@ -54,7 +52,7 @@ Production deployment is never automatic.
 
 ## Automatic PR lifecycle and release tags
 
-For every closed PR, lifecycle automation checks for a managed Preview marker (including the legacy marker/comment fallback), deletes the Preview if one exists, and removes marker labels. For a PR merged into `main`, it separately requires the latest successful **PR validation** check for the exact merged PR HEAD before running the trusted release-tagging script against the merge commit's tree.
+For every closed PR, post-merge automation checks for a managed Preview marker (including the legacy marker/comment fallback), deletes the Preview if one exists, and removes marker labels. For a PR merged into `main`, it separately requires the latest successful **PR validation** check for the exact merged PR HEAD before running the trusted release-tagging script against the merge commit's tree.
 
 These lifecycle actions are automatic by design. They do not trigger Preview or Production deployments. Release tags are immutable; release requests are append-only. See [Versions and releases](VERSIONING.md).
 

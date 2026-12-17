@@ -41,7 +41,7 @@ jobs:
               .filter(check => check.name === "PR validation" && check.app?.slug === "github-actions")
               .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0];
             if (!latest || latest.status !== "completed" || latest.conclusion !== "success") {
-              throw new Error("The latest explicit PR validation check for PR HEAD " + pr.head.sha + " is not successful. Run Validate workspace from main with this PR number, then retry /deploy-preview.");
+              throw new Error("The latest explicit PR validation check for PR HEAD " + pr.head.sha + " is not successful. Comment /validate-workspace on this PR, wait for its check to pass, then retry /deploy-preview.");
             }
             core.notice("PR #" + pr.number + " HEAD " + pr.head.sha + " passed validation in check " + latest.id + ".");
 
