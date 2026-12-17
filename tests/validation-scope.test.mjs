@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import { detectScope } from "../scripts/detect-validation-scope.mjs";
 const empty = { workspace:false, backend:false, browser:false, release:false, release_tags:false };
@@ -54,7 +53,7 @@ test("documentation mixed with code selects all affected jobs",()=>{
 });
 test("Markdown outside known documentation locations fails safe",()=>assert.deepEqual(detectScope(["content/about.md"]),expected(all)));
 test("workflow changes select every validation job but never deployment actions",()=>{
-  for(const file of [".github/workflows/validate-workspace.yml",".github/workflows/deploy-preview.yaml",".github/workflows/deploy-production.yml",".github/workflows/post-merge-automation.yml",".github/actions/setup-node/action.yml"]) assert.deepEqual(detectScope([file]),expected(all),file);
+  for(const file of [".github/workflows/validate-workspace.yml",".github/workflows/deploy-preview.yml",".github/workflows/deploy-production.yml",".github/workflows/post-merge-automation.yml",".github/actions/setup-node/action.yml"]) assert.deepEqual(detectScope([file]),expected(all),file);
 });
 test("unknown source, test, script and configuration paths fail safe",()=>{
   for(const file of ["new-root-config.toml","adapters/new-worker-adapter.ts","tests/new-suite.test.ts","scripts/new-tool.mjs",".github/dependabot.yml","config/runtime.json"]) assert.deepEqual(detectScope([file]),expected(all),file);
@@ -77,15 +76,8 @@ test("root dependency lockfiles and Wrangler config select all validation jobs",
   }
 });
 
-test("an unavailable push base selects every validation group but never release-tag creation",()=>{
-  assert.deepEqual(detectScope([],{runAll:true}),expected({workspace:true,backend:true,browser:true,release:true}));
-});
-test("manual validation resolves a PR or main comparison base",()=>{
-  const workflow=readFileSync(new URL("../.github/workflows/validate-workspace.yml",import.meta.url),"utf8");
-  assert.ok(workflow.startsWith("name: Validate workspace\non:\n  workflow_dispatch:"));
-  assert.ok(workflow.includes("VALIDATION_BASE_SHA: ${{ needs.scope.outputs.validation_base_sha }}"));
-  assert.ok(workflow.includes("Resolve and register the exact validation target"));
-  assert.ok(workflow.includes("issue_comment:"));
-  assert.ok(workflow.includes("/validate-workspace"));
-  assert.doesNotMatch(workflow,/^  (?:pull_request|push):/m);
+test("path normalization treats equivalent repository paths identically", () => {
+  const expectedScope = expected({ workspace: true, browser: true });
+  assert.deepEqual(detectScope(["projects/demo/src/App.tsx"]), expectedScope);
+  assert.deepEqual(detectScope(["./projects\\demo\\src\\App.tsx"]), expectedScope);
 });

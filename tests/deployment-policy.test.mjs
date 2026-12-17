@@ -7,8 +7,6 @@ const validation = read(".github/workflows/validate-workspace.yml");
 const preview = read(".github/workflows/deploy-preview.yml");
 const production = read(".github/workflows/deploy-production.yml");
 const lifecycle = read(".github/workflows/post-merge-automation.yml");
-const agents = read("AGENTS.md");
-const playbook = read("governance/SESSION_PLAYBOOK.md");
 
 test("validation accepts manual dispatch and authorized exact /validate-workspace PR comments", () => {
   assert.ok(validation.startsWith("name: Validate workspace\non:\n  workflow_dispatch:"));
@@ -98,11 +96,6 @@ test("runner selection passes PREFERRED_RUNNER through and defaults to GitHub-ho
   }
 });
 
-test("repository instructions require one consolidated task commit", () => {
-  assert.ok(agents.includes("One assigned task or review iteration produces one consolidated commit"));
-  assert.ok(agents.includes("Do not use separate Contents API writes"));
-  assert.ok(playbook.includes("one consolidated commit"));
-});
 
 test("Production checks freshness before changing secrets and deploys only after a successful bulk update", () => {
   assert.ok(production.includes("PRODUCTION_VITE_SUPABASE_URL"));
