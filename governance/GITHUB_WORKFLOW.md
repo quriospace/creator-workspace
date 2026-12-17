@@ -6,12 +6,12 @@ This is the single operational reference for repository GitHub Actions. Other go
 
 | File | Display name | Trigger | Responsibility |
 | --- | --- | --- | --- |
-| `.github/workflows/validate-workspace.yml` | Validate workspace | Manual `workflow_dispatch` only | Validate a PR HEAD (`pr_number` supplied) or exact current `main` commit (`pr_number` blank). |
-| `.github/workflows/deploy-preview.yaml` | Deploy Cloudflare PR preview | Authorized `/preview` PR comment | Require PR validation for the exact current PR HEAD, build the prospective merge commit, deploy an isolated Preview and run smoke tests. |
+| `.github/workflows/validate-workspace.yml` | Validate workspace | Authorized `/validate-workspace` PR comment; manual `workflow_dispatch` for main validation (or compatibility PR dispatch) | Validate the exact PR HEAD or current `main` commit. |
+| `.github/workflows/deploy-preview.yaml` | Deploy preview | Authorized `/deploy-preview` PR comment | Require PR validation for the exact current PR HEAD, build the prospective merge commit, deploy an isolated Preview and run smoke tests. |
 | `.github/workflows/deploy-production.yml` | Deploy Cloudflare production | Manual `workflow_dispatch` only | Require confirmation and Main validation for the exact current `main` SHA, then deploy through the Production environment. |
-| `.github/workflows/pr-lifecycle.yml` | PR lifecycle automation | Automatic `pull_request_target` closed event | Clean up a managed Preview whenever a PR closes; after a merged PR to `main`, create immutable release tags only if its exact PR HEAD passed validation. |
+| `.github/workflows/post-merge-automation.yml` | Post-merge automation | Automatic `pull_request_target` closed event | Clean up a managed Preview whenever a PR closes; after a merged PR to `main`, create immutable release tags only if its exact PR HEAD passed validation. |
 
-Validation, Preview deployment and Production deployment are never triggered automatically by pushes, PR updates, validation completion or merges. The two automatic lifecycle actions are Preview cleanup and post-merge release tagging.
+Validation and Preview deployment require explicit commands; Production deployment requires manual dispatch. None is triggered automatically by pushes, PR updates, validation completion or merges. Post-merge automation handles Preview cleanup and validated release tagging.
 
 ## Validation check names and merge protection
 
@@ -37,7 +37,7 @@ Fork PRs are not currently eligible; the PR branch must be in this repository. D
 ## Preview procedure
 
 1. Dispatch PR validation and wait for **PR validation** to succeed on the current PR HEAD.
-2. Comment exactly `/preview` on the open PR as an owner, member or collaborator.
+2. Comment exactly `/deploy-preview` on the open PR as an owner, member or collaborator.
 3. Preview independently verifies the current PR HEAD's latest successful check before building. It builds the prospective merge commit and deploys with trusted configuration; PR-controlled build code does not receive Cloudflare deployment credentials.
 4. Verify the PR-specific Preview URL with synthetic, disposable data. Resource and security details are in [PR Preview environment](PREVIEW_ENVIRONMENT.md).
 5. When the PR closes, lifecycle automation checks the managed Preview marker and removes the isolated Preview. Cleanup is independent of validation.

@@ -6,14 +6,17 @@ on:
         description: PR number to validate; leave blank to validate the current main commit
         required: false
         type: number
+  issue_comment:
+    types: [created]
 permissions:
   contents: read
   actions: read
 concurrency:
-  group: validate-${{ inputs.pr_number || github.sha }}
+  group: validate-${{ inputs.pr_number || (github.event_name == 'issue_comment' && github.event.issue.number) || github.sha }}
   cancel-in-progress: true
 jobs:
   scope:
+    if: ${{ github.event_name != 'issue_comment' || (github.event.issue.pull_request && github.event.issue.state == 'open' && github.event.comment.body == '/validate-workspace' && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)) }}
     runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
     permissions:
       actions: read
@@ -36,10 +39,18 @@ jobs:
         id: target
         uses: actions/github-script@v7
         env:
-          PR_NUMBER: ${{ inputs.pr_number }}
+          PR_NUMBER: ${{ inputs.pr_number || (github.event_name == 'issue_comment' && github.event.issue.number) }}
         with:
           script: |
-            if (context.ref !== "refs/heads/main") {
+            const isComment = context.eventName === "issue_comment";
+            if (isComment) {
+              const event = context.payload;
+              if (!event.issue?.pull_request || event.issue.state !== "open" ||
+                  event.comment.body !== "/validate-workspace" ||
+                  !["OWNER", "MEMBER", "COLLABORATOR"].includes(event.comment.author_association)) {
+                throw new Error("Validation requires an exact /validate-workspace comment from an owner, member or collaborator on an open PR.");
+              }
+            } else if (context.ref !== "refs/heads/main") {
               throw new Error("Run this trusted workflow from main. Supply pr_number to validate a PR, or leave it blank to validate main.");
             }
             const repoFullName = context.repo.owner + "/" + context.repo.repo;
@@ -123,9 +134,9 @@ jobs:
       - name: Detect changed files once
         id: detect
         env:
-          EVENT_NAME: ${{ github.event_name }}
-          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          EVENT_NAME: ${{ github.event_name == 'issue_comment' && 'pull_request' || github.event_name }}
+          PR_BASE_SHA: ${{ steps.base.outputs.base_sha }}
+          PR_HEAD_SHA: ${{ steps.target.outputs.validation_sha }}
           PUSH_BEFORE_SHA: ${{ github.event.before }}
           HEAD_SHA: ${{ steps.target.outputs.validation_sha }}
         run: node scripts/detect-validation-scope.mjs
@@ -149,7 +160,7 @@ jobs:
       - name: Validate workflow syntax and change selection
         run: |
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
-          "$(go env GOPATH)/bin/actionlint" -color=false .github/workflows/validate-workspace.yml .github/workflows/deploy-preview.yaml .github/workflows/deploy-production.yml .github/workflows/pr-lifecycle.yml
+          "$(go env GOPATH)/bin/actionlint" -color=false .github/workflows/validate-workspace.yml .github/workflows/deploy-preview.yaml .github/workflows/deploy-production.yml .github/workflows/post-merge-automation.yml
           node --test tests/validation-scope.test.mjs tests/preview-worker-config.test.mjs tests/preview-worker-routing.test.mjs tests/preview-mcp-oauth-scope.test.mjs tests/deployment-policy.test.mjs
       - name: Install workspace dependencies
         run: npm install --no-package-lock --no-audit --no-fund
@@ -315,6 +326,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          repository: ${{ needs.scope.outputs.validation_repo }}
+          ref: ${{ needs.scope.outputs.validation_sha }}
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
@@ -332,7 +345,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: playwright-report-${{ github.sha }}
+          name: playwright-report-${{ needs.scope.outputs.validation_sha }}
           path: test-results/
           if-no-files-found: ignore
           retention-days: 14
@@ -344,6 +357,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          repository: ${{ needs.scope.outputs.validation_repo }}
+          ref: ${{ needs.scope.outputs.validation_sha }}
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
@@ -437,8 +452,8 @@ jobs:
           fi
 
   validation-summary:
-    name: Validation summary (dispatch)
-    if: ${{ always() }}
+    name: Validation summary
+    if: ${{ always() && needs.scope.result != 'skipped' }}
     needs: [scope, workspace, backend, browser, release]
     permissions:
       checks: write

@@ -1,4 +1,4 @@
-name: PR lifecycle automation
+name: Post-merge automation
 on:
   pull_request_target:
     types: [closed]

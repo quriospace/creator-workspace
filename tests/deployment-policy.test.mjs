@@ -6,14 +6,14 @@ const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8"
 const validation = read(".github/workflows/validate-workspace.yml");
 const preview = read(".github/workflows/deploy-preview.yaml");
 const production = read(".github/workflows/deploy-production.yml");
-const lifecycle = read(".github/workflows/pr-lifecycle.yml");
+const lifecycle = read(".github/workflows/post-merge-automation.yml");
 const agents = read("AGENTS.md");
 const playbook = read("governance/SESSION_PLAYBOOK.md");
 
-test("validation is explicit-only and registers an exact PR-head check from trusted main", () => {
+test("validation accepts manual dispatch and authorized exact /validate-workspace PR comments", () => {
   assert.ok(validation.startsWith("name: Validate workspace\non:\n  workflow_dispatch:"));
   assert.ok(!/^  (pull_request|push):/m.test(validation));
-  assert.ok(validation.includes("pr_number:"));
+  assert.ok(validation.includes("pr_number:"));\n  assert.ok(validation.includes("issue_comment:"));\n  assert.ok(validation.includes("/validate-workspace"));
   assert.ok(validation.includes("Run this trusted workflow from main"));
   assert.ok(validation.includes("github.rest.checks.create"));
   assert.ok(validation.includes('name: "Main validation"'));
@@ -25,7 +25,7 @@ test("validation is explicit-only and registers an exact PR-head check from trus
 });
 
 test("release tagging is automatic after merged PRs and verifies exact-head validation", () => {
-  assert.ok(lifecycle.startsWith("name: PR lifecycle automation\non:\n  pull_request_target:\n    types: [closed]"));
+  assert.ok(lifecycle.startsWith("name: Post-merge automation\non:\n  pull_request_target:\n    types: [closed]"));
   assert.ok(lifecycle.includes("create-release-tags:"));
   assert.ok(lifecycle.includes("github.event.pull_request.merged == true"));
   assert.ok(lifecycle.includes("checks.listForRef"));
@@ -38,10 +38,10 @@ test("release tagging is automatic after merged PRs and verifies exact-head vali
 });
 
 test("Preview is an explicit trusted comment and requires the latest exact-head validation", () => {
-  assert.ok(preview.startsWith("name: Deploy Cloudflare PR preview\non:\n  issue_comment:"));
+  assert.ok(preview.startsWith("name: Deploy preview\non:\n  issue_comment:"));
   assert.ok(!preview.includes("pull_request_target:"));
   assert.ok(!/^  pull_request:\s*$/m.test(preview));
-  assert.ok(preview.includes("github.event.comment.body == '/preview'"));
+  assert.ok(preview.includes("github.event.comment.body == '/deploy-preview'"));
   assert.ok(preview.includes('["OWNER","MEMBER","COLLABORATOR"]'));
   assert.ok(preview.includes("cancel-in-progress: true"));
   assert.ok(preview.includes("needs: validation"));

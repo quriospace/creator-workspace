@@ -15,7 +15,7 @@ Markdown documentation does not need a separate scope category: documentation-on
 
 The scope artifact retains the validated base and head SHAs. The validation workflow checks that the PR HEAD and base have not changed before marking the PR validation check successful. Main validation is attached to the exact main commit and is rejected if main advances during the run.
 
-Validation, Preview deployment and Production deployment are separate decisions. Validation never deploys. Preview and Production each independently verify the latest successful validation check for the exact target SHA before acting. Production additionally checks main freshness before modifying Worker secrets and again before deployment. PR lifecycle automation is separately responsible for Preview cleanup on closure and release tagging after a validated merge.
+Validation, Preview deployment and Production deployment are separate decisions. Validation never deploys. Preview and Production each independently verify the latest successful validation check for the exact target SHA before acting. Production additionally checks main freshness before modifying Worker secrets and again before deployment. post-merge automation is separately responsible for Preview cleanup on closure and release tagging after a validated merge.
 
 The Preview artifact validator checks the compiled Worker, public portfolio and project manifests, normalized route uniqueness, public/private artifact boundaries and forbidden files. Home is a normal project at the root route; Preview validation no longer depends on the retired generated `creator/profile.json`.
 
