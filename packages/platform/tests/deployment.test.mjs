@@ -5,7 +5,7 @@ import path from "node:path";
 import test from "node:test";
 import { loadDeploymentProvider } from "../src/deployment.mjs";
 
-async function fixture({ dependencies = {}, contractVersion = 1 } = {}) {
+async function fixture({ dependencies = {}, contractVersion = 1, id = "fixture" } = {}) {
   const root = await mkdtemp(path.join(os.tmpdir(), "platform-provider-"));
   const providerRoot = path.join(root, "node_modules", "fixture-provider");
   await mkdir(path.join(providerRoot, "src"), { recursive: true });
@@ -19,7 +19,7 @@ async function fixture({ dependencies = {}, contractVersion = 1 } = {}) {
     version: "1.0.0",
     type: "module",
     exports: { ".": "./src/index.mjs", "./package.json": "./package.json" },
-    creatorWorkspaceProvider: { contractVersion },
+    creatorWorkspaceProvider: { contractVersion, id },
     dependencies
   }));
   await writeFile(path.join(providerRoot, "src", "index.mjs"),
@@ -61,6 +61,18 @@ test("platform rejects providers with an unsupported contract version", async ()
     await assert.rejects(
       () => loadDeploymentProvider({ applicationDirectory: root, providerPackage: "fixture-provider" }),
       /provider contract v1/
+    );
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("platform rejects invalid provider package names before resolving paths", async () => {
+  const { root } = await fixture();
+  try {
+    await assert.rejects(
+      () => loadDeploymentProvider({ applicationDirectory: root, providerPackage: "../outside" }),
+      /valid deployment provider package name/
     );
   } finally {
     await rm(root, { recursive: true, force: true });

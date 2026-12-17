@@ -4,6 +4,14 @@ import { readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { spawnSync } from "node:child_process";
 
+function isValidPackageName(value) {
+  const part = /^[a-z0-9][a-z0-9._-]*$/;
+  const segments = value.split("/");
+  return (segments.length === 1 && part.test(segments[0])) ||
+    (segments.length === 2 && segments[0].startsWith("@") &&
+      part.test(segments[0].slice(1)) && part.test(segments[1]));
+}
+
 function installProviderDependencies(providerRoot) {
   const result = spawnSync("npm", [
     "install", "--prefix", providerRoot, "--no-audit", "--no-fund", "--no-package-lock"
@@ -25,8 +33,8 @@ export async function loadDeploymentProvider({
   providerPackage,
   installDependencies = installProviderDependencies
 }) {
-  if (typeof providerPackage !== "string" || !providerPackage.trim()) {
-    throw new Error("Application manifest must declare a deployment provider package.");
+  if (typeof providerPackage !== "string" || !isValidPackageName(providerPackage)) {
+    throw new Error("Application manifest must declare a valid deployment provider package name.");
   }
 
   const require = createRequire(path.join(path.resolve(applicationDirectory), "package.json"));
@@ -39,8 +47,9 @@ export async function loadDeploymentProvider({
 
   const providerRoot = path.dirname(providerManifestPath);
   const providerManifest = JSON.parse(await readFile(providerManifestPath, "utf8"));
-  if (providerManifest.name !== providerPackage ||
-      providerManifest.creatorWorkspaceProvider?.contractVersion !== 1) {
+  const metadata = providerManifest.creatorWorkspaceProvider;
+  if (providerManifest.name !== providerPackage || metadata?.contractVersion !== 1 ||
+      typeof metadata.id !== "string" || !/^[a-z0-9][a-z0-9-]*$/.test(metadata.id)) {
     throw new Error("Deployment provider " + providerPackage + " does not implement provider contract v1.");
   }
 
