@@ -43,9 +43,6 @@ jobs:
             function isDefaultBranchDispatch(eventName, ref, defaultBranch) {
               return eventName !== "workflow_dispatch" || ref === "refs/heads/" + defaultBranch;
             }
-            function isMissingPreviewError(output) {
-              return /Preview not found\.\s*\[code:\s*10025\]/i.test(output);
-            }
             const defaultBranch = context.payload.repository?.default_branch || "main";
             if (!isDefaultBranchDispatch(context.eventName, context.ref, defaultBranch)) {
               throw new Error("Run Preview cleanup from the repository default branch.");
@@ -100,13 +97,16 @@ jobs:
           set -euo pipefail
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing repository secret CLOUDFLARE_API_TOKEN"; exit 1; }
           wrangler="$RUNNER_TEMP/wrangler/node_modules/.bin/wrangler"
+          is_missing_preview_error() {
+            printf '%s' "$1" | grep -Eqi 'Preview not found\. \[code: 10025\]'
+          }
           set +e
           output="$("$wrangler" preview delete --name "pr-$PR_NUMBER" --skip-confirmation 2>&1)"
           status=$?
           set -e
           printf '%s\n' "$output"
           if [ "$status" -ne 0 ]; then
-            if printf '%s' "$output" | grep -Eqi 'Preview not found\. \[code: 10025\]'; then
+            if is_missing_preview_error "$output"; then
               echo "No Cloudflare Preview exists for PR #$PR_NUMBER; nothing to delete."
               exit 0
             fi

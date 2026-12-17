@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
+import { execFileSync } from "node:child_process";
 import test from "node:test";
 
 const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
@@ -151,7 +152,20 @@ test("release tagging accepts only merged same-repository PRs targeting main", (
 
 test("Preview cleanup dispatch is restricted to the default branch and only the exact missing-resource error is a no-op", () => {
   const allowedRef = workflowFunction(cleanup, "isDefaultBranchDispatch");
-  const isMissing = workflowFunction(cleanup, "isMissingPreviewError");
+  const shellStart = cleanup.indexOf("          is_missing_preview_error() {");
+  assert.notEqual(shellStart, -1, "cleanup workflow must define the missing-Preview classifier");
+  const shellEnd = cleanup.indexOf("\n          }", shellStart);
+  assert.notEqual(shellEnd, -1, "missing-Preview classifier must be terminated");
+  const shellFunction = cleanup.slice(shellStart + 10, shellEnd + 11);
+  const isMissing = output => {
+    try {
+      execFileSync("bash", ["-c", shellFunction + "\nis_missing_preview_error \"$1\"", "test", output]);
+      return true;
+    } catch (error) {
+      if (error.status === 1) return false;
+      throw error;
+    }
+  };
   assert.equal(allowedRef("workflow_dispatch", "refs/heads/main", "main"), true);
   assert.equal(allowedRef("workflow_dispatch", "refs/heads/feature", "main"), false);
   assert.equal(allowedRef("pull_request_target", "refs/pull/53/merge", "main"), true);
