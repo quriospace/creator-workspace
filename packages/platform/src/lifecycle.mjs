@@ -105,7 +105,7 @@ export async function runApplicationLifecycle({ applicationDirectory, mode = "bu
 
   for (const stage of lifecycleStages.slice(0, 4)) await run(stage);
   // Mandatory platform-owned inspection runs regardless of any app-specific packaging hook.
-  const artifact = await inspectArtifact(artifactDirectory);
+  const artifact = await inspectArtifact(artifactDirectory, { applicationRoot: root });
   results.artifact = artifact;
 
   if (mode === "deploy") {
