@@ -4,7 +4,7 @@ on:
     types: [created]
 permissions: {}
 concurrency:
-  group: project-preview-${{ github.event.issue.number || github.event.pull_request.number }}
+  group: project-preview
   cancel-in-progress: false
 
 jobs:

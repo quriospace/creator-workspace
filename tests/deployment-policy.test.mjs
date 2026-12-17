@@ -19,7 +19,8 @@ test("release tags are a separate post-merge workflow gated by exact PR validati
  assert.doesNotMatch(validation,/create-release-tags:/);
 });
 test("Preview builds and deploys exactly one selected project after exact validation",()=>{
- assert.ok(preview.includes("group: project-preview-${{ github.event.issue.number || github.event.pull_request.number }}"));
+ assert.ok(preview.includes("group: project-preview"));
+ assert.ok(cleanup.includes("group: project-preview"));
  assert.match(preview,/cancel-in-progress: false/);
  assert.ok(preview.includes("github.rest.repos.createDeployment"));
  assert.match(preview,/state: "success"/);

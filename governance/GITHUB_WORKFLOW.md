@@ -37,7 +37,7 @@ Fork PRs are not currently eligible; the PR branch must be in this repository. D
 
 1. Comment exactly `/validate-workspace` and wait for **PR validation** to succeed on the current PR HEAD.
 2. Comment exactly `/preview <project-id>` on the open PR as an owner, member or collaborator.
-   Requests for the same PR are serialized: an active deployment is not cancelled, and the exact-head freshness checks reject stale work.
+   All Preview deployments and cleanup operations share one concurrency group: an active operation is not cancelled, and the exact-head freshness checks reject stale work.
 3. Preview independently verifies the current PR HEAD's latest successful check before building. It builds the prospective merge commit for the selected project and its pinned capability closure, then deploys the standalone Worker artifact with trusted configuration; PR-controlled build code does not receive Cloudflare deployment credentials.
 4. Verify the selected project's isolated Preview URL with synthetic, disposable data. Resource and security details are in [PR Preview environment](PREVIEW_ENVIRONMENT.md).
 5. When the PR closes, **Cleanup previews** reads explicit GitHub deployment ownership records for that PR and deletes only the matching project Preview Workers. Comments are not used as proof of ownership. If the automatic close-event run cannot start or complete, dispatch **Cleanup previews** manually from the default branch and supply the PR number. For a one-time migration, set `cleanup_legacy_worker` to `true` only after confirming the old PR-wide Preview namespace is no longer needed; the default is false.
