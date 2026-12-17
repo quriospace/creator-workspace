@@ -1,0 +1,14 @@
+{
+  "name": "@creator-workspace/idea-garden",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs"
+  },
+  "creatorPlatform": {
+    "lifecycle": "./platform/lifecycle.mjs",
+    "artifact": "dist",
+    "provider": "cloudflare"
+  }
+}
