@@ -6,7 +6,7 @@ import test from "node:test";
 
 const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const validation = read(".github/workflows/validate-workspace.yml");
-const preview = read(".github/workflows/preview idea-garden.yml");
+const preview = read(".github/workflows/deploy-preview.yml");
 const production = read(".github/workflows/deploy-production.yml");
 const cleanup = read(".github/workflows/cleanup-preview.yml");
 const releaseTags = read(".github/workflows/create-release-tags.yml");
