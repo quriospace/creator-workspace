@@ -13,7 +13,12 @@ const playbook = read("governance/SESSION_PLAYBOOK.md");
 test("validation accepts manual dispatch and authorized exact /validate-workspace PR comments", () => {
   assert.ok(validation.startsWith("name: Validate workspace\non:\n  workflow_dispatch:"));
   assert.ok(!/^  (pull_request|push):/m.test(validation));
-  assert.ok(validation.includes("pr_number:"));\n  assert.ok(validation.includes("issue_comment:"));\n  assert.ok(validation.includes("/validate-workspace"));
+  assert.ok(validation.includes("pr_number:"));
+  assert.ok(validation.includes("issue_comment:"));
+  assert.ok(validation.includes("/validate-workspace"));
+  assert.ok(validation.includes('event.comment.body !== "/validate-workspace"'));
+  assert.ok(validation.includes("event.comment.author_association"));
+  assert.ok(validation.includes("steps.target.outputs.validation_sha"));
   assert.ok(validation.includes("Run this trusted workflow from main"));
   assert.ok(validation.includes("github.rest.checks.create"));
   assert.ok(validation.includes('name: "Main validation"'));

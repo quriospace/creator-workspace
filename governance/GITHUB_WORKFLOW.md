@@ -34,7 +34,7 @@ Fork PRs are not currently eligible; the PR branch must be in this repository. D
 
 ## Preview procedure
 
-1. Dispatch PR validation and wait for **PR validation** to succeed on the current PR HEAD.
+1. Comment exactly `/validate-workspace` and wait for **PR validation** to succeed on the current PR HEAD.
 2. Comment exactly `/deploy-preview` on the open PR as an owner, member or collaborator.
 3. Preview independently verifies the current PR HEAD's latest successful check before building. It builds the prospective merge commit and deploys with trusted configuration; PR-controlled build code does not receive Cloudflare deployment credentials.
 4. Verify the PR-specific Preview URL with synthetic, disposable data. Resource and security details are in [PR Preview environment](PREVIEW_ENVIRONMENT.md).
@@ -72,4 +72,4 @@ The value is passed directly to GitHub Actions. A typo or unavailable label may 
 
 ## Bootstrap and testing
 
-A `workflow_dispatch` workflow must exist on the default branch to be dispatchable. A new manual workflow revision can be tested on a selected branch only after its workflow file exists on the default branch. Keep bootstrap testing separate from merging the feature PR; do not temporarily push the full PR to `main` or rewrite shared history merely to test workflow syntax. Prefer actionlint and policy tests on the task branch, then test non-production dispatches on a dedicated test ref once the workflow is available. Never test Production deployment or real Cloudflare cleanup against live resources without an explicit approved test plan.
+A workflow using `issue_comment` must exist on the default branch to receive comment events. For a controlled pre-merge test, temporarily add only the required workflow definitions to `main` in a clearly labelled bootstrap commit; then remove that bootstrap change with a normal revert commit after testing. Do not reset or force-push `main`, and do not merge the feature PR until its validation is complete. The comment-triggered validation runs the workflow from `main` but checks out the exact PR HEAD, so it exercises the PR's tests and workflow policy. Test Preview only against the intended isolated PR Preview resources. Never test Production deployment or cleanup against live resources without an explicit approved test plan.

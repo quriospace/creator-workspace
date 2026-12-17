@@ -85,5 +85,7 @@ test("manual validation resolves a PR or main comparison base",()=>{
   assert.ok(workflow.startsWith("name: Validate workspace\non:\n  workflow_dispatch:"));
   assert.ok(workflow.includes("VALIDATION_BASE_SHA: ${{ needs.scope.outputs.validation_base_sha }}"));
   assert.ok(workflow.includes("Resolve and register the exact validation target"));
+  assert.ok(workflow.includes("issue_comment:"));
+  assert.ok(workflow.includes("/validate-workspace"));
   assert.doesNotMatch(workflow,/^  (?:pull_request|push):/m);
 });
