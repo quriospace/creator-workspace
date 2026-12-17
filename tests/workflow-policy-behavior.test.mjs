@@ -156,7 +156,7 @@ test("Preview cleanup dispatch is restricted to the default branch and only the 
   assert.notEqual(shellStart, -1, "cleanup workflow must define the missing-Preview classifier");
   const shellEnd = cleanup.indexOf("\n          }", shellStart);
   assert.notEqual(shellEnd, -1, "missing-Preview classifier must be terminated");
-  const shellFunction = cleanup.slice(shellStart + 10, shellEnd + 11);
+  const shellFunction = cleanup.slice(shellStart + 10, shellEnd + 12);
   const isMissing = output => {
     try {
       execFileSync("bash", ["-c", shellFunction + "\nis_missing_preview_error \"$1\"", "test", output]);
