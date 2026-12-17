@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { detectScope } from "../scripts/detect-validation-scope.mjs";
-const empty = { workspace:false, backend:false, browser:false, release:false, release_tags:false };
+const empty = { workspace:false, backend:false, browser:false, release:false };
 const expected = values => ({ ...empty, ...values });
 const all = { workspace:true, backend:true, browser:true, release:true };
 const cases = [
@@ -24,6 +24,13 @@ const cases = [
   ["route validator",["scripts/validate-preview-artifact.mjs"],{workspace:true}],
   ["site route assembly",["scripts/build-site.sh"],{workspace:true}],
   ["runtime unit test",["tests/runtime.test.ts"],{workspace:true}],
+  ["Turnstile runtime test",["tests/turnstile.test.ts"],{workspace:true}],
+  ["Supabase data runtime test",["tests/supabase-data.test.ts"],{workspace:true}],
+  ["Preview Worker router test",["tests/preview-worker-router.test.mjs"],{workspace:true}],
+  ["Preview OAuth scope test",["tests/preview-mcp-oauth-scope.test.mjs"],{workspace:true}],
+  ["Preview OAuth Turnstile test",["tests/preview-mcp-oauth-turnstile.test.mjs"],{workspace:true}],
+  ["deployment policy test",["tests/deployment-policy.test.mjs"],{workspace:true}],
+  ["repository governance test",["tests/governance.test.mjs"],{workspace:true}],
   ["runtime registry implementation",["scripts/generate-runtime-registry.mjs"],{workspace:true}],
   ["runtime schema",["schemas/project.schema.json"],{workspace:true,browser:true}],
   ["runtime registry test",["tests/runtime-registry.test.mjs"],{workspace:true}],
@@ -39,7 +46,7 @@ const cases = [
   ["project backend adapter",["projects/demo/src/lib/data.ts"],{backend:true,workspace:true,browser:true}],
   ["kit manifest",["kit/manifest.json"],{workspace:true}],
   ["release tag automation",["scripts/create-release-tags.sh"],{release:true}],
-  ["release request",["releases/requests/demo-v1.0.0.json"],{release:true,release_tags:true}],
+  ["release request",["releases/requests/demo-v1.0.0.json"],{release:true}],
   ["portfolio selection",["releases/portfolio.json"],{workspace:true,browser:true,release:true}],
   ["ignore rules",[".gitignore"],{workspace:true,browser:true}],
   ["root package config",["package.json"],{...all}]
@@ -59,7 +66,7 @@ test("unknown source, test, script and configuration paths fail safe",()=>{
   for(const file of ["new-root-config.toml","adapters/new-worker-adapter.ts","tests/new-suite.test.ts","scripts/new-tool.mjs",".github/dependabot.yml","config/runtime.json"]) assert.deepEqual(detectScope([file]),expected(all),file);
 });
 test("combined changes union selected jobs",()=>{
-  assert.deepEqual(detectScope(["governance/TESTING.md","scripts/project-routes.mjs","supabase/migrations/example.sql","releases/requests/demo-v1.0.0.json"]),expected({workspace:true,backend:true,release:true,release_tags:true}));
+  assert.deepEqual(detectScope(["governance/TESTING.md","scripts/project-routes.mjs","supabase/migrations/example.sql","releases/requests/demo-v1.0.0.json"]),expected({workspace:true,backend:true,release:true}));
 });
 test("runtime changes select workspace and browser validation",()=>{
   for(const file of ["platform/runtime/compose.ts","platform/runtime/contracts.ts","platform/runtime/router.ts"]) {
@@ -67,8 +74,8 @@ test("runtime changes select workspace and browser validation",()=>{
   }
 });
 test("manual full validation selects all validation jobs but no deployment action",()=>assert.deepEqual(detectScope([],{runAll:true}),expected(all)));
-test("unknown paths cannot erase immutable release-tag selection",()=>{
-  assert.deepEqual(detectScope(["releases/requests/demo-v1.0.0.json","config/new-runtime.toml"]),expected({...all,release_tags:true}));
+test("unknown paths cannot erase release-request validation selection",()=>{
+  assert.deepEqual(detectScope(["releases/requests/demo-v1.0.0.json","config/new-runtime.toml"]),expected(all));
 });
 test("root dependency lockfiles and Wrangler config select all validation jobs",()=>{
   for(const file of ["package.json","package-lock.json","npm-shrinkwrap.json","pnpm-lock.yaml","yarn.lock","bun.lock","bun.lockb","wrangler.jsonc"]) {

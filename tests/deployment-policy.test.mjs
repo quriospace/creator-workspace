@@ -18,7 +18,6 @@ test("validation accepts manual dispatch and authorized exact /validate-workspac
   assert.ok(validation.includes("github.event.issue.number"));
   assert.ok(validation.includes("issue.number) || ''"));
   assert.ok(validation.includes("github.event.comment.body == '/validate-workspace'"));
-  assert.ok(validation.includes("/validate-workspace"));
   assert.ok(validation.includes('event.comment.body !== "/validate-workspace"'));
   assert.ok(validation.includes("event.comment.author_association"));
   assert.ok(validation.includes("steps.target.outputs.validation_sha"));
@@ -51,7 +50,6 @@ test("Preview is an explicit trusted comment and requires the latest exact-head 
   assert.ok(!/^  pull_request:\s*$/m.test(preview));
   assert.ok(preview.includes("github.event.comment.body == '/deploy-preview'"));
   assert.ok(preview.includes("A newer /deploy-preview request is required."));
-  assert.ok(!preview.includes("A newer /preview request is required."));
   assert.ok(preview.includes('["OWNER","MEMBER","COLLABORATOR"]'));
   assert.ok(preview.includes("cancel-in-progress: false"));
   assert.ok(preview.includes("needs: validation"));

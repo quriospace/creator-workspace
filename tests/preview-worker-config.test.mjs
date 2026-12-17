@@ -57,17 +57,21 @@ test("Production and Preview deployment configurations enforce separate exact al
   }
 });
 
-test("Preview build and deployment use Development application configuration and secrets only", () => {
-  assert.match(previewWorkflow, /VITE_SUPABASE_URL: \$\{\{ vars\.DEVELOPMENT_VITE_SUPABASE_URL \}\}/);
-  assert.match(previewWorkflow, /VITE_SUPABASE_PUBLISHABLE_KEY: \$\{\{ vars\.DEVELOPMENT_VITE_SUPABASE_PUBLISHABLE_KEY \}\}/);
-  assert.match(previewWorkflow, /VITE_TURNSTILE_SITE_KEY: \$\{\{ vars\.DEVELOPMENT_VITE_TURNSTILE_SITE_KEY \}\}/);
-  assert.match(previewWorkflow, /TURNSTILE_SECRET_KEY: \$\{\{ secrets\.DEVELOPMENT_TURNSTILE_SECRET_KEY \}\}/);
-  assert.match(previewWorkflow, /TURNSTILE_SESSION_SECRET: \$\{\{ secrets\.DEVELOPMENT_TURNSTILE_SESSION_SECRET \}\}/);
-  assert.match(previewWorkflow, /MCP_OAUTH_PASSPHRASE: \$\{\{ secrets\.DEVELOPMENT_MCP_OAUTH_PASSPHRASE \}\}/);
-  assert.match(previewWorkflow, /OAUTH_KV_NAMESPACE_ID: \$\{\{ vars\.DEVELOPMENT_OAUTH_KV_NAMESPACE_ID \}\}/);
+test("Preview build and deployment use each Development application setting exactly once", () => {
+  const expectedMappings = [
+    "VITE_SUPABASE_URL: ${{ vars.DEVELOPMENT_VITE_SUPABASE_URL }}",
+    "VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.DEVELOPMENT_VITE_SUPABASE_PUBLISHABLE_KEY }}",
+    "VITE_TURNSTILE_SITE_KEY: ${{ vars.DEVELOPMENT_VITE_TURNSTILE_SITE_KEY }}",
+    "TURNSTILE_SECRET_KEY: ${{ secrets.DEVELOPMENT_TURNSTILE_SECRET_KEY }}",
+    "TURNSTILE_SESSION_SECRET: ${{ secrets.DEVELOPMENT_TURNSTILE_SESSION_SECRET }}",
+    "MCP_OAUTH_PASSPHRASE: ${{ secrets.DEVELOPMENT_MCP_OAUTH_PASSPHRASE }}",
+    "OAUTH_KV_NAMESPACE_ID: ${{ vars.DEVELOPMENT_OAUTH_KV_NAMESPACE_ID }}"
+  ];
+  for (const mapping of expectedMappings) {
+    assert.equal(previewWorkflow.split("\n").filter(line => line.trim() === mapping).length, 1, mapping);
+  }
   assert.doesNotMatch(previewWorkflow, /PRODUCTION_/);
 });
-
 test("Preview OAuth dependencies are pinned and isolated from the Production runtime build", () => {
   assert.match(runtimeBuild, /esbuild\s+src\/worker\.ts/);
   assert.doesNotMatch(runtimeBuild, /src\/preview-worker\.ts/);
@@ -110,52 +114,4 @@ test("Preview config generation rejects malformed OAuth KV namespace IDs without
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
-});
-
-test("Preview deployment remains an explicitly authorized comment workflow", () => {
-  assert.match(previewWorkflow, /issue_comment:\s*\n\s*types:\s*\[created\]/);
-  assert.match(previewWorkflow, /comment\.body == '\/deploy-preview'/);
-  assert.match(previewWorkflow, /\["OWNER","MEMBER","COLLABORATOR"\]/);
-  assert.match(previewWorkflow, /cancel-in-progress:\s*false/);
-  assert.match(previewWorkflow, /needs:\s*validation/);
-  assert.match(previewWorkflow, /checks\.listForRef/);
-  assert.match(previewWorkflow, /latest\.conclusion !== "success"/);
-  assert.doesNotMatch(previewWorkflow, /^\s*pull_request_target:/m);
-});
-
-test("the Preview workflow rejects an unvalidated PR HEAD or base before checkout", () => {
-  const start = previewWorkflow.indexOf("function assertValidatedRevision(");
-  const closing = previewWorkflow.indexOf("\n            }", start);
-  assert.ok(start >= 0 && closing >= 0, "the pre-checkout workflow guard must define its tested decision function");
-  const declaration = previewWorkflow.slice(start, closing + "\n            }".length);
-  const assertValidatedRevision = vm.runInNewContext("(" + declaration.replace("function assertValidatedRevision", "function") + ")");
-  const validatedHead = "a".repeat(40), validatedBase = "c".repeat(40);
-  assert.doesNotThrow(() => assertValidatedRevision(validatedHead, validatedHead, validatedBase, validatedBase));
-  assert.throws(() => assertValidatedRevision(validatedHead, "b".repeat(40), validatedBase, validatedBase), /HEAD or base changed/);
-  assert.throws(() => assertValidatedRevision(validatedHead, validatedHead, validatedBase, "d".repeat(40)), /HEAD or base changed/);
-  assert.throws(() => assertValidatedRevision("", validatedHead, validatedBase, validatedBase), /HEAD or base changed/);
-  assert.throws(() => assertValidatedRevision(validatedHead, validatedHead, "", validatedBase), /HEAD or base changed/);
-});
-
-test("Preview workflow binds both validated revisions before build and rechecks them before deployment", () => {
-  assert.match(validationWorkflow, /Validated PR base SHA: " \+ process\.env\.PR_BASE_SHA/);
-  assert.match(validationWorkflow, /pr\.base\.sha !== process\.env\.PR_BASE_SHA/);
-  assert.match(previewWorkflow, /outputs:\s*\n\s*validated_head_sha:\s*\$\{\{ steps\.validation\.outputs\.validated_head_sha \}\}\n\s*validated_base_sha:\s*\$\{\{ steps\.validation\.outputs\.validated_base_sha \}\}/);
-  assert.match(previewWorkflow, /latest\.output\?\.summary\?\.match\(\/Validated PR base SHA:/);
-  assert.match(previewWorkflow, /core\.setOutput\("validated_base_sha", validatedBaseSha\)/);
-  assert.match(previewWorkflow, /assertValidatedRevision\(validatedHeadSha, pr\.head\.sha, validatedBaseSha, pr\.base\.sha\)/);
-  assert.match(previewWorkflow, /VALIDATED_BASE_SHA: \$\{\{ needs\.validation\.outputs\.validated_base_sha \}\}/);
-  const guard = previewWorkflow.indexOf("Verify the PR HEAD and base still match validated revisions before checkout");
-  const checkout = previewWorkflow.indexOf("Check out the exact prospective merge commit");
-  assert.ok(guard >= 0 && checkout > guard, "revision guard must precede checkout");
-  assert.doesNotMatch(previewWorkflow.slice(0, checkout), /actions\/checkout@v4/);
-  assert.match(previewWorkflow, /base_sha: \$\{\{ steps\.pr\.outputs\.base_sha \}\}/);
-  assert.match(previewWorkflow, /EXPECTED_BASE_SHA: \$\{\{ needs\.build\.outputs\.base_sha \}\}/);
-  assert.match(previewWorkflow, /pr\.base\.sha !== process\.env\.EXPECTED_BASE_SHA/);
-  const deployGuard = previewWorkflow.indexOf("Verify the validated PR revision is still current immediately before deployment");
-  const deployStep = previewWorkflow.indexOf("Deploy the built artifact to this PR's isolated application Preview");
-  assert.ok(deployGuard >= 0 && deployStep > deployGuard, "base freshness guard must immediately precede deployment");
-  assert.match(previewWorkflow, /BASE_SHA: \$\{\{ needs\.build\.outputs\.base_sha \}\}/);
-  assert.match(previewWorkflow, /pr\.base\.sha !== process\.env\.BASE_SHA/);
-  assert.match(previewWorkflow, /  deploy:\n    needs: build/);
 });

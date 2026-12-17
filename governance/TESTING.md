@@ -20,3 +20,26 @@ Validation, Preview deployment and Production deployment are separate decisions.
 The Preview artifact validator checks the compiled Worker, public portfolio and project manifests, normalized route uniqueness, public/private artifact boundaries and forbidden files. Home is a normal project at the root route; Preview validation no longer depends on the retired generated `creator/profile.json`.
 
 Each project is built independently from its own package manifest and build script. The workspace runtime registry consumes compiled project server artifacts, not project source files. Backend checks are static; the synthetic two-user RLS and event-trigger SQL scripts remain manual Development database tests.
+
+
+## Local test tiers
+
+Use Node 22. The fast suite is dependency-light and can run directly from a checkout without installing workspace packages:
+
+```sh
+npm run test:fast
+```
+
+It runs the change-scope, route, Preview configuration and revision-policy, OAuth, deployment-policy and repository-governance tests. These are real tests against the files in the current checkout; no GitHub validation action is needed to execute them.
+
+The remaining runtime, registry, AI Inference and Learning Assistant suites run after workspace dependencies are installed:
+
+```sh
+npm install --no-package-lock --no-audit --no-fund
+npm run test:runtime
+npm run test:runtime-registry
+npm run test:ai-inference
+npm run test:learning-assistant
+```
+
+These commands provide local feedback only. They do not create or complete the GitHub PR/Main validation check, verify Actions permissions and runner context, exercise workflow dispatch/comment authorization, or validate deployment-environment secrets. The explicit GitHub validation workflow remains authoritative for merge and deployment decisions; use the documented `/validate-workspace` request for PR validation.

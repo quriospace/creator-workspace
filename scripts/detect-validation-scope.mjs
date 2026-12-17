@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-const GROUPS = ["workspace", "backend", "browser", "release", "release_tags"];
+const GROUPS = ["workspace", "backend", "browser", "release"];
 const VALIDATION_GROUPS = ["workspace", "backend", "browser", "release"];
 const emptyScope = () => Object.fromEntries(GROUPS.map(group => [group, false]));
 const fullValidation = () => Object.fromEntries(VALIDATION_GROUPS.map(group => [group, true]));
@@ -39,7 +39,7 @@ export function detectScope(files, { runAll = false } = {}) {
       continue;
     }
     if (/^releases\/requests\/[^/]+\.json$/.test(file)) {
-      scope.release = true; scope.release_tags = true; continue;
+      scope.release = true; continue;
     }
     if (file.startsWith(".github/workflows/") || file.startsWith(".github/actions/")) {
       selectAllValidation(scope); continue;
@@ -65,9 +65,14 @@ export function detectScope(files, { runAll = false } = {}) {
       scope.browser = true; continue;
     }
     if (file.startsWith("tests/")) {
-      if (["tests/validation-scope.test.mjs", "tests/project-routes.test.mjs",
-        "tests/runtime.test.ts", "tests/runtime-registry.test.mjs", "tests/ai-inference.test.ts", "tests/learning-assistant.test.ts",
-        "tests/preview-worker-config.test.mjs", "tests/preview-worker-routing.test.mjs"].includes(file)) scope.workspace = true;
+      if ([
+        "tests/validation-scope.test.mjs", "tests/project-routes.test.mjs",
+        "tests/runtime.test.ts", "tests/runtime-registry.test.mjs", "tests/turnstile.test.ts", "tests/supabase-data.test.ts",
+        "tests/ai-inference.test.ts", "tests/learning-assistant.test.ts",
+        "tests/preview-worker-config.test.mjs", "tests/preview-worker-router.test.mjs",
+        "tests/preview-mcp-oauth-scope.test.mjs", "tests/preview-mcp-oauth-turnstile.test.mjs",
+        "tests/deployment-policy.test.mjs", "tests/governance.test.mjs"
+      ].includes(file)) scope.workspace = true;
       else if (file === "tests/release-requests.test.mjs") scope.release = true;
       else selectAllValidation(scope);
       continue;
