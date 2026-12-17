@@ -4,6 +4,8 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import vm from "node:vm";
+
 
 const read = file => readFileSync(new URL("../" + file, import.meta.url), "utf8");
 const config = JSON.parse(read("wrangler.preview.jsonc"));
@@ -13,6 +15,14 @@ const previewBuild = read("scripts/build-preview.sh");
 const previewWorkerBuild = read("scripts/build-preview-worker.sh");
 const previewConfigScript = new URL("../scripts/prepare-preview-wrangler-config.mjs", import.meta.url);
 const previewWorkflow = read(".github/workflows/deploy-preview.yml");
+const deploymentPolicyStart = previewWorkflow.indexOf("const productionExpected = {");
+const deploymentPolicyEnd = previewWorkflow.indexOf("const production = JSON.parse", deploymentPolicyStart);
+assert.ok(deploymentPolicyStart >= 0 && deploymentPolicyEnd > deploymentPolicyStart, "trusted deployment policy must be present in the workflow");
+const deploymentPolicySource = previewWorkflow.slice(deploymentPolicyStart, deploymentPolicyEnd);
+const { validatePreviewDeploymentConfigs } = vm.runInNewContext(
+  "(() => { " + deploymentPolicySource + "; return { validatePreviewDeploymentConfigs: (production, preview) => validatePreviewDeploymentConfigs(JSON.parse(production), JSON.parse(preview)) }; })()",
+  { assert }
+);
 
 test("Preview config enables worker-first assets and the OAuth-protected official MCP", () => {
   assert.deepEqual(config.previews.ai, { binding: "AI" });
@@ -25,11 +35,36 @@ test("Preview config enables worker-first assets and the OAuth-protected officia
   assert.deepEqual(config.assets.run_worker_first, ["/*"]);
 });
 
-test("Preview-only bindings remain isolated from Production Wrangler config", () => {
-  assert.deepEqual(productionConfig.previews, {});
-  assert.equal("browser" in (productionConfig.previews ?? {}), false);
-  assert.equal("durable_objects" in (productionConfig.previews ?? {}), false);
-  assert.ok(!productionConfig.compatibility_flags?.includes("no_websocket_standard_binary_type"));
+test("Production and Preview deployment configurations enforce separate exact allowlists", () => {
+  assert.doesNotThrow(() => validatePreviewDeploymentConfigs(JSON.stringify(productionConfig), JSON.stringify(config)));
+  const productionSecretLeak = structuredClone(productionConfig);
+  productionSecretLeak.vars = { PRODUCTION_API_SECRET: "must-not-enter-preview" };
+  assert.throws(() => validatePreviewDeploymentConfigs(JSON.stringify(productionSecretLeak), JSON.stringify(config)), /Production Wrangler config/);
+
+  for (const mutate of [
+    candidate => { candidate.vars = { PRODUCTION_API_SECRET: "leak" }; },
+    candidate => { candidate.env = { production: { vars: { API_SECRET: "leak" } } }; },
+    candidate => { candidate.r2_buckets = [{ binding: "PRODUCTION_DATA", bucket_name: "private" }]; },
+    candidate => { candidate.d1_databases = [{ binding: "PRODUCTION_DB", database_id: "private" }]; },
+    candidate => { candidate.services = [{ binding: "PRODUCTION_SERVICE", service: "private" }]; },
+    candidate => { candidate.previews.vars.PRODUCTION_API_SECRET = "leak"; },
+    candidate => { candidate.previews.kv_namespaces = [{ binding: "PRODUCTION_KV", id: "private" }]; }
+  ]) {
+    const contaminated = structuredClone(config);
+    mutate(contaminated);
+    assert.throws(() => validatePreviewDeploymentConfigs(JSON.stringify(productionConfig), JSON.stringify(contaminated)));
+  }
+});
+
+test("Preview build and deployment use Development application configuration and secrets only", () => {
+  assert.match(previewWorkflow, /VITE_SUPABASE_URL: \$\{\{ vars\.DEVELOPMENT_VITE_SUPABASE_URL \}\}/);
+  assert.match(previewWorkflow, /VITE_SUPABASE_PUBLISHABLE_KEY: \$\{\{ vars\.DEVELOPMENT_VITE_SUPABASE_PUBLISHABLE_KEY \}\}/);
+  assert.match(previewWorkflow, /VITE_TURNSTILE_SITE_KEY: \$\{\{ vars\.DEVELOPMENT_VITE_TURNSTILE_SITE_KEY \}\}/);
+  assert.match(previewWorkflow, /TURNSTILE_SECRET_KEY: \$\{\{ secrets\.DEVELOPMENT_TURNSTILE_SECRET_KEY \}\}/);
+  assert.match(previewWorkflow, /TURNSTILE_SESSION_SECRET: \$\{\{ secrets\.DEVELOPMENT_TURNSTILE_SESSION_SECRET \}\}/);
+  assert.match(previewWorkflow, /MCP_OAUTH_PASSPHRASE: \$\{\{ secrets\.DEVELOPMENT_MCP_OAUTH_PASSPHRASE \}\}/);
+  assert.match(previewWorkflow, /OAUTH_KV_NAMESPACE_ID: \$\{\{ vars\.DEVELOPMENT_OAUTH_KV_NAMESPACE_ID \}\}/);
+  assert.doesNotMatch(previewWorkflow, /PRODUCTION_/);
 });
 
 test("Preview OAuth dependencies are pinned and isolated from the Production runtime build", () => {
@@ -85,4 +120,31 @@ test("Preview deployment remains an explicitly authorized comment workflow", () 
   assert.match(previewWorkflow, /checks\.listForRef/);
   assert.match(previewWorkflow, /latest\.conclusion !== "success"/);
   assert.doesNotMatch(previewWorkflow, /^\s*pull_request_target:/m);
+});
+
+test("the Preview workflow rejects a freshly fetched PR HEAD that was not validated", () => {
+  const start = previewWorkflow.indexOf("function assertValidatedHead(");
+  const closing = previewWorkflow.indexOf("\n            }", start);
+  assert.ok(start >= 0 && closing >= 0, "the pre-checkout workflow guard must define its tested decision function");
+  const declaration = previewWorkflow.slice(start, closing + "\n            }".length);
+  const assertValidatedHead = vm.runInNewContext("(" + declaration.replace("function assertValidatedHead", "function") + ")");
+  const validated = "a".repeat(40);
+  assert.doesNotThrow(() => assertValidatedHead(validated, validated));
+  assert.throws(() => assertValidatedHead(validated, "b".repeat(40)), /not validated/);
+  assert.throws(() => assertValidatedHead("", "b".repeat(40)), /not validated/);
+  assert.throws(() => assertValidatedHead(validated, "invalid-sha"), /not validated/);
+});
+
+test("Preview workflow hands the validated SHA to a pre-checkout HEAD guard", () => {
+  assert.match(previewWorkflow, /outputs:\s*\n\s*validated_head_sha:\s*\$\{\{ steps\.validation\.outputs\.validated_head_sha \}\}/);
+  assert.match(previewWorkflow, /core\.setOutput\("validated_head_sha", pr\.head\.sha\)/);
+  assert.match(previewWorkflow, /assertValidatedHead\(validatedHeadSha, pr\.head\.sha\)/);
+  assert.match(previewWorkflow, /VALIDATED_HEAD_SHA:\s*\$\{\{ needs\.validation\.outputs\.validated_head_sha \}\}/);
+  assert.match(previewWorkflow, /VALIDATED_HEAD_SHA: \$\{\{ needs\.validation\.outputs\.validated_head_sha \}\}/);
+  assert.doesNotMatch(previewWorkflow.slice(0, previewWorkflow.indexOf("Verify the PR HEAD still matches the validated commit before checkout")), /actions\/checkout@v4/);
+  assert.ok(previewWorkflow.indexOf("Verify the PR HEAD still matches the validated commit before checkout") <
+    previewWorkflow.indexOf("Check out the exact prospective merge commit"));
+  assert.match(previewWorkflow, /ref:\s*\$\{\{ steps\.pr\.outputs\.merge_sha \}\}/);
+  assert.match(previewWorkflow, /EXPECTED_HEAD_SHA:\s*\$\{\{ needs\.build\.outputs\.head_sha \}\}/);
+  assert.match(previewWorkflow, /  deploy:\n    needs: build/);
 });

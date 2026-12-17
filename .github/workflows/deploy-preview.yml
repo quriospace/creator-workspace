@@ -9,6 +9,8 @@ concurrency:
 
 jobs:
   validation:
+    outputs:
+      validated_head_sha: ${{ steps.validation.outputs.validated_head_sha }}
     if: >-
       ${{ github.event_name == 'issue_comment' &&
           github.event.issue.pull_request &&
@@ -21,6 +23,7 @@ jobs:
       pull-requests: read
     steps:
       - name: Verify the latest successful PR validation for the exact PR HEAD
+        id: validation
         uses: actions/github-script@v7
         with:
           script: |
@@ -43,6 +46,7 @@ jobs:
             if (!latest || latest.status !== "completed" || latest.conclusion !== "success") {
               throw new Error("The latest explicit PR validation check for PR HEAD " + pr.head.sha + " is not successful. Comment /validate-workspace on this PR, wait for its check to pass, then retry /deploy-preview.");
             }
+            core.setOutput("validated_head_sha", pr.head.sha);
             core.notice("PR #" + pr.number + " HEAD " + pr.head.sha + " passed validation in check " + latest.id + ".");
 
   build:
@@ -63,27 +67,37 @@ jobs:
       head_ref: ${{ steps.pr.outputs.head_ref }}
       head_repo: ${{ steps.pr.outputs.head_repo }}
     steps:
-      - name: Resolve the open PR and its prospective merge commit
+      - name: Verify the PR HEAD still matches the validated commit before checkout
         id: pr
         uses: actions/github-script@v7
+        env:
+          VALIDATED_HEAD_SHA: ${{ needs.validation.outputs.validated_head_sha }}
         with:
           script: |
-            const number = context.issue.number;
             const { data: pr } = await github.rest.pulls.get({
               owner: context.repo.owner,
               repo: context.repo.repo,
-              pull_number: number
+              pull_number: context.issue.number
             });
             const baseRepository = context.repo.owner + "/" + context.repo.repo;
-            if (pr.state !== "open") throw new Error("The pull request must be open.");
-            if (pr.base.repo.full_name !== baseRepository) {
-              throw new Error("The pull request must target this repository.");
+            const validatedHeadSha = process.env.VALIDATED_HEAD_SHA;
+            function assertValidatedHead(validated, current) {
+              if (!/^[0-9a-f]{40}$/i.test(validated || "") ||
+                  !/^[0-9a-f]{40}$/i.test(current || "") ||
+                  current !== validated) {
+                throw new Error("PR HEAD changed after validation. The current HEAD is not validated; comment /validate-workspace, wait for it to pass, then retry /deploy-preview.");
+              }
             }
-            if (!pr.head.repo) throw new Error("The pull request source repository is unavailable.");
+            assertValidatedHead(validatedHeadSha, pr.head.sha);
+            if (pr.state !== "open" || pr.base.ref !== "main" ||
+                pr.base.repo.full_name !== baseRepository ||
+                !pr.head.repo || pr.head.repo.full_name !== baseRepository) {
+              throw new Error("Preview requires an open same-repository PR targeting main.");
+            }
             if (pr.mergeable !== true || !pr.merge_commit_sha) {
               throw new Error("GitHub has not produced a clean prospective merge commit. Resolve conflicts and retry /deploy-preview.");
             }
-            core.setOutput("head_sha", pr.head.sha);
+            core.setOutput("head_sha", validatedHeadSha);
             core.setOutput("merge_sha", pr.merge_commit_sha);
             core.setOutput("head_ref", pr.head.ref);
             core.setOutput("head_repo", pr.head.repo.full_name);
@@ -175,9 +189,6 @@ jobs:
           import assert from "node:assert/strict";
           import fs from "node:fs";
 
-          // The artifact comes from an untrusted PR. Compare the complete parsed
-          // documents with trusted, exact schemas: unknown keys and every
-          // additional binding type are rejected by the same deep comparison.
           const productionExpected = {
             "$schema": "node_modules/wrangler/config-schema.json",
             name: "creator-workspace-kit",
@@ -225,27 +236,29 @@ jobs:
           function validateExact(actual, expected, label) {
             assert.deepStrictEqual(actual, expected, label + " must match the complete trusted Wrangler schema");
           }
-          function expectRejected(mutator, label) {
-            const candidate = structuredClone(previewExpected);
-            mutator(candidate);
-            assert.throws(() => validateExact(candidate, previewExpected, label), label + " must be rejected");
-          }
+          function validatePreviewDeploymentConfigs(production, preview) {
+            validateExact(production, productionExpected, "Production Wrangler config");
+            validateExact(preview, previewExpected, "Preview Wrangler config");
 
-          // Negative policy tests run in the trusted deployment job on every
-          // Preview request, so additions to this allowlist cannot silently
-          // weaken the deployment boundary.
-          expectRejected(config => { config.r2_buckets = [{ binding: "EXTRA", bucket_name: "attacker-controlled" }]; }, "unexpected R2 binding");
-          expectRejected(config => { config.d1_databases = [{ binding: "EXTRA", database_id: "attacker-controlled" }]; }, "unexpected D1 binding");
-          expectRejected(config => { config.services = [{ binding: "EXTRA", service: "attacker-controlled" }]; }, "unexpected service binding");
-          expectRejected(config => { config.previews.vars.EXTRA = "unexpected"; }, "unexpected Preview variable");
-          expectRejected(config => { config.previews.ai.extra = "unexpected"; }, "unexpected nested AI binding property");
-          expectRejected(config => { config.assets.extra = true; }, "unexpected nested assets property");
-          expectRejected(config => { config.unrecognized_top_level = true; }, "unexpected top-level property");
+            // Keep the negative policy checks alongside the trusted schema. The
+            // test suite executes this same function against malicious variants.
+            function expectRejected(mutator, label) {
+              const candidate = JSON.parse(JSON.stringify(previewExpected));
+              mutator(candidate);
+              assert.throws(() => validateExact(candidate, previewExpected, label), label + " must be rejected");
+            }
+            expectRejected(config => { config.r2_buckets = [{ binding: "EXTRA", bucket_name: "attacker-controlled" }]; }, "unexpected R2 binding");
+            expectRejected(config => { config.d1_databases = [{ binding: "EXTRA", database_id: "attacker-controlled" }]; }, "unexpected D1 binding");
+            expectRejected(config => { config.services = [{ binding: "EXTRA", service: "attacker-controlled" }]; }, "unexpected service binding");
+            expectRejected(config => { config.previews.vars.EXTRA = "unexpected"; }, "unexpected Preview variable");
+            expectRejected(config => { config.previews.ai.extra = "unexpected"; }, "unexpected nested AI binding property");
+            expectRejected(config => { config.assets.extra = true; }, "unexpected nested assets property");
+            expectRejected(config => { config.unrecognized_top_level = true; }, "unexpected top-level property");
+          }
 
           const production = JSON.parse(fs.readFileSync("_preview-config/wrangler.jsonc", "utf8"));
           const preview = JSON.parse(fs.readFileSync("_preview-config/wrangler.preview.jsonc", "utf8"));
-          validateExact(production, productionExpected, "Production Wrangler config");
-          validateExact(preview, previewExpected, "Preview Wrangler config");
+          validatePreviewDeploymentConfigs(production, preview);
           console.log("Trusted Wrangler allowlist and negative policy tests passed.");
           NODE
           cp _preview-config/wrangler.preview.jsonc wrangler.preview.jsonc
