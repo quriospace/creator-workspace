@@ -53,7 +53,7 @@ const item=selection.projects[0];
   if(manifest.server_entry&&!existsSync(path.join(dist,"server.js")))throw new Error(item.id+" did not produce dist/server.js");
   if(assembleSite){
   const routePrefix=normalizeProjectRoute(manifest.route_prefix??("/projects/"+item.id));
-  const publicDir=path.join(outputPaths.site,routePrefix.replace(/^\\/+|\\/+$/g,""));
+  const publicDir=path.join(outputPaths.site,routePrefix.replace(/^\/+|\/+$/g,""));
   mkdirSync(publicDir,{recursive:true});
   for(const entry of readdirSync(dist))if(entry!=="server.js")cpSync(path.join(dist,entry),path.join(publicDir,entry),{recursive:true});
   }
