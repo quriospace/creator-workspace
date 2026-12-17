@@ -59,17 +59,22 @@ These lifecycle actions are automatic by design. They do not trigger Preview or 
 
 ## Runner selection
 
-Every workflow job uses this expression:
+Every job in the validation, Preview, Production and post-merge workflows uses this expression:
 
 ```yaml
 runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
 ```
 
-- Unset/empty `PREFERRED_RUNNER` selects GitHub-hosted `ubuntu-latest`.
-- Set it to `self-hosted` to select a runner carrying the `self-hosted` label.
-- Other exact runner labels supported by the repository can also be passed through.
+To use a self-hosted runner, add a **repository variable** (not a secret) under **Settings → Secrets and variables → Actions → Variables**:
 
-The value is passed directly to GitHub Actions. A typo or unavailable label may leave a job queued rather than selecting a fallback. There is deliberately no automatic cross-runner fallback. Self-hosted runners must be isolated appropriately for executing PR-controlled validation and build code.
+- Name: `PREFERRED_RUNNER`
+- Value: `self-hosted`
+
+The runner must be registered to this repository (or an accessible organization runner group), online, and have the standard `self-hosted` label. GitHub's default self-hosted labels also identify its OS and architecture, but this workflow currently passes one label string, so the configured value must match a label on an eligible runner. Leave the variable unset or empty to use GitHub-hosted `ubuntu-latest`.
+
+**Security warning:** this is a global runner choice. It routes validation, untrusted PR-controlled builds, Preview deployment, Production deployment and post-merge jobs to the selected runner. Deployment jobs can receive Cloudflare credentials and Production secrets. Do not use a personal workstation or a persistent runner with access to personal files, credentials or sensitive internal networks. Use an isolated, least-privilege, preferably ephemeral runner with restricted network access and clean state between jobs. Restrict who can change the repository variable and who can dispatch deployment workflows.
+
+A single self-hosted runner executes only one job at a time, so the parallel validation groups will queue and take longer. The Playwright install step uses Linux system dependencies on Linux and the standard browser install on macOS. Linux and macOS self-hosted runners are supported; the runner must have a compatible architecture and enough disk space for Node dependencies and browser downloads. A runner that is offline, inaccessible, or lacks the requested label leaves jobs queued. There is deliberately no automatic cross-runner fallback.
 
 ## Bootstrap and testing
 

@@ -2,10 +2,15 @@
 set -euo pipefail
 before="${GITHUB_EVENT_BEFORE:?GITHUB_EVENT_BEFORE is required}"
 after="${GITHUB_SHA:?GITHUB_SHA is required}"
+changes=()
 if [[ "$before" =~ ^0+$ ]]; then
-  mapfile -t changes < <(git diff-tree --root --no-commit-id --name-status -r "$after" -- releases/requests)
+  while IFS= read -r change; do
+    changes+=("$change")
+  done < <(git diff-tree --root --no-commit-id --name-status -r "$after" -- releases/requests)
 else
-  mapfile -t changes < <(git diff --name-status "$before" "$after" -- releases/requests)
+  while IFS= read -r change; do
+    changes+=("$change")
+  done < <(git diff --name-status "$before" "$after" -- releases/requests)
 fi
 requests=()
 for change in "${changes[@]}"; do

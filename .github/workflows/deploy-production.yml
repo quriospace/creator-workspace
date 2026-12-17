@@ -23,12 +23,21 @@ jobs:
       validation_run_id: ${{ steps.validation.outputs.run_id }}
     steps:
       - name: Require an explicit Production confirmation from main
+        uses: actions/github-script@v7
         env:
           REQUESTED_REF: ${{ github.ref }}
           CONFIRM_PRODUCTION: ${{ inputs.confirm_production }}
-        run: |
-          test "$REQUESTED_REF" = "refs/heads/main" || { echo "Production can only be dispatched from main."; exit 1; }
-          test "$CONFIRM_PRODUCTION" = "true" || { echo "Set confirm_production to true to authorize this deployment."; exit 1; }
+        with:
+          script: |
+            function assertProductionDispatch(requestedRef, confirmation) {
+              if (requestedRef !== "refs/heads/main") {
+                throw new Error("Production can only be dispatched from main.");
+              }
+              if (confirmation !== "true") {
+                throw new Error("Set confirm_production to true to authorize this deployment.");
+              }
+            }
+            assertProductionDispatch(process.env.REQUESTED_REF, process.env.CONFIRM_PRODUCTION);
       - name: Find successful validation for this exact main commit
         id: validation
         uses: actions/github-script@v7
@@ -40,12 +49,20 @@ jobs:
               ref: context.sha,
               per_page: 100
             });
-            const latest = data.check_runs
-              .filter(check => check.name === "Main validation" && check.app?.slug === "github-actions")
-              .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0];
-            if (!latest || latest.status !== "completed" || latest.conclusion !== "success") {
-              throw new Error("The latest explicit Main validation check for " + context.sha + " is not successful. Dispatch Validate workspace from main without a PR number and retry.");
+            function requireLatestSuccessfulCheck(checkRuns, checkName, failureMessage) {
+              const latest = checkRuns
+                .filter(check => check.name === checkName && check.app?.slug === "github-actions")
+                .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0];
+              if (!latest || latest.status !== "completed" || latest.conclusion !== "success") {
+                throw new Error(failureMessage || ("The latest explicit " + checkName + " check is not successful."));
+              }
+              return latest;
             }
+            const latest = requireLatestSuccessfulCheck(
+              data.check_runs,
+              "Main validation",
+              "The latest explicit Main validation check for " + context.sha + " is not successful. Dispatch Validate workspace from main without a PR number and retry."
+            );
             core.setOutput("run_id", String(latest.id));
             core.notice("Validated main SHA " + context.sha + " in check " + latest.id + ".");
 
@@ -219,6 +236,12 @@ jobs:
         with:
           node-version: 22
       - run: npm install --no-package-lock --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - name: Install Playwright Chromium
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            npx playwright install --with-deps chromium
+          else
+            npx playwright install chromium
+          fi
       - name: Smoke-test production after deployment
         run: npx playwright test tests/e2e/portfolio-smoke.spec.ts

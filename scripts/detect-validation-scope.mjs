@@ -71,7 +71,7 @@ export function detectScope(files, { runAll = false } = {}) {
         "tests/ai-inference.test.ts", "tests/learning-assistant.test.ts",
         "tests/preview-worker-config.test.mjs", "tests/preview-revision-guard.test.mjs", "tests/preview-worker-router.test.mjs",
         "tests/preview-mcp-oauth-scope.test.mjs", "tests/preview-mcp-oauth-turnstile.test.mjs",
-        "tests/deployment-policy.test.mjs", "tests/governance.test.mjs"
+        "tests/deployment-policy.test.mjs", "tests/workflow-policy-behavior.test.mjs", "tests/governance.test.mjs"
       ].includes(file)) scope.workspace = true;
       else if (file === "tests/release-requests.test.mjs") scope.release = true;
       else selectAllValidation(scope);

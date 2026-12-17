@@ -53,6 +53,9 @@ const cases = [
   ["root package config",["package.json"],{...all}]
 ];
 for (const [name,files,scopes] of cases) test("scope mapping: "+name,()=>assert.deepEqual(detectScope(files),expected(scopes)));
+test("workflow policy behavior tests select workspace validation",()=>{
+  assert.deepEqual(detectScope(["tests/workflow-policy-behavior.test.mjs"]),expected({workspace:true}));
+});
 test("known documentation-only changes select no application jobs",()=>{
   assert.deepEqual(detectScope(["README.md","AGENTS.md","governance/TESTING.md","docs/architecture.md","releases/requests/README.md","LICENSE","NOTICE.txt"]),empty);
 });

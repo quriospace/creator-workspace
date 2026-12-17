@@ -28,25 +28,49 @@ jobs:
         uses: actions/github-script@v7
         with:
           script: |
+            function isAuthorizedPreviewComment(event) {
+              return Boolean(
+                event.issue?.pull_request &&
+                event.issue.state === "open" &&
+                event.comment?.body === "/deploy-preview" &&
+                ["OWNER", "MEMBER", "COLLABORATOR"].includes(event.comment.author_association)
+              );
+            }
+            if (!isAuthorizedPreviewComment(context.payload)) {
+              throw new Error("Preview requires an exact /deploy-preview comment from an owner, member or collaborator on an open PR.");
+            }
+            function requireLatestSuccessfulCheck(checkRuns, checkName, failureMessage) {
+              const latest = checkRuns
+                .filter(check => check.name === checkName && check.app?.slug === "github-actions")
+                .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0];
+              if (!latest || latest.status !== "completed" || latest.conclusion !== "success") {
+                throw new Error(failureMessage || ("The latest explicit " + checkName + " check is not successful."));
+              }
+              return latest;
+            }
+            function isEligiblePreviewPullRequest(pr, repositoryFullName) {
+              return Boolean(
+                pr?.state === "open" &&
+                pr.base?.ref === "main" &&
+                pr.base.repo?.full_name === repositoryFullName &&
+                pr.head.repo?.full_name === repositoryFullName
+              );
+            }
             const { data: pr } = await github.rest.pulls.get({
               owner: context.repo.owner, repo: context.repo.repo, pull_number: context.issue.number
             });
-            if (pr.state !== "open" || pr.base.ref !== "main" ||
-                pr.base.repo.full_name !== context.repo.owner + "/" + context.repo.repo) {
-              throw new Error("Preview requires an open PR targeting this repository's main branch.");
-            }
-            if (!pr.head.repo || pr.head.repo.full_name !== context.repo.owner + "/" + context.repo.repo) {
-              throw new Error("Explicit validation must be dispatched for a branch in this repository before Preview can deploy.");
+            const repositoryFullName = context.repo.owner + "/" + context.repo.repo;
+            if (!isEligiblePreviewPullRequest(pr, repositoryFullName)) {
+              throw new Error("Preview requires an open same-repository PR targeting this repository's main branch.");
             }
             const { data } = await github.rest.checks.listForRef({
               owner: context.repo.owner, repo: context.repo.repo, ref: pr.head.sha, per_page: 100
             });
-            const latest = data.check_runs
-              .filter(check => check.name === "PR validation" && check.app?.slug === "github-actions")
-              .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0];
-            if (!latest || latest.status !== "completed" || latest.conclusion !== "success") {
-              throw new Error("The latest explicit PR validation check for PR HEAD " + pr.head.sha + " is not successful. Comment /validate-workspace on this PR, wait for its check to pass, then retry /deploy-preview.");
-            }
+            const latest = requireLatestSuccessfulCheck(
+              data.check_runs,
+              "PR validation",
+              "The latest explicit PR validation check for PR HEAD " + pr.head.sha + " is not successful. Comment /validate-workspace on this PR, wait for its check to pass, then retry /deploy-preview."
+            );
             const baseMatch = latest.output?.summary?.match(/Validated PR base SHA: ([0-9a-f]{40})\./);
             if (!baseMatch) {
               throw new Error("The successful PR validation check does not record its validated base SHA. Run /validate-workspace again, wait for it to pass, then retry /deploy-preview.");
@@ -92,6 +116,16 @@ jobs:
               pull_number: context.issue.number
             });
             const baseRepository = context.repo.owner + "/" + context.repo.repo;
+            // Each github-script step runs in its own process, so keep this
+            // eligibility helper local to the build step as well.
+            function isEligiblePreviewPullRequest(pr, repositoryFullName) {
+              return Boolean(
+                pr?.state === "open" &&
+                pr.base?.ref === "main" &&
+                pr.base.repo?.full_name === repositoryFullName &&
+                pr.head.repo?.full_name === repositoryFullName
+              );
+            }
             const validatedHeadSha = process.env.VALIDATED_HEAD_SHA;
             const validatedBaseSha = process.env.VALIDATED_BASE_SHA;
             function assertValidatedRevision(validatedHead, currentHead, validatedBase, currentBase) {
@@ -104,9 +138,7 @@ jobs:
               }
             }
             assertValidatedRevision(validatedHeadSha, pr.head.sha, validatedBaseSha, pr.base.sha);
-            if (pr.state !== "open" || pr.base.ref !== "main" ||
-                pr.base.repo.full_name !== baseRepository ||
-                !pr.head.repo || pr.head.repo.full_name !== baseRepository) {
+            if (!isEligiblePreviewPullRequest(pr, baseRepository)) {
               throw new Error("Preview requires an open same-repository PR targeting main.");
             }
             if (pr.mergeable !== true || !pr.merge_commit_sha) {
@@ -456,7 +488,7 @@ jobs:
           printf '%s\n' "$output"
           if [ "$status" -ne 0 ]; then exit "$status"; fi
           json="$(printf '%s\n' "$output" | sed -n '/^{/,$p')"
-          preview_url="$(printf '%s\n' "$json" | jq -er '.preview.urls[0]')"
+          preview_url="$(printf '%s\n' "$json" | node --input-type=module -e 'let s=""; for await (const chunk of process.stdin) s += chunk; const d=JSON.parse(s); const url=d.preview?.urls?.[0]; if (typeof url !== "string" || !url) process.exit(1); process.stdout.write(url + "\n");')"
           echo "preview_url=$preview_url" >> "$GITHUB_OUTPUT"
           echo "Preview deployment includes its scoped secret bindings."
 
@@ -482,7 +514,13 @@ jobs:
       - run: npm install --no-package-lock --no-audit --no-fund
       - name: Verify OAuth protection and metadata for Streamable HTTP and SSE
         run: node scripts/smoke-preview-mcp.mjs
-      - run: npx playwright install --with-deps chromium
+      - name: Install Playwright Chromium
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            npx playwright install --with-deps chromium
+          else
+            npx playwright install chromium
+          fi
       - name: Smoke-test the deployed Preview and its generated project manifest
         run: npx playwright test tests/e2e/portfolio-smoke.spec.ts
 

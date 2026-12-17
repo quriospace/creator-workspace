@@ -18,7 +18,7 @@ test("validation accepts manual dispatch and authorized exact /validate-workspac
   assert.ok(validation.includes("github.event.issue.number"));
   assert.ok(validation.includes("issue.number) || ''"));
   assert.ok(validation.includes("github.event.comment.body == '/validate-workspace'"));
-  assert.ok(validation.includes('event.comment.body !== "/validate-workspace"'));
+  assert.ok(validation.includes("isAuthorizedValidationComment(context.payload)"));
   assert.ok(validation.includes("event.comment.author_association"));
   assert.ok(validation.includes("steps.target.outputs.validation_sha"));
   assert.ok(validation.includes("Run this trusted workflow from main"));
@@ -49,7 +49,7 @@ test("Preview is an explicit trusted comment and requires the latest exact-head 
   assert.ok(!preview.includes("pull_request_target:"));
   assert.ok(!/^  pull_request:\s*$/m.test(preview));
   assert.ok(preview.includes("github.event.comment.body == '/deploy-preview'"));
-  assert.ok(preview.includes("Comment /validate-workspace on this PR, wait for its check to pass, then retry /deploy-preview."));
+  assert.ok(preview.includes('requireLatestSuccessfulCheck(\n              data.check_runs,\n              "PR validation"'));
   assert.ok(preview.includes('["OWNER","MEMBER","COLLABORATOR"]'));
   assert.ok(preview.includes("cancel-in-progress: false"));
   assert.ok(preview.includes("needs: validation"));
@@ -77,7 +77,7 @@ test("Production remains a separate explicit workflow and requires latest main v
   assert.ok(production.includes("type: boolean"));
   assert.ok(production.includes("REQUESTED_REF:"));
   assert.ok(production.includes("CONFIRM_PRODUCTION:"));
-  assert.ok(production.includes('check.name === "Main validation"'));
+  assert.ok(production.includes('requireLatestSuccessfulCheck(\n              data.check_runs,\n              "Main validation"'));
   assert.ok(production.includes("ref: context.sha"));
   assert.ok(production.includes('latest.conclusion !== "success"'));
   assert.ok(production.includes("environment: Production"));

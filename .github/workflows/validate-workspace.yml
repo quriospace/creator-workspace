@@ -42,12 +42,17 @@ jobs:
           PR_NUMBER: ${{ inputs.pr_number || (github.event_name == 'issue_comment' && github.event.issue.number) || '' }}
         with:
           script: |
+            function isAuthorizedValidationComment(event) {
+              return Boolean(
+                event.issue?.pull_request &&
+                event.issue.state === "open" &&
+                event.comment?.body === "/validate-workspace" &&
+                ["OWNER", "MEMBER", "COLLABORATOR"].includes(event.comment.author_association)
+              );
+            }
             const isComment = context.eventName === "issue_comment";
             if (isComment) {
-              const event = context.payload;
-              if (!event.issue?.pull_request || event.issue.state !== "open" ||
-                  event.comment.body !== "/validate-workspace" ||
-                  !["OWNER", "MEMBER", "COLLABORATOR"].includes(event.comment.author_association)) {
+              if (!isAuthorizedValidationComment(context.payload)) {
                 throw new Error("Validation requires an exact /validate-workspace comment from an owner, member or collaborator on an open PR.");
               }
             } else if (context.ref !== "refs/heads/main") {
@@ -315,7 +320,11 @@ jobs:
         run: npm install --no-package-lock --no-audit --no-fund
       - name: Run Playwright browser tests
         run: |
-          npx playwright install --with-deps chromium
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            npx playwright install --with-deps chromium
+          else
+            npx playwright install chromium
+          fi
           npm run test:e2e
           if [ -n "$(git status --porcelain --untracked-files=all)" ]; then
             git status --short --untracked-files=all
@@ -411,7 +420,7 @@ jobs:
           git commit -m "add public fixture project"
           before_public="$(git rev-parse HEAD)"
           printf '{"project_id":"public-project","version":"0.4.0","publish":true}\n' > releases/requests/public-project-v0.4.0.json
-          jq --arg id "public-project" --arg tag "project/public-project/v0.4.0" --arg title "Public Sample" --arg summary "Published fixture" --arg category "learning" '.projects=[{project_id:$id,version:"0.4.0",tag:$tag,title:$title,summary:$summary,category:$category,featured:false}]' releases/portfolio.json > releases/portfolio.tmp
+          node --input-type=module -e 'import fs from "node:fs"; const f="releases/portfolio.json"; const d=JSON.parse(fs.readFileSync(f,"utf8")); d.projects=[{project_id:"public-project",version:"0.4.0",tag:"project/public-project/v0.4.0",title:"Public Sample",summary:"Published fixture",category:"learning",featured:false}]; fs.writeFileSync("releases/portfolio.tmp",JSON.stringify(d,null,2)+"\n");'
           mv releases/portfolio.tmp releases/portfolio.json
           git add .
           git commit -m "request public fixture release"
@@ -419,7 +428,7 @@ jobs:
           git push -q origin HEAD:main
           GITHUB_EVENT_BEFORE="$before_public" GITHUB_SHA="$after_public" bash "$workspace_root/scripts/create-release-tags.sh"
           git --git-dir="$temp_dir/remote.git" show-ref --verify --quiet refs/tags/project/public-project/v0.4.0
-          git --git-dir="$temp_dir/remote.git" show main:releases/portfolio.json | jq -e '.projects[] | select(.project_id == "public-project" and .tag == "project/public-project/v0.4.0")' >/dev/null
+          git --git-dir="$temp_dir/remote.git" show main:releases/portfolio.json | node --input-type=module -e 'let s=""; for await (const chunk of process.stdin) s += chunk; const d=JSON.parse(s); if (!d.projects?.some(p => p.project_id === "public-project" && p.tag === "project/public-project/v0.4.0")) process.exit(1);'
           GITHUB_EVENT_BEFORE="$before_public" GITHUB_SHA="$after_public" bash "$workspace_root/scripts/create-release-tags.sh"
           printf 'retry fixture\n' > retry.txt
           git add retry.txt
