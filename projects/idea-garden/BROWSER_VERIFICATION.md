@@ -1,35 +1,27 @@
 # Browser verification — Idea Garden
 
-Follow the workspace workflow in `governance/PLAYWRIGHT.md` and this project's general `BROWSER_VERIFICATION.md` contract. These scenarios make the expected Idea Garden behaviour concrete; they are interactive session checks, not a demand to add permanent tests for each item.
+Use an isolated browser context and synthetic data only.
 
-## Core interaction scenarios
-1. Open the app in a fresh browser context and observe the initial loading/empty state.
-2. Create an invented idea using the form. Confirm the new item appears with the entered title and content.
-3. Change an item's status or complete it. Confirm the visible state updates and remains consistent after reload.
-4. Create a second idea and confirm the list renders multiple items without overlapping or losing content.
-5. Use a second independent browser context when checking identity isolation. Do not reuse the first context's session or copy its credentials.
-6. Check a narrow viewport after layout changes. Confirm the form and idea list remain usable.
-7. Inspect console errors and failed requests when a scenario behaves unexpectedly.
+## Core interactions
 
-## Debugging and limits
-- Reproduce a reported issue using the smallest relevant scenario before changing code.
-- After a fix, repeat the reproduction steps and check adjacent behaviour that could regress.
-- The maintained E2E isolation spec mocks Supabase HTTP calls. It validates frontend behaviour against the mock boundary, not the live Supabase service.
-- Live anonymous sign-in requires the configured CAPTCHA and Development service. Do not bypass CAPTCHA or point tests at Production.
-- Use synthetic ideas only. Report separately whether browser interaction, mocked Playwright tests and live backend checks were actually performed.
+1. Open the deployed application and confirm the initial loading/empty state.
+2. Complete the normal Turnstile-protected anonymous sign-in.
+3. Create an invented idea and confirm it appears.
+4. Edit the title/description, change its stage, delete it, and reload to confirm persistence.
+5. Use a second independent browser context and confirm it cannot see the first user's records.
+6. Check a narrow viewport and inspect console errors and failed requests.
 
+## Learning Assistant
 
-## Learning Assistant Preview verification
+1. After signing in, confirm the Learning Assistant reports Available.
+2. Ask a generic educational question and a contextual follow-up.
+3. Request practice questions and confirm the answer is complete and learner-facing.
+4. Use New chat and confirm the visible transcript resets; refresh and confirm chat history is not persisted.
+5. Confirm unauthenticated requests to the Learning Assistant endpoint are rejected.
 
-Run this only against an explicitly deployed PR Preview. The shared Turnstile gate protects capability APIs; do not bypass it with direct unauthenticated HTTP requests.
+## Verification boundaries
 
-1. Open Idea Garden in a fresh browser profile and complete the normal Turnstile-protected anonymous demo sign-in.
-2. Confirm the Learning Assistant status indicator reports Available.
-3. Ask a generic explanation question (for example, equivalent fractions) and confirm the answer is concise and learner-facing.
-4. Ask a contextual follow-up and confirm the recent conversation is used appropriately.
-5. Request three practice questions and check that the output is complete, without internal planning text, duplicated sections, empty pipe fields or unrequested code.
-6. Use New chat and confirm the visible transcript resets. Refresh the page and confirm the transcript is not restored while the idea records remain available.
-7. Check the unavailable/error state if Preview inference is disabled or unavailable. Do not repeatedly retry provider failures.
-8. Use only synthetic educational prompts. Do not enter personal details, contact information, credentials or sensitive learner information.
-
-This is a manual live-model check. CI uses deterministic fake providers and does not call a live model. Record any output-quality issue as a reproducible example without including personal information.
+- Existing Playwright isolation tests mock Supabase HTTP requests; they do not replace live RLS verification.
+- Live anonymous sign-in requires the configured Development Supabase project and Turnstile. Do not bypass CAPTCHA or use Production resources.
+- Live model checks call Cloudflare Workers AI and are manual; automated tests must use deterministic fake providers.
+- AI-specific rate limits, cost controls and a kill switch are not yet implemented. Keep testing supervised and use synthetic prompts.

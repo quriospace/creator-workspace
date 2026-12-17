@@ -32,7 +32,7 @@ function mockSession(userId: string, token: string) {
   };
   return {
     access_token: token,
-    refresh_token: `refresh-${token}`,
+    refresh_token: "refresh-" + token,
     token_type: "bearer",
     expires_in: 3600,
     expires_at: Math.floor(Date.now() / 1000) + 3600,
@@ -48,9 +48,17 @@ async function installSupabaseMock(
   const session = mockSession(user.id, user.token);
   await context.addInitScript(({ storageKey, value }) => {
     localStorage.setItem(storageKey, JSON.stringify(value));
-  }, { storageKey: `sb-${PROJECT_REF}-auth-token`, value: session });
+  }, { storageKey: "sb-" + PROJECT_REF + "-auth-token", value: session });
 
-  await context.route(`${SUPABASE_URL}/**`, async route => {
+  await context.route("**/api/learning-assistant/status", async route => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ available: true, tasks: ["explain", "summarize", "practice", "tutor"] })
+    });
+  });
+
+  await context.route(SUPABASE_URL + "/**", async route => {
     const request = route.request();
     const url = new URL(request.url());
     const headers = {
@@ -95,7 +103,7 @@ async function installSupabaseMock(
         const now = new Date().toISOString();
         sharedRows.push({
           ...body,
-          id: `record-${sharedRows.length + 1}`,
+          id: "record-" + (sharedRows.length + 1),
           owner_id: user.id,
           created_at: now,
           updated_at: now
@@ -104,7 +112,7 @@ async function installSupabaseMock(
         return;
       }
     }
-    await json({ message: `Unexpected mocked Supabase request: ${request.method()} ${url.pathname}` }, 500);
+    await json({ message: "Unexpected mocked Supabase request: " + request.method() + " " + url.pathname }, 500);
   });
 }
 
@@ -112,7 +120,7 @@ async function openGarden(browser: Browser, user: (typeof USERS)[keyof typeof US
   const context = await browser.newContext();
   await installSupabaseMock(context, user, rows);
   const page = await context.newPage();
-  await page.goto("/projects/idea-garden/");
+  await page.goto("/");
   await expect(page.getByRole("heading", { name: "Growing ideas" })).toBeVisible();
   return { context, page };
 }
@@ -124,7 +132,7 @@ async function plantIdea(page: Page, title: string, description: string) {
   await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
 }
 
-test.skip(Boolean(process.env.E2E_BASE_URL), "This mocked-backend isolation test runs only against the local preview test site.");
+test.skip(Boolean(process.env.E2E_BASE_URL), "This mocked-backend isolation test runs only against the local standalone application.");
 
 test("two independent browser sessions can create and read only their own ideas", async ({ browser }) => {
   const rows: GardenRow[] = [];

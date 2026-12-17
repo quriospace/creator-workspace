@@ -165,10 +165,14 @@ jobs:
       - name: Validate workflow syntax and run fast tests
         run: |
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
-          "$(go env GOPATH)/bin/actionlint" -color=false .github/workflows/validate-workspace.yml .github/workflows/deploy-preview.yml .github/workflows/deploy-production.yml .github/workflows/cleanup-preview.yml .github/workflows/create-release-tags.yml
+          "$(go env GOPATH)/bin/actionlint" -color=false .github/workflows/validate-workspace.yml .github/workflows/deploy-preview.yml .github/workflows/deploy-production.yml .github/workflows/cleanup-preview.yml .github/workflows/create-release-tags.yml .github/workflows/deploy-idea-garden.yml
           npm run test:fast
       - name: Install workspace dependencies
         run: npm install --no-package-lock --no-audit --no-fund
+      - name: Install platform and Idea Garden package dependencies
+        run: |
+          npm install --prefix packages/platform --no-audit --no-fund
+          npm install --prefix projects/idea-garden --no-audit --no-fund
       - name: Test provider-neutral AI Inference contract and adapter
         run: npm run test:ai-inference
       - name: Test Learning Assistant educational workflows and response safeguards
@@ -179,13 +183,13 @@ jobs:
         run: npm run test:runtime-registry
       - name: Validate current workspace
         run: node scripts/validate-workspace.mjs
-      - name: Build the Preview Worker with the official Cloudflare Playwright MCP
+      - name: Build Idea Garden through the platform lifecycle
         env:
           VITE_SUPABASE_URL: https://test-project.supabase.co
           VITE_SUPABASE_PUBLISHABLE_KEY: playwright-public-test-key
           VITE_SUPABASE_APP_ID: idea-garden
           VITE_TURNSTILE_SITE_KEY: playwright-test-site-key
-        run: npm run build:preview
+        run: node packages/platform/bin/platform.mjs build --app projects/idea-garden
       - name: Check build script syntax
         run: |
           node --check scripts/detect-validation-scope.mjs
@@ -198,6 +202,11 @@ jobs:
           node --check scripts/project-routes.mjs
           node --check scripts/validate-workspace.mjs
           node --check scripts/validate-preview-artifact.mjs
+          node --check packages/platform/bin/platform.mjs
+          node --check packages/platform/src/lifecycle.mjs
+          node --check packages/platform/src/lifecycle-worker.mjs
+          node --check packages/platform/src/providers/cloudflare.mjs
+          node --check projects/idea-garden/platform/lifecycle/index.mjs
           bash -n scripts/build-worker-assets.sh
           bash -n scripts/build-preview.sh
           bash -n scripts/build-preview-worker.sh
@@ -207,7 +216,10 @@ jobs:
       - name: Test project creation, isolated builds and assembled artifacts
         run: |
           temp_dir="$(mktemp -d)"
+          rm -rf projects/idea-garden/node_modules projects/idea-garden/dist packages/platform/node_modules
           cp -R projects starter scripts supabase governance capabilities platform src schemas releases package.json .gitignore wrangler.jsonc "$temp_dir/"
+          mkdir -p "$temp_dir/packages/platform"
+          cp -R packages/platform/package.json packages/platform/index.d.ts packages/platform/src packages/platform/bin "$temp_dir/packages/platform/"
           cd "$temp_dir"
           npm install --no-package-lock --no-audit --no-fund
           node scripts/create-project.mjs sample-project "Sample Project" "Temporary validation fixture" learning
@@ -264,7 +276,7 @@ jobs:
           grep -R -Fq "preview-turnstile-site-key" _site/projects/idea-garden/assets
           node scripts/validate-preview-artifact.mjs _site
           test -s _site/projects/idea-garden/index.html
-          test -s _build/projects/idea-garden/server.js
+          test ! -e _build/projects/idea-garden/server.js
           test ! -e _site/projects/idea-garden/server.js
           git checkout -- releases/portfolio.json
           if [ -n "$(git status --porcelain --untracked-files=all)" ]; then
@@ -317,7 +329,9 @@ jobs:
         with:
           node-version: 22
       - name: Install workspace dependencies
-        run: npm install --no-package-lock --no-audit --no-fund
+        run: |
+          npm install --no-package-lock --no-audit --no-fund
+          npm install --prefix projects/idea-garden --no-audit --no-fund
       - name: Run Playwright browser tests
         run: |
           if [ "$RUNNER_OS" = "Linux" ]; then

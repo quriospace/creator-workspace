@@ -7,12 +7,27 @@ This is the single operational reference for repository GitHub Actions. Other go
 | File | Display name | Trigger | Responsibility |
 | --- | --- | --- | --- |
 | `.github/workflows/validate-workspace.yml` | Validate workspace | Authorized `/validate-workspace` PR comment; manual `workflow_dispatch` for main validation (or compatibility PR dispatch) | Validate the exact PR HEAD or current `main` commit. |
+| `.github/workflows/deploy-idea-garden.yml` | Deploy idea garden | Authorized `/deploy-idea-garden` comment on a merged PR | Invoke the platform lifecycle to build, deploy and HTTP-verify the standalone Idea Garden Worker from the current `main` revision. |
 | `.github/workflows/deploy-preview.yml` | Deploy preview | Authorized `/deploy-preview` PR comment | Require PR validation for the exact current PR HEAD, build the prospective merge commit, deploy an isolated Preview and run smoke tests. |
 | `.github/workflows/deploy-production.yml` | Deploy production | Manual `workflow_dispatch` only | Require confirmation and Main validation for the exact current `main` SHA, then deploy through the Production environment. |
 | `.github/workflows/cleanup-preview.yml` | Cleanup Preview | Automatic `pull_request_target` closed event; manual `workflow_dispatch` with a PR number | Check Cloudflare for the PR-specific Preview and delete it if it exists, regardless of PR state or marker labels. |
 | `.github/workflows/create-release-tags.yml` | Create release tags | Automatic `pull_request_target` closed event; manual `workflow_dispatch` with a merged PR number | For merged PRs to `main`, create immutable release tags only after exact-HEAD PR validation succeeds; manual dispatch retries the same checks. |
 
 Validation and Preview deployment require explicit commands; Production deployment requires manual dispatch. Preview cleanup runs automatically when a PR closes and can also be dispatched manually for any PR number, including merged PRs. Release tagging runs automatically after a validated merge to `main` and can also be manually retried from the default branch with a merged PR number. Neither workflow deploys Preview or Production.
+
+## Standalone Idea Garden deployment
+
+The temporary standalone deployment path is separate from the legacy shared-Worker Preview/Production workflows.
+
+1. Merge the application/platform PR to `main`.
+2. Comment exactly `/deploy-idea-garden` on that merged PR as an owner, member or collaborator.
+3. The workflow verifies the PR was merged into this repository's `main`, checks out the default-branch revision that triggered the event, installs the platform and application package dependencies, then invokes `node packages/platform/bin/platform.mjs deploy --app projects/idea-garden`.
+4. The platform runs the application lifecycle, validates the portable artifact, deploys the app's own Worker through Wrangler, and invokes the application's HTTP verification hook.
+5. The workflow reports the deployment URL and source commit on the PR.
+
+GitHub's `issue_comment` event runs the workflow definition from the default branch. Therefore this command is available only after the workflow has reached `main`; it does not execute the new workflow definition from an unmerged PR. It deploys the current `main` revision, not an unmerged PR head or a Preview artifact.
+
+This is a temporary single-environment development deployment. It does not add Preview/Production promotion, release portfolio selection, production approvals, secret rotation, or a production secrets lifecycle. The workflow uses the existing Development Supabase repository variables and Cloudflare deployment credentials.
 
 ## Validation check names and merge protection
 

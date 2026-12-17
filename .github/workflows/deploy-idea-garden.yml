@@ -1,0 +1,100 @@
+name: Deploy idea garden
+on:
+  issue_comment:
+    types: [created]
+permissions: {}
+concurrency:
+  group: idea-garden-deployment
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: >-
+      ${{ github.event.issue.pull_request &&
+          github.event.comment.body == '/deploy-idea-garden' &&
+          contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) }}
+    runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+    outputs:
+      deployment_url: ${{ steps.deploy.outputs.deployment_url }}
+      source_sha: ${{ steps.source.outputs.source_sha }}
+    steps:
+      - name: Require a merged pull request targeting main
+        id: source
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { data: pr } = await github.rest.pulls.get({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: context.issue.number
+            });
+            if (!pr.merged || pr.base.ref !== "main" || pr.base.repo.full_name !== context.repo.owner + "/" + context.repo.repo) {
+              throw new Error("Deploy idea garden is available only from an authorized comment on a PR already merged into main.");
+            }
+            core.setOutput("source_sha", context.sha);
+            core.notice("Deploying default-branch revision " + context.sha + " after merged PR #" + pr.number + ".");
+
+      - name: Check out the default-branch revision that triggered this workflow
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install platform deployment dependencies
+        run: npm install --prefix packages/platform --no-audit --no-fund
+
+      - name: Install Idea Garden application dependencies
+        run: npm install --prefix projects/idea-garden --no-audit --no-fund
+
+      - name: Run the platform lifecycle and deploy Idea Garden
+        id: deploy
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          SOURCE_COMMIT: ${{ github.sha }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          SUPABASE_URL: ${{ vars.DEVELOPMENT_VITE_SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.DEVELOPMENT_VITE_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_SUPABASE_URL: ${{ vars.DEVELOPMENT_VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.DEVELOPMENT_VITE_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_TURNSTILE_SITE_KEY: ${{ vars.DEVELOPMENT_VITE_TURNSTILE_SITE_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Missing repository variable CLOUDFLARE_ACCOUNT_ID"; exit 1; }
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing repository secret CLOUDFLARE_API_TOKEN"; exit 1; }
+          test -n "$SUPABASE_URL" || { echo "Missing repository variable DEVELOPMENT_VITE_SUPABASE_URL"; exit 1; }
+          test -n "$SUPABASE_PUBLISHABLE_KEY" || { echo "Missing repository variable DEVELOPMENT_VITE_SUPABASE_PUBLISHABLE_KEY"; exit 1; }
+          test -n "$VITE_TURNSTILE_SITE_KEY" || { echo "Missing repository variable DEVELOPMENT_VITE_TURNSTILE_SITE_KEY"; exit 1; }
+          output="$RUNNER_TEMP/idea-garden-deploy.log"
+          node packages/platform/bin/platform.mjs deploy --app projects/idea-garden 2>&1 | tee "$output"
+          url="$(grep -Eo 'https://[a-z0-9.-]+\.workers\.dev' "$output" | tail -n 1 || true)"
+          test -n "$url" || { echo "Deployment succeeded but Wrangler did not report a workers.dev URL for HTTP verification."; exit 1; }
+          echo "deployment_url=$url" >> "$GITHUB_OUTPUT"
+
+      - name: Report deployment result on the merged pull request
+        uses: actions/github-script@v7
+        env:
+          DEPLOYMENT_URL: ${{ steps.deploy.outputs.deployment_url }}
+          SOURCE_SHA: ${{ steps.source.outputs.source_sha }}
+        with:
+          script: |
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body: [
+                "Idea Garden deployment completed.",
+                "",
+                "- URL: " + process.env.DEPLOYMENT_URL,
+                "- Source commit: `" + process.env.SOURCE_SHA + "`",
+                "- Deployment was built and verified by the platform lifecycle."
+              ].join("\n")
+            });

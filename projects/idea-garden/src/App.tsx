@@ -3,7 +3,7 @@ import type { FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { backendConfigured, supabase, turnstileSiteKey } from "./lib/supabase";
 import { createWorkspaceRecord, deleteWorkspaceRecord, joinEnabledDemoApp, listWorkspaceRecords, startAnonymousDemo, updateWorkspaceRecord, type WorkspaceRecord } from "./lib/workspace-data";
-import { learningAssistant, LearningAssistantError, type LearningAssistantStatus } from "@creator-workspace/learning-assistant";
+import { learningAssistant, LearningAssistantError, type LearningAssistantStatus } from "./lib/learning-assistant";
 type IdeaStatus = "new" | "in_progress" | "done";
 type Idea = { title: string; description: string; status: IdeaStatus };
 type IdeaRecord = WorkspaceRecord<Idea>;
@@ -165,9 +165,9 @@ export default function App() {
   const count = (status: IdeaStatus) => ideas.filter(item => item.payload.status === status).length;
 
   return <main className="shell">
-    <header className="topbar"><a className="brand" href="./"><span className="brand-mark">✳</span> idea garden</a><div className="topbar-right"><span className="preview-check">PREVIEW BUILD</span><span className="privacy-pill">Your ideas stay yours</span></div></header>
+    <header className="topbar"><a className="brand" href="./"><span className="brand-mark">✳</span> idea garden</a><div className="topbar-right"><span className="preview-check">IDEA GARDEN APP</span><span className="privacy-pill">Your ideas stay yours</span></div></header>
     <section className="hero"><div><p className="eyebrow">A LITTLE SPACE TO GROW BIG THOUGHTS</p><h1>Every great thing<br/><em>starts as an idea.</em></h1><p className="hero-text">Plant a thought, give it room to grow, and watch what it becomes.</p></div><div className="hero-art" aria-hidden="true"><span className="sun"/><span className="stem"/><span className="leaf leaf-one"/><span className="leaf leaf-two"/><span className="flower">✿</span></div></section>
-    {!backendConfigured ? <section className="setup panel"><span className="setup-icon">✧</span><h2>The garden is being prepared</h2><p>Connect this preview to the workspace Supabase development project and configure Turnstile to open a private demo garden.</p><p className="muted">No shared login is used. Your own temporary demo identity will be created when setup is complete.</p></section>
+    {!backendConfigured ? <section className="setup panel"><span className="setup-icon">✧</span><h2>The garden is being prepared</h2><p>Connect this app to the workspace Supabase development project and configure Turnstile to open a private demo garden.</p><p className="muted">No shared login is used. Your own temporary demo identity will be created when setup is complete.</p></section>
     : !session ? <section className="login panel"><p className="eyebrow">READY WHEN YOU ARE</p><h2>Open your own garden</h2><p>Start a private demo session. No email or password needed.</p>
       {turnstileSiteKey ? <div id="turnstile-widget" className="captcha-slot"/> : <p className="notice">Demo sign-in is paused until the workspace owner configures CAPTCHA protection.</p>}
       <button className="primary" onClick={startDemo} disabled={!captcha || busy || loading || !turnstileSiteKey}>{busy ? "Opening your garden…" : "Start my demo"}</button>

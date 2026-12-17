@@ -1,17 +1,14 @@
 #!/usr/bin/env node
-import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import * as fs from "node:fs";
+import assert from "node:assert/strict";
+import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
 
-const root = process.cwd();
-const temporary = mkdtempSync(path.join(os.tmpdir(), "creator-extracted-project-"));
-const packed = path.join(temporary, "packages");
-const project = path.join(temporary, "idea-garden");
-fs.mkdirSync(packed, { recursive: true });
+const temporary = mkdtempSync(path.join(os.tmpdir(), "creator-independent-app-"));
+const application = path.join(temporary, "idea-garden");
 
-function copyProject(source, destination) {
+function copyApplication(source, destination) {
   cpSync(source, destination, {
     recursive: true,
     filter(entry) {
@@ -28,76 +25,44 @@ function copyProject(source, destination) {
 
 function sourceFiles(directory) {
   const result = [];
-  for (const name of readdirSync(directory, { withFileTypes: true })) {
-    const file = path.join(directory, name.name);
-    if (name.isDirectory() && !["node_modules", "dist", ".git"].includes(name.name)) result.push(...sourceFiles(file));
-    else if (/\.tsx?$/.test(name.name)) result.push(file);
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    const file = path.join(directory, entry.name);
+    if (entry.isDirectory() && !["node_modules", "dist", ".git"].includes(entry.name)) result.push(...sourceFiles(file));
+    else if (/\.(?:mjs|cjs|js|tsx?|jsonc)$/.test(entry.name)) result.push(file);
   }
   return result;
 }
 
 try {
-  const packageFile = path.resolve("capabilities/supabase-data/package.json");
-  const capability = JSON.parse(readFileSync(packageFile, "utf8"));
-  if (capability.private || capability.name !== "@creator-workspace/supabase-data" || !/^\d+\.\d+\.\d+$/.test(capability.version)) {
-    throw new Error("Supabase data capability must be a publishable, semver-versioned package.");
+  copyApplication(path.resolve("projects/idea-garden"), application);
+  const manifest = JSON.parse(readFileSync(path.join(application, "package.json"), "utf8"));
+  assert.equal(manifest.name, "@creator-workspace/idea-garden");
+  assert.equal(manifest.creatorPlatform?.lifecycle, "./platform/lifecycle/index.mjs");
+  assert.ok(manifest.scripts?.build, "application must own its build command");
+  assert.ok(manifest.dependencies?.["@supabase/supabase-js"], "application must declare its Supabase dependency");
+  for (const section of ["dependencies", "devDependencies", "optionalDependencies"]) {
+    assert.ok(
+      !Object.keys(manifest[section] ?? {}).some(name => name.startsWith("@creator-workspace/")),
+      "application must not depend on private workspace packages"
+    );
   }
-  function packCapability(packagePath, expectedName) {
-    const packageJson = JSON.parse(readFileSync(packagePath, "utf8"));
-    if (packageJson.private || packageJson.name !== expectedName || !/^\d+\.\d+\.\d+$/.test(packageJson.version)) {
-      throw new Error(expectedName + " capability must be a publishable, semver-versioned package.");
-    }
-    const name = execFileSync("npm", ["pack", path.dirname(packagePath), "--pack-destination", packed, "--silent"], {
-      cwd: root,
-      encoding: "utf8"
-    }).trim().split("\n").at(-1);
-    const file = path.join(packed, name);
-    if (!existsSync(file)) throw new Error("npm pack did not create the capability tarball for " + expectedName);
-    console.log("Packed capability package: " + name);
-    return { packageJson, file };
-  }
-  const supabasePackage = packCapability(packageFile, "@creator-workspace/supabase-data");
-  const learningPackage = packCapability(
-    path.resolve("capabilities/learning-assistant/package.json"),
-    "@creator-workspace/learning-assistant"
-  );
-
-  copyProject(path.resolve("projects/idea-garden"), project);
-  const manifestFile = path.join(project, "project.json");
-  const manifest = JSON.parse(readFileSync(manifestFile, "utf8"));
-  const capabilityPin = manifest.capabilities?.find(pin => pin.id === "supabase-data");
-  if (!capabilityPin) throw new Error("Idea Garden must explicitly pin the supabase-data capability release.");
-  // This extraction fixture tests the current package source independently of the
-  // project's separately versioned immutable release pin.
-  capabilityPin.version = capability.version;
-  capabilityPin.tag = "capability/supabase-data/v" + capability.version;
-  const learningPin = manifest.capabilities?.find(pin => pin.id === "learning-assistant");
-  if (!learningPin) throw new Error("Idea Garden must explicitly pin the learning-assistant capability release.");
-  learningPin.version = learningPackage.packageJson.version;
-  learningPin.tag = "capability/learning-assistant/v" + learningPackage.packageJson.version;
-  writeFileSync(manifestFile, JSON.stringify(manifest, null, 2) + "\n");
-
-  const projectPackageFile = path.join(project, "package.json");
-  const projectPackage = JSON.parse(readFileSync(projectPackageFile, "utf8"));
-  projectPackage.dependencies["@creator-workspace/supabase-data"] = "file:" + supabasePackage.file;
-  projectPackage.dependencies["@creator-workspace/learning-assistant"] = "file:" + learningPackage.file;
-  writeFileSync(projectPackageFile, JSON.stringify(projectPackage, null, 2) + "\n");
 
   const env = { ...process.env };
-  for (const key of ["CLOUDFLARE_API_TOKEN", "CF_API_TOKEN", "CLOUDFLARE_API_KEY", "SUPABASE_SERVICE_ROLE_KEY"]) delete env[key];
-  execFileSync("npm", ["install", "--prefix", project, "--no-package-lock", "--no-audit", "--no-fund"], { env, stdio: "inherit" });
-  execFileSync("npm", ["run", "build"], { cwd: project, env, stdio: "inherit" });
+  const blockedPrefixes = ["CLOUDFLARE_", "CF_", "SUPABASE_", "GITHUB_", "ACTIONS_", "RUNNER_", "AWS_", "AZURE_", "GOOGLE_", "NPM_", "GIT_", "SSH_"];
+  for (const key of Object.keys(env)) {
+    if (["NODE_AUTH_TOKEN", "GITHUB_TOKEN", "GH_TOKEN"].includes(key) || blockedPrefixes.some(prefix => key.startsWith(prefix))) delete env[key];
+  }
+  execFileSync("npm", ["install", "--prefix", application, "--no-audit", "--no-fund"], { env, stdio: "inherit" });
+  execFileSync("npm", ["run", "build"], { cwd: application, env, stdio: "inherit" });
 
-  for (const relative of ["dist/index.html", "dist/project.json", "dist/server.js"]) {
-    if (!existsSync(path.join(project, relative))) throw new Error("Independent project build is missing " + relative);
+  for (const relative of ["dist/index.html", "dist/project.json", "worker/index.ts", "platform/lifecycle/index.mjs"]) {
+    assert.ok(existsSync(path.join(application, relative)), "missing independent app file: " + relative);
   }
-  for (const file of sourceFiles(project)) {
+  for (const file of sourceFiles(application)) {
     const source = readFileSync(file, "utf8");
-    if (/from\s+["'][^"']*(?:capabilities|platform)\//.test(source)) {
-      throw new Error("Project source imports private kit source by relative path: " + file);
-    }
+    assert.doesNotMatch(source, /@creator-workspace\/|(?:from\s+|import\s*\()\s*["'][^"']*(?:capabilities|platform)\//, "application source must not import private kit source: " + file);
   }
-  console.log("Independent Idea Garden build passed using the packed capability package.");
+  console.log("Independent Idea Garden package build passed without workspace capabilities or platform runtime imports.");
 } finally {
   rmSync(temporary, { recursive: true, force: true });
 }

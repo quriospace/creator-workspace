@@ -1,45 +1,54 @@
-# Creator Workspace Platform Contract v5
+# Creator Workspace Platform Contract v6
 
-## Layers
+## Core model
 
-- **Platform:** provider-neutral API contracts, runtime composition and shared services; `/api/platform/*`.
-- **Capability:** independently versioned reusable functionality, client packages/UI, server logic, services, build artifacts and declared capability dependencies; `/api/capabilities/<id>/*`.
-- **Project:** complete independent application owning UI, domain/data logic, assets, tests, dependencies, build command and optional APIs; `/api/projects/<id>/*`.
-- **Hosting adapter:** provider-specific entry point, asset serving and bindings. Cloudflare Workers Static Assets is the current adapter.
+The platform manages independent application packages. Each application owns its source, dependencies, build command, application-specific lifecycle behavior, and deployment configuration. Applications may have separate hosts, Workers, and runtime lifecycles.
 
-Projects and capabilities are both first-class versioned release units. Projects consume capabilities; capabilities may consume other capabilities. Neither may depend on another project or import another unit's implementation through relative source paths.
+The platform owns lifecycle orchestration, shared utilities, artifact validation, provider adapters, infrastructure operations, and deployment results. It does not compile application source, compose applications into one runtime, or require applications to import platform code at runtime.
 
-## Release and dependency contract
+GitHub Actions is an orchestration adapter. It selects the event/source revision, provides execution context and permitted environment values, invokes the platform, and reports the result. Build and deployment implementation belongs in the packages, not in workflow YAML.
 
-Projects use tags `project/<id>/v<version>`; capabilities use `capability/<id>/v<version>`. Both require a manifest, changelog, append-only release request and immutable tag. Project and capability manifests pin direct capability dependencies by ID, version and exact tag. Production resolves the full dependency closure from those immutable tags. Preview uses the prospective PR merge source and validates the same pins.
+## Application package
 
-A runtime currently selects one version per capability ID. Conflicting version pins fail validation rather than being silently resolved.
+An application is a standard npm package with a package manifest, dependencies, scripts, source, tests, and a portable build output (normally `dist/`). The package may declare a platform lifecycle entry point through `creatorPlatform.lifecycle` in `package.json`.
 
-## Build boundary
+Applications expose function-based lifecycle hooks from one entry point. The platform invokes them in a fixed sequence:
 
-A capability is built independently into `_build/capabilities/<id>/`. Its server entry is bundled into a private runtime module; an optional client package is staged for project package resolution. A project builds independently from its own source into `_build/projects/<id>/`, with its UI, manifest and optional self-contained `server.js`.
+`validate → prepare → build → packageArtifact → deployPrepare → provider deployment → verify`
 
-Preview and Production have separate source-selection/preparation steps. Both normalize selected source into generated `_src/`, build capabilities before projects, then assemble public project assets, the selected project catalogue and one Worker into `_site/`. The workspace assembler does not compile project source. Generated directories are not sources of truth.
+Only `build` is mandatory. A deployment requires `deployPrepare`. Applications own the behavior within their hooks; the platform owns the sequence, context, mandatory checks, and provider operation.
 
-## Home project and routing
+## Platform package
 
-`home` is an ordinary registered project. It has its own UI, API, build command, Preview build, release tags and portfolio selection. Its public route is `/`; other projects use `/projects/<id>/` by default. Home has no build-time dependency or special runtime handling: its manifest declares `/`, and the generic project build and asset router serve it. If Home is excluded from the Production portfolio, `/` may return 404; the runtime does not silently include it or choose a replacement.
+The platform is a standalone package with one public API. Its responsibilities are:
 
-Home obtains its display model from its own API at `/api/projects/home/`. The API currently returns hard-coded sample content in both build types and the catalogue generated from selected project artifacts.
+- Discover and validate application lifecycle contracts.
+- Construct typed, sanitized execution context and expose reusable utilities.
+- Invoke lifecycle hooks in deterministic order and stop on failure.
+- Validate portable artifacts and enforce filesystem/security boundaries.
+- Execute provider operations and report deployment outcomes.
+- Execute application hooks in Node worker threads with a sanitized environment, keeping deployment credentials out of hook context and hook `process.env`. This is environment separation, not a sandbox; application packages are trusted repository code.
 
-## Build-type contract
+The platform is tooling, not a shared application runtime. Its code must not leak into deployed application artifacts.
 
-The common build pipeline explicitly supplies `preview` or `production`. Every project server API receives `buildType` in its typed request context; client builds receive `VITE_BUILD_TYPE`. Projects own any build-type-dependent behaviour. Project APIs can also read the selected project catalogue from the same context.
+## Provider boundary
 
-The build type is an application mode, not a privacy/data-source mechanism. Supabase account separation remains the data boundary; data privacy and source-channel integration are separate follow-up work.
+Provider-specific configuration belongs with the application because it describes that application's host, entry point, assets, bindings, and runtime requirements. The platform provider adapter consumes that configuration and performs deployment using platform-held credentials.
 
-## Runtime and deployment
+Cloudflare Workers is the first provider implementation. Do not build speculative multi-provider abstractions before another real provider is required.
 
-One workspace Worker serves platform, active capability and project APIs plus static project assets. The runtime reserves `GET /api/platform/health` and `GET /api/projects/<id>/health`. Server modules are bundled privately and never copied into public assets.
+## GitHub integration
 
-Preview builds the exact prospective PR merge commit. The credentialed deployment job uses trusted tooling/config only and does not execute PR-controlled build scripts with Cloudflare credentials. Production uses immutable project and capability release tags plus the portfolio selection.
+GitHub workflows are intentionally thin. They authorize an event, select a source revision, construct environment context, invoke the platform CLI, and report outcomes. They must not contain application build steps, artifact assembly, Wrangler deployment commands, or app-specific lifecycle logic.
 
-The official Cloudflare Playwright MCP is included as a developer endpoint in every isolated PR Preview Worker for ChatGPT integration; it is not a project capability or Production service.
-## Runtime service lifecycle
+Both the application and platform must work outside GitHub Actions. The same platform CLI must be usable locally and from another CI system.
 
-The Worker creates its API handler once per isolate. The first request initializes the capability dependency graph and each active capability's services once; the resulting composition is cached for that handler isolate. Capability service factories receive only isolate-stable bindings, build type, project catalogue and dependency services. They must not capture a Request or execution context. Route handlers receive a fresh request context on every invocation; request-specific data and mutable state belong in that handler/request scope, not in cached service construction.
+## Release and catalogue policy
+
+Deployment does not require custom project/capability release tags, a central release portfolio, or Preview-to-Production artifact promotion. A production deployment can independently build the selected application from the chosen `main` revision.
+
+Standard package versioning applies to package distribution. Home owns its application catalogue/configuration. Listing an application on Home is an explicit application change and is independent of deployment: a deploy must not silently publish a catalogue entry, and a catalogue entry must not trigger deployment.
+
+## Transition compatibility
+
+The repository still contains the earlier shared-Worker runtime, capability registry, project release tags, portfolio selection, and associated Preview/Production workflows. They remain temporarily for compatibility with existing repository workflows. They are not the target architecture for new platform-managed applications and should be retired in focused follow-up work rather than expanded.

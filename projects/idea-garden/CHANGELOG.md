@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0 — Independent application lifecycle
+- Removed runtime imports of the private Supabase Data and Learning Assistant capability packages; Idea Garden now owns its Supabase data adapter and authenticated Learning Assistant Worker endpoint.
+- Added an application lifecycle entry point and an independent Cloudflare Worker configuration. The platform orchestrates application hooks and owns deployment execution.
+- Standardized the application build output on its portable Vite `dist/` artifact; platform code is not included in the deployed application runtime.
+
 ## 0.2.0 — Learning Assistant integration
 - Added the independently versioned Learning Assistant domain capability, backed by AI Inference, and consumed it through the shared Learning Assistant client.
 - Added a full-width conversational AI demo using the shared capability client, with a scrollable message thread, follow-up context, suggested prompts and a new-chat action.

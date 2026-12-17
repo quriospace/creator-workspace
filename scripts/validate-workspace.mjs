@@ -13,6 +13,19 @@ const pinIsValid = (pin, kind) => pin && validId(pin.id) && validVersion(pin.ver
 const registry = read("projects/index.json");
 const capabilityRegistry = read("capabilities/index.json");
 const portfolio = read("releases/portfolio.json");
+const platformPackage = read("packages/platform/package.json");
+if (platformPackage.name !== "@creator-workspace/platform" ||
+    !platformPackage.exports?.["."]?.import ||
+    !platformPackage.types ||
+    !platformPackage.bin?.["creator-platform"] ||
+    !existsSync("packages/platform/bin/platform.mjs") ||
+    !existsSync("packages/platform/src/index.mjs") ||
+    !existsSync("packages/platform/src/lifecycle.mjs") ||
+    !existsSync("packages/platform/src/lifecycle-worker.mjs") ||
+    !existsSync("packages/platform/src/providers/cloudflare.mjs") ||
+    !existsSync("packages/platform/index.d.ts")) {
+  fail("Platform package contract is incomplete.");
+}
 if (registry.schema_version !== 1 || !Array.isArray(registry.projects) ||
     capabilityRegistry.schema_version !== 1 || !Array.isArray(capabilityRegistry.capabilities) ||
     portfolio.schema_version !== 1 || !Array.isArray(portfolio.projects)) fail("Invalid workspace manifests.");
@@ -126,7 +139,20 @@ for (const item of registry.projects) {
       project.current_version !== item.current_version || !["idea", "experiment", "building", "paused", "released"].includes(project.status)) {
     fail("Project metadata mismatch " + item.id);
   }
-  assertReleaseSourceUnchanged("project/" + item.id + "/v" + project.current_version, "projects/" + item.id, "Project", ["README.md", "PROGRESS.md", "CHANGELOG.md", "BROWSER_VERIFICATION.md"]);
+  const packageManifest = read(path.join(directory, "package.json"));
+  if (packageManifest.creatorPlatform?.lifecycle) {
+    const lifecyclePath = packageManifest.creatorPlatform.lifecycle;
+    if (packageManifest.version !== project.current_version ||
+        typeof lifecyclePath !== "string" ||
+        !lifecyclePath.startsWith("./") ||
+        !existsSync(path.join(directory, lifecyclePath)) ||
+        project.server_entry ||
+        (project.capabilities?.length ?? 0) > 0) {
+      fail("Platform-managed application package contract is invalid: " + item.id);
+    }
+  } else {
+    assertReleaseSourceUnchanged("project/" + item.id + "/v" + project.current_version, directory, "Project", ["README.md", "PROGRESS.md", "CHANGELOG.md", "BROWSER_VERIFICATION.md"]);
+  }
   const hasPackage = existsSync(path.join(directory, "package.json"));
   const pkg = hasPackage ? read(path.join(directory, "package.json")) : {};
   if (!hasPackage || !pkg.scripts?.build) fail(item.id + " must own its package manifest and build command.");

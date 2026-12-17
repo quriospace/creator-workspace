@@ -1,21 +1,37 @@
-# Project workflow
+# Application package workflow
 
-Projects live in `projects/<id>/` in this workspace, but each directory is also a standalone repository boundary. A project owns its `project.json`, package manifest, source, assets, tests, build script and optional `server/index.ts`. It must build from its own directory using only its declared dependencies. The build emits `dist/index.html`, static assets, `dist/project.json`, and optional self-contained `dist/server.js`.
+Applications live in package directories in this repository. The current demonstration application remains at `projects/idea-garden`; the platform package lives at `packages/platform`.
 
-Create a project on a branch with `node scripts/create-project.mjs <slug> "<title>" "<summary>" [category]`. New projects start without capability dependencies. The scaffold includes an empty project API module and a self-contained build command. Run `npm install`, `npm run typecheck`, and `npm run build` inside the project to verify it independently.
+An application owns its package manifest, dependencies, source, tests, build command, portable output, lifecycle implementation and provider-specific deployment configuration. It must build from its own directory using only declared npm dependencies. The normal output directory is `dist/`.
 
-Add capability IDs to `project.json` when needed. Client capabilities are consumed through their versioned package names, never relative imports into the workspace. The workspace builder may resolve a local package copy while building here; an extracted project uses the same package name/version from its package registry. Publish a capability package before relying on it from an independently extracted repository.
+## Lifecycle contract
 
-Capabilities live in `capabilities/<id>/`; their manifest declares client/server entry points, client package name/dependencies and other capability dependencies. Server services are injected by the runtime. Do not hand-edit a central project registry or copy capability internals.
+Declare the lifecycle entry point in `package.json`:
 
-The workspace assembler builds Preview projects from current PR source and Production projects from immutable release tags. It assembles only the resulting project artifacts with platform/capability runtime code; it does not compile project source. Search matching branches and open PRs before starting. Preview and test the branch, then open one coherent PR to main. Never commit directly to main.
+```json
+{
+  "creatorPlatform": {
+    "lifecycle": "./platform/lifecycle/index.mjs",
+    "artifact": "dist",
+    "provider": "cloudflare"
+  }
+}
+```
 
-## Project security features
+Export function hooks from that entry point: required `build(context)`; optional `validate`, `prepare`, `packageArtifact`, `deployPrepare` and `verify`. The platform controls the order and supplies context/utilities. See [Application lifecycle contract](APPLICATION_LIFECYCLE.md).
 
-Project manifests default to Turnstile protection for project pages and project APIs. A project may explicitly opt out with `features.turnstile: false`. Login and anonymous login are independent opt-in features and default to false (`features.login` and `features.anonymous_login`). Supabase Data helpers default both auth modes to disabled; project code passes its manifest values into the helper. Shared capability APIs use the most restrictive Turnstile policy among their consuming projects. Turnstile proves only that a visitor passed a bot challenge, not their identity; sensitive operations still require real authentication and RLS. These feature settings remain in the extracted project manifest. Projects retain their own UI, auth-provider configuration and dependencies; the workspace gate is a hosting adapter, not a project runtime dependency.
+Applications must not import platform runtime internals or rely on GitHub Actions. The platform package is development/deployment tooling and must not be bundled into the application artifact. Application-specific server endpoints belong to the application and its own host/runtime.
 
-## Project metadata
+## Dependencies and ownership
 
-`projects/<id>/project.json` is the canonical project manifest. Its required `framework` value is exactly `react-vite` or `static-site`, matching the selected starter. `react-vite` requires Vite configuration, React entry/components, styles and TypeScript configuration. `static-site` requires `index.html`, `styles.css` and `app.js`. Both own `package.json`, `scripts/build.mjs` and `server/index.ts` and emit the same portable artifact contract.
+Use ordinary npm package metadata and dependencies. Do not require custom capability pin/closure resolution or custom release tags to build or deploy a platform-managed application. The application owns its data and domain logic; extract reusable packages only when there is a real consumer beyond the application.
 
-`projects/index.json` is deliberately a small discovery registry containing only each project ID, title and current version. Do not duplicate framework, status, category or summary there; those belong in `project.json`. `releases/portfolio.json` is the Production deployment selection, pinning project ID, version and immutable tag. The build generates a separate public catalogue at `_site/portfolio/portfolio.json`; that generated output is not workspace source configuration.
+Provider configuration belongs in the application package. For Cloudflare, the application owns its `wrangler.jsonc` Worker name, entry point, static asset binding and runtime bindings. The platform invokes Wrangler using platform-held credentials; those credentials are not passed into application lifecycle hook context.
+
+## Home catalogue
+
+Home owns the configuration/catalogue of applications it lists. Adding or changing an app listing is an explicit Home application change. Deployment does not create or update a catalogue entry, and a catalogue entry does not trigger deployment.
+
+## Current transition
+
+The previous `project.json`, project registry, capability manifests, shared Worker runtime, release requests and portfolio remain for compatibility with existing workspace validation and older workflows. They are not required by the standalone Idea Garden package lifecycle. Do not extend those legacy mechanisms for new application deployments.

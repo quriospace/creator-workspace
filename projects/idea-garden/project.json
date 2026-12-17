@@ -2,32 +2,14 @@
   "schema_version": 1,
   "id": "idea-garden",
   "title": "Idea Garden",
-  "summary": "A private idea board demonstrating reusable workspace capabilities, including Learning Assistant, per-visitor demo identity and user-isolated data.",
+  "summary": "A standalone idea board application with private per-visitor Supabase data and an application-owned Learning Assistant endpoint.",
   "category": "creative",
-  "current_version": "0.2.0",
+  "current_version": "0.3.0",
   "status": "building",
   "framework": "react-vite",
-  "server_entry": "server/index.ts",
   "features": {
     "turnstile": true,
     "login": false,
     "anonymous_login": true
-  },
-  "capabilities": [
-    {
-      "id": "greeting",
-      "version": "1.0.0",
-      "tag": "capability/greeting/v1.0.0"
-    },
-    {
-      "id": "supabase-data",
-      "version": "1.1.0",
-      "tag": "capability/supabase-data/v1.1.0"
-    },
-    {
-      "id": "learning-assistant",
-      "version": "0.1.0",
-      "tag": "capability/learning-assistant/v0.1.0"
-    }
-  ]
+  }
 }
