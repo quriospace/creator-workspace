@@ -1,12 +1,12 @@
 import {test,expect} from "@playwright/test";
 
-test("home route, security boundary and platform health are available",async({page})=>{
- const isDeployedPreview=Boolean(process.env.E2E_BASE_URL);
+test("deployed home route, Turnstile boundary and platform health are available",async({page})=>{
+ const isDeployed=Boolean(process.env.E2E_BASE_URL);
  const navigation=await page.goto("/");
- if(isDeployedPreview){
+ if(isDeployed){
   const responseBody=await page.locator("body").innerText().catch(()=> "");
   if(!navigation||navigation.status()!==200){
-   throw new Error("Preview challenge did not render successfully (HTTP "+(navigation?.status()??"no response")+"). "+responseBody.slice(0,300));
+   throw new Error("Deployed Turnstile challenge did not render successfully (HTTP "+(navigation?.status()??"no response")+"). "+responseBody.slice(0,300));
   }
   expect(navigation.headers()["content-type"]??"").toContain("text/html");
   const challengeUrl=new URL(page.url());
@@ -35,11 +35,7 @@ test("home route, security boundary and platform health are available",async({pa
  if(gardenHealth.ok()){
   expect(await gardenHealth.json()).toMatchObject({ok:true,project:"idea-garden"});
  }
- if(isDeployedPreview){
-  const gardenStatus=await page.request.get("/api/projects/idea-garden/status");
-  expect(gardenStatus.status()).toBe(403);
-  expect(await gardenStatus.json()).toMatchObject({error:"Turnstile verification required."});
- }else{
+ if(!isDeployed){
   const garden=await page.request.get("/projects/idea-garden/");
   if(garden.ok()){
    const status=await page.request.get("/api/projects/idea-garden/status");

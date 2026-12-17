@@ -9,9 +9,10 @@ This is the single operational reference for repository GitHub Actions. Other go
 | `.github/workflows/validate-workspace.yml` | Validate workspace | Authorized `/validate-workspace` PR comment; manual `workflow_dispatch` for main validation (or compatibility PR dispatch) | Validate the exact PR HEAD or current `main` commit. |
 | `.github/workflows/deploy-preview.yml` | Deploy preview | Authorized `/deploy-preview` PR comment | Require PR validation for the exact current PR HEAD, build the prospective merge commit, deploy an isolated Preview and run smoke tests. |
 | `.github/workflows/deploy-production.yml` | Deploy production | Manual `workflow_dispatch` only | Require confirmation and Main validation for the exact current `main` SHA, then deploy through the Production environment. |
-| `.github/workflows/post-merge-automation.yml` | Post-merge automation | Automatic `pull_request_target` closed event | Clean up a managed Preview whenever a PR closes; after a merged PR to `main`, create immutable release tags only if its exact PR HEAD passed validation. |
+| `.github/workflows/cleanup-preview.yml` | Cleanup Preview | Automatic `pull_request_target` closed event; manual `workflow_dispatch` with a PR number | Check Cloudflare for the PR-specific Preview and delete it if it exists, regardless of PR state or marker labels. |
+| `.github/workflows/create-release-tags.yml` | Create release tags | Automatic `pull_request_target` closed event; manual `workflow_dispatch` with a merged PR number | For merged PRs to `main`, create immutable release tags only after exact-HEAD PR validation succeeds; manual dispatch retries the same checks. |
 
-Validation and Preview deployment require explicit commands; Production deployment requires manual dispatch. None is triggered automatically by pushes, PR updates, validation completion or merges. Post-merge automation handles Preview cleanup and validated release tagging.
+Validation and Preview deployment require explicit commands; Production deployment requires manual dispatch. Preview cleanup runs automatically when a PR closes and can also be dispatched manually for any PR number, including merged PRs. Release tagging runs automatically after a validated merge to `main` and can also be manually retried from the default branch with a merged PR number. Neither workflow deploys Preview or Production.
 
 ## Validation check names and merge protection
 
@@ -39,7 +40,7 @@ Fork PRs are not currently eligible; the PR branch must be in this repository. D
    Requests for the same PR are serialized: an active deployment is not cancelled, and the exact-head freshness checks reject stale work.
 3. Preview independently verifies the current PR HEAD's latest successful check before building. It builds the prospective merge commit and deploys with trusted configuration; PR-controlled build code does not receive Cloudflare deployment credentials.
 4. Verify the PR-specific Preview URL with synthetic, disposable data. Resource and security details are in [PR Preview environment](PREVIEW_ENVIRONMENT.md).
-5. When the PR closes, post-merge automation checks the managed Preview marker and removes the isolated Preview. Cleanup is independent of validation.
+5. When the PR closes, **Cleanup Preview** checks Cloudflare for the PR-specific Preview and deletes it if present. If the automatic close-event run cannot start or complete, dispatch **Cleanup Preview** manually from the default branch and supply the PR number. This also works for already-merged PRs; cleanup does not depend on PR state or marker labels.
 
 ## Production procedure
 
@@ -51,15 +52,17 @@ Production deployment is never automatic.
 4. Dispatch **Deploy production** from `main` and set `confirm_production` to `true`.
 5. Production independently checks **Main validation**, checks main freshness before changing Worker secrets and again before deployment, then runs the configured smoke test. GitHub Production environment approvals remain in force.
 
-## Automatic PR lifecycle and release tags
+## Preview cleanup and release tags
 
-For every closed PR, post-merge automation checks for a managed Preview marker (including the legacy marker/comment fallback), deletes the Preview if one exists, and removes marker labels. For a PR merged into `main`, it separately requires the latest successful **PR validation** check for the exact merged PR HEAD before running the trusted release-tagging script against the merge commit's tree.
+**Cleanup Preview** is a standalone workflow. It runs automatically whenever a PR closes and also supports manual dispatch with a PR number. The workflow checks the actual Cloudflare Preview named `pr-<number>` by attempting an idempotent delete: an existing Preview is removed, while an already-absent Preview is treated as a successful no-op. PR open/merged state and marker labels do not gate cleanup. The workflow removes stale Preview marker labels after the Cloudflare check.
 
-These lifecycle actions are automatic by design. They do not trigger Preview or Production deployments. Release tags are immutable; release requests are append-only. See [Versions and releases](VERSIONING.md).
+**Create release tags** is a separate workflow. It runs automatically when a PR is closed after being merged into `main`, and can be manually dispatched from the default branch with that merged PR number to retry a missed run. Both paths require the latest successful **PR validation** check for the exact merged PR HEAD and verify that the merge commit is in `main`. The trusted release-tagging script examines only the selected merge commit's release-request changes: if there are no new requests, it exits successfully without creating tags; already-created tags at that same commit are handled idempotently; existing tags are never moved.
+
+Neither workflow deploys Preview or Production. Release tags are immutable; release requests are append-only. See [Versions and releases](VERSIONING.md).
 
 ## Runner selection
 
-Every job in the validation, Preview, Production and post-merge workflows uses this expression:
+Every job in the validation, Preview, Production, Preview cleanup and release-tagging workflows uses this expression:
 
 ```yaml
 runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}

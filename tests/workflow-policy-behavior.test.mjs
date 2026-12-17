@@ -7,6 +7,8 @@ const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8"
 const validation = read(".github/workflows/validate-workspace.yml");
 const preview = read(".github/workflows/deploy-preview.yml");
 const production = read(".github/workflows/deploy-production.yml");
+const cleanup = read(".github/workflows/cleanup-preview.yml");
+const releaseTags = read(".github/workflows/create-release-tags.yml");
 
 function extractFunction(source, name) {
   const marker = "function " + name + "(";
@@ -116,4 +118,32 @@ test("Production dispatch requires main and an explicit true confirmation", () =
   for (const confirmation of ["false", "TRUE", "", undefined]) {
     assert.throws(() => authorize("refs/heads/main", confirmation), /confirm_production to true/);
   }
+});
+
+test("Preview cleanup accepts open, closed-unmerged and merged PRs in this repository", () => {
+  const parseNumber = workflowFunction(cleanup, "parsePullRequestNumber");
+  const eligible = workflowFunction(cleanup, "isCleanupEligiblePullRequest");
+  const repository = "owner/repo";
+  assert.equal(parseNumber("52"), 52);
+  for (const value of ["", "0", "-1", "52abc", "1.5", undefined]) {
+    assert.throws(() => parseNumber(value), /valid positive PR number/);
+  }
+  for (const state of ["open", "closed"]) {
+    for (const merged of [false, true]) {
+      assert.equal(eligible({ state, merged, base: { repo: { full_name: repository } } }, repository), true);
+    }
+  }
+  assert.equal(eligible({ state: "closed", merged: true, base: { repo: { full_name: "other/repo" } } }, repository), false);
+});
+
+test("release tagging accepts only merged same-repository PRs targeting main", () => {
+  const eligible = workflowFunction(releaseTags, "isEligibleReleasePullRequest");
+  const repository = "owner/repo";
+  const valid = { merged: true, base: { ref: "main", repo: { full_name: repository } }, head: { sha: "a".repeat(40), repo: { full_name: repository } }, merge_commit_sha: "b".repeat(40) };
+  assert.equal(eligible(valid, repository), true);
+  assert.equal(eligible({ ...valid, merged: false }, repository), false);
+  assert.equal(eligible({ ...valid, base: { ...valid.base, ref: "release" } }, repository), false);
+  assert.equal(eligible({ ...valid, base: { ...valid.base, repo: { full_name: "other/repo" } } }, repository), false);
+  assert.equal(eligible({ ...valid, head: { ...valid.head, repo: { full_name: "fork/repo" } } }, repository), false);
+  assert.equal(eligible({ ...valid, merge_commit_sha: null }, repository), false);
 });
