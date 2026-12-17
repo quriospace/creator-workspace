@@ -132,10 +132,10 @@ test("Preview cleanup accepts open, closed-unmerged and merged PRs in this repos
   }
   for (const state of ["open", "closed"]) {
     for (const merged of [false, true]) {
-      assert.equal(eligible({ state, merged, base: { repo: { full_name: repository } } }, repository), true);
+      assert.equal(eligible({ state, merged, base: { ref: "main", repo: { full_name: repository } } }, repository), true);
     }
   }
-  assert.equal(eligible({ state: "closed", merged: true, base: { repo: { full_name: "other/repo" } } }, repository), false);
+  assert.equal(eligible({ state: "closed", merged: true, base: { ref: "main", repo: { full_name: "other/repo" } } }, repository), false);
   const deployment = { environment: "cloudflare-preview/pr-52", payload: { schema: 1, repository, pr_number: 52, project_id: "idea-garden", worker_name: "idea-garden", preview_name: "pr-52" } };
   assert.equal(owned(deployment, repository, 52), true);
   assert.equal(owned({ ...deployment, payload: { ...deployment.payload, repository: "other/repo" } }, repository, 52), false);

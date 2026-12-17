@@ -7,6 +7,6 @@ const build = readFileSync(new URL("../scripts/build-test-site.sh", import.meta.
 test("local Playwright server builds and serves the canonical _output/site tree", () => {
   assert.equal(config.main, "./_output/site/_worker.js");
   assert.equal(config.assets.directory, "./_output/site");
-  assert.match(playwright, /build:test-site -- idea-garden && npx wrangler dev --local --config wrangler\\.preview\\.jsonc --port 4173/);
-  assert.match(build, /bash scripts\\/build-preview\\.sh "\\$project_id"/);
+  assert.ok(playwright.includes("npm run build:test-site -- idea-garden && npx wrangler dev --local --config wrangler.preview.jsonc --port 4173"));
+  assert.ok(build.includes('bash scripts/build-preview.sh "$project_id"'));
 });

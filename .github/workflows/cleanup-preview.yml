@@ -129,9 +129,9 @@ jobs:
           output="$(node_modules/.bin/wrangler preview delete --config wrangler.jsonc --name "pr-$PR_NUMBER" --skip-confirmation 2>&1)"
           status=$?
           set -e
-          printf '%s\\n' "$output"
+          printf '%s\n' "$output"
           if [ "$status" -ne 0 ]; then
-            if printf '%s' "$output" | grep -Eqi 'Preview not found\\. \\[code: 10025\\]'; then
+            if printf '%s' "$output" | grep -Eqi 'Preview not found\. \[code: 10025\]'; then
               echo "Legacy PR-wide Preview for PR #$PR_NUMBER is already absent."
             else
               exit "$status"

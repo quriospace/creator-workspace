@@ -21,7 +21,7 @@ test("release tags are a separate post-merge workflow gated by exact PR validati
 test("Preview builds and deploys exactly one selected project after exact validation",()=>{
  assert.ok(preview.includes("group: project-preview-${{ github.event.issue.number || github.event.pull_request.number }}"));
  assert.match(preview,/cancel-in-progress: false/);
- assert.match(preview,/repos\\.createDeployment/);
+ assert.ok(preview.includes("github.rest.repos.createDeployment"));
  assert.match(preview,/state: "success"/);
  assert.match(preview,/Use exactly \/preview <project-id>/);
  assert.match(preview,/needs: validation/);
@@ -38,7 +38,7 @@ test("Preview builds and deploys exactly one selected project after exact valida
  assert.doesNotMatch(preview,/PRODUCTION_VITE_/);
  assert.doesNotMatch(preview,/^  cleanup:/m);
  assert.match(cleanup,/platform:delete:worker:preview/);
- assert.match(cleanup,/repos\\.listDeployments/);
+ assert.ok(cleanup.includes("github.rest.repos.listDeployments"));
  assert.match(cleanup,/isOwnedPreviewDeployment/);
  assert.match(cleanup,/cleanup_legacy_worker/);
 });
