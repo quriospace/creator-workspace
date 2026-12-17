@@ -12,11 +12,19 @@ function isValidPackageName(value) {
       part.test(segments[0].slice(1)) && part.test(segments[1]));
 }
 
-function installProviderDependencies(providerRoot) {
+export function installProviderDependencies(providerRoot) {
+  // npm install can execute arbitrary package lifecycle scripts. Do not let
+  // those scripts inherit deployment credentials or other runner secrets.
+  const env = Object.fromEntries(
+    ["PATH", "HOME", "SystemRoot", "WINDIR", "TEMP", "TMP", "TMPDIR"]
+      .filter(name => process.env[name] !== undefined)
+      .map(name => [name, process.env[name]])
+  );
   const result = spawnSync("npm", [
     "install", "--prefix", providerRoot, "--no-audit", "--no-fund", "--no-package-lock"
   ], {
     cwd: providerRoot,
+    env,
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"]
   });
