@@ -11,6 +11,7 @@ jobs:
   validation:
     outputs:
       validated_head_sha: ${{ steps.validation.outputs.validated_head_sha }}
+      validated_base_sha: ${{ steps.validation.outputs.validated_base_sha }}
     if: >-
       ${{ github.event_name == 'issue_comment' &&
           github.event.issue.pull_request &&
@@ -46,7 +47,16 @@ jobs:
             if (!latest || latest.status !== "completed" || latest.conclusion !== "success") {
               throw new Error("The latest explicit PR validation check for PR HEAD " + pr.head.sha + " is not successful. Comment /validate-workspace on this PR, wait for its check to pass, then retry /deploy-preview.");
             }
+            const baseMatch = latest.output?.summary?.match(/Validated PR base SHA: ([0-9a-f]{40})\./);
+            if (!baseMatch) {
+              throw new Error("The successful PR validation check does not record its validated base SHA. Run /validate-workspace again, wait for it to pass, then retry /deploy-preview.");
+            }
+            const validatedBaseSha = baseMatch[1];
+            if (pr.base.sha !== validatedBaseSha) {
+              throw new Error("The PR base advanced after validation. Comment /validate-workspace, wait for it to pass, then retry /deploy-preview.");
+            }
             core.setOutput("validated_head_sha", pr.head.sha);
+            core.setOutput("validated_base_sha", validatedBaseSha);
             core.notice("PR #" + pr.number + " HEAD " + pr.head.sha + " passed validation in check " + latest.id + ".");
 
   build:
@@ -63,15 +73,17 @@ jobs:
       pull-requests: read
     outputs:
       head_sha: ${{ steps.pr.outputs.head_sha }}
+      base_sha: ${{ steps.pr.outputs.base_sha }}
       merge_sha: ${{ steps.pr.outputs.merge_sha }}
       head_ref: ${{ steps.pr.outputs.head_ref }}
       head_repo: ${{ steps.pr.outputs.head_repo }}
     steps:
-      - name: Verify the PR HEAD still matches the validated commit before checkout
+      - name: Verify the PR HEAD and base still match validated revisions before checkout
         id: pr
         uses: actions/github-script@v7
         env:
           VALIDATED_HEAD_SHA: ${{ needs.validation.outputs.validated_head_sha }}
+          VALIDATED_BASE_SHA: ${{ needs.validation.outputs.validated_base_sha }}
         with:
           script: |
             const { data: pr } = await github.rest.pulls.get({
@@ -81,14 +93,17 @@ jobs:
             });
             const baseRepository = context.repo.owner + "/" + context.repo.repo;
             const validatedHeadSha = process.env.VALIDATED_HEAD_SHA;
-            function assertValidatedHead(validated, current) {
-              if (!/^[0-9a-f]{40}$/i.test(validated || "") ||
-                  !/^[0-9a-f]{40}$/i.test(current || "") ||
-                  current !== validated) {
-                throw new Error("PR HEAD changed after validation. The current HEAD is not validated; comment /validate-workspace, wait for it to pass, then retry /deploy-preview.");
+            const validatedBaseSha = process.env.VALIDATED_BASE_SHA;
+            function assertValidatedRevision(validatedHead, currentHead, validatedBase, currentBase) {
+              const validSha = value => /^[0-9a-f]{40}$/i.test(value || "");
+              if (!validSha(validatedHead) || !validSha(currentHead) ||
+                  !validSha(validatedBase) || !validSha(currentBase) ||
+                  currentHead.toLowerCase() !== validatedHead.toLowerCase() ||
+                  currentBase.toLowerCase() !== validatedBase.toLowerCase()) {
+                throw new Error("The PR HEAD or base changed after validation. Re-run /validate-workspace, wait for it to pass, then retry /deploy-preview.");
               }
             }
-            assertValidatedHead(validatedHeadSha, pr.head.sha);
+            assertValidatedRevision(validatedHeadSha, pr.head.sha, validatedBaseSha, pr.base.sha);
             if (pr.state !== "open" || pr.base.ref !== "main" ||
                 pr.base.repo.full_name !== baseRepository ||
                 !pr.head.repo || pr.head.repo.full_name !== baseRepository) {
@@ -98,6 +113,7 @@ jobs:
               throw new Error("GitHub has not produced a clean prospective merge commit. Resolve conflicts and retry /deploy-preview.");
             }
             core.setOutput("head_sha", validatedHeadSha);
+            core.setOutput("base_sha", validatedBaseSha);
             core.setOutput("merge_sha", pr.merge_commit_sha);
             core.setOutput("head_ref", pr.head.ref);
             core.setOutput("head_repo", pr.head.repo.full_name);
@@ -345,23 +361,6 @@ jobs:
           inspect(root);
           console.log("Trusted Preview artifact validation passed.");
           NODE
-      - name: Verify the PR has not changed before deployment
-        uses: actions/github-script@v7
-        env:
-          EXPECTED_HEAD_SHA: ${{ needs.build.outputs.head_sha }}
-          EXPECTED_MERGE_SHA: ${{ needs.build.outputs.merge_sha }}
-        with:
-          script: |
-            const { data: pr } = await github.rest.pulls.get({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              pull_number: context.issue.number
-            });
-            if (pr.state !== "open" ||
-                pr.head.sha !== process.env.EXPECTED_HEAD_SHA ||
-                pr.merge_commit_sha !== process.env.EXPECTED_MERGE_SHA) {
-              throw new Error("The PR changed while this Preview was building. A newer /deploy-preview request is required.");
-            }
       - name: Mark this PR as having a Cloudflare Preview
         uses: actions/github-script@v7
         with:
@@ -391,6 +390,25 @@ jobs:
               issue_number: context.issue.number,
               labels: [label]
             });
+      - name: Verify the validated PR revision is still current immediately before deployment
+        uses: actions/github-script@v7
+        env:
+          EXPECTED_HEAD_SHA: ${{ needs.build.outputs.head_sha }}
+          EXPECTED_BASE_SHA: ${{ needs.build.outputs.base_sha }}
+          EXPECTED_MERGE_SHA: ${{ needs.build.outputs.merge_sha }}
+        with:
+          script: |
+            const { data: pr } = await github.rest.pulls.get({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: context.issue.number
+            });
+            if (pr.state !== "open" ||
+                pr.head.sha !== process.env.EXPECTED_HEAD_SHA ||
+                pr.base.sha !== process.env.EXPECTED_BASE_SHA ||
+                pr.merge_commit_sha !== process.env.EXPECTED_MERGE_SHA) {
+              throw new Error("The PR HEAD or base changed after validation/build. Re-run /validate-workspace, wait for it to pass, then retry /deploy-preview.");
+            }
       - name: Deploy the built artifact to this PR's isolated application Preview
         id: preview
         env:
@@ -481,6 +499,7 @@ jobs:
         env:
           PREVIEW_URL: ${{ needs.deploy.outputs.preview_url }}
           HEAD_SHA: ${{ needs.build.outputs.head_sha }}
+          BASE_SHA: ${{ needs.build.outputs.base_sha }}
           MERGE_SHA: ${{ needs.build.outputs.merge_sha }}
           HEAD_REF: ${{ needs.build.outputs.head_ref }}
           HEAD_REPO: ${{ needs.build.outputs.head_repo }}
@@ -493,6 +512,7 @@ jobs:
             });
             if (pr.state !== "open" ||
                 pr.head.sha !== process.env.HEAD_SHA ||
+                pr.base.sha !== process.env.BASE_SHA ||
                 pr.merge_commit_sha !== process.env.MERGE_SHA) {
               core.notice("Preview passed, but the PR changed before the result could be posted. Request a fresh /deploy-preview.");
               return;

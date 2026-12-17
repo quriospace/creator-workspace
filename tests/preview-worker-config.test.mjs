@@ -15,6 +15,7 @@ const previewBuild = read("scripts/build-preview.sh");
 const previewWorkerBuild = read("scripts/build-preview-worker.sh");
 const previewConfigScript = new URL("../scripts/prepare-preview-wrangler-config.mjs", import.meta.url);
 const previewWorkflow = read(".github/workflows/deploy-preview.yml");
+const validationWorkflow = read(".github/workflows/validate-workspace.yml");
 const deploymentPolicyStart = previewWorkflow.indexOf("const productionExpected = {");
 const deploymentPolicyEnd = previewWorkflow.indexOf("const production = JSON.parse", deploymentPolicyStart);
 assert.ok(deploymentPolicyStart >= 0 && deploymentPolicyEnd > deploymentPolicyStart, "trusted deployment policy must be present in the workflow");
@@ -122,29 +123,39 @@ test("Preview deployment remains an explicitly authorized comment workflow", () 
   assert.doesNotMatch(previewWorkflow, /^\s*pull_request_target:/m);
 });
 
-test("the Preview workflow rejects a freshly fetched PR HEAD that was not validated", () => {
-  const start = previewWorkflow.indexOf("function assertValidatedHead(");
+test("the Preview workflow rejects an unvalidated PR HEAD or base before checkout", () => {
+  const start = previewWorkflow.indexOf("function assertValidatedRevision(");
   const closing = previewWorkflow.indexOf("\n            }", start);
   assert.ok(start >= 0 && closing >= 0, "the pre-checkout workflow guard must define its tested decision function");
   const declaration = previewWorkflow.slice(start, closing + "\n            }".length);
-  const assertValidatedHead = vm.runInNewContext("(" + declaration.replace("function assertValidatedHead", "function") + ")");
-  const validated = "a".repeat(40);
-  assert.doesNotThrow(() => assertValidatedHead(validated, validated));
-  assert.throws(() => assertValidatedHead(validated, "b".repeat(40)), /not validated/);
-  assert.throws(() => assertValidatedHead("", "b".repeat(40)), /not validated/);
-  assert.throws(() => assertValidatedHead(validated, "invalid-sha"), /not validated/);
+  const assertValidatedRevision = vm.runInNewContext("(" + declaration.replace("function assertValidatedRevision", "function") + ")");
+  const validatedHead = "a".repeat(40), validatedBase = "c".repeat(40);
+  assert.doesNotThrow(() => assertValidatedRevision(validatedHead, validatedHead, validatedBase, validatedBase));
+  assert.throws(() => assertValidatedRevision(validatedHead, "b".repeat(40), validatedBase, validatedBase), /HEAD or base changed/);
+  assert.throws(() => assertValidatedRevision(validatedHead, validatedHead, validatedBase, "d".repeat(40)), /HEAD or base changed/);
+  assert.throws(() => assertValidatedRevision("", validatedHead, validatedBase, validatedBase), /HEAD or base changed/);
+  assert.throws(() => assertValidatedRevision(validatedHead, validatedHead, "", validatedBase), /HEAD or base changed/);
 });
 
-test("Preview workflow hands the validated SHA to a pre-checkout HEAD guard", () => {
-  assert.match(previewWorkflow, /outputs:\s*\n\s*validated_head_sha:\s*\$\{\{ steps\.validation\.outputs\.validated_head_sha \}\}/);
-  assert.match(previewWorkflow, /core\.setOutput\("validated_head_sha", pr\.head\.sha\)/);
-  assert.match(previewWorkflow, /assertValidatedHead\(validatedHeadSha, pr\.head\.sha\)/);
-  assert.match(previewWorkflow, /VALIDATED_HEAD_SHA:\s*\$\{\{ needs\.validation\.outputs\.validated_head_sha \}\}/);
-  assert.match(previewWorkflow, /VALIDATED_HEAD_SHA: \$\{\{ needs\.validation\.outputs\.validated_head_sha \}\}/);
-  assert.doesNotMatch(previewWorkflow.slice(0, previewWorkflow.indexOf("Verify the PR HEAD still matches the validated commit before checkout")), /actions\/checkout@v4/);
-  assert.ok(previewWorkflow.indexOf("Verify the PR HEAD still matches the validated commit before checkout") <
-    previewWorkflow.indexOf("Check out the exact prospective merge commit"));
-  assert.match(previewWorkflow, /ref:\s*\$\{\{ steps\.pr\.outputs\.merge_sha \}\}/);
-  assert.match(previewWorkflow, /EXPECTED_HEAD_SHA:\s*\$\{\{ needs\.build\.outputs\.head_sha \}\}/);
+test("Preview workflow binds both validated revisions before build and rechecks them before deployment", () => {
+  assert.match(validationWorkflow, /Validated PR base SHA: " \+ process\.env\.PR_BASE_SHA/);
+  assert.match(validationWorkflow, /pr\.base\.sha !== process\.env\.PR_BASE_SHA/);
+  assert.match(previewWorkflow, /outputs:\s*\n\s*validated_head_sha:\s*\$\{\{ steps\.validation\.outputs\.validated_head_sha \}\}\n\s*validated_base_sha:\s*\$\{\{ steps\.validation\.outputs\.validated_base_sha \}\}/);
+  assert.match(previewWorkflow, /latest\.output\?\.summary\?\.match\(\/Validated PR base SHA:/);
+  assert.match(previewWorkflow, /core\.setOutput\("validated_base_sha", validatedBaseSha\)/);
+  assert.match(previewWorkflow, /assertValidatedRevision\(validatedHeadSha, pr\.head\.sha, validatedBaseSha, pr\.base\.sha\)/);
+  assert.match(previewWorkflow, /VALIDATED_BASE_SHA: \$\{\{ needs\.validation\.outputs\.validated_base_sha \}\}/);
+  const guard = previewWorkflow.indexOf("Verify the PR HEAD and base still match validated revisions before checkout");
+  const checkout = previewWorkflow.indexOf("Check out the exact prospective merge commit");
+  assert.ok(guard >= 0 && checkout > guard, "revision guard must precede checkout");
+  assert.doesNotMatch(previewWorkflow.slice(0, checkout), /actions\/checkout@v4/);
+  assert.match(previewWorkflow, /base_sha: \$\{\{ steps\.pr\.outputs\.base_sha \}\}/);
+  assert.match(previewWorkflow, /EXPECTED_BASE_SHA: \$\{\{ needs\.build\.outputs\.base_sha \}\}/);
+  assert.match(previewWorkflow, /pr\.base\.sha !== process\.env\.EXPECTED_BASE_SHA/);
+  const deployGuard = previewWorkflow.indexOf("Verify the validated PR revision is still current immediately before deployment");
+  const deployStep = previewWorkflow.indexOf("Deploy the built artifact to this PR's isolated application Preview");
+  assert.ok(deployGuard >= 0 && deployStep > deployGuard, "base freshness guard must immediately precede deployment");
+  assert.match(previewWorkflow, /BASE_SHA: \$\{\{ needs\.build\.outputs\.base_sha \}\}/);
+  assert.match(previewWorkflow, /pr\.base\.sha !== process\.env\.BASE_SHA/);
   assert.match(previewWorkflow, /  deploy:\n    needs: build/);
 });

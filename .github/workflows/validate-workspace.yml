@@ -553,7 +553,7 @@ jobs:
                 output: {
                   title: conclusion === "success" ? "Workspace validation passed" : "Workspace validation failed",
                   summary: conclusion === "success"
-                    ? "All selected validation jobs passed for exact PR HEAD " + process.env.VALIDATION_SHA + "."
+                    ? "All selected validation jobs passed for exact PR HEAD " + process.env.VALIDATION_SHA + ".\nValidated PR base SHA: " + process.env.PR_BASE_SHA + "."
                     : "Validation did not pass for the current PR HEAD. " + failures.join("; ")
                 }
               });
