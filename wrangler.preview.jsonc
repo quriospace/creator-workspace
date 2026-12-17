@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "creator-workspace-kit",
-  "main": "./_output/site/_worker.js",
+  "main": "./_site/_worker.js",
   "compatibility_date": "2026-11-29",
   "compatibility_flags": [
     "nodejs_compat",
@@ -38,7 +38,7 @@
     }
   },
   "assets": {
-    "directory": "./_output/site",
+    "directory": "./_site",
     "binding": "ASSETS",
     "not_found_handling": "404-page",
     "run_worker_first": [

@@ -24,7 +24,7 @@ export default defineConfig({
   webServer: external
     ? undefined
     : {
-        command: "VITE_SUPABASE_URL=https://test-project.supabase.co VITE_SUPABASE_PUBLISHABLE_KEY=playwright-public-test-key VITE_SUPABASE_APP_ID=idea-garden npm run build:test-site -- idea-garden && npx wrangler dev --local --config wrangler.preview.jsonc --port 4173",
+        command: "VITE_SUPABASE_URL=https://test-project.supabase.co VITE_SUPABASE_PUBLISHABLE_KEY=playwright-public-test-key VITE_SUPABASE_APP_ID=idea-garden npm run build:test-site -- idea-garden && npx wrangler dev --local --config wrangler.jsonc --port 4173",
         url: "http://127.0.0.1:4173",
         reuseExistingServer: !process.env.CI,
         timeout: 120000
