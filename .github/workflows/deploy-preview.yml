@@ -4,7 +4,7 @@ on:
     types: [created]
 permissions: {}
 concurrency:
-  group: project-preview
+  group: ${{ github.event_name == 'issue_comment' && github.event.issue.pull_request && github.event.issue.state == 'open' && startsWith(github.event.comment.body, '/preview ') && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) && 'project-preview' || format('ignored-{0}', github.run_id) }}
   cancel-in-progress: false
 
 jobs:
