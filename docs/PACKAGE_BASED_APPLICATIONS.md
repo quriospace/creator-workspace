@@ -38,7 +38,7 @@ GitHub coordinates the package invocation without owning application build or de
 - Invoke the platform CLI.
 - Report the deployment URL and tested source commit on the PR.
 
-The workflow is `.github/workflows/deploy-package-idea-garden.yml` and its display name is **Deploy app preview**. It listens for the exact PR comment `/deploy-app-preview`, verifies that the PR is open, targets `main`, and comes from a branch in this repository, then checks out the PR head SHA rather than the default branch.
+The workflow is `.github/workflows/deploy-app-preview.yml` and its display name is **Deploy app preview**. It listens for the exact PR comment `/deploy-app-preview`, verifies that the PR is open, targets `main`, and comes from a branch in this repository, then checks out the PR head SHA rather than the default branch.
 
 Because GitHub loads `issue_comment` workflow definitions from the default branch, the workflow-only commit is intentionally the first commit in this PR (`35b44d2f6db58ae7219fb618347244fdeec79f1d`). Cherry-pick that exact commit to `main` to enable the comment-triggered workflow. This does not merge the package changes. Once the workflow is available on `main`, commenting `/deploy-app-preview` on this PR deploys the exact current PR revision.
 
