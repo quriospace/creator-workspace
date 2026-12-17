@@ -40,7 +40,7 @@ GitHub coordinates the package invocation without owning application build or de
 
 The workflow is `.github/workflows/deploy-app-preview.yml` and its display name is **Deploy app preview**. It listens for the exact PR comment `/deploy-app-preview`, verifies that the PR is open, targets `main`, and comes from a branch in this repository, then checks out the PR head SHA rather than the default branch.
 
-Because GitHub loads `issue_comment` workflow definitions from the default branch, the workflow-only commit is intentionally the first commit in this PR (`35b44d2f6db58ae7219fb618347244fdeec79f1d`). Cherry-pick that exact commit to `main` to enable the comment-triggered workflow. This does not merge the package changes. Once the workflow is available on `main`, commenting `/deploy-app-preview` on this PR deploys the exact current PR revision.
+GitHub loads `issue_comment` workflow definitions from the default branch. To enable this workflow before merging the package changes, cherry-pick these two workflow-only commits to `main`, in order:\n\n1. Add `.github/workflows/deploy-app-preview.yml`: `cb557c3b91cd79b1abd7b7e9c5922f99fb1e53d0`.\n2. Remove the superseded `.github/workflows/deploy-package-idea-garden.yml`: `3ab3369453f56cad3ad864477d860338b3ceaaee`.\n\nThese changes only enable and rename the comment-triggered workflow; they do not merge the package implementation. Once both are on `main`, commenting `/deploy-app-preview` on this PR deploys the exact current PR revision.
 
 The workflow grants deployment credentials only to the platform invocation step. Dependency installation happens before credentials are exposed. The workflow is restricted to authorized collaborators and same-repository PR branches; package source is trusted repository code.
 
