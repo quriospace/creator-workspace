@@ -9,11 +9,11 @@ This document defines the new system's contracts and boundaries. It does not req
 ## Core responsibilities
 
 - **Application packages** own product code, dependencies, build commands, application lifecycle hooks, and the artifact they produce.
-- **The platform package** validates the application contract, resolves declared capabilities, orchestrates lifecycle stages, inspects artifacts, and invokes a selected deployment provider.
+- **The platform package** validates the application contract, resolves declared capabilities and the deployment provider, installs provider-owned dependencies, orchestrates lifecycle stages, inspects artifacts, and invokes deployment and verification.
 - **Deployment provider packages** implement infrastructure-specific deployment. Cloudflare and Wrangler are isolated in `@creator-workspace/provider-cloudflare`.
 - **Capability packages** expose versioned application services through a stable capability contract. They do not own application business data or silently acquire access to secrets.
 - **The runtime package** composes explicitly selected capability implementations behind service names consumed by application runtime code.
-- **GitHub Actions** selects an exact source revision, installs packages, runs checks, supplies narrowly scoped credentials, and invokes the platform. It is orchestration, not the application platform.
+- **GitHub Actions** authorizes the PR command, selects and checks out the exact source revision, installs the application and platform packages, runs CI checks, supplies narrowly scoped deployment credentials, invokes the platform, and records the result. It does not parse application manifests, resolve providers, install provider dependencies, or decide deployment behavior.
 
 ## Package layout
 
@@ -35,7 +35,7 @@ Directory names express the package category; package names carry the role prefi
 
 ## Platform and runtime boundaries
 
-- **Platform** is the lifecycle control plane. It reads and validates the application manifest, resolves and validates declared packages, runs application lifecycle stages, inspects artifacts, selects the declared deployment provider, and invokes deployment and verification.
+- **Platform** is the lifecycle control plane. It reads and validates the application manifest, resolves and validates declared packages, runs application lifecycle stages, inspects artifacts, selects and loads the declared deployment provider, prepares its dependencies, and invokes deployment and verification.
 - **Runtime** is the application execution layer. It composes the capabilities selected by the application and exposes their services to application request handlers. It is not responsible for builds, artifact packaging, or deployment.
 - The platform may validate capability declarations before deployment, but runtime composition is the single place that instantiates capability factories and exposes service calls. Do not duplicate composition or package-resolution logic across both layers.
 
@@ -83,7 +83,7 @@ The platform controls this order:
 
 Deployment continues with:
 
-`resolve provider → deploy → verify`
+`resolve provider → prepare provider dependencies → deploy → verify`
 
 Application hooks receive application metadata, safe `APP_CONFIG_*` configuration, artifact paths, resolved capability metadata, prior lifecycle results, and a small set of platform utilities. Provider credentials and GitHub credentials are not passed to application hooks. This is environment separation, not a sandbox for untrusted package code; application and capability packages are trusted repository code.
 
@@ -97,11 +97,13 @@ A repository collaborator can request a preview for an application package on an
 /deploy-app-preview packages/apps/<application-directory>
 ```
 
-The workflow checks out the exact pull-request head, validates the selected package's application contract, installs that application's dependencies (including its declared provider), runs platform tests and the application's test script when present, then asks the platform to deploy the selected app. The command accepts only a direct child directory under `packages/apps/`; it does not accept arbitrary filesystem paths. The workflow leaves the triggering command comment intact and posts a new PR conversation comment for every workflow run, including retries. Each result includes its workflow run link, selected application, source commit, test outcomes, and preview URL when available. Earlier result comments are never edited or replaced, preserving an audit trail of every attempt. GitHub issue comments do not support nested replies, so each result appears as a separate comment in the PR conversation.
+The workflow authorizes the commenter, checks out the exact pull-request head, installs the selected application's dependencies and the platform package, runs platform and application tests, checks that deployment credentials are present, and invokes one platform deployment command. The platform validates the app contract, resolves and validates its declared provider, installs that provider package's dependencies, runs the application lifecycle, deploys, verifies, and writes a structured result file. The workflow reads that result only to publish the URL as an Actions output.
+
+Every workflow run, including retries, posts a new PR conversation comment with its own workflow run link, selected application, source commit, test outcomes, deployment outcome, and preview URL when available. The original command and all earlier results remain unchanged. GitHub issue comments do not support nested replies, so each result appears as a separate comment in the PR conversation.
 
 ## Deployment provider contract
 
-A provider is an independently installed package named by the application manifest. Its package manifest declares `creatorWorkspaceProvider.contractVersion = 1`. It exports `createDeploymentProvider({ applicationDirectory })`, returning an adapter with `deploy(input)`. The platform loads the declared package from the application's dependency graph, checks its contract version, and passes it opaque provider configuration and the deployment environment.
+A provider is an independently installed package named by the application manifest. Its package manifest declares `creatorWorkspaceProvider.contractVersion = 1`. It exports `createDeploymentProvider({ applicationDirectory })`, returning an adapter with `deploy(input)`. The platform loads the declared package from the application's dependency graph, checks its contract version, installs its declared dependencies when needed, and passes it opaque provider configuration and the deployment environment.
 
 The core platform has no dependency on Wrangler, Cloudflare environment names, or Cloudflare config formats. The Cloudflare provider package owns those details and its Wrangler dependency. A second provider can implement the same adapter contract without modifying application lifecycle code or platform core.
 

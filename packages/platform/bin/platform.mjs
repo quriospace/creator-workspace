@@ -1,10 +1,9 @@
 #!/usr/bin/env node
 import path from "node:path";
-import { createRequire } from "node:module";
-import { readFile } from "node:fs/promises";
-import { pathToFileURL } from "node:url";
+import { writeFile } from "node:fs/promises";
 import { runApplicationLifecycle } from "../src/lifecycle.mjs";
 import { readApplicationManifest } from "../src/manifest.mjs";
+import { loadDeploymentProvider } from "../src/deployment.mjs";
 import { logger } from "../src/utilities.mjs";
 
 const [command, ...args] = process.argv.slice(2);
@@ -14,33 +13,27 @@ function option(name) {
 }
 
 const application = option("--app");
-if (!application || !["build", "deploy"].includes(command)) {
-  process.stderr.write("Usage: creator-platform <build|deploy> --app <application-directory>\n");
+const resultFile = option("--result-file");
+if (!application || !["build", "deploy"].includes(command) ||
+    (resultFile && command !== "deploy")) {
+  process.stderr.write("Usage: creator-platform <build|deploy> --app <application-directory> [--result-file <path>]\n");
   process.exit(2);
 }
 
 try {
   const applicationDirectory = path.resolve(application);
-  const { manifest } = await readApplicationManifest(applicationDirectory);
-  let provider;
-  if (command === "deploy") {
-    const providerPackage = manifest.creatorWorkspace.deployment?.provider;
-    if (!providerPackage) throw new Error("Application manifest does not declare a deployment provider.");
-    const require = createRequire(path.join(applicationDirectory, "package.json"));
-    const providerManifestPath = require.resolve(providerPackage + "/package.json");
-    const providerManifest = JSON.parse(await readFile(providerManifestPath, "utf8"));
-    if (providerManifest.creatorWorkspaceProvider?.contractVersion !== 1) {
-      throw new Error("Deployment provider " + providerPackage + " does not implement provider contract v1.");
-    }
-    const providerEntry = require.resolve(providerPackage);
-    const providerModule = await import(pathToFileURL(providerEntry).href);
-    if (typeof providerModule.createDeploymentProvider !== "function") {
-      throw new Error("Deployment provider must export createDeploymentProvider().");
-    }
-    provider = await providerModule.createDeploymentProvider({ applicationDirectory });
-  }
+  const { contract } = await readApplicationManifest(applicationDirectory);
+  const provider = command === "deploy"
+    ? await loadDeploymentProvider({
+        applicationDirectory,
+        providerPackage: contract.deployment.provider
+      })
+    : undefined;
 
   const result = await runApplicationLifecycle({ applicationDirectory, mode: command, provider });
+  if (resultFile) {
+    await writeFile(path.resolve(resultFile), JSON.stringify(result, null, 2) + "\n", "utf8");
+  }
   logger.info("Application " + result.application.name + " " + command + " completed.");
   if (result.source.commit) logger.info("Source commit: " + result.source.commit);
   if (result.results.deployment?.url) logger.info("Deployment URL: " + result.results.deployment.url);

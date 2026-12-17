@@ -10,16 +10,12 @@ concurrency:
 jobs:
   deploy:
     if: >-
-      ${{ github.event.issue.pull_request && (github.event.comment.body == '/deploy-app-preview' || startsWith(github.event.comment.body, '/deploy-app-preview ')) && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) }}
+      ${{ github.event.issue.pull_request && startsWith(github.event.comment.body, '/deploy-app-preview ') && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
       issues: write
-      pull-requests: write
-    outputs:
-      deployment_url: ${{ steps.deploy.outputs.deployment_url }}
-      source_sha: ${{ steps.pr.outputs.head_sha }}
-      app_path: ${{ steps.pr.outputs.app_path }}
+      pull-requests: read
     steps:
       - name: Resolve and authorize the pull request revision and application
         id: pr
@@ -27,11 +23,13 @@ jobs:
         with:
           script: |
             const command = context.payload.comment.body.trim();
-            const match = command.match(/^\/deploy-app-preview(?:\s+(packages\/apps\/[a-z0-9][a-z0-9-]*))?$/);
-            if (!match || !match[1]) {
+            const prefix = "/deploy-app-preview ";
+            const appPath = command.startsWith(prefix) ? command.slice(prefix.length) : "";
+            const segments = appPath.split("/");
+            if (segments.length !== 3 || segments[0] !== "packages" ||
+                segments[1] !== "apps" || !/^[a-z0-9][a-z0-9-]*$/.test(segments[2])) {
               throw new Error("Usage: /deploy-app-preview packages/apps/<application-directory>");
             }
-            const appPath = match[1];
             const { data: pr } = await github.rest.pulls.get({
               owner: context.repo.owner,
               repo: context.repo.repo,
@@ -45,7 +43,7 @@ jobs:
             }
             core.setOutput("head_sha", pr.head.sha);
             core.setOutput("app_path", appPath);
-            core.notice("Building " + appPath + " from PR #" + pr.number + " at exact head " + pr.head.sha + ".");
+            core.notice("Deploying " + appPath + " from PR #" + pr.number + " at exact head " + pr.head.sha + ".");
 
       - name: Check out the exact pull request head
         uses: actions/checkout@v4
@@ -58,63 +56,18 @@ jobs:
         with:
           node-version: 22
 
-      - name: Validate the selected application package
-        env:
-          APP_PATH: ${{ steps.pr.outputs.app_path }}
-        run: |
-          node --input-type=module <<'NODE'
-          import { readFile } from "node:fs/promises";
-          import path from "node:path";
-          const manifest = JSON.parse(await readFile(path.join(process.env.APP_PATH, "package.json"), "utf8"));
-          if (!manifest.name || manifest.creatorWorkspace?.contractVersion !== 1 ||
-              !manifest.creatorWorkspace.deployment?.provider) {
-            throw new Error("Selected package must declare a valid Creator Workspace application contract and deployment provider.");
-          }
-          NODE
-
-      - name: Install platform and selected application dependencies
+      - name: Install application and platform dependencies
         env:
           APP_PATH: ${{ steps.pr.outputs.app_path }}
         run: |
           npm install --prefix "$APP_PATH" --no-audit --no-fund
           npm install --prefix packages/platform --no-audit --no-fund
 
-      - name: Install selected deployment provider dependencies
-        env:
-          APP_PATH: ${{ steps.pr.outputs.app_path }}
-        run: |
-          provider_path="$(node --input-type=module <<'NODE'
-          import { readFileSync, realpathSync } from "node:fs";
-          import path from "node:path";
-
-          const appPath = path.resolve(process.env.APP_PATH);
-          const appManifest = JSON.parse(readFileSync(path.join(appPath, "package.json"), "utf8"));
-          const providerName = appManifest.creatorWorkspace?.deployment?.provider;
-          const packagePart = /^[a-z0-9][a-z0-9._-]*$/i;
-          const providerParts = typeof providerName === "string" ? providerName.split("/") : [];
-          const validProviderName =
-            (providerParts.length === 1 && packagePart.test(providerParts[0])) ||
-            (providerParts.length === 2 && providerParts[0].startsWith("@") &&
-              packagePart.test(providerParts[0].slice(1)) && packagePart.test(providerParts[1]));
-          if (!validProviderName) {
-            throw new Error("Selected application must declare a valid deployment provider package name.");
-          }
-
-          const providerPath = realpathSync(path.join(appPath, "node_modules", ...providerName.split("/")));
-          const providerManifest = JSON.parse(readFileSync(path.join(providerPath, "package.json"), "utf8"));
-          if (providerManifest.name !== providerName) {
-            throw new Error("Installed deployment provider does not match the application manifest.");
-          }
-          process.stdout.write(providerPath);
-          NODE
-          )"
-          npm install --prefix "$provider_path" --no-audit --no-fund
-
-      - name: Run platform lifecycle tests
+      - name: Run platform tests
         id: platform-tests
         run: npm test --prefix packages/platform
 
-      - name: Run selected application tests when defined
+      - name: Run application tests when defined
         id: app-tests
         env:
           APP_PATH: ${{ steps.pr.outputs.app_path }}
@@ -125,75 +78,28 @@ jobs:
             echo "Selected application does not define a test script; skipping application tests."
           fi
 
-      - name: Build and deploy selected application preview
+      - name: Deploy selected application through the platform
         id: deploy
         env:
           APP_PATH: ${{ steps.pr.outputs.app_path }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           SOURCE_COMMIT: ${{ steps.pr.outputs.head_sha }}
+          RESULT_FILE: ${{ runner.temp }}/app-preview-result.json
         run: |
           set -euo pipefail
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing repository secret CLOUDFLARE_API_TOKEN"; exit 1; }
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Missing repository variable CLOUDFLARE_ACCOUNT_ID"; exit 1; }
-          output="$RUNNER_TEMP/app-preview-deploy.log"
-          node packages/platform/bin/platform.mjs deploy --app "$APP_PATH" 2>&1 | tee "$output"
-          url="$(grep -Eo 'https://[a-z0-9.-]+\.workers\.dev' "$output" | tail -n 1 || true)"
-          test -n "$url" || { echo "Deployment completed without a reported workers.dev URL."; exit 1; }
-          echo "deployment_url=$url" >> "$GITHUB_OUTPUT"
+          node packages/platform/bin/platform.mjs deploy --app "$APP_PATH" --result-file "$RESULT_FILE"
+          node --input-type=module >> "$GITHUB_OUTPUT" <<'NODE'
+          import { readFile } from "node:fs/promises";
+          const result = JSON.parse(await readFile(process.env.RESULT_FILE, "utf8"));
+          const url = result.results?.deployment?.url;
+          if (!url) throw new Error("Platform deployment result did not include a preview URL.");
+          process.stdout.write("deployment_url=" + url + "\n");
+          NODE
 
-      - name: Post deployment result as a PR comment
-        if: always()
-        uses: actions/github-script@v7
-        env:
-          APP_PATH: ${{ steps.pr.outputs.app_path }}
-          DEPLOYMENT_URL: ${{ steps.deploy.outputs.deployment_url }}
-          SOURCE_SHA: ${{ steps.pr.outputs.head_sha }}
-          TEST_OUTCOME: ${{ steps.platform-tests.outcome }}
-          APP_TEST_OUTCOME: ${{ steps.app-tests.outcome }}
-          DEPLOY_OUTCOME: ${{ steps.deploy.outcome }}
-        with:
-          script: |
-            const succeeded = process.env.DEPLOY_OUTCOME === "success";
-            const marker = "<!-- app-preview-result:" + context.runId + " -->";
-            const lines = [
-              marker,
-              succeeded ? "App preview deployment succeeded." : "App preview deployment failed.",
-              "",
-              "Result for `" + (context.payload.comment.body.trim() || "/deploy-app-preview") + "`.",
-              "",
-              "- Application: " + (process.env.APP_PATH || "not resolved"),
-              "- PR source commit: " + (process.env.SOURCE_SHA || "not resolved"),
-              "- Platform lifecycle tests: " + (process.env.TEST_OUTCOME || "not run"),
-              "- Application tests: " + (process.env.APP_TEST_OUTCOME || "not run"),
-              "- Build and deployment: " + (process.env.DEPLOY_OUTCOME || "not run")
-            ];
-            if (process.env.DEPLOYMENT_URL) {
-              lines.push("- URL: " + process.env.DEPLOYMENT_URL);
-            }
-            const body = lines.join("\n");
-            const comments = await github.paginate(github.rest.issues.listComments, {
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              issue_number: context.issue.number,
-              per_page: 100
-            });
-            const existing = comments.find(comment => comment.body?.includes(marker));
-            if (existing) {
-              await github.rest.issues.updateComment({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                comment_id: existing.id,
-                body
-              });
-            } else {
-              await github.rest.issues.createComment({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                issue_number: context.issue.number,
-                body
-              });
-            }      - name: Post a new deployment result comment for this run
+      - name: Post a new deployment result comment for this run
         if: always()
         uses: actions/github-script@v7
         env:
@@ -216,13 +122,11 @@ jobs:
               "- Workflow run: [#" + context.runId + "](" + runUrl + ")",
               "- Application: " + (process.env.APP_PATH || "not resolved"),
               "- PR source commit: " + (process.env.SOURCE_SHA || "not resolved"),
-              "- Platform lifecycle tests: " + (process.env.TEST_OUTCOME || "not run"),
+              "- Platform tests: " + (process.env.TEST_OUTCOME || "not run"),
               "- Application tests: " + (process.env.APP_TEST_OUTCOME || "not run"),
               "- Build and deployment: " + (process.env.DEPLOY_OUTCOME || "not run")
             ];
-            if (process.env.DEPLOYMENT_URL) {
-              lines.push("- URL: " + process.env.DEPLOYMENT_URL);
-            }
+            if (process.env.DEPLOYMENT_URL) lines.push("- URL: " + process.env.DEPLOYMENT_URL);
             await github.rest.issues.createComment({
               owner: context.repo.owner,
               repo: context.repo.repo,
