@@ -88,8 +88,6 @@ jobs:
           RESULT_FILE: ${{ runner.temp }}/app-preview-result.json
         run: |
           set -euo pipefail
-          test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing repository secret CLOUDFLARE_API_TOKEN"; exit 1; }
-          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Missing repository variable CLOUDFLARE_ACCOUNT_ID"; exit 1; }
           node packages/platform/bin/platform.mjs deploy --app "$APP_PATH" --result-file "$RESULT_FILE"
           node --input-type=module >> "$GITHUB_OUTPUT" <<'NODE'
           import { readFile } from "node:fs/promises";
