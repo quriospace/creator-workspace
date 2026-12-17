@@ -1,17 +1,17 @@
-name: Deploy package idea garden
+name: Deploy app preview
 on:
   issue_comment:
     types: [created]
 permissions: {}
 concurrency:
-  group: package-idea-garden-${{ github.event.issue.number }}
+  group: app-preview-${{ github.event.issue.number }}
   cancel-in-progress: false
 
 jobs:
   deploy:
     if: >-
       ${{ github.event.issue.pull_request &&
-          github.event.comment.body == '/deploy-package-idea-garden' &&
+          github.event.comment.body == '/deploy-app-preview' &&
           contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) }}
     runs-on: ubuntu-latest
     permissions:
@@ -57,7 +57,7 @@ jobs:
           npm install --prefix packages/platform --no-audit --no-fund
           npm install --prefix packages/idea-garden --no-audit --no-fund
 
-      - name: Build and deploy through the platform
+      - name: Build and deploy app preview
         id: deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -67,7 +67,7 @@ jobs:
           set -euo pipefail
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing repository secret CLOUDFLARE_API_TOKEN"; exit 1; }
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Missing repository variable CLOUDFLARE_ACCOUNT_ID"; exit 1; }
-          output="$RUNNER_TEMP/package-idea-garden-deploy.log"
+          output="$RUNNER_TEMP/app-preview-deploy.log"
           node packages/platform/bin/platform.mjs deploy --app packages/idea-garden 2>&1 | tee "$output"
           url="$(grep -Eo 'https://[a-z0-9.-]+\.workers\.dev' "$output" | tail -n 1 || true)"
           test -n "$url" || { echo "Deployment completed without a reported workers.dev URL."; exit 1; }
@@ -85,7 +85,7 @@ jobs:
               repo: context.repo.repo,
               issue_number: context.issue.number,
               body: [
-                "Package Idea Garden deployment completed.",
+                "App preview deployment completed.",
                 "",
                 "- URL: " + process.env.DEPLOYMENT_URL,
                 "- PR source commit: " + process.env.SOURCE_SHA,
