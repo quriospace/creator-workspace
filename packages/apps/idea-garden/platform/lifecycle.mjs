@@ -31,20 +31,30 @@ export async function packageArtifact(context) {
 export async function verify(context) {
   const url = context.results.deployment?.url;
   if (!url) throw new Error("Deployment provider did not report an application URL.");
-  const request = async pathname => {
+  const request = async (pathname, options) => {
     try {
-      const response = await fetch(new URL(pathname, url));
-      const body = pathname === "/" || pathname === "/health" ? await response.text() : null;
+      const response = await fetch(new URL(pathname, url), options);
+      const body = pathname === "/" || pathname === "/health" || pathname === "/api/ideas/tags"
+        ? await response.text()
+        : null;
       return { pathname, status: response.status, ok: response.ok, body };
     } catch (error) {
       return { pathname, error: error instanceof Error ? error.message : String(error) };
     }
   };
-  const [page, health, appScript, styles] = await Promise.all([
-    request("/"), request("/health"), request("/app.js"), request("/styles.css")
+  const [page, health, tags, appScript, styles] = await Promise.all([
+    request("/"),
+    request("/health"),
+    request("/api/ideas/tags", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ title: "Community garden", note: "Shared planting tools" })
+    }),
+    request("/app.js"),
+    request("/styles.css")
   ]);
   const failures = [];
-  for (const result of [page, health, appScript, styles]) {
+  for (const result of [page, health, tags, appScript, styles]) {
     if (result.error) failures.push(result.pathname + " request failed: " + result.error);
     else if (!result.ok) failures.push(result.pathname + " returned HTTP " + result.status + ".");
   }
@@ -52,11 +62,32 @@ export async function verify(context) {
   if (health.ok) {
     try {
       const status = JSON.parse(health.body);
-      if (status.application !== "idea-garden" || status.status !== "ok") failures.push("/health returned an unexpected response.");
+      if (status.application !== "idea-garden" || status.status !== "ok" ||
+          !Array.isArray(status.capabilities) || !status.capabilities.includes("idea-tags")) {
+        failures.push("/health returned an unexpected response.");
+      }
     } catch {
       failures.push("/health did not return valid JSON.");
     }
   }
+  if (tags.ok) {
+    try {
+      const result = JSON.parse(tags.body);
+      if (!Array.isArray(result.tags) || !result.tags.every(tag => typeof tag === "string")) {
+        failures.push("/api/ideas/tags returned an unexpected response.");
+      }
+    } catch {
+      failures.push("/api/ideas/tags did not return valid JSON.");
+    }
+  }
   if (failures.length) throw new Error("Idea Garden live verification failed: " + failures.join(" "));
-  return { verified: true, url, pageStatus: page.status, healthStatus: health.status, appScriptStatus: appScript.status, stylesStatus: styles.status };
+  return {
+    verified: true,
+    url,
+    pageStatus: page.status,
+    healthStatus: health.status,
+    tagsStatus: tags.status,
+    appScriptStatus: appScript.status,
+    stylesStatus: styles.status
+  };
 }

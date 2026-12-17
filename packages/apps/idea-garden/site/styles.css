@@ -21,8 +21,17 @@ label span { color: #879187; font-weight: 400; }
 input, textarea { width: 100%; padding: 13px 14px; border: 1px solid #d9e0d4; border-radius: 10px; background: #fff; color: inherit; font: inherit; }
 input:focus, textarea:focus { outline: 3px solid #dce9d6; border-color: #78977c; }
 textarea { resize: vertical; }
-button { justify-self: start; margin-top: 8px; padding: 12px 18px; border: 0; border-radius: 999px; background: #345c43; color: white; font: inherit; font-weight: 700; cursor: pointer; }
-button:hover { background: #244832; }
+.form-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+button { justify-self: start; padding: 12px 18px; border: 0; border-radius: 999px; background: #345c43; color: white; font: inherit; font-weight: 700; cursor: pointer; }
+button:hover:not(:disabled) { background: #244832; }
+button:disabled { cursor: not-allowed; opacity: 0.55; }
+.secondary-button { border: 1px solid #b8c9b7; background: #edf3e9; color: #345c43; }
+.secondary-button:hover:not(:disabled) { background: #e1ecdc; }
+.tag-result { margin-top: 22px; padding-top: 18px; border-top: 1px solid #e7ebdf; }
+.tag-result h3 { margin: 0; color: #526b58; font-size: 0.88rem; }
+.tag-status { min-height: 1.25em; margin: 8px 0 0; color: #718174; font-size: 0.84rem; }
+.tag-suggestions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.tag-chip { padding: 6px 11px; border: 1px solid #d5e2d0; border-radius: 999px; background: #f0f5ec; color: #345c43; font-size: 0.8rem; font-weight: 650; }
 .garden { margin-top: 46px; }
 .garden-heading { display: flex; align-items: end; justify-content: space-between; gap: 16px; }
 .count { color: #718174; font-size: 0.85rem; }

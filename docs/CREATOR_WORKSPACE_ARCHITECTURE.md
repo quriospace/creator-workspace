@@ -97,7 +97,7 @@ A repository collaborator can request a preview for an application package on an
 /deploy-app-preview packages/apps/<application-directory>
 ```
 
-The workflow checks out the exact pull-request head, validates the selected package's application contract, installs that application's dependencies (including its declared provider), runs platform tests and the application's test script when present, then asks the platform to deploy the selected app. The command accepts only a direct child directory under `packages/apps/`; it does not accept arbitrary filesystem paths.
+The workflow checks out the exact pull-request head, validates the selected package's application contract, installs that application's dependencies (including its declared provider), runs platform tests and the application's test script when present, then asks the platform to deploy the selected app. The command accepts only a direct child directory under `packages/apps/`; it does not accept arbitrary filesystem paths. The workflow leaves the triggering command comment intact and posts the result as a separate PR conversation comment. GitHub issue comments do not support nested replies, so the result comment references the deployment command rather than appearing as a threaded reply beneath it.
 
 ## Deployment provider contract
 
@@ -138,6 +138,8 @@ Idea Garden demonstrates:
 - Cloudflare deployment through the separate provider package.
 - Capability declaration and platform-side package validation.
 - Runtime composition of the `idea-tags` capability.
+- A browser UI action that calls `POST /api/ideas/tags` and displays the capability's returned suggestions.
+- Deployment verification that exercises the capability endpoint, not just the Worker health route.
 - A Worker endpoint invoking the capability by stable service name.
 
 The reference capability provides deterministic tag suggestions. It is deliberately not presented as AI. It proves the package and runtime contract without introducing external credentials or provider coupling.
