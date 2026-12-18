@@ -202,8 +202,8 @@ async function initialize() {
         setMessage("Your email confirmation is not complete yet. Open the latest confirmation email and follow its link.", "error");
       } else {
         showMode("upgradePassword");
-        title.textContent = "Email confirmed";
-        status.textContent = "Choose a password to finish saving your guest account.";
+        title.textContent = "Guest identity saved";
+        status.textContent = "Your guest identity is now permanent.";
         setMessage("Your email is confirmed. Now choose a password for this same account.", "success");
       }
     }
@@ -307,7 +307,14 @@ document.querySelector("#upgrade-password-form").addEventListener("submit", even
   runAuth(async token => {
     await identity.updatePassword(document.querySelector("#upgrade-new-password").value, token);
     return { session: await identity.refreshSession() };
-  }, "Your guest identity is now saved as a permanent account.", { captcha: false });
+  }, "Your password has been saved.", { captcha: false });
+});
+
+document.querySelector("#skip-password-setup").addEventListener("click", () => {
+  showMode("account");
+  title.textContent = "Your account";
+  status.textContent = "Your guest identity is now permanent.";
+  setMessage("You can sign in with the password you already set. If you do not remember it, use Forgot password from the login screen.", "success");
 });
 
 document.querySelector("#forgot-password").addEventListener("click", () => {
