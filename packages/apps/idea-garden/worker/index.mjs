@@ -32,7 +32,7 @@ async function createCapabilities(env, fetcher) {
 
 export function createWorker({ fetcher = fetch, capabilitiesFactory = createCapabilities } = {}) {
   let capabilitiesPromise;
-  const handleIdentitySession = createIdentitySessionHandler({ fetcher });
+  const handleIdentitySession = createIdentitySessionHandler();
 
   function getCapabilities(env) {
     if (!capabilitiesPromise) {

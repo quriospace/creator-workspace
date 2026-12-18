@@ -188,7 +188,7 @@ export function createIdentityClient({
 }
 
 
-export function createIdentitySessionHandler({ fetcher = fetch } = {}) {
+export function createIdentitySessionHandler() {
   return async function handleIdentitySession(request, env) {
     if (request.method !== "GET") {
       return Response.json({ error: "Method not allowed." }, { status: 405 });
@@ -206,18 +206,17 @@ export function createIdentitySessionHandler({ fetcher = fetch } = {}) {
     if (!encryptedToken) {
       return Response.json({ user: null }, { headers: routeHeaders });
     }
-    if (typeof env.IDENTITY_SERVICE_URL !== "string" || !env.IDENTITY_SERVICE_URL) {
+    if (typeof env.IDENTITY_HUB?.fetch !== "function") {
       return Response.json(
-        { error: "The shared identity service is not configured." },
-        { status: 503, headers: routeHeaders }
+        { error: "The shared identity service binding is not configured." },
+        { status: 503, headers: { ...routeHeaders, "x-cw-identity-error": "hub-service-binding-missing" } }
       );
     }
     try {
-      const endpoint = new URL("/api/session", env.IDENTITY_SERVICE_URL);
-      const response = await fetcher(endpoint, {
-        headers: { cookie: "cw_identity=" + encryptedToken },
-        redirect: "error"
+      const hubRequest = new Request("https://identity-hub/api/session", {
+        headers: { cookie: "cw_identity=" + encryptedToken }
       });
+      const response = await env.IDENTITY_HUB.fetch(hubRequest);
       const headers = new Headers(response.headers);
       headers.set("x-cw-identity-route", "idea-garden");
       headers.set("x-cw-identity-upstream-status", String(response.status));

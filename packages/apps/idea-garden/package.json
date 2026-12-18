@@ -31,7 +31,7 @@
       "config": {
         "configFile": "./wrangler.jsonc",
         "runtimeBindings": {
-          "variables": ["TURNSTILE_SITE_KEY", "IDENTITY_SERVICE_URL", "SOURCE_COMMIT"],
+          "variables": ["TURNSTILE_SITE_KEY", "SOURCE_COMMIT"],
           "secrets": ["TURNSTILE_SECRET_KEY", "TURNSTILE_SESSION_SECRET"]
         }
       }

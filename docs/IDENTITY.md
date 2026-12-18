@@ -8,7 +8,7 @@ The architecture has three pieces:
 
 1. The reusable identity capability and consumer client define the app-facing identity contract.
 2. The Identity Hub is a separately deployed application. It owns the Supabase browser session, refresh-token persistence, anonymous identity, email/password signup and login, guest-account upgrade, password recovery and sign-out.
-3. Each consumer app Worker forwards the shared identity cookie to the Hub. The Hub validates the access token with the identity authority and returns a minimal user profile to that app.
+3. Each consumer app Worker forwards the shared identity cookie to the Hub through a Cloudflare Worker Service Binding. The Hub validates the access token with the identity authority and returns a minimal user profile to that app.
 
 ## Cross-app session
 
@@ -40,12 +40,14 @@ Supabase email confirmation and password recovery redirect URLs must be permitte
 - Database access, user-owned data, memberships and application permissions remain deferred. Later database integration must enforce ownership and authorization server-side with RLS.
 - The shared cookie domain must be a registrable parent domain controlled by the workspace. All apps must remain beneath that domain.
 
-## Deployment order and Development configuration
+## Worker-to-Worker routing and Development configuration
 
-Deploy packages/apps/identity-hub before packages/apps/idea-garden. The Preview workflow checks that the Hub is healthy before deploying Idea Garden.
+Idea Garden declares a Cloudflare Service Binding named `IDENTITY_HUB` targeting the Worker service `identity-hub` in its `wrangler.jsonc`. Its session handler calls `env.IDENTITY_HUB.fetch()` and forwards only the opaque `cw_identity` cookie. It does not make a public `workers.dev` URL request and does not need an `IDENTITY_SERVICE_URL` runtime variable. The binding is an infrastructure connection, not an application capability or a Supabase setting.
 
-The Development workflow currently configures:
-- Identity Hub URL: https://identity-hub.quriospace.workers.dev
+Deploy packages/apps/identity-hub before packages/apps/idea-garden so the target Worker exists. The Preview workflow checks the Hub's public health endpoint before deploying Idea Garden. The public Hub URL remains the browser's authentication/redirect destination; server-to-server session requests use the Service Binding.
+
+The Development workflow configures:
+- Identity Hub browser URL: https://identity-hub.quriospace.workers.dev
 - Shared cookie domain: quriospace.workers.dev
 - Allowed consumer origin: https://idea-garden.quriospace.workers.dev
 
@@ -70,6 +72,10 @@ A request to `challenges.cloudflare.com/cdn-cgi/challenge-platform` fails before
 - Retry and note the Cloudflare error code shown by the Hub if the widget's error callback fires. The code is more useful than the generic 401 alone.
 
 A successful Hub page load or health check does not prove that the Turnstile widget can complete its browser challenge.
+
+### Idea Garden cannot reach the Identity Hub
+
+The consumer Worker must be deployed with the `IDENTITY_HUB` Service Binding targeting the `identity-hub` Worker service. A missing binding returns HTTP 503 with `x-cw-identity-error: hub-service-binding-missing`. An upstream status is returned with `x-cw-identity-upstream-status`. Do not configure Supabase redirect URLs to solve a Worker-to-Worker routing failure; those URLs only govern browser authentication redirects.
 
 ### Identity Hub Supabase validation returns HTTP 503
 
