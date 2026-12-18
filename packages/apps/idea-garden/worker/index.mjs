@@ -53,7 +53,9 @@ export function createWorker({ fetcher = fetch } = {}) {
         enabled: turnstileConfig.enabled !== false,
         siteKey: env.TURNSTILE_SITE_KEY,
         siteverifyConfigured: Boolean(env.TURNSTILE_SECRET_KEY),
-        onVerificationUnavailable: reason => console.error("Turnstile Siteverify unavailable:", reason),
+        onConfigurationUnavailable: reasons => console.error("[turnstile] configuration unavailable:", reasons),
+        onVerificationUnavailable: reason => console.error("[turnstile] Siteverify unavailable:", reason),
+        onVerificationRejected: reason => console.info("[turnstile] verification rejected:", reason),
         sessionSecret: env.TURNSTILE_SESSION_SECRET,
         verify: input => capabilities.invoke("turnstile.verify", input)
       });
