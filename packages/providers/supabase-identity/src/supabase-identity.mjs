@@ -5,6 +5,8 @@ function normalizeUser(user) {
   return Object.freeze({
     id: user.id,
     email: user.email || null,
+    pendingEmail: user.new_email || null,
+    emailConfirmedAt: user.email_confirmed_at || null,
     isAnonymous: user.is_anonymous === true,
     createdAt: user.created_at || null,
     displayName: user.user_metadata?.full_name || user.user_metadata?.name || null
@@ -21,7 +23,13 @@ function normalizeSession(session) {
 }
 
 function unwrap(result) {
-  if (result.error) throw result.error;
+  if (result.error) {
+    const message = String(result.error.message || "");
+    if (/email rate limit exceeded|rate limit.*email|email.*rate limit/i.test(message)) {
+      throw new Error("Too many authentication emails have been requested. Wait a while before requesting another email, then check your inbox and spam folder.");
+    }
+    throw result.error;
+  }
   return result.data;
 }
 
@@ -51,6 +59,11 @@ export function createSupabaseIdentityProvider({
 
   async function getSession() {
     const { session } = unwrap(await auth.getSession());
+    return normalizeSession(session);
+  }
+
+  async function refreshSession() {
+    const { session } = unwrap(await auth.refreshSession());
     return normalizeSession(session);
   }
 
@@ -105,17 +118,12 @@ export function createSupabaseIdentityProvider({
     return normalizeUser(user);
   }
 
-  async function upgradeAnonymousWithPassword({ email, password, captchaToken } = {}) {
-    let data;
-    try {
-      data = unwrap(await auth.updateUser({ email, password }, { captchaToken }));
-    } catch (error) {
-      if (/new password should be different from the old password/i.test(String(error?.message || ""))) {
-        throw new Error("Choose a new password different from the password already set on this account. Your guest identity has not been changed.");
-      }
-      throw error;
-    }
-    return normalizeUser(data.user);
+  async function linkAnonymousEmail({ email, captchaToken, emailRedirectTo } = {}) {
+    const { user } = unwrap(await auth.updateUser(
+      { email },
+      { captchaToken, ...(emailRedirectTo ? { emailRedirectTo } : {}) }
+    ));
+    return normalizeUser(user);
   }
 
   async function signOut() {
@@ -124,6 +132,7 @@ export function createSupabaseIdentityProvider({
 
   return Object.freeze({
     getSession,
+    refreshSession,
     getUser,
     onAuthStateChange,
     signInAnonymously,
@@ -131,7 +140,7 @@ export function createSupabaseIdentityProvider({
     signInWithPassword,
     resetPasswordForEmail,
     updatePassword,
-    upgradeAnonymousWithPassword,
+    linkAnonymousEmail,
     signOut
   });
 }
