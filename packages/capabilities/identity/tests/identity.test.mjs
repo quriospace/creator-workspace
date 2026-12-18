@@ -33,7 +33,7 @@ test("anonymous sign-in is opt-in and requires a fresh CAPTCHA token", async () 
   const identity = createIdentityCapability({ provider });
   await assert.rejects(identity.signInAnonymously("token"), /disabled/);
   const enabled = createIdentityCapability({ provider, anonymousLogin: true });
-  await assert.rejects(enabled.signInAnonymously(""), /CAPTCHA/);
+  await assert.rejects(enabled.signInAnonymously(""), /security check/);
   const result = await enabled.signInAnonymously("fresh-token");
   assert.equal(result.user.isAnonymous, true);
   assert.deepEqual(calls.at(-1), ["signInAnonymously", { captchaToken: "fresh-token" }]);
@@ -42,9 +42,9 @@ test("anonymous sign-in is opt-in and requires a fresh CAPTCHA token", async () 
 test("signup, password login and password reset require CAPTCHA and normalize email", async () => {
   const { provider, calls } = createProvider();
   const identity = createIdentityCapability({ provider });
-  await assert.rejects(identity.signUp({ email: "guest@example.test", password: "long-password" }), /CAPTCHA/);
-  await assert.rejects(identity.signInWithPassword({ email: "guest@example.test", password: "long-password" }), /CAPTCHA/);
-  await assert.rejects(identity.resetPasswordForEmail("guest@example.test"), /CAPTCHA/);
+  await assert.rejects(identity.signUp({ email: "guest@example.test", password: "long-password" }), /security check/);
+  await assert.rejects(identity.signInWithPassword({ email: "guest@example.test", password: "long-password" }), /security check/);
+  await assert.rejects(identity.resetPasswordForEmail("guest@example.test"), /security check/);
   await identity.signUp({ email: " Guest@Example.test ", password: "long-password", captchaToken: "captcha", emailRedirectTo: "https://identity.example.test/" });
   assert.deepEqual(calls.at(-1), ["signUp", {
     email: "guest@example.test",
