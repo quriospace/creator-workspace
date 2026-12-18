@@ -246,7 +246,7 @@ export function createWorker({ fetcher = fetch } = {}) {
           user = await validateAccessToken(body.accessToken, env, fetcher);
         } catch (error) {
           const diagnostic = validationDiagnostic(error);
-          const detail = [diagnostic.errorType, diagnostic.causeType, diagnostic.causeCode].filter(Boolean).join("/");
+          const detail = [diagnostic.stage, diagnostic.errorType, diagnostic.causeType, diagnostic.causeCode].filter(Boolean).join("/");
           return json({
             error: "Supabase identity validation is temporarily unavailable (" + detail + ").",
             diagnostic
