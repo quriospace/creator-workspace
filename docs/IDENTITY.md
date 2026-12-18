@@ -75,6 +75,7 @@ A successful Hub page load or health check does not prove that the Turnstile wid
 
 The Hub's `POST /api/session` response includes a sanitized `diagnostic` object when the Supabase Auth user-validation request throws. The same fields are written to the Identity Hub Worker logs:
 
+- `stage`: `url`, `fetch`, or `response`, identifying which part of validation failed.
 - `errorType`: exception class (for example, `TypeError`).
 - `causeType`: underlying cause class when available.
 - `causeCode`: machine-readable network error code when available (for example, `ECONNRESET`).

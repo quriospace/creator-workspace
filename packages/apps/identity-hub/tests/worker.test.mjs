@@ -60,6 +60,22 @@ test("session creation reports missing cookie encryption configuration before co
   assert.equal(calls.length, 0);
 });
 
+test("invalid Supabase URL is identified before attempting the network request", async () => {
+  let fetchCalled = false;
+  const app = createWorker({ fetcher: async () => { fetchCalled = true; throw new Error("unexpected"); } });
+  const invalidEnv = { ...env, SUPABASE_URL: "not a valid URL" };
+  const response = await app.fetch(new Request("https://identity-hub.quriospace.workers.dev/api/session", {
+    method: "POST",
+    headers: { origin: "https://identity-hub.quriospace.workers.dev", "content-type": "application/json" },
+    body: JSON.stringify({ accessToken: validToken })
+  }), invalidEnv);
+  assert.equal(response.status, 503);
+  const result = await response.json();
+  assert.equal(result.diagnostic.stage, "url");
+  assert.equal(result.diagnostic.errorType, "TypeError");
+  assert.equal(fetchCalled, false);
+});
+
 test("session creation exposes sanitized Supabase network diagnostics without leaking credentials", async () => {
   const secretMessage = "upstream unavailable " + validToken + " " + env.SUPABASE_PUBLISHABLE_KEY;
   const cause = Object.assign(new Error(secretMessage), { code: "ECONNRESET" });
@@ -74,6 +90,7 @@ test("session creation exposes sanitized Supabase network diagnostics without le
   const result = await response.json();
   assert.equal(result.error, "Supabase identity validation is temporarily unavailable (TypeError/Error/ECONNRESET).");
   assert.deepEqual(result.diagnostic, {
+    stage: "fetch",
     errorType: "TypeError",
     causeType: "Error",
     causeCode: "ECONNRESET"

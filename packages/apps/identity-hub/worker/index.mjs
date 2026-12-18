@@ -49,6 +49,7 @@ function diagnosticValue(value) {
 
 function validationDiagnostic(error) {
   const diagnostic = {
+    stage: diagnosticValue(error?.identityStage) || "validation",
     errorType: diagnosticValue(error?.name) || "UnknownError",
     causeType: diagnosticValue(error?.cause?.name),
     causeCode: diagnosticValue(error?.cause?.code) || diagnosticValue(error?.code)
@@ -103,16 +104,37 @@ async function decryptAccessToken(value, secret) {
 }
 
 async function validateAccessToken(token, env, fetcher) {
-  const response = await fetcher(new URL("/auth/v1/user", env.SUPABASE_URL), {
-    headers: {
-      apikey: env.SUPABASE_PUBLISHABLE_KEY,
-      authorization: "Bearer " + token
-    },
-    redirect: "error"
-  });
+  let endpoint;
+  try {
+    endpoint = new URL("/auth/v1/user", env.SUPABASE_URL);
+    if (endpoint.protocol !== "https:") throw new TypeError("Supabase URL must use HTTPS.");
+  } catch (error) {
+    error.identityStage = "url";
+    throw error;
+  }
+
+  let response;
+  try {
+    response = await fetcher(endpoint, {
+      headers: {
+        apikey: env.SUPABASE_PUBLISHABLE_KEY,
+        authorization: "Bearer " + token
+      },
+      redirect: "error"
+    });
+  } catch (error) {
+    error.identityStage = "fetch";
+    throw error;
+  }
+
   if (!response.ok) return null;
-  const user = await response.json();
-  return typeof user.id === "string" ? user : null;
+  try {
+    const user = await response.json();
+    return typeof user.id === "string" ? user : null;
+  } catch (error) {
+    error.identityStage = "response";
+    throw error;
+  }
 }
 
 function securityHeaders(env) {
@@ -189,7 +211,7 @@ export function createWorker({ fetcher = fetch } = {}) {
           user = await validateAccessToken(token, env, fetcher);
         } catch (error) {
           const diagnostic = validationDiagnostic(error);
-          const detail = [diagnostic.errorType, diagnostic.causeType, diagnostic.causeCode].filter(Boolean).join("/");
+          const detail = [diagnostic.stage, diagnostic.errorType, diagnostic.causeType, diagnostic.causeCode].filter(Boolean).join("/");
           return json({
             error: "Identity service is temporarily unavailable (" + detail + ").",
             diagnostic
