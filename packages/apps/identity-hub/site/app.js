@@ -116,9 +116,11 @@ async function initialize() {
         captchaToken = "";
         message.textContent = "Security check expired. Complete it again.";
       },
-      "error-callback"() {
+      "error-callback"(errorCode) {
         captchaToken = "";
-        message.textContent = "Security check failed. Please try again.";
+        message.textContent = "Security check failed" +
+          (errorCode ? " (Cloudflare error " + errorCode + ")" : "") +
+          ". Check the Turnstile widget hostname and site key, then try again.";
       }
     });
   } else {

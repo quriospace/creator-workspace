@@ -40,6 +40,10 @@ test("Idea Garden lifecycle injects the central Hub URL into its public build co
     assert.match(config, /identityHubUrl/);
     assert.match(config, /identity-hub\.quriospace\.workers\.dev/);
     assert.doesNotMatch(config, /SUPABASE_PUBLISHABLE_KEY/);
+    assert.match(config, /;\n$/);
+    assert.doesNotMatch(config, /\\\\n$/);
+    const buildInfo = JSON.parse(await readFile(path.join(root, "dist", "build-info.json"), "utf8"));
+    assert.equal(buildInfo.sourceCommit, "idea-garden-build-test");
   } finally {
     if (previous === undefined) delete process.env.APP_CONFIG_IDENTITY_HUB_URL;
     else process.env.APP_CONFIG_IDENTITY_HUB_URL = previous;
