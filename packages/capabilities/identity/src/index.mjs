@@ -70,7 +70,7 @@ export function createIdentityClient({ identityHubUrl, fetcher = fetch, sessionP
     return response.json();
   }
   function getAuthUrl({ mode = "login", returnTo } = {}) {
-    if (!["anonymous", "signup", "login", "upgrade", "upgrade-password", "account", "recovery"].includes(mode)) throw new TypeError("Unsupported identity flow.");
+    if (!["anonymous", "signup", "login", "upgrade", "upgrade-pending", "upgrade-password", "account", "recovery"].includes(mode)) throw new TypeError("Unsupported identity flow.");
     const url = new URL("/", hub); url.searchParams.set("mode", mode); if (returnTo) url.searchParams.set("returnTo", returnTo);
     return url.href;
   }
