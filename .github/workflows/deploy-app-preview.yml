@@ -108,8 +108,8 @@ jobs:
           IDENTITY_HUB_URL: https://identity-hub.quriospace.workers.dev
           IDENTITY_COOKIE_DOMAIN: quriospace.workers.dev
           IDENTITY_HUB_HOST: identity-hub.quriospace.workers.dev
-          SUPABASE_URL: ${{ vars.DEVELOPMENT_VITE_SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.DEVELOPMENT_SUPABASE_SERVICE_ROLE_KEY }}
+          SUPABASE_URL: ${{ steps.pr.outputs.app_path == 'packages/apps/idea-garden' && vars.DEVELOPMENT_VITE_SUPABASE_URL || '' }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ steps.pr.outputs.app_path == 'packages/apps/idea-garden' && secrets.DEVELOPMENT_SUPABASE_SERVICE_ROLE_KEY || '' }}
           IDENTITY_ALLOWED_APP_ORIGINS: '["https://idea-garden.quriospace.workers.dev"]'
           SOURCE_COMMIT: ${{ steps.pr.outputs.head_sha }}
           RESULT_FILE: ${{ runner.temp }}/app-preview-result.json
