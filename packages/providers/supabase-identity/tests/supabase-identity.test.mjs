@@ -143,6 +143,8 @@ test("worker verifier validates access tokens and returns a provider-neutral use
   assert.deepEqual(user, {
     id: "user-123",
     email: "person@example.test",
+    pendingEmail: null,
+    emailConfirmedAt: null,
     isAnonymous: false,
     createdAt: null,
     displayName: "Person"
