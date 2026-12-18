@@ -119,7 +119,7 @@ async function readBoundedBody(request) {
 }
 
 export function createTurnstileGate({
-  verify, onVerificationUnavailable, onVerificationRejected, onConfigurationUnavailable, siteKey, siteverifyConfigured = true, sessionSecret, applicationId, enabled = true, now = Date.now
+  verify, siteKey, siteverifyConfigured = true, sessionSecret, applicationId, enabled = true, now = Date.now
 } = {}) {
   if (typeof verify !== "function") throw new TypeError("Turnstile gate requires a verify function.");
   if (typeof applicationId !== "string" || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(applicationId)) {
@@ -140,7 +140,6 @@ export function createTurnstileGate({
     ].filter(Boolean);
     const configured = missingConfiguration.length === 0;
     if (!configured) {
-      try { onConfigurationUnavailable?.(missingConfiguration); } catch {}
       return json({ error: "Protected access is temporarily unavailable. Configure TURNSTILE_SITE_KEY, TURNSTILE_SECRET_KEY, and TURNSTILE_SESSION_SECRET (minimum 32 characters)." }, 503);
     }
 
@@ -177,11 +176,9 @@ export function createTurnstileGate({
         result = { status: "unavailable" };
       }
       if (result?.status === "unavailable") {
-        try { onVerificationUnavailable?.(result.reason || "provider-error"); } catch {}
         return json({ error: "Verification is temporarily unavailable." }, 503);
       }
       if (result?.status !== "verified") {
-        try { onVerificationRejected?.(typeof result?.reason === "string" ? result.reason : "rejected"); } catch {}
         return json({ error: "Verification failed." }, 403);
       }
 
