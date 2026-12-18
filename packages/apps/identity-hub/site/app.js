@@ -234,6 +234,10 @@ async function runAuth(operation, successMessage, { captcha = true } = {}) {
   setMessage("Working…");
   try {
     const result = await operation(captcha ? takeCaptcha() : null);
+    if (result?.noComplete) {
+      setMessage(result.message, "success");
+      return;
+    }
     const session = result === null ? null : result?.session || await identity.getSession();
     if (session) {
       await completeAuthentication(session);
@@ -295,7 +299,7 @@ document.querySelector("#upgrade-form").addEventListener("submit", event => {
       upgradePending = false;
       throw error;
     }
-  }, "Confirmation email sent. Your guest identity and its data are unchanged. Confirm the email before choosing a password.", { captcha: false });
+  }, "Email linked. Continue with the next step shown here.", { captcha: false });
 });
 
 document.querySelector("#upgrade-password-form").addEventListener("submit", event => {
