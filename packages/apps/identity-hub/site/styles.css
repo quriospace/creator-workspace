@@ -16,7 +16,9 @@ h3 { margin: 0 0 12px; font-family: Georgia, serif; font-size: 1.35rem; font-wei
 .account-panel p { margin: 5px 0; }
 .account-id { color: #879187; font-size: .78rem; }
 .captcha { margin-top: 18px; min-height: 0; }
-.message { margin: 18px 0 0; padding: 0; color: #526b58; font-size: .95rem; line-height: 1.5; overflow-wrap: anywhere; }\n.message[data-kind="success"] { padding: 12px 14px; border: 1px solid #b8d7bd; border-radius: 10px; background: #edf7ee; color: #245b32; }\n.message[data-kind="error"] { padding: 12px 14px; border: 1px solid #e8b8b3; border-radius: 10px; background: #fff0ee; color: #8a2922; font-weight: 600; }
+.message { margin: 18px 0 0; padding: 0; color: #526b58; font-size: .95rem; line-height: 1.5; overflow-wrap: anywhere; }
+.message[data-kind="success"] { padding: 12px 14px; border: 1px solid #b8d7bd; border-radius: 10px; background: #edf7ee; color: #245b32; }
+.message[data-kind="error"] { padding: 12px 14px; border: 1px solid #e8b8b3; border-radius: 10px; background: #fff0ee; color: #8a2922; font-weight: 600; }
 .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 22px; }
 button { padding: 11px 16px; border: 0; border-radius: 999px; background: #345c43; color: white; font: inherit; font-weight: 700; cursor: pointer; }
 button:hover:not(:disabled) { background: #244832; }
@@ -37,7 +39,11 @@ footer { margin-top: 28px; color: #879187; font-size: .8rem; text-align: center;
 @media (max-width: 520px) { .shell { padding-top: 42px; } .panel { padding: 21px; } }
 
 .account-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
-.quiet-button { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }\n.account-actions { align-items: center; }\n.account-actions a.quiet-button { white-space: nowrap; }\n.upgrade-pending h3 { margin-bottom: 10px; }\n.upgrade-pending p { margin: 8px 0; line-height: 1.55; }
+.quiet-button { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.account-actions { align-items: center; }
+.account-actions a.quiet-button { white-space: nowrap; }\n.quiet-button:focus-visible { outline: 3px solid #dce9d6; outline-offset: 2px; }
+.upgrade-pending h3 { margin-bottom: 10px; }
+.upgrade-pending p { margin: 8px 0; line-height: 1.55; }
 .password-hint { margin: 0; color: #718174; font-size: .82rem; }
 
 .quiet-button[hidden] { display: none; }
