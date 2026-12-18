@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { createIdentityCapability } from "@creator-workspace/capability-identity";
+import { createIdentitySessionFlow } from "./session-flow.js";
 import publicConfig from "./config.js";
 
 const client = createClient(publicConfig.supabaseUrl, publicConfig.supabasePublishableKey, {
@@ -26,6 +27,7 @@ const forms = {
 let captchaWidget;
 let captchaToken = "";
 let redirecting = false;
+let sessionFlow;
 
 function showMode(mode) {
   for (const [name, form] of Object.entries(forms)) form.hidden = name !== mode;
@@ -37,6 +39,7 @@ function showMode(mode) {
 
 function renderUser(user) {
   document.querySelector(".tabs").hidden = Boolean(user);
+  captchaContainer.hidden = Boolean(user && !user.is_anonymous);
   if (!user) {
     title.textContent = "Welcome";
     status.textContent = "No shared identity yet";
@@ -91,12 +94,8 @@ async function returnToApplication() {
   location.replace(target);
 }
 
-async function completeAuthentication(session) {
-  if (!session) return;
-  await publishSession(session);
-  renderUser(session.user);
-  message.textContent = "Your identity is ready across Creator Workspace apps.";
-  await returnToApplication();
+function completeAuthentication(session) {
+  return sessionFlow.completeAuthentication(session);
 }
 
 async function initialize() {
@@ -127,17 +126,22 @@ async function initialize() {
     message.textContent = "The security check could not load. You can still view or sign out of your identity; refresh before starting an authentication action.";
   }
 
+  sessionFlow = createIdentitySessionFlow({
+    publishSession,
+    clearSharedSession,
+    renderUser,
+    returnToApplication,
+    showRecovery: () => showMode("recovery"),
+    onComplete: () => {
+      message.textContent = "Your identity is ready across Creator Workspace apps.";
+    },
+    onError: error => {
+      message.textContent = error instanceof Error ? error.message : "Unable to synchronize the shared identity.";
+    }
+  });
+
   identity.onAuthStateChange((event, session) => {
-    queueMicrotask(async () => {
-      try {
-        if (session) await publishSession(session);
-        else await clearSharedSession();
-        renderUser(session?.user || null);
-        if (event === "PASSWORD_RECOVERY") showMode("recovery");
-      } catch (error) {
-        message.textContent = error instanceof Error ? error.message : "Unable to synchronize the shared identity.";
-      }
-    });
+    queueMicrotask(() => sessionFlow.handleAuthStateChange(event, session));
   });
 
   const session = await identity.getSession();
