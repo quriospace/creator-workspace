@@ -67,7 +67,7 @@ test("maps auth operations and auth-state sessions to the provider-neutral contr
   await provider.resetPasswordForEmail("person@example.test", { captchaToken: "captcha", redirectTo: "https://identity.example.test/recovery" });
   await provider.updatePassword("new-password-123", "captcha");
   await provider.refreshSession();
-  await provider.linkAnonymousEmail({ email: "person@example.test", captchaToken: "captcha", emailRedirectTo: "https://identity.example.test/?mode=upgrade-password" });
+  await provider.linkAnonymousEmail({ email: "person@example.test", emailRedirectTo: "https://identity.example.test/?mode=upgrade-password" });
   await provider.signOut();
   const events = [];
   const unsubscribe = provider.onAuthStateChange((event, session) => events.push([event, session?.accessToken]));
@@ -79,7 +79,7 @@ test("maps auth operations and auth-state sessions to the provider-neutral contr
     "updateUser", { password: "new-password-123" }, { captchaToken: "captcha" }
   ]);
   assert.deepEqual(fixture.calls.filter(call => call[0] === "updateUser")[1], [
-    "updateUser", { email: "person@example.test" }, { captchaToken: "captcha", emailRedirectTo: "https://identity.example.test/?mode=upgrade-password" }
+    "updateUser", { email: "person@example.test" }, { emailRedirectTo: "https://identity.example.test/?mode=upgrade-password" }
   ]);
 });
 
@@ -96,7 +96,6 @@ test("links only the email first and exposes pending confirmation without settin
   });
   const linked = await provider.linkAnonymousEmail({
     email: "person@example.test",
-    captchaToken: "captcha",
     emailRedirectTo: "https://identity.example.test/?mode=upgrade-password"
   });
   assert.equal(linked.id, "user-123");
