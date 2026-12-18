@@ -50,7 +50,10 @@ test("classifies expiry separately and preserves only safe provider failure cate
 
 test("classifies network, HTTP and malformed provider responses without exposing details", async () => {
   const cases = [
-    [async () => { throw new Error("secret/raw response detail"); }, "network-error"],
+    [async () => { throw new Error("secret/raw response detail"); }, "fetch-error"],
+    [async () => { throw new TypeError("fetch failed"); }, "fetch-type-error"],
+    [async () => { const error = new Error("timed out"); error.name = "TimeoutError"; throw error; }, "fetch-timeout"],
+    [async () => { const error = new Error("aborted"); error.name = "AbortError"; throw error; }, "fetch-aborted"],
     [async () => response({}, 502), "http-error"],
     [async () => response(null), "invalid-response"],
     [async () => response({ success: "yes" }), "invalid-response"]
