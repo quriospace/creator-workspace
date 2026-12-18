@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { runApplicationLifecycle } from "../src/lifecycle.mjs";
+import { readApplicationManifest } from "../src/manifest.mjs";
 import { resolveWithin, inspectArtifact } from "../src/utilities.mjs";
 
 async function fixture() {
@@ -132,5 +133,19 @@ test("normalizes artifact entry and rejects traversal or directory entries", asy
     await assert.rejects(() => inspectArtifact(path.join(root, "dist"), { applicationRoot: root, entry: "../package.json" }), /canonical relative file path/);
     await mkdir(path.join(root, "dist", "nested"));
     await assert.rejects(() => inspectArtifact(path.join(root, "dist"), { applicationRoot: root, entry: "nested" }), /missing its declared entry/);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test("normalizes a dot-prefixed artifact entry and rejects parent traversal", async () => {
+  const root = await fixture();
+  try {
+    const manifestPath = path.join(root, "package.json");
+    const manifest = JSON.parse(await (await import("node:fs/promises")).readFile(manifestPath, "utf8"));
+    manifest.creatorWorkspace.artifact.entry = "./index.html";
+    await writeFile(manifestPath, JSON.stringify(manifest));
+    assert.equal((await readApplicationManifest(root)).artifactEntryRelative, "index.html");
+    manifest.creatorWorkspace.artifact.entry = "../package.json";
+    await writeFile(manifestPath, JSON.stringify(manifest));
+    await assert.rejects(() => readApplicationManifest(root), /normalized relative path without traversal/);
   } finally { await rm(root, { recursive: true, force: true }); }
 });

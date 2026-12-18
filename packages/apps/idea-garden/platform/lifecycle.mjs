@@ -30,6 +30,7 @@ export async function packageArtifact(context) {
 
 export async function verify(context) {
   const url = context.results.deployment?.url;
+  const sourceCommit = context.source?.commit;
   if (!url) throw new Error("Deployment provider did not report an application URL.");
   const request = async (pathname, options) => {
     try {
@@ -62,7 +63,7 @@ export async function verify(context) {
   if (health.ok) {
     try {
       const status = JSON.parse(health.body);
-      if (context.source.commit && status.sourceCommit !== context.source.commit) failures.push("/health reported source revision " + String(status.sourceCommit) + " instead of deployed revision " + context.source.commit + ".");
+      if (sourceCommit && status.sourceCommit !== sourceCommit) failures.push("/health reported source revision " + String(status.sourceCommit) + " instead of deployed revision " + sourceCommit + ".");
       if (status.application !== "idea-garden" || status.status !== "ok" ||
           !Array.isArray(status.capabilities) || !status.capabilities.includes("idea-tags")) {
         failures.push("/health returned an unexpected response.");

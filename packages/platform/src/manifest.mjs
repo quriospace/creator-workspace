@@ -47,7 +47,7 @@ export async function readApplicationManifest(applicationDirectory) {
   const lifecyclePath = resolveWithin(root, contract.lifecycle);
   const artifactDirectory = resolveWithin(root, contract.artifact.directory);
   const declaredEntry = contract.artifact.entry;
-  if (path.isAbsolute(declaredEntry) || path.win32.isAbsolute(declaredEntry)) throw new Error("Application artifact entry must be a relative path.");
+  if (path.isAbsolute(declaredEntry) || path.win32.isAbsolute(declaredEntry) || declaredEntry.includes("\\") || declaredEntry.split("/").includes("..")) throw new Error("Application artifact entry must be a normalized relative path without traversal.");
   const artifactEntry = resolveWithin(artifactDirectory, declaredEntry);
   const artifactEntryRelative = path.relative(artifactDirectory, artifactEntry).split(path.sep).join("/");
   if (!artifactEntryRelative || artifactEntryRelative === ".." || artifactEntryRelative.startsWith("../")) throw new Error("Application artifact entry must remain inside its artifact directory.");
