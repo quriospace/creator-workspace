@@ -58,6 +58,8 @@ test("signup, password login and password reset always require CAPTCHA", async (
   assert.equal(calls.at(-1)[1].password, "short");
   await identity.resetPasswordForEmail("guest@example.test", { captchaToken: "captcha", redirectTo: "https://identity.example.test/" });
   assert.equal(calls.at(-1)[0], "resetPasswordForEmail");
+  await identity.updatePassword("new-password", "captcha");
+  assert.deepEqual(calls.at(-1), ["updateUser", { password: "new-password" }, { captchaToken: "captcha" }]);
 });
 
 test("exposes restored sessions, current users and removable auth-state subscriptions", async () => {

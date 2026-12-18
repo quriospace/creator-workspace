@@ -36,6 +36,7 @@ function showMode(mode) {
 }
 
 function renderUser(user) {
+  document.querySelector(".tabs").hidden = Boolean(user);
   if (!user) {
     title.textContent = "Welcome";
     status.textContent = "No shared identity yet";

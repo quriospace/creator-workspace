@@ -28,7 +28,7 @@ All participating applications must be HTTPS subdomains of the configured cookie
 - Sign out clears the central session so other apps stop recognizing it.
 - A successful auth flow returns the user to the requesting app.
 
-Supabase email confirmation and password recovery redirect URLs must include the Identity Hub origin in the Supabase Auth redirect allowlist. Configure Supabase Auth CAPTCHA to use Cloudflare Turnstile; the CAPTCHA secret remains in Supabase. The Cloudflare Turnstile widget's allowed hostnames must include identity-hub.quriospace.workers.dev as well as any app origins that render their own widgets. The Hub sends a fresh CAPTCHA token with anonymous sign-in, signup, password login, password recovery and account upgrade.
+Supabase email confirmation and password recovery redirect URLs must be permitted by the Supabase Auth redirect allowlist. For Development, add https://identity-hub.quriospace.workers.dev/**. Configure Supabase Auth CAPTCHA to use Cloudflare Turnstile; the CAPTCHA secret remains in Supabase. The Cloudflare Turnstile widget's allowed hostnames must include identity-hub.quriospace.workers.dev as well as any app origins that render their own widgets. The Hub sends a fresh CAPTCHA token with anonymous sign-in, signup, password login, password recovery and account upgrade.
 
 ## Security boundaries
 
