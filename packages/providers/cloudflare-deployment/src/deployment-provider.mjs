@@ -23,13 +23,13 @@ function bindingNames(value, label) {
   return value;
 }
 
-function runWrangler(run, nodePath, wranglerEntry, args, options) {
+function runWrangler(run, nodePath, wranglerEntry, args, options, { quiet = false } = {}) {
   const result = run(nodePath, [wranglerEntry, ...args], options);
-  if (result.stdout) process.stdout.write(result.stdout);
-  if (result.stderr) process.stderr.write(result.stderr);
+  if (!quiet && result.stdout) process.stdout.write(result.stdout);
+  if (!quiet && result.stderr) process.stderr.write(result.stderr);
   if (result.error) throw result.error;
   if (result.status !== 0) throw new Error("Cloudflare Wrangler " + args[0] + " failed with exit code " + result.status + ".");
-  return (result.stdout || "") + "\n" + (result.stderr || "");
+  return quiet ? "" : (result.stdout || "") + "\n" + (result.stderr || "");
 }
 
 export async function createDeploymentProvider({ wranglerEntry, run = spawnSync } = {}) {
@@ -49,9 +49,10 @@ export async function createDeploymentProvider({ wranglerEntry, run = spawnSync 
       if (!token) throw new Error("CLOUDFLARE_API_TOKEN is required for Cloudflare deployment.");
       if (!accountId) throw new Error("CLOUDFLARE_ACCOUNT_ID is required for Cloudflare deployment.");
 
-      const runtimeBindings = deploymentConfig.runtimeBindings || {};
-      if (!runtimeBindings || typeof runtimeBindings !== "object" || Array.isArray(runtimeBindings)) {
-        throw new Error("Cloudflare deployment runtimeBindings must be an object.");
+      const runtimeBindings = deploymentConfig.runtimeBindings ?? {};
+      if (!runtimeBindings || typeof runtimeBindings !== "object" || Array.isArray(runtimeBindings) ||
+          Object.keys(runtimeBindings).some(key => !["variables", "secrets"].includes(key))) {
+        throw new Error("Cloudflare deployment runtimeBindings must contain only variables and secrets arrays.");
       }
       const variables = bindingNames(runtimeBindings.variables, "variables");
       const secrets = bindingNames(runtimeBindings.secrets, "secrets");
@@ -91,7 +92,8 @@ export async function createDeploymentProvider({ wranglerEntry, run = spawnSync 
       for (const [name, value] of resolvedSecrets) {
         runWrangler(run, process.execPath, wranglerEntry,
           ["secret", "put", name, "--config", configPath],
-          { ...baseOptions, input: value + "\n" });
+          { ...baseOptions, input: value + "\n" },
+          { quiet: true });
       }
 
       return Object.freeze({

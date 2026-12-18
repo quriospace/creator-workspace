@@ -91,6 +91,10 @@ jobs:
           RESULT_FILE: ${{ runner.temp }}/app-preview-result.json
         run: |
           set -euo pipefail
+          test -n "$TURNSTILE_SITE_KEY" || { echo "Missing repository variable DEVELOPMENT_VITE_TURNSTILE_SITE_KEY"; exit 1; }
+          test -n "$TURNSTILE_SECRET_KEY" || { echo "Missing repository secret DEVELOPMENT_TURNSTILE_SECRET_KEY"; exit 1; }
+          test -n "$TURNSTILE_SESSION_SECRET" || { echo "Missing repository secret DEVELOPMENT_TURNSTILE_SESSION_SECRET"; exit 1; }
+          test "${#TURNSTILE_SESSION_SECRET}" -ge 32 || { echo "DEVELOPMENT_TURNSTILE_SESSION_SECRET must contain at least 32 characters"; exit 1; }
           node packages/platform/bin/platform.mjs deploy --app "$APP_PATH" --result-file "$RESULT_FILE"
           node --input-type=module >> "$GITHUB_OUTPUT" <<'NODE'
           import { readFile } from "node:fs/promises";
