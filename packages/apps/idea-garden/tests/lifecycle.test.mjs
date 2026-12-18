@@ -57,7 +57,7 @@ test("live verification confirms the challenge, health endpoint, protected API a
 
 test("live verification reports gate or endpoint failures without skipping other checks", async t => {
   const requested = mockGateFetch(t, { apiStatus: 200, assetStatus: 200 });
-  await assert.rejects(() => verify(deployment), /did not reject an unauthenticated request|was not protected/);
+  await assert.rejects(() => verify(deployment), /did not reject an unauthenticated request|returned HTTP 200/);
   assert.equal(requested.length, 6);
 });
 
