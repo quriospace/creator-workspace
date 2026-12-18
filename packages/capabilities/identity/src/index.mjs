@@ -47,12 +47,12 @@ export function createIdentityCapability({ provider, anonymousLogin = false, acc
     requireNewPassword(password); requireCaptcha(captchaToken);
     return auth.updatePassword(password, captchaToken);
   }
-  async function linkAnonymousEmail({ email, captchaToken, emailRedirectTo } = {}) {
+  async function linkAnonymousEmail({ email, emailRedirectTo } = {}) {
     if (!accountUpgrade) throw new Error("Guest account conversion is not enabled for this application.");
-    requireEmail(email); requireCaptcha(captchaToken);
+    requireEmail(email);
     const user = await getUser();
     if (!user?.isAnonymous) throw new Error("Only a guest identity can be converted.");
-    const linked = await auth.linkAnonymousEmail({ email: email.trim().toLowerCase(), captchaToken, emailRedirectTo });
+    const linked = await auth.linkAnonymousEmail({ email: email.trim().toLowerCase(), emailRedirectTo });
     if (!linked || linked.id !== user.id) throw new Error("The identity provider did not preserve the guest user's identity while linking the email.");
     return linked;
   }
