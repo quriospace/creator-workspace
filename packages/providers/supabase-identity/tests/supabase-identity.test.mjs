@@ -9,6 +9,7 @@ function createClientFixture(overrides = {}) {
   const session = { access_token: "access-token", expires_at: 123, user };
   const auth = {
     async getSession() { calls.push(["getSession"]); return { data: { session }, error: null }; },
+    async refreshSession() { calls.push(["refreshSession"]); return { data: { session }, error: null }; },
     async getUser() { calls.push(["getUser"]); return { data: { user }, error: null }; },
     onAuthStateChange(listener) {
       calls.push(["onAuthStateChange", listener]);
@@ -37,6 +38,8 @@ test("constructs the SDK client inside the provider and exposes normalized ident
   assert.deepEqual(await provider.getUser(), {
     id: "user-123",
     email: "guest@example.test",
+    pendingEmail: null,
+    emailConfirmedAt: null,
     isAnonymous: true,
     createdAt: "2026-12-18T00:00:00Z",
     displayName: null
@@ -63,7 +66,8 @@ test("maps auth operations and auth-state sessions to the provider-neutral contr
   await provider.signInWithPassword({ email: "person@example.test", password: "password-123", captchaToken: "captcha" });
   await provider.resetPasswordForEmail("person@example.test", { captchaToken: "captcha", redirectTo: "https://identity.example.test/recovery" });
   await provider.updatePassword("new-password-123", "captcha");
-  await provider.upgradeAnonymousWithPassword({ email: "person@example.test", password: "new-password-123", captchaToken: "captcha" });
+  await provider.refreshSession();
+  await provider.linkAnonymousEmail({ email: "person@example.test", captchaToken: "captcha", emailRedirectTo: "https://identity.example.test/?mode=upgrade-password" });
   await provider.signOut();
   const events = [];
   const unsubscribe = provider.onAuthStateChange((event, session) => events.push([event, session?.accessToken]));
@@ -75,14 +79,38 @@ test("maps auth operations and auth-state sessions to the provider-neutral contr
     "updateUser", { password: "new-password-123" }, { captchaToken: "captcha" }
   ]);
   assert.deepEqual(fixture.calls.filter(call => call[0] === "updateUser")[1], [
-    "updateUser", { email: "person@example.test", password: "new-password-123" }, { captchaToken: "captcha" }
+    "updateUser", { email: "person@example.test" }, { captchaToken: "captcha", emailRedirectTo: "https://identity.example.test/?mode=upgrade-password" }
   ]);
 });
 
-test("turns password-reuse errors into safe actionable guidance without changing the guest identity", async () => {
+test("links only the email first and exposes pending confirmation without setting a password", async () => {
   const fixture = createClientFixture({
-    async updateUser() {
-      return { data: null, error: new Error("New password should be different from the old password.") };
+    async updateUser(attributes, options) {
+      return { data: { user: { ...fixture.user, new_email: attributes.email, is_anonymous: true } }, error: null };
+    }
+  });
+  const provider = createSupabaseIdentityProvider({
+    url: "https://project.supabase.co",
+    publishableKey: "publishable-key",
+    clientFactory: () => fixture.client
+  });
+  const linked = await provider.linkAnonymousEmail({
+    email: "person@example.test",
+    captchaToken: "captcha",
+    emailRedirectTo: "https://identity.example.test/?mode=upgrade-password"
+  });
+  assert.equal(linked.id, "user-123");
+  assert.equal(linked.isAnonymous, true);
+  assert.equal(linked.pendingEmail, "person@example.test");
+  const update = fixture.calls.find(call => call[0] === "updateUser");
+  assert.deepEqual(update[1], { email: "person@example.test" });
+  assert.equal(update[1].password, undefined);
+});
+
+test("translates email rate limits into a wait-and-retry instruction", async () => {
+  const fixture = createClientFixture({
+    async resetPasswordForEmail() {
+      return { data: null, error: new Error("Email rate limit exceeded") };
     }
   });
   const provider = createSupabaseIdentityProvider({
@@ -91,8 +119,8 @@ test("turns password-reuse errors into safe actionable guidance without changing
     clientFactory: () => fixture.client
   });
   await assert.rejects(
-    provider.upgradeAnonymousWithPassword({ email: "person@example.test", password: "password-123", captchaToken: "captcha" }),
-    /Choose a new password different from the password already set/
+    provider.resetPasswordForEmail("person@example.test", { captchaToken: "captcha" }),
+    /Too many authentication emails have been requested.*Wait a while/
   );
 });
 
