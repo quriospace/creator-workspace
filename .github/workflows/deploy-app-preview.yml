@@ -63,6 +63,9 @@ jobs:
           if [ "$APP_PATH" = "packages/apps/identity-hub" ]; then
             npm install --prefix packages/providers/supabase-identity --no-audit --no-fund
           fi
+          if [ "$APP_PATH" = "packages/apps/idea-garden" ]; then
+            npm install --prefix packages/providers/supabase-data --no-audit --no-fund
+          fi
           npm install --prefix "$APP_PATH" --no-audit --no-fund
           npm install --prefix packages/platform --no-audit --no-fund
 
@@ -105,6 +108,8 @@ jobs:
           IDENTITY_HUB_URL: https://identity-hub.quriospace.workers.dev
           IDENTITY_COOKIE_DOMAIN: quriospace.workers.dev
           IDENTITY_HUB_HOST: identity-hub.quriospace.workers.dev
+          SUPABASE_URL: ${{ vars.DEVELOPMENT_VITE_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.DEVELOPMENT_SUPABASE_SERVICE_ROLE_KEY }}
           IDENTITY_ALLOWED_APP_ORIGINS: '["https://idea-garden.quriospace.workers.dev"]'
           SOURCE_COMMIT: ${{ steps.pr.outputs.head_sha }}
           RESULT_FILE: ${{ runner.temp }}/app-preview-result.json
@@ -124,6 +129,8 @@ jobs:
               test -n "$TURNSTILE_SITE_KEY" || { echo "Missing repository variable DEVELOPMENT_VITE_TURNSTILE_SITE_KEY"; exit 1; }
               test -n "$TURNSTILE_SECRET_KEY" || { echo "Missing repository secret DEVELOPMENT_TURNSTILE_SECRET_KEY"; exit 1; }
               test -n "$TURNSTILE_SESSION_SECRET" || { echo "Missing repository secret DEVELOPMENT_TURNSTILE_SESSION_SECRET"; exit 1; }
+              test -n "$SUPABASE_URL" || { echo "Missing repository variable DEVELOPMENT_VITE_SUPABASE_URL"; exit 1; }
+              test -n "$SUPABASE_SERVICE_ROLE_KEY" || { echo "Missing repository secret DEVELOPMENT_SUPABASE_SERVICE_ROLE_KEY"; exit 1; }
               test "${#TURNSTILE_SESSION_SECRET}" -ge 32 || { echo "DEVELOPMENT_TURNSTILE_SESSION_SECRET must contain at least 32 characters"; exit 1; }
               ;;
             *)
