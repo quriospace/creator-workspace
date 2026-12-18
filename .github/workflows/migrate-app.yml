@@ -13,11 +13,7 @@ on:
         type: choice
         options: [development, production]
       source_pr:
-        description: Optional open PR number containing the application and migration implementation
-        required: false
-        type: string
-      source_commit:
-        description: Exact current head SHA of source_pr (required when source_pr is set)
+        description: Optional PR number containing the application and migration implementation (Development only)
         required: false
         type: string
       confirmation:
@@ -42,14 +38,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SOURCE_PR: ${{ inputs.source_pr }}
-          EXPECTED_SOURCE_COMMIT: ${{ inputs.source_commit }}
           TARGET_ENVIRONMENT: ${{ inputs.environment }}
         run: |
           if [ -z "$SOURCE_PR" ]; then
-            if [ -n "$EXPECTED_SOURCE_COMMIT" ]; then
-              echo "source_commit can only be used with source_pr."
-              exit 1
-            fi
             echo "sha=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
             echo "Using the workflow's main-branch revision: $GITHUB_SHA"
             exit 0
@@ -61,10 +52,6 @@ jobs:
           fi
           if ! [[ "$SOURCE_PR" =~ ^[0-9]+$ ]]; then
             echo "source_pr must be a pull request number."
-            exit 1
-          fi
-          if ! [[ "$EXPECTED_SOURCE_COMMIT" =~ ^[0-9a-f]{40}$ ]]; then
-            echo "A full 40-character source_commit SHA is required with source_pr."
             exit 1
           fi
 
@@ -88,13 +75,13 @@ jobs:
             echo "Source PR must be open or merged."
             exit 1
           fi
-          if [ "$head_sha" != "$EXPECTED_SOURCE_COMMIT" ]; then
-            echo "The PR head changed. Review the new head and enter its exact SHA."
+          if ! [[ "$head_sha" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "GitHub returned an invalid source PR head SHA."
             exit 1
           fi
 
           echo "sha=$head_sha" >> "$GITHUB_OUTPUT"
-          echo "Pinned source PR #$SOURCE_PR to $head_sha"
+          echo "Resolved source PR #$SOURCE_PR to current head $head_sha and pinned it for this run."
       - uses: actions/checkout@v4
         with:
           ref: ${{ steps.source.outputs.sha }}
@@ -137,4 +124,13 @@ jobs:
           DATA_PRODUCTION_DATABASE_URL: ${{ inputs.environment == 'production' && secrets.DATA_DATABASE_URL || '' }}
         run: |
           cd source
+          node --input-type=module <<'NODE'
+          const key = "DATA_" + process.env.TARGET_ENVIRONMENT.toUpperCase() + "_DATABASE_URL";
+          const value = process.env[key];
+          if (!value) throw new Error(key + " is not configured.");
+          const url = new URL(value);
+          if (/^db\..+\.supabase\.co$/i.test(url.hostname)) {
+            throw new Error("The Supabase direct database endpoint is IPv6-only by default and is not reachable from GitHub-hosted runners. Set the GitHub Environment DATA_DATABASE_URL to the Supabase shared Session pooler connection string (port 5432).");
+          }
+          NODE
           node packages/platform/bin/platform.mjs migrate --app "$APP_PATH" --environment "$TARGET_ENVIRONMENT"

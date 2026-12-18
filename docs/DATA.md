@@ -8,7 +8,7 @@ Identity remains centralized in Identity Hub. Application-owned rows reference `
 
 ## Package boundaries
 
-- `@creator-workspace/provider-supabase-data` owns Supabase JS client construction, provider-specific Data API access, and PostgreSQL migration execution.
+- `@creator-workspace/provider-supabase-data` owns the Supabase JS client, provider-specific Data API access, and PostgreSQL migration execution.
 - `@creator-workspace/capability-data` exposes a provider-neutral, allowlisted data operation contract. It validates the authenticated user context and application-declared table names.
 - Each application owns domain operations, SQL, migrations and RLS policies.
 - The platform validates application data configuration and provides the explicit `migrate` command. It never runs migrations during build, deploy, preview deployment or Worker startup.
@@ -54,11 +54,15 @@ DATA_DEVELOPMENT_DATABASE_URL='postgresql://…' \
 
 The repository also provides **Actions → Migrate application database**. It is workflow-dispatch only, requires the `main` branch and the literal confirmation `MIGRATE`, and requires an explicit application path and Development or Production target. By default it migrates the application code at the workflow's own `main` revision.
 
-For a pre-merge Development migration test only, an operator may additionally provide a source PR number and its exact current head SHA. The workflow verifies that the PR targets this repository's `main`, is open or merged, is not from a fork, and still has the supplied head SHA; it then checks out that immutable commit. This is an explicit execution of unmerged code with database credentials. Only use it after reviewing the exact PR head and its SQL migration. If the PR head changes, the workflow rejects the stale SHA and requires a fresh review and confirmation. Pre-merge source PRs are rejected for Production. Once the implementation is merged, omit both source inputs and migrations use `main` normally.
+For a pre-merge Development migration test, provide only the source PR number. The workflow verifies that the PR targets this repository's `main`, is open or merged, and is not from a fork. It reads the PR's current head SHA from GitHub and checks out that immutable SHA for the run. You do not need to look up or enter a commit hash. If the PR is updated after the workflow resolves its head, that run continues using the already-pinned revision; dispatch a new run to use the newer PR head. Pre-merge source PRs are rejected for Production. Once the implementation is merged, omit the source PR input and migrations use `main` normally.
 
 The workflow never runs for a push or pull request. Its GitHub Environment secret `DATA_DATABASE_URL` is exposed only to the final migration step; install and source-validation steps do not receive it. Configure the secret separately in both `Development` and `Production`; Production should have environment protection rules. The action's manual confirmation is not a substitute for reviewing the SQL or protecting the Production environment.
 
-The runner uses a dedicated direct or session-mode PostgreSQL connection (not transaction-pooler mode, because it holds a session advisory lock), transactional migrations and a SHA-256 migration ledger. It skips already-applied migrations and fails if an applied migration's checksum changes. Never edit an applied migration; add a new numbered SQL file. Do not use the Supabase service-role API key as a PostgreSQL connection password.
+### GitHub Actions database connectivity
+
+GitHub-hosted runners are IPv4-only. Supabase direct database endpoints (`db.<project-ref>.supabase.co`) are IPv6-only by default, so using a direct connection string in `DATA_DATABASE_URL` fails with `ENETUNREACH` before PostgreSQL authentication. For this workflow, configure `DATA_DATABASE_URL` with the **Shared pooler → Session mode** connection string copied from the Supabase Dashboard's **Connect** panel. Session mode uses port `5432`, is IPv4-compatible, and preserves the session-level advisory lock used by this migration runner. Do not use Transaction mode (port `6543`), because the migration runner holds a session advisory lock across multiple transactions. The workflow detects the usual Supabase direct hostname and stops with an actionable error instead of attempting an unreachable connection.
+
+The runner uses a PostgreSQL advisory lock, transaction per migration, and a SHA-256 migration ledger. It skips already-applied migrations and fails if an applied migration's checksum changes. Never edit an applied migration; add a new numbered SQL file. Do not use the Supabase service-role API key as a PostgreSQL connection password.
 
 ## Supabase project setup
 
@@ -67,7 +71,7 @@ For each environment:
 1. Create one Supabase project for that environment.
 2. Add the app-owned schema (for Idea Garden, `idea_garden`) to **Settings → API → Exposed schemas** so the Supabase Data API can address it.
 3. Configure the app's runtime variable `SUPABASE_URL` and secret `SUPABASE_SERVICE_ROLE_KEY`.
-4. Configure a separate database connection secret `DATA_DATABASE_URL` in the matching GitHub Environment for explicit migrations.
+4. Configure the GitHub Environment secret `DATA_DATABASE_URL` with the shared Session pooler connection string for the matching environment.
 5. Keep Development and Production projects, credentials and data fully separate.
 
 The Development preview workflow expects repository variable `DEVELOPMENT_VITE_SUPABASE_URL` and repository secret `DEVELOPMENT_SUPABASE_SERVICE_ROLE_KEY`. These must point to the Development project, never Production.
