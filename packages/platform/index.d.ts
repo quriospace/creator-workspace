@@ -28,7 +28,7 @@ export interface ApplicationLifecycle {
   validate?: LifecycleHook;
   prepare?: LifecycleHook;
   build: LifecycleHook;
-  packageArtifact?: LifecycleHook<ArtifactSummary>;
+  packageArtifact?: LifecycleHook;
   verify?: LifecycleHook;
 }
 
