@@ -13,7 +13,9 @@ The Identity Hub is the central authentication application for package-based app
 
 Login, signup and guest authentication return to the requesting application after successful authentication. Manage account and Upgrade guest account remain on the Hub. If a validated `returnTo` URL is present, **Go to app** appears beside **Sign out** so the user can choose when to return.
 
-Guest upgrade must preserve the anonymous identity's user ID. The user supplies a new password; a password-reuse response is surfaced with safe guidance and does not create a replacement identity.
+Guest conversion follows Supabase's two-stage process: the Hub first links an email to the current anonymous user, then waits for email confirmation. The confirmation callback refreshes the session, verifies the same user ID is now permanent, and only then asks the user to set a password. The pending state is explicit and does not invite resubmitting the email form. The Hub never creates a replacement user to preserve guest data.
+
+Password recovery remains separate. Email rate-limit errors explain that the user must wait before requesting another message.
 
 ## Shared session model
 
