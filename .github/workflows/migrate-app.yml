@@ -12,6 +12,14 @@ on:
         required: true
         type: choice
         options: [development, production]
+      source_pr:
+        description: Optional open PR number containing the application and migration implementation
+        required: false
+        type: string
+      source_commit:
+        description: Exact current head SHA of source_pr (required when source_pr is set)
+        required: false
+        type: string
       confirmation:
         description: Type MIGRATE to explicitly authorize schema changes
         required: true
@@ -27,15 +35,70 @@ jobs:
     environment: ${{ inputs.environment == 'development' && 'Development' || 'Production' }}
     permissions:
       contents: read
+      pull-requests: read
     steps:
+      - name: Resolve and pin the trusted source revision
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_PR: ${{ inputs.source_pr }}
+          EXPECTED_SOURCE_COMMIT: ${{ inputs.source_commit }}
+        run: |
+          if [ -z "$SOURCE_PR" ]; then
+            if [ -n "$EXPECTED_SOURCE_COMMIT" ]; then
+              echo "source_commit can only be used with source_pr."
+              exit 1
+            fi
+            echo "sha=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+            echo "Using the workflow's main-branch revision: $GITHUB_SHA"
+            exit 0
+          fi
+
+          if ! [[ "$SOURCE_PR" =~ ^[0-9]+$ ]]; then
+            echo "source_pr must be a pull request number."
+            exit 1
+          fi
+          if ! [[ "$EXPECTED_SOURCE_COMMIT" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "A full 40-character source_commit SHA is required with source_pr."
+            exit 1
+          fi
+
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$SOURCE_PR" > "$RUNNER_TEMP/source-pr.json"
+          state=$(jq -r '.state' "$RUNNER_TEMP/source-pr.json")
+          merged=$(jq -r '.merged' "$RUNNER_TEMP/source-pr.json")
+          base_ref=$(jq -r '.base.ref' "$RUNNER_TEMP/source-pr.json")
+          base_repo=$(jq -r '.base.repo.full_name' "$RUNNER_TEMP/source-pr.json")
+          head_repo=$(jq -r '.head.repo.full_name // empty' "$RUNNER_TEMP/source-pr.json")
+          head_sha=$(jq -r '.head.sha' "$RUNNER_TEMP/source-pr.json")
+
+          if [ "$base_ref" != "main" ] || [ "$base_repo" != "$GITHUB_REPOSITORY" ]; then
+            echo "Source PR must target this repository's main branch."
+            exit 1
+          fi
+          if [ "$head_repo" != "$GITHUB_REPOSITORY" ]; then
+            echo "Fork pull requests cannot be used as migration sources."
+            exit 1
+          fi
+          if [ "$state" != "open" ] && [ "$merged" != "true" ]; then
+            echo "Source PR must be open or merged."
+            exit 1
+          fi
+          if [ "$head_sha" != "$EXPECTED_SOURCE_COMMIT" ]; then
+            echo "The PR head changed. Review the new head and enter its exact SHA."
+            exit 1
+          fi
+
+          echo "sha=$head_sha" >> "$GITHUB_OUTPUT"
+          echo "Pinned source PR #$SOURCE_PR to $head_sha"
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ steps.source.outputs.sha }}
+          path: source
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Validate selected application path
+      - name: Validate selected application path and migration declaration
         env:
           APP_PATH: ${{ inputs.application }}
         run: |
@@ -43,17 +106,21 @@ jobs:
             echo "Application must be a package path under packages/apps/."
             exit 1
           fi
-          test -f "$APP_PATH/package.json"
+          test -f "source/$APP_PATH/package.json"
           node --input-type=module - "$APP_PATH" <<'NODE'
           import { readFile } from "node:fs/promises";
-          const path = process.argv[2] + "/package.json";
+          const path = "source/" + process.argv[2] + "/package.json";
           const manifest = JSON.parse(await readFile(path, "utf8"));
-          if (!manifest.creatorWorkspace?.data) throw new Error("Selected application does not declare database migrations.");
+          const data = manifest.creatorWorkspace?.data;
+          if (!data || typeof data.provider !== "string" || typeof data.schema !== "string" || typeof data.migrations !== "string") {
+            throw new Error("Selected application does not declare a complete database migration configuration.");
+          }
           NODE
       - name: Install selected application and platform dependencies
         env:
           APP_PATH: ${{ inputs.application }}
         run: |
+          cd source
           npm install --prefix packages/providers/supabase-data --no-audit --no-fund
           npm install --prefix "$APP_PATH" --no-audit --no-fund
           npm install --prefix packages/platform --no-audit --no-fund
@@ -63,4 +130,6 @@ jobs:
           TARGET_ENVIRONMENT: ${{ inputs.environment }}
           DATA_DEVELOPMENT_DATABASE_URL: ${{ inputs.environment == 'development' && secrets.DATA_DATABASE_URL || '' }}
           DATA_PRODUCTION_DATABASE_URL: ${{ inputs.environment == 'production' && secrets.DATA_DATABASE_URL || '' }}
-        run: node packages/platform/bin/platform.mjs migrate --app "$APP_PATH" --environment "$TARGET_ENVIRONMENT"
+        run: |
+          cd source
+          node packages/platform/bin/platform.mjs migrate --app "$APP_PATH" --environment "$TARGET_ENVIRONMENT"
