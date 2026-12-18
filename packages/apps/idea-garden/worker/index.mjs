@@ -1,8 +1,7 @@
-import { createCapabilityRuntimeFromManifest } from "@creator-workspace/runtime";
-import { createTurnstileGate } from "@creator-workspace/runtime/turnstile-gate";
+import { createCapabilityRuntimeFromManifest, createTurnstileGate } from "@creator-workspace/runtime";
 import * as ideaTags from "@creator-workspace/capability-idea-tags";
 import * as turnstile from "@creator-workspace/capability-turnstile";
-import { createSiteverifyHostService } from "@creator-workspace/integration-cloudflare-turnstile";
+import { createSiteverifyHostService } from "@creator-workspace/provider-cloudflare-turnstile";
 import applicationManifest from "../package.json" with { type: "json" };
 import ideaTagsPackageManifest from "@creator-workspace/capability-idea-tags/package.json" with { type: "json" };
 import turnstilePackageManifest from "@creator-workspace/capability-turnstile/package.json" with { type: "json" };
