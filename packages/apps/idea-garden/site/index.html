@@ -15,6 +15,25 @@
         <h1>Idea Garden<span aria-hidden="true">.</span></h1>
         <p class="intro">Plant a thought. Give it room to grow.</p>
       </header>
+      <section class="identity-panel" aria-labelledby="identity-heading">
+        <div>
+          <p class="eyebrow">One workspace identity</p>
+          <h2 id="identity-heading">Your garden, your identity</h2>
+          <p id="identity-state" class="identity-state" role="status" aria-live="polite">Checking shared identity…</p>
+          <p id="identity-user" class="identity-user"></p>
+        </div>
+        <p id="identity-message" class="identity-message">Continue as a guest or create an account. You can use the same identity in other apps.</p>
+        <div id="identity-actions" class="identity-actions">
+          <button id="continue-guest" type="button">Continue as guest</button>
+          <button id="create-account" type="button" class="secondary-button">Create account</button>
+          <button id="login-account" type="button" class="secondary-button">Log in</button>
+        </div>
+        <div id="identity-account-actions" class="identity-actions" hidden>
+          <button id="upgrade-identity" type="button">Upgrade guest account</button>
+          <button id="manage-identity" type="button" class="secondary-button">Manage account</button>
+          <button id="sign-out-identity" type="button" class="secondary-button">Sign out</button>
+        </div>
+      </section>
       <section class="plant-panel" aria-labelledby="plant-heading">
         <div>
           <p class="eyebrow">Start here</p>

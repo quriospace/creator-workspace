@@ -1,4 +1,5 @@
 import { createCapabilityRuntimeFromManifest, createTurnstileGate } from "@creator-workspace/runtime";
+import { createIdentitySessionHandler } from "@creator-workspace/capability-identity";
 import * as ideaTags from "@creator-workspace/capability-idea-tags";
 import * as turnstile from "@creator-workspace/capability-turnstile";
 import { createSiteverifyHostService } from "@creator-workspace/provider-cloudflare-turnstile";
@@ -31,19 +32,16 @@ async function createCapabilities(env, fetcher) {
 
 export function createWorker({ fetcher = fetch, capabilitiesFactory = createCapabilities } = {}) {
   let capabilitiesPromise;
+  const handleIdentitySession = createIdentitySessionHandler();
 
   function getCapabilities(env) {
     if (!capabilitiesPromise) {
       const initialization = capabilitiesFactory(env, fetcher);
       capabilitiesPromise = initialization;
-
       initialization.catch(() => {
-        if (capabilitiesPromise === initialization) {
-          capabilitiesPromise = undefined;
-        }
+        if (capabilitiesPromise === initialization) capabilitiesPromise = undefined;
       });
     }
-
     return capabilitiesPromise;
   }
 
@@ -53,11 +51,9 @@ export function createWorker({ fetcher = fetch, capabilitiesFactory = createCapa
       const capabilities = await getCapabilities(env);
 
       if (url.pathname === "/health" && request.method === "GET") {
-        let sourceCommit = null;
-        if (env.ASSETS?.fetch) {
-          const info = await env.ASSETS.fetch(new Request(new URL("/build-info.json", request.url)));
-          if (info.ok) { try { sourceCommit = (await info.json()).sourceCommit || null; } catch {} }
-        }
+        const sourceCommit = typeof env.SOURCE_COMMIT === "string" && env.SOURCE_COMMIT
+          ? env.SOURCE_COMMIT
+          : null;
         return Response.json(
           { application: "idea-garden", status: "ok", sourceCommit, capabilities: capabilities.capabilities.map(item => item.id) },
           { headers: { "cache-control": "no-store" } }
@@ -75,6 +71,8 @@ export function createWorker({ fetcher = fetch, capabilitiesFactory = createCapa
       });
       const securityResponse = await gate(request);
       if (securityResponse) return securityResponse;
+
+      if (url.pathname === "/api/identity/session") return handleIdentitySession(request, env);
 
       if (url.pathname === "/api/ideas/tags" && request.method === "POST") {
         try {

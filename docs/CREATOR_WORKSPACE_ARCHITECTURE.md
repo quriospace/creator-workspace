@@ -27,6 +27,7 @@ packages/
   providers/
     cloudflare-deployment/ # @creator-workspace/provider-cloudflare-deployment
     cloudflare-turnstile/ # @creator-workspace/provider-cloudflare-turnstile (host-service provider)
+    supabase-identity/   # @creator-workspace/provider-supabase-identity (identity provider)
   capabilities/
     idea-tags/         # @creator-workspace/capability-idea-tags
     turnstile/         # @creator-workspace/capability-turnstile
@@ -46,7 +47,7 @@ Directory names express the package category; package names carry the role prefi
 - The runtime's Turnstile gate is optional but shared: applications enable it through the capability declaration and delegate requests to `createTurnstileGate`. It serves the challenge page, verifies the token through `turnstile.verify`, issues a signed short-lived HttpOnly cookie, and enforces that cookie on protected page and API requests. Application Workers do not reimplement this protocol.
 - Each capability factory receives only host service names listed in its `requires` metadata. Missing required services fail startup. The runtime does not pass the entire host registry to every capability.
 
-Deployment remains a **provider** contract, not an application capability. Capabilities expose services that application code consumes; providers adapt platform operations to infrastructure. Host-service providers implement runtime host-service contracts; deployment providers implement the deployment contract.
+Deployment remains a **provider** contract, not an application capability. Capabilities expose services that application code consumes; providers adapt external identity or infrastructure implementations to stable contracts. Host-service providers implement runtime host-service contracts; identity providers implement the identity auth contract; deployment providers implement the deployment contract.
 
 ## Package terminology and public imports
 
@@ -130,7 +131,7 @@ Every workflow run, including retries, posts a new PR conversation comment with 
 
 A deployment provider is an independently installed package named by the application manifest. Its package manifest declares `creatorWorkspaceProvider.contractVersion = 1`. It exports `createDeploymentProvider({ applicationDirectory })`, returning an adapter with `deploy(input)`. The platform loads the declared package from the application's dependency graph, checks its contract version, installs its declared dependencies when needed, and passes it opaque provider configuration and the deployment environment.
 
-The platform transports `deployment.config` unchanged; it does not interpret provider-specific keys. The selected provider validates and interprets that configuration. The Cloudflare provider's optional `runtimeBindings.variables` and `runtimeBindings.secrets` arrays name environment variables that must be installed on the deployed Worker. Public variables are passed to Wrangler during deployment; secrets are installed with Wrangler's secret command using stdin, never as command-line values. Missing declared values fail before deployment. The Preview workflow supplies the Development Turnstile site key and secrets to this provider contract. The core platform has no dependency on Wrangler, Cloudflare environment names, or Cloudflare config formats. The Cloudflare deployment provider package owns those details and its Wrangler dependency. A second provider can implement the same adapter contract without modifying application lifecycle code or platform core.
+The platform transports `deployment.config` unchanged; it does not interpret provider-specific keys. The selected provider validates and interprets that configuration. The Cloudflare provider's optional `runtimeBindings.variables` and `runtimeBindings.secrets` arrays name environment variables that must be installed on the deployed Worker. Public variables are passed to Wrangler during deployment; secrets are installed with Wrangler's secret command using stdin, never as command-line values. Missing declared values fail before deployment. Cloudflare-specific bindings such as Worker Service Bindings are declared in the application's Wrangler config and are passed through unchanged by the provider; they are not application runtime variables or capability services. The Preview workflow supplies the Development Turnstile site key and secrets to this provider contract. The core platform has no dependency on Wrangler, Cloudflare environment names, or Cloudflare config formats. The Cloudflare deployment provider package owns those details and its Wrangler dependency. A second provider can implement the same adapter contract without modifying application lifecycle code or platform core.
 
 ## Capability contract and runtime composition
 
@@ -174,6 +175,7 @@ This is an anti-abuse access gate, not authentication or authorization. The sess
 
 Idea Garden demonstrates:
 - Independent package build and static artifact.
+- A Cloudflare Service Binding from the consumer Worker to the central Identity Hub Worker.
 - Application contract v1.
 - Cloudflare deployment through the separate deployment provider package.
 - Capability declaration and platform-side package validation.

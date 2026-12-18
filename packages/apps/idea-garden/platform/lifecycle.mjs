@@ -9,6 +9,9 @@ export async function validate(context) {
   if (!context.capabilities.turnstile?.provides.includes("turnstile.verify")) {
     throw new Error("Idea Garden requires the Turnstile access-gate capability.");
   }
+  if (!context.environment.APP_CONFIG_IDENTITY_HUB_URL) {
+    throw new Error("Idea Garden requires APP_CONFIG_IDENTITY_HUB_URL for the shared identity client.");
+  }
   if (path.basename(context.paths.artifact) !== "dist") throw new Error("Idea Garden artifact directory must be dist.");
   return { valid: true, capabilities: Object.keys(context.capabilities) };
 }
@@ -16,7 +19,10 @@ export async function validate(context) {
 export async function build(context) {
   const result = spawnSync("npm", ["run", "build"], {
     cwd: context.paths.root,
-    env: { ...process.env, SOURCE_COMMIT: context.source.commit || "" },
+    env: {
+      ...process.env,
+      IDENTITY_HUB_URL: process.env.APP_CONFIG_IDENTITY_HUB_URL || "",
+    },
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"]
   });
@@ -46,7 +52,7 @@ export async function verify(context) {
       return { pathname, error: error instanceof Error ? error.message : String(error) };
     }
   };
-  const [page, health, tags, challenge, appScript, styles] = await Promise.all([
+  let [page, health, tags, challenge, appScript, styles] = await Promise.all([
     request("/"),
     request("/health"),
     request("/api/ideas/tags", {
@@ -58,6 +64,17 @@ export async function verify(context) {
     request("/app.js"),
     request("/styles.css")
   ]);
+  if (sourceCommit) {
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      let currentRevision = null;
+      try { currentRevision = JSON.parse(health.body || "null")?.sourceCommit || null; } catch {}
+      if (health.status === 200 && currentRevision === sourceCommit) break;
+      if (attempt < 9) {
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        health = await request("/health");
+      }
+    }
+  }
   const failures = [];
   for (const result of [page, health, tags, challenge, appScript, styles]) {
     if (result.error) failures.push(result.pathname + " request failed: " + result.error);

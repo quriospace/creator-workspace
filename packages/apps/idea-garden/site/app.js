@@ -1,3 +1,6 @@
+import { createIdentityClient } from "@creator-workspace/capability-identity";
+import publicConfig from "./config.js";
+
 const storageKey = "creator-idea-garden-package-ideas";
 const form = document.querySelector("#idea-form");
 const titleInput = document.querySelector("#idea-title");
@@ -8,6 +11,11 @@ const empty = document.querySelector("#empty-state");
 const suggestButton = document.querySelector("#suggest-tags");
 const tagSuggestions = document.querySelector("#tag-suggestions");
 const tagStatus = document.querySelector("#tag-status");
+const identityStatus = document.querySelector("#identity-state");
+const identityActions = document.querySelector("#identity-actions");
+const identityAccountActions = document.querySelector("#identity-account-actions");
+const identityMessage = document.querySelector("#identity-message");
+const identityUser = document.querySelector("#identity-user");
 
 function readIdeas() {
   try {
@@ -19,6 +27,8 @@ function readIdeas() {
 }
 
 let ideas = readIdeas();
+let identity;
+let refreshingIdentity = false;
 
 function render() {
   list.replaceChildren();
@@ -70,9 +80,7 @@ async function suggestTags() {
       body: JSON.stringify({ title: titleInput.value.trim(), note: noteInput.value.trim() })
     });
     const result = await response.json();
-    if (!response.ok) {
-      throw new Error(typeof result.error === "string" ? result.error : "The tag request failed.");
-    }
+    if (!response.ok) throw new Error(typeof result.error === "string" ? result.error : "The tag request failed.");
     if (!Array.isArray(result.tags) || !result.tags.every(tag => typeof tag === "string")) {
       throw new Error("The tag endpoint returned an unexpected response.");
     }
@@ -85,6 +93,48 @@ async function suggestTags() {
   } finally {
     suggestButton.textContent = "Suggest tags";
     updateSuggestButton();
+  }
+}
+
+function openIdentity(mode) {
+  if (!identity) {
+    identityMessage.textContent = "The shared identity service is not configured.";
+    return;
+  }
+  location.assign(identity.getAuthUrl({ mode, returnTo: location.href }));
+}
+
+function renderIdentitySession(user) {
+  identityUser.textContent = user
+    ? (user.isAnonymous
+      ? "Guest identity · " + user.id.slice(0, 8)
+      : (user.displayName || user.email || "Registered account"))
+    : "";
+  identityStatus.textContent = user ? "Shared identity active" : "No identity connected";
+  identityActions.hidden = Boolean(user);
+  identityAccountActions.hidden = !user;
+  identityMessage.textContent = user
+    ? "This identity is shared with other Creator Workspace apps on this domain."
+    : "Continue as a guest or create an account. You can use the same identity in other apps.";
+  document.querySelector("#upgrade-identity").hidden = !user?.isAnonymous;
+}
+
+async function refreshIdentity() {
+  if (!identity || refreshingIdentity) return;
+  refreshingIdentity = true;
+  try {
+    const result = await identity.getSession();
+    if (result.expired) {
+      identityMessage.textContent = "Refreshing your shared identity…";
+      location.assign(identity.getAuthUrl({ mode: "login", returnTo: location.href }));
+      return;
+    }
+    renderIdentitySession(result.user || null);
+  } catch (error) {
+    identityStatus.textContent = "Identity service unavailable";
+    identityMessage.textContent = error instanceof Error ? error.message : "Unable to check the shared identity.";
+  } finally {
+    refreshingIdentity = false;
   }
 }
 
@@ -105,6 +155,26 @@ form.addEventListener("submit", event => {
 suggestButton.addEventListener("click", suggestTags);
 titleInput.addEventListener("input", updateSuggestButton);
 noteInput.addEventListener("input", updateSuggestButton);
+document.querySelector("#continue-guest").addEventListener("click", () => openIdentity("anonymous"));
+document.querySelector("#create-account").addEventListener("click", () => openIdentity("signup"));
+document.querySelector("#login-account").addEventListener("click", () => openIdentity("login"));
+document.querySelector("#upgrade-identity").addEventListener("click", () => openIdentity("upgrade"));
+document.querySelector("#manage-identity").addEventListener("click", () => openIdentity("account"));
+document.querySelector("#sign-out-identity").addEventListener("click", () => {
+  if (identity) location.assign(identity.getLogoutUrl(location.href));
+});
 
 updateSuggestButton();
 render();
+if (publicConfig.identityHubUrl) {
+  identity = createIdentityClient({ identityHubUrl: publicConfig.identityHubUrl });
+  refreshIdentity();
+  window.addEventListener("focus", refreshIdentity);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") refreshIdentity();
+  });
+} else {
+  identityStatus.textContent = "Identity service not configured";
+  identityActions.hidden = false;
+  identityMessage.textContent = "The shared identity service is not configured for this deployment.";
+}

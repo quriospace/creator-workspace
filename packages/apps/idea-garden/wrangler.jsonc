@@ -6,6 +6,12 @@
     "fetch_redirect_error"
   ],
   "workers_dev": true,
+  "services": [
+    {
+      "binding": "IDENTITY_HUB",
+      "service": "identity-hub"
+    }
+  ],
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",

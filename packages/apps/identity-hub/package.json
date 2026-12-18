@@ -1,0 +1,43 @@
+{
+  "name": "@creator-workspace/app-identity-hub",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "devDependencies": {
+    "@creator-workspace/provider-cloudflare-deployment": "file:../../providers/cloudflare-deployment",
+    "esbuild": "^0.25.10"
+  },
+  "dependencies": {
+    "@creator-workspace/capability-identity": "file:../../capabilities/identity",
+    "@creator-workspace/provider-supabase-identity": "file:../../providers/supabase-identity"
+  },
+  "creatorWorkspace": {
+    "contractVersion": 1,
+    "id": "identity-hub",
+    "lifecycle": "./platform/lifecycle.mjs",
+    "artifact": {
+      "directory": "dist",
+      "entry": "index.html"
+    },
+    "deployment": {
+      "provider": "@creator-workspace/provider-cloudflare-deployment",
+      "config": {
+        "configFile": "./wrangler.jsonc",
+        "runtimeBindings": {
+          "variables": [
+            "IDENTITY_PROVIDER_URL",
+            "IDENTITY_PROVIDER_PUBLISHABLE_KEY",
+            "IDENTITY_COOKIE_DOMAIN",
+            "IDENTITY_ALLOWED_APP_ORIGINS"
+          ],
+          "secrets": ["IDENTITY_COOKIE_SECRET"]
+        }
+      }
+    },
+    "capabilities": {}
+  }
+}

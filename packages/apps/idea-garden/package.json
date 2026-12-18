@@ -8,9 +8,11 @@
     "test": "node --test tests/*.test.mjs"
   },
   "devDependencies": {
-    "@creator-workspace/provider-cloudflare-deployment": "file:../../providers/cloudflare-deployment"
+    "@creator-workspace/provider-cloudflare-deployment": "file:../../providers/cloudflare-deployment",
+    "esbuild": "^0.25.10"
   },
   "dependencies": {
+    "@creator-workspace/capability-identity": "file:../../capabilities/identity",
     "@creator-workspace/capability-idea-tags": "file:../../capabilities/idea-tags",
     "@creator-workspace/capability-turnstile": "file:../../capabilities/turnstile",
     "@creator-workspace/provider-cloudflare-turnstile": "file:../../providers/cloudflare-turnstile",
@@ -29,7 +31,7 @@
       "config": {
         "configFile": "./wrangler.jsonc",
         "runtimeBindings": {
-          "variables": ["TURNSTILE_SITE_KEY"],
+          "variables": ["TURNSTILE_SITE_KEY", "SOURCE_COMMIT", "IDENTITY_HUB_HOST"],
           "secrets": ["TURNSTILE_SECRET_KEY", "TURNSTILE_SESSION_SECRET"]
         }
       }

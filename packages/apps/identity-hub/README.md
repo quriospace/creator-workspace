@@ -1,0 +1,51 @@
+# Creator Workspace Identity Hub
+
+The Identity Hub is the central authentication application for package-based applications. It composes the provider-neutral identity capability with the Supabase identity provider. The Hub owns the browser session, refresh-token persistence, authentication UI and shared-cookie lifecycle.
+
+## Package boundaries
+
+- `@creator-workspace/capability-identity` defines provider-neutral identity operations, validation, CAPTCHA requirements and guest-upgrade behavior.
+- `@creator-workspace/provider-supabase-identity` owns the Supabase SDK, Auth method mapping, normalized user/session objects and Worker access-token verification.
+- The Hub application wires the capability and provider together. It does not import the Supabase SDK.
+- Consumer applications use only the identity client and Worker session handler; they do not persist provider refresh tokens.
+
+## User experience
+
+Login, signup and guest authentication return to the requesting application after successful authentication. Manage account and Upgrade guest account remain on the Hub. If a validated `returnTo` URL is present, **Go to app** appears beside **Sign out** so the user can choose when to return.
+
+Guest conversion follows Supabase's two-stage process: the Hub first links an email to the current anonymous user, then waits for email confirmation. When email confirmation is enabled, the confirmation callback refreshes the session, verifies the same user ID is now permanent, and then asks the user to set a password. If the Supabase project has email confirmation disabled, the email link is immediate and the Hub proceeds directly to the password step. The pending state is explicit and does not invite resubmitting the email form. The Hub never creates a replacement user to preserve guest data. Password setup after confirmation is optional for accounts that already received a password during an earlier attempt; those users can skip the step.
+
+Password recovery remains separate. Email rate-limit errors explain that the user must wait before requesting another message.
+
+## Shared session model
+
+- After authentication, the Hub validates the provider access token and sets a short-lived HttpOnly, Secure, SameSite=Lax cookie scoped to the configured parent domain.
+- The cookie value is AES-GCM encrypted with the Hub-only `IDENTITY_COOKIE_SECRET`.
+- Consumer Workers forward only the opaque cookie to the Hub through a Cloudflare Service Binding.
+- The Hub decrypts and validates the access token through the identity provider and returns a minimal user profile.
+- The provider refresh token remains on the Hub origin. It is never exposed to consumer applications.
+- Logout clears the Hub's local provider session and the shared cookie.
+
+All participating app hosts must be HTTPS subdomains of the configured cookie domain. Development uses `quriospace.workers.dev`; Production can use a custom shared domain.
+
+## Security
+
+- Never pass a provider refresh token to consumer applications or put it in a URL.
+- Validate every access token before issuing or returning identity.
+- Keep the shared cookie HttpOnly, Secure, SameSite=Lax, parent-domain scoped and encrypted with a Hub-only secret.
+- Validate return URLs against exact HTTPS origins in `IDENTITY_ALLOWED_APP_ORIGINS`.
+- The browser-visible identity profile is not authorization. Database access must later enforce user and application ownership server-side with RLS.
+- Supabase CAPTCHA is configured in Supabase Auth with Cloudflare Turnstile. The CAPTCHA secret stays in Supabase; only the public site key is included in the Hub build.
+
+## Deployment
+
+Deploy `packages/apps/identity-hub` before consumer applications. Configure:
+
+- `IDENTITY_PROVIDER_URL`
+- `IDENTITY_PROVIDER_PUBLISHABLE_KEY`
+- `IDENTITY_TURNSTILE_SITE_KEY` (public build-time setting)
+- `IDENTITY_COOKIE_DOMAIN`
+- `IDENTITY_ALLOWED_APP_ORIGINS`
+- `IDENTITY_COOKIE_SECRET` (private Worker secret, at least 32 characters)
+
+The consumer app also configures the Hub browser URL and `IDENTITY_HUB_HOST` for the Service Binding request context.
