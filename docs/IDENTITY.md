@@ -51,7 +51,7 @@ All participating applications must be HTTPS subdomains of the configured shared
 - The Hub validates access tokens through the identity provider before issuing or returning identity.
 - Redirects are validated against exact HTTPS application origins; never accept arbitrary return URLs.
 - The app-facing endpoint returns identity metadata only. Identity is not authorization.
-- Database access, user-owned data, memberships and application permissions remain deferred. Later database integration must enforce ownership and authorization server-side with RLS.
+- Idea Garden demonstrates app-owned Supabase data through a separate provider and capability. Its Worker uses a server-only service-role credential with mandatory user-ID filters because consumer apps do not receive a Supabase JWT. Service-role access bypasses RLS; see [Application-owned data](DATA.md) for the ownership model and explicit migration workflow.
 - The shared cookie domain must be a registrable parent domain controlled by the workspace.
 
 ## Provider contract and package ownership

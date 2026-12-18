@@ -1,10 +1,10 @@
 import { createIdentityClient } from "@creator-workspace/capability-identity";
 import publicConfig from "./config.js";
 
-const storageKey = "creator-idea-garden-package-ideas";
 const form = document.querySelector("#idea-form");
 const titleInput = document.querySelector("#idea-title");
 const noteInput = document.querySelector("#idea-note");
+const tagInput = document.querySelector("#idea-tags");
 const list = document.querySelector("#idea-list");
 const count = document.querySelector("#idea-count");
 const empty = document.querySelector("#empty-state");
@@ -16,163 +16,241 @@ const identityActions = document.querySelector("#identity-actions");
 const identityAccountActions = document.querySelector("#identity-account-actions");
 const identityMessage = document.querySelector("#identity-message");
 const identityUser = document.querySelector("#identity-user");
+const collectionSelect = document.querySelector("#idea-collection");
+const collectionForm = document.querySelector("#collection-form");
+const collectionInput = document.querySelector("#collection-name");
+const dataStatus = document.querySelector("#data-status");
 
-function readIdeas() {
-  try {
-    const value = JSON.parse(localStorage.getItem(storageKey) || "[]");
-    return Array.isArray(value) ? value.filter(item => typeof item.title === "string") : [];
-  } catch {
-    return [];
-  }
-}
-
-let ideas = readIdeas();
 let identity;
-let refreshingIdentity = false;
+let user = null;
+let garden = { collections: [], ideas: [], tags: [], links: [] };
+let busy = false;
 
-function render() {
+function showStatus(message, error = false) {
+  dataStatus.textContent = message;
+  dataStatus.dataset.kind = error ? "error" : "status";
+}
+async function api(path, options = {}) {
+  const response = await fetch(path, {
+    ...options,
+    credentials: "same-origin",
+    headers: { ...(options.body ? { "content-type": "application/json" } : {}), ...(options.headers || {}) }
+  });
+  if (response.status === 204) return null;
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error || "The garden request failed.");
+  return result;
+}
+function renderCollections() {
+  collectionSelect.replaceChildren();
+  for (const collection of garden.collections) {
+    const option = document.createElement("option");
+    option.value = collection.id;
+    option.textContent = collection.name;
+    collectionSelect.append(option);
+  }
+  form.querySelector("button[type=submit]").disabled = !garden.collections.length || busy;
+}
+function renderGarden() {
+  renderCollections();
   list.replaceChildren();
-  empty.hidden = ideas.length > 0;
-  count.textContent = ideas.length + (ideas.length === 1 ? " idea" : " ideas");
-  for (const idea of ideas) {
+  empty.hidden = garden.ideas.length > 0;
+  count.textContent = garden.ideas.length + (garden.ideas.length === 1 ? " idea" : " ideas");
+  const collections = new Map(garden.collections.map(item => [item.id, item.name]));
+  const tags = new Map(garden.tags.map(item => [item.id, item.name]));
+  const links = new Map();
+  for (const link of garden.links) {
+    const values = links.get(link.idea_id) || [];
+    values.push(tags.get(link.tag_id));
+    links.set(link.idea_id, values);
+  }
+  for (const idea of garden.ideas) {
     const article = document.createElement("article");
     article.className = "idea-card";
     const heading = document.createElement("h3");
     heading.textContent = idea.title;
-    article.append(heading);
+    const collection = document.createElement("p");
+    collection.className = "idea-collection";
+    collection.textContent = collections.get(idea.collection_id) || "Unsorted";
+    article.append(heading, collection);
     if (idea.note) {
       const note = document.createElement("p");
       note.textContent = idea.note;
       article.append(note);
     }
-    const planted = document.createElement("small");
-    planted.textContent = "Planted " + new Date(idea.createdAt).toLocaleDateString();
-    article.append(planted);
+    const chips = document.createElement("div");
+    chips.className = "tag-suggestions";
+    for (const name of (links.get(idea.id) || []).filter(Boolean)) {
+      const chip = document.createElement("span");
+      chip.className = "tag-chip";
+      chip.textContent = name;
+      chips.append(chip);
+    }
+    if (chips.childElementCount) article.append(chips);
+    const footer = document.createElement("div");
+    footer.className = "idea-footer";
+    const date = document.createElement("small");
+    date.textContent = "Planted " + new Date(idea.created_at).toLocaleDateString();
+    const actions = document.createElement("div");
+    actions.className = "idea-actions";
+    const edit = document.createElement("button");
+    edit.type = "button";
+    edit.className = "text-button";
+    edit.textContent = "Edit title";
+    edit.addEventListener("click", () => editIdea(idea));
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "text-button";
+    remove.textContent = "Remove";
+    remove.addEventListener("click", () => removeIdea(idea.id));
+    actions.append(edit, remove);
+    footer.append(date, actions);
+    article.append(footer);
     list.append(article);
   }
 }
-
-function updateSuggestButton() {
-  suggestButton.disabled = !titleInput.value.trim() && !noteInput.value.trim();
-}
-
-function renderTagSuggestions(tags) {
-  tagSuggestions.replaceChildren();
-  for (const tag of tags) {
-    const chip = document.createElement("span");
-    chip.className = "tag-chip";
-    chip.textContent = tag;
-    tagSuggestions.append(chip);
-  }
-  tagSuggestions.hidden = tags.length === 0;
-}
-
-async function suggestTags() {
-  suggestButton.disabled = true;
-  suggestButton.textContent = "Finding tags…";
-  tagStatus.textContent = "Asking the idea-tags capability for suggestions.";
-  renderTagSuggestions([]);
-
-  try {
-    const response = await fetch("/api/ideas/tags", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ title: titleInput.value.trim(), note: noteInput.value.trim() })
-    });
-    const result = await response.json();
-    if (!response.ok) throw new Error(typeof result.error === "string" ? result.error : "The tag request failed.");
-    if (!Array.isArray(result.tags) || !result.tags.every(tag => typeof tag === "string")) {
-      throw new Error("The tag endpoint returned an unexpected response.");
-    }
-    renderTagSuggestions(result.tags);
-    tagStatus.textContent = result.tags.length
-      ? "Suggestions returned by /api/ideas/tags."
-      : "The capability responded successfully but found no useful tags.";
-  } catch (error) {
-    tagStatus.textContent = error instanceof Error ? error.message : "Unable to suggest tags.";
-  } finally {
-    suggestButton.textContent = "Suggest tags";
-    updateSuggestButton();
-  }
-}
-
-function openIdentity(mode) {
-  if (!identity) {
-    identityMessage.textContent = "The shared identity service is not configured.";
+async function loadGarden() {
+  if (!user) {
+    garden = { collections: [], ideas: [], tags: [], links: [] };
+    renderGarden();
+    showStatus("Continue as guest or sign in to save and sync garden data.");
     return;
   }
-  location.assign(identity.getAuthUrl({ mode, returnTo: location.href }));
+  try {
+    garden = await api("/api/garden");
+    renderGarden();
+    showStatus("Your collections, ideas and tags are saved to your account.");
+  } catch (error) {
+    showStatus(error.message, true);
+  }
 }
-
-function renderIdentitySession(user) {
-  identityUser.textContent = user
-    ? (user.isAnonymous
-      ? "Guest identity · " + user.id.slice(0, 8)
-      : (user.displayName || user.email || "Registered account"))
-    : "";
-  identityStatus.textContent = user ? "Shared identity active" : "No identity connected";
-  identityActions.hidden = Boolean(user);
-  identityAccountActions.hidden = !user;
-  identityMessage.textContent = user
-    ? "This identity is shared with other Creator Workspace apps on this domain."
-    : "Continue as a guest or create an account. You can use the same identity in other apps.";
-  document.querySelector("#upgrade-identity").hidden = !user?.isAnonymous;
-}
-
 async function refreshIdentity() {
-  if (!identity || refreshingIdentity) return;
-  refreshingIdentity = true;
+  if (!identity) return;
   try {
     const result = await identity.getSession();
     if (result.expired) {
-      identityMessage.textContent = "Refreshing your shared identity…";
-      location.assign(identity.getAuthUrl({ mode: "login", returnTo: location.href }));
-      return;
+      identityStatus.textContent = "Identity session expired";
+      identityMessage.textContent = "Sign in again to access your saved garden.";
+      user = null;
+    } else {
+      user = result.user || null;
+      identityUser.textContent = user ? (user.displayName || user.email || (user.isAnonymous ? "Guest identity" : "Workspace account")) : "";
+      identityStatus.textContent = user ? (user.isAnonymous ? "Guest identity active" : "Shared identity active") : "No identity connected";
+      identityActions.hidden = Boolean(user);
+      identityAccountActions.hidden = !user;
+      identityMessage.textContent = user
+        ? "Your identity is shared across Creator Workspace apps. Garden data is private to your identity."
+        : "Sign in or create an account to save a garden across sessions.";
+      document.querySelector("#upgrade-identity").hidden = !user?.isAnonymous;
     }
-    renderIdentitySession(result.user || null);
+    await loadGarden();
   } catch (error) {
     identityStatus.textContent = "Identity service unavailable";
-    identityMessage.textContent = error instanceof Error ? error.message : "Unable to check the shared identity.";
-  } finally {
-    refreshingIdentity = false;
+    identityMessage.textContent = error.message;
+    showStatus("Unable to verify your identity.", true);
   }
 }
-
-form.addEventListener("submit", event => {
+async function addCollection(event) {
+  event.preventDefault();
+  const name = collectionInput.value.trim();
+  if (!name || busy) return;
+  busy = true;
+  try {
+    await api("/api/garden/collections", { method: "POST", body: JSON.stringify({ name }) });
+    collectionForm.reset();
+    garden = await api("/api/garden");
+    renderGarden();
+    showStatus("Collection created.");
+  } catch (error) { showStatus(error.message, true); }
+  finally { busy = false; renderCollections(); }
+}
+async function addIdea(event) {
   event.preventDefault();
   const title = titleInput.value.trim();
-  if (!title) return;
-  ideas = [{ title, note: noteInput.value.trim(), createdAt: new Date().toISOString() }, ...ideas];
-  localStorage.setItem(storageKey, JSON.stringify(ideas));
-  form.reset();
-  renderTagSuggestions([]);
-  tagStatus.textContent = "";
-  updateSuggestButton();
-  render();
-  titleInput.focus();
-});
-
+  if (!title || busy || !collectionSelect.value) return;
+  busy = true;
+  const submit = form.querySelector("button[type=submit]");
+  submit.disabled = true;
+  try {
+    await api("/api/garden/ideas", {
+      method: "POST",
+      body: JSON.stringify({
+        title,
+        note: noteInput.value.trim(),
+        collectionId: collectionSelect.value,
+        tags: tagInput.value.split(",").map(value => value.trim()).filter(Boolean)
+      })
+    });
+    form.reset();
+    garden = await api("/api/garden");
+    renderGarden();
+    showStatus("Idea saved with its collection and tags.");
+  } catch (error) { showStatus(error.message, true); }
+  finally { busy = false; renderCollections(); titleInput.focus(); }
+}
+async function editIdea(idea) {
+  const title = window.prompt("Edit idea title", idea.title);
+  if (title === null || !title.trim()) return;
+  try {
+    await api("/api/garden/ideas/" + encodeURIComponent(idea.id), { method: "PATCH", body: JSON.stringify({ title }) });
+    garden = await api("/api/garden");
+    renderGarden();
+    showStatus("Idea updated.");
+  } catch (error) { showStatus(error.message, true); }
+}
+async function removeIdea(id) {
+  try {
+    await api("/api/garden/ideas/" + encodeURIComponent(id), { method: "DELETE" });
+    garden = await api("/api/garden");
+    renderGarden();
+    showStatus("Idea removed. Its tag links were removed too.");
+  } catch (error) { showStatus(error.message, true); }
+}
+async function suggestTags() {
+  suggestButton.disabled = true;
+  tagStatus.textContent = "Finding tags…";
+  tagSuggestions.replaceChildren();
+  try {
+    const result = await api("/api/ideas/tags", {
+      method: "POST",
+      body: JSON.stringify({ title: titleInput.value.trim(), note: noteInput.value.trim() })
+    });
+    for (const tag of result.tags) {
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "tag-chip tag-suggestion";
+      chip.textContent = tag;
+      chip.addEventListener("click", () => {
+        const values = new Set(tagInput.value.split(",").map(value => value.trim()).filter(Boolean));
+        values.add(tag);
+        tagInput.value = [...values].join(", ");
+      });
+      tagSuggestions.append(chip);
+    }
+    tagStatus.textContent = result.tags.length ? "Choose a suggestion to add it to your idea." : "No suggestions found.";
+  } catch (error) { tagStatus.textContent = error.message; }
+  finally { suggestButton.disabled = !titleInput.value.trim() && !noteInput.value.trim(); }
+}
+function openIdentity(mode) {
+  if (identity) location.assign(identity.getAuthUrl({ mode, returnTo: location.href }));
+}
+form.addEventListener("submit", addIdea);
+collectionForm.addEventListener("submit", addCollection);
 suggestButton.addEventListener("click", suggestTags);
-titleInput.addEventListener("input", updateSuggestButton);
-noteInput.addEventListener("input", updateSuggestButton);
+titleInput.addEventListener("input", () => { suggestButton.disabled = !titleInput.value.trim() && !noteInput.value.trim(); });
+noteInput.addEventListener("input", () => { suggestButton.disabled = !titleInput.value.trim() && !noteInput.value.trim(); });
 document.querySelector("#continue-guest").addEventListener("click", () => openIdentity("anonymous"));
 document.querySelector("#create-account").addEventListener("click", () => openIdentity("signup"));
 document.querySelector("#login-account").addEventListener("click", () => openIdentity("login"));
 document.querySelector("#upgrade-identity").addEventListener("click", () => openIdentity("upgrade"));
 document.querySelector("#manage-identity").addEventListener("click", () => openIdentity("account"));
-document.querySelector("#sign-out-identity").addEventListener("click", () => {
-  if (identity) location.assign(identity.getLogoutUrl(location.href));
-});
+document.querySelector("#sign-out-identity").addEventListener("click", () => identity && location.assign(identity.getLogoutUrl(location.href)));
 
-updateSuggestButton();
-render();
 if (publicConfig.identityHubUrl) {
   identity = createIdentityClient({ identityHubUrl: publicConfig.identityHubUrl });
   refreshIdentity();
   window.addEventListener("focus", refreshIdentity);
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") refreshIdentity();
-  });
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") refreshIdentity(); });
 } else {
   identityStatus.textContent = "Identity service not configured";
   identityActions.hidden = false;

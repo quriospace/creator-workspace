@@ -1,6 +1,6 @@
 # Creator Workspace Kit
 
-Agent-first GitHub template for independent creator applications and reusable capabilities. The target architecture is a package-based application platform: applications own their code and builds, the platform provides lifecycle and deployment orchestration, provider packages implement infrastructure, and applications opt into versioned capability packages. See [Creator Workspace package architecture](docs/CREATOR_WORKSPACE_ARCHITECTURE.md).
+Agent-first GitHub template for independent creator applications and reusable capabilities. The target architecture is a package-based application platform: applications own their code and builds, the platform provides lifecycle and deployment orchestration, provider packages implement infrastructure, and applications opt into versioned capability packages. See [Creator Workspace package architecture](docs/CREATOR_WORKSPACE_ARCHITECTURE.md) and [Application-owned data](docs/DATA.md).
 
 The package-based system is being developed alongside the legacy project pipeline so it can mature independently. The long-term direction is to make the package system the kit's only application model and deprecate the legacy project/runtime pipeline after migration and capability parity are demonstrated. New package applications do not need to adopt the legacy `projects/`, `capabilities/`, portfolio catalogue, or shared-Worker conventions.
 

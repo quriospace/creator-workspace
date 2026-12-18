@@ -29,6 +29,12 @@ export function validateApplicationManifest(manifest) {
     "creatorWorkspace.deployment.config must be a provider configuration object.");
   assert(contract.capabilities && typeof contract.capabilities === "object" && !Array.isArray(contract.capabilities),
     "creatorWorkspace.capabilities must be an object, even when empty.");
+  if (contract.data !== undefined) {
+    assert(contract.data && typeof contract.data === "object" && !Array.isArray(contract.data), "creatorWorkspace.data must be an object.");
+    assert(typeof contract.data.provider === "string" && /^(@[a-z0-9._-]+\/[a-z0-9._-]+|[a-z0-9._-]+)$/.test(contract.data.provider), "creatorWorkspace.data.provider must be a valid package name.");
+    assert(typeof contract.data.schema === "string" && /^[a-z][a-z0-9_]{0,62}$/.test(contract.data.schema), "creatorWorkspace.data.schema must be a lowercase PostgreSQL identifier.");
+    assert(typeof contract.data.migrations === "string" && contract.data.migrations.startsWith("./"), "creatorWorkspace.data.migrations must be a relative directory path.");
+  }
   for (const [id, declaration] of Object.entries(contract.capabilities)) {
     assert(/^[a-z0-9][a-z0-9-]*$/.test(id), "Invalid capability identifier: " + id);
     assert(declaration && typeof declaration.package === "string", "Capability " + id + " must declare its package.");
