@@ -23,6 +23,7 @@ await build({
   format: "esm",
   platform: "browser",
   target: ["es2022"],
+  preserveSymlinks: true,
   external: ["./config.js"],
   outfile: path.join(output, "app.js")
 });

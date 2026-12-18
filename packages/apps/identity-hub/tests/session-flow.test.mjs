@@ -5,7 +5,7 @@ import { createIdentitySessionFlow } from "../site/session-flow.js";
 function setup() {
   const calls = [];
   const flow = createIdentitySessionFlow({
-    publishSession: async session => calls.push(["publish", session.access_token]),
+    publishSession: async session => calls.push(["publish", session.accessToken]),
     clearSharedSession: async () => calls.push(["clear"]),
     renderUser: user => calls.push(["render", user?.id || null]),
     returnToApplication: async () => calls.push(["return"]),
@@ -18,7 +18,7 @@ function setup() {
 
 const session = {
   accessToken: "access-token",
-  user: { id: "confirmed-user", is_anonymous: false }
+  user: { id: "confirmed-user", isAnonymous: false }
 };
 
 test("asynchronous SIGNED_IN callback publishes the session and returns to the requesting app", async () => {
@@ -70,7 +70,7 @@ test("publication failures are surfaced instead of silently stalling the auth fl
 test("account-management flows publish signed-in sessions without returning to the app", async () => {
   const calls = [];
   const flow = createIdentitySessionFlow({
-    publishSession: async session => calls.push(["publish", session.access_token]),
+    publishSession: async session => calls.push(["publish", session.accessToken]),
     clearSharedSession: async () => {},
     renderUser: user => calls.push(["render", user?.id || null]),
     returnToApplication: async () => calls.push(["return"]),
