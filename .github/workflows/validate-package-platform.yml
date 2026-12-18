@@ -13,6 +13,9 @@ on:
       - ".github/workflows/validate-package-platform.yml"
 permissions:
   contents: read
+concurrency:
+  group: validate-package-platform-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 jobs:
   package-contracts:
     runs-on: ubuntu-latest
