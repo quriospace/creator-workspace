@@ -6,6 +6,13 @@ function unavailable(reason) {
   return Object.freeze({ status: "unavailable", reason });
 }
 
+function networkFailureReason(error) {
+  if (error?.name === "TimeoutError") return "fetch-timeout";
+  if (error?.name === "AbortError") return "fetch-aborted";
+  if (error?.name === "TypeError") return "fetch-type-error";
+  return "fetch-error";
+}
+
 export function createSiteverifyHostService({ secret, fetcher = fetch } = {}) {
   return async ({ token } = {}) => {
     if (typeof secret !== "string" || secret.trim().length === 0) {
@@ -25,8 +32,8 @@ export function createSiteverifyHostService({ secret, fetcher = fetch } = {}) {
         body,
         signal: AbortSignal.timeout(TIMEOUT_MS)
       });
-    } catch {
-      return unavailable("network-error");
+    } catch (error) {
+      return unavailable(networkFailureReason(error));
     }
     if (!response?.ok) return unavailable("http-error");
 
