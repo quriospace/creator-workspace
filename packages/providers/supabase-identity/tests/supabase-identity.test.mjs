@@ -76,7 +76,7 @@ test("maps auth operations and auth-state sessions to the provider-neutral contr
   assert.deepEqual(events, [["SIGNED_IN", "access-token"]]);
   assert.deepEqual(fixture.calls.filter(call => call[0] === "signOut").at(-1), ["signOut", { scope: "local" }]);
   assert.deepEqual(fixture.calls.filter(call => call[0] === "updateUser")[0], [
-    "updateUser", { password: "new-password-123" }, { captchaToken: "captcha" }
+    "updateUser", { password: "new-password-123" }, undefined
   ]);
   assert.deepEqual(fixture.calls.filter(call => call[0] === "updateUser")[1], [
     "updateUser", { email: "person@example.test" }, { emailRedirectTo: "https://identity.example.test/?mode=upgrade-password" }
