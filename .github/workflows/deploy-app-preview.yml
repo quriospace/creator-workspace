@@ -87,6 +87,9 @@ jobs:
           TURNSTILE_SITE_KEY: ${{ vars.DEVELOPMENT_VITE_TURNSTILE_SITE_KEY }}
           TURNSTILE_SECRET_KEY: ${{ secrets.DEVELOPMENT_TURNSTILE_SECRET_KEY }}
           TURNSTILE_SESSION_SECRET: ${{ secrets.DEVELOPMENT_TURNSTILE_SESSION_SECRET }}
+          SUPABASE_URL: ${{ vars.DEVELOPMENT_VITE_SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.DEVELOPMENT_VITE_SUPABASE_PUBLISHABLE_KEY }}
+          SUPABASE_TURNSTILE_SITE_KEY: ${{ vars.DEVELOPMENT_VITE_TURNSTILE_SITE_KEY }}
           SOURCE_COMMIT: ${{ steps.pr.outputs.head_sha }}
           RESULT_FILE: ${{ runner.temp }}/app-preview-result.json
         run: |
@@ -95,6 +98,8 @@ jobs:
           test -n "$TURNSTILE_SECRET_KEY" || { echo "Missing repository secret DEVELOPMENT_TURNSTILE_SECRET_KEY"; exit 1; }
           test -n "$TURNSTILE_SESSION_SECRET" || { echo "Missing repository secret DEVELOPMENT_TURNSTILE_SESSION_SECRET"; exit 1; }
           test "${#TURNSTILE_SESSION_SECRET}" -ge 32 || { echo "DEVELOPMENT_TURNSTILE_SESSION_SECRET must contain at least 32 characters"; exit 1; }
+          test -n "$SUPABASE_URL" || { echo "Missing repository variable DEVELOPMENT_VITE_SUPABASE_URL"; exit 1; }
+          test -n "$SUPABASE_PUBLISHABLE_KEY" || { echo "Missing repository variable DEVELOPMENT_VITE_SUPABASE_PUBLISHABLE_KEY"; exit 1; }
           node packages/platform/bin/platform.mjs deploy --app "$APP_PATH" --result-file "$RESULT_FILE"
           node --input-type=module >> "$GITHUB_OUTPUT" <<'NODE'
           import { readFile } from "node:fs/promises";

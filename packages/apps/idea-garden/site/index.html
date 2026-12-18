@@ -6,6 +6,7 @@
     <meta name="theme-color" content="#f2f4e9">
     <title>Idea Garden — grow a thought</title>
     <link rel="stylesheet" href="/styles.css">
+    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" defer></script>
     <script type="module" src="/app.js"></script>
   </head>
   <body>
@@ -15,6 +16,16 @@
         <h1>Idea Garden<span aria-hidden="true">.</span></h1>
         <p class="intro">Plant a thought. Give it room to grow.</p>
       </header>
+      <section class="identity-panel" aria-labelledby="identity-heading">
+        <div>
+          <p class="eyebrow">Your visitor identity</p>
+          <h2 id="identity-heading">A garden of your own</h2>
+          <p id="identity-state" class="identity-state" role="status" aria-live="polite">Checking your saved identity…</p>
+        </div>
+        <div id="identity-captcha" class="identity-captcha" hidden></div>
+        <button id="anonymous-sign-in" type="button" disabled>Create a temporary identity</button>
+        <p id="identity-status" class="identity-status" role="status" aria-live="polite">Complete the security check to create an anonymous identity.</p>
+      </section>
       <section class="plant-panel" aria-labelledby="plant-heading">
         <div>
           <p class="eyebrow">Start here</p>
