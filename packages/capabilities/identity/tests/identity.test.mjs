@@ -74,7 +74,7 @@ test("exposes normalized sessions, users and removable auth-state subscriptions"
   assert.equal(calls.at(-1)[0], "unsubscribe");
 });
 
-test("guest email linking is opt-in, requires CAPTCHA and preserves the anonymous user id", async () => {
+test("guest email linking is opt-in and preserves the anonymous user id", async () => {
   const { provider, calls } = createProvider();
   const disabled = createIdentityCapability({ provider });
   await assert.rejects(disabled.linkAnonymousEmail({ email: "guest@example.test" }), /not enabled/);
