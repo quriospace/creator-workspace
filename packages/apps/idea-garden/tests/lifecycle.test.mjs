@@ -43,8 +43,8 @@ test("live verification confirms the challenge, health endpoint, protected API a
   const result = await verify(deployment);
   assert.deepEqual(requested.sort((a, b) => a.pathname.localeCompare(b.pathname)), [
     { pathname: "/", method: "GET", redirect: "manual" },
-    { pathname: "/api/ideas/tags", method: "POST", redirect: "manual" },
     { pathname: "/_platform/turnstile/challenge", method: "GET", redirect: "manual" },
+    { pathname: "/api/ideas/tags", method: "POST", redirect: "manual" },
     { pathname: "/app.js", method: "GET", redirect: "manual" },
     { pathname: "/health", method: "GET", redirect: "manual" },
     { pathname: "/styles.css", method: "GET", redirect: "manual" }
