@@ -3,7 +3,7 @@ import test from "node:test";
 import { AICapabilityError, createCapability } from "../src/index.mjs";
 
 function services({ available = true, generate = async () => ({ text: "A suggestion." }) } = {}) {
-  return { "cloudflare-ai.status": async () => ({ available }), "cloudflare-ai.generate": generate };
+  return { "ai.provider.status": async () => ({ available }), "ai.provider.generate": generate };
 }
 
 test("exposes only the provider-neutral status and generation services", async () => {

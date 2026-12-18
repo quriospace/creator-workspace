@@ -1,35 +1,49 @@
 # AI capability standard
 
-The package-based platform remains AI-agnostic. AI inference is provided through independently versioned provider and capability packages; application-specific prompts and workflows remain in the application.
+QurioSpace AI is implemented as two independently versioned capabilities. The platform runtime remains AI-agnostic.
 
 ## Architecture and ownership
 
-- **Cloudflare AI provider** (`packages/providers/cloudflare-ai`) adapts the native Workers AI binding, trusted model configuration, response normalization and provider error handling.
-- **AI capability** (`packages/capabilities/ai`) exposes provider-neutral internal `status()` and `generate({ messages, options })` services. It owns generic request validation and generation bounds, not application prompts or public routes.
-- **Applications** own domain-specific prompts, user-data selection, output presentation and explicit persistence decisions. Browser clients cannot select a model or submit trusted system instructions.
-- **Platform runtime** owns capability discovery, dependency resolution and service composition. It has no AI-specific provider or prompt logic.
+- **AI Inference** (`capabilities/ai-inference/`) is an optional technical capability. It owns the provider-neutral role-based generation contract, trusted provider/model configuration, provider adapter boundary, Native Workers AI adapter, normalized responses/errors and common inference bounds.
+- **Learning Assistant** (`capabilities/learning-assistant/`) is the educational domain capability. It depends on an exact AI Inference version and owns explain, summarize, practice and tutor workflows; learning levels; trusted, composable instructions; age-appropriate behaviour; educational safety; response cleanup; learner-facing validation and bounded retry.
+- **Projects** consume Learning Assistant through its supported client API. They must not import AI Inference directly, select providers/models, add provider SDKs or construct trusted system instructions.
+- **Platform runtime** owns capability discovery, dependency resolution, lifecycle and service composition. AI message contracts, provider logic and inference execution do not belong there.
 
-The initial adapter uses native Cloudflare Workers AI role-based messages without an additional AI SDK. The initial default model is `@cf/meta/llama-3.1-8b-instruct-fast`; model changes require review against the model's current schema, quality and cost.
+## Service contracts
 
-## Idea Garden reference experience
+AI Inference exposes an internal server service:
 
-Idea Garden demonstrates improving an idea description, exploring an idea through practical directions/questions, and summarizing themes in a collection. The Worker loads records through the user-scoped data capability and composes fixed server-side prompts. AI suggestions are not saved unless the user explicitly applies an improvement. AI output is treated as untrusted text.
+- `status()` reports whether inference is enabled and the configured provider is available without making a model call.
+- `generate({ messages, options })` accepts role-based system, user and assistant messages and returns normalized text, finish reason and usage metadata when supplied.
+- Provider and model selection come only from trusted Worker configuration.
+- The initial and only maintained adapter is Native Workers AI role-based messages.
 
-## Access, privacy and safeguards
+Learning Assistant exposes `@creator-workspace/learning-assistant`:
 
-- AI routes require a current Identity Hub session with a valid user ID and `isAnonymous === false`. Guest, missing and unauthenticated identities are denied server-side.
-- Turnstile remains bot protection and is not treated as authentication, authorization, rate limiting or cost control.
-- AI prompts, outputs and conversation history are not logged or persisted by the application.
-- User content is untrusted prompt data. Trusted instructions are server-owned and separate from user content.
-- Request messages, output tokens and output text are bounded; provider errors are normalized without leaking provider details.
-- The application never exposes provider bindings or model configuration to browser code.
+- `learningAssistant.status()` checks availability.
+- `learningAssistant.generate({ task, input, level?, context? })` supports explain, summarize, practice and tutor.
+- Routes are `/api/capabilities/learning-assistant/status` and `/api/capabilities/learning-assistant/generate`.
+- Safety, task, learning-level, response and retry guidance is composed from versioned instruction assets. Behaviour-changing instruction updates require a capability version and changelog update.
 
-## Rollout and operational prerequisites
+## Safety, privacy and access
 
-- Idea Garden enables AI only in the Development Preview via explicit `AI_ENABLED=true`. Production remains disabled unless a separate rollout is reviewed and approved.
-- The initial implementation has no per-user rate limiting, usage accounting, aggregate cost controls or operator kill switch. Size limits and Turnstile do not prevent repeated inference or cap spend. Keep this as a narrow authenticated Preview demonstration; these controls are prerequisites before broad access or Production enablement.
-- Review Cloudflare Workers AI model availability, limits and pricing before changing the model or enabling additional environments.
+- Learner messages and prior conversation are untrusted user content, separate from trusted system instructions.
+- Request bodies, input, context and output are bounded. Oversized output and provider-reported length stops are rejected and receive at most one retry from the original trusted messages; no validated response is silently sliced. Malformed drafts are never fed back into the model.
+- Teen safety instructions explicitly prohibit self-harm methods, plans, encouragement and concealment advice; disclosures receive supportive trusted-adult escalation guidance.
+- Prompts, responses and conversation history are not logged or persisted. Project-side transcripts are transient and bounded.
+- Shared Turnstile protection applies to project and capability APIs by default. Turnstile is bot protection, not identity, authorization, rate limiting or cost control.
+- AI-specific rate limiting, usage accounting, aggregate cost controls and an operator-controlled kill switch are not implemented. They are prerequisites before broad access.
+- Production AI remains disabled unless separately configured and approved. Idea Garden remains unpublished.
+
+### Future authentication and authorization direction
+
+- Authentication and approved-user enforcement should eventually be provided at the shared capability/runtime boundary, not implemented independently by individual projects or improvised specifically for Idea Garden.
+- The shared boundary should establish a verified principal and consistently enforce the applicable authentication and approval policy before protected capability execution. Project-specific experiences may configure or consume that shared policy, but should not recreate the enforcement mechanism.
+- This is an architectural direction only. It is not implemented by the current AI capability work; Turnstile remains bot verification and the current anonymous demo flow is not approved-user enforcement.
 
 ## Verification
 
-Use deterministic fake providers for automated tests; tests must not invoke live inference. Preview verification must use the Turnstile-protected UI and a permanent account, and must confirm guest denial, user-scoped reads, explicit suggestion application, unavailable-provider behavior and absence of AI-history persistence.
+- Capability tests use deterministic fake providers and do not call Cloudflare or a live model.
+- Verify Preview inference through the Turnstile-protected project UI; do not bypass the gate with direct unauthenticated requests.
+- Manual checks should cover a normal chat request, contextual follow-up, practice output, new-chat/reset behaviour and unavailable/error handling.
+- Review assembled artifacts to ensure provider bindings and trusted instructions are not exposed in client assets.

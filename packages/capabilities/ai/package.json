@@ -8,7 +8,7 @@
     "contractVersion": 1,
     "id": "ai",
     "entry": "./src/index.mjs",
-    "requires": ["cloudflare-ai.generate", "cloudflare-ai.status"],
+    "requires": ["ai.provider.generate", "ai.provider.status"],
     "provides": ["ai.generate", "ai.status"]
   },
   "scripts": { "test": "node --test tests/*.test.mjs" }

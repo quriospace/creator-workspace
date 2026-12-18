@@ -38,10 +38,10 @@ function validateRequest(request) {
   }
 }
 export async function createCapability({ services = {} } = {}) {
-  const generateProvider = services["cloudflare-ai.generate"];
-  const providerStatus = services["cloudflare-ai.status"];
+  const generateProvider = services["ai.provider.generate"];
+  const providerStatus = services["ai.provider.status"];
   if (typeof generateProvider !== "function" || typeof providerStatus !== "function") {
-    throw new Error("AI capability requires cloudflare-ai.generate and cloudflare-ai.status.");
+    throw new Error("AI capability requires ai.provider.generate and ai.provider.status.");
   }
   async function status() {
     const value = await providerStatus();
