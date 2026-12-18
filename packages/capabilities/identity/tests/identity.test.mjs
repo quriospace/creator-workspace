@@ -122,6 +122,7 @@ test("consumer identity client uses its app-local session endpoint and builds ce
   assert.equal((await identity.getSession()).user.id, "user-123");
   assert.equal(calls[0][0], "/api/identity/session");
   assert.equal(new URL(identity.getAuthUrl({ mode: "signup", returnTo: "https://idea-garden.quriospace.workers.dev/" })).searchParams.get("mode"), "signup");
+  assert.equal(new URL(identity.getAuthUrl({ mode: "upgrade-pending" })).searchParams.get("mode"), "upgrade-pending");
   assert.equal(new URL(identity.getLogoutUrl("https://idea-garden.quriospace.workers.dev/")).searchParams.get("action"), "logout");
   assert.throws(() => createIdentityClient({ identityHubUrl: "http://identity.example.test" }), /HTTPS/);
 });
