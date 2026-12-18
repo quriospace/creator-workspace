@@ -61,6 +61,29 @@ test("concurrent requests share one capability runtime initialization", async ()
   assert.deepEqual(responses.map(response => response.status), [200, 200]);
 });
 
+test("a failed capability runtime initialization can be retried", async () => {
+  let initializationCount = 0;
+  const app = createWorker({
+    capabilitiesFactory: async () => {
+      initializationCount += 1;
+      if (initializationCount === 1) throw new Error("transient initialization failure");
+      return {
+        capabilities: [{ id: "idea-tags" }, { id: "turnstile" }],
+        invoke: async () => undefined
+      };
+    }
+  });
+
+  await assert.rejects(
+    app.fetch(new Request("https://example.test/health"), {}),
+    /transient initialization failure/
+  );
+  const response = await app.fetch(new Request("https://example.test/health"), {});
+
+  assert.equal(response.status, 200);
+  assert.equal(initializationCount, 2);
+});
+
 test("the shared gate protects app pages and capability APIs by default", async () => {
   const app = createWorker({ fetcher: successfulSiteverify });
   const noSession = await app.fetch(new Request("https://example.test/api/ideas/tags", {
