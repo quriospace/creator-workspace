@@ -23,7 +23,16 @@ To change identity providers, implement the same provider contract and wire that
 - Login, signup and guest authentication return to the requesting app after successful authentication.
 - Manage account and Upgrade guest account remain in the Hub. When a validated `returnTo` URL is present, the Hub displays **Go to app** beside **Sign out**; the user chooses when to return. The Hub never displays an unvalidated return URL as a link.
 
-The guest-upgrade form asks for a new password. If the provider reports password reuse, the Hub explains that a different password is required and that the guest identity has not been changed. Do not retry with a different identity or create a replacement user to work around that response.
+The guest conversion flow follows Supabase's documented two-stage process:
+
+1. Attach the email address to the current anonymous user with `updateUser({ email })`. Do not create a second user and do not set the password in this request.
+2. Keep the guest session and show an explicit email-confirmation-pending state. The confirmation link returns to the Hub with the `upgrade-password` mode.
+3. After the confirmation callback, refresh the provider session and verify that the same user ID is now non-anonymous.
+4. Ask the user to set a password on that same account. Refresh the session again and publish the updated shared session.
+
+While confirmation is pending, the Hub must not show the email-link form as though the request failed or ask the user to repeat it. The user ID must remain unchanged through both stages. A failed email request leaves the guest identity intact. A password is only submitted after the email has been confirmed.
+
+Password recovery is a separate flow. An email rate-limit response is shown as a wait-and-retry instruction; the Hub does not automatically resend or bypass provider limits.
 
 ## Cross-app session
 
