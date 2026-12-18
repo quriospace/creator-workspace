@@ -8,6 +8,7 @@ function createProvider(overrides = {}) {
   const session = { accessToken: "access-token", user: anonymousUser };
   const provider = {
     async getSession() { calls.push(["getSession"]); return session; },
+    async refreshSession() { calls.push(["refreshSession"]); return session; },
     async getUser() { calls.push(["getUser"]); return anonymousUser; },
     onAuthStateChange(listener) { calls.push(["onAuthStateChange", listener]); return () => calls.push(["unsubscribe"]); },
     async signInAnonymously(input) { calls.push(["signInAnonymously", input]); return { user: anonymousUser, session }; },
@@ -15,7 +16,7 @@ function createProvider(overrides = {}) {
     async signInWithPassword(input) { calls.push(["signInWithPassword", input]); return { user: { id: "new-user" }, session }; },
     async resetPasswordForEmail(email, options) { calls.push(["resetPasswordForEmail", email, options]); return {}; },
     async updatePassword(password, captchaToken) { calls.push(["updatePassword", password, captchaToken]); return {}; },
-    async upgradeAnonymousWithPassword(input) { calls.push(["upgradeAnonymousWithPassword", input]); return { ...anonymousUser, isAnonymous: false, email: input.email }; },
+    async linkAnonymousEmail(input) { calls.push(["linkAnonymousEmail", input]); return { ...anonymousUser, pendingEmail: input.email }; },
     async signOut() { calls.push(["signOut"]); },
     ...overrides
   };
@@ -65,6 +66,7 @@ test("exposes normalized sessions, users and removable auth-state subscriptions"
   const { provider, calls, session, anonymousUser } = createProvider();
   const identity = createIdentityCapability({ provider });
   assert.deepEqual(await identity.getSession(), session);
+  assert.deepEqual(await identity.refreshSession(), session);
   assert.deepEqual(await identity.getUser(), anonymousUser);
   const unsubscribe = identity.onAuthStateChange(() => {});
   assert.equal(typeof unsubscribe, "function");
@@ -72,27 +74,34 @@ test("exposes normalized sessions, users and removable auth-state subscriptions"
   assert.equal(calls.at(-1)[0], "unsubscribe");
 });
 
-test("account upgrade is opt-in, requires CAPTCHA and preserves the anonymous user id", async () => {
+test("guest email linking is opt-in, requires CAPTCHA and preserves the anonymous user id", async () => {
   const { provider, calls } = createProvider();
   const disabled = createIdentityCapability({ provider });
-  await assert.rejects(disabled.upgradeAnonymousWithPassword({ email: "guest@example.test", password: "long-password", captchaToken: "captcha" }), /not enabled/);
+  await assert.rejects(disabled.linkAnonymousEmail({ email: "guest@example.test", captchaToken: "captcha" }), /not enabled/);
   const identity = createIdentityCapability({ provider, accountUpgrade: true });
-  await assert.rejects(identity.upgradeAnonymousWithPassword({ email: "guest@example.test", password: "long-password" }), /CAPTCHA/);
-  const upgraded = await identity.upgradeAnonymousWithPassword({ email: " Guest@Example.test ", password: "long-password", captchaToken: "captcha" });
-  assert.equal(upgraded.id, "user-123");
-  assert.deepEqual(calls.at(-1), ["upgradeAnonymousWithPassword", {
-    email: "guest@example.test", password: "long-password", captchaToken: "captcha"
+  await assert.rejects(identity.linkAnonymousEmail({ email: "guest@example.test" }), /CAPTCHA/);
+  const linked = await identity.linkAnonymousEmail({
+    email: " Guest@Example.test ",
+    captchaToken: "captcha",
+    emailRedirectTo: "https://identity.example.test/?mode=upgrade-password"
+  });
+  assert.equal(linked.id, "user-123");
+  assert.equal(linked.pendingEmail, "guest@example.test");
+  assert.deepEqual(calls.at(-1), ["linkAnonymousEmail", {
+    email: "guest@example.test",
+    captchaToken: "captcha",
+    emailRedirectTo: "https://identity.example.test/?mode=upgrade-password"
   }]);
 });
 
-test("refuses to upgrade an already registered user", async () => {
+test("refuses to link an email to an already registered user", async () => {
   const { provider } = createProvider({
     async getUser() { return { id: "registered", email: "person@example.test", isAnonymous: false }; }
   });
   const identity = createIdentityCapability({ provider, accountUpgrade: true });
-  await assert.rejects(identity.upgradeAnonymousWithPassword({
-    email: "person@example.test", password: "long-password", captchaToken: "captcha"
-  }), /Only an anonymous identity/);
+  await assert.rejects(identity.linkAnonymousEmail({
+    email: "person@example.test", captchaToken: "captcha"
+  }), /Only a guest identity/);
 });
 
 test("propagates provider errors and delegates sign-out to the provider", async () => {
