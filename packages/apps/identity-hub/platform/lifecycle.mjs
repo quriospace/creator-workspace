@@ -3,8 +3,8 @@ import { spawnSync } from "node:child_process";
 export async function validate(context) {
   if (context.application.id !== "identity-hub") throw new Error("Unexpected application identity.");
   if (Object.keys(context.capabilities).length) throw new Error("The Identity Hub is a central service, not a runtime capability host.");
-  if (!context.application.deployment.config.runtimeBindings.variables.includes("IDENTITY_COOKIE_DOMAIN")) {
-    throw new Error("The Identity Hub requires an explicit shared cookie domain.");
+  for (const key of ["APP_CONFIG_SUPABASE_URL", "APP_CONFIG_SUPABASE_PUBLISHABLE_KEY", "APP_CONFIG_SUPABASE_TURNSTILE_SITE_KEY"]) {
+    if (!context.environment[key]) throw new Error("Identity Hub requires " + key + " for its browser build.");
   }
   return { valid: true, centralIdentityAuthority: true };
 }
@@ -12,7 +12,13 @@ export async function validate(context) {
 export async function build(context) {
   const result = spawnSync("npm", ["run", "build"], {
     cwd: context.paths.root,
-    env: { ...process.env, SOURCE_COMMIT: context.source.commit || "" },
+    env: {
+      ...process.env,
+      SUPABASE_URL: process.env.APP_CONFIG_SUPABASE_URL || "",
+      SUPABASE_PUBLISHABLE_KEY: process.env.APP_CONFIG_SUPABASE_PUBLISHABLE_KEY || "",
+      SUPABASE_TURNSTILE_SITE_KEY: process.env.APP_CONFIG_SUPABASE_TURNSTILE_SITE_KEY || "",
+      SOURCE_COMMIT: context.source.commit || ""
+    },
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"]
   });
