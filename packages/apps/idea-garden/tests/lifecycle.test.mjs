@@ -14,14 +14,15 @@ test("Idea Garden lifecycle requires the shared identity hub and declared runtim
     capabilities: {
       "idea-tags": { provides: ["ideas.suggestTags"] },
       turnstile: { provides: ["turnstile.verify"] },
-      data: { provides: ["data.select", "data.insert"] }
+      data: { provides: ["data.select", "data.insert"] },
+      ai: { provides: ["ai.generate", "ai.status"] }
     },
     environment: { APP_CONFIG_IDENTITY_HUB_URL: hubUrl },
     paths: { artifact: path.join(root, "dist") }
   };
   assert.deepEqual(await validate(context), {
     valid: true,
-    capabilities: ["idea-tags", "turnstile", "data"],
+    capabilities: ["idea-tags", "turnstile", "data", "ai"],
     databaseSchema: "idea_garden"
   });
   await assert.rejects(
@@ -69,7 +70,7 @@ test("Idea Garden verification waits for the deployed revision to become active"
         application: "idea-garden",
         status: "ok",
         sourceCommit: healthRequests === 1 ? "previous-revision" : "expected-revision",
-        capabilities: ["idea-tags", "turnstile", "data"]
+        capabilities: ["idea-tags", "turnstile", "data", "ai"]
       });
     }
     if (pathname === "/api/ideas/tags") return Response.json({ error: "Forbidden" }, { status: 403 });

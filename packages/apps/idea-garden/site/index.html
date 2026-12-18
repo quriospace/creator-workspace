@@ -81,6 +81,32 @@
         <div id="idea-list" class="idea-list" aria-live="polite"></div>
         <p id="empty-state" class="empty-state">Sign in and create a collection to plant your first idea.</p>
       </section>
+      <section id="ai-panel" class="ai-panel" aria-labelledby="ai-heading" hidden>
+        <div class="garden-heading">
+          <div>
+            <p class="eyebrow">A thoughtful companion</p>
+            <h2 id="ai-heading">AI studio</h2>
+          </div>
+          <span id="ai-availability" class="count" role="status" aria-live="polite">Checking availability…</span>
+        </div>
+        <p class="ai-privacy">Improve an idea, explore new directions, or find themes in a collection. Your original ideas stay unchanged until you choose to apply a suggestion. Selected content is sent to Cloudflare Workers AI for generation and is not saved as AI history by Idea Garden.</p>
+        <div class="ai-summary-controls">
+          <label for="ai-collection">Summarize a collection</label>
+          <div class="form-row">
+            <select id="ai-collection"></select>
+            <button id="ai-summarize" type="button" class="secondary-button" disabled>Summarize</button>
+          </div>
+        </div>
+        <section id="ai-result" class="ai-result" aria-live="polite" hidden>
+          <div class="garden-heading">
+            <h3 id="ai-result-heading">AI suggestion</h3>
+            <button id="ai-dismiss" type="button" class="text-button">Dismiss</button>
+          </div>
+          <p id="ai-result-text" class="ai-result-text"></p>
+          <button id="ai-apply" type="button" hidden>Apply improved note</button>
+        </section>
+      </section>
+      <p id="ai-guest-hint" class="ai-guest-hint">AI tools are available to registered accounts only. Upgrade your guest account or sign in to use them.</p>
       <footer>Collections → Ideas → Tags. Four related tables, one private garden. 🌱</footer>
     </main>
   </body>

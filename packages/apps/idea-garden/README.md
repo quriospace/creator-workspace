@@ -38,3 +38,9 @@ Idea Garden uses the shared Identity Hub and does not create an identity-provide
 ## Build independently
 
 Run `npm install`, `npm test`, and `npm run build` from this directory. The build injects only the public Identity Hub URL.
+
+## AI-assisted idea development
+
+Idea Garden opts into `@creator-workspace/capability-ai`, backed by the native Cloudflare Workers AI provider. Registered accounts can improve an idea description, explore directions for an idea, and summarize a collection. AI routes require a verified non-anonymous Identity Hub account on the server; guest identities are denied even if they call the API directly. Suggestions are displayed first and only saved after an explicit user action.
+
+AI is enabled in Development Preview only. Production remains disabled. The current demo has bounded requests but no per-user rate limiting or usage accounting; do not enable it broadly until cost controls are implemented. See [docs/AI.md](../../../docs/AI.md).

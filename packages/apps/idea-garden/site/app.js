@@ -20,11 +20,25 @@ const collectionSelect = document.querySelector("#idea-collection");
 const collectionForm = document.querySelector("#collection-form");
 const collectionInput = document.querySelector("#collection-name");
 const dataStatus = document.querySelector("#data-status");
+const aiPanel = document.querySelector("#ai-panel");
+const aiGuestHint = document.querySelector("#ai-guest-hint");
+const aiAvailability = document.querySelector("#ai-availability");
+const aiCollectionSelect = document.querySelector("#ai-collection");
+const aiSummarizeButton = document.querySelector("#ai-summarize");
+const aiResult = document.querySelector("#ai-result");
+const aiResultHeading = document.querySelector("#ai-result-heading");
+const aiResultText = document.querySelector("#ai-result-text");
+const aiApplyButton = document.querySelector("#ai-apply");
+const aiDismissButton = document.querySelector("#ai-dismiss");
 
 let identity;
 let user = null;
 let garden = { collections: [], ideas: [], tags: [], links: [] };
 let busy = false;
+let canUseAI = false;
+let aiAvailable = false;
+let aiBusy = false;
+let pendingAIApplication = null;
 
 function showStatus(message, error = false) {
   dataStatus.textContent = message;
@@ -50,6 +64,14 @@ function renderCollections() {
     collectionSelect.append(option);
   }
   form.querySelector("button[type=submit]").disabled = !garden.collections.length || busy;
+  aiCollectionSelect.replaceChildren();
+  for (const collection of garden.collections) {
+    const option = document.createElement("option");
+    option.value = collection.id;
+    option.textContent = collection.name;
+    aiCollectionSelect.append(option);
+  }
+  aiSummarizeButton.disabled = !canUseAI || !aiAvailable || !garden.collections.length || aiBusy;
 }
 function renderGarden() {
   renderCollections();
@@ -104,6 +126,21 @@ function renderGarden() {
     remove.textContent = "Remove";
     remove.addEventListener("click", () => removeIdea(idea.id));
     actions.append(edit, remove);
+    if (canUseAI) {
+      const improve = document.createElement("button");
+      improve.type = "button";
+      improve.className = "text-button ai-action";
+      improve.textContent = "Improve";
+      improve.disabled = !aiAvailable || aiBusy;
+      improve.addEventListener("click", () => runAIForIdea("improve", idea.id));
+      const explore = document.createElement("button");
+      explore.type = "button";
+      explore.className = "text-button ai-action";
+      explore.textContent = "Explore";
+      explore.disabled = !aiAvailable || aiBusy;
+      explore.addEventListener("click", () => runAIForIdea("explore", idea.id));
+      actions.append(improve, explore);
+    }
     footer.append(date, actions);
     article.append(footer);
     list.append(article);
@@ -122,6 +159,86 @@ async function loadGarden() {
     showStatus("Your collections, ideas and tags are saved to your account.");
   } catch (error) {
     showStatus(error.message, true);
+  }
+}
+
+function updateAIIdentityState() {
+  canUseAI = Boolean(user && user.isAnonymous === false);
+  aiPanel.hidden = !canUseAI;
+  aiGuestHint.hidden = canUseAI;
+  if (!canUseAI) {
+    aiAvailable = false;
+    aiBusy = false;
+    pendingAIApplication = null;
+    aiResult.hidden = true;
+    return;
+  }
+  aiAvailability.textContent = "Checking availability…";
+  renderCollections();
+  renderGarden();
+}
+async function refreshAIStatus() {
+  if (!canUseAI) return;
+  try {
+    const status = await api("/api/ai/status");
+    aiAvailable = status.available === true;
+    aiAvailability.textContent = aiAvailable ? "Ready" : "AI is disabled in this environment";
+  } catch (error) {
+    aiAvailable = false;
+    aiAvailability.textContent = error.message || "AI is unavailable";
+  }
+  renderCollections();
+  renderGarden();
+}
+async function requestAI(path, heading, applyIdeaId = null) {
+  if (!canUseAI || !aiAvailable || aiBusy) return;
+  aiBusy = true;
+  pendingAIApplication = null;
+  aiResult.hidden = false;
+  aiResultHeading.textContent = heading;
+  aiResultText.textContent = "Thinking through your ideas…";
+  aiApplyButton.hidden = true;
+  renderCollections();
+  renderGarden();
+  try {
+    const result = await api(path, { method: "POST" });
+    aiResultText.textContent = result.text;
+    if (applyIdeaId) {
+      pendingAIApplication = { ideaId: applyIdeaId, text: result.text };
+      aiApplyButton.hidden = false;
+    }
+  } catch (error) {
+    aiResultText.textContent = error.message || "AI is temporarily unavailable. Please try again.";
+  } finally {
+    aiBusy = false;
+    renderCollections();
+    renderGarden();
+  }
+}
+function runAIForIdea(action, ideaId) {
+  const heading = action === "improve" ? "Improved idea description" : "New directions to explore";
+  return requestAI("/api/ai/ideas/" + encodeURIComponent(ideaId) + "/" + action, heading, action === "improve" ? ideaId : null);
+}
+async function applyAISuggestion() {
+  if (!pendingAIApplication || aiBusy) return;
+  aiBusy = true;
+  aiApplyButton.disabled = true;
+  try {
+    await api("/api/garden/ideas/" + encodeURIComponent(pendingAIApplication.ideaId), {
+      method: "PATCH",
+      body: JSON.stringify({ note: pendingAIApplication.text })
+    });
+    garden = await api("/api/garden");
+    renderGarden();
+    aiResultText.textContent = "Suggestion applied to your idea.";
+    pendingAIApplication = null;
+    aiApplyButton.hidden = true;
+  } catch (error) {
+    aiResultText.textContent = error.message || "The suggestion could not be applied.";
+  } finally {
+    aiBusy = false;
+    aiApplyButton.disabled = false;
+    renderGarden();
   }
 }
 async function refreshIdentity() {
@@ -143,7 +260,9 @@ async function refreshIdentity() {
         : "Sign in or create an account to save a garden across sessions.";
       document.querySelector("#upgrade-identity").hidden = !user?.isAnonymous;
     }
+    updateAIIdentityState();
     await loadGarden();
+    await refreshAIStatus();
   } catch (error) {
     identityStatus.textContent = "Identity service unavailable";
     identityMessage.textContent = error.message;
@@ -234,6 +353,15 @@ async function suggestTags() {
 function openIdentity(mode) {
   if (identity) location.assign(identity.getAuthUrl({ mode, returnTo: location.href }));
 }
+aiSummarizeButton.addEventListener("click", () => {
+  if (!aiCollectionSelect.value) return;
+  requestAI("/api/ai/collections/" + encodeURIComponent(aiCollectionSelect.value) + "/summary", "Collection summary");
+});
+aiApplyButton.addEventListener("click", applyAISuggestion);
+aiDismissButton.addEventListener("click", () => {
+  aiResult.hidden = true;
+  pendingAIApplication = null;
+});
 form.addEventListener("submit", addIdea);
 collectionForm.addEventListener("submit", addCollection);
 suggestButton.addEventListener("click", suggestTags);

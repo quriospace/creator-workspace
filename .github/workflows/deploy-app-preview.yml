@@ -110,6 +110,8 @@ jobs:
           IDENTITY_HUB_HOST: identity-hub.quriospace.workers.dev
           SUPABASE_URL: ${{ steps.pr.outputs.app_path == 'packages/apps/idea-garden' && vars.DEVELOPMENT_VITE_SUPABASE_URL || '' }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ steps.pr.outputs.app_path == 'packages/apps/idea-garden' && secrets.DEVELOPMENT_SUPABASE_SERVICE_ROLE_KEY || '' }}
+          AI_ENABLED: ${{ steps.pr.outputs.app_path == 'packages/apps/idea-garden' && 'true' || 'false' }}
+          AI_MODEL: '@cf/meta/llama-3.1-8b-instruct-fast'
           IDENTITY_ALLOWED_APP_ORIGINS: '["https://idea-garden.quriospace.workers.dev"]'
           SOURCE_COMMIT: ${{ steps.pr.outputs.head_sha }}
           RESULT_FILE: ${{ runner.temp }}/app-preview-result.json
@@ -132,6 +134,8 @@ jobs:
               test -n "$SUPABASE_URL" || { echo "Missing repository variable DEVELOPMENT_VITE_SUPABASE_URL"; exit 1; }
               test -n "$SUPABASE_SERVICE_ROLE_KEY" || { echo "Missing repository secret DEVELOPMENT_SUPABASE_SERVICE_ROLE_KEY"; exit 1; }
               test "${#TURNSTILE_SESSION_SECRET}" -ge 32 || { echo "DEVELOPMENT_TURNSTILE_SESSION_SECRET must contain at least 32 characters"; exit 1; }
+              test "$AI_ENABLED" = "true" || { echo "Idea Garden Preview must explicitly enable its authenticated AI demo"; exit 1; }
+              test -n "$AI_MODEL" || { echo "AI_MODEL is required for the Idea Garden Preview"; exit 1; }
               ;;
             *)
               echo "This workflow has no identity-specific preview configuration for $APP_PATH."

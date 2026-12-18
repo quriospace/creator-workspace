@@ -10,6 +10,8 @@ on:
       - "docs/CREATOR_WORKSPACE_ARCHITECTURE.md"
       - "docs/IDENTITY.md"
       - "docs/DATA.md"
+      - "docs/AI.md"
+      - "governance/AI_STANDARD.md"
       - "README.md"
       - ".github/workflows/validate-package-platform.yml"
       - ".github/workflows/deploy-app-preview.yml"
@@ -33,12 +35,14 @@ jobs:
           npm install --prefix packages/providers/cloudflare-turnstile --no-audit --no-fund
           npm install --prefix packages/providers/supabase-identity --no-audit --no-fund
           npm install --prefix packages/providers/supabase-data --no-audit --no-fund
+          npm install --prefix packages/providers/cloudflare-ai --no-audit --no-fund
           npm install --prefix packages/platform --no-audit --no-fund
           npm install --prefix packages/runtime --no-audit --no-fund
           npm install --prefix packages/capabilities/idea-tags --no-audit --no-fund
           npm install --prefix packages/capabilities/turnstile --no-audit --no-fund
           npm install --prefix packages/capabilities/identity --no-audit --no-fund
           npm install --prefix packages/capabilities/data --no-audit --no-fund
+          npm install --prefix packages/capabilities/ai --no-audit --no-fund
           npm install --prefix packages/apps/identity-hub --no-audit --no-fund
           npm install --prefix packages/apps/idea-garden --no-audit --no-fund
       - name: Test platform contracts and lifecycle
@@ -51,6 +55,8 @@ jobs:
         run: npm test --prefix packages/providers/supabase-identity
       - name: Test Supabase data provider and migration runner
         run: npm test --prefix packages/providers/supabase-data
+      - name: Test Cloudflare AI provider
+        run: npm test --prefix packages/providers/cloudflare-ai
       - name: Test capability runtime
         run: npm test --prefix packages/runtime
       - name: Test reference capability
@@ -61,6 +67,8 @@ jobs:
         run: npm test --prefix packages/capabilities/identity
       - name: Test data capability
         run: npm test --prefix packages/capabilities/data
+      - name: Test AI capability
+        run: npm test --prefix packages/capabilities/ai
       - name: Test Identity Hub application
         run: npm test --prefix packages/apps/identity-hub
       - name: Test Idea Garden application and data flows

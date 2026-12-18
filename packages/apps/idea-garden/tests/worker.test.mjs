@@ -35,7 +35,7 @@ test("health reports the deployed source revision from its runtime binding", asy
     application: "idea-garden",
     status: "ok",
     sourceCommit: "fixture-source-commit",
-    capabilities: ["idea-tags", "turnstile", "data"]
+    capabilities: ["idea-tags", "turnstile", "data", "ai"]
   });
 });
 
@@ -50,7 +50,7 @@ test("concurrent requests share one capability runtime initialization", async ()
       initializationCount += 1;
       await initializationBarrier;
       return {
-        capabilities: [{ id: "idea-tags" }, { id: "turnstile" }, { id: "data" }],
+        capabilities: [{ id: "idea-tags" }, { id: "turnstile" }, { id: "data" }, { id: "ai" }],
         invoke: async () => undefined
       };
     }
@@ -72,7 +72,7 @@ test("a failed capability runtime initialization can be retried", async () => {
       initializationCount += 1;
       if (initializationCount === 1) throw new Error("transient initialization failure");
       return {
-        capabilities: [{ id: "idea-tags" }, { id: "turnstile" }, { id: "data" }],
+        capabilities: [{ id: "idea-tags" }, { id: "turnstile" }, { id: "data" }, { id: "ai" }],
         invoke: async () => undefined
       };
     }

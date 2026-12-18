@@ -1,0 +1,15 @@
+{
+  "name": "@creator-workspace/capability-ai",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.mjs", "./package.json": "./package.json" },
+  "creatorWorkspaceCapability": {
+    "contractVersion": 1,
+    "id": "ai",
+    "entry": "./src/index.mjs",
+    "requires": ["cloudflare-ai.generate", "cloudflare-ai.status"],
+    "provides": ["ai.generate", "ai.status"]
+  },
+  "scripts": { "test": "node --test tests/*.test.mjs" }
+}

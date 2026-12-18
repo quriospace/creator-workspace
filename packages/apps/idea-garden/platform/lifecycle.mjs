@@ -6,6 +6,7 @@ export async function validate(context) {
   if (!context.capabilities["idea-tags"]?.provides.includes("ideas.suggestTags")) throw new Error("Idea Garden requires the idea-tags capability.");
   if (!context.capabilities.turnstile?.provides.includes("turnstile.verify")) throw new Error("Idea Garden requires the Turnstile access-gate capability.");
   if (!context.capabilities.data?.provides.includes("data.select") || !context.capabilities.data.provides.includes("data.insert")) throw new Error("Idea Garden requires the data capability.");
+  if (!context.capabilities.ai?.provides.includes("ai.generate") || !context.capabilities.ai.provides.includes("ai.status")) throw new Error("Idea Garden requires the AI capability.");
   if (!context.environment.APP_CONFIG_IDENTITY_HUB_URL) throw new Error("Idea Garden requires APP_CONFIG_IDENTITY_HUB_URL for the shared identity client.");
   if (path.basename(context.paths.artifact) !== "dist") throw new Error("Idea Garden artifact directory must be dist.");
   return { valid: true, capabilities: Object.keys(context.capabilities), databaseSchema: "idea_garden" };
@@ -61,7 +62,7 @@ export async function verify(context) {
   if (health.ok) try {
     const status = JSON.parse(health.body);
     if (sourceCommit && status.sourceCommit !== sourceCommit) failures.push("Health endpoint reported a different source revision.");
-    if (status.application !== "idea-garden" || status.status !== "ok" || !Array.isArray(status.capabilities) || !["idea-tags", "turnstile", "data"].every(id => status.capabilities.includes(id))) failures.push("Health endpoint returned an unexpected application or capability response.");
+    if (status.application !== "idea-garden" || status.status !== "ok" || !Array.isArray(status.capabilities) || !["idea-tags", "turnstile", "data", "ai"].every(id => status.capabilities.includes(id))) failures.push("Health endpoint returned an unexpected application or capability response.");
   } catch { failures.push("/health did not return valid JSON."); }
   if (challenge.status !== 200 || !challenge.body?.includes("cf-turnstile") || !challenge.body.includes("project_access") || !challenge.body.includes("data-sitekey")) failures.push("Turnstile challenge page did not render the expected widget configuration.");
   if (failures.length) throw new Error("Idea Garden live verification failed: " + failures.join(" "));
