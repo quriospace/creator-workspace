@@ -118,10 +118,10 @@ export function createSupabaseIdentityProvider({
     return normalizeUser(user);
   }
 
-  async function linkAnonymousEmail({ email, captchaToken, emailRedirectTo } = {}) {
+  async function linkAnonymousEmail({ email, emailRedirectTo } = {}) {
     const { user } = unwrap(await auth.updateUser(
       { email },
-      { captchaToken, ...(emailRedirectTo ? { emailRedirectTo } : {}) }
+      { ...(emailRedirectTo ? { emailRedirectTo } : {}) }
     ));
     return normalizeUser(user);
   }
