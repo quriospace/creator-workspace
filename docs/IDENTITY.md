@@ -1,30 +1,52 @@
-# Browser identity capability
+# Central identity for package-based applications
 
-## Decision
+## Architecture
 
-The package-based applications use Supabase Auth for visitor identity. Cloudflare Turnstile remains a separate anti-abuse control. The browser capability receives an application-owned Supabase client; it does not create the client, read configuration, or access a database.
+Supabase Auth is the single identity authority. Package-based applications do not create independent Supabase clients or persist their own refresh tokens.
 
-## First implementation
+The architecture has three pieces:
 
-- Add `@creator-workspace/capability-identity` as a reusable browser-side package.
-- Restore the Supabase session on page load and subscribe to Auth state changes.
-- Require a fresh Cloudflare Turnstile token for anonymous sign-in. The token is passed to Supabase Auth as `options.captchaToken`; Supabase verifies it using the CAPTCHA provider configured in the Supabase project.
-- Keep public Supabase URL, publishable key and Turnstile site key in the browser build. Never expose the CAPTCHA secret or Supabase service-role key.
-- Provide an opt-in account-upgrade helper using Supabase Auth `updateUser`, and verify that the Auth user ID remains unchanged. Keep account upgrade disabled until an application explicitly enables it.
-- Keep database tables, data APIs, memberships, RLS and database-provider integration out of this change.
+1. The reusable @creator-workspace/capability-identity package exposes Supabase Auth operations to the central Hub and a small consumer client to applications.
+2. The Identity Hub is a separately deployed application. It owns the Supabase browser client, refresh-token persistence, anonymous identity, email/password signup and login, guest-account upgrade, password recovery and sign-out.
+3. Each consumer app Worker forwards the shared identity cookie to the Hub. The Hub validates the access token with Supabase and returns a minimal user profile to that app.
+
+## Cross-app session
+
+The Hub stores the Supabase session on its own origin. After authentication it validates the access token against Supabase and sets a short-lived HttpOnly, Secure, SameSite=Lax cookie scoped to the shared parent domain. The cookie value is AES-GCM encrypted with a Hub-only secret. Consumer apps can forward the opaque cookie but cannot read the Supabase access token. Consumer apps never receive the refresh token.
+
+The cookie contains only the short-lived Supabase access token. If it expires, the consumer app sends the browser back to the Hub; the Hub restores and refreshes its own Supabase session and renews the shared cookie. Logout at the Hub clears the shared cookie and the Hub's local Supabase session. Consumer apps re-check identity on page load and when the page regains focus.
+
+All participating applications must be HTTPS subdomains of the configured cookie domain. The Development setup uses identity-hub.quriospace.workers.dev and the shared quriospace.workers.dev parent. A production custom domain can replace this configuration. The Hub's redirect endpoint allows only exact HTTPS origins listed in IDENTITY_ALLOWED_APP_ORIGINS.
+
+## User experience
+
+- Continue as guest creates a Supabase anonymous user.
+- Create account creates an email/password user.
+- Log in authenticates an existing email/password user.
+- A guest can upgrade to email/password without changing the Supabase user ID.
+- Password recovery returns to the central Hub.
+- Sign out clears the central session so other apps stop recognizing it.
+- A successful auth flow returns the user to the requesting app.
+
+Supabase email confirmation and password recovery redirect URLs must include the Identity Hub origin in the Supabase Auth redirect allowlist. Configure Supabase Auth CAPTCHA to use Cloudflare Turnstile; the CAPTCHA secret remains in Supabase. The Hub sends a fresh CAPTCHA token with anonymous sign-in, signup, password login, password recovery and account upgrade.
 
 ## Security boundaries
 
-- The Worker Turnstile session and Supabase Auth CAPTCHA token are separate checks. Do not reuse the Worker gate's token as the Supabase CAPTCHA token.
-- Supabase Auth owns identity and session persistence. A browser user ID is not proof of authorization.
-- Later database integration must enforce application and owner authorization server-side with RLS. It must not trust client-supplied owner IDs.
-- Anonymous-user cleanup, abuse controls and account-recovery UX must be decided before broad public access.
+- The refresh token remains in Supabase JS storage on the Identity Hub origin. It is never passed to consumer apps or placed in a URL.
+- The shared cookie is HttpOnly, Secure, SameSite=Lax, parent-domain scoped and encrypted with a Hub-only secret.
+- The Hub validates every access token with Supabase before issuing or returning identity.
+- Redirects are checked against exact HTTPS application origins; never accept arbitrary return URLs.
+- The app-facing endpoint returns only user identity metadata. This is not authorization.
+- Database access, user-owned data, memberships and application permissions remain deferred. Later database integration must enforce ownership and authorization server-side with RLS.
+- The shared cookie domain must be a registrable parent domain controlled by the workspace. All apps must remain beneath that domain.
 
-## Preview configuration
+## Deployment order and Development configuration
 
-The Preview build consumes Development-only public variables:
-- `DEVELOPMENT_VITE_SUPABASE_URL`
-- `DEVELOPMENT_VITE_SUPABASE_PUBLISHABLE_KEY`
-- `DEVELOPMENT_VITE_TURNSTILE_SITE_KEY`
+Deploy packages/apps/identity-hub before packages/apps/idea-garden. The Preview workflow checks that the Hub is healthy before deploying Idea Garden.
 
-The Supabase project's Auth CAPTCHA settings must have Cloudflare Turnstile enabled with the matching Development secret. The CAPTCHA secret remains configured in Supabase and is never passed to the Worker or browser build. Production configuration is intentionally not changed by this PR.
+The Development workflow currently configures:
+- Identity Hub URL: https://identity-hub.quriospace.workers.dev
+- Shared cookie domain: quriospace.workers.dev
+- Allowed consumer origin: https://idea-garden.quriospace.workers.dev
+
+The Hub build uses the public Supabase URL, publishable key and Turnstile site key. Its Worker receives the Supabase URL and publishable key as runtime variables and IDENTITY_COOKIE_SECRET as a Worker secret. No Supabase service-role key or CAPTCHA secret is needed by the Hub Worker.

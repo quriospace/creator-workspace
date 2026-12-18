@@ -90,16 +90,44 @@ jobs:
           SUPABASE_URL: ${{ vars.DEVELOPMENT_VITE_SUPABASE_URL }}
           SUPABASE_PUBLISHABLE_KEY: ${{ vars.DEVELOPMENT_VITE_SUPABASE_PUBLISHABLE_KEY }}
           SUPABASE_TURNSTILE_SITE_KEY: ${{ vars.DEVELOPMENT_VITE_TURNSTILE_SITE_KEY }}
+          IDENTITY_COOKIE_SECRET: ${{ secrets.DEVELOPMENT_IDENTITY_COOKIE_SECRET }}
+          IDENTITY_HUB_URL: https://identity-hub.quriospace.workers.dev
+          IDENTITY_SERVICE_URL: https://identity-hub.quriospace.workers.dev
+          IDENTITY_COOKIE_DOMAIN: quriospace.workers.dev
+          IDENTITY_ALLOWED_APP_ORIGINS: '["https://idea-garden.quriospace.workers.dev"]'
           SOURCE_COMMIT: ${{ steps.pr.outputs.head_sha }}
           RESULT_FILE: ${{ runner.temp }}/app-preview-result.json
         run: |
           set -euo pipefail
-          test -n "$TURNSTILE_SITE_KEY" || { echo "Missing repository variable DEVELOPMENT_VITE_TURNSTILE_SITE_KEY"; exit 1; }
-          test -n "$TURNSTILE_SECRET_KEY" || { echo "Missing repository secret DEVELOPMENT_TURNSTILE_SECRET_KEY"; exit 1; }
-          test -n "$TURNSTILE_SESSION_SECRET" || { echo "Missing repository secret DEVELOPMENT_TURNSTILE_SESSION_SECRET"; exit 1; }
-          test "${#TURNSTILE_SESSION_SECRET}" -ge 32 || { echo "DEVELOPMENT_TURNSTILE_SESSION_SECRET must contain at least 32 characters"; exit 1; }
-          test -n "$SUPABASE_URL" || { echo "Missing repository variable DEVELOPMENT_VITE_SUPABASE_URL"; exit 1; }
-          test -n "$SUPABASE_PUBLISHABLE_KEY" || { echo "Missing repository variable DEVELOPMENT_VITE_SUPABASE_PUBLISHABLE_KEY"; exit 1; }
+          case "$APP_PATH" in
+            packages/apps/identity-hub)
+              test -n "$SUPABASE_URL" || { echo "Missing repository variable DEVELOPMENT_VITE_SUPABASE_URL"; exit 1; }
+              test -n "$SUPABASE_PUBLISHABLE_KEY" || { echo "Missing repository variable DEVELOPMENT_VITE_SUPABASE_PUBLISHABLE_KEY"; exit 1; }
+              test -n "$SUPABASE_TURNSTILE_SITE_KEY" || { echo "Missing repository variable DEVELOPMENT_VITE_TURNSTILE_SITE_KEY"; exit 1; }
+              test -n "$IDENTITY_COOKIE_DOMAIN" || { echo "Identity cookie domain is required"; exit 1; }
+              test -n "$IDENTITY_ALLOWED_APP_ORIGINS" || { echo "Identity redirect allowlist is required"; exit 1; }
+              test -n "$IDENTITY_COOKIE_SECRET" || { echo "Missing repository secret DEVELOPMENT_IDENTITY_COOKIE_SECRET"; exit 1; }
+              test "${#IDENTITY_COOKIE_SECRET}" -ge 32 || { echo "DEVELOPMENT_IDENTITY_COOKIE_SECRET must contain at least 32 characters"; exit 1; }
+              ;;
+            packages/apps/idea-garden)
+              test -n "$TURNSTILE_SITE_KEY" || { echo "Missing repository variable DEVELOPMENT_VITE_TURNSTILE_SITE_KEY"; exit 1; }
+              test -n "$TURNSTILE_SECRET_KEY" || { echo "Missing repository secret DEVELOPMENT_TURNSTILE_SECRET_KEY"; exit 1; }
+              test -n "$TURNSTILE_SESSION_SECRET" || { echo "Missing repository secret DEVELOPMENT_TURNSTILE_SESSION_SECRET"; exit 1; }
+              test "${#TURNSTILE_SESSION_SECRET}" -ge 32 || { echo "DEVELOPMENT_TURNSTILE_SESSION_SECRET must contain at least 32 characters"; exit 1; }
+              test -n "$IDENTITY_SERVICE_URL" || { echo "Identity Hub URL is required"; exit 1; }
+              ;;
+            *)
+              echo "This workflow has no identity-specific preview configuration for $APP_PATH."
+              ;;
+          esac
+          if [ "$APP_PATH" = "packages/apps/idea-garden" ]; then
+            node --input-type=module -e '
+              const response = await fetch(process.env.IDENTITY_SERVICE_URL + "/health");
+              if (!response.ok) throw new Error("Identity Hub must be deployed and healthy before deploying a consumer app.");
+              const body = await response.json();
+              if (body.application !== "identity-hub" || body.status !== "ok") throw new Error("Identity Hub health response is invalid.");
+            '
+          fi
           node packages/platform/bin/platform.mjs deploy --app "$APP_PATH" --result-file "$RESULT_FILE"
           node --input-type=module >> "$GITHUB_OUTPUT" <<'NODE'
           import { readFile } from "node:fs/promises";
@@ -127,7 +155,7 @@ jobs:
             const lines = [
               succeeded ? "App preview deployment succeeded." : "App preview deployment failed.",
               "",
-              "Result for `" + (context.payload.comment.body.trim() || "/deploy-app-preview") + "`.",
+              "Result for command " + (context.payload.comment.body.trim() || "/deploy-app-preview") + ".",
               "",
               "- Workflow run: [#" + context.runId + "](" + runUrl + ")",
               "- Application: " + (process.env.APP_PATH || "not resolved"),

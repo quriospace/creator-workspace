@@ -17,8 +17,9 @@ h1 span { color: #d17b48; }
 .identity-panel { margin-bottom: 16px; }
 h2 { margin: 0; font-family: Georgia, serif; font-size: 1.8rem; font-weight: 500; letter-spacing: -0.035em; }
 .identity-state { margin: 10px 0 0; color: #526b58; font-weight: 650; }
-.identity-captcha { margin-top: 16px; }
-.identity-status { min-height: 1.25em; margin: 12px 0 0; color: #718174; font-size: 0.84rem; }
+.identity-user { margin: 5px 0 0; color: #718174; font-size: .9rem; }
+.identity-message { margin: 14px 0; color: #637168; line-height: 1.5; }
+.identity-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 form { display: grid; gap: 10px; margin-top: 22px; }
 label { margin-top: 7px; font-size: 0.86rem; font-weight: 700; }
 label span { color: #879187; font-weight: 400; }

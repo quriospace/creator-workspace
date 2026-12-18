@@ -1,17 +1,17 @@
 # Idea Garden
 
-A package-based reference application demonstrating the shared runtime, Turnstile access gate, and Supabase anonymous identity.
+A package-based reference application demonstrating the shared runtime, Turnstile access gate, and centrally managed Supabase identity.
 
 ## Identity
 
-The browser uses the reusable `@creator-workspace/capability-identity` package with an application-owned Supabase client. Anonymous sign-in requires a fresh Cloudflare Turnstile CAPTCHA token configured in Supabase Auth. The browser persists the Supabase session and restores it on reload.
+Idea Garden does not create its own Supabase client or store Supabase credentials. It uses the reusable identity package to query its same-origin Worker endpoint and redirect authentication actions to the Creator Workspace Identity Hub.
 
-The Supabase URL, publishable key and CAPTCHA site key are public build configuration. Never put a service-role key, CAPTCHA secret or other private credential in the browser build. Configure the Turnstile CAPTCHA secret in Supabase Auth; it is separate from the Worker Siteverify secret and session-signing secret.
+The Identity Hub owns Supabase Auth and the refresh-token session. It validates the Supabase access token and issues a short-lived HttpOnly cookie scoped to the shared application parent domain. Idea Garden's Worker forwards that cookie to the Hub and returns only a minimal user profile. Apps never receive the refresh token.
 
-Anonymous identity is not authorization. Database access, persistence, RLS and membership policy are deliberately not included in this change. Do not treat a client-provided user ID as proof of ownership.
+Anonymous visitors can continue as guests, create an email/password account, or log in. A guest can upgrade the existing identity with email/password without changing the Supabase user ID. Password recovery is handled centrally.
 
-The identity package exposes a disabled-by-default account-upgrade operation based on Supabase Auth `updateUser`, which preserves the anonymous user's ID. The UI does not expose account registration or sign-in yet; that is a later identity UX decision. Supabase Auth's anonymous-user cleanup and abuse controls must be addressed before broad public access.
+All participating apps must be hosted on HTTPS subdomains of the same cookie domain. The shared cookie is identity context only, not authorization. Database ownership and access must later be enforced server-side with RLS.
 
 ## Build independently
 
-Run `npm install`, `npm test`, and `npm run build` from this directory. The build bundles the browser entry and writes only the public Supabase/Auth CAPTCHA configuration into `dist/config.js`.
+Run npm install, npm test, and npm run build from this directory. The build injects only the public Identity Hub URL.

@@ -16,8 +16,7 @@
     "@creator-workspace/capability-idea-tags": "file:../../capabilities/idea-tags",
     "@creator-workspace/capability-turnstile": "file:../../capabilities/turnstile",
     "@creator-workspace/provider-cloudflare-turnstile": "file:../../providers/cloudflare-turnstile",
-    "@creator-workspace/runtime": "file:../../runtime",
-    "@supabase/supabase-js": "^2.57.4"
+    "@creator-workspace/runtime": "file:../../runtime"
   },
   "creatorWorkspace": {
     "contractVersion": 1,
@@ -32,7 +31,7 @@
       "config": {
         "configFile": "./wrangler.jsonc",
         "runtimeBindings": {
-          "variables": ["TURNSTILE_SITE_KEY"],
+          "variables": ["TURNSTILE_SITE_KEY", "IDENTITY_SERVICE_URL"],
           "secrets": ["TURNSTILE_SECRET_KEY", "TURNSTILE_SESSION_SECRET"]
         }
       }

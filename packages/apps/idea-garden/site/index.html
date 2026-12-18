@@ -6,7 +6,6 @@
     <meta name="theme-color" content="#f2f4e9">
     <title>Idea Garden — grow a thought</title>
     <link rel="stylesheet" href="/styles.css">
-    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" defer></script>
     <script type="module" src="/app.js"></script>
   </head>
   <body>
@@ -18,13 +17,22 @@
       </header>
       <section class="identity-panel" aria-labelledby="identity-heading">
         <div>
-          <p class="eyebrow">Your visitor identity</p>
-          <h2 id="identity-heading">A garden of your own</h2>
-          <p id="identity-state" class="identity-state" role="status" aria-live="polite">Checking your saved identity…</p>
+          <p class="eyebrow">One workspace identity</p>
+          <h2 id="identity-heading">Your garden, your identity</h2>
+          <p id="identity-state" class="identity-state" role="status" aria-live="polite">Checking shared identity…</p>
+          <p id="identity-user" class="identity-user"></p>
         </div>
-        <div id="identity-captcha" class="identity-captcha" hidden></div>
-        <button id="anonymous-sign-in" type="button" disabled>Create a temporary identity</button>
-        <p id="identity-status" class="identity-status" role="status" aria-live="polite">Complete the security check to create an anonymous identity.</p>
+        <p id="identity-message" class="identity-message">Continue as a guest or create an account. You can use the same identity in other apps.</p>
+        <div id="identity-actions" class="identity-actions">
+          <button id="continue-guest" type="button">Continue as guest</button>
+          <button id="create-account" type="button" class="secondary-button">Create account</button>
+          <button id="login-account" type="button" class="secondary-button">Log in</button>
+        </div>
+        <div id="identity-account-actions" class="identity-actions" hidden>
+          <button id="upgrade-identity" type="button">Upgrade guest account</button>
+          <button id="manage-identity" type="button" class="secondary-button">Manage account</button>
+          <button id="sign-out-identity" type="button" class="secondary-button">Sign out</button>
+        </div>
       </section>
       <section class="plant-panel" aria-labelledby="plant-heading">
         <div>

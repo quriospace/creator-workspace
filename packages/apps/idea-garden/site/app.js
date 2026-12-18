@@ -1,5 +1,4 @@
-import { createClient } from "@supabase/supabase-js";
-import { createIdentityCapability } from "@creator-workspace/capability-identity";
+import { createIdentityClient } from "@creator-workspace/capability-identity";
 import publicConfig from "./config.js";
 
 const storageKey = "creator-idea-garden-package-ideas";
@@ -12,10 +11,11 @@ const empty = document.querySelector("#empty-state");
 const suggestButton = document.querySelector("#suggest-tags");
 const tagSuggestions = document.querySelector("#tag-suggestions");
 const tagStatus = document.querySelector("#tag-status");
-const identityStatus = document.querySelector("#identity-status");
-const identityButton = document.querySelector("#anonymous-sign-in");
-const identityStatusLabel = document.querySelector("#identity-state");
-const captchaContainer = document.querySelector("#identity-captcha");
+const identityStatus = document.querySelector("#identity-state");
+const identityActions = document.querySelector("#identity-actions");
+const identityAccountActions = document.querySelector("#identity-account-actions");
+const identityMessage = document.querySelector("#identity-message");
+const identityUser = document.querySelector("#identity-user");
 
 function readIdeas() {
   try {
@@ -28,8 +28,7 @@ function readIdeas() {
 
 let ideas = readIdeas();
 let identity;
-let captchaWidget;
-let captchaToken = "";
+let refreshingIdentity = false;
 
 function render() {
   list.replaceChildren();
@@ -97,71 +96,45 @@ async function suggestTags() {
   }
 }
 
-function renderIdentity(session) {
-  const user = session?.user;
-  identityStatusLabel.textContent = user
-    ? (user.is_anonymous ? "Anonymous identity active" : "Registered identity active")
-    : "No identity yet";
-  identityButton.hidden = Boolean(user);
-  captchaContainer.hidden = Boolean(user) || !identity;
-  if (!user && identity) identityButton.disabled = !captchaToken;
-}
-
-async function initializeIdentity() {
-  if (!publicConfig.supabaseUrl || !publicConfig.supabasePublishableKey || !publicConfig.turnstileSiteKey) {
-    identityStatus.textContent = "Anonymous identity is unavailable: Supabase and Auth CAPTCHA public configuration is missing.";
-    identityButton.disabled = true;
+function openIdentity(mode) {
+  if (!identity) {
+    identityMessage.textContent = "The shared identity service is not configured.";
     return;
   }
-
-  try {
-    const client = createClient(publicConfig.supabaseUrl, publicConfig.supabasePublishableKey, {
-      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
-    });
-    identity = createIdentityCapability({ client, anonymousLogin: true });
-    const stopListening = identity.onAuthStateChange((_event, session) => renderIdentity(session));
-    window.addEventListener("pagehide", stopListening, { once: true });
-    renderIdentity(await identity.getSession());
-    window.addEventListener("load", () => {
-      if (!window.turnstile || identityStatusLabel.textContent !== "No identity yet") return;
-      captchaWidget = window.turnstile.render(captchaContainer, {
-        sitekey: publicConfig.turnstileSiteKey,
-        action: "anonymous_sign_in",
-        callback(token) {
-          captchaToken = token;
-          identityButton.disabled = false;
-          identityStatus.textContent = "Security check complete. You can create a temporary identity.";
-        },
-        "expired-callback"() {
-          captchaToken = "";
-          identityButton.disabled = true;
-          identityStatus.textContent = "Security check expired. Complete it again to continue.";
-        },
-        "error-callback"() {
-          captchaToken = "";
-          identityButton.disabled = true;
-          identityStatus.textContent = "Security check failed. Please try again.";
-        }
-      });
-    }, { once: true });
-  } catch (error) {
-    identityStatus.textContent = error instanceof Error ? error.message : "Unable to initialize Supabase identity.";
-    identityButton.disabled = true;
-  }
+  location.assign(identity.getAuthUrl({ mode, returnTo: location.href }));
 }
 
-async function startAnonymousIdentity() {
-  if (!identity || !captchaToken) return;
-  identityButton.disabled = true;
-  identityStatus.textContent = "Creating your anonymous identity…";
+function renderIdentitySession(user) {
+  identityUser.textContent = user
+    ? (user.isAnonymous
+      ? "Guest identity · " + user.id.slice(0, 8)
+      : (user.displayName || user.email || "Registered account"))
+    : "";
+  identityStatus.textContent = user ? "Shared identity active" : "No identity connected";
+  identityActions.hidden = Boolean(user);
+  identityAccountActions.hidden = !user;
+  identityMessage.textContent = user
+    ? "This identity is shared with other Creator Workspace apps on this domain."
+    : "Continue as a guest or create an account. You can use the same identity in other apps.";
+  document.querySelector("#upgrade-identity").hidden = !user?.isAnonymous;
+}
+
+async function refreshIdentity() {
+  if (!identity || refreshingIdentity) return;
+  refreshingIdentity = true;
   try {
-    const result = await identity.signInAnonymously(captchaToken);
-    captchaToken = "";
-    renderIdentity(result.session);
-    identityStatus.textContent = "Your temporary identity is ready in this browser.";
+    const result = await identity.getSession();
+    if (result.expired) {
+      identityMessage.textContent = "Refreshing your shared identity…";
+      location.assign(identity.getAuthUrl({ mode: "login", returnTo: location.href }));
+      return;
+    }
+    renderIdentitySession(result.user || null);
   } catch (error) {
-    identityStatus.textContent = error instanceof Error ? error.message : "Anonymous sign-in failed.";
-    if (window.turnstile && captchaWidget !== undefined) window.turnstile.reset(captchaWidget);
+    identityStatus.textContent = "Identity service unavailable";
+    identityMessage.textContent = error instanceof Error ? error.message : "Unable to check the shared identity.";
+  } finally {
+    refreshingIdentity = false;
   }
 }
 
@@ -182,8 +155,26 @@ form.addEventListener("submit", event => {
 suggestButton.addEventListener("click", suggestTags);
 titleInput.addEventListener("input", updateSuggestButton);
 noteInput.addEventListener("input", updateSuggestButton);
-identityButton.addEventListener("click", startAnonymousIdentity);
+document.querySelector("#continue-guest").addEventListener("click", () => openIdentity("anonymous"));
+document.querySelector("#create-account").addEventListener("click", () => openIdentity("signup"));
+document.querySelector("#login-account").addEventListener("click", () => openIdentity("login"));
+document.querySelector("#upgrade-identity").addEventListener("click", () => openIdentity("upgrade"));
+document.querySelector("#manage-identity").addEventListener("click", () => openIdentity("account"));
+document.querySelector("#sign-out-identity").addEventListener("click", () => {
+  if (identity) location.assign(identity.getLogoutUrl(location.href));
+});
 
 updateSuggestButton();
 render();
-initializeIdentity();
+if (publicConfig.identityHubUrl) {
+  identity = createIdentityClient({ identityHubUrl: publicConfig.identityHubUrl });
+  refreshIdentity();
+  window.addEventListener("focus", refreshIdentity);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") refreshIdentity();
+  });
+} else {
+  identityStatus.textContent = "Identity service not configured";
+  identityActions.hidden = false;
+  identityMessage.textContent = "The shared identity service is not configured for this deployment.";
+}

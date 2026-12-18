@@ -1,0 +1,264 @@
+import { createClient } from "@supabase/supabase-js";
+import { createIdentityCapability } from "@creator-workspace/capability-identity";
+import publicConfig from "./config.js";
+
+const client = createClient(publicConfig.supabaseUrl, publicConfig.supabasePublishableKey, {
+  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: "pkce" }
+});
+const identity = createIdentityCapability({ client, anonymousLogin: true, accountUpgrade: true });
+const params = new URLSearchParams(location.search);
+const requestedMode = params.get("mode") || "login";
+const returnTo = params.get("returnTo");
+const action = params.get("action");
+const title = document.querySelector("#identity-title");
+const status = document.querySelector("#identity-status");
+const message = document.querySelector("#message");
+const captchaContainer = document.querySelector("#captcha");
+const signOutButton = document.querySelector("#sign-out");
+const accountPanel = document.querySelector("#account-panel");
+const forms = {
+  signup: document.querySelector("#signup-form"),
+  login: document.querySelector("#login-form"),
+  upgrade: document.querySelector("#upgrade-form"),
+  recovery: document.querySelector("#recovery-form"),
+  reset: document.querySelector("#reset-form")
+};
+let captchaWidget;
+let captchaToken = "";
+let redirecting = false;
+
+function showMode(mode) {
+  for (const [name, form] of Object.entries(forms)) form.hidden = name !== mode;
+  accountPanel.hidden = mode !== "account";
+  for (const button of document.querySelectorAll("[data-mode]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.mode === mode));
+  }
+}
+
+function renderUser(user) {
+  if (!user) {
+    title.textContent = "Welcome";
+    status.textContent = "No shared identity yet";
+    signOutButton.hidden = true;
+    accountPanel.hidden = true;
+    return;
+  }
+  title.textContent = user.is_anonymous ? "Guest identity" : "Your account";
+  status.textContent = user.email || ("Guest · " + user.id.slice(0, 8));
+  document.querySelector("#account-email").textContent = user.email || "Anonymous guest";
+  document.querySelector("#account-id").textContent = "Identity ID: " + user.id;
+  signOutButton.hidden = false;
+  showMode(user.is_anonymous ? "upgrade" : "account");
+}
+
+function takeCaptcha() {
+  if (!captchaToken) throw new Error("Complete the security check first.");
+  const token = captchaToken;
+  captchaToken = "";
+  if (window.turnstile && captchaWidget !== undefined) window.turnstile.reset(captchaWidget);
+  return token;
+}
+
+async function publishSession(session) {
+  if (!session?.access_token) return;
+  const response = await fetch("/api/session", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ accessToken: session.access_token })
+  });
+  if (!response.ok) throw new Error("The shared session could not be established.");
+}
+
+async function clearSharedSession() {
+  const response = await fetch("/api/session", { method: "DELETE" });
+  if (!response.ok) throw new Error("The shared session could not be cleared.");
+}
+
+async function validatedReturnUrl() {
+  if (!returnTo) return null;
+  const response = await fetch("/api/redirect?returnTo=" + encodeURIComponent(returnTo));
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error || "The return application is not approved.");
+  return result.url;
+}
+
+async function returnToApplication() {
+  if (!returnTo || redirecting) return;
+  const target = await validatedReturnUrl();
+  if (!target) return;
+  redirecting = true;
+  location.replace(target);
+}
+
+async function completeAuthentication(session) {
+  if (!session) return;
+  await publishSession(session);
+  renderUser(session.user);
+  message.textContent = "Your identity is ready across Creator Workspace apps.";
+  await returnToApplication();
+}
+
+async function initialize() {
+  if (!publicConfig.supabaseUrl || !publicConfig.supabasePublishableKey || !publicConfig.turnstileSiteKey) {
+    message.textContent = "Identity is not configured. Contact the application administrator.";
+    return;
+  }
+  if (!window.turnstile) {
+    message.textContent = "The security check could not load. Refresh and try again.";
+    return;
+  }
+
+  captchaWidget = window.turnstile.render(captchaContainer, {
+    sitekey: publicConfig.turnstileSiteKey,
+    action: "identity_auth",
+    callback(token) {
+      captchaToken = token;
+      message.textContent = "Security check complete.";
+    },
+    "expired-callback"() {
+      captchaToken = "";
+      message.textContent = "Security check expired. Complete it again.";
+    },
+    "error-callback"() {
+      captchaToken = "";
+      message.textContent = "Security check failed. Please try again.";
+    }
+  });
+
+  identity.onAuthStateChange((event, session) => {
+    queueMicrotask(async () => {
+      try {
+        if (session) await publishSession(session);
+        else await clearSharedSession();
+        renderUser(session?.user || null);
+        if (event === "PASSWORD_RECOVERY") showMode("recovery");
+      } catch (error) {
+        message.textContent = error instanceof Error ? error.message : "Unable to synchronize the shared identity.";
+      }
+    });
+  });
+
+  const session = await identity.getSession();
+  renderUser(session?.user || null);
+
+  if (action === "logout") {
+    await identity.signOut();
+    await clearSharedSession();
+    message.textContent = "You have signed out of Creator Workspace.";
+    await returnToApplication();
+    return;
+  }
+
+  if (requestedMode === "recovery") {
+    showMode("recovery");
+    message.textContent = "Choose a new password for your account.";
+  } else if (requestedMode === "upgrade" && session?.user?.is_anonymous) {
+    showMode("upgrade");
+  } else if (requestedMode === "account" && session) {
+    showMode("account");
+  } else if (session) {
+    await completeAuthentication(session);
+  } else {
+    showMode(["anonymous", "signup", "login"].includes(requestedMode) ? requestedMode : "login");
+  }
+  document.querySelector("#return-note").hidden = !returnTo;
+}
+
+async function runAuth(operation, successMessage) {
+  message.textContent = "Working…";
+  try {
+    const result = await operation(takeCaptcha());
+    const session = result?.session || await identity.getSession();
+    if (session) await completeAuthentication(session);
+    else message.textContent = successMessage;
+  } catch (error) {
+    message.textContent = error instanceof Error ? error.message : "The identity request failed.";
+  }
+}
+
+document.querySelectorAll("[data-mode]").forEach(button => {
+  button.addEventListener("click", () => {
+    showMode(button.dataset.mode);
+    message.textContent = "Complete the security check before continuing.";
+  });
+});
+
+document.querySelector("#signup-form").addEventListener("submit", event => {
+  event.preventDefault();
+  const callback = new URL("/", location.origin);
+  callback.searchParams.set("mode", "login");
+  if (returnTo) callback.searchParams.set("returnTo", returnTo);
+  runAuth(token => identity.signUp({
+    email: document.querySelector("#signup-email").value,
+    password: document.querySelector("#signup-password").value,
+    captchaToken: token,
+    emailRedirectTo: callback.href
+  }), "Check your email to confirm your new account. Return here after confirmation to continue.");
+});
+
+document.querySelector("#login-form").addEventListener("submit", event => {
+  event.preventDefault();
+  runAuth(token => identity.signInWithPassword({
+    email: document.querySelector("#login-email").value,
+    password: document.querySelector("#login-password").value,
+    captchaToken: token
+  }), "Login completed. Your session is being restored.");
+});
+
+document.querySelector("#upgrade-form").addEventListener("submit", event => {
+  event.preventDefault();
+  runAuth(async token => {
+    await identity.upgradeAnonymousWithPassword({
+      email: document.querySelector("#upgrade-email").value,
+      password: document.querySelector("#upgrade-password").value,
+      captchaToken: token
+    });
+    return { session: await identity.getSession() };
+  }, "Check your email to confirm the address linked to your guest identity.");
+});
+
+document.querySelector("#forgot-password").addEventListener("click", () => showMode("reset"));
+document.querySelector("#reset-form").addEventListener("submit", event => {
+  event.preventDefault();
+  const callback = new URL("/", location.origin);
+  callback.searchParams.set("mode", "recovery");
+  if (returnTo) callback.searchParams.set("returnTo", returnTo);
+  runAuth(async token => {
+    await identity.resetPasswordForEmail(document.querySelector("#reset-email").value, {
+      captchaToken: token,
+      redirectTo: callback.href
+    });
+    return null;
+  }, "If the account exists, a password reset link has been sent.");
+});
+
+document.querySelector("#recovery-form").addEventListener("submit", event => {
+  event.preventDefault();
+  runAuth(async token => {
+    await identity.updatePassword(document.querySelector("#new-password").value, token);
+    return { session: await identity.getSession() };
+  }, "Your password has been updated.");
+});
+
+signOutButton.addEventListener("click", async () => {
+  signOutButton.disabled = true;
+  try {
+    await identity.signOut();
+    await clearSharedSession();
+    renderUser(null);
+    showMode("login");
+    message.textContent = "You have signed out of all Creator Workspace apps in this browser.";
+  } catch (error) {
+    message.textContent = error instanceof Error ? error.message : "Unable to sign out.";
+  } finally {
+    signOutButton.disabled = false;
+  }
+});
+
+document.querySelector("[data-mode='anonymous']").addEventListener("click", () => {
+  runAuth(token => identity.signInAnonymously(token), "Guest identity created.");
+});
+
+initialize().catch(error => {
+  message.textContent = error instanceof Error ? error.message : "Unable to initialize identity.";
+});

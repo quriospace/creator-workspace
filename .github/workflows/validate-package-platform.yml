@@ -8,6 +8,7 @@ on:
       - "packages/capabilities/**"
       - "packages/apps/**"
       - "docs/CREATOR_WORKSPACE_ARCHITECTURE.md"
+      - "docs/IDENTITY.md"
       - "README.md"
       - ".github/workflows/validate-package-platform.yml"
 permissions:
@@ -20,7 +21,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install providers, platform and application packages
+      - name: Install providers, platform, capabilities and applications
         run: |
           npm install --prefix packages/providers/cloudflare-deployment --no-audit --no-fund
           npm install --prefix packages/providers/cloudflare-turnstile --no-audit --no-fund
@@ -29,6 +30,7 @@ jobs:
           npm install --prefix packages/capabilities/idea-tags --no-audit --no-fund
           npm install --prefix packages/capabilities/turnstile --no-audit --no-fund
           npm install --prefix packages/capabilities/identity --no-audit --no-fund
+          npm install --prefix packages/apps/identity-hub --no-audit --no-fund
           npm install --prefix packages/apps/idea-garden --no-audit --no-fund
       - name: Test platform contracts and lifecycle
         run: npm test --prefix packages/platform
@@ -44,11 +46,17 @@ jobs:
         run: npm test --prefix packages/capabilities/turnstile
       - name: Test identity capability
         run: npm test --prefix packages/capabilities/identity
-      - name: Test application lifecycle and runtime composition
+      - name: Test Identity Hub application
+        run: npm test --prefix packages/apps/identity-hub
+      - name: Test Idea Garden application and shared identity client
         run: npm test --prefix packages/apps/idea-garden
-      - name: Verify independent application build
+      - name: Verify independent Identity Hub build
         env:
           SUPABASE_URL: https://identity-preview.example.supabase.co
           SUPABASE_PUBLISHABLE_KEY: sb_publishable_validation_placeholder
           SUPABASE_TURNSTILE_SITE_KEY: 1x00000000000000000000AA
+        run: npm run build --prefix packages/apps/identity-hub
+      - name: Verify independent Idea Garden build
+        env:
+          IDENTITY_HUB_URL: https://identity-hub.quriospace.workers.dev
         run: npm run build --prefix packages/apps/idea-garden
