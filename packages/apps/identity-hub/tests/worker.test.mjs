@@ -98,6 +98,11 @@ test("static requests are delegated to the application asset binding", async () 
     ASSETS: { fetch: async () => new Response("identity portal") }
   });
   assert.equal(await response.text(), "identity portal");
+  assert.match(response.headers.get("content-security-policy"), /frame-ancestors 'none'/);
+  assert.match(response.headers.get("content-security-policy"), /https:\/\/project\.supabase\.co/);
+  assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+  assert.equal(response.headers.get("referrer-policy"), "no-referrer");
+  assert.equal(response.headers.get("x-frame-options"), "DENY");
 });
 
 

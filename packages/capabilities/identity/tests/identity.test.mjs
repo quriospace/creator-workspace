@@ -53,8 +53,9 @@ test("signup, password login and password reset always require CAPTCHA", async (
     password: "long-password",
     options: { captchaToken: "captcha", emailRedirectTo: "https://identity.example.test/" }
   }]);
-  await identity.signInWithPassword({ email: "guest@example.test", password: "long-password", captchaToken: "captcha" });
+  await identity.signInWithPassword({ email: "guest@example.test", password: "short", captchaToken: "captcha" });
   assert.equal(calls.at(-1)[0], "signInWithPassword");
+  assert.equal(calls.at(-1)[1].password, "short");
   await identity.resetPasswordForEmail("guest@example.test", { captchaToken: "captcha", redirectTo: "https://identity.example.test/" });
   assert.equal(calls.at(-1)[0], "resetPasswordForEmail");
 });

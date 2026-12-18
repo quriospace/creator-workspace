@@ -20,7 +20,7 @@ All participating app hosts must be HTTPS subdomains of the configured cookie do
 - The shared cookie is HttpOnly, Secure, SameSite=Lax, parent-domain scoped, and encrypted with a secret available only to the Hub.
 - Redirects are restricted to exact HTTPS origins in IDENTITY_ALLOWED_APP_ORIGINS.
 - The browser-visible identity profile is not authorization. Database access must later enforce user and application ownership server-side with RLS.
-- Supabase CAPTCHA is configured in Supabase Auth with Cloudflare Turnstile. The CAPTCHA secret stays in Supabase; only the public site key is included in the Hub build.
+- Supabase CAPTCHA is configured in Supabase Auth with Cloudflare Turnstile. The Turnstile widget's allowed hostnames must include the Identity Hub origin. The CAPTCHA secret stays in Supabase; only the public site key is included in the Hub build.
 
 ## Deployment
 

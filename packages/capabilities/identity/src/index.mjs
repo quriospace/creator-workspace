@@ -11,10 +11,13 @@ function requireCaptcha(token) {
   }
 }
 
-function requireCredentials(email, password) {
+function requireEmail(email) {
   if (typeof email !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
     throw new TypeError("A valid email address is required.");
   }
+}
+
+function requireNewPassword(password) {
   if (typeof password !== "string" || password.length < 8) {
     throw new TypeError("A password of at least 8 characters is required.");
   }
@@ -62,7 +65,8 @@ export function createIdentityCapability({
   }
 
   async function signUp({ email, password, captchaToken, emailRedirectTo } = {}) {
-    requireCredentials(email, password);
+    requireEmail(email);
+    requireNewPassword(password);
     requireCaptcha(captchaToken);
     const { data, error } = await auth.signUp({
       email: email.trim().toLowerCase(),
@@ -74,7 +78,8 @@ export function createIdentityCapability({
   }
 
   async function signInWithPassword({ email, password, captchaToken } = {}) {
-    requireCredentials(email, password);
+    requireEmail(email);
+    if (typeof password !== "string" || !password) throw new TypeError("A password is required.");
     requireCaptcha(captchaToken);
     const { data, error } = await auth.signInWithPassword({
       email: email.trim().toLowerCase(),
@@ -110,7 +115,8 @@ export function createIdentityCapability({
 
   async function upgradeAnonymousWithPassword({ email, password, captchaToken } = {}) {
     if (!accountUpgrade) throw new Error("Anonymous account upgrades are not enabled for this application.");
-    requireCredentials(email, password);
+    requireEmail(email);
+    requireNewPassword(password);
     requireCaptcha(captchaToken);
     const user = await getUser();
     if (!user?.is_anonymous) throw new Error("Only an anonymous identity can be upgraded.");

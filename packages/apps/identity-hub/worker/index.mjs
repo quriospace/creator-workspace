@@ -101,8 +101,39 @@ async function validateAccessToken(token, env, fetcher) {
   return typeof user.id === "string" ? user : null;
 }
 
-function json(body, status = 200, headers = {}) {
-  return Response.json(body, { status, headers: { "cache-control": "no-store", ...headers } });
+function securityHeaders(env) {
+  let supabaseOrigin = "";
+  try {
+    const url = new URL(env.SUPABASE_URL);
+    if (url.protocol === "https:") supabaseOrigin = url.origin;
+  } catch {}
+  const connectSources = ["'self'", supabaseOrigin, "https://challenges.cloudflare.com"].filter(Boolean).join(" ");
+  return {
+    "content-security-policy": [
+      "default-src 'self'",
+      "script-src 'self' https://challenges.cloudflare.com",
+      "style-src 'self' 'unsafe-inline'",
+      "connect-src " + connectSources,
+      "frame-src https://challenges.cloudflare.com",
+      "img-src 'self' data:",
+      "font-src 'self' data:",
+      "object-src 'none'",
+      "base-uri 'self'",
+      "form-action 'self'",
+      "frame-ancestors 'none'"
+    ].join("; "),
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY",
+    "permissions-policy": "camera=(), microphone=(), geolocation=()"
+  };
+}
+
+function json(body, status = 200, headers = {}, env = {}) {
+  return Response.json(body, {
+    status,
+    headers: { "cache-control": "no-store", ...securityHeaders(env), ...headers }
+  });
 }
 
 export function createWorker({ fetcher = fetch } = {}) {
@@ -184,8 +215,16 @@ export function createWorker({ fetcher = fetch } = {}) {
       }
 
       if (url.pathname.startsWith("/api/")) return json({ error: "Not found." }, 404);
-      if (!env.ASSETS?.fetch) return json({ error: "Static assets are unavailable." }, 503);
-      return env.ASSETS.fetch(request);
+      if (!env.ASSETS?.fetch) return json({ error: "Static assets are unavailable." }, 503, {}, env);
+      const assetResponse = await env.ASSETS.fetch(request);
+      const headers = new Headers(assetResponse.headers);
+      for (const [name, value] of Object.entries(securityHeaders(env))) headers.set(name, value);
+      headers.set("strict-transport-security", "max-age=31536000");
+      return new Response(assetResponse.body, {
+        status: assetResponse.status,
+        statusText: assetResponse.statusText,
+        headers
+      });
     }
   };
 }
