@@ -18,10 +18,12 @@ const message = document.querySelector("#message");
 const captchaContainer = document.querySelector("#captcha");
 const signOutButton = document.querySelector("#sign-out");
 const accountPanel = document.querySelector("#account-panel");
+const upgradePendingPanel = document.querySelector("#upgrade-pending");
 const forms = {
   signup: document.querySelector("#signup-form"),
   login: document.querySelector("#login-form"),
   upgrade: document.querySelector("#upgrade-form"),
+  upgradePassword: document.querySelector("#upgrade-password-form"),
   recovery: document.querySelector("#recovery-form"),
   reset: document.querySelector("#reset-form")
 };
@@ -30,11 +32,19 @@ let captchaToken = "";
 let redirecting = false;
 let sessionFlow;
 let approvedReturnUrl = null;
+let upgradePending = false;
 const goToAppLink = document.querySelector("#go-to-app");
+
+function setMessage(value, kind = "info") {
+  message.textContent = value;
+  message.dataset.kind = kind;
+  message.setAttribute("role", kind === "error" ? "alert" : "status");
+}
 
 function showMode(mode) {
   for (const [name, form] of Object.entries(forms)) form.hidden = name !== mode;
   accountPanel.hidden = mode !== "account";
+  upgradePendingPanel.hidden = mode !== "upgrade-pending";
   for (const button of document.querySelectorAll("[data-mode]")) {
     button.setAttribute("aria-pressed", String(button.dataset.mode === mode));
   }
@@ -48,18 +58,24 @@ function renderUser(user) {
     status.textContent = "No shared identity yet";
     signOutButton.hidden = true;
     accountPanel.hidden = true;
+    upgradePendingPanel.hidden = true;
     return;
   }
-  title.textContent = user.isAnonymous ? "Guest identity" : "Your account";
-  status.textContent = user.email || ("Guest · " + user.id.slice(0, 8));
-  document.querySelector("#account-email").textContent = user.email || "Anonymous guest";
+  const pendingEmail = user.pendingEmail || null;
+  const awaitingConfirmation = user.isAnonymous && (upgradePending || pendingEmail);
+  title.textContent = awaitingConfirmation ? "Confirm your email" : user.isAnonymous ? "Guest identity" : "Your account";
+  status.textContent = awaitingConfirmation
+    ? "Email confirmation pending"
+    : user.email || ("Guest · " + user.id.slice(0, 8));
+  document.querySelector("#account-email").textContent = user.email || pendingEmail || "Anonymous guest";
   document.querySelector("#account-id").textContent = "Identity ID: " + user.id;
+  document.querySelector("#pending-email").textContent = pendingEmail || user.email || "the email address you entered";
   signOutButton.hidden = false;
-  showMode(user.isAnonymous ? "upgrade" : "account");
+  showMode(awaitingConfirmation ? "upgrade-pending" : user.isAnonymous ? "upgrade" : "account");
 }
 
 function takeCaptcha() {
-  if (!captchaToken) throw new Error("Complete the security check first.");
+  if (!captchaToken) throw new Error("Complete the security check before continuing.");
   const token = captchaToken;
   captchaToken = "";
   if (window.turnstile && captchaWidget !== undefined) window.turnstile.reset(captchaWidget);
@@ -104,7 +120,7 @@ function completeAuthentication(session) {
 
 async function initialize() {
   if (!publicConfig.identityProvider?.url || !publicConfig.identityProvider?.publishableKey || !publicConfig.turnstileSiteKey) {
-    message.textContent = "Identity is not configured. Contact the application administrator.";
+    setMessage("Identity is not configured. Contact the application administrator.", "error");
     return;
   }
   if (window.turnstile) {
@@ -113,21 +129,21 @@ async function initialize() {
       action: "identity_auth",
       callback(token) {
         captchaToken = token;
-        message.textContent = "Security check complete.";
+        setMessage("Security check complete.");
       },
       "expired-callback"() {
         captchaToken = "";
-        message.textContent = "Security check expired. Complete it again.";
+        setMessage("Security check expired. Complete it again.");
       },
       "error-callback"(errorCode) {
         captchaToken = "";
-        message.textContent = "Security check failed" +
+        setMessage("Security check failed" +
           (errorCode ? " (Cloudflare error " + errorCode + ")" : "") +
-          ". Check the Turnstile widget hostname and site key, then try again.";
+          ". Check the Turnstile widget hostname and site key, then try again.", "error");
       }
     });
   } else {
-    message.textContent = "The security check could not load. You can still view or sign out of your identity; refresh before starting an authentication action.";
+    setMessage("The security check could not load. Refresh before starting an authentication action.", "error");
   }
 
   sessionFlow = createIdentitySessionFlow({
@@ -135,14 +151,10 @@ async function initialize() {
     clearSharedSession,
     renderUser,
     returnToApplication,
-    returnAfterAuthentication: !["account", "upgrade"].includes(requestedMode),
+    returnAfterAuthentication: !["account", "upgrade", "upgrade-password"].includes(requestedMode),
     showRecovery: () => showMode("recovery"),
-    onComplete: () => {
-      message.textContent = "Your identity is ready across Creator Workspace apps.";
-    },
-    onError: error => {
-      message.textContent = error instanceof Error ? error.message : "Unable to synchronize the shared identity.";
-    }
+    onComplete: () => setMessage("Your identity is ready across Creator Workspace apps.", "success"),
+    onError: error => setMessage(error instanceof Error ? error.message : "Unable to synchronize the shared identity.", "error")
   });
 
   identity.onAuthStateChange((event, session) => {
@@ -157,7 +169,7 @@ async function initialize() {
         goToAppLink.hidden = false;
       }
     } catch (error) {
-      message.textContent = error instanceof Error ? error.message : "The return application is not approved.";
+      setMessage(error instanceof Error ? error.message : "The return application is not approved.", "error");
     }
   }
 
@@ -167,18 +179,40 @@ async function initialize() {
   if (action === "logout") {
     await identity.signOut();
     await clearSharedSession();
-    message.textContent = "You have signed out of Creator Workspace.";
+    setMessage("You have signed out of Creator Workspace.", "success");
     await returnToApplication();
     return;
   }
 
-  if (requestedMode === "recovery") {
+  if (requestedMode === "upgrade-password") {
+    if (!session) {
+      showMode("login");
+      setMessage("Your email was confirmed, but this browser could not restore the guest session. Sign in with the confirmed email to continue.", "error");
+    } else {
+      const refreshed = await identity.refreshSession();
+      if (refreshed?.user?.id !== session.user?.id) {
+        throw new Error("The confirmed account did not match the guest identity in this browser.");
+      }
+      await publishSession(refreshed);
+      renderUser(refreshed.user);
+      if (refreshed.user?.isAnonymous) {
+        upgradePending = true;
+        showMode("upgrade-pending");
+        setMessage("Your email confirmation is not complete yet. Open the latest confirmation email and follow its link.", "error");
+      } else {
+        showMode("upgradePassword");
+        title.textContent = "Email confirmed";
+        status.textContent = "Choose a password to finish saving your guest account.";
+        setMessage("Your email is confirmed. Now choose a password for this same account.", "success");
+      }
+    }
+  } else if (requestedMode === "recovery") {
     showMode("recovery");
-    message.textContent = "Choose a new password for your account.";
+    setMessage("Choose a new password for your account.");
   } else if (requestedMode === "upgrade" && session?.user?.isAnonymous) {
-    showMode("upgrade");
+    showMode(session.user.pendingEmail ? "upgrade-pending" : "upgrade");
   } else if (requestedMode === "account" && session) {
-    showMode(session.user?.isAnonymous ? "upgrade" : "account");
+    showMode(session.user?.isAnonymous ? (session.user.pendingEmail ? "upgrade-pending" : "upgrade") : "account");
   } else if (session) {
     await completeAuthentication(session);
   } else {
@@ -186,27 +220,27 @@ async function initialize() {
   }
   const returnNote = document.querySelector("#return-note");
   returnNote.hidden = !approvedReturnUrl;
-  returnNote.textContent = ["account", "upgrade"].includes(requestedMode)
+  returnNote.textContent = ["account", "upgrade", "upgrade-password"].includes(requestedMode)
     ? "Your app is ready when you are. Use Go to app whenever you want to return."
     : "After authentication, you will return to the app that brought you here.";
 }
 
 async function runAuth(operation, successMessage) {
-  message.textContent = "Working…";
+  setMessage("Working…");
   try {
     const result = await operation(takeCaptcha());
-    const session = result?.session || await identity.getSession();
+    const session = result === null ? null : result?.session || await identity.getSession();
     if (session) await completeAuthentication(session);
-    else message.textContent = successMessage;
+    else setMessage(successMessage, "success");
   } catch (error) {
-    message.textContent = error instanceof Error ? error.message : "The identity request failed.";
+    setMessage(error instanceof Error ? error.message : "The identity request failed.", "error");
   }
 }
 
 document.querySelectorAll("[data-mode]").forEach(button => {
   button.addEventListener("click", () => {
     showMode(button.dataset.mode);
-    message.textContent = "Complete the security check before continuing.";
+    setMessage("Complete the security check before continuing.");
   });
 });
 
@@ -234,17 +268,31 @@ document.querySelector("#login-form").addEventListener("submit", event => {
 
 document.querySelector("#upgrade-form").addEventListener("submit", event => {
   event.preventDefault();
-  runAuth(async token => {
-    await identity.upgradeAnonymousWithPassword({
+  const callback = new URL("/", location.origin);
+  callback.searchParams.set("mode", "upgrade-password");
+  if (returnTo) callback.searchParams.set("returnTo", returnTo);
+  runAuth(token => {
+    upgradePending = true;
+    return identity.linkAnonymousEmail({
       email: document.querySelector("#upgrade-email").value,
-      password: document.querySelector("#upgrade-password").value,
-      captchaToken: token
+      captchaToken: token,
+      emailRedirectTo: callback.href
     });
-    return { session: await identity.getSession() };
-  }, "Check your email to confirm the address linked to your guest identity.");
+  }, "Confirmation email sent. Your guest identity and its data are unchanged. Confirm the email before choosing a password.");
 });
 
-document.querySelector("#forgot-password").addEventListener("click", () => showMode("reset"));
+document.querySelector("#upgrade-password-form").addEventListener("submit", event => {
+  event.preventDefault();
+  runAuth(async token => {
+    await identity.updatePassword(document.querySelector("#upgrade-new-password").value, token);
+    return { session: await identity.refreshSession() };
+  }, "Your guest identity is now saved as a permanent account.");
+});
+
+document.querySelector("#forgot-password").addEventListener("click", () => {
+  showMode("reset");
+  setMessage("Enter the email address on your account.");
+});
 document.querySelector("#reset-form").addEventListener("submit", event => {
   event.preventDefault();
   const callback = new URL("/", location.origin);
@@ -256,14 +304,14 @@ document.querySelector("#reset-form").addEventListener("submit", event => {
       redirectTo: callback.href
     });
     return null;
-  }, "If the account exists, a password reset link has been sent.");
+  }, "If the account exists, a password reset link has been sent. Check your inbox and spam folder.");
 });
 
 document.querySelector("#recovery-form").addEventListener("submit", event => {
   event.preventDefault();
   runAuth(async token => {
     await identity.updatePassword(document.querySelector("#new-password").value, token);
-    return { session: await identity.getSession() };
+    return { session: await identity.refreshSession() };
   }, "Your password has been updated.");
 });
 
@@ -274,9 +322,9 @@ signOutButton.addEventListener("click", async () => {
     await clearSharedSession();
     renderUser(null);
     showMode("login");
-    message.textContent = "You have signed out of all Creator Workspace apps in this browser.";
+    setMessage("You have signed out of all Creator Workspace apps in this browser.", "success");
   } catch (error) {
-    message.textContent = error instanceof Error ? error.message : "Unable to sign out.";
+    setMessage(error instanceof Error ? error.message : "Unable to sign out.", "error");
   } finally {
     signOutButton.disabled = false;
   }
@@ -287,5 +335,5 @@ document.querySelector("[data-mode='anonymous']").addEventListener("click", () =
 });
 
 initialize().catch(error => {
-  message.textContent = error instanceof Error ? error.message : "Unable to initialize identity.";
+  setMessage(error instanceof Error ? error.message : "Unable to initialize identity.", "error");
 });
