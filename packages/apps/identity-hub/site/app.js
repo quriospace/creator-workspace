@@ -63,7 +63,7 @@ function renderUser(user) {
   }
   const pendingEmail = user.pendingEmail || (user.isAnonymous ? user.email : null);
   const awaitingConfirmation = user.isAnonymous && (upgradePending || pendingEmail);
-  captchaContainer.hidden = Boolean(awaitingConfirmation || !user.isAnonymous);
+  captchaContainer.hidden = true;
   title.textContent = awaitingConfirmation ? "Confirm your email" : user.isAnonymous ? "Guest identity" : "Your account";
   status.textContent = awaitingConfirmation
     ? "Email confirmation pending"
@@ -230,10 +230,10 @@ async function initialize() {
     : "After authentication, you will return to the app that brought you here.";
 }
 
-async function runAuth(operation, successMessage) {
+async function runAuth(operation, successMessage, { captcha = true } = {}) {
   setMessage("Working…");
   try {
-    const result = await operation(takeCaptcha());
+    const result = await operation(captcha ? takeCaptcha() : null);
     const session = result === null ? null : result?.session || await identity.getSession();
     if (session) {
       await completeAuthentication(session);
@@ -295,7 +295,7 @@ document.querySelector("#upgrade-form").addEventListener("submit", event => {
       upgradePending = false;
       throw error;
     }
-  }, "Confirmation email sent. Your guest identity and its data are unchanged. Confirm the email before choosing a password.");
+  }, "Confirmation email sent. Your guest identity and its data are unchanged. Confirm the email before choosing a password.", { captcha: false });
 });
 
 document.querySelector("#upgrade-password-form").addEventListener("submit", event => {
