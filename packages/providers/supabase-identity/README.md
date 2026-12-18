@@ -6,9 +6,9 @@ This package is the only package in the identity stack that depends on `@supabas
 
 Import `createSupabaseIdentityProvider` from the package root and pass the configured provider URL and publishable key. It returns the provider-neutral auth contract consumed by `@creator-workspace/capability-identity`.
 
-The contract returns normalized users (`id`, `email`, `isAnonymous`, `createdAt`, `displayName`) and sessions (`accessToken`, `expiresAt`, `user`). It maps sign-in, signup, password recovery, password update, guest upgrade, auth-state subscriptions and sign-out to Supabase Auth.
+The contract returns normalized users (`id`, `email`, `pendingEmail`, `emailConfirmedAt`, `isAnonymous`, `createdAt`, `displayName`) and sessions (`accessToken`, `expiresAt`, `user`). It maps sign-in, signup, password recovery, password update, guest email linking, session refresh, auth-state subscriptions and sign-out to Supabase Auth.\n\nGuest conversion deliberately uses two stages: `updateUser({ email })` first, then after email confirmation and a refreshed session, `updateUser({ password })`. The provider never submits email and password together for anonymous conversion.
 
-The provider preserves Supabase errors except for the known password-reuse response during guest upgrade, which is converted into safe actionable guidance. It does not retry with another identity or replace the guest user.
+The provider preserves Supabase errors except that email rate-limit errors are translated into safe wait-and-retry guidance. It does not retry automatically or bypass provider limits.
 
 ## Worker verifier
 
