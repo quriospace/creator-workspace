@@ -22,5 +22,4 @@ await build({
   external: ["./config.js"],
   outfile: path.join(output, "app.js")
 });
-await writeFile(path.join(output, "build-info.json"), JSON.stringify({ sourceCommit: process.env.SOURCE_COMMIT || null }, null, 2) + "\n");
-process.stdout.write("Built package Idea Garden into " + output + "\\n");
+process.stdout.write("Built package Idea Garden into " + output + "\n");

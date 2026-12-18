@@ -22,7 +22,6 @@ export async function build(context) {
     env: {
       ...process.env,
       IDENTITY_HUB_URL: process.env.APP_CONFIG_IDENTITY_HUB_URL || "",
-      SOURCE_COMMIT: context.source.commit || ""
     },
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"]

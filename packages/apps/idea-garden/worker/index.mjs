@@ -51,11 +51,9 @@ export function createWorker({ fetcher = fetch, capabilitiesFactory = createCapa
       const capabilities = await getCapabilities(env);
 
       if (url.pathname === "/health" && request.method === "GET") {
-        let sourceCommit = null;
-        if (env.ASSETS?.fetch) {
-          const info = await env.ASSETS.fetch(new Request(new URL("/build-info.json", request.url)));
-          if (info.ok) { try { sourceCommit = (await info.json()).sourceCommit || null; } catch {} }
-        }
+        const sourceCommit = typeof env.SOURCE_COMMIT === "string" && env.SOURCE_COMMIT
+          ? env.SOURCE_COMMIT
+          : null;
         return Response.json(
           { application: "idea-garden", status: "ok", sourceCommit, capabilities: capabilities.capabilities.map(item => item.id) },
           { headers: { "cache-control": "no-store" } }

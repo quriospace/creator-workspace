@@ -24,13 +24,15 @@ async function getSessionCookie(app, fetchEnv = env) {
   return verified.headers.get("set-cookie").split(";")[0];
 }
 
-test("health reports loaded capabilities without requiring a challenge session", async () => {
-  const response = await worker.fetch(new Request("https://example.test/health"), {});
+test("health reports the deployed source revision from its runtime binding", async () => {
+  const response = await worker.fetch(new Request("https://example.test/health"), {
+    SOURCE_COMMIT: "fixture-source-commit"
+  });
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), {
     application: "idea-garden",
     status: "ok",
-    sourceCommit: null,
+    sourceCommit: "fixture-source-commit",
     capabilities: ["idea-tags", "turnstile"]
   });
 });
