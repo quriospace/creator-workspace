@@ -72,7 +72,7 @@ test("session creation exposes sanitized Supabase network diagnostics without le
   }), env);
   assert.equal(response.status, 503);
   const result = await response.json();
-  assert.equal(result.error, "Supabase identity validation is temporarily unavailable.");
+  assert.equal(result.error, "Supabase identity validation is temporarily unavailable (TypeError/Error/ECONNRESET).");
   assert.deepEqual(result.diagnostic, {
     errorType: "TypeError",
     causeType: "Error",

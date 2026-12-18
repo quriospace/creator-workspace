@@ -188,9 +188,11 @@ export function createWorker({ fetcher = fetch } = {}) {
         try {
           user = await validateAccessToken(token, env, fetcher);
         } catch (error) {
+          const diagnostic = validationDiagnostic(error);
+          const detail = [diagnostic.errorType, diagnostic.causeType, diagnostic.causeCode].filter(Boolean).join("/");
           return json({
-            error: "Identity service is temporarily unavailable.",
-            diagnostic: validationDiagnostic(error)
+            error: "Identity service is temporarily unavailable (" + detail + ").",
+            diagnostic
           }, 503);
         }
         if (!user) return json({ user: null }, 401, { "set-cookie": expiredCookie(domain) });
@@ -221,9 +223,11 @@ export function createWorker({ fetcher = fetch } = {}) {
         try {
           user = await validateAccessToken(body.accessToken, env, fetcher);
         } catch (error) {
+          const diagnostic = validationDiagnostic(error);
+          const detail = [diagnostic.errorType, diagnostic.causeType, diagnostic.causeCode].filter(Boolean).join("/");
           return json({
-            error: "Supabase identity validation is temporarily unavailable.",
-            diagnostic: validationDiagnostic(error)
+            error: "Supabase identity validation is temporarily unavailable (" + detail + ").",
+            diagnostic
           }, 503);
         }
         if (!user) return json({ error: "The Supabase session is invalid or expired." }, 401, { "set-cookie": expiredCookie(domain) });
