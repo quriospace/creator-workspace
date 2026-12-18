@@ -47,12 +47,30 @@ function diagnosticValue(value) {
   return typeof value === "string" && /^[A-Za-z0-9_.-]{1,64}$/.test(value) ? value : null;
 }
 
-function validationDiagnostic(error) {
+function fetchFailureKind(error) {
+  const code = String(error?.cause?.code || error?.code || "").toUpperCase();
+  const message = String(error?.message || "").toLowerCase();
+  if (["ENOTFOUND", "EAI_AGAIN", "EAI_FAIL"].includes(code) || /dns|name resolution|hostname/.test(message)) return "dns";
+  if (["ECONNREFUSED", "ECONNRESET", "EHOSTUNREACH", "ENETUNREACH"].includes(code) || /connection refused|connection reset|network connection/.test(message)) return "connection";
+  if (["ETIMEDOUT", "UND_ERR_CONNECT_TIMEOUT"].includes(code) || /timed? ?out|timeout/.test(message)) return "timeout";
+  if (/tls|certificate|ssl/.test(message)) return "tls";
+  return "unknown";
+}
+
+function validationDiagnostic(error, env) {
+  let supabaseHost = null;
+  try {
+    const hostname = new URL(env.SUPABASE_URL).hostname;
+    if (/^[A-Za-z0-9.-]{1,253}$/.test(hostname)) supabaseHost = hostname;
+  } catch {}
   const diagnostic = {
     stage: diagnosticValue(error?.identityStage) || "validation",
     errorType: diagnosticValue(error?.name) || "UnknownError",
     causeType: diagnosticValue(error?.cause?.name),
-    causeCode: diagnosticValue(error?.cause?.code) || diagnosticValue(error?.code)
+    causeCode: diagnosticValue(error?.cause?.code) || diagnosticValue(error?.code),
+    failureKind: error?.identityStage === "fetch" ? fetchFailureKind(error) : null,
+    httpStatus: Number.isInteger(error?.identityStatus) ? error.identityStatus : null,
+    supabaseHost
   };
   console.error("[identity-hub] Supabase token validation failed", diagnostic);
   return diagnostic;
@@ -120,13 +138,21 @@ async function validateAccessToken(token, env, fetcher) {
         apikey: env.SUPABASE_PUBLISHABLE_KEY,
         authorization: "Bearer " + token
       },
-      redirect: "error"
+      // Do not forward a bearer token through an upstream redirect. Inspect
+      // redirects explicitly so they are distinguishable from network errors.
+      redirect: "manual"
     });
   } catch (error) {
     error.identityStage = "fetch";
     throw error;
   }
 
+  if (response.status >= 300 && response.status < 400) {
+    const error = new Error("Supabase Auth endpoint redirected.");
+    error.identityStage = "redirect";
+    error.identityStatus = response.status;
+    throw error;
+  }
   if (!response.ok) return null;
   try {
     const user = await response.json();
@@ -210,8 +236,8 @@ export function createWorker({ fetcher = fetch } = {}) {
         try {
           user = await validateAccessToken(token, env, fetcher);
         } catch (error) {
-          const diagnostic = validationDiagnostic(error);
-          const detail = [diagnostic.stage, diagnostic.errorType, diagnostic.causeType, diagnostic.causeCode].filter(Boolean).join("/");
+          const diagnostic = validationDiagnostic(error, env);
+          const detail = [diagnostic.stage, diagnostic.errorType, diagnostic.causeType, diagnostic.causeCode, diagnostic.failureKind, diagnostic.httpStatus, diagnostic.supabaseHost].filter(Boolean).join("/");
           return json({
             error: "Identity service is temporarily unavailable (" + detail + ").",
             diagnostic
@@ -245,8 +271,8 @@ export function createWorker({ fetcher = fetch } = {}) {
         try {
           user = await validateAccessToken(body.accessToken, env, fetcher);
         } catch (error) {
-          const diagnostic = validationDiagnostic(error);
-          const detail = [diagnostic.stage, diagnostic.errorType, diagnostic.causeType, diagnostic.causeCode].filter(Boolean).join("/");
+          const diagnostic = validationDiagnostic(error, env);
+          const detail = [diagnostic.stage, diagnostic.errorType, diagnostic.causeType, diagnostic.causeCode, diagnostic.failureKind, diagnostic.httpStatus, diagnostic.supabaseHost].filter(Boolean).join("/");
           return json({
             error: "Supabase identity validation is temporarily unavailable (" + detail + ").",
             diagnostic

@@ -43,6 +43,7 @@ test("validates the central access token and issues an encrypted shared HttpOnly
   assert.equal(cookie.includes(validToken), false);
   assert.equal(calls[0].url, "https://project.supabase.co/auth/v1/user");
   assert.equal(calls[0].options.headers.authorization, "Bearer " + validToken);
+  assert.equal(calls[0].options.redirect, "manual");
 });
 
 test("session creation reports missing cookie encryption configuration before contacting Supabase", async () => {
@@ -88,12 +89,15 @@ test("session creation exposes sanitized Supabase network diagnostics without le
   }), env);
   assert.equal(response.status, 503);
   const result = await response.json();
-  assert.equal(result.error, "Supabase identity validation is temporarily unavailable (fetch/TypeError/Error/ECONNRESET).");
+  assert.equal(result.error, "Supabase identity validation is temporarily unavailable (fetch/TypeError/Error/ECONNRESET/connection/project.supabase.co).");
   assert.deepEqual(result.diagnostic, {
     stage: "fetch",
     errorType: "TypeError",
     causeType: "Error",
-    causeCode: "ECONNRESET"
+    causeCode: "ECONNRESET",
+    failureKind: "connection",
+    httpStatus: null,
+    supabaseHost: "project.supabase.co"
   });
   const serialized = JSON.stringify(result);
   assert.equal(serialized.includes(validToken), false);
@@ -176,4 +180,45 @@ test("Supabase outages do not invalidate the shared cookie", async () => {
   }), env);
   assert.equal(response.status, 503);
   assert.equal(response.headers.has("set-cookie"), false);
+});
+
+test("Supabase redirects are reported distinctly without following the redirect", async () => {
+  let requestedOptions;
+  const app = createWorker({
+    fetcher: async (_url, options) => {
+      requestedOptions = options;
+      return new Response(null, {
+        status: 307,
+        headers: { location: "https://unexpected.example/auth/v1/user" }
+      });
+    }
+  });
+  const response = await app.fetch(new Request("https://identity-hub.quriospace.workers.dev/api/session", {
+    method: "POST",
+    headers: { origin: "https://identity-hub.quriospace.workers.dev", "content-type": "application/json" },
+    body: JSON.stringify({ accessToken: validToken })
+  }), env);
+  assert.equal(response.status, 503);
+  assert.equal(requestedOptions.redirect, "manual");
+  const result = await response.json();
+  assert.equal(result.diagnostic.stage, "redirect");
+  assert.equal(result.diagnostic.httpStatus, 307);
+  assert.equal(result.diagnostic.supabaseHost, "project.supabase.co");
+  assert.equal(result.error, "Supabase identity validation is temporarily unavailable (redirect/Error/307/project.supabase.co).");
+  assert.equal(JSON.stringify(result).includes("unexpected.example"), false);
+});
+
+test("Supabase DNS failures are classified without exposing the underlying error message", async () => {
+  const cause = Object.assign(new Error("getaddrinfo ENOTFOUND secret-project.supabase.co"), { code: "ENOTFOUND" });
+  const failure = Object.assign(new TypeError("fetch failed"), { cause });
+  const app = createWorker({ fetcher: async () => { throw failure; } });
+  const response = await app.fetch(new Request("https://identity-hub.quriospace.workers.dev/api/session", {
+    method: "POST",
+    headers: { origin: "https://identity-hub.quriospace.workers.dev", "content-type": "application/json" },
+    body: JSON.stringify({ accessToken: validToken })
+  }), env);
+  const result = await response.json();
+  assert.equal(result.diagnostic.failureKind, "dns");
+  assert.equal(result.diagnostic.causeCode, "ENOTFOUND");
+  assert.equal(result.error.includes("secret-project"), false);
 });
