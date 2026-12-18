@@ -17,6 +17,8 @@ function normalizeUser(user) {
   return Object.freeze({
     id: user.id,
     email: user.email || null,
+    pendingEmail: user.new_email || null,
+    emailConfirmedAt: user.email_confirmed_at || null,
     isAnonymous: user.is_anonymous === true,
     createdAt: user.created_at || null,
     displayName: user.user_metadata?.full_name || user.user_metadata?.name || null
