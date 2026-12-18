@@ -11,7 +11,7 @@ export function createIdentitySessionFlow({
   let completion = null;
 
   async function completeAuthentication(session) {
-    if (!session?.access_token) return;
+    if (!session?.accessToken) return;
     if (completion) return completion;
 
     completion = (async () => {
@@ -30,7 +30,7 @@ export function createIdentitySessionFlow({
 
   async function handleAuthStateChange(event, session) {
     try {
-      // Supabase can finish the email-confirmation PKCE exchange after the
+      // The identity provider can finish the email-confirmation callback after the
       // initial getSession() check. SIGNED_IN must run the same completion
       // path as a password login so the shared cookie is issued and the
       // original consumer app receives control again.

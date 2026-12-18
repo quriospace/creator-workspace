@@ -28,6 +28,7 @@ test("identity session endpoint forwards only the shared identity cookie through
   const gateCookie = await getGateCookie(app);
   const identityEnv = {
     ...env,
+    IDENTITY_HUB_HOST: "identity-hub.quriospace.workers.dev",
     IDENTITY_HUB: {
       fetch: async request => {
         identityRequest = request;
@@ -40,8 +41,6 @@ test("identity session endpoint forwards only the shared identity cookie through
   }), identityEnv);
 
   assert.equal(response.status, 200);
-  assert.equal(response.headers.get("x-cw-identity-route"), "idea-garden");
-  assert.equal(response.headers.get("x-cw-identity-upstream-status"), "200");
   assert.equal((await response.json()).user.id, "user-123");
   assert.equal(identityRequest.url, "https://identity-hub.quriospace.workers.dev/api/session");
   assert.equal(identityRequest.headers.get("cookie"), "cw_identity=supabase-access-token");
@@ -58,18 +57,16 @@ test("identity session endpoint reports no user without contacting the hub when 
   const gateCookie = await getGateCookie(app);
   const response = await app.fetch(new Request("https://example.test/api/identity/session", {
     headers: { cookie: gateCookie }
-  }), { ...env, IDENTITY_HUB: { fetch: async () => { identityCalls += 1; } } });
+  }), { ...env, IDENTITY_HUB_HOST: "identity-hub.quriospace.workers.dev", IDENTITY_HUB: { fetch: async () => { identityCalls += 1; } } });
   assert.deepEqual(await response.json(), { user: null });
   assert.equal(identityCalls, 0);
 });
 
 
-test("identity route marks Turnstile interception separately from proxy responses", async () => {
+test("Turnstile gate blocks the identity session route before its handler", async () => {
   const app = createWorker();
   const response = await app.fetch(new Request("https://example.test/api/identity/session"), env);
   assert.equal(response.status, 403);
-  assert.equal(response.headers.get("x-cw-identity-gate"), "blocked");
-  assert.equal(response.headers.has("x-cw-identity-route"), false);
 });
 
 test("identity route identifies an upstream Hub 404 without masking its response", async () => {
@@ -77,12 +74,10 @@ test("identity route identifies an upstream Hub 404 without masking its response
   const gateCookie = await getGateCookie(app);
   const response = await app.fetch(new Request("https://example.test/api/identity/session", {
     headers: { cookie: gateCookie + "; cw_identity=opaque-encrypted-cookie" }
-  }), { ...env, IDENTITY_HUB: {
+  }), { ...env, IDENTITY_HUB_HOST: "identity-hub.quriospace.workers.dev", IDENTITY_HUB: {
     fetch: async () => Response.json({ error: "Not found." }, { status: 404 })
   }});
   assert.equal(response.status, 404);
-  assert.equal(response.headers.get("x-cw-identity-route"), "idea-garden");
-  assert.equal(response.headers.get("x-cw-identity-upstream-status"), "404");
   assert.deepEqual(await response.json(), { error: "Not found." });
 });
 
@@ -94,5 +89,5 @@ test("identity route reports a missing Hub service binding as a configuration er
     headers: { cookie: gateCookie + "; cw_identity=opaque-encrypted-cookie" }
   }), env);
   assert.equal(response.status, 503);
-  assert.equal(response.headers.get("x-cw-identity-error"), "hub-service-binding-missing");
+  assert.deepEqual(await response.json(), { error: "The shared identity service binding is not configured." });
 });

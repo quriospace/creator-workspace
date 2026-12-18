@@ -87,16 +87,17 @@ jobs:
           TURNSTILE_SITE_KEY: ${{ vars.DEVELOPMENT_VITE_TURNSTILE_SITE_KEY }}
           TURNSTILE_SECRET_KEY: ${{ secrets.DEVELOPMENT_TURNSTILE_SECRET_KEY }}
           TURNSTILE_SESSION_SECRET: ${{ secrets.DEVELOPMENT_TURNSTILE_SESSION_SECRET }}
-          SUPABASE_URL: ${{ vars.DEVELOPMENT_VITE_SUPABASE_URL }}
-          SUPABASE_PUBLISHABLE_KEY: ${{ vars.DEVELOPMENT_VITE_SUPABASE_PUBLISHABLE_KEY }}
-          SUPABASE_TURNSTILE_SITE_KEY: ${{ vars.DEVELOPMENT_VITE_TURNSTILE_SITE_KEY }}
-          APP_CONFIG_SUPABASE_URL: ${{ vars.DEVELOPMENT_VITE_SUPABASE_URL }}
-          APP_CONFIG_SUPABASE_PUBLISHABLE_KEY: ${{ vars.DEVELOPMENT_VITE_SUPABASE_PUBLISHABLE_KEY }}
-          APP_CONFIG_SUPABASE_TURNSTILE_SITE_KEY: ${{ vars.DEVELOPMENT_VITE_TURNSTILE_SITE_KEY }}
+          IDENTITY_PROVIDER_URL: ${{ vars.DEVELOPMENT_VITE_SUPABASE_URL }}
+          IDENTITY_PROVIDER_PUBLISHABLE_KEY: ${{ vars.DEVELOPMENT_VITE_SUPABASE_PUBLISHABLE_KEY }}
+          IDENTITY_TURNSTILE_SITE_KEY: ${{ vars.DEVELOPMENT_VITE_TURNSTILE_SITE_KEY }}
+          APP_CONFIG_IDENTITY_PROVIDER_URL: ${{ vars.DEVELOPMENT_VITE_SUPABASE_URL }}
+          APP_CONFIG_IDENTITY_PROVIDER_PUBLISHABLE_KEY: ${{ vars.DEVELOPMENT_VITE_SUPABASE_PUBLISHABLE_KEY }}
+          APP_CONFIG_IDENTITY_TURNSTILE_SITE_KEY: ${{ vars.DEVELOPMENT_VITE_TURNSTILE_SITE_KEY }}
           APP_CONFIG_IDENTITY_HUB_URL: https://identity-hub.quriospace.workers.dev
           IDENTITY_COOKIE_SECRET: ${{ secrets.DEVELOPMENT_IDENTITY_COOKIE_SECRET }}
           IDENTITY_HUB_URL: https://identity-hub.quriospace.workers.dev
           IDENTITY_COOKIE_DOMAIN: quriospace.workers.dev
+          IDENTITY_HUB_HOST: identity-hub.quriospace.workers.dev
           IDENTITY_ALLOWED_APP_ORIGINS: '["https://idea-garden.quriospace.workers.dev"]'
           SOURCE_COMMIT: ${{ steps.pr.outputs.head_sha }}
           RESULT_FILE: ${{ runner.temp }}/app-preview-result.json
@@ -104,9 +105,9 @@ jobs:
           set -euo pipefail
           case "$APP_PATH" in
             packages/apps/identity-hub)
-              test -n "$SUPABASE_URL" || { echo "Missing repository variable DEVELOPMENT_VITE_SUPABASE_URL"; exit 1; }
-              test -n "$SUPABASE_PUBLISHABLE_KEY" || { echo "Missing repository variable DEVELOPMENT_VITE_SUPABASE_PUBLISHABLE_KEY"; exit 1; }
-              test -n "$SUPABASE_TURNSTILE_SITE_KEY" || { echo "Missing repository variable DEVELOPMENT_VITE_TURNSTILE_SITE_KEY"; exit 1; }
+              test -n "$IDENTITY_PROVIDER_URL" || { echo "Missing repository variable DEVELOPMENT_VITE_SUPABASE_URL"; exit 1; }
+              test -n "$IDENTITY_PROVIDER_PUBLISHABLE_KEY" || { echo "Missing repository variable DEVELOPMENT_VITE_SUPABASE_PUBLISHABLE_KEY"; exit 1; }
+              test -n "$IDENTITY_TURNSTILE_SITE_KEY" || { echo "Missing repository variable DEVELOPMENT_VITE_TURNSTILE_SITE_KEY"; exit 1; }
               test -n "$IDENTITY_COOKIE_DOMAIN" || { echo "Identity cookie domain is required"; exit 1; }
               test -n "$IDENTITY_ALLOWED_APP_ORIGINS" || { echo "Identity redirect allowlist is required"; exit 1; }
               test -n "$IDENTITY_COOKIE_SECRET" || { echo "Missing repository secret DEVELOPMENT_IDENTITY_COOKIE_SECRET"; exit 1; }

@@ -6,9 +6,11 @@ import { build } from "esbuild";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const output = path.join(root, "dist");
 const publicConfig = {
-  supabaseUrl: process.env.SUPABASE_URL || "",
-  supabasePublishableKey: process.env.SUPABASE_PUBLISHABLE_KEY || "",
-  turnstileSiteKey: process.env.SUPABASE_TURNSTILE_SITE_KEY || ""
+  identityProvider: {
+    url: process.env.IDENTITY_PROVIDER_URL || "",
+    publishableKey: process.env.IDENTITY_PROVIDER_PUBLISHABLE_KEY || ""
+  },
+  turnstileSiteKey: process.env.IDENTITY_TURNSTILE_SITE_KEY || ""
 };
 
 await rm(output, { recursive: true, force: true });

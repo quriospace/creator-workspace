@@ -2,94 +2,92 @@
 
 ## Architecture
 
-Supabase Auth is the single identity authority. Package-based applications do not create independent Supabase clients or persist their own refresh tokens.
+Package-based applications share one identity through a central Identity Hub. Supabase is the current identity authority, but its SDK and API details are isolated behind a provider package.
 
-The architecture has three pieces:
+The implementation has four boundaries:
 
-1. The reusable identity capability and consumer client define the app-facing identity contract.
-2. The Identity Hub is a separately deployed application. It owns the Supabase browser session, refresh-token persistence, anonymous identity, email/password signup and login, guest-account upgrade, password recovery and sign-out.
-3. Each consumer app Worker forwards the shared identity cookie to the Hub through a Cloudflare Worker Service Binding. The Hub validates the access token with the identity authority and returns a minimal user profile to that app.
+1. **Identity provider —** `@creator-workspace/provider-supabase-identity` owns the Supabase JS SDK, Supabase Auth method mapping, session/user normalization, and server-side access-token validation. The provider exposes a provider-neutral auth contract to the capability and a separate Worker verifier entry point.
+2. **Identity capability —** `@creator-workspace/capability-identity` validates identity operation inputs, enforces feature flags and CAPTCHA requirements, preserves the guest user ID during upgrade, and exposes the provider-neutral auth operations. It does not import the Supabase SDK or use Supabase-specific response shapes.
+3. **Identity Hub —** the independently deployed Hub composes the capability with the selected identity provider. It owns the browser session, refresh-token persistence, authentication UI, and shared-cookie lifecycle. Its application code does not import the Supabase SDK.
+4. **Consumer applications —** apps use the provider-neutral consumer client and Worker session handler. They do not install Supabase credentials, create an auth client, or receive refresh tokens.
+
+To change identity providers, implement the same provider contract and wire that provider into the Hub. The capability and consumer applications should not need provider-specific changes.
+
+## Authentication experience
+
+- Continue as guest creates an anonymous identity.
+- Create account and Log in use email/password.
+- Upgrade guest identity adds email/password to the existing anonymous user and must preserve its user ID.
+- Password recovery returns to the Hub.
+- Sign out clears the Hub's local session and the shared cookie.
+- Login, signup and guest authentication return to the requesting app after successful authentication.
+- Manage account and Upgrade guest account remain in the Hub. When a validated `returnTo` URL is present, the Hub displays **Go to app** beside **Sign out**; the user chooses when to return. The Hub never displays an unvalidated return URL as a link.
+
+The guest-upgrade form asks for a new password. If the provider reports password reuse, the Hub explains that a different password is required and that the guest identity has not been changed. Do not retry with a different identity or create a replacement user to work around that response.
 
 ## Cross-app session
 
-The Hub stores the Supabase session on its own origin. After authentication it validates the access token against Supabase and sets a short-lived HttpOnly, Secure, SameSite=Lax cookie scoped to the shared parent domain. The cookie value is AES-GCM encrypted with a Hub-only secret. Consumer apps can forward the opaque cookie but cannot read the Supabase access token. Consumer apps never receive the refresh token.
+The Hub stores the provider session on its own origin. After authentication it validates the access token and sets a short-lived HttpOnly, Secure, SameSite=Lax cookie scoped to the shared parent domain. The cookie value is AES-GCM encrypted with a Hub-only secret. Consumer apps can forward the opaque cookie but cannot read the access token. Consumer apps never receive the refresh token.
 
-The cookie contains only the short-lived Supabase access token. If it expires, the consumer app sends the browser back to the Hub; the Hub restores and refreshes its own Supabase session and renews the shared cookie. Logout at the Hub clears the shared cookie and the Hub's local Supabase session. Consumer apps re-check identity on page load and when the page regains focus.
+Each consumer Worker forwards the cookie to the Hub through a Cloudflare Worker Service Binding. The synthetic request hostname is configured as `IDENTITY_HUB_HOST` so the Hub validates the request against the correct cookie parent domain. The Service Binding is the network route; the hostname is request context, not a public URL fetch.
 
-All participating applications must be HTTPS subdomains of the configured cookie domain. The Development setup uses identity-hub.quriospace.workers.dev and the shared quriospace.workers.dev parent. A production custom domain can replace this configuration. The Hub's redirect endpoint allows only exact HTTPS origins listed in IDENTITY_ALLOWED_APP_ORIGINS.
+The Hub validates every access token through the identity provider before returning a minimal user profile. If the token expires, the consumer app sends the browser to the Hub; the Hub restores or refreshes its own session, renews the cookie and returns the user to the requesting app. Consumer apps re-check identity on page load and when the page regains focus.
 
-## User experience
-
-- Continue as guest creates a Supabase anonymous user.
-- Create account creates an email/password user.
-- Log in authenticates an existing email/password user.
-- A guest can upgrade to email/password without changing the Supabase user ID.
-- Password recovery returns to the central Hub.
-- Sign out clears the central session so other apps stop recognizing it.
-- A successful auth flow returns the user to the requesting app.
-
-Supabase email confirmation and password recovery redirect URLs must be permitted by the Supabase Auth redirect allowlist. For Development, add https://identity-hub.quriospace.workers.dev/**. Configure Supabase Auth CAPTCHA to use Cloudflare Turnstile; the CAPTCHA secret remains in Supabase. The Cloudflare Turnstile widget's allowed hostnames must include identity-hub.quriospace.workers.dev as well as any app origins that render their own widgets. The Hub sends a fresh CAPTCHA token with anonymous sign-in, signup, password login, password recovery and account upgrade.
+All participating applications must be HTTPS subdomains of the configured shared cookie domain. Development uses `quriospace.workers.dev`; Production can use a custom shared domain. The Hub's redirect endpoint permits only exact HTTPS origins in `IDENTITY_ALLOWED_APP_ORIGINS`.
 
 ## Security boundaries
 
-- The refresh token remains in Supabase JS storage on the Identity Hub origin. It is never passed to consumer apps or placed in a URL.
+- The refresh token remains in provider-managed browser storage on the Identity Hub origin. It is never passed to consumer apps or placed in a URL.
 - The shared cookie is HttpOnly, Secure, SameSite=Lax, parent-domain scoped and encrypted with a Hub-only secret.
-- The Hub validates every access token with Supabase before issuing or returning identity.
-- Redirects are checked against exact HTTPS application origins; never accept arbitrary return URLs.
-- The app-facing endpoint returns only user identity metadata. This is not authorization.
+- The Hub validates access tokens through the identity provider before issuing or returning identity.
+- Redirects are validated against exact HTTPS application origins; never accept arbitrary return URLs.
+- The app-facing endpoint returns identity metadata only. Identity is not authorization.
 - Database access, user-owned data, memberships and application permissions remain deferred. Later database integration must enforce ownership and authorization server-side with RLS.
-- The shared cookie domain must be a registrable parent domain controlled by the workspace. All apps must remain beneath that domain.
+- The shared cookie domain must be a registrable parent domain controlled by the workspace.
 
-## Worker-to-Worker routing and Development configuration
+## Provider contract and package ownership
 
-Idea Garden declares a Cloudflare Service Binding named `IDENTITY_HUB` targeting the Worker service `identity-hub` in its `wrangler.jsonc`. Its session handler calls `env.IDENTITY_HUB.fetch()` and forwards only the opaque `cw_identity` cookie. It does not make a public `workers.dev` URL request and does not need an `IDENTITY_SERVICE_URL` runtime variable. The binding is an infrastructure connection, not an application capability or a Supabase setting.
+The provider package owns all Supabase-specific code:
 
-Deploy packages/apps/identity-hub before packages/apps/idea-garden so the target Worker exists. The Preview workflow checks the Hub's public health endpoint before deploying Idea Garden. The public Hub URL remains the browser's authentication/redirect destination; server-to-server session requests use the Service Binding.
+- Browser client construction and persistence options.
+- Mapping Supabase Auth operations to the neutral provider contract.
+- Mapping provider user/session objects to stable camelCase identity objects.
+- Worker-side access-token validation, including Supabase endpoint construction and sanitized provider diagnostics.
 
-The Development workflow configures:
-- Identity Hub browser URL: https://identity-hub.quriospace.workers.dev
-- Shared cookie domain: quriospace.workers.dev
-- Allowed consumer origin: https://idea-garden.quriospace.workers.dev
+The capability owns generic input validation, CAPTCHA requirements, feature flags and guest-ID preservation. The Hub owns UI, redirects, cookie encryption and session endpoints. The consumer client owns only app-local session lookup and construction of Hub navigation URLs.
 
-The Hub build uses the public Supabase URL, publishable key and Turnstile site key. Its Worker receives the Supabase URL and publishable key as runtime variables and IDENTITY_COOKIE_SECRET as a Worker secret. No Supabase service-role key or CAPTCHA secret is needed by the Hub Worker.
+The Hub package depends on the identity capability and identity provider. The provider package alone depends on `@supabase/supabase-js`. Do not add Supabase SDK dependencies to application or capability packages.
 
+## Development configuration
 
-## Provider isolation
+Deploy `packages/apps/identity-hub` before `packages/apps/idea-garden`. The Preview workflow checks the Hub's health endpoint before deploying Idea Garden.
 
-The consumer-facing identity client and Worker session handler are provider-neutral: consumer apps do not import the Supabase SDK or hold Supabase credentials.
+Identity Hub configuration:
 
-The current Hub-side implementation is not yet fully provider-isolated. The identity capability currently accepts a Supabase client and calls Supabase-specific Auth methods, while the Hub creates that client directly. Before this architecture is considered complete, move the Supabase SDK and its method mapping into a dedicated `provider-supabase-auth` package. The identity capability should depend on a stable provider-neutral auth contract, and the Hub should consume that contract rather than importing Supabase directly. This keeps Supabase replaceable without changing the Hub's identity flows or any consumer app.
+- `IDENTITY_PROVIDER_URL` and `IDENTITY_PROVIDER_PUBLISHABLE_KEY` are provider configuration supplied to the Hub Worker.
+- `IDENTITY_TURNSTILE_SITE_KEY` is a public build-time setting used by the Hub's CAPTCHA widget.
+- `IDENTITY_COOKIE_DOMAIN` is the shared parent domain.
+- `IDENTITY_ALLOWED_APP_ORIGINS` is the exact HTTPS origin allowlist.
+- `IDENTITY_COOKIE_SECRET` is a private Worker secret of at least 32 characters.
+
+Idea Garden configuration:
+
+- `IDENTITY_HUB_URL` is the browser's Hub URL.
+- `IDENTITY_HUB_HOST` is the Hub hostname used as request context over the Service Binding.
+- `IDENTITY_HUB` is the Cloudflare Service Binding to the `identity-hub` Worker.
+
+The Development Supabase Auth project must have anonymous and email/password sign-in enabled, Cloudflare Turnstile configured as its CAPTCHA provider, and the Hub URL allowed for email confirmation and password recovery redirects. Add `https://identity-hub.quriospace.workers.dev/**` to the Supabase Auth redirect allowlist and add the Hub hostname to the Turnstile widget's allowed hostnames. The CAPTCHA secret remains configured in Supabase; it is not sent to the Hub.
 
 ## Troubleshooting
 
-### Turnstile challenge request returns HTTP 401
+### Turnstile challenge fails
 
-A request to `challenges.cloudflare.com/cdn-cgi/challenge-platform` fails before Supabase Auth can process the signup or login. First check the Cloudflare Turnstile widget configuration:
+Confirm that the Hub build uses the site key for the widget whose allowed hostnames include `identity-hub.quriospace.workers.dev`. Confirm that Supabase Auth CAPTCHA uses the matching Turnstile secret. A healthy Hub Worker does not prove that the browser challenge completed.
 
-- Add `identity-hub.quriospace.workers.dev` to the widget's allowed hostnames. The Hub is where the identity CAPTCHA is rendered.
-- Confirm the Hub build uses the site key belonging to that same widget.
-- Confirm Supabase Auth CAPTCHA is configured with the matching Turnstile secret.
-- Retry and note the Cloudflare error code shown by the Hub if the widget's error callback fires. The code is more useful than the generic 401 alone.
+### Identity Hub session returns HTTP 503
 
-A successful Hub page load or health check does not prove that the Turnstile widget can complete its browser challenge.
+The Hub returns a sanitized provider diagnostic containing the stage, error class, bounded network failure category, optional HTTP status and provider hostname. It never returns raw exception messages, access tokens, API keys or redirect locations. Confirm the provider URL and publishable key configuration before investigating the network failure.
 
-### Idea Garden cannot reach the Identity Hub
+### Idea Garden cannot reach the Hub
 
-The consumer Worker must be deployed with the `IDENTITY_HUB` Service Binding targeting the `identity-hub` Worker service. A missing binding returns HTTP 503 with `x-cw-identity-error: hub-service-binding-missing`. An upstream status is returned with `x-cw-identity-upstream-status`. Do not configure Supabase redirect URLs to solve a Worker-to-Worker routing failure; those URLs only govern browser authentication redirects.
-
-### Identity Hub Supabase validation returns HTTP 503
-
-The Hub's `POST /api/session` response includes a sanitized `diagnostic` object when the Supabase Auth user-validation request throws. The same fields are written to the Identity Hub Worker logs:
-
-- `stage`: `url`, `fetch`, or `response`, identifying which part of validation failed.
-- `errorType`: exception class (for example, `TypeError`).
-- `causeType`: underlying cause class when available.
-- `causeCode`: machine-readable network error code when available (for example, `ECONNRESET`).
-
-These fields intentionally exclude raw exception messages, request URLs, access tokens and API keys. Use the cause code and exception types to identify DNS, connection, TLS or upstream failures. If the cause fields are absent, inspect the Worker log entry and verify that the runtime supports exposing a structured cause for the thrown error. Do not enable raw exception logging or return credentials to the browser.
-
-### Idea Garden config.js syntax error
-
-The Hub URL is emitted as a JavaScript module during the Idea Garden build. The build must write a real newline after the module export, not the two literal characters `\\n`. The lifecycle test imports the generated module so malformed JavaScript is caught before deployment.
-
-Idea Garden's deployed revision is reported through a Worker runtime binding. The deployment verifier retries the health check briefly because a successful Cloudflare deployment can become visible at the edge after the deployment command returns.
+Check that the consumer Worker has the `IDENTITY_HUB` Service Binding and that `IDENTITY_HUB_HOST` matches the Hub hostname under the shared cookie domain. The Service Binding is not replaced by a public `workers.dev` fetch and this failure is unrelated to Supabase Auth redirect settings.

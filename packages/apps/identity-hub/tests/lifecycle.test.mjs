@@ -7,9 +7,9 @@ import { build, validate } from "../platform/lifecycle.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const publicConfig = {
-  APP_CONFIG_SUPABASE_URL: "https://identity-preview.example.supabase.co",
-  APP_CONFIG_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test_key",
-  APP_CONFIG_SUPABASE_TURNSTILE_SITE_KEY: "1x00000000000000000000AA"
+  APP_CONFIG_IDENTITY_PROVIDER_URL: "https://identity-preview.example.supabase.co",
+  APP_CONFIG_IDENTITY_PROVIDER_PUBLISHABLE_KEY: "sb_publishable_test_key",
+  APP_CONFIG_IDENTITY_TURNSTILE_SITE_KEY: "1x00000000000000000000AA"
 };
 
 test("Identity Hub lifecycle validates its central-app boundary and public build settings", async () => {
@@ -21,7 +21,7 @@ test("Identity Hub lifecycle validates its central-app boundary and public build
   assert.deepEqual(await validate(context), { valid: true, centralIdentityAuthority: true });
   await assert.rejects(
     validate({ ...context, environment: {} }),
-    /APP_CONFIG_SUPABASE_URL/
+    /APP_CONFIG_IDENTITY_PROVIDER_URL/
   );
   await assert.rejects(
     validate({ ...context, capabilities: { unexpected: {} } }),
@@ -29,7 +29,7 @@ test("Identity Hub lifecycle validates its central-app boundary and public build
   );
 });
 
-test("Identity Hub lifecycle forwards only public Supabase settings into the browser build", async () => {
+test("Identity Hub lifecycle emits provider-neutral public settings into the browser build", async () => {
   const keys = Object.keys(publicConfig);
   const previous = Object.fromEntries(keys.map(key => [key, process.env[key]]));
   Object.assign(process.env, publicConfig);
@@ -39,9 +39,14 @@ test("Identity Hub lifecycle forwards only public Supabase settings into the bro
       source: { commit: "identity-build-test" }
     });
     const config = await readFile(path.join(root, "dist", "config.js"), "utf8");
-    assert.match(config, /identity-preview\.example\.supabase\.co/);
-    assert.match(config, /sb_publishable_test_key/);
-    assert.match(config, /1x00000000000000000000AA/);
+    const settings = JSON.parse(config.replace(/^export default /, "").replace(/;\s*$/, ""));
+    assert.deepEqual(settings.identityProvider, {
+      url: "https://identity-preview.example.supabase.co",
+      publishableKey: "sb_publishable_test_key"
+    });
+    assert.equal(settings.supabaseUrl, undefined);
+    assert.equal(settings.supabasePublishableKey, undefined);
+    assert.equal(settings.turnstileSiteKey, "1x00000000000000000000AA");
     assert.doesNotMatch(config, /IDENTITY_COOKIE_SECRET/);
   } finally {
     for (const key of keys) {

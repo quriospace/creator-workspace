@@ -25,6 +25,7 @@ jobs:
         run: |
           npm install --prefix packages/providers/cloudflare-deployment --no-audit --no-fund
           npm install --prefix packages/providers/cloudflare-turnstile --no-audit --no-fund
+          npm install --prefix packages/providers/supabase-identity --no-audit --no-fund
           npm install --prefix packages/platform --no-audit --no-fund
           npm install --prefix packages/runtime --no-audit --no-fund
           npm install --prefix packages/capabilities/idea-tags --no-audit --no-fund
@@ -38,6 +39,8 @@ jobs:
         run: npm test --prefix packages/providers/cloudflare-deployment
       - name: Test Cloudflare Turnstile provider
         run: npm test --prefix packages/providers/cloudflare-turnstile
+      - name: Test Supabase identity provider
+        run: npm test --prefix packages/providers/supabase-identity
       - name: Test capability runtime
         run: npm test --prefix packages/runtime
       - name: Test reference capability
@@ -52,9 +55,9 @@ jobs:
         run: npm test --prefix packages/apps/idea-garden
       - name: Verify independent Identity Hub build
         env:
-          SUPABASE_URL: https://identity-preview.example.supabase.co
-          SUPABASE_PUBLISHABLE_KEY: sb_publishable_validation_placeholder
-          SUPABASE_TURNSTILE_SITE_KEY: 1x00000000000000000000AA
+          IDENTITY_PROVIDER_URL: https://identity-preview.example.supabase.co
+          IDENTITY_PROVIDER_PUBLISHABLE_KEY: sb_publishable_validation_placeholder
+          IDENTITY_TURNSTILE_SITE_KEY: 1x00000000000000000000AA
         run: npm run build --prefix packages/apps/identity-hub
       - name: Verify independent Idea Garden build
         env:

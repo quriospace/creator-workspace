@@ -1,8 +1,20 @@
-function requireAuth(client) {
-  if (!client?.auth || typeof client.auth.getSession !== "function") {
-    throw new TypeError("Identity capability requires a Supabase client.");
+function requireProvider(provider) {
+  const methods = [
+    "getSession",
+    "getUser",
+    "onAuthStateChange",
+    "signInAnonymously",
+    "signUp",
+    "signInWithPassword",
+    "resetPasswordForEmail",
+    "updatePassword",
+    "upgradeAnonymousWithPassword",
+    "signOut"
+  ];
+  if (!provider || methods.some(method => typeof provider[method] !== "function")) {
+    throw new TypeError("Identity capability requires a provider implementing the identity auth contract.");
   }
-  return client.auth;
+  return provider;
 }
 
 function requireCaptcha(token) {
@@ -24,93 +36,68 @@ function requireNewPassword(password) {
 }
 
 export function createIdentityCapability({
-  client,
+  provider,
   anonymousLogin = false,
   accountUpgrade = false
 } = {}) {
-  const auth = requireAuth(client);
+  const auth = requireProvider(provider);
 
   async function getSession() {
-    const { data, error } = await auth.getSession();
-    if (error) throw error;
-    return data.session;
+    return auth.getSession();
   }
 
   async function getUser() {
-    const { data, error } = await auth.getUser();
-    if (error) throw error;
-    return data.user;
+    return auth.getUser();
   }
 
   function onAuthStateChange(listener) {
     if (typeof listener !== "function") throw new TypeError("An auth-state listener is required.");
-    const { data, error } = auth.onAuthStateChange(listener);
-    if (error) throw error;
-    const subscription = data?.subscription;
-    if (!subscription || typeof subscription.unsubscribe !== "function") {
-      throw new Error("Supabase did not return an auth-state subscription.");
-    }
-    return () => subscription.unsubscribe();
+    return auth.onAuthStateChange(listener);
   }
 
   async function signInAnonymously(captchaToken) {
     if (!anonymousLogin) throw new Error("Anonymous identity is disabled for this application.");
     requireCaptcha(captchaToken);
-    const { data, error } = await auth.signInAnonymously({ options: { captchaToken } });
-    if (error) throw error;
-    if (!data.user?.is_anonymous || !data.session) {
-      throw new Error("Supabase did not create an anonymous session.");
+    const result = await auth.signInAnonymously({ captchaToken });
+    if (!result.user?.isAnonymous || !result.session) {
+      throw new Error("The identity provider did not create an anonymous session.");
     }
-    return data;
+    return result;
   }
 
   async function signUp({ email, password, captchaToken, emailRedirectTo } = {}) {
     requireEmail(email);
     requireNewPassword(password);
     requireCaptcha(captchaToken);
-    const { data, error } = await auth.signUp({
+    return auth.signUp({
       email: email.trim().toLowerCase(),
       password,
-      options: { captchaToken, ...(emailRedirectTo ? { emailRedirectTo } : {}) }
+      captchaToken,
+      emailRedirectTo
     });
-    if (error) throw error;
-    return data;
   }
 
   async function signInWithPassword({ email, password, captchaToken } = {}) {
     requireEmail(email);
     if (typeof password !== "string" || !password) throw new TypeError("A password is required.");
     requireCaptcha(captchaToken);
-    const { data, error } = await auth.signInWithPassword({
+    return auth.signInWithPassword({
       email: email.trim().toLowerCase(),
       password,
-      options: { captchaToken }
+      captchaToken
     });
-    if (error) throw error;
-    return data;
   }
 
   async function resetPasswordForEmail(email, { captchaToken, redirectTo } = {}) {
-    if (typeof email !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      throw new TypeError("A valid email address is required.");
-    }
+    requireEmail(email);
     requireCaptcha(captchaToken);
-    const { data, error } = await auth.resetPasswordForEmail(email.trim().toLowerCase(), {
-      captchaToken,
-      ...(redirectTo ? { redirectTo } : {})
-    });
-    if (error) throw error;
-    return data;
+    return auth.resetPasswordForEmail(email.trim().toLowerCase(), { captchaToken, redirectTo });
   }
 
   async function updatePassword(password, captchaToken) {
-    if (typeof password !== "string" || password.length < 8) {
-      throw new TypeError("A password of at least 8 characters is required.");
-    }
+    requireNewPassword(password);
     requireCaptcha(captchaToken);
-    const { data, error } = await auth.updateUser({ password }, { captchaToken });
-    if (error) throw error;
-    return data.user;
+    return auth.updatePassword(password, captchaToken);
   }
 
   async function upgradeAnonymousWithPassword({ email, password, captchaToken } = {}) {
@@ -119,21 +106,20 @@ export function createIdentityCapability({
     requireNewPassword(password);
     requireCaptcha(captchaToken);
     const user = await getUser();
-    if (!user?.is_anonymous) throw new Error("Only an anonymous identity can be upgraded.");
-    const { data, error } = await auth.updateUser(
-      { email: email.trim().toLowerCase(), password },
-      { captchaToken }
-    );
-    if (error) throw error;
-    if (!data.user || data.user.id !== user.id) {
-      throw new Error("Supabase did not preserve the anonymous user's identity during upgrade.");
+    if (!user?.isAnonymous) throw new Error("Only an anonymous identity can be upgraded.");
+    const upgraded = await auth.upgradeAnonymousWithPassword({
+      email: email.trim().toLowerCase(),
+      password,
+      captchaToken
+    });
+    if (!upgraded || upgraded.id !== user.id) {
+      throw new Error("The identity provider did not preserve the anonymous user's identity during upgrade.");
     }
-    return data.user;
+    return upgraded;
   }
 
   async function signOut() {
-    const { error } = await auth.signOut({ scope: "local" });
-    if (error) throw error;
+    return auth.signOut();
   }
 
   return Object.freeze({
@@ -187,7 +173,6 @@ export function createIdentityClient({
   return Object.freeze({ getSession, getAuthUrl, getLogoutUrl });
 }
 
-
 export function createIdentitySessionHandler() {
   return async function handleIdentitySession(request, env) {
     if (request.method !== "GET") {
@@ -202,33 +187,35 @@ export function createIdentitySessionHandler() {
         break;
       }
     }
-    const routeHeaders = { "cache-control": "no-store", "x-cw-identity-route": "idea-garden" };
-    if (!encryptedToken) {
-      return Response.json({ user: null }, { headers: routeHeaders });
-    }
+    const routeHeaders = { "cache-control": "no-store" };
+    if (!encryptedToken) return Response.json({ user: null }, { headers: routeHeaders });
     if (typeof env.IDENTITY_HUB?.fetch !== "function") {
       return Response.json(
         { error: "The shared identity service binding is not configured." },
-        { status: 503, headers: { ...routeHeaders, "x-cw-identity-error": "hub-service-binding-missing" } }
+        { status: 503, headers: routeHeaders }
+      );
+    }
+    const hubHost = String(env.IDENTITY_HUB_HOST || "");
+    if (!/^[a-z0-9.-]{1,253}$/i.test(hubHost)) {
+      return Response.json(
+        { error: "The shared identity service host is not configured." },
+        { status: 503, headers: routeHeaders }
       );
     }
     try {
-      const hubRequest = new Request("https://identity-hub.quriospace.workers.dev/api/session", {
+      const hubRequest = new Request("https://" + hubHost + "/api/session", {
         headers: { cookie: "cw_identity=" + encryptedToken }
       });
       const response = await env.IDENTITY_HUB.fetch(hubRequest);
-      const headers = new Headers(response.headers);
-      headers.set("x-cw-identity-route", "idea-garden");
-      headers.set("x-cw-identity-upstream-status", String(response.status));
       return new Response(response.body, {
         status: response.status,
         statusText: response.statusText,
-        headers
+        headers: response.headers
       });
     } catch {
       return Response.json(
         { error: "The shared identity service is unavailable." },
-        { status: 503, headers: { ...routeHeaders, "x-cw-identity-error": "hub-fetch-failed" } }
+        { status: 503, headers: routeHeaders }
       );
     }
   };

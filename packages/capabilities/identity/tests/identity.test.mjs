@@ -2,48 +2,45 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createIdentityCapability, createIdentityClient } from "../src/index.mjs";
 
-function createClient(overrides = {}) {
+function createProvider(overrides = {}) {
   const calls = [];
-  const anonymousUser = { id: "user-123", is_anonymous: true };
-  const auth = {
-    async getSession() { calls.push(["getSession"]); return { data: { session: { access_token: "session" } }, error: null }; },
-    async getUser() { calls.push(["getUser"]); return { data: { user: anonymousUser }, error: null }; },
-    onAuthStateChange(listener) {
-      calls.push(["onAuthStateChange", listener]);
-      return { data: { subscription: { unsubscribe() { calls.push(["unsubscribe"]); } } }, error: null };
-    },
-    async signInAnonymously(input) { calls.push(["signInAnonymously", input]); return { data: { user: anonymousUser, session: { access_token: "session" } }, error: null }; },
-    async signUp(input) { calls.push(["signUp", input]); return { data: { user: { id: "new-user" }, session: null }, error: null }; },
-    async signInWithPassword(input) { calls.push(["signInWithPassword", input]); return { data: { user: { id: "new-user" }, session: { access_token: "signed-in" } }, error: null }; },
-    async resetPasswordForEmail(email, options) { calls.push(["resetPasswordForEmail", email, options]); return { data: {}, error: null }; },
-    async updateUser(input, options) {
-      calls.push(["updateUser", input, options]);
-      return { data: { user: { id: "user-123", is_anonymous: false, email: input.email } }, error: null };
-    },
-    async signOut(options) { calls.push(["signOut", options]); return { error: null }; },
+  const anonymousUser = { id: "user-123", email: null, isAnonymous: true, createdAt: null, displayName: null };
+  const session = { accessToken: "access-token", user: anonymousUser };
+  const provider = {
+    async getSession() { calls.push(["getSession"]); return session; },
+    async getUser() { calls.push(["getUser"]); return anonymousUser; },
+    onAuthStateChange(listener) { calls.push(["onAuthStateChange", listener]); return () => calls.push(["unsubscribe"]); },
+    async signInAnonymously(input) { calls.push(["signInAnonymously", input]); return { user: anonymousUser, session }; },
+    async signUp(input) { calls.push(["signUp", input]); return { user: { id: "new-user" }, session: null }; },
+    async signInWithPassword(input) { calls.push(["signInWithPassword", input]); return { user: { id: "new-user" }, session }; },
+    async resetPasswordForEmail(email, options) { calls.push(["resetPasswordForEmail", email, options]); return {}; },
+    async updatePassword(password, captchaToken) { calls.push(["updatePassword", password, captchaToken]); return {}; },
+    async upgradeAnonymousWithPassword(input) { calls.push(["upgradeAnonymousWithPassword", input]); return { ...anonymousUser, isAnonymous: false, email: input.email }; },
+    async signOut() { calls.push(["signOut"]); },
     ...overrides
   };
-  return { client: { auth }, calls };
+  return { provider, calls, anonymousUser, session };
 }
 
-test("requires a Supabase Auth client", () => {
-  assert.throws(() => createIdentityCapability(), /requires a Supabase client/);
+test("requires a provider implementing the neutral identity auth contract", () => {
+  assert.throws(() => createIdentityCapability(), /provider implementing the identity auth contract/);
+  assert.throws(() => createIdentityCapability({ provider: {} }), /provider implementing the identity auth contract/);
 });
 
 test("anonymous sign-in is opt-in and requires a fresh CAPTCHA token", async () => {
-  const { client, calls } = createClient();
-  const identity = createIdentityCapability({ client });
+  const { provider, calls } = createProvider();
+  const identity = createIdentityCapability({ provider });
   await assert.rejects(identity.signInAnonymously("token"), /disabled/);
-  const enabled = createIdentityCapability({ client, anonymousLogin: true });
+  const enabled = createIdentityCapability({ provider, anonymousLogin: true });
   await assert.rejects(enabled.signInAnonymously(""), /CAPTCHA/);
   const result = await enabled.signInAnonymously("fresh-token");
-  assert.equal(result.user.is_anonymous, true);
-  assert.deepEqual(calls.at(-1), ["signInAnonymously", { options: { captchaToken: "fresh-token" } }]);
+  assert.equal(result.user.isAnonymous, true);
+  assert.deepEqual(calls.at(-1), ["signInAnonymously", { captchaToken: "fresh-token" }]);
 });
 
-test("signup, password login and password reset always require CAPTCHA", async () => {
-  const { client, calls } = createClient();
-  const identity = createIdentityCapability({ client });
+test("signup, password login and password reset require CAPTCHA and normalize email", async () => {
+  const { provider, calls } = createProvider();
+  const identity = createIdentityCapability({ provider });
   await assert.rejects(identity.signUp({ email: "guest@example.test", password: "long-password" }), /CAPTCHA/);
   await assert.rejects(identity.signInWithPassword({ email: "guest@example.test", password: "long-password" }), /CAPTCHA/);
   await assert.rejects(identity.resetPasswordForEmail("guest@example.test"), /CAPTCHA/);
@@ -51,22 +48,24 @@ test("signup, password login and password reset always require CAPTCHA", async (
   assert.deepEqual(calls.at(-1), ["signUp", {
     email: "guest@example.test",
     password: "long-password",
-    options: { captchaToken: "captcha", emailRedirectTo: "https://identity.example.test/" }
+    captchaToken: "captcha",
+    emailRedirectTo: "https://identity.example.test/"
   }]);
   await identity.signInWithPassword({ email: "guest@example.test", password: "short", captchaToken: "captcha" });
-  assert.equal(calls.at(-1)[0], "signInWithPassword");
-  assert.equal(calls.at(-1)[1].password, "short");
-  await identity.resetPasswordForEmail("guest@example.test", { captchaToken: "captcha", redirectTo: "https://identity.example.test/" });
-  assert.equal(calls.at(-1)[0], "resetPasswordForEmail");
-  await identity.updatePassword("new-password", "captcha");
-  assert.deepEqual(calls.at(-1), ["updateUser", { password: "new-password" }, { captchaToken: "captcha" }]);
+  assert.deepEqual(calls.at(-1), ["signInWithPassword", {
+    email: "guest@example.test", password: "short", captchaToken: "captcha"
+  }]);
+  await identity.resetPasswordForEmail(" Guest@Example.test ", { captchaToken: "captcha", redirectTo: "https://identity.example.test/" });
+  assert.deepEqual(calls.at(-1), ["resetPasswordForEmail", "guest@example.test", {
+    captchaToken: "captcha", redirectTo: "https://identity.example.test/"
+  }]);
 });
 
-test("exposes restored sessions, current users and removable auth-state subscriptions", async () => {
-  const { client, calls } = createClient();
-  const identity = createIdentityCapability({ client });
-  assert.equal((await identity.getSession()).access_token, "session");
-  assert.equal((await identity.getUser()).id, "user-123");
+test("exposes normalized sessions, users and removable auth-state subscriptions", async () => {
+  const { provider, calls, session, anonymousUser } = createProvider();
+  const identity = createIdentityCapability({ provider });
+  assert.deepEqual(await identity.getSession(), session);
+  assert.deepEqual(await identity.getUser(), anonymousUser);
   const unsubscribe = identity.onAuthStateChange(() => {});
   assert.equal(typeof unsubscribe, "function");
   unsubscribe();
@@ -74,31 +73,35 @@ test("exposes restored sessions, current users and removable auth-state subscrip
 });
 
 test("account upgrade is opt-in, requires CAPTCHA and preserves the anonymous user id", async () => {
-  const { client, calls } = createClient();
-  const disabled = createIdentityCapability({ client });
+  const { provider, calls } = createProvider();
+  const disabled = createIdentityCapability({ provider });
   await assert.rejects(disabled.upgradeAnonymousWithPassword({ email: "guest@example.test", password: "long-password", captchaToken: "captcha" }), /not enabled/);
-  const identity = createIdentityCapability({ client, accountUpgrade: true });
+  const identity = createIdentityCapability({ provider, accountUpgrade: true });
   await assert.rejects(identity.upgradeAnonymousWithPassword({ email: "guest@example.test", password: "long-password" }), /CAPTCHA/);
-  const upgraded = await identity.upgradeAnonymousWithPassword({ email: "guest@example.test", password: "long-password", captchaToken: "captcha" });
+  const upgraded = await identity.upgradeAnonymousWithPassword({ email: " Guest@Example.test ", password: "long-password", captchaToken: "captcha" });
   assert.equal(upgraded.id, "user-123");
-  assert.deepEqual(calls.at(-1), ["updateUser", { email: "guest@example.test", password: "long-password" }, { captchaToken: "captcha" }]);
+  assert.deepEqual(calls.at(-1), ["upgradeAnonymousWithPassword", {
+    email: "guest@example.test", password: "long-password", captchaToken: "captcha"
+  }]);
 });
 
 test("refuses to upgrade an already registered user", async () => {
-  const { client } = createClient({ async getUser() { return { data: { user: { id: "registered", is_anonymous: false } }, error: null }; } });
-  const identity = createIdentityCapability({ client, accountUpgrade: true });
-  await assert.rejects(identity.upgradeAnonymousWithPassword({ email: "user@example.test", password: "long-password", captchaToken: "captcha" }), /Only an anonymous identity/);
+  const { provider } = createProvider({
+    async getUser() { return { id: "registered", email: "person@example.test", isAnonymous: false }; }
+  });
+  const identity = createIdentityCapability({ provider, accountUpgrade: true });
+  await assert.rejects(identity.upgradeAnonymousWithPassword({
+    email: "person@example.test", password: "long-password", captchaToken: "captcha"
+  }), /Only an anonymous identity/);
 });
 
-test("propagates Supabase errors and signs out only the local central session", async () => {
-  const { client, calls } = createClient();
-  const identity = createIdentityCapability({ client });
+test("propagates provider errors and delegates sign-out to the provider", async () => {
+  const failure = new Error("identity provider unavailable");
+  const { provider, calls } = createProvider({ async getSession() { throw failure; } });
+  const identity = createIdentityCapability({ provider });
+  await assert.rejects(identity.getSession(), error => error === failure);
   await identity.signOut();
-  assert.deepEqual(calls.at(-1), ["signOut", { scope: "local" }]);
-  const failed = createIdentityCapability({
-    client: { auth: { async getSession() { return { data: { session: null }, error: new Error("auth unavailable") }; } } }
-  });
-  await assert.rejects(failed.getSession(), /auth unavailable/);
+  assert.deepEqual(calls.at(-1), ["signOut"]);
 });
 
 test("consumer identity client uses its app-local session endpoint and builds central auth URLs", async () => {
@@ -114,30 +117,30 @@ test("consumer identity client uses its app-local session endpoint and builds ce
   assert.throws(() => createIdentityClient({ identityHubUrl: "http://identity.example.test" }), /HTTPS/);
 });
 
-
-test("consumer Worker session handler forwards only the encrypted shared cookie", async () => {
+test("consumer Worker session handler forwards only the encrypted cookie through the configured Hub host", async () => {
   let forwarded;
-  const handler = (await import("../src/index.mjs")).createIdentitySessionHandler({
-    fetcher: async (url, options) => {
-      forwarded = { url: String(url), options };
-      return Response.json({ user: { id: "user-123" } });
-    }
-  });
+  const handler = (await import("../src/index.mjs")).createIdentitySessionHandler();
   const response = await handler(new Request("https://app.example.test/api/identity/session", {
     headers: { cookie: "other=ignore; cw_identity=opaque-encrypted-cookie" }
-  }), { IDENTITY_SERVICE_URL: "https://identity-hub.example.test" });
+  }), {
+    IDENTITY_HUB_HOST: "identity-hub.example.test",
+    IDENTITY_HUB: {
+      fetch: async request => {
+        forwarded = request;
+        return Response.json({ user: { id: "user-123" } });
+      }
+    }
+  });
   assert.equal(response.status, 200);
   assert.equal((await response.json()).user.id, "user-123");
   assert.equal(forwarded.url, "https://identity-hub.example.test/api/session");
-  assert.equal(forwarded.options.headers.cookie, "cw_identity=opaque-encrypted-cookie");
+  assert.equal(forwarded.headers.get("cookie"), "cw_identity=opaque-encrypted-cookie");
 });
 
-test("consumer Worker session handler returns anonymous state without an identity cookie", async () => {
-  const handler = (await import("../src/index.mjs")).createIdentitySessionHandler({
-    fetcher: async () => { throw new Error("must not call the hub"); }
-  });
+test("consumer Worker session handler does not contact the Hub without a cookie", async () => {
+  const handler = (await import("../src/index.mjs")).createIdentitySessionHandler();
   const response = await handler(new Request("https://app.example.test/api/identity/session"), {
-    IDENTITY_SERVICE_URL: "https://identity-hub.example.test"
+    IDENTITY_HUB: { fetch: async () => { throw new Error("must not call the hub"); } }
   });
   assert.deepEqual(await response.json(), { user: null });
 });

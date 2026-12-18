@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 export async function validate(context) {
   if (context.application.id !== "identity-hub") throw new Error("Unexpected application identity.");
   if (Object.keys(context.capabilities).length) throw new Error("The Identity Hub is a central service, not a runtime capability host.");
-  for (const key of ["APP_CONFIG_SUPABASE_URL", "APP_CONFIG_SUPABASE_PUBLISHABLE_KEY", "APP_CONFIG_SUPABASE_TURNSTILE_SITE_KEY"]) {
+  for (const key of ["APP_CONFIG_IDENTITY_PROVIDER_URL", "APP_CONFIG_IDENTITY_PROVIDER_PUBLISHABLE_KEY", "APP_CONFIG_IDENTITY_TURNSTILE_SITE_KEY"]) {
     if (!context.environment[key]) throw new Error("Identity Hub requires " + key + " for its browser build.");
   }
   return { valid: true, centralIdentityAuthority: true };
@@ -14,9 +14,9 @@ export async function build(context) {
     cwd: context.paths.root,
     env: {
       ...process.env,
-      SUPABASE_URL: process.env.APP_CONFIG_SUPABASE_URL || "",
-      SUPABASE_PUBLISHABLE_KEY: process.env.APP_CONFIG_SUPABASE_PUBLISHABLE_KEY || "",
-      SUPABASE_TURNSTILE_SITE_KEY: process.env.APP_CONFIG_SUPABASE_TURNSTILE_SITE_KEY || "",
+      IDENTITY_PROVIDER_URL: process.env.APP_CONFIG_IDENTITY_PROVIDER_URL || "",
+      IDENTITY_PROVIDER_PUBLISHABLE_KEY: process.env.APP_CONFIG_IDENTITY_PROVIDER_PUBLISHABLE_KEY || "",
+      IDENTITY_TURNSTILE_SITE_KEY: process.env.APP_CONFIG_IDENTITY_TURNSTILE_SITE_KEY || "",
       SOURCE_COMMIT: context.source.commit || ""
     },
     encoding: "utf8",

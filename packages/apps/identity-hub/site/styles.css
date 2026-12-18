@@ -35,3 +35,9 @@ input:focus { outline: 3px solid #dce9d6; border-color: #78977c; }
 footer { margin-top: 28px; color: #879187; font-size: .8rem; text-align: center; }
 [hidden] { display: none !important; }
 @media (max-width: 520px) { .shell { padding-top: 42px; } .panel { padding: 21px; } }
+
+.account-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.quiet-button { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.password-hint { margin: 0; color: #718174; font-size: .82rem; }
+
+.quiet-button[hidden] { display: none; }

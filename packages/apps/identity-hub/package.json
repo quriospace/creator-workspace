@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "@creator-workspace/capability-identity": "file:../../capabilities/identity",
-    "@supabase/supabase-js": "^2.57.4"
+    "@creator-workspace/provider-supabase-identity": "file:../../providers/supabase-identity"
   },
   "creatorWorkspace": {
     "contractVersion": 1,
@@ -29,8 +29,8 @@
         "configFile": "./wrangler.jsonc",
         "runtimeBindings": {
           "variables": [
-            "SUPABASE_URL",
-            "SUPABASE_PUBLISHABLE_KEY",
+            "IDENTITY_PROVIDER_URL",
+            "IDENTITY_PROVIDER_PUBLISHABLE_KEY",
             "IDENTITY_COOKIE_DOMAIN",
             "IDENTITY_ALLOWED_APP_ORIGINS"
           ],

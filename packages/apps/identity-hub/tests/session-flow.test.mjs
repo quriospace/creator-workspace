@@ -17,7 +17,7 @@ function setup() {
 }
 
 const session = {
-  access_token: "access-token",
+  accessToken: "access-token",
   user: { id: "confirmed-user", is_anonymous: false }
 };
 

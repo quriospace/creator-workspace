@@ -1,12 +1,13 @@
-import { createClient } from "@supabase/supabase-js";
+import { createSupabaseIdentityProvider } from "@creator-workspace/provider-supabase-identity";
 import { createIdentityCapability } from "@creator-workspace/capability-identity";
 import { createIdentitySessionFlow } from "./session-flow.js";
 import publicConfig from "./config.js";
 
-const client = createClient(publicConfig.supabaseUrl, publicConfig.supabasePublishableKey, {
-  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: "pkce" }
+const provider = createSupabaseIdentityProvider({
+  url: publicConfig.identityProvider.url,
+  publishableKey: publicConfig.identityProvider.publishableKey
 });
-const identity = createIdentityCapability({ client, anonymousLogin: true, accountUpgrade: true });
+const identity = createIdentityCapability({ provider, anonymousLogin: true, accountUpgrade: true });
 const params = new URLSearchParams(location.search);
 const requestedMode = params.get("mode") || "login";
 const returnTo = params.get("returnTo");
@@ -28,6 +29,8 @@ let captchaWidget;
 let captchaToken = "";
 let redirecting = false;
 let sessionFlow;
+let approvedReturnUrl = null;
+const goToAppLink = document.querySelector("#go-to-app");
 
 function showMode(mode) {
   for (const [name, form] of Object.entries(forms)) form.hidden = name !== mode;
@@ -39,7 +42,7 @@ function showMode(mode) {
 
 function renderUser(user) {
   document.querySelector(".tabs").hidden = Boolean(user);
-  captchaContainer.hidden = Boolean(user && !user.is_anonymous);
+  captchaContainer.hidden = Boolean(user && !user.isAnonymous);
   if (!user) {
     title.textContent = "Welcome";
     status.textContent = "No shared identity yet";
@@ -47,12 +50,12 @@ function renderUser(user) {
     accountPanel.hidden = true;
     return;
   }
-  title.textContent = user.is_anonymous ? "Guest identity" : "Your account";
+  title.textContent = user.isAnonymous ? "Guest identity" : "Your account";
   status.textContent = user.email || ("Guest · " + user.id.slice(0, 8));
   document.querySelector("#account-email").textContent = user.email || "Anonymous guest";
   document.querySelector("#account-id").textContent = "Identity ID: " + user.id;
   signOutButton.hidden = false;
-  showMode(user.is_anonymous ? "upgrade" : "account");
+  showMode(user.isAnonymous ? "upgrade" : "account");
 }
 
 function takeCaptcha() {
@@ -64,11 +67,11 @@ function takeCaptcha() {
 }
 
 async function publishSession(session) {
-  if (!session?.access_token) return;
+  if (!session?.accessToken) return;
   const response = await fetch("/api/session", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ accessToken: session.access_token })
+    body: JSON.stringify({ accessToken: session.accessToken })
   });
   if (!response.ok) {
     const result = await response.json().catch(() => null);
@@ -90,11 +93,9 @@ async function validatedReturnUrl() {
 }
 
 async function returnToApplication() {
-  if (!returnTo || redirecting) return;
-  const target = await validatedReturnUrl();
-  if (!target) return;
+  if (!approvedReturnUrl || redirecting) return;
   redirecting = true;
-  location.replace(target);
+  location.replace(approvedReturnUrl);
 }
 
 function completeAuthentication(session) {
@@ -102,7 +103,7 @@ function completeAuthentication(session) {
 }
 
 async function initialize() {
-  if (!publicConfig.supabaseUrl || !publicConfig.supabasePublishableKey || !publicConfig.turnstileSiteKey) {
+  if (!publicConfig.identityProvider?.url || !publicConfig.identityProvider?.publishableKey || !publicConfig.turnstileSiteKey) {
     message.textContent = "Identity is not configured. Contact the application administrator.";
     return;
   }
@@ -148,6 +149,18 @@ async function initialize() {
     queueMicrotask(() => sessionFlow.handleAuthStateChange(event, session));
   });
 
+  if (returnTo) {
+    try {
+      approvedReturnUrl = await validatedReturnUrl();
+      if (approvedReturnUrl) {
+        goToAppLink.href = approvedReturnUrl;
+        goToAppLink.hidden = false;
+      }
+    } catch (error) {
+      message.textContent = error instanceof Error ? error.message : "The return application is not approved.";
+    }
+  }
+
   const session = await identity.getSession();
   renderUser(session?.user || null);
 
@@ -162,16 +175,20 @@ async function initialize() {
   if (requestedMode === "recovery") {
     showMode("recovery");
     message.textContent = "Choose a new password for your account.";
-  } else if (requestedMode === "upgrade" && session?.user?.is_anonymous) {
+  } else if (requestedMode === "upgrade" && session?.user?.isAnonymous) {
     showMode("upgrade");
   } else if (requestedMode === "account" && session) {
-    showMode(session.user?.is_anonymous ? "upgrade" : "account");
+    showMode(session.user?.isAnonymous ? "upgrade" : "account");
   } else if (session) {
     await completeAuthentication(session);
   } else {
     showMode(["anonymous", "signup", "login"].includes(requestedMode) ? requestedMode : "login");
   }
-  document.querySelector("#return-note").hidden = !returnTo;
+  const returnNote = document.querySelector("#return-note");
+  returnNote.hidden = !approvedReturnUrl;
+  returnNote.textContent = ["account", "upgrade"].includes(requestedMode)
+    ? "Your app is ready when you are. Use Go to app whenever you want to return."
+    : "After authentication, you will return to the app that brought you here.";
 }
 
 async function runAuth(operation, successMessage) {

@@ -1,3 +1,5 @@
+import { createSupabaseIdentityVerifier } from "@creator-workspace/provider-supabase-identity/worker";
+
 function readCookie(request, name) {
   const cookie = request.headers.get("cookie") || "";
   for (const part of cookie.split(";")) {
@@ -37,43 +39,10 @@ function safeUser(user) {
   return {
     id: user.id,
     email: user.email || null,
-    isAnonymous: user.is_anonymous === true,
-    createdAt: user.created_at || null,
-    displayName: user.user_metadata?.full_name || user.user_metadata?.name || null
+    isAnonymous: user.isAnonymous === true,
+    createdAt: user.createdAt || null,
+    displayName: user.displayName || null
   };
-}
-
-function diagnosticValue(value) {
-  return typeof value === "string" && /^[A-Za-z0-9_.-]{1,64}$/.test(value) ? value : null;
-}
-
-function fetchFailureKind(error) {
-  const code = String(error?.cause?.code || error?.code || "").toUpperCase();
-  const message = String(error?.message || "").toLowerCase();
-  if (["ENOTFOUND", "EAI_AGAIN", "EAI_FAIL"].includes(code) || /dns|name resolution|hostname/.test(message)) return "dns";
-  if (["ECONNREFUSED", "ECONNRESET", "EHOSTUNREACH", "ENETUNREACH"].includes(code) || /connection refused|connection reset|network connection/.test(message)) return "connection";
-  if (["ETIMEDOUT", "UND_ERR_CONNECT_TIMEOUT"].includes(code) || /timed? ?out|timeout/.test(message)) return "timeout";
-  if (/tls|certificate|ssl/.test(message)) return "tls";
-  return "unknown";
-}
-
-function validationDiagnostic(error, env) {
-  let supabaseHost = null;
-  try {
-    const hostname = new URL(env.SUPABASE_URL).hostname;
-    if (/^[A-Za-z0-9.-]{1,253}$/.test(hostname)) supabaseHost = hostname;
-  } catch {}
-  const diagnostic = {
-    stage: diagnosticValue(error?.identityStage) || "validation",
-    errorType: diagnosticValue(error?.name) || "UnknownError",
-    causeType: diagnosticValue(error?.cause?.name),
-    causeCode: diagnosticValue(error?.cause?.code) || diagnosticValue(error?.code),
-    failureKind: error?.identityStage === "fetch" ? fetchFailureKind(error) : null,
-    httpStatus: Number.isInteger(error?.identityStatus) ? error.identityStatus : null,
-    supabaseHost
-  };
-  console.error("[identity-hub] Supabase token validation failed", diagnostic);
-  return diagnostic;
 }
 
 function encodeBase64Url(bytes) {
@@ -121,184 +90,126 @@ async function decryptAccessToken(value, secret) {
   return new TextDecoder().decode(plaintext);
 }
 
-async function validateAccessToken(token, env, fetcher) {
-  let endpoint;
-  try {
-    endpoint = new URL("/auth/v1/user", env.SUPABASE_URL);
-    if (endpoint.protocol !== "https:") throw new TypeError("Supabase URL must use HTTPS.");
-  } catch (error) {
-    error.identityStage = "url";
-    throw error;
-  }
-
-  let response;
-  try {
-    response = await fetcher(endpoint, {
-      headers: {
-        apikey: env.SUPABASE_PUBLISHABLE_KEY,
-        authorization: "Bearer " + token
-      },
-      // Do not forward a bearer token through an upstream redirect. Inspect
-      // redirects explicitly so they are distinguishable from network errors.
-      redirect: "manual"
-    });
-  } catch (error) {
-    error.identityStage = "fetch";
-    throw error;
-  }
-
-  if (response.status >= 300 && response.status < 400) {
-    const error = new Error("Supabase Auth endpoint redirected.");
-    error.identityStage = "redirect";
-    error.identityStatus = response.status;
-    throw error;
-  }
-  if (!response.ok) return null;
-  try {
-    const user = await response.json();
-    return typeof user.id === "string" ? user : null;
-  } catch (error) {
-    error.identityStage = "response";
-    throw error;
-  }
-}
-
-function securityHeaders(env) {
-  let supabaseOrigin = "";
-  try {
-    const url = new URL(env.SUPABASE_URL);
-    if (url.protocol === "https:") supabaseOrigin = url.origin;
-  } catch {}
-  const connectSources = ["'self'", supabaseOrigin, "https://challenges.cloudflare.com"].filter(Boolean).join(" ");
+function securityHeaders(authOrigin) {
+  const connectSources = ["'self'", authOrigin, "https://challenges.cloudflare.com"].filter(Boolean).join(" ");
   return {
-    "content-security-policy": [
-      "default-src 'self'",
-      "script-src 'self' https://challenges.cloudflare.com",
-      "style-src 'self' 'unsafe-inline'",
-      "connect-src " + connectSources,
-      "frame-src https://challenges.cloudflare.com",
-      "img-src 'self' data:",
-      "font-src 'self' data:",
-      "object-src 'none'",
-      "base-uri 'self'",
-      "form-action 'self'",
-      "frame-ancestors 'none'"
-    ].join("; "),
-    "referrer-policy": "no-referrer",
-    "x-content-type-options": "nosniff",
-    "x-frame-options": "DENY",
+    "content-security-policy": ["default-src 'self'", "script-src 'self' https://challenges.cloudflare.com", "style-src 'self' 'unsafe-inline'", "connect-src " + connectSources, "frame-src https://challenges.cloudflare.com", "img-src 'self' data:", "font-src 'self' data:", "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'"].join("; "),
+    "referrer-policy": "no-referrer", "x-content-type-options": "nosniff", "x-frame-options": "DENY",
     "permissions-policy": "camera=(), microphone=(), geolocation=()"
   };
 }
 
-function json(body, status = 200, headers = {}, env = {}) {
+function json(body, status = 200, headers = {}, authOrigin = "") {
   return Response.json(body, {
     status,
-    headers: { "cache-control": "no-store", ...securityHeaders(env), ...headers }
+    headers: { "cache-control": "no-store", ...securityHeaders(authOrigin), ...headers }
   });
 }
 
-export function createWorker({ fetcher = fetch } = {}) {
+export function createWorker({ fetcher = fetch, verifierFactory = createSupabaseIdentityVerifier } = {}) {
   return {
     async fetch(request, env) {
       const url = new URL(request.url);
       if (url.pathname === "/health" && request.method === "GET") {
         return json({ application: "identity-hub", status: "ok" });
       }
+      const verifier = verifierFactory({ url: env.IDENTITY_PROVIDER_URL, publishableKey: env.IDENTITY_PROVIDER_PUBLISHABLE_KEY, fetcher });
+      const respond = (body, status = 200, headers = {}) => json(body, status, headers, verifier.origin);
+
 
       if (url.pathname === "/api/redirect" && request.method === "GET") {
         const candidate = url.searchParams.get("returnTo");
-        if (!candidate) return json({ error: "A return URL is required." }, 400);
+        if (!candidate) return respond({ error: "A return URL is required." }, 400);
         let target;
-        try { target = new URL(candidate); } catch { return json({ error: "The return URL is invalid." }, 400); }
+        try { target = new URL(candidate); } catch { return respond({ error: "The return URL is invalid." }, 400); }
         if (target.protocol !== "https:" || target.username || target.password ||
             !allowedOrigins(env).includes(target.origin)) {
-          return json({ error: "The return URL is not an approved application origin." }, 403);
+          return respond({ error: "The return URL is not an approved application origin." }, 403);
         }
-        return json({ url: target.href });
+        return respond({ url: target.href });
       }
 
       if (url.pathname === "/api/session" && request.method === "GET") {
         let domain;
-        try { domain = cookieDomain(env, url.hostname); } catch { return json({ error: "Identity cookie configuration is invalid." }, 503); }
+        try { domain = cookieDomain(env, url.hostname); } catch { return respond({ error: "Identity cookie configuration is invalid." }, 503); }
         const encryptedToken = readCookie(request, "cw_identity");
-        if (!encryptedToken) return json({ user: null });
+        if (!encryptedToken) return respond({ user: null });
         let token;
         try {
           token = await decryptAccessToken(encryptedToken, env.IDENTITY_COOKIE_SECRET);
         } catch (error) {
           if (error instanceof Error && error.message.includes("IDENTITY_COOKIE_SECRET")) {
-            return json({ error: "Identity cookie encryption is not configured." }, 503);
+            return respond({ error: "Identity cookie encryption is not configured." }, 503);
           }
-          return json({ user: null }, 401, { "set-cookie": expiredCookie(domain) });
+          return respond({ user: null }, 401, { "set-cookie": expiredCookie(domain) });
         }
         let user;
         try {
-          user = await validateAccessToken(token, env, fetcher);
+          user = await verifier.verifyAccessToken(token);
         } catch (error) {
-          const diagnostic = validationDiagnostic(error, env);
-          const detail = [diagnostic.stage, diagnostic.errorType, diagnostic.causeType, diagnostic.causeCode, diagnostic.failureKind, diagnostic.httpStatus, diagnostic.supabaseHost].filter(Boolean).join("/");
-          return json({
-            error: "Identity service is temporarily unavailable (" + detail + ").",
+          const diagnostic = error?.diagnostic || { stage: "provider", errorType: "IdentityProviderError" };
+          const detail = [diagnostic.stage, diagnostic.errorType, diagnostic.causeType, diagnostic.causeCode, diagnostic.failureKind, diagnostic.httpStatus, diagnostic.providerHost].filter(Boolean).join("/");
+          return respond({
+            error: "Identity provider validation is temporarily unavailable (" + detail + ").",
             diagnostic
           }, 503);
         }
-        if (!user) return json({ user: null }, 401, { "set-cookie": expiredCookie(domain) });
-        return json({ user: safeUser(user) });
+        if (!user) return respond({ user: null }, 401, { "set-cookie": expiredCookie(domain) });
+        return respond({ user: safeUser(user) });
       }
 
       if (url.pathname === "/api/session" && request.method === "POST") {
         let domain;
-        try { domain = cookieDomain(env, url.hostname); } catch { return json({ error: "Identity cookie configuration is invalid." }, 503); }
+        try { domain = cookieDomain(env, url.hostname); } catch { return respond({ error: "Identity cookie configuration is invalid." }, 503); }
         const contentType = (request.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
         if (request.headers.get("origin") !== url.origin || contentType !== "application/json") {
-          return json({ error: "A same-origin JSON request is required." }, 403);
+          return respond({ error: "A same-origin JSON request is required." }, 403);
         }
         const declaredLength = Number(request.headers.get("content-length") || 0);
-        if (declaredLength > 4096) return json({ error: "Request body is too large." }, 400);
+        if (declaredLength > 4096) return respond({ error: "Request body is too large." }, 400);
         let rawBody;
-        try { rawBody = await request.text(); } catch { return json({ error: "Invalid request body." }, 400); }
-        if (rawBody.length > 4096) return json({ error: "Request body is too large." }, 400);
+        try { rawBody = await request.text(); } catch { return respond({ error: "Invalid request body." }, 400); }
+        if (rawBody.length > 4096) return respond({ error: "Request body is too large." }, 400);
         let body;
-        try { body = JSON.parse(rawBody); } catch { return json({ error: "Invalid JSON body." }, 400); }
+        try { body = JSON.parse(rawBody); } catch { return respond({ error: "Invalid JSON body." }, 400); }
         if (!body || typeof body.accessToken !== "string" || body.accessToken.length < 20 || body.accessToken.length > 2600) {
-          return json({ error: "A valid Supabase access token is required." }, 400);
+          return respond({ error: "A valid identity access token is required." }, 400);
         }
         if (typeof env.IDENTITY_COOKIE_SECRET !== "string" || env.IDENTITY_COOKIE_SECRET.length < 32) {
-          return json({ error: "Identity cookie encryption is not configured on the Identity Hub." }, 503);
+          return respond({ error: "Identity cookie encryption is not configured on the Identity Hub." }, 503);
         }
         let user;
         try {
-          user = await validateAccessToken(body.accessToken, env, fetcher);
+          user = await verifier.verifyAccessToken(body.accessToken);
         } catch (error) {
-          const diagnostic = validationDiagnostic(error, env);
-          const detail = [diagnostic.stage, diagnostic.errorType, diagnostic.causeType, diagnostic.causeCode, diagnostic.failureKind, diagnostic.httpStatus, diagnostic.supabaseHost].filter(Boolean).join("/");
-          return json({
-            error: "Supabase identity validation is temporarily unavailable (" + detail + ").",
+          const diagnostic = error?.diagnostic || { stage: "provider", errorType: "IdentityProviderError" };
+          const detail = [diagnostic.stage, diagnostic.errorType, diagnostic.causeType, diagnostic.causeCode, diagnostic.failureKind, diagnostic.httpStatus, diagnostic.providerHost].filter(Boolean).join("/");
+          return respond({
+            error: "Identity provider validation is temporarily unavailable (" + detail + ").",
             diagnostic
           }, 503);
         }
-        if (!user) return json({ error: "The Supabase session is invalid or expired." }, 401, { "set-cookie": expiredCookie(domain) });
+        if (!user) return respond({ error: "The identity session is invalid or expired." }, 401, { "set-cookie": expiredCookie(domain) });
         try {
           const encryptedToken = await encryptAccessToken(body.accessToken, env.IDENTITY_COOKIE_SECRET);
-          return json({ user: safeUser(user) }, 200, { "set-cookie": cookieHeader(encryptedToken, domain) });
+          return respond({ user: safeUser(user) }, 200, { "set-cookie": cookieHeader(encryptedToken, domain) });
         } catch {
-          return json({ error: "The shared identity cookie could not be encrypted." }, 503);
+          return respond({ error: "The shared identity cookie could not be encrypted." }, 503);
         }
       }
 
       if (url.pathname === "/api/session" && request.method === "DELETE") {
         let domain;
-        try { domain = cookieDomain(env, url.hostname); } catch { return json({ error: "Identity cookie configuration is invalid." }, 503); }
-        if (request.headers.get("origin") !== url.origin) return json({ error: "A same-origin request is required." }, 403);
-        return json({ signedOut: true }, 200, { "set-cookie": expiredCookie(domain) });
+        try { domain = cookieDomain(env, url.hostname); } catch { return respond({ error: "Identity cookie configuration is invalid." }, 503); }
+        if (request.headers.get("origin") !== url.origin) return respond({ error: "A same-origin request is required." }, 403);
+        return respond({ signedOut: true }, 200, { "set-cookie": expiredCookie(domain) });
       }
 
-      if (url.pathname.startsWith("/api/")) return json({ error: "Not found." }, 404);
-      if (!env.ASSETS?.fetch) return json({ error: "Static assets are unavailable." }, 503, {}, env);
+      if (url.pathname.startsWith("/api/")) return respond({ error: "Not found." }, 404);
+      if (!env.ASSETS?.fetch) return respond({ error: "Static assets are unavailable." }, 503, {});
       const assetResponse = await env.ASSETS.fetch(request);
       const headers = new Headers(assetResponse.headers);
-      for (const [name, value] of Object.entries(securityHeaders(env))) headers.set(name, value);
+      for (const [name, value] of Object.entries(securityHeaders(verifier.origin))) headers.set(name, value);
       headers.set("strict-transport-security", "max-age=31536000");
       return new Response(assetResponse.body, {
         status: assetResponse.status,

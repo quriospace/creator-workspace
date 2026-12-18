@@ -27,6 +27,7 @@ packages/
   providers/
     cloudflare-deployment/ # @creator-workspace/provider-cloudflare-deployment
     cloudflare-turnstile/ # @creator-workspace/provider-cloudflare-turnstile (host-service provider)
+    supabase-identity/   # @creator-workspace/provider-supabase-identity (identity provider)
   capabilities/
     idea-tags/         # @creator-workspace/capability-idea-tags
     turnstile/         # @creator-workspace/capability-turnstile
@@ -46,7 +47,7 @@ Directory names express the package category; package names carry the role prefi
 - The runtime's Turnstile gate is optional but shared: applications enable it through the capability declaration and delegate requests to `createTurnstileGate`. It serves the challenge page, verifies the token through `turnstile.verify`, issues a signed short-lived HttpOnly cookie, and enforces that cookie on protected page and API requests. Application Workers do not reimplement this protocol.
 - Each capability factory receives only host service names listed in its `requires` metadata. Missing required services fail startup. The runtime does not pass the entire host registry to every capability.
 
-Deployment remains a **provider** contract, not an application capability. Capabilities expose services that application code consumes; providers adapt platform operations to infrastructure. Host-service providers implement runtime host-service contracts; deployment providers implement the deployment contract.
+Deployment remains a **provider** contract, not an application capability. Capabilities expose services that application code consumes; providers adapt external identity or infrastructure implementations to stable contracts. Host-service providers implement runtime host-service contracts; identity providers implement the identity auth contract; deployment providers implement the deployment contract.
 
 ## Package terminology and public imports
 
