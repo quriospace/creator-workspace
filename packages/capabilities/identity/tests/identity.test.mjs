@@ -77,7 +77,7 @@ test("exposes normalized sessions, users and removable auth-state subscriptions"
 test("password updates do not require CAPTCHA when Supabase does not accept it for updateUser", async () => {
   const { provider, calls } = createProvider();
   const identity = createIdentityCapability({ provider });
-  await assert.rejects(identity.updatePassword("long-password"), /at least 8 characters/);
+  await assert.rejects(identity.updatePassword("short"), /at least 8 characters/);
   await identity.updatePassword("long-password");
   assert.deepEqual(calls.at(-1), ["updatePassword", "long-password", undefined]);
 });
