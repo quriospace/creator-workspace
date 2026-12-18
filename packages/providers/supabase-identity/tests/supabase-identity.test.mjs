@@ -107,6 +107,23 @@ test("links only the email first and exposes pending confirmation without settin
   assert.equal(update[1].password, undefined);
 });
 
+test("explains password reuse without suggesting that the guest identity was lost", async () => {
+  const fixture = createClientFixture({
+    async updateUser() {
+      return { data: null, error: new Error("New password should be different from the old password.") };
+    }
+  });
+  const provider = createSupabaseIdentityProvider({
+    url: "https://project.supabase.co",
+    publishableKey: "publishable-key",
+    clientFactory: () => fixture.client
+  });
+  await assert.rejects(
+    provider.updatePassword("previous-password"),
+    /already been used on this account.*skip this step if you already set it earlier/
+  );
+});
+
 test("translates email rate limits into a wait-and-retry instruction", async () => {
   const fixture = createClientFixture({
     async resetPasswordForEmail() {
