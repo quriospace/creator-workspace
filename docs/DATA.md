@@ -88,3 +88,15 @@ Idea Garden demonstrates four related tables:
 - `idea_tags`: many-to-many idea/tag relationships.
 
 The app exposes same-origin APIs for listing the garden, creating collections, creating and editing tagged ideas, and deleting ideas. Browser code never receives Supabase credentials. The Worker obtains the identity profile from Identity Hub and supplies the user ID to the data capability. Deleting an idea cascades its join rows. Composite foreign keys include `user_id` so a user cannot attach another user's collection or tag to their rows.
+
+## Development browser validation
+
+Manual browser testing of the Idea Garden Development deployment confirmed:
+
+- Guest users can create collections and create, edit, and delete ideas.
+- Logged-in users can perform the same operations.
+- Each tested guest/logged-in identity sees only its own data.
+- Upgrading a guest profile to a permanent account preserves the guest-created data; the upgraded account can continue using that data.
+
+This verifies the tested application flows end to end against the Development database. It is a manual functional result, not an automated test or a substitute for separate provider, migration, and security review. The initial API failure was resolved by adding the app-owned `idea_garden` schema to Supabase **Settings → API → Exposed schemas**.
+
