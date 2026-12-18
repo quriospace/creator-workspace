@@ -35,6 +35,32 @@ test("health reports loaded capabilities without requiring a challenge session",
   });
 });
 
+test("concurrent requests share one capability runtime initialization", async () => {
+  let initializationCount = 0;
+  let releaseInitialization;
+  const initializationBarrier = new Promise(resolve => {
+    releaseInitialization = resolve;
+  });
+  const app = createWorker({
+    capabilitiesFactory: async () => {
+      initializationCount += 1;
+      await initializationBarrier;
+      return {
+        capabilities: [{ id: "idea-tags" }, { id: "turnstile" }],
+        invoke: async () => undefined
+      };
+    }
+  });
+
+  const first = app.fetch(new Request("https://example.test/health"), {});
+  const second = app.fetch(new Request("https://example.test/health"), {});
+  assert.equal(initializationCount, 1);
+
+  releaseInitialization();
+  const responses = await Promise.all([first, second]);
+  assert.deepEqual(responses.map(response => response.status), [200, 200]);
+});
+
 test("the shared gate protects app pages and capability APIs by default", async () => {
   const app = createWorker({ fetcher: successfulSiteverify });
   const noSession = await app.fetch(new Request("https://example.test/api/ideas/tags", {
