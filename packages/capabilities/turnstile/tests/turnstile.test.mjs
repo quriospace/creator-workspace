@@ -32,6 +32,8 @@ test("distinguishes expired tokens and action/hostname mismatches", async () => 
   assert.deepEqual(await (await verifyWith(async () => ({ ...success, hostname: "other.test" })))(input), { status: "rejected", reason: "hostname-mismatch" });
 });
 test("normalizes host-service failures and malformed results to unavailable", async () => {
-  assert.deepEqual(await (await verifyWith(async () => { throw new Error("private detail"); }))(input), { status: "unavailable" });
-  assert.deepEqual(await (await verifyWith(async () => ({ success: "yes" })))(input), { status: "unavailable" });
+  assert.deepEqual(await (await verifyWith(async () => { throw new Error("private detail"); }))(input), { status: "unavailable", reason: "provider-error" });
+  assert.deepEqual(await (await verifyWith(async () => ({ status: "unavailable", reason: "invalid-secret" })))(input), { status: "unavailable", reason: "invalid-secret" });
+  assert.deepEqual(await (await verifyWith(async () => ({ status: "unavailable", reason: "secret-value-must-not-propagate" })))(input), { status: "unavailable", reason: "provider-error" });
+  assert.deepEqual(await (await verifyWith(async () => ({ success: "yes" })))(input), { status: "unavailable", reason: "provider-error" });
 });

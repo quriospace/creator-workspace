@@ -119,7 +119,7 @@ async function readBoundedBody(request) {
 }
 
 export function createTurnstileGate({
-  verify, siteKey, siteverifyConfigured = true, sessionSecret, applicationId, enabled = true, now = Date.now
+  verify, onVerificationUnavailable, siteKey, siteverifyConfigured = true, sessionSecret, applicationId, enabled = true, now = Date.now
 } = {}) {
   if (typeof verify !== "function") throw new TypeError("Turnstile gate requires a verify function.");
   if (typeof applicationId !== "string" || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(applicationId)) {
@@ -168,7 +168,7 @@ export function createTurnstileGate({
       } catch {
         result = { status: "unavailable" };
       }
-      if (result?.status === "unavailable") return json({ error: "Verification is temporarily unavailable." }, 503);
+      if (result?.status === "unavailable") {\n        try { onVerificationUnavailable?.(result.reason || "provider-error"); } catch {}\n        return json({ error: "Verification is temporarily unavailable." }, 503);\n      }
       if (result?.status !== "verified") return json({ error: "Verification failed." }, 403);
 
       const value = await createSession(applicationId, url.hostname, signingSecret, now());

@@ -1,8 +1,24 @@
 const ACTION_PATTERN = /^[A-Za-z0-9_-]{1,32}$/;
 const MAX_TOKEN_LENGTH = 2048;
+const UNAVAILABLE_REASONS = new Set([
+  "missing-secret",
+  "invalid-secret",
+  "provider-rejected-request",
+  "provider-internal-error",
+  "network-error",
+  "http-error",
+  "invalid-response",
+  "provider-error"
+]);
 
 function invalid(reason) {
   return Object.freeze({ status: "rejected", reason });
+}
+function unavailable(reason = "provider-error") {
+  return Object.freeze({
+    status: "unavailable",
+    reason: UNAVAILABLE_REASONS.has(reason) ? reason : "provider-error"
+  });
 }
 function validHostname(hostname) {
   if (typeof hostname !== "string" || !hostname || hostname.length > 253) return false;
@@ -37,10 +53,11 @@ export async function createCapability({ services } = {}) {
         try {
           result = await siteverify({ token });
         } catch {
-          return Object.freeze({ status: "unavailable" });
+          return unavailable();
         }
+        if (result?.status === "unavailable") return unavailable(result.reason);
         if (!result || typeof result !== "object" || typeof result.success !== "boolean") {
-          return Object.freeze({ status: "unavailable" });
+          return unavailable();
         }
         if (result.success !== true) return invalid(result.expired === true ? "expired" : "invalid-token");
         if (result.action !== action) return invalid("action-mismatch");

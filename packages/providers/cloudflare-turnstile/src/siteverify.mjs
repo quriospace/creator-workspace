@@ -2,10 +2,14 @@ const SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverif
 const MAX_TOKEN_LENGTH = 2048;
 const TIMEOUT_MS = 10_000;
 
+function unavailable(reason) {
+  return Object.freeze({ status: "unavailable", reason });
+}
+
 export function createSiteverifyHostService({ secret, fetcher = fetch } = {}) {
   return async ({ token } = {}) => {
     if (typeof secret !== "string" || secret.trim().length === 0) {
-      throw new Error("Turnstile verification is not configured.");
+      return unavailable("missing-secret");
     }
     if (typeof token !== "string" || token.trim().length === 0 || token.length > MAX_TOKEN_LENGTH) {
       throw new Error("Invalid Turnstile token.");
@@ -22,23 +26,30 @@ export function createSiteverifyHostService({ secret, fetcher = fetch } = {}) {
         signal: AbortSignal.timeout(TIMEOUT_MS)
       });
     } catch {
-      throw new Error("Turnstile verification is unavailable.");
+      return unavailable("network-error");
     }
-    if (!response?.ok) throw new Error("Turnstile verification is unavailable.");
+    if (!response?.ok) return unavailable("http-error");
 
     let payload;
     try {
       payload = await response.json();
     } catch {
-      throw new Error("Turnstile verification returned an invalid response.");
+      return unavailable("invalid-response");
     }
     if (!payload || typeof payload !== "object" || typeof payload.success !== "boolean") {
-      throw new Error("Turnstile verification returned an invalid response.");
+      return unavailable("invalid-response");
     }
+
     const errorCodes = Array.isArray(payload["error-codes"]) ? payload["error-codes"] : [];
-    if (errorCodes.some(code => ["internal-error", "missing-input-secret", "invalid-input-secret", "bad-request"].includes(code))) {
-      throw new Error("Turnstile verification is unavailable.");
-    }
+    const providerFailures = new Map([
+      ["internal-error", "provider-internal-error"],
+      ["missing-input-secret", "missing-secret"],
+      ["invalid-input-secret", "invalid-secret"],
+      ["bad-request", "provider-rejected-request"]
+    ]);
+    const providerFailure = errorCodes.find(code => providerFailures.has(code));
+    if (providerFailure) return unavailable(providerFailures.get(providerFailure));
+
     return Object.freeze({
       success: payload.success,
       action: typeof payload.action === "string" ? payload.action : null,

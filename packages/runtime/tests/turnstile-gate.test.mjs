@@ -63,6 +63,23 @@ test("rejects invalid, expired and unavailable tokens without issuing a session"
   }
 });
 
+test("reports only a safe unavailable category to the server callback", async () => {
+  let diagnostic;
+  const gate = createTurnstileGate({
+    ...env,
+    verify: async () => ({ status: "unavailable", reason: "invalid-secret" }),
+    onVerificationUnavailable: reason => { diagnostic = reason; }
+  });
+  const response = await gate(request("/_platform/turnstile/verify", {
+    method: "POST",
+    headers: { origin: "https://example.test", "content-type": "application/json" },
+    body: JSON.stringify({ token: "opaque-token" })
+  }));
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), { error: "Verification is temporarily unavailable." });
+  assert.equal(diagnostic, "invalid-secret");
+});
+
 test("enforces same-origin JSON and bounded verification bodies", async () => {
   const gate = createTurnstileGate({ ...env, verify: async () => ({ status: "verified" }) });
   const crossOrigin = await gate(request("/_platform/turnstile/verify", {
