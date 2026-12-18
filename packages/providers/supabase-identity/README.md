@@ -8,7 +8,7 @@ Import `createSupabaseIdentityProvider` from the package root and pass the confi
 
 The contract returns normalized users (`id`, `email`, `pendingEmail`, `emailConfirmedAt`, `isAnonymous`, `createdAt`, `displayName`) and sessions (`accessToken`, `expiresAt`, `user`). It maps sign-in, signup, password recovery, password update, guest email linking, session refresh, auth-state subscriptions and sign-out to Supabase Auth.\n\nGuest conversion deliberately uses two stages: `updateUser({ email })` first, then after email confirmation and a refreshed session, `updateUser({ password })`. If email confirmation is disabled, Supabase converts the account immediately and the Hub moves directly to the password step. The provider never submits email and password together for anonymous conversion.
 
-The provider preserves Supabase errors except that email rate-limit errors are translated into safe wait-and-retry guidance. It does not retry automatically or bypass provider limits.
+The provider preserves Supabase errors except that email rate-limit errors are translated into safe wait-and-retry guidance and password-reuse errors explain how to proceed without implying the guest identity was lost. It does not retry automatically or bypass provider limits.
 
 ## Worker verifier
 
