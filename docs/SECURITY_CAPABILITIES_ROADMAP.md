@@ -9,11 +9,11 @@ Turnstile is an anti-abuse signal. It is not authentication, authorization, iden
 ## Package responsibilities
 
 - `@creator-workspace/capability-turnstile` defines the provider-independent capability contract. It exposes `turnstile.verify({ token, action, hostname })` and requires the narrow host service `turnstile.siteverify({ token })`.
-- `@creator-workspace/integration-cloudflare-turnstile` implements the host service. It owns the fixed Cloudflare Siteverify URL, secret closure, timeout, response allowlist, and provider failure normalization.
+- `@creator-workspace/provider-cloudflare-turnstile` implements the host service. It owns the fixed Cloudflare Siteverify URL, secret closure, timeout, response allowlist, and provider failure normalization.
 - `@creator-workspace/runtime` owns the shared HTTP challenge/verification routes, signed session cookie, and enforcement on protected app requests. The capability itself does not know about HTTP, routing, sessions, cookies, or secrets.
 - The application Worker composes these parts and declares the capability enabled in its manifest. It does not duplicate the challenge flow or security policy.
 
-The Cloudflare deployment provider remains responsible only for deployment. It is not reused as a general-purpose runtime integration package.
+Cloudflare has two deliberately separate providers: `@creator-workspace/provider-cloudflare-deployment` implements deployment, while `@creator-workspace/provider-cloudflare-turnstile` implements the runtime `turnstile.siteverify` host service. Their separate packages prevent Wrangler and deployment-only dependencies from entering the application Worker bundle.
 
 ## End-to-end flow
 

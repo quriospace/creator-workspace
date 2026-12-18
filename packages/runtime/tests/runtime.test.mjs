@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createCapabilityRuntime, createCapabilityRuntimeFromManifest } from "../src/index.mjs";
+import { createCapabilityRuntime, createCapabilityRuntimeFromManifest } from "@creator-workspace/runtime";
 
 test("runtime registers capability services behind stable names", async () => {
   const runtime = await createCapabilityRuntime([{

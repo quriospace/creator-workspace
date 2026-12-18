@@ -9,12 +9,12 @@ This document defines the new system's contracts and boundaries. It does not req
 ## Core responsibilities
 
 - **Application packages** own product code, dependencies, build commands, application lifecycle hooks, and the artifact they produce.
-- **The platform package** validates the application contract, resolves declared capabilities and the deployment provider, installs provider-owned dependencies, orchestrates lifecycle stages, inspects artifacts, and invokes deployment and verification.
-- **Deployment provider packages** implement infrastructure-specific deployment. Cloudflare and Wrangler are isolated in `@creator-workspace/provider-cloudflare`.
-- **Host integration packages** adapt external systems to narrow runtime host-service contracts. They are not deployment providers and do not define application policy.
+- **The platform package** validates the application contract, resolves declared capabilities and the deployment provider, installs deployment-provider dependencies, orchestrates lifecycle stages, inspects artifacts, and invokes deployment and verification.
+- **Deployment provider packages** implement infrastructure-specific deployment. Cloudflare and Wrangler are isolated in `@creator-workspace/provider-cloudflare-deployment`.
+- **Host-service provider packages** implement narrow external-service contracts used at application runtime. They are providers, but they do not implement the deployment-provider contract.
 - **Capability packages** expose versioned application services through a stable capability contract. They declare the host services they require and the application services they provide.
 - **The runtime package** composes the capabilities selected by the application, exposes their services to application request handlers, and provides reusable request-time security enforcement.
-- **GitHub Actions** authorizes the PR command, selects and checks out the exact source revision, installs the application and platform packages, runs CI checks, supplies narrowly scoped deployment credentials, invokes the platform, and records the result. It does not parse application manifests, resolve providers, install provider dependencies, or decide deployment behavior.
+- **GitHub Actions** authorizes the PR command, selects and checks out the exact source revision, installs the application and platform packages, runs CI checks, supplies narrowly scoped deployment credentials, invokes the platform, and records the result. It does not parse application manifests, resolve deployment providers, install their dependencies, or decide deployment behavior.
 
 ## Package layout
 
@@ -25,9 +25,8 @@ packages/
   apps/
     idea-garden/       # @creator-workspace/app-idea-garden
   providers/
-    cloudflare/        # @creator-workspace/provider-cloudflare (deployment)
-  integrations/
-    cloudflare-turnstile/ # @creator-workspace/integration-cloudflare-turnstile (runtime host adapter)
+    cloudflare-deployment/ # @creator-workspace/provider-cloudflare-deployment
+    cloudflare-turnstile/ # @creator-workspace/provider-cloudflare-turnstile (host-service provider)
   capabilities/
     idea-tags/         # @creator-workspace/capability-idea-tags
     turnstile/         # @creator-workspace/capability-turnstile
@@ -37,17 +36,26 @@ packages/
 
 Directory names express the package category; package names carry the role prefix. Do not repeat the category in the directory leaf.
 
-## Platform, integration and runtime boundaries
+## Platform, providers and runtime boundaries
 
 - **Platform** is the lifecycle control plane. It reads and validates the application manifest, resolves and validates declared packages, runs application lifecycle stages, inspects artifacts, selects and loads the declared deployment provider, prepares its dependencies, and invokes deployment and verification.
 - **Deployment providers** implement deployment operations only. The Cloudflare deployment provider is not a general-purpose home for Cloudflare APIs used by application requests.
-- **Host integrations** implement narrow external-service adapters. The Cloudflare Turnstile integration owns the Siteverify URL, outbound request, secret binding closure, timeout, response allowlist, and provider-error normalization. It exposes the abstract host service name `turnstile.siteverify`.
+- **Host-service providers** implement narrow external-service adapters. The Cloudflare Turnstile provider owns the Siteverify URL, outbound request, secret binding closure, timeout, response allowlist, and provider-error normalization. It exposes the abstract host service name `turnstile.siteverify`.
 - **Runtime** is the application execution layer. It composes the capabilities selected by the application and exposes their services to application request handlers. It also owns reusable HTTP/session mechanics that must be consistent across applications; it does not own app-specific route handlers, content, or deployment.
 - The platform validates capability package metadata before deployment. At Worker startup, the runtime composes the same application manifest declarations with statically imported package entry points. It owns capability factory invocation, dependency injection, and service registration.
 - The runtime's Turnstile gate is optional but shared: applications enable it through the capability declaration and delegate requests to `createTurnstileGate`. It serves the challenge page, verifies the token through `turnstile.verify`, issues a signed short-lived HttpOnly cookie, and enforces that cookie on protected page and API requests. Application Workers do not reimplement this protocol.
 - Each capability factory receives only host service names listed in its `requires` metadata. Missing required services fail startup. The runtime does not pass the entire host registry to every capability.
 
-Deployment remains a **provider** contract, not an application capability. Capabilities expose services that application code consumes; providers adapt platform operations to infrastructure. Host integrations adapt external runtime APIs. These are separate roles.
+Deployment remains a **provider** contract, not an application capability. Capabilities expose services that application code consumes; providers adapt platform operations to infrastructure. Host-service providers implement runtime host-service contracts; deployment providers implement the deployment contract.
+
+## Package terminology and public imports
+
+- A **capability** is a composable application feature that an application declares and the runtime composes.
+- A **service** is a named interface or operation that another part of the system can call. A capability can require host services and provide application services; a service is not itself necessarily a capability.
+- A **provider** is an implementation that supplies a service or platform operation. Deployment providers and host-service providers are both providers, with different contracts and consumers.
+- The **platform** owns build/deployment lifecycle orchestration. The **runtime** owns request-time capability composition and shared request mechanics.
+
+Every package exposes its supported JavaScript API from its package root. Consumers import from `@creator-workspace/<package>`; they do not import implementation subpaths. Each package's `src/index.mjs` is a small public re-export barrel. Implementation belongs in cohesive modules named for their responsibility. Split substantial functions or cohesive areas into separate files, but keep small related functions together and allow a module to export multiple related functions. Internal modules import one another with relative paths; they do not import through their own package root. `./package.json` may remain an explicit metadata export where consumers need package metadata.
 
 ## Application contract v1
 
@@ -64,7 +72,7 @@ An application declares `creatorWorkspace` in its package manifest:
       "entry": "index.html"
     },
     "deployment": {
-      "provider": "@creator-workspace/provider-cloudflare",
+      "provider": "@creator-workspace/provider-cloudflare-deployment",
       "config": {
         "configFile": "./wrangler.jsonc"
       }
@@ -116,9 +124,9 @@ Every workflow run, including retries, posts a new PR conversation comment with 
 
 ## Deployment provider contract
 
-A provider is an independently installed package named by the application manifest. Its package manifest declares `creatorWorkspaceProvider.contractVersion = 1`. It exports `createDeploymentProvider({ applicationDirectory })`, returning an adapter with `deploy(input)`. The platform loads the declared package from the application's dependency graph, checks its contract version, installs its declared dependencies when needed, and passes it opaque provider configuration and the deployment environment.
+A deployment provider is an independently installed package named by the application manifest. Its package manifest declares `creatorWorkspaceProvider.contractVersion = 1`. It exports `createDeploymentProvider({ applicationDirectory })`, returning an adapter with `deploy(input)`. The platform loads the declared package from the application's dependency graph, checks its contract version, installs its declared dependencies when needed, and passes it opaque provider configuration and the deployment environment.
 
-The platform transports `deployment.config` unchanged; it does not interpret provider-specific keys. The selected provider validates and interprets that configuration. The core platform has no dependency on Wrangler, Cloudflare environment names, or Cloudflare config formats. The Cloudflare provider package owns those details and its Wrangler dependency. A second provider can implement the same adapter contract without modifying application lifecycle code or platform core.
+The platform transports `deployment.config` unchanged; it does not interpret provider-specific keys. The selected provider validates and interprets that configuration. The core platform has no dependency on Wrangler, Cloudflare environment names, or Cloudflare config formats. The Cloudflare deployment provider package owns those details and its Wrangler dependency. A second provider can implement the same adapter contract without modifying application lifecycle code or platform core.
 
 ## Capability contract and runtime composition
 
@@ -134,7 +142,7 @@ The runtime rejects missing or extra package registrations, mismatched capabilit
 
 This is an injection contract, not a claim that a database capability or Cloudflare database adapter already exists. Add concrete service interfaces when a real capability requires them, and test the same capability against local and hosted implementations of that interface. Do not add speculative service APIs or a generic provider framework ahead of that use case.
 
-Capabilities must not receive unrestricted environment access. The Cloudflare integration's Siteverify adapter is injected as the abstract host service `turnstile.siteverify`; the Turnstile capability receives only that function, never the secret or unrestricted `fetch`. Do not add speculative generic service frameworks before a second concrete use case requires them.
+Capabilities must not receive unrestricted environment access. The Cloudflare Turnstile provider's Siteverify adapter is injected as the abstract host service `turnstile.siteverify`; the Turnstile capability receives only that function, never the secret or unrestricted `fetch`. Do not add speculative generic service frameworks before a second concrete use case requires them.
 
 Future identity, data, and AI capabilities must define configuration schemas, secret requirements, permissions, lifecycle needs, and data ownership before implementation. In particular:
 - Anonymous identity and registered accounts should be one identity model with a guest-to-account upgrade path.
@@ -176,7 +184,7 @@ The reference `idea-tags` capability is deterministic and is deliberately not pr
 
 1. Applications declare required capabilities and configuration in their manifest; runtime composition derives from that declaration.
 2. Platform owns lifecycle, validation, artifact inspection, and deployment orchestration; it must not accumulate application-specific capability knowledge.
-3. Deployment providers own infrastructure deployment; host integrations own narrow runtime adapters.
+3. Deployment providers own infrastructure deployment; host-service providers implement narrow runtime adapters.
 4. Capabilities declare required host services and provided application services; runtime injects only declared dependencies.
 5. Shared request-time security mechanics belong in runtime; application-specific route policy remains in the app.
 6. Do not build speculative abstractions, permission frameworks, or generic workflow engines before a concrete second use case requires them.

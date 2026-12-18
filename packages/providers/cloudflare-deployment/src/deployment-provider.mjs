@@ -49,7 +49,7 @@ export async function createDeploymentProvider() {
       const output = (result.stdout || "") + "\n" + (result.stderr || "");
       const url = output.match(/https:\/\/[a-z0-9.-]+\.workers\.dev/i)?.[0] || null;
       return Object.freeze({
-        provider: "@creator-workspace/provider-cloudflare",
+        provider: "@creator-workspace/provider-cloudflare-deployment",
         application: application.id,
         config: configPath,
         sourceCommit: environment.SOURCE_COMMIT || null,

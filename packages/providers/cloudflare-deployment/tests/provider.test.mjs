@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createDeploymentProvider } from "../src/index.mjs";
+import { createDeploymentProvider } from "@creator-workspace/provider-cloudflare-deployment";
 
 test("Cloudflare adapter reports missing credentials without invoking Wrangler", async () => {
   const provider = await createDeploymentProvider({ applicationDirectory: process.cwd() });

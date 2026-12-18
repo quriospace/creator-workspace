@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createCapability } from "../src/index.mjs";
+import { createCapability } from "@creator-workspace/capability-turnstile";
 
 const input = { token: "opaque-token", action: "project_access", hostname: "example.test" };
 const success = { success: true, action: "project_access", hostname: "example.test", expired: false };

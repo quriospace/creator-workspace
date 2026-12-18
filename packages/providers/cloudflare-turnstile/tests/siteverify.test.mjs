@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createSiteverifyHostService } from "../src/index.mjs";
+import { createSiteverifyHostService } from "@creator-workspace/provider-cloudflare-turnstile";
 
 const response = (payload, status = 200) => ({
   ok: status >= 200 && status < 300,

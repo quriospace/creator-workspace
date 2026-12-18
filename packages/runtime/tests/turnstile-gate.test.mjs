@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createTurnstileGate } from "../src/turnstile-gate.mjs";
+import { createTurnstileGate } from "@creator-workspace/runtime";
 
 const env = {
   siteKey: "public-site-key",

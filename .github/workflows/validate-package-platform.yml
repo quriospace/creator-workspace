@@ -4,7 +4,6 @@ on:
     paths:
       - "packages/platform/**"
       - "packages/providers/**"
-      - "packages/integrations/**"
       - "packages/runtime/**"
       - "packages/capabilities/**"
       - "packages/apps/**"
@@ -16,7 +15,6 @@ on:
     paths:
       - "packages/platform/**"
       - "packages/providers/**"
-      - "packages/integrations/**"
       - "packages/runtime/**"
       - "packages/capabilities/**"
       - "packages/apps/**"
@@ -33,10 +31,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install provider, integration, platform and application packages
+      - name: Install providers, platform and application packages
         run: |
-          npm install --prefix packages/providers/cloudflare --no-audit --no-fund
-          npm install --prefix packages/integrations/cloudflare-turnstile --no-audit --no-fund
+          npm install --prefix packages/providers/cloudflare-deployment --no-audit --no-fund
+          npm install --prefix packages/providers/cloudflare-turnstile --no-audit --no-fund
           npm install --prefix packages/platform --no-audit --no-fund
           npm install --prefix packages/runtime --no-audit --no-fund
           npm install --prefix packages/capabilities/idea-tags --no-audit --no-fund
@@ -45,9 +43,9 @@ jobs:
       - name: Test platform contracts and lifecycle
         run: npm test --prefix packages/platform
       - name: Test deployment provider adapter
-        run: npm test --prefix packages/providers/cloudflare
-      - name: Test Cloudflare Turnstile host integration
-        run: npm test --prefix packages/integrations/cloudflare-turnstile
+        run: npm test --prefix packages/providers/cloudflare-deployment
+      - name: Test Cloudflare Turnstile provider
+        run: npm test --prefix packages/providers/cloudflare-turnstile
       - name: Test capability runtime
         run: npm test --prefix packages/runtime
       - name: Test reference capability

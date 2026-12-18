@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createCapability } from "../src/index.mjs";
+import { createCapability } from "@creator-workspace/capability-idea-tags";
 
 test("idea tags capability returns deterministic relevant tags", async () => {
   const capability = await createCapability();

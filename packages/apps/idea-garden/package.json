@@ -8,12 +8,12 @@
     "test": "node --test tests/*.test.mjs"
   },
   "devDependencies": {
-    "@creator-workspace/provider-cloudflare": "file:../../providers/cloudflare"
+    "@creator-workspace/provider-cloudflare-deployment": "file:../../providers/cloudflare-deployment"
   },
   "dependencies": {
     "@creator-workspace/capability-idea-tags": "file:../../capabilities/idea-tags",
     "@creator-workspace/capability-turnstile": "file:../../capabilities/turnstile",
-    "@creator-workspace/integration-cloudflare-turnstile": "file:../../integrations/cloudflare-turnstile",
+    "@creator-workspace/provider-cloudflare-turnstile": "file:../../providers/cloudflare-turnstile",
     "@creator-workspace/runtime": "file:../../runtime"
   },
   "creatorWorkspace": {
@@ -25,7 +25,7 @@
       "entry": "index.html"
     },
     "deployment": {
-      "provider": "@creator-workspace/provider-cloudflare",
+      "provider": "@creator-workspace/provider-cloudflare-deployment",
       "config": {
         "configFile": "./wrangler.jsonc"
       }
