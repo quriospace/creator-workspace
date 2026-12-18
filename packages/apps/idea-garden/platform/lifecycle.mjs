@@ -13,7 +13,7 @@ export async function validate(context) {
 export async function build(context) {
   const result = spawnSync("npm", ["run", "build"], {
     cwd: context.paths.root,
-    env: process.env,
+    env: { ...process.env, SOURCE_COMMIT: context.source.commit || "" },
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"]
   });
@@ -62,6 +62,7 @@ export async function verify(context) {
   if (health.ok) {
     try {
       const status = JSON.parse(health.body);
+      if (context.source.commit && status.sourceCommit !== context.source.commit) failures.push("/health reported source revision " + String(status.sourceCommit) + " instead of deployed revision " + context.source.commit + ".");
       if (status.application !== "idea-garden" || status.status !== "ok" ||
           !Array.isArray(status.capabilities) || !status.capabilities.includes("idea-tags")) {
         failures.push("/health returned an unexpected response.");
@@ -73,7 +74,7 @@ export async function verify(context) {
   if (tags.ok) {
     try {
       const result = JSON.parse(tags.body);
-      if (!Array.isArray(result.tags) || !result.tags.every(tag => typeof tag === "string")) {
+      if (JSON.stringify(result.tags) !== JSON.stringify(["community", "garden", "planting", "shared"])) {
         failures.push("/api/ideas/tags returned an unexpected response.");
       }
     } catch {

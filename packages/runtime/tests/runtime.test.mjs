@@ -19,13 +19,14 @@ test("runtime composes capability packages from the application manifest", async
   const manifest = {
     creatorWorkspace: {
       capabilities: {
-        fixture: { package: "@creator-workspace/capability-fixture", config: { mode: "test" } }
+        fixture: { package: "@creator-workspace/capability-fixture", version: "^1.0.0", config: { mode: "test" } }
       }
     }
   };
   const runtime = await createCapabilityRuntimeFromManifest(manifest, {
     "@creator-workspace/capability-fixture": {
-      metadata: { contractVersion: 1, id: "fixture", requires: [], provides: ["fixture.run"] },
+      metadata: { contractVersion: 1, id: "fixture", entry: "./src/index.mjs", requires: [], provides: ["fixture.run"] },
+      version: "1.2.0", rootExport: "./src/index.mjs",
       create: async ({ config }) => ({
         id: "fixture",
         services: { "fixture.run": async () => config.mode }
@@ -55,10 +56,11 @@ test("runtime rejects loaded packages not declared by the application", async ()
 test("runtime rejects package metadata that does not match the application declaration", async () => {
   await assert.rejects(
     () => createCapabilityRuntimeFromManifest({
-      capabilities: { expected: { package: "fixture" } }
+      capabilities: { expected: { package: "fixture", version: "1.0.0" } }
     }, {
       fixture: {
-        metadata: { contractVersion: 1, id: "other", requires: [], provides: [] },
+        metadata: { contractVersion: 1, id: "other", entry: "./index.mjs", requires: [], provides: [] },
+        version: "1.0.0", rootExport: "./index.mjs",
         create: async () => ({})
       }
     }),
@@ -157,4 +159,15 @@ test("runtime rejects duplicate capability services", async () => {
 test("runtime rejects missing services instead of silently ignoring them", async () => {
   const runtime = await createCapabilityRuntime([]);
   await assert.rejects(() => runtime.invoke("missing.service", {}), /not available/);
+});
+
+test("runtime checks installed package version against application range", async () => {
+  await assert.rejects(() => createCapabilityRuntimeFromManifest({ capabilities: { fixture: { package: "fixture", version: "^1.0.0" } } }, {
+    fixture: { metadata: { contractVersion: 1, id: "fixture", entry: "./src/index.mjs", requires: [], provides: [] }, version: "2.0.0", rootExport: "./src/index.mjs", create: async () => ({ id: "fixture", services: {} }) }
+  }), /installed version 2.0.0 does not satisfy/);
+});
+test("runtime checks root export against declared capability entry", async () => {
+  await assert.rejects(() => createCapabilityRuntimeFromManifest({ capabilities: { fixture: { package: "fixture", version: "1.0.0" } } }, {
+    fixture: { metadata: { contractVersion: 1, id: "fixture", entry: "./src/index.mjs", requires: [], provides: [] }, version: "1.0.0", rootExport: "./src/other.mjs", create: async () => ({ id: "fixture", services: {} }) }
+  }), /root export must match/);
 });

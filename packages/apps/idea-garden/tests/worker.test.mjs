@@ -8,6 +8,7 @@ test("worker health response reports loaded capabilities", async () => {
   assert.deepEqual(await response.json(), {
     application: "idea-garden",
     status: "ok",
+    sourceCommit: null,
     capabilities: ["idea-tags"]
   });
 });

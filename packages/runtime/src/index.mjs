@@ -1,3 +1,16 @@
+function versionMatches(actual, expected) {
+  if (actual === expected) return true;
+  const range = expected.match(/^\\^(\\d+)\\.(\\d+)\\.(\\d+)$/);
+  const found = actual.match(/^(\\d+)\\.(\\d+)\\.(\\d+)$/);
+  if (!range || !found) return false;
+  const [major, minor, patch] = range.slice(1).map(Number);
+  const [aMajor, aMinor, aPatch] = found.slice(1).map(Number);
+  if (aMajor !== major) return false;
+  if (major > 0) return aMinor > minor || (aMinor === minor && aPatch >= patch);
+  if (minor > 0) return aMinor === minor && aPatch >= patch;
+  return aMinor === 0 && aPatch === patch;
+}
+
 export async function createCapabilityRuntime(declarations, { services = {}, expectedCapabilities } = {}) {
   if (!Array.isArray(declarations)) throw new TypeError("Capability declarations must be an array.");
   if (!services || typeof services !== "object" || Array.isArray(services)) {
@@ -131,6 +144,8 @@ export async function createCapabilityRuntimeFromManifest(applicationManifest, p
     if (!metadata || metadata.contractVersion !== 1 || metadata.id !== id) {
       throw new Error("Capability package " + declaration.package + " does not match declared capability " + id + ".");
     }
+    if (typeof declaration.version !== "string" || typeof loaded.version !== "string" || !versionMatches(loaded.version, declaration.version)) throw new Error("Capability " + id + " installed version " + String(loaded.version) + " does not satisfy " + String(declaration.version) + ".");
+    if (typeof metadata.entry !== "string" || typeof loaded.rootExport !== "string" || metadata.entry !== loaded.rootExport) throw new Error("Capability package " + declaration.package + " root export must match its declared runtime entry.");
     if (typeof loaded.create !== "function") {
       throw new TypeError("Capability package " + declaration.package + " must provide a create() factory.");
     }

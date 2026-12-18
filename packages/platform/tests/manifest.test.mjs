@@ -26,7 +26,7 @@ async function capabilityVersionSatisfies(actual, expected) {
     await writeFile(path.join(packageRoot, "package.json"), JSON.stringify({
       name: "@creator-workspace/capability-fixture",
       version: actual,
-      exports: { "./package.json": "./package.json" },
+      exports: { ".": "./src/index.mjs", "./package.json": "./package.json" },
       creatorWorkspaceCapability: {
         contractVersion: 1,
         id: "fixture",
@@ -130,4 +130,17 @@ test("rejects missing capability packages", async () => {
   } finally {
     await rm(root, { recursive: true, force: true });
   }
+});
+
+test("rejects capability package root export mismatch", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "workspace-entry-"));
+  try {
+    const pkg = path.join(root, "node_modules", "@creator-workspace", "capability-fixture");
+    await mkdir(path.join(pkg, "src"), { recursive: true });
+    await writeFile(path.join(pkg, "package.json"), JSON.stringify({ name: "@creator-workspace/capability-fixture", version: "1.0.0", exports: { ".": "./src/other.mjs", "./package.json": "./package.json" }, creatorWorkspaceCapability: { contractVersion: 1, id: "fixture", entry: "./src/index.mjs", requires: [], provides: [] } }));
+    await writeFile(path.join(pkg, "src", "index.mjs"), "");
+    await writeFile(path.join(pkg, "src", "other.mjs"), "");
+    await writeFile(path.join(root, "package.json"), JSON.stringify({ name: "fixture-app", version: "1.0.0" }));
+    await assert.rejects(() => resolveApplicationCapabilities(root, { capabilities: { fixture: { package: "@creator-workspace/capability-fixture", version: "1.0.0" } } }), /root export must match/);
+  } finally { await rm(root, { recursive: true, force: true }); }
 });

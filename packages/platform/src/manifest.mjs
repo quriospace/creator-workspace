@@ -46,7 +46,11 @@ export async function readApplicationManifest(applicationDirectory) {
   const contract = validateApplicationManifest(manifest);
   const lifecyclePath = resolveWithin(root, contract.lifecycle);
   const artifactDirectory = resolveWithin(root, contract.artifact.directory);
-  const artifactEntry = resolveWithin(artifactDirectory, contract.artifact.entry);
+  const declaredEntry = contract.artifact.entry;
+  if (path.isAbsolute(declaredEntry) || path.win32.isAbsolute(declaredEntry)) throw new Error("Application artifact entry must be a relative path.");
+  const artifactEntry = resolveWithin(artifactDirectory, declaredEntry);
+  const artifactEntryRelative = path.relative(artifactDirectory, artifactEntry).split(path.sep).join("/");
+  if (!artifactEntryRelative || artifactEntryRelative === ".." || artifactEntryRelative.startsWith("../")) throw new Error("Application artifact entry must remain inside its artifact directory.");
   const deploymentConfig = Object.freeze({ ...contract.deployment.config });
   await access(lifecyclePath);
   return Object.freeze({
@@ -57,6 +61,7 @@ export async function readApplicationManifest(applicationDirectory) {
     lifecyclePath,
     artifactDirectory,
     artifactEntry,
+    artifactEntryRelative,
     deploymentConfig
   });
 }
@@ -98,6 +103,8 @@ export async function resolveApplicationCapabilities(applicationDirectory, contr
     }
     const packageManifest = JSON.parse(await readFile(packageManifestPath, "utf8"));
     const metadata = packageManifest.creatorWorkspaceCapability;
+    assert(typeof metadata?.entry === "string" && metadata.entry.startsWith("./") && !path.isAbsolute(metadata.entry) && !path.win32.isAbsolute(metadata.entry), "Capability " + id + " must declare a relative package entry.");
+    assert(typeof packageManifest.exports?.["."] === "string" && packageManifest.exports["."] === metadata.entry, "Capability " + id + " root export must match its declared runtime entry.");
     assert(metadata && metadata.contractVersion === APPLICATION_CONTRACT_VERSION,
       "Capability " + id + " does not implement Creator Workspace capability contract v" + APPLICATION_CONTRACT_VERSION + ".");
     assert(metadata.id === id, "Capability package " + declaration.package + " declares id " + String(metadata.id) + ", expected " + id + ".");

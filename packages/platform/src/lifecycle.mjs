@@ -72,7 +72,7 @@ export async function runApplicationLifecycle({ applicationDirectory, mode = "bu
   for (const stage of lifecycleStages.slice(0, 4)) await run(stage);
   const artifact = await inspectArtifact(app.artifactDirectory, {
     applicationRoot: app.root,
-    entry: app.contract.artifact.entry
+    entry: app.artifactEntryRelative
   });
   results.artifact = artifact;
 

@@ -6,7 +6,9 @@ import ideaTagsPackageManifest from "@creator-workspace/capability-idea-tags/pac
 const capabilities = await createCapabilityRuntimeFromManifest(applicationManifest, {
   "@creator-workspace/capability-idea-tags": {
     create: ideaTags.createCapability,
-    metadata: ideaTagsPackageManifest.creatorWorkspaceCapability
+    metadata: ideaTagsPackageManifest.creatorWorkspaceCapability,
+    version: ideaTagsPackageManifest.version,
+    rootExport: ideaTagsPackageManifest.exports["."]
   }
 });
 
@@ -14,8 +16,13 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === "/health") {
+      let sourceCommit = null;
+      if (env.ASSETS?.fetch) {
+        const info = await env.ASSETS.fetch(new Request(new URL("/build-info.json", request.url)));
+        if (info.ok) { try { sourceCommit = (await info.json()).sourceCommit || null; } catch {} }
+      }
       return Response.json(
-        { application: "idea-garden", status: "ok", capabilities: capabilities.capabilities.map(item => item.id) },
+        { application: "idea-garden", status: "ok", sourceCommit, capabilities: capabilities.capabilities.map(item => item.id) },
         { headers: { "cache-control": "no-store" } }
       );
     }

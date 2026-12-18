@@ -118,7 +118,7 @@ A capability package declares `creatorWorkspaceCapability` metadata in its own p
 - `requires`: host service names the capability is allowed to receive (an empty array when none are needed).
 - `provides`: stable application service names implemented by the package.
 
-The application declares the capability package and a compatible version in `creatorWorkspace.capabilities`. The platform resolves the installed package, validates its identifier, contract version, declared version, entry point, and service metadata. Missing or incompatible packages fail before deployment.
+The application declares the capability package and a compatible version in `creatorWorkspace.capabilities`. The platform resolves the installed package, validates its identifier, contract version, declared version, entry point, and service metadata. The package root export must point directly to the same module as `creatorWorkspaceCapability.entry`; v1 intentionally uses a simple string root export rather than conditional export maps. Missing or incompatible packages fail before deployment. Runtime repeats installed-version and root-entry checks against the application manifest before composing statically imported modules.
 
 The runtime receives the application manifest and a statically imported package registry (required by the Worker bundler). It derives each capability's ID and configuration from the manifest, verifies package metadata, invokes the factories, and registers their services. Adding a capability requires its package dependency and one static module import/registry entry for bundling; it does not require hand-maintaining a second capability registration/configuration list or changing platform core.
 
@@ -143,7 +143,7 @@ Idea Garden demonstrates:
 - Capability declaration and platform-side package validation.
 - Manifest-driven runtime composition of the `idea-tags` capability.
 - A browser UI action that calls `POST /api/ideas/tags` and displays the capability's returned suggestions.
-- Deployment verification that exercises the capability endpoint, not just the Worker health route.
+- Deployment verification that exercises the capability endpoint, checks its deterministic response, and compares the deployed source revision reported by `/health` with the requested source commit.
 - A Worker endpoint invoking the capability by stable service name.
 
 The reference capability provides deterministic tag suggestions. It is deliberately not presented as AI. It proves the package and runtime contract without introducing external credentials or provider coupling.

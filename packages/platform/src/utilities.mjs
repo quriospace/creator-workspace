@@ -58,6 +58,7 @@ export async function inspectArtifact(directory, {
     }
   }
   await visit(root);
+  if (typeof entry !== "string" || path.isAbsolute(entry) || path.win32.isAbsolute(entry) || entry.split("/").some(segment => segment === ".." || segment === "")) throw new Error("Application artifact entry must be a canonical relative file path: " + entry);
   if (!files.includes(entry)) throw new Error("Application artifact is missing its declared entry: " + entry);
   return Object.freeze({ directory: root, files: Object.freeze(files) });
 }

@@ -124,3 +124,13 @@ test("artifact inspection rejects a symlinked artifact root and symlinked path c
     await rm(external, { recursive: true, force: true });
   }
 });
+
+test("normalizes artifact entry and rejects traversal or directory entries", async () => {
+  const root = await fixture();
+  try {
+    assert.deepEqual((await inspectArtifact(path.join(root, "dist"), { applicationRoot: root, entry: "index.html" })).files, ["index.html"]);
+    await assert.rejects(() => inspectArtifact(path.join(root, "dist"), { applicationRoot: root, entry: "../package.json" }), /canonical relative file path/);
+    await mkdir(path.join(root, "dist", "nested"));
+    await assert.rejects(() => inspectArtifact(path.join(root, "dist"), { applicationRoot: root, entry: "nested" }), /missing its declared entry/);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
