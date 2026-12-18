@@ -1,6 +1,6 @@
 {
   "name": "@creator-workspace/app-idea-garden",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -15,7 +15,9 @@
     "@creator-workspace/capability-identity": "file:../../capabilities/identity",
     "@creator-workspace/capability-idea-tags": "file:../../capabilities/idea-tags",
     "@creator-workspace/capability-turnstile": "file:../../capabilities/turnstile",
+    "@creator-workspace/capability-data": "file:../../capabilities/data",
     "@creator-workspace/provider-cloudflare-turnstile": "file:../../providers/cloudflare-turnstile",
+    "@creator-workspace/provider-supabase-data": "file:../../providers/supabase-data",
     "@creator-workspace/runtime": "file:../../runtime"
   },
   "creatorWorkspace": {
@@ -31,10 +33,15 @@
       "config": {
         "configFile": "./wrangler.jsonc",
         "runtimeBindings": {
-          "variables": ["TURNSTILE_SITE_KEY", "SOURCE_COMMIT", "IDENTITY_HUB_HOST"],
-          "secrets": ["TURNSTILE_SECRET_KEY", "TURNSTILE_SESSION_SECRET"]
+          "variables": ["TURNSTILE_SITE_KEY", "SOURCE_COMMIT", "IDENTITY_HUB_HOST", "SUPABASE_URL"],
+          "secrets": ["TURNSTILE_SECRET_KEY", "TURNSTILE_SESSION_SECRET", "SUPABASE_SERVICE_ROLE_KEY"]
         }
       }
+    },
+    "data": {
+      "provider": "@creator-workspace/provider-supabase-data",
+      "schema": "idea_garden",
+      "migrations": "./database/migrations"
     },
     "capabilities": {
       "idea-tags": {
@@ -44,9 +51,12 @@
       "turnstile": {
         "package": "@creator-workspace/capability-turnstile",
         "version": "^1.0.0",
-        "config": {
-          "enabled": true
-        }
+        "config": { "enabled": true }
+      },
+      "data": {
+        "package": "@creator-workspace/capability-data",
+        "version": "^1.0.0",
+        "config": { "tables": ["collections", "ideas", "tags", "idea_tags"] }
       }
     }
   }

@@ -28,9 +28,11 @@ packages/
     cloudflare-deployment/ # @creator-workspace/provider-cloudflare-deployment
     cloudflare-turnstile/ # @creator-workspace/provider-cloudflare-turnstile (host-service provider)
     supabase-identity/   # @creator-workspace/provider-supabase-identity (identity provider)
+    supabase-data/       # @creator-workspace/provider-supabase-data (data provider)
   capabilities/
     idea-tags/         # @creator-workspace/capability-idea-tags
     turnstile/         # @creator-workspace/capability-turnstile
+    data/              # @creator-workspace/capability-data
   platform/            # @creator-workspace/platform (lifecycle control plane)
   runtime/             # @creator-workspace/runtime (request execution)
 ```
@@ -107,6 +109,8 @@ The platform controls this order:
 
 `validate → prepare → build → packageArtifact → inspect artifact`
 
+Database migrations are a separate, explicit operator command (`creator-platform migrate`). They are never part of build, deploy, preview deployment, or Worker startup. The command selects an application and an explicit environment, loads that application's declared data provider, and applies only its pending SQL migrations.
+
 Deployment continues with:
 
 `resolve provider → prepare provider dependencies → deploy → verify`
@@ -145,13 +149,13 @@ Each capability factory receives only the host service names listed in its `requ
 
 The runtime rejects missing or extra package registrations, mismatched capability IDs, duplicate capability IDs, duplicate service names, and runtime service sets that differ from declared `provides` metadata. Applications call services through stable names exposed by the runtime.
 
-This is an injection contract, not a claim that a database capability or Cloudflare database adapter already exists. Add concrete service interfaces when a real capability requires them, and test the same capability against local and hosted implementations of that interface. Do not add speculative service APIs or a generic provider framework ahead of that use case.
+The data capability exposes a narrow allowlisted data contract; its provider implements Supabase Data API operations and a separate PostgreSQL migration entry point. Application manifests declare the provider, schema and migration directory, while the capability config explicitly allowlists tables. Data migrations are operator-triggered only and are not coupled to deployment lifecycle.
 
 Capabilities must not receive unrestricted environment access. The Cloudflare Turnstile provider's Siteverify adapter is injected as the abstract host service `turnstile.siteverify`; the Turnstile capability receives only that function, never the secret or unrestricted `fetch`. Do not add speculative generic service frameworks before a second concrete use case requires them.
 
-Future identity, data, and AI capabilities must define configuration schemas, secret requirements, permissions, lifecycle needs, and data ownership before implementation. In particular:
+Identity, data, and AI capabilities must define configuration schemas, secret requirements, permissions, lifecycle needs, and data ownership. In particular:
 - Anonymous identity and registered accounts should be one identity model with a guest-to-account upgrade path.
-- Data persistence must enforce user/application authorization server-side; a client-side identity is not an authorization boundary.
+- Data persistence must enforce user/application authorization server-side; a client-side identity is not an authorization boundary. The initial Supabase data provider uses a server-only service-role credential because consumer apps receive trusted Identity Hub user metadata rather than a Supabase JWT. Service-role requests bypass RLS, so every provider operation applies the trusted user ID as a mandatory owner scope and SQL adds composite ownership constraints. RLS policies are defense in depth for non-service-role access, not protection for service-role calls. See [Application-owned data](DATA.md).
 - Turnstile verification must happen server-side and remains separate from authentication.
 - AI providers must be replaceable behind a stable service interface, with server-side credentials and usage controls.
 

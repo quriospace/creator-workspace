@@ -5,7 +5,9 @@ import worker, { createWorker } from "../worker/index.mjs";
 const env = {
   TURNSTILE_SITE_KEY: "public-site-key",
   TURNSTILE_SECRET_KEY: "server-only-secret",
-  TURNSTILE_SESSION_SECRET: "session-secret-that-is-at-least-32-characters"
+  TURNSTILE_SESSION_SECRET: "session-secret-that-is-at-least-32-characters",
+  SUPABASE_URL: "https://project.supabase.co",
+  SUPABASE_SERVICE_ROLE_KEY: "server-only-service-role-key"
 };
 const successfulSiteverify = async () =>
   Response.json({ success: true, action: "project_access", hostname: "example.test" });
@@ -33,7 +35,7 @@ test("health reports the deployed source revision from its runtime binding", asy
     application: "idea-garden",
     status: "ok",
     sourceCommit: "fixture-source-commit",
-    capabilities: ["idea-tags", "turnstile"]
+    capabilities: ["idea-tags", "turnstile", "data"]
   });
 });
 
@@ -48,19 +50,19 @@ test("concurrent requests share one capability runtime initialization", async ()
       initializationCount += 1;
       await initializationBarrier;
       return {
-        capabilities: [{ id: "idea-tags" }, { id: "turnstile" }],
+        capabilities: [{ id: "idea-tags" }, { id: "turnstile" }, { id: "data" }],
         invoke: async () => undefined
       };
     }
   });
 
-  const first = app.fetch(new Request("https://example.test/health"), {});
-  const second = app.fetch(new Request("https://example.test/health"), {});
+  const first = app.fetch(new Request("https://example.test/"), env);
+  const second = app.fetch(new Request("https://example.test/"), env);
   assert.equal(initializationCount, 1);
 
   releaseInitialization();
   const responses = await Promise.all([first, second]);
-  assert.deepEqual(responses.map(response => response.status), [200, 200]);
+  assert.deepEqual(responses.map(response => response.status), [302, 302]);
 });
 
 test("a failed capability runtime initialization can be retried", async () => {
@@ -70,19 +72,19 @@ test("a failed capability runtime initialization can be retried", async () => {
       initializationCount += 1;
       if (initializationCount === 1) throw new Error("transient initialization failure");
       return {
-        capabilities: [{ id: "idea-tags" }, { id: "turnstile" }],
+        capabilities: [{ id: "idea-tags" }, { id: "turnstile" }, { id: "data" }],
         invoke: async () => undefined
       };
     }
   });
 
   await assert.rejects(
-    app.fetch(new Request("https://example.test/health"), {}),
+    app.fetch(new Request("https://example.test/"), env),
     /transient initialization failure/
   );
-  const response = await app.fetch(new Request("https://example.test/health"), {});
+  const response = await app.fetch(new Request("https://example.test/"), env);
 
-  assert.equal(response.status, 200);
+  assert.equal(response.status, 302);
   assert.equal(initializationCount, 2);
 });
 
@@ -151,7 +153,7 @@ test("verification rejects malformed, oversized, wrong-origin and wrong-content-
 });
 
 test("missing runtime secrets fail closed for protected pages", async () => {
-  const app = createWorker();
+  const app = createWorker({ capabilitiesFactory: async () => ({ capabilities: [], invoke: async () => null }) });
   const response = await app.fetch(new Request("https://example.test/"), {});
   assert.equal(response.status, 503);
   assert.match(await response.text(), /TURNSTILE_SITE_KEY/);

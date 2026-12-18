@@ -6,6 +6,8 @@ const env = {
   TURNSTILE_SITE_KEY: "public-site-key",
   TURNSTILE_SECRET_KEY: "server-only-secret",
   TURNSTILE_SESSION_SECRET: "session-secret-that-is-at-least-32-characters",
+  SUPABASE_URL: "https://project.supabase.co",
+  SUPABASE_SERVICE_ROLE_KEY: "server-only-service-role-key",
 };
 const successfulSiteverify = () =>
   Response.json({ success: true, action: "project_access", hostname: "example.test" });

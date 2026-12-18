@@ -1,0 +1,66 @@
+name: Migrate application database
+on:
+  workflow_dispatch:
+    inputs:
+      application:
+        description: Application package path
+        required: true
+        type: string
+        default: packages/apps/idea-garden
+      environment:
+        description: Target database environment
+        required: true
+        type: choice
+        options: [development, production]
+      confirmation:
+        description: Type MIGRATE to explicitly authorize schema changes
+        required: true
+        type: string
+permissions: {}
+concurrency:
+  group: application-migrations-${{ inputs.environment }}
+  cancel-in-progress: false
+jobs:
+  migrate:
+    if: github.ref == 'refs/heads/main' && inputs.confirmation == 'MIGRATE'
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment == 'development' && 'Development' || 'Production' }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate selected application path
+        env:
+          APP_PATH: ${{ inputs.application }}
+        run: |
+          if ! [[ "$APP_PATH" =~ ^packages/apps/[a-z0-9][a-z0-9-]*$ ]]; then
+            echo "Application must be a package path under packages/apps/."
+            exit 1
+          fi
+          test -f "$APP_PATH/package.json"
+          node --input-type=module - "$APP_PATH" <<'NODE'
+          import { readFile } from "node:fs/promises";
+          const path = process.argv[2] + "/package.json";
+          const manifest = JSON.parse(await readFile(path, "utf8"));
+          if (!manifest.creatorWorkspace?.data) throw new Error("Selected application does not declare database migrations.");
+          NODE
+      - name: Install selected application and platform dependencies
+        env:
+          APP_PATH: ${{ inputs.application }}
+        run: |
+          npm install --prefix packages/providers/supabase-data --no-audit --no-fund
+          npm install --prefix "$APP_PATH" --no-audit --no-fund
+          npm install --prefix packages/platform --no-audit --no-fund
+      - name: Apply only pending migrations for the explicitly selected target
+        env:
+          APP_PATH: ${{ inputs.application }}
+          TARGET_ENVIRONMENT: ${{ inputs.environment }}
+          DATA_DEVELOPMENT_DATABASE_URL: ${{ inputs.environment == 'development' && secrets.DATA_DATABASE_URL || '' }}
+          DATA_PRODUCTION_DATABASE_URL: ${{ inputs.environment == 'production' && secrets.DATA_DATABASE_URL || '' }}
+        run: node packages/platform/bin/platform.mjs migrate --app "$APP_PATH" --environment "$TARGET_ENVIRONMENT"

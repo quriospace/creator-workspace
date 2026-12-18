@@ -1,0 +1,52 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { createSupabaseDataService } from "../src/index.mjs";
+
+const userId = "11111111-1111-4111-8111-111111111111";
+function fixture() {
+  const requests = [];
+  const fetcher = async (url, options = {}) => {
+    requests.push({ url: String(url), options });
+    return Response.json([{ id: "row-1", user_id: userId }], { status: 200 });
+  };
+  return { requests, store: createSupabaseDataService({ url: "https://project.supabase.co", serviceRoleKey: "server-secret", schema: "idea_garden", fetcher }) };
+}
+test("requires a valid project URL and server-only key", () => {
+  assert.throws(() => createSupabaseDataService({ url: "http://project.test", serviceRoleKey: "key" }), /project URL/);
+  assert.throws(() => createSupabaseDataService({ url: "https://project.test", serviceRoleKey: "" }), /service role key/);
+});
+test("scopes reads by the trusted user and selected schema", async () => {
+  const { requests, store } = fixture();
+  await store({ operation: "select", table: "ideas", userId, filters: { collection_id: "collection-1" } });
+  const request = requests[0];
+  assert.match(request.url, /\/rest\/v1\/ideas\?/);
+  assert.match(request.url, /user_id=eq\./);
+  assert.match(request.url, /collection_id=eq\./);
+  assert.equal(request.options.headers.get("accept-profile"), "idea_garden");
+  assert.match(request.options.headers.get("authorization"), /^Bearer server-secret$/);
+});
+test("injects user ownership on insert and rejects missing identities before I/O", async () => {
+  const { requests, store } = fixture();
+  await store({ operation: "insert", table: "collections", userId, values: { name: "Research" } });
+  assert.equal(requests.length, 1);
+  assert.match(requests[0].options.body, /"user_id":"11111111-1111-4111-8111-111111111111"/);
+  await assert.rejects(() => store({ operation: "select", table: "ideas", userId: null }), /trusted authenticated user/);
+  assert.equal(requests.length, 1);
+});
+test("scopes updates and deletes by both user and row ID", async () => {
+  const { requests, store } = fixture();
+  await store({ operation: "update", table: "ideas", userId, id: "row-1", values: { title: "Updated" } });
+  await store({ operation: "delete", table: "ideas", userId, id: "row-1" });
+  for (const request of requests) {
+    assert.match(request.url, /user_id=eq\./);
+    assert.match(request.url, /id=eq\.row-1/);
+  }
+  await assert.rejects(() => store({ operation: "update", table: "ideas", userId, id: "row-1", values: { user_id: "other" } }), /Invalid update/);
+});
+test("rejects unsafe schema, table, filter and operation identifiers", async () => {
+  const { requests, store } = fixture();
+  await assert.rejects(() => store({ operation: "select", table: "ideas;drop", userId }), /table name/);
+  await assert.rejects(() => store({ operation: "select", table: "ideas", userId, filters: { "id;drop": "x" } }), /filter column/);
+  await assert.rejects(() => store({ operation: "execute", table: "ideas", userId }), /Unsupported data operation/);
+  assert.equal(requests.length, 0);
+});
