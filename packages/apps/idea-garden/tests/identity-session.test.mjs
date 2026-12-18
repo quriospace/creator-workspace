@@ -43,7 +43,7 @@ test("identity session endpoint forwards only the shared identity cookie through
   assert.equal(response.headers.get("x-cw-identity-route"), "idea-garden");
   assert.equal(response.headers.get("x-cw-identity-upstream-status"), "200");
   assert.equal((await response.json()).user.id, "user-123");
-  assert.equal(identityRequest.url, "https://identity-hub/api/session");
+  assert.equal(identityRequest.url, "https://identity-hub.quriospace.workers.dev/api/session");
   assert.equal(identityRequest.headers.get("cookie"), "cw_identity=supabase-access-token");
 });
 

@@ -213,7 +213,7 @@ export function createIdentitySessionHandler() {
       );
     }
     try {
-      const hubRequest = new Request("https://identity-hub/api/session", {
+      const hubRequest = new Request("https://identity-hub.quriospace.workers.dev/api/session", {
         headers: { cookie: "cw_identity=" + encryptedToken }
       });
       const response = await env.IDENTITY_HUB.fetch(hubRequest);
