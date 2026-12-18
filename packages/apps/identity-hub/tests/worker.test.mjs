@@ -45,6 +45,34 @@ test("validates the central access token and issues an encrypted shared HttpOnly
   assert.equal(calls[0].options.headers.authorization, "Bearer " + validToken);
 });
 
+test("session creation reports missing cookie encryption configuration before contacting Supabase", async () => {
+  const { fetcher, calls } = createFetch();
+  const app = createWorker({ fetcher });
+  const response = await app.fetch(new Request("https://identity-hub.quriospace.workers.dev/api/session", {
+    method: "POST",
+    headers: { origin: "https://identity-hub.quriospace.workers.dev", "content-type": "application/json" },
+    body: JSON.stringify({ accessToken: validToken })
+  }), { ...env, IDENTITY_COOKIE_SECRET: "" });
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), {
+    error: "Identity cookie encryption is not configured on the Identity Hub."
+  });
+  assert.equal(calls.length, 0);
+});
+
+test("session creation distinguishes Supabase network failures from cookie encryption failures", async () => {
+  const app = createWorker({ fetcher: async () => { throw new Error("upstream unavailable"); } });
+  const response = await app.fetch(new Request("https://identity-hub.quriospace.workers.dev/api/session", {
+    method: "POST",
+    headers: { origin: "https://identity-hub.quriospace.workers.dev", "content-type": "application/json" },
+    body: JSON.stringify({ accessToken: validToken })
+  }), env);
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), {
+    error: "Supabase identity validation is temporarily unavailable."
+  });
+});
+
 test("reads and validates the encrypted shared cookie; invalid tokens clear it", async () => {
   const valid = createFetch();
   const app = createWorker({ fetcher: valid.fetcher });

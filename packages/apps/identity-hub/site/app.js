@@ -70,7 +70,10 @@ async function publishSession(session) {
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ accessToken: session.access_token })
   });
-  if (!response.ok) throw new Error("The shared session could not be established.");
+  if (!response.ok) {
+    const result = await response.json().catch(() => null);
+    throw new Error(result?.error || "The shared session could not be established.");
+  }
 }
 
 async function clearSharedSession() {

@@ -197,13 +197,21 @@ export function createWorker({ fetcher = fetch } = {}) {
         if (!body || typeof body.accessToken !== "string" || body.accessToken.length < 20 || body.accessToken.length > 2600) {
           return json({ error: "A valid Supabase access token is required." }, 400);
         }
+        if (typeof env.IDENTITY_COOKIE_SECRET !== "string" || env.IDENTITY_COOKIE_SECRET.length < 32) {
+          return json({ error: "Identity cookie encryption is not configured on the Identity Hub." }, 503);
+        }
+        let user;
         try {
-          const user = await validateAccessToken(body.accessToken, env, fetcher);
-          if (!user) return json({ error: "The Supabase session is invalid or expired." }, 401, { "set-cookie": expiredCookie(domain) });
+          user = await validateAccessToken(body.accessToken, env, fetcher);
+        } catch {
+          return json({ error: "Supabase identity validation is temporarily unavailable." }, 503);
+        }
+        if (!user) return json({ error: "The Supabase session is invalid or expired." }, 401, { "set-cookie": expiredCookie(domain) });
+        try {
           const encryptedToken = await encryptAccessToken(body.accessToken, env.IDENTITY_COOKIE_SECRET);
           return json({ user: safeUser(user) }, 200, { "set-cookie": cookieHeader(encryptedToken, domain) });
         } catch {
-          return json({ error: "Identity service is temporarily unavailable." }, 503);
+          return json({ error: "The shared identity cookie could not be encrypted." }, 503);
         }
       }
 

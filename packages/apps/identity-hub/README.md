@@ -33,3 +33,12 @@ Deploy packages/apps/identity-hub before deploying consumer applications. Config
 - IDENTITY_COOKIE_SECRET (private Worker secret, at least 32 characters)
 
 The Hub's public URL is then supplied to each consumer app as IDENTITY_HUB_URL at build time and IDENTITY_SERVICE_URL at Worker runtime.
+
+## Shared-session troubleshooting
+
+When the Hub cannot create the shared cookie, the page now displays the specific safe error returned by `POST /api/session`:
+- **Identity cookie encryption is not configured**: check that the `IDENTITY_COOKIE_SECRET` Worker secret was installed on the Hub and contains at least 32 characters.
+- **Supabase identity validation is temporarily unavailable**: check Supabase availability and the Hub's `SUPABASE_URL` / `SUPABASE_PUBLISHABLE_KEY` runtime bindings.
+- **The shared identity cookie could not be encrypted**: the Hub's encryption operation failed after token validation; inspect the Worker runtime configuration and logs.
+
+A successful `/health` response only confirms that the Worker is serving requests. It does not exercise Supabase token validation or shared-cookie creation.
