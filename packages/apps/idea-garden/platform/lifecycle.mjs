@@ -52,7 +52,7 @@ export async function verify(context) {
       return { pathname, error: error instanceof Error ? error.message : String(error) };
     }
   };
-  const [page, health, tags, challenge, appScript, styles] = await Promise.all([
+  let [page, health, tags, challenge, appScript, styles] = await Promise.all([
     request("/"),
     request("/health"),
     request("/api/ideas/tags", {
@@ -64,6 +64,17 @@ export async function verify(context) {
     request("/app.js"),
     request("/styles.css")
   ]);
+  if (sourceCommit) {
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      let currentRevision = null;
+      try { currentRevision = JSON.parse(health.body || "null")?.sourceCommit || null; } catch {}
+      if (health.status === 200 && currentRevision === sourceCommit) break;
+      if (attempt < 9) {
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        health = await request("/health");
+      }
+    }
+  }
   const failures = [];
   for (const result of [page, health, tags, challenge, appScript, styles]) {
     if (result.error) failures.push(result.pathname + " request failed: " + result.error);

@@ -3,7 +3,7 @@ import test from "node:test";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { build, validate } from "../platform/lifecycle.mjs";
+import { build, validate, verify } from "../platform/lifecycle.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const hubUrl = "https://identity-hub.quriospace.workers.dev";
@@ -49,4 +49,40 @@ test("Idea Garden lifecycle injects the central Hub URL into its public build co
     if (previous === undefined) delete process.env.APP_CONFIG_IDENTITY_HUB_URL;
     else process.env.APP_CONFIG_IDENTITY_HUB_URL = previous;
   }
+});
+
+test("Idea Garden verification waits for the deployed revision to become active", async t => {
+  let healthRequests = 0;
+  t.mock.method(globalThis, "fetch", async input => {
+    const pathname = new URL(input).pathname;
+    if (pathname === "/") {
+      return new Response(null, {
+        status: 302,
+        headers: { location: "https://idea-garden.example.test/_platform/turnstile/challenge" }
+      });
+    }
+    if (pathname === "/health") {
+      healthRequests += 1;
+      return Response.json({
+        application: "idea-garden",
+        status: "ok",
+        sourceCommit: healthRequests === 1 ? "previous-revision" : "expected-revision",
+        capabilities: ["idea-tags", "turnstile"]
+      });
+    }
+    if (pathname === "/api/ideas/tags") return Response.json({ error: "Forbidden" }, { status: 403 });
+    if (pathname === "/_platform/turnstile/challenge") {
+      return new Response('<div class="cf-turnstile" data-action="project_access" data-sitekey="test"></div>');
+    }
+    return new Response(null, {
+      status: 302,
+      headers: { location: "https://idea-garden.example.test/_platform/turnstile/challenge" }
+    });
+  });
+  const result = await verify({
+    source: { commit: "expected-revision" },
+    results: { deployment: { url: "https://idea-garden.example.test" } }
+  });
+  assert.equal(result.verified, true);
+  assert.equal(healthRequests, 2);
 });
