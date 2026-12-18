@@ -43,6 +43,20 @@ function safeUser(user) {
   };
 }
 
+function diagnosticValue(value) {
+  return typeof value === "string" && /^[A-Za-z0-9_.-]{1,64}$/.test(value) ? value : null;
+}
+
+function validationDiagnostic(error) {
+  const diagnostic = {
+    errorType: diagnosticValue(error?.name) || "UnknownError",
+    causeType: diagnosticValue(error?.cause?.name),
+    causeCode: diagnosticValue(error?.cause?.code) || diagnosticValue(error?.code)
+  };
+  console.error("[identity-hub] Supabase token validation failed", diagnostic);
+  return diagnostic;
+}
+
 function encodeBase64Url(bytes) {
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
@@ -173,8 +187,11 @@ export function createWorker({ fetcher = fetch } = {}) {
         let user;
         try {
           user = await validateAccessToken(token, env, fetcher);
-        } catch {
-          return json({ error: "Identity service is temporarily unavailable." }, 503);
+        } catch (error) {
+          return json({
+            error: "Identity service is temporarily unavailable.",
+            diagnostic: validationDiagnostic(error)
+          }, 503);
         }
         if (!user) return json({ user: null }, 401, { "set-cookie": expiredCookie(domain) });
         return json({ user: safeUser(user) });
@@ -203,8 +220,11 @@ export function createWorker({ fetcher = fetch } = {}) {
         let user;
         try {
           user = await validateAccessToken(body.accessToken, env, fetcher);
-        } catch {
-          return json({ error: "Supabase identity validation is temporarily unavailable." }, 503);
+        } catch (error) {
+          return json({
+            error: "Supabase identity validation is temporarily unavailable.",
+            diagnostic: validationDiagnostic(error)
+          }, 503);
         }
         if (!user) return json({ error: "The Supabase session is invalid or expired." }, 401, { "set-cookie": expiredCookie(domain) });
         try {

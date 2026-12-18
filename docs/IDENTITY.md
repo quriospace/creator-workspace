@@ -71,6 +71,16 @@ A request to `challenges.cloudflare.com/cdn-cgi/challenge-platform` fails before
 
 A successful Hub page load or health check does not prove that the Turnstile widget can complete its browser challenge.
 
+### Identity Hub Supabase validation returns HTTP 503
+
+The Hub's `POST /api/session` response includes a sanitized `diagnostic` object when the Supabase Auth user-validation request throws. The same fields are written to the Identity Hub Worker logs:
+
+- `errorType`: exception class (for example, `TypeError`).
+- `causeType`: underlying cause class when available.
+- `causeCode`: machine-readable network error code when available (for example, `ECONNRESET`).
+
+These fields intentionally exclude raw exception messages, request URLs, access tokens and API keys. Use the cause code and exception types to identify DNS, connection, TLS or upstream failures. If the cause fields are absent, inspect the Worker log entry and verify that the runtime supports exposing a structured cause for the thrown error. Do not enable raw exception logging or return credentials to the browser.
+
 ### Idea Garden config.js syntax error
 
 The Hub URL is emitted as a JavaScript module during the Idea Garden build. The build must write a real newline after the module export, not the two literal characters `\\n`. The lifecycle test imports the generated module so malformed JavaScript is caught before deployment.
