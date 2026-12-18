@@ -3,10 +3,7 @@
   "version": "1.0.0",
   "type": "module",
   "exports": {
-    ".": {
-      "types": "./index.d.ts",
-      "import": "./src/index.mjs"
-    },
+    ".": "./src/index.mjs",
     "./package.json": "./package.json"
   },
   "creatorWorkspaceCapability": {
