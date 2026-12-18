@@ -113,8 +113,8 @@ export function createSupabaseIdentityProvider({
     }));
   }
 
-  async function updatePassword(password, captchaToken) {
-    const { user } = unwrap(await auth.updateUser({ password }, { captchaToken }));
+  async function updatePassword(password) {
+    const { user } = unwrap(await auth.updateUser({ password }));
     return normalizeUser(user);
   }
 
