@@ -25,6 +25,9 @@ const aiGuestHint = document.querySelector("#ai-guest-hint");
 const aiAvailability = document.querySelector("#ai-availability");
 const aiCollectionSelect = document.querySelector("#ai-collection");
 const aiSummarizeButton = document.querySelector("#ai-summarize");
+const aiDiscoverButton = document.querySelector("#ai-discover");
+const aiTopicStatus = document.querySelector("#ai-topic-status");
+const aiTopics = document.querySelector("#ai-topics");
 const aiResult = document.querySelector("#ai-result");
 const aiResultHeading = document.querySelector("#ai-result-heading");
 const aiResultText = document.querySelector("#ai-result-text");
@@ -72,6 +75,7 @@ function renderCollections() {
     aiCollectionSelect.append(option);
   }
   aiSummarizeButton.disabled = !canUseAI || !aiAvailable || !garden.collections.length || aiBusy;
+  aiDiscoverButton.disabled = !canUseAI || !aiAvailable || aiBusy;
 }
 function renderGarden() {
   renderCollections();
@@ -171,6 +175,8 @@ function updateAIIdentityState() {
     aiBusy = false;
     pendingAIApplication = null;
     aiResult.hidden = true;
+    aiTopics.replaceChildren();
+    aiTopicStatus.textContent = "AI topic discovery is available to registered accounts.";
     return;
   }
   aiAvailability.textContent = "Checking availability…";
@@ -209,6 +215,57 @@ async function requestAI(path, heading, applyIdeaId = null) {
     }
   } catch (error) {
     aiResultText.textContent = error.message || "AI is temporarily unavailable. Please try again.";
+  } finally {
+    aiBusy = false;
+    renderCollections();
+    renderGarden();
+  }
+}
+async function discoverTopics() {
+  if (!canUseAI || !aiAvailable || aiBusy) return;
+  aiBusy = true;
+  aiTopics.replaceChildren();
+  aiTopicStatus.textContent = "Finding a fresh set of topics…";
+  renderCollections();
+  try {
+    const result = await api("/api/ai/topics", { method: "POST" });
+    for (const topic of result.topics) {
+      const card = document.createElement("article");
+      card.className = "ai-topic-card";
+      const heading = document.createElement("h4");
+      heading.textContent = topic.title;
+      const description = document.createElement("p");
+      description.textContent = topic.description;
+      const choose = document.createElement("button");
+      choose.type = "button";
+      choose.textContent = "Build this garden";
+      choose.addEventListener("click", () => buildTopicGarden(topic));
+      card.append(heading, description, choose);
+      aiTopics.append(card);
+    }
+    aiTopicStatus.textContent = "Choose a topic to generate and save its collection and five starter ideas.";
+  } catch (error) {
+    aiTopicStatus.textContent = error.message || "Topics could not be generated. Please try again.";
+  } finally {
+    aiBusy = false;
+    renderCollections();
+    renderGarden();
+  }
+}
+async function buildTopicGarden(topic) {
+  if (!canUseAI || !aiAvailable || aiBusy) return;
+  aiBusy = true;
+  aiTopicStatus.textContent = "Building a collection and five starter ideas about " + topic.title + "…";
+  for (const button of aiTopics.querySelectorAll("button")) button.disabled = true;
+  renderCollections();
+  try {
+    const result = await api("/api/ai/topics/build", { method: "POST", body: JSON.stringify({ topic }) });
+    garden = await api("/api/garden");
+    renderGarden();
+    aiTopicStatus.textContent = "Created “" + result.collection.name + "” with " + result.ideas.length + " starter ideas. Try Explore, Improve or Summarize below.";
+    showStatus("AI created a new collection and " + result.ideas.length + " ideas in your garden.");
+  } catch (error) {
+    aiTopicStatus.textContent = error.message || "The starter garden could not be created. Please try again.";
   } finally {
     aiBusy = false;
     renderCollections();
@@ -353,6 +410,7 @@ async function suggestTags() {
 function openIdentity(mode) {
   if (identity) location.assign(identity.getAuthUrl({ mode, returnTo: location.href }));
 }
+aiDiscoverButton.addEventListener("click", discoverTopics);
 aiSummarizeButton.addEventListener("click", () => {
   if (!aiCollectionSelect.value) return;
   requestAI("/api/ai/collections/" + encodeURIComponent(aiCollectionSelect.value) + "/summary", "Collection summary");

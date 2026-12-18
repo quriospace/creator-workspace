@@ -13,13 +13,15 @@ The package-based path uses Native Workers AI role-based messages and does not a
 
 ## Idea Garden demonstration
 
-Idea Garden offers three AI-assisted actions:
+Idea Garden offers an AI-led way to start and develop a garden:
 
-1. **Improve an idea** — generate a clearer, more actionable description while preserving the original until the user explicitly applies the suggestion.
-2. **Explore an idea** — propose three practical directions, experiments or questions.
-3. **Summarize a collection** — identify themes, connections and promising next steps from up to the 20 most recently created ideas in that collection.
+1. **Discover topics** — an explicit action asks AI for six varied topic suggestions. No generation happens automatically on page load.
+2. **Build this garden** — choosing a topic asks AI for a collection name and five distinct starter ideas. The Worker validates the structured response and saves the collection and ideas under the signed-in user's ID. If any insert fails, it attempts to remove all rows created by that operation so a partial starter garden is not left behind.
+3. **Improve an idea** — generate a clearer, more actionable description while preserving the original until the user explicitly applies the suggestion.
+4. **Explore an idea** — propose three practical directions, experiments or questions.
+5. **Summarize a collection** — identify themes, connections and promising next steps from up to the 20 most recently created ideas in that collection.
 
-The Worker fetches each idea/collection through the existing data capability using the trusted Identity Hub user ID. The browser sends only an action and record ID; it does not send a prompt, model, user ID or arbitrary context. The Worker constructs trusted prompts and treats stored idea content as untrusted data. AI output is displayed as text; it is not persisted automatically. Applying an improved description is a separate authenticated update request.
+The browser sends only the selected topic fields or an action and record ID; it does not send prompts, model names, user IDs or system instructions. Topic and starter-garden outputs are parsed and validated server-side before being used. Generated starter ideas are saved only after the user explicitly chooses a topic and presses **Build this garden**. The existing manual collection and idea forms remain available to guest identities; AI controls and endpoints remain restricted to registered accounts. The Worker uses the trusted Identity Hub user ID for every insert and read.
 
 ## Access and security
 
@@ -42,5 +44,5 @@ The Worker fetches each idea/collection through the existing data capability usi
 
 - Provider tests use a fake Workers AI binding; they do not call a live model.
 - Capability tests use deterministic host-service fakes.
-- Idea Garden Worker tests verify that anonymous, missing and unauthenticated sessions are denied before inference; they also verify that idea/collection reads carry the trusted user ID.
-- Manual Preview verification should cover all three actions with a registered account, explicit application of an improvement, guest denial, unavailable-model handling and confirmation that no AI data is written to the database.
+- Idea Garden Worker tests verify that anonymous, missing and unauthenticated sessions are denied before inference; they also verify that idea/collection reads and generated collection/idea inserts carry the trusted user ID, and that a failed multi-row starter-garden save is rolled back.
+- Manual Preview verification should cover topic discovery, choosing a topic and checking its generated collection and five ideas, all three existing AI actions, guest manual entry, guest AI denial, unavailable-model handling and Production remaining disabled.

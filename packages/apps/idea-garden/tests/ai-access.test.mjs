@@ -123,6 +123,93 @@ test("collection summaries read only the selected user's collection and ideas", 
   assert.deepEqual(reads[1].input.filters, { collection_id: "collection-1" });
 });
 
+test("topic discovery is restricted to registered users and returns six validated topics", async () => {
+  const generated = [];
+  const app = createTestApp(async (service, input) => {
+    if (service === "ai.status") return { available: true };
+    if (service === "ai.generate") {
+      generated.push(input);
+      return { text: JSON.stringify({ topics: Array.from({ length: 6 }, (_, index) => ({
+        title: "Topic " + (index + 1), description: "A distinct direction for a useful idea garden."
+      })) }) };
+    }
+    throw new Error("Unexpected service: " + service);
+  });
+  const cookie = await gateCookie(app);
+  const guest = await app.fetch(new Request("https://example.test/api/ai/topics", {
+    method: "POST", headers: { cookie: cookie + "; cw_identity=guest" }
+  }), identityEnvironment(true));
+  assert.equal(guest.status, 403);
+  assert.equal(generated.length, 0);
+  const response = await app.fetch(new Request("https://example.test/api/ai/topics", {
+    method: "POST", headers: { cookie: cookie + "; cw_identity=registered" }
+  }), identityEnvironment(false));
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).topics.length, 6);
+  assert.match(generated[0].messages[0].content, /six fresh, varied, specific topics/);
+});
+
+test("choosing a topic creates a user-owned collection and five starter ideas", async () => {
+  const calls = [];
+  let ideaNumber = 0;
+  const app = createTestApp(async (service, input) => {
+    calls.push({ service, input });
+    if (service === "ai.status") return { available: true };
+    if (service === "ai.generate") return { text: JSON.stringify({
+      collectionName: "Neighborhood food futures",
+      ideas: Array.from({ length: 5 }, (_, index) => ({
+        title: "Starter idea " + (index + 1), note: "A practical starting point to explore this possibility with the community."
+      }))
+    }) };
+    if (service === "data.insert" && input.table === "collections") return [{ id: "collection-new", name: input.values.name }];
+    if (service === "data.insert" && input.table === "ideas") return [{ id: "idea-new-" + (++ideaNumber), ...input.values }];
+    throw new Error("Unexpected service: " + service);
+  });
+  const cookie = await gateCookie(app);
+  const response = await app.fetch(new Request("https://example.test/api/ai/topics/build", {
+    method: "POST", headers: { cookie: cookie + "; cw_identity=registered", "content-type": "application/json" },
+    body: JSON.stringify({ topic: { title: "Neighborhood food futures", description: "Explore practical ways local communities can grow and share food." } })
+  }), identityEnvironment(false));
+  assert.equal(response.status, 201);
+  const result = await response.json();
+  assert.equal(result.collection.id, "collection-new");
+  assert.equal(result.ideas.length, 5);
+  assert.ok(calls.filter(call => call.service === "data.insert").every(call => call.input.userId === "11111111-1111-4111-8111-111111111111"));
+  assert.equal(calls.filter(call => call.service === "data.insert" && call.input.table === "ideas").length, 5);
+  assert.match(calls.find(call => call.service === "ai.generate").input.messages[0].content, /starter idea garden/);
+});
+
+test("failed starter-garden persistence rolls back created rows", async () => {
+  const deleted = [];
+  let ideaNumber = 0;
+  const app = createTestApp(async (service, input) => {
+    if (service === "ai.status") return { available: true };
+    if (service === "ai.generate") return { text: JSON.stringify({
+      collectionName: "Community experiments",
+      ideas: Array.from({ length: 5 }, (_, index) => ({
+        title: "Experiment " + (index + 1), note: "A practical experiment that can be explored with a small group."
+      }))
+    }) };
+    if (service === "data.insert" && input.table === "collections") return [{ id: "collection-rollback", name: input.values.name }];
+    if (service === "data.insert" && input.table === "ideas") {
+      ideaNumber += 1;
+      if (ideaNumber === 2) throw new Error("database unavailable");
+      return [{ id: "idea-rollback", ...input.values }];
+    }
+    if (service === "data.delete") { deleted.push(input); return []; }
+    throw new Error("Unexpected service: " + service);
+  });
+  const cookie = await gateCookie(app);
+  const response = await app.fetch(new Request("https://example.test/api/ai/topics/build", {
+    method: "POST", headers: { cookie: cookie + "; cw_identity=registered", "content-type": "application/json" },
+    body: JSON.stringify({ topic: { title: "Community experiments", description: "Small collaborative experiments to improve everyday life." } })
+  }), identityEnvironment(false));
+  assert.equal(response.status, 503);
+  assert.equal(deleted.length, 2);
+  assert.ok(deleted.some(item => item.table === "ideas"));
+  assert.ok(deleted.some(item => item.table === "collections"));
+});
+
 test("AI-disabled environments return unavailable without invoking generation", async () => {
   let generated = false;
   const app = createTestApp(async service => {

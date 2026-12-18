@@ -90,6 +90,18 @@
           <span id="ai-availability" class="count" role="status" aria-live="polite">Checking availability…</span>
         </div>
         <p class="ai-privacy">Improve an idea, explore new directions, or find themes in a collection. Your original ideas stay unchanged until you choose to apply a suggestion. Selected content is sent to Cloudflare Workers AI for generation and is not saved as AI history by Idea Garden.</p>
+        <section class="ai-discovery" aria-labelledby="ai-discovery-heading">
+          <div class="ai-discovery-heading">
+            <div>
+              <p class="eyebrow">Start with a spark</p>
+              <h3 id="ai-discovery-heading">Discover something to explore</h3>
+              <p class="ai-discovery-copy">Ask AI for six fresh topics. Choose one and it will build a collection with five starter ideas in your garden.</p>
+            </div>
+            <button id="ai-discover" type="button" disabled>Discover topics</button>
+          </div>
+          <p id="ai-topic-status" class="tag-status" role="status" aria-live="polite">Generate a fresh set of topics whenever you need inspiration.</p>
+          <div id="ai-topics" class="ai-topics"></div>
+        </section>
         <div class="ai-summary-controls">
           <label for="ai-collection">Summarize a collection</label>
           <div class="form-row">

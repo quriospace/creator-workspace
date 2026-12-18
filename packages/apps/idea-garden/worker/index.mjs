@@ -12,7 +12,38 @@ import ideaTagsPackageManifest from "@creator-workspace/capability-idea-tags/pac
 import turnstilePackageManifest from "@creator-workspace/capability-turnstile/package.json" with { type: "json" };
 import dataPackageManifest from "@creator-workspace/capability-data/package.json" with { type: "json" };
 import aiPackageManifest from "@creator-workspace/capability-ai/package.json" with { type: "json" };
-import { COLLECTION_SUMMARY_PROMPT, IDEA_EXPLORATION_PROMPT, IDEA_IMPROVEMENT_PROMPT } from "./ai-prompts.mjs";
+import { COLLECTION_SUMMARY_PROMPT, IDEA_EXPLORATION_PROMPT, IDEA_IMPROVEMENT_PROMPT, IDEA_TOPIC_DISCOVERY_PROMPT, IDEA_GARDEN_SEED_PROMPT } from "./ai-prompts.mjs";
+
+function parseAIJson(text) {
+  const normalized = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+  return JSON.parse(normalized);
+}
+function validateTopics(value) {
+  if (!Array.isArray(value?.topics) || value.topics.length !== 6) throw new Error("AI returned an invalid topic list.");
+  const seen = new Set();
+  return value.topics.map(topic => {
+    const title = typeof topic?.title === "string" ? topic.title.trim() : "";
+    const description = typeof topic?.description === "string" ? topic.description.trim() : "";
+    const key = title.toLocaleLowerCase();
+    if (title.length < 3 || title.length > 70 || description.length < 20 || description.length > 180 || seen.has(key)) throw new Error("AI returned an invalid topic list.");
+    seen.add(key);
+    return { title, description };
+  });
+}
+function validateGardenSeed(value) {
+  const collectionName = typeof value?.collectionName === "string" ? value.collectionName.trim() : "";
+  if (collectionName.length < 3 || collectionName.length > 80 || !Array.isArray(value?.ideas) || value.ideas.length !== 5) throw new Error("AI returned an invalid starter garden.");
+  const seen = new Set();
+  const ideas = value.ideas.map(idea => {
+    const title = typeof idea?.title === "string" ? idea.title.trim() : "";
+    const note = typeof idea?.note === "string" ? idea.note.trim() : "";
+    const key = title.toLocaleLowerCase();
+    if (title.length < 3 || title.length > 120 || note.length < 20 || note.length > 500 || seen.has(key)) throw new Error("AI returned an invalid starter garden.");
+    seen.add(key);
+    return { title, note };
+  });
+  return { collectionName, ideas };
+}
 
 const packages = {
   "@creator-workspace/capability-idea-tags": { create: ideaTags.createCapability, metadata: ideaTagsPackageManifest.creatorWorkspaceCapability, version: ideaTagsPackageManifest.version, rootExport: ideaTagsPackageManifest.exports["."] },
@@ -131,6 +162,56 @@ export function createWorker({ fetcher = fetch, capabilitiesFactory = createCapa
         try {
           const status = await capabilities.invoke("ai.status");
           if (!status.available) return Response.json({ error: "AI tools are not enabled in this environment." }, { status: 503, headers: { "cache-control": "no-store" } });
+          if (url.pathname === "/api/ai/topics") {
+            const result = await capabilities.invoke("ai.generate", {
+              messages: [
+                { role: "system", content: IDEA_TOPIC_DISCOVERY_PROMPT },
+                { role: "user", content: "Suggest a fresh mix of creative, practical and unexpected topics for a personal idea garden." }
+              ],
+              options: { temperature: 0.9, maxOutputTokens: 640 }
+            });
+            let topics;
+            try { topics = validateTopics(parseAIJson(result.text)); }
+            catch { return Response.json({ error: "AI could not create a usable topic list. Please try again." }, { status: 502, headers: { "cache-control": "no-store" } }); }
+            return Response.json({ topics }, { headers: { "cache-control": "no-store" } });
+          }
+          if (url.pathname === "/api/ai/topics/build") {
+            const input = await readJson(request);
+            const title = typeof input.topic?.title === "string" ? input.topic.title.trim() : "";
+            const description = typeof input.topic?.description === "string" ? input.topic.description.trim() : "";
+            if (title.length < 3 || title.length > 70 || description.length < 20 || description.length > 180) {
+              return Response.json({ error: "Choose a valid suggested topic before building a garden." }, { status: 400, headers: { "cache-control": "no-store" } });
+            }
+            const result = await capabilities.invoke("ai.generate", {
+              messages: [
+                { role: "system", content: IDEA_GARDEN_SEED_PROMPT },
+                { role: "user", content: JSON.stringify({ selectedTopic: { title, description } }) }
+              ],
+              options: { temperature: 0.75, maxOutputTokens: 768 }
+            });
+            let seed;
+            try { seed = validateGardenSeed(parseAIJson(result.text)); }
+            catch { return Response.json({ error: "AI could not create a usable starter garden. Please choose another topic or try again." }, { status: 502, headers: { "cache-control": "no-store" } }); }
+            let collection;
+            const createdIdeas = [];
+            try {
+              const collections = await capabilities.invoke("data.insert", { table: "collections", values: { name: seed.collectionName }, userId: auth.userId });
+              collection = collections[0];
+              if (!collection?.id) throw new Error("The starter collection could not be saved.");
+              for (const idea of seed.ideas) {
+                const rows = await capabilities.invoke("data.insert", {
+                  table: "ideas", values: { title: idea.title, note: idea.note, collection_id: collection.id }, userId: auth.userId
+                });
+                if (!rows[0]?.id) throw new Error("A starter idea could not be saved.");
+                createdIdeas.push(rows[0]);
+              }
+            } catch {
+              await Promise.all(createdIdeas.map(idea => capabilities.invoke("data.delete", { table: "ideas", id: idea.id, userId: auth.userId }).catch(() => {})));
+              if (collection?.id) await capabilities.invoke("data.delete", { table: "collections", id: collection.id, userId: auth.userId }).catch(() => {});
+              return Response.json({ error: "The starter garden could not be saved completely. No partial garden was kept; please try again." }, { status: 503, headers: { "cache-control": "no-store" } });
+            }
+            return Response.json({ topic: { title, description }, collection, ideas: createdIdeas }, { status: 201, headers: { "cache-control": "no-store" } });
+          }
           const ideaMatch = url.pathname.match(/^\/api\/ai\/ideas\/([^/]+)\/(improve|explore)$/);
           if (ideaMatch) {
             const ideaId = decodeURIComponent(ideaMatch[1]);
