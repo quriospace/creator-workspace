@@ -104,6 +104,41 @@ test("fails closed when any runtime configuration is missing and permits health 
   assert.equal((await missingSiteverify(request("/"))).status, 503);
 });
 
+test("reports missing and invalid runtime configuration using safe categories", async () => {
+  const diagnostics = [];
+  const gate = createTurnstileGate({
+    ...env,
+    siteKey: "",
+    siteverifyConfigured: false,
+    sessionSecret: "short",
+    verify: async () => ({ status: "verified" }),
+    onConfigurationUnavailable: reasons => diagnostics.push(reasons)
+  });
+  const response = await gate(request("/"));
+  assert.equal(response.status, 503);
+  assert.deepEqual(diagnostics, [[
+    "missing-site-key",
+    "missing-secret",
+    "invalid-session-secret"
+  ]]);
+});
+
+test("reports rejected verification reasons without exposing token data", async () => {
+  let diagnostic;
+  const gate = createTurnstileGate({
+    ...env,
+    verify: async () => ({ status: "rejected", reason: "hostname-mismatch" }),
+    onVerificationRejected: reason => { diagnostic = reason; }
+  });
+  const response = await gate(request("/_platform/turnstile/verify", {
+    method: "POST",
+    headers: { origin: "https://example.test", "content-type": "application/json" },
+    body: JSON.stringify({ token: "private-token" })
+  }));
+  assert.equal(response.status, 403);
+  assert.equal(diagnostic, "hostname-mismatch");
+});
+
 test("does not let a return URL escape the application origin", async () => {
   const gate = createTurnstileGate({ ...env, verify: async () => ({ status: "verified" }) });
   const response = await gate(request("/_platform/turnstile/challenge?return=%2F%2Fevil.test"));
