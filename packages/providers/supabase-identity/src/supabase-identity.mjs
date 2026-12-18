@@ -114,7 +114,15 @@ export function createSupabaseIdentityProvider({
   }
 
   async function updatePassword(password) {
-    const { user } = unwrap(await auth.updateUser({ password }));
+    let user;
+    try {
+      ({ user } = unwrap(await auth.updateUser({ password })));
+    } catch (error) {
+      if (/new password should be different from the old password/i.test(String(error?.message || ""))) {
+        throw new Error("That password has already been used on this account. Choose a different one, or skip this step if you already set it earlier.");
+      }
+      throw error;
+    }
     return normalizeUser(user);
   }
 
