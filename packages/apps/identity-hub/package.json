@@ -28,7 +28,12 @@
       "config": {
         "configFile": "./wrangler.jsonc",
         "runtimeBindings": {
-          "variables": ["SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY", "IDENTITY_COOKIE_DOMAIN", "IDENTITY_ALLOWED_APP_ORIGINS"],
+          "variables": [
+            "SUPABASE_URL",
+            "SUPABASE_PUBLISHABLE_KEY",
+            "IDENTITY_COOKIE_DOMAIN",
+            "IDENTITY_ALLOWED_APP_ORIGINS"
+          ],
           "secrets": ["IDENTITY_COOKIE_SECRET"]
         }
       }
