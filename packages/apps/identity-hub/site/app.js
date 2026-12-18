@@ -204,7 +204,7 @@ async function initialize() {
         showMode("upgradePassword");
         title.textContent = "Guest identity saved";
         status.textContent = "Your guest identity is now permanent.";
-        setMessage("Your email is confirmed. Now choose a password for this same account.", "success");
+        setMessage("Your guest identity is now permanent. If you already set a password, skip this step; otherwise, choose one now.", "success");
       }
     }
   } else if (requestedMode === "upgrade-pending" && session?.user?.isAnonymous) {
