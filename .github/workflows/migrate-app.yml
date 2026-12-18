@@ -43,6 +43,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           SOURCE_PR: ${{ inputs.source_pr }}
           EXPECTED_SOURCE_COMMIT: ${{ inputs.source_commit }}
+          TARGET_ENVIRONMENT: ${{ inputs.environment }}
         run: |
           if [ -z "$SOURCE_PR" ]; then
             if [ -n "$EXPECTED_SOURCE_COMMIT" ]; then
@@ -54,6 +55,10 @@ jobs:
             exit 0
           fi
 
+          if [ "$TARGET_ENVIRONMENT" != "development" ]; then
+            echo "Pre-merge source PR migrations are restricted to Development."
+            exit 1
+          fi
           if ! [[ "$SOURCE_PR" =~ ^[0-9]+$ ]]; then
             echo "source_pr must be a pull request number."
             exit 1
