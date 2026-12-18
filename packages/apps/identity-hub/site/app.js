@@ -52,8 +52,8 @@ function showMode(mode) {
 
 function renderUser(user) {
   document.querySelector(".tabs").hidden = Boolean(user);
-  captchaContainer.hidden = Boolean(user && !user.isAnonymous);
   if (!user) {
+    captchaContainer.hidden = false;
     title.textContent = "Welcome";
     status.textContent = "No shared identity yet";
     signOutButton.hidden = true;
@@ -61,8 +61,9 @@ function renderUser(user) {
     upgradePendingPanel.hidden = true;
     return;
   }
-  const pendingEmail = user.pendingEmail || null;
+  const pendingEmail = user.pendingEmail || (user.isAnonymous ? user.email : null);
   const awaitingConfirmation = user.isAnonymous && (upgradePending || pendingEmail);
+  captchaContainer.hidden = Boolean(awaitingConfirmation || !user.isAnonymous);
   title.textContent = awaitingConfirmation ? "Confirm your email" : user.isAnonymous ? "Guest identity" : "Your account";
   status.textContent = awaitingConfirmation
     ? "Email confirmation pending"
@@ -151,7 +152,7 @@ async function initialize() {
     clearSharedSession,
     renderUser,
     returnToApplication,
-    returnAfterAuthentication: !["account", "upgrade", "upgrade-password"].includes(requestedMode),
+    returnAfterAuthentication: !["account", "upgrade", "upgrade-pending", "upgrade-password"].includes(requestedMode),
     showRecovery: () => showMode("recovery"),
     onComplete: () => setMessage("Your identity is ready across Creator Workspace apps.", "success"),
     onError: error => setMessage(error instanceof Error ? error.message : "Unable to synchronize the shared identity.", "error")
@@ -214,7 +215,7 @@ async function initialize() {
     showMode("recovery");
     setMessage("Choose a new password for your account.");
   } else if (requestedMode === "upgrade" && session?.user?.isAnonymous) {
-    showMode(session.user.pendingEmail ? "upgrade-pending" : "upgrade");
+    showMode(session.user.pendingEmail || session.user.email ? "upgrade-pending" : "upgrade");
   } else if (requestedMode === "account" && session) {
     showMode(session.user?.isAnonymous ? (session.user.pendingEmail ? "upgrade-pending" : "upgrade") : "account");
   } else if (session) {
@@ -224,7 +225,7 @@ async function initialize() {
   }
   const returnNote = document.querySelector("#return-note");
   returnNote.hidden = !approvedReturnUrl;
-  returnNote.textContent = ["account", "upgrade", "upgrade-password"].includes(requestedMode)
+  returnNote.textContent = ["account", "upgrade", "upgrade-pending", "upgrade-password"].includes(requestedMode)
     ? "Your app is ready when you are. Use Go to app whenever you want to return."
     : "After authentication, you will return to the app that brought you here.";
 }
@@ -234,8 +235,10 @@ async function runAuth(operation, successMessage) {
   try {
     const result = await operation(takeCaptcha());
     const session = result === null ? null : result?.session || await identity.getSession();
-    if (session) await completeAuthentication(session);
-    else setMessage(successMessage, "success");
+    if (session) {
+      await completeAuthentication(session);
+      setMessage(successMessage, "success");
+    } else setMessage(successMessage, "success");
   } catch (error) {
     setMessage(error instanceof Error ? error.message : "The identity request failed.", "error");
   }
@@ -278,7 +281,7 @@ document.querySelector("#upgrade-form").addEventListener("submit", event => {
   runAuth(async token => {
     upgradePending = true;
     try {
-      const linked = await identity.linkAnonymousEmail({
+      await identity.linkAnonymousEmail({
         email: document.querySelector("#upgrade-email").value,
         captchaToken: token,
         emailRedirectTo: callback.href
@@ -286,7 +289,8 @@ document.querySelector("#upgrade-form").addEventListener("submit", event => {
       const currentUrl = new URL(location.href);
       currentUrl.searchParams.set("mode", "upgrade-pending");
       history.replaceState(null, "", currentUrl);
-      return linked;
+      await publishSession(await identity.getSession());
+      return null;
     } catch (error) {
       upgradePending = false;
       throw error;
