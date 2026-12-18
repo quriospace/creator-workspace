@@ -3,23 +3,12 @@ export interface ArtifactSummary {
   readonly files: readonly string[];
 }
 
-export interface PlatformLogger {
-  info(message: string): void;
-  warn(message: string): void;
-  error(message: string): void;
-}
-
-export interface PlatformUtilities {
-  readonly logger: PlatformLogger;
-  resolveWithin(root: string, relativePath: string): string;
-  inspectArtifact(directory: string): Promise<ArtifactSummary>;
-}
-
 export interface ResolvedCapability {
   readonly id: string;
   readonly package: string;
   readonly version: string;
   readonly entry: string;
+  readonly requires: readonly string[];
   readonly provides: readonly string[];
   readonly config: Readonly<Record<string, unknown>>;
 }
@@ -30,7 +19,6 @@ export interface ApplicationContext {
   readonly environment: Readonly<Record<string, string | undefined>>;
   readonly paths: Readonly<{ root: string; manifest: string; artifact: string }>;
   readonly capabilities: Readonly<Record<string, ResolvedCapability>>;
-  readonly platform: PlatformUtilities;
   readonly results: Readonly<Record<string, unknown>>;
 }
 
@@ -77,7 +65,3 @@ export declare function runApplicationLifecycle(input: {
   capabilities: Readonly<Record<string, ResolvedCapability>>;
   results: Readonly<Record<string, unknown>>;
 }>;
-
-export declare const logger: PlatformLogger;
-export declare function resolveWithin(root: string, relativePath: string): string;
-export declare function inspectArtifact(directory: string, options?: { applicationRoot?: string }): Promise<ArtifactSummary>;

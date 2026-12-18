@@ -11,8 +11,8 @@ This document defines the new system's contracts and boundaries. It does not req
 - **Application packages** own product code, dependencies, build commands, application lifecycle hooks, and the artifact they produce.
 - **The platform package** validates the application contract, resolves declared capabilities and the deployment provider, installs provider-owned dependencies, orchestrates lifecycle stages, inspects artifacts, and invokes deployment and verification.
 - **Deployment provider packages** implement infrastructure-specific deployment. Cloudflare and Wrangler are isolated in `@creator-workspace/provider-cloudflare`.
-- **Capability packages** expose versioned application services through a stable capability contract. They do not own application business data or silently acquire access to secrets.
-- **The runtime package** composes explicitly selected capability implementations behind service names consumed by application runtime code.
+- **Capability packages** expose versioned application services through a stable capability contract. They declare the host services they require and the application services they provide.
+- **The runtime package** composes the capabilities selected by the application and exposes their services to application request handlers.
 - **GitHub Actions** authorizes the PR command, selects and checks out the exact source revision, installs the application and platform packages, runs CI checks, supplies narrowly scoped deployment credentials, invokes the platform, and records the result. It does not parse application manifests, resolve providers, install provider dependencies, or decide deployment behavior.
 
 ## Package layout
@@ -37,7 +37,8 @@ Directory names express the package category; package names carry the role prefi
 
 - **Platform** is the lifecycle control plane. It reads and validates the application manifest, resolves and validates declared packages, runs application lifecycle stages, inspects artifacts, selects and loads the declared deployment provider, prepares its dependencies, and invokes deployment and verification.
 - **Runtime** is the application execution layer. It composes the capabilities selected by the application and exposes their services to application request handlers. It is not responsible for builds, artifact packaging, or deployment.
-- The platform may validate capability declarations before deployment, but runtime composition is the single place that instantiates capability factories and exposes service calls. Do not duplicate composition or package-resolution logic across both layers.
+- The platform validates capability package metadata before deployment. At Worker startup, the runtime composes the same application manifest declarations with the statically imported package entry points. It owns capability factory invocation, dependency injection, and service registration; application Workers do not manually duplicate capability IDs, configs, or expected-service metadata.
+- Application code consumes a small lifecycle context. Artifact inspection, path resolution, logging, and deployment orchestration remain platform-owned operations; application hooks do not receive an open-ended bag of platform internals.
 
 Deployment remains a **provider** contract, not an application capability. Capabilities expose services that application code consumes; providers adapt platform operations to infrastructure. Deploying an application is a platform lifecycle operation, not a feature the application invokes at runtime.
 
@@ -85,7 +86,7 @@ Deployment continues with:
 
 `resolve provider → prepare provider dependencies → deploy → verify`
 
-Application hooks receive application metadata, safe `APP_CONFIG_*` configuration, artifact paths, resolved capability metadata, prior lifecycle results, and a small set of platform utilities. Provider credentials and GitHub credentials are not passed to application hooks. This is environment separation, not a sandbox for untrusted package code; application and capability packages are trusted repository code.
+Application hooks receive application metadata, safe `APP_CONFIG_*` configuration, artifact paths, resolved capability metadata, and prior lifecycle results. They do not receive deployment credentials, GitHub credentials, process access to platform utilities, or provider-specific bindings. The context is a stable data contract, not a sandbox for untrusted package code; application and capability packages are trusted repository code.
 
 The platform owns mandatory artifact inspection, including path containment, symbolic-link rejection, prohibited secret/config paths, and the declared artifact entry. Artifact entry paths are application-declared rather than hard-coded to HTML.
 
@@ -105,7 +106,7 @@ Every workflow run, including retries, posts a new PR conversation comment with 
 
 A provider is an independently installed package named by the application manifest. Its package manifest declares `creatorWorkspaceProvider.contractVersion = 1`. It exports `createDeploymentProvider({ applicationDirectory })`, returning an adapter with `deploy(input)`. The platform loads the declared package from the application's dependency graph, checks its contract version, installs its declared dependencies when needed, and passes it opaque provider configuration and the deployment environment.
 
-The core platform has no dependency on Wrangler, Cloudflare environment names, or Cloudflare config formats. The Cloudflare provider package owns those details and its Wrangler dependency. A second provider can implement the same adapter contract without modifying application lifecycle code or platform core.
+The platform transports `deployment.config` unchanged; it does not interpret provider-specific keys. The selected provider validates and interprets that configuration. The core platform has no dependency on Wrangler, Cloudflare environment names, or Cloudflare config formats. The Cloudflare provider package owns those details and its Wrangler dependency. A second provider can implement the same adapter contract without modifying application lifecycle code or platform core.
 
 ## Capability contract and runtime composition
 
@@ -114,15 +115,16 @@ A capability package declares `creatorWorkspaceCapability` metadata in its own p
 - `contractVersion`: supported capability contract version.
 - `id`: stable capability identifier.
 - `entry`: package runtime module.
-- `provides`: stable service names implemented by the package.
+- `requires`: host service names the capability is allowed to receive (an empty array when none are needed).
+- `provides`: stable application service names implemented by the package.
 
-The application declares the capability package and a compatible version in `creatorWorkspace.capabilities`. The platform resolves the installed package, validates its identifier, contract version, declared version, entry point, and service names. Missing or incompatible packages fail before deployment.
+The application declares the capability package and a compatible version in `creatorWorkspace.capabilities`. The platform resolves the installed package, validates its identifier, contract version, declared version, entry point, and service metadata. Missing or incompatible packages fail before deployment.
 
-The runtime accepts capability factories and exposes their functions through stable service names. Duplicate capability IDs and duplicate service names fail explicitly. Applications compose only the capabilities they declare and call services through the runtime. This is explicit package composition, not arbitrary remote plugin execution.
+The runtime receives the application manifest and a statically imported package registry (required by the Worker bundler). It derives each capability's ID and configuration from the manifest, verifies package metadata, invokes the factories, and registers their services. Adding a capability requires its package dependency and one static module import/registry entry for bundling; it does not require hand-maintaining a second capability registration/configuration list or changing platform core.
 
-**Runtime/manifest consistency is enforced at Worker startup.** The Worker derives the expected capability IDs from its application's `creatorWorkspace.capabilities` manifest and the expected service names from each installed capability package's `creatorWorkspaceCapability.provides` metadata. The runtime rejects a declared capability that is not registered, a registered capability that is not declared, and any runtime service set that differs from the package metadata. This makes manifest/runtime drift a startup failure rather than a deployment-time silent mismatch.
+Each capability factory receives only the host service names listed in its `requires` metadata. Missing required services fail startup. The runtime does not pass the entire host registry to every capability. The top-level injected registry is frozen; this is dependency-surface isolation for trusted package code, not a security sandbox against malicious code.
 
-Capability factories receive their declared configuration and a host-supplied `services` registry. This is the provider-neutral infrastructure boundary: a capability defines the interface it needs (for example, a database adapter), while the hosting/runtime bootstrap supplies an implementation. A local development bootstrap and a hosted bootstrap can provide different implementations to the same capability factory. Capabilities must not inspect provider bindings, environment variables, or provider SDKs directly. The runtime freezes the top-level service registry before passing it to factories; each service implementation remains responsible for its own state and safety.
+The runtime rejects missing or extra package registrations, mismatched capability IDs, duplicate capability IDs, duplicate service names, and runtime service sets that differ from declared `provides` metadata. Applications call services through stable names exposed by the runtime.
 
 This is an injection contract, not a claim that a database capability or Cloudflare database adapter already exists. Add concrete service interfaces when a real capability requires them, and test the same capability against local and hosted implementations of that interface. Do not add speculative service APIs or a generic provider framework ahead of that use case.
 
@@ -139,12 +141,20 @@ Idea Garden demonstrates:
 - Application contract v1.
 - Cloudflare deployment through the separate provider package.
 - Capability declaration and platform-side package validation.
-- Runtime composition of the `idea-tags` capability.
+- Manifest-driven runtime composition of the `idea-tags` capability.
 - A browser UI action that calls `POST /api/ideas/tags` and displays the capability's returned suggestions.
 - Deployment verification that exercises the capability endpoint, not just the Worker health route.
 - A Worker endpoint invoking the capability by stable service name.
 
 The reference capability provides deterministic tag suggestions. It is deliberately not presented as AI. It proves the package and runtime contract without introducing external credentials or provider coupling.
+
+## Architectural rules
+
+1. Applications declare required capabilities and configuration in their manifest; runtime composition must derive from that declaration.
+2. Platform owns lifecycle, validation, artifact inspection, and deployment orchestration; it must not accumulate application-specific capability knowledge.
+3. Providers own infrastructure-specific configuration and behavior; platform transports opaque provider configuration.
+4. Capabilities declare required host services and provided application services; runtime injects only declared dependencies.
+5. Do not build speculative abstractions, permission frameworks, or generic workflow engines before a concrete second use case requires them.
 
 ## Migration direction
 

@@ -31,6 +31,7 @@ async function capabilityVersionSatisfies(actual, expected) {
         contractVersion: 1,
         id: "fixture",
         entry: "./src/index.mjs",
+        requires: [],
         provides: ["fixture.run"]
       }
     }));
@@ -80,7 +81,7 @@ test("does not require a hosting-provider-specific field in the application cont
   assert.equal(validateApplicationManifest(manifest).deployment.provider, "@creator-workspace/another-provider");
 });
 
-test("resolves and validates installed capability packages", async () => {
+test("resolves and validates installed capability packages and their declared dependencies", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "workspace-capability-"));
   try {
     const packageRoot = path.join(root, "node_modules", "@creator-workspace", "capability-fixture");
@@ -93,6 +94,7 @@ test("resolves and validates installed capability packages", async () => {
         contractVersion: 1,
         id: "fixture",
         entry: "./src/index.mjs",
+        requires: ["database"],
         provides: ["fixture.run"]
       }
     }));
@@ -102,6 +104,7 @@ test("resolves and validates installed capability packages", async () => {
       capabilities: { fixture: { package: "@creator-workspace/capability-fixture", version: "^1.0.0" } }
     });
     assert.equal(resolved.fixture.version, "1.2.0");
+    assert.deepEqual(resolved.fixture.requires, ["database"]);
     assert.deepEqual(resolved.fixture.provides, ["fixture.run"]);
   } finally {
     await rm(root, { recursive: true, force: true });

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createCapabilityRuntime } from "../src/index.mjs";
+import { createCapabilityRuntime, createCapabilityRuntimeFromManifest } from "../src/index.mjs";
 
 test("runtime registers capability services behind stable names", async () => {
   const runtime = await createCapabilityRuntime([{
@@ -15,10 +15,61 @@ test("runtime registers capability services behind stable names", async () => {
   assert.deepEqual(await runtime.invoke("fixture.echo", { value: "hello" }), { value: "hello" });
 });
 
+test("runtime composes capability packages from the application manifest", async () => {
+  const manifest = {
+    creatorWorkspace: {
+      capabilities: {
+        fixture: { package: "@creator-workspace/capability-fixture", config: { mode: "test" } }
+      }
+    }
+  };
+  const runtime = await createCapabilityRuntimeFromManifest(manifest, {
+    "@creator-workspace/capability-fixture": {
+      metadata: { contractVersion: 1, id: "fixture", requires: [], provides: ["fixture.run"] },
+      create: async ({ config }) => ({
+        id: "fixture",
+        services: { "fixture.run": async () => config.mode }
+      })
+    }
+  });
+  assert.deepEqual(runtime.capabilities.map(item => item.id), ["fixture"]);
+  assert.equal(await runtime.invoke("fixture.run"), "test");
+});
+
+test("runtime rejects a declared capability package that is not loaded", async () => {
+  await assert.rejects(
+    () => createCapabilityRuntimeFromManifest({
+      capabilities: { missing: { package: "missing-package" } }
+    }, {}),
+    /Declared capability package is not loaded/
+  );
+});
+
+test("runtime rejects loaded packages not declared by the application", async () => {
+  await assert.rejects(
+    () => createCapabilityRuntimeFromManifest({ capabilities: {} }, { extra: {} }),
+    /Loaded capability package is not declared/
+  );
+});
+
+test("runtime rejects package metadata that does not match the application declaration", async () => {
+  await assert.rejects(
+    () => createCapabilityRuntimeFromManifest({
+      capabilities: { expected: { package: "fixture" } }
+    }, {
+      fixture: {
+        metadata: { contractVersion: 1, id: "other", requires: [], provides: [] },
+        create: async () => ({})
+      }
+    }),
+    /does not match declared capability/
+  );
+});
+
 test("runtime rejects a manifest-declared capability that is not registered", async () => {
   await assert.rejects(
     () => createCapabilityRuntime([], {
-      expectedCapabilities: [{ id: "declared", provides: ["declared.run"] }]
+      expectedCapabilities: [{ id: "declared", requires: [], provides: ["declared.run"] }]
     }),
     /Declared capability is not registered: declared/
   );
@@ -40,51 +91,53 @@ test("runtime checks registered services against capability package metadata", a
       id: "fixture",
       create: async () => ({ id: "fixture", services: { "fixture.actual": async () => true } })
     }], {
-      expectedCapabilities: [{ id: "fixture", provides: ["fixture.expected"] }]
+      expectedCapabilities: [{ id: "fixture", requires: [], provides: ["fixture.expected"] }]
     }),
     /runtime services do not match declared provides metadata/
   );
 });
 
-test("runtime injects host services without exposing provider-specific bindings", async () => {
-  const createRecordsCapability = async ({ services }) => ({
+test("capabilities receive only the host services declared in requires", async () => {
+  let receivedServices;
+  const runtime = await createCapabilityRuntime([{
     id: "records",
-    version: "1.0.0",
-    services: {
-      "records.list": ({ ownerId }) => services.database.list(ownerId)
+    create: async ({ services }) => {
+      receivedServices = services;
+      return {
+        id: "records",
+        services: { "records.list": ({ ownerId }) => services.database.list(ownerId) }
+      };
     }
+  }], {
+    services: {
+      database: { async list(ownerId) { return [{ id: "record-1", ownerId }]; } },
+      unrelated: { async execute() { return "not exposed"; } }
+    },
+    expectedCapabilities: [{
+      id: "records",
+      requires: ["database"],
+      provides: ["records.list"]
+    }]
   });
 
-  const localRuntime = await createCapabilityRuntime([
-    { id: "records", create: createRecordsCapability }
-  ], {
-    services: {
-      database: {
-        async list(ownerId) {
-          return [{ id: "local-1", ownerId }];
-        }
-      }
-    }
-  });
-
-  const hostedRuntime = await createCapabilityRuntime([
-    { id: "records", create: createRecordsCapability }
-  ], {
-    services: {
-      database: {
-        async list(ownerId) {
-          return [{ id: "hosted-1", ownerId }];
-        }
-      }
-    }
-  });
-
-  assert.deepEqual(await localRuntime.invoke("records.list", { ownerId: "user-1" }), [
-    { id: "local-1", ownerId: "user-1" }
+  assert.deepEqual(Object.keys(receivedServices), ["database"]);
+  assert.equal(Object.isFrozen(receivedServices), true);
+  assert.deepEqual(await runtime.invoke("records.list", { ownerId: "user-1" }), [
+    { id: "record-1", ownerId: "user-1" }
   ]);
-  assert.deepEqual(await hostedRuntime.invoke("records.list", { ownerId: "user-1" }), [
-    { id: "hosted-1", ownerId: "user-1" }
-  ]);
+});
+
+test("runtime rejects unavailable required host services", async () => {
+  await assert.rejects(
+    () => createCapabilityRuntime([{
+      id: "records",
+      create: async () => ({ id: "records", services: { "records.list": async () => [] } })
+    }], {
+      services: {},
+      expectedCapabilities: [{ id: "records", requires: ["database"], provides: ["records.list"] }]
+    }),
+    /requires unavailable host services: database/
+  );
 });
 
 test("runtime rejects invalid platform service registries", async () => {

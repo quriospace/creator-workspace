@@ -11,15 +11,20 @@ export async function createCapabilityRuntime(declarations, { services = {}, exp
     }
     expectedById = new Map();
     for (const expected of expectedCapabilities) {
-      if (!expected || typeof expected.id !== "string" || !Array.isArray(expected.provides) ||
-          !expected.provides.every(name => typeof name === "string")) {
-        throw new TypeError("Each expected capability requires an id and provided service names.");
+      if (!expected || typeof expected.id !== "string" ||
+          !Array.isArray(expected.provides) || !expected.provides.every(name => typeof name === "string") ||
+          !Array.isArray(expected.requires) || !expected.requires.every(name => typeof name === "string")) {
+        throw new TypeError("Each expected capability requires an id, requires, and provides service names.");
       }
       if (expectedById.has(expected.id)) throw new Error("Duplicate declared capability id: " + expected.id);
-      if (new Set(expected.provides).size !== expected.provides.length) {
+      if (new Set(expected.provides).size !== expected.provides.length ||
+          new Set(expected.requires).size !== expected.requires.length) {
         throw new Error("Capability " + expected.id + " declares duplicate service names.");
       }
-      expectedById.set(expected.id, new Set(expected.provides));
+      expectedById.set(expected.id, {
+        provides: new Set(expected.provides),
+        requires: new Set(expected.requires)
+      });
     }
 
     const registeredIds = new Set(declarations.map(declaration => declaration?.id));
@@ -31,9 +36,6 @@ export async function createCapabilityRuntime(declarations, { services = {}, exp
     }
   }
 
-  // Capabilities receive only the host-provided service interfaces they need.
-  // The host owns the implementations; capabilities must not inspect provider bindings.
-  const platformServices = Object.freeze({ ...services });
   const registeredServices = new Map();
   const capabilities = new Map();
 
@@ -42,9 +44,24 @@ export async function createCapabilityRuntime(declarations, { services = {}, exp
       throw new TypeError("Each capability requires an id and create() factory.");
     }
     if (capabilities.has(declaration.id)) throw new Error("Duplicate capability id: " + declaration.id);
+
+    let capabilityServices = Object.freeze({ ...services });
+    if (expectedById) {
+      const expected = expectedById.get(declaration.id);
+      const missingDependencies = [...expected.requires].filter(name =>
+        !Object.prototype.hasOwnProperty.call(services, name)
+      );
+      if (missingDependencies.length) {
+        throw new Error("Capability " + declaration.id + " requires unavailable host services: " + missingDependencies.join(", "));
+      }
+      capabilityServices = Object.freeze(Object.fromEntries(
+        [...expected.requires].map(name => [name, services[name]])
+      ));
+    }
+
     const instance = await declaration.create({
       config: Object.freeze({ ...(declaration.config || {}) }),
-      services: platformServices
+      services: capabilityServices
     });
     if (!instance || instance.id !== declaration.id || !instance.services || typeof instance.services !== "object") {
       throw new Error("Capability " + declaration.id + " returned an invalid runtime instance.");
@@ -57,8 +74,8 @@ export async function createCapabilityRuntime(declarations, { services = {}, exp
         throw new TypeError("Capability " + declaration.id + " services must be functions.");
       }
       const actualSet = new Set(actual);
-      const missing = [...expected].filter(name => !actualSet.has(name));
-      const undeclared = actual.filter(name => !expected.has(name));
+      const missing = [...expected.provides].filter(name => !actualSet.has(name));
+      const undeclared = actual.filter(name => !expected.provides.has(name));
       if (missing.length || undeclared.length) {
         throw new Error(
           "Capability " + declaration.id + " runtime services do not match declared provides metadata " +
@@ -84,4 +101,48 @@ export async function createCapabilityRuntime(declarations, { services = {}, exp
       return handler(input);
     }
   });
+}
+
+export async function createCapabilityRuntimeFromManifest(applicationManifest, packages, options = {}) {
+  const contract = applicationManifest?.creatorWorkspace || applicationManifest;
+  const declared = contract?.capabilities;
+  if (!declared || typeof declared !== "object" || Array.isArray(declared)) {
+    throw new TypeError("Application manifest must declare a capability object.");
+  }
+  if (!packages || typeof packages !== "object" || Array.isArray(packages)) {
+    throw new TypeError("Capability package imports must be an object keyed by package name.");
+  }
+
+  const packageNames = new Set(Object.values(declared).map(item => item?.package));
+  for (const packageName of packageNames) {
+    if (typeof packageName !== "string" || !packages[packageName]) {
+      throw new Error("Declared capability package is not loaded: " + String(packageName));
+    }
+  }
+  for (const packageName of Object.keys(packages)) {
+    if (!packageNames.has(packageName)) throw new Error("Loaded capability package is not declared: " + packageName);
+  }
+
+  const declarations = [];
+  const expectedCapabilities = [];
+  for (const [id, declaration] of Object.entries(declared)) {
+    const loaded = packages[declaration.package];
+    const metadata = loaded.metadata;
+    if (!metadata || metadata.contractVersion !== 1 || metadata.id !== id) {
+      throw new Error("Capability package " + declaration.package + " does not match declared capability " + id + ".");
+    }
+    if (typeof loaded.create !== "function") {
+      throw new TypeError("Capability package " + declaration.package + " must provide a create() factory.");
+    }
+    const provides = metadata.provides;
+    const requires = metadata.requires;
+    if (!Array.isArray(provides) || !provides.every(name => typeof name === "string") ||
+        !Array.isArray(requires) || !requires.every(name => typeof name === "string")) {
+      throw new TypeError("Capability package " + declaration.package + " must declare requires and provides service names.");
+    }
+    declarations.push({ id, create: loaded.create, config: declaration.config });
+    expectedCapabilities.push({ id, requires, provides });
+  }
+
+  return createCapabilityRuntime(declarations, { ...options, expectedCapabilities });
 }

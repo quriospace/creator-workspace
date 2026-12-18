@@ -103,8 +103,14 @@ export async function resolveApplicationCapabilities(applicationDirectory, contr
     assert(metadata.id === id, "Capability package " + declaration.package + " declares id " + String(metadata.id) + ", expected " + id + ".");
     assert(versionMatches(packageManifest.version, declaration.version),
       "Capability " + id + " version " + packageManifest.version + " does not satisfy " + declaration.version + ".");
+    assert(Array.isArray(metadata.requires) && metadata.requires.every(value => typeof value === "string"),
+      "Capability " + id + " must declare its required service names.");
     assert(Array.isArray(metadata.provides) && metadata.provides.every(value => typeof value === "string"),
       "Capability " + id + " must declare its provided service names.");
+    assert(new Set(metadata.requires).size === metadata.requires.length,
+      "Capability " + id + " declares duplicate required service names.");
+    assert(new Set(metadata.provides).size === metadata.provides.length,
+      "Capability " + id + " declares duplicate provided service names.");
     const packageRoot = path.dirname(packageManifestPath);
     const entry = resolveWithin(packageRoot, metadata.entry);
     await access(entry);
@@ -113,6 +119,7 @@ export async function resolveApplicationCapabilities(applicationDirectory, contr
       package: declaration.package,
       version: packageManifest.version,
       entry,
+      requires: Object.freeze([...metadata.requires]),
       provides: Object.freeze([...metadata.provides]),
       config: Object.freeze({ ...(declaration.config || {}) })
     });

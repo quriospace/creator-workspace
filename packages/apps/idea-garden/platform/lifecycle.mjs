@@ -25,7 +25,7 @@ export async function build(context) {
 }
 
 export async function packageArtifact(context) {
-  return context.platform.inspectArtifact(context.paths.artifact);
+  return { directory: context.paths.artifact };
 }
 
 export async function verify(context) {

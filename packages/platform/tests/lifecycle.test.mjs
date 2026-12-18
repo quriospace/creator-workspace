@@ -18,15 +18,15 @@ async function fixture() {
       id: "fixture-app",
       lifecycle: "./lifecycle.mjs",
       artifact: { directory: "dist", entry: "index.html" },
-      deployment: { provider: "fixture-provider", config: { region: "test" } },
+      deployment: { provider: "fixture-provider", config: { region: "test", options: { tier: "edge" } } },
       capabilities: {}
     }
   }));
   await writeFile(path.join(root, "lifecycle.mjs"), [
-    'export async function validate(context) { return { capabilityCount: Object.keys(context.capabilities).length }; }',
+    'export async function validate(context) { return { capabilityCount: Object.keys(context.capabilities).length, hasPlatformBag: "platform" in context }; }',
     'export async function prepare() { return "prepared"; }',
     'export async function build(context) { return { hasCloudflareToken: Boolean(context.environment.CLOUDFLARE_API_TOKEN), hasProcessToken: Boolean(process.env.CLOUDFLARE_API_TOKEN), hasGithubSha: Boolean(process.env.GITHUB_SHA), hasSupabaseSecret: Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY), hasNpmToken: Boolean(process.env.NPM_TOKEN), sourceCommit: context.source.commit, flag: context.environment.APP_CONFIG_BUILD_FLAG }; }',
-    'export async function packageArtifact(context) { return context.platform.inspectArtifact(context.paths.artifact); }',
+    'export async function packageArtifact(context) { return { directory: context.paths.artifact }; }',
     'export async function verify(context) { return { url: context.results.deployment.url, processToken: Boolean(process.env.CLOUDFLARE_API_TOKEN) }; }'
   ].join("\n"));
   return root;
@@ -35,7 +35,7 @@ async function fixture() {
 test("platform runs generic lifecycle hooks and keeps credentials out of application workers", async () => {
   const root = await fixture();
   try {
-    const events = [];
+    const providerConfigs = [];
     const result = await runApplicationLifecycle({
       applicationDirectory: root,
       mode: "deploy",
@@ -50,10 +50,11 @@ test("platform runs generic lifecycle hooks and keeps credentials out of applica
         PATH: process.env.PATH,
         HOME: process.env.HOME
       },
-      provider: { async deploy(input) { events.push(input.deploymentConfig.region); return { provider: "fixture", url: "https://fixture.example" }; } }
+      provider: { async deploy(input) { providerConfigs.push(input.deploymentConfig); return { provider: "fixture", url: "https://fixture.example" }; } }
     });
     assert.deepEqual(Object.keys(result.results), ["validate", "prepare", "build", "packageArtifact", "artifact", "deployment", "verify"]);
-    assert.deepEqual(events, ["test"]);
+    assert.deepEqual(providerConfigs, [{ region: "test", options: { tier: "edge" } }]);
+    assert.deepEqual(result.results.validate, { capabilityCount: 0, hasPlatformBag: false });
     assert.deepEqual(result.results.build, {
       hasCloudflareToken: false,
       hasProcessToken: false,

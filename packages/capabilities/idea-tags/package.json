@@ -11,6 +11,7 @@
     "contractVersion": 1,
     "id": "idea-tags",
     "entry": "./src/index.mjs",
+    "requires": [],
     "provides": ["ideas.suggestTags"]
   },
   "scripts": {

@@ -1,6 +1,5 @@
 import { parentPort, workerData } from "node:worker_threads";
 import { pathToFileURL } from "node:url";
-import { logger, resolveWithin, inspectArtifact } from "./utilities.mjs";
 
 function send(message) {
   parentPort?.postMessage(message);
@@ -17,8 +16,7 @@ try {
     if (typeof hook !== "function") throw new Error("Application lifecycle export " + workerData.stage + " must be a function.");
     const context = Object.freeze({
       ...workerData.context,
-      results: Object.freeze(workerData.results),
-      platform: Object.freeze({ logger, resolveWithin, inspectArtifact })
+      results: Object.freeze(workerData.results)
     });
     const result = await hook(context);
     send({ ok: true, result });
