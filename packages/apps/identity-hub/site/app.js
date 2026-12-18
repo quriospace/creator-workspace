@@ -206,6 +206,10 @@ async function initialize() {
         setMessage("Your email is confirmed. Now choose a password for this same account.", "success");
       }
     }
+  } else if (requestedMode === "upgrade-pending" && session?.user?.isAnonymous) {
+    upgradePending = true;
+    showMode("upgrade-pending");
+    setMessage("Confirm the email address from the latest message to finish saving this guest identity.");
   } else if (requestedMode === "recovery") {
     showMode("recovery");
     setMessage("Choose a new password for your account.");
@@ -271,13 +275,22 @@ document.querySelector("#upgrade-form").addEventListener("submit", event => {
   const callback = new URL("/", location.origin);
   callback.searchParams.set("mode", "upgrade-password");
   if (returnTo) callback.searchParams.set("returnTo", returnTo);
-  runAuth(token => {
+  runAuth(async token => {
     upgradePending = true;
-    return identity.linkAnonymousEmail({
-      email: document.querySelector("#upgrade-email").value,
-      captchaToken: token,
-      emailRedirectTo: callback.href
-    });
+    try {
+      const linked = await identity.linkAnonymousEmail({
+        email: document.querySelector("#upgrade-email").value,
+        captchaToken: token,
+        emailRedirectTo: callback.href
+      });
+      const currentUrl = new URL(location.href);
+      currentUrl.searchParams.set("mode", "upgrade-pending");
+      history.replaceState(null, "", currentUrl);
+      return linked;
+    } catch (error) {
+      upgradePending = false;
+      throw error;
+    }
   }, "Confirmation email sent. Your guest identity and its data are unchanged. Confirm the email before choosing a password.");
 });
 
