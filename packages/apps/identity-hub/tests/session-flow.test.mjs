@@ -66,3 +66,21 @@ test("publication failures are surfaced instead of silently stalling the auth fl
   await flow.handleAuthStateChange("SIGNED_IN", session);
   assert.deepEqual(calls, ["cookie publish failed"]);
 });
+
+test("account-management flows publish signed-in sessions without returning to the app", async () => {
+  const calls = [];
+  const flow = createIdentitySessionFlow({
+    publishSession: async session => calls.push(["publish", session.access_token]),
+    clearSharedSession: async () => {},
+    renderUser: user => calls.push(["render", user?.id || null]),
+    returnToApplication: async () => calls.push(["return"]),
+    returnAfterAuthentication: false,
+    onComplete: () => calls.push(["complete"])
+  });
+  await flow.handleAuthStateChange("SIGNED_IN", session);
+  assert.deepEqual(calls, [
+    ["publish", "access-token"],
+    ["render", "confirmed-user"],
+    ["complete"]
+  ]);
+});

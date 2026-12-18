@@ -3,6 +3,7 @@ export function createIdentitySessionFlow({
   clearSharedSession,
   renderUser,
   returnToApplication,
+  returnAfterAuthentication = true,
   showRecovery = () => {},
   onComplete = () => {},
   onError = () => {}
@@ -17,7 +18,7 @@ export function createIdentitySessionFlow({
       await publishSession(session);
       renderUser(session.user || null);
       onComplete();
-      await returnToApplication();
+      if (returnAfterAuthentication) await returnToApplication();
     })();
 
     try {

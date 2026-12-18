@@ -134,6 +134,7 @@ async function initialize() {
     clearSharedSession,
     renderUser,
     returnToApplication,
+    returnAfterAuthentication: !["account", "upgrade"].includes(requestedMode),
     showRecovery: () => showMode("recovery"),
     onComplete: () => {
       message.textContent = "Your identity is ready across Creator Workspace apps.";
