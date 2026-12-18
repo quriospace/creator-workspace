@@ -307,7 +307,7 @@ document.querySelector("#upgrade-password-form").addEventListener("submit", even
   runAuth(async token => {
     await identity.updatePassword(document.querySelector("#upgrade-new-password").value, token);
     return { session: await identity.refreshSession() };
-  }, "Your guest identity is now saved as a permanent account.");
+  }, "Your guest identity is now saved as a permanent account.", { captcha: false });
 });
 
 document.querySelector("#forgot-password").addEventListener("click", () => {
@@ -333,7 +333,7 @@ document.querySelector("#recovery-form").addEventListener("submit", event => {
   runAuth(async token => {
     await identity.updatePassword(document.querySelector("#new-password").value, token);
     return { session: await identity.refreshSession() };
-  }, "Your password has been updated.");
+  }, "Your password has been updated.", { captcha: false });
 });
 
 signOutButton.addEventListener("click", async () => {
