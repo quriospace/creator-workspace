@@ -23,7 +23,7 @@ function fakeRunner(calls) {
     calls.push({ args, options });
     return {
       status: 0,
-      stdout: args[0] === "deploy" ? "https://fixture.workers.dev\n" : "Successfully created secret.",
+      stdout: args[1] === "deploy" ? "https://fixture.workers.dev\n" : "Successfully created secret.",
       stderr: ""
     };
   };
