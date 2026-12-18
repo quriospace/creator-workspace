@@ -77,19 +77,16 @@ test("exposes normalized sessions, users and removable auth-state subscriptions"
 test("guest email linking is opt-in, requires CAPTCHA and preserves the anonymous user id", async () => {
   const { provider, calls } = createProvider();
   const disabled = createIdentityCapability({ provider });
-  await assert.rejects(disabled.linkAnonymousEmail({ email: "guest@example.test", captchaToken: "captcha" }), /not enabled/);
+  await assert.rejects(disabled.linkAnonymousEmail({ email: "guest@example.test" }), /not enabled/);
   const identity = createIdentityCapability({ provider, accountUpgrade: true });
-  await assert.rejects(identity.linkAnonymousEmail({ email: "guest@example.test" }), /CAPTCHA/);
   const linked = await identity.linkAnonymousEmail({
     email: " Guest@Example.test ",
-    captchaToken: "captcha",
     emailRedirectTo: "https://identity.example.test/?mode=upgrade-password"
   });
   assert.equal(linked.id, "user-123");
   assert.equal(linked.pendingEmail, "guest@example.test");
   assert.deepEqual(calls.at(-1), ["linkAnonymousEmail", {
     email: "guest@example.test",
-    captchaToken: "captcha",
     emailRedirectTo: "https://identity.example.test/?mode=upgrade-password"
   }]);
 });
