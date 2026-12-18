@@ -70,7 +70,18 @@ export function createWorker({ fetcher = fetch, capabilitiesFactory = createCapa
         verify: input => capabilities.invoke("turnstile.verify", input)
       });
       const securityResponse = await gate(request);
-      if (securityResponse) return securityResponse;
+      if (securityResponse) {
+        if (url.pathname === "/api/identity/session") {
+          const headers = new Headers(securityResponse.headers);
+          headers.set("x-cw-identity-gate", "blocked");
+          return new Response(securityResponse.body, {
+            status: securityResponse.status,
+            statusText: securityResponse.statusText,
+            headers
+          });
+        }
+        return securityResponse;
+      }
 
       if (url.pathname === "/api/identity/session") return handleIdentitySession(request, env);
 

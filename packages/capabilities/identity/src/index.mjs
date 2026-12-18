@@ -202,11 +202,15 @@ export function createIdentitySessionHandler({ fetcher = fetch } = {}) {
         break;
       }
     }
+    const routeHeaders = { "cache-control": "no-store", "x-cw-identity-route": "idea-garden" };
     if (!encryptedToken) {
-      return Response.json({ user: null }, { headers: { "cache-control": "no-store" } });
+      return Response.json({ user: null }, { headers: routeHeaders });
     }
     if (typeof env.IDENTITY_SERVICE_URL !== "string" || !env.IDENTITY_SERVICE_URL) {
-      return Response.json({ error: "The shared identity service is not configured." }, { status: 503 });
+      return Response.json(
+        { error: "The shared identity service is not configured." },
+        { status: 503, headers: routeHeaders }
+      );
     }
     try {
       const endpoint = new URL("/api/session", env.IDENTITY_SERVICE_URL);
@@ -214,9 +218,19 @@ export function createIdentitySessionHandler({ fetcher = fetch } = {}) {
         headers: { cookie: "cw_identity=" + encryptedToken },
         redirect: "error"
       });
-      return new Response(response.body, { status: response.status, headers: response.headers });
+      const headers = new Headers(response.headers);
+      headers.set("x-cw-identity-route", "idea-garden");
+      headers.set("x-cw-identity-upstream-status", String(response.status));
+      return new Response(response.body, {
+        status: response.status,
+        statusText: response.statusText,
+        headers
+      });
     } catch {
-      return Response.json({ error: "The shared identity service is unavailable." }, { status: 503 });
+      return Response.json(
+        { error: "The shared identity service is unavailable." },
+        { status: 503, headers: { ...routeHeaders, "x-cw-identity-error": "hub-fetch-failed" } }
+      );
     }
   };
 }
