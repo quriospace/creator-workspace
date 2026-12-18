@@ -29,11 +29,28 @@ async function createCapabilities(env, fetcher) {
   });
 }
 
-export function createWorker({ fetcher = fetch } = {}) {
+export function createWorker({ fetcher = fetch, capabilitiesFactory = createCapabilities } = {}) {
+  let capabilitiesPromise;
+
+  function getCapabilities(env) {
+    if (!capabilitiesPromise) {
+      const initialization = capabilitiesFactory(env, fetcher);
+      capabilitiesPromise = initialization;
+
+      initialization.catch(() => {
+        if (capabilitiesPromise === initialization) {
+          capabilitiesPromise = undefined;
+        }
+      });
+    }
+
+    return capabilitiesPromise;
+  }
+
   return {
     async fetch(request, env) {
       const url = new URL(request.url);
-      const capabilities = await createCapabilities(env, fetcher);
+      const capabilities = await getCapabilities(env);
 
       if (url.pathname === "/health" && request.method === "GET") {
         let sourceCommit = null;
