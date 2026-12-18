@@ -1,6 +1,6 @@
 {
   "name": "@creator-workspace/app-idea-garden",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -12,6 +12,8 @@
   },
   "dependencies": {
     "@creator-workspace/capability-idea-tags": "file:../../capabilities/idea-tags",
+    "@creator-workspace/capability-turnstile": "file:../../capabilities/turnstile",
+    "@creator-workspace/integration-cloudflare-turnstile": "file:../../integrations/cloudflare-turnstile",
     "@creator-workspace/runtime": "file:../../runtime"
   },
   "creatorWorkspace": {
@@ -32,6 +34,13 @@
       "idea-tags": {
         "package": "@creator-workspace/capability-idea-tags",
         "version": "^1.0.0"
+      },
+      "turnstile": {
+        "package": "@creator-workspace/capability-turnstile",
+        "version": "^1.0.0",
+        "config": {
+          "enabled": true
+        }
       }
     }
   }

@@ -4,6 +4,7 @@ on:
     paths:
       - "packages/platform/**"
       - "packages/providers/**"
+      - "packages/integrations/**"
       - "packages/runtime/**"
       - "packages/capabilities/**"
       - "packages/apps/**"
@@ -15,6 +16,7 @@ on:
     paths:
       - "packages/platform/**"
       - "packages/providers/**"
+      - "packages/integrations/**"
       - "packages/runtime/**"
       - "packages/capabilities/**"
       - "packages/apps/**"
@@ -31,21 +33,27 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install provider and platform packages
+      - name: Install provider, integration, platform and application packages
         run: |
           npm install --prefix packages/providers/cloudflare --no-audit --no-fund
+          npm install --prefix packages/integrations/cloudflare-turnstile --no-audit --no-fund
           npm install --prefix packages/platform --no-audit --no-fund
           npm install --prefix packages/runtime --no-audit --no-fund
           npm install --prefix packages/capabilities/idea-tags --no-audit --no-fund
+          npm install --prefix packages/capabilities/turnstile --no-audit --no-fund
           npm install --prefix packages/apps/idea-garden --no-audit --no-fund
       - name: Test platform contracts and lifecycle
         run: npm test --prefix packages/platform
       - name: Test deployment provider adapter
         run: npm test --prefix packages/providers/cloudflare
+      - name: Test Cloudflare Turnstile host integration
+        run: npm test --prefix packages/integrations/cloudflare-turnstile
       - name: Test capability runtime
         run: npm test --prefix packages/runtime
       - name: Test reference capability
         run: npm test --prefix packages/capabilities/idea-tags
+      - name: Test Turnstile capability
+        run: npm test --prefix packages/capabilities/turnstile
       - name: Test application lifecycle and runtime composition
         run: npm test --prefix packages/apps/idea-garden
       - name: Verify independent application build

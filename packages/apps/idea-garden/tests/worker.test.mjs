@@ -1,24 +1,107 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import worker from "../worker/index.mjs";
+import worker, { createWorker } from "../worker/index.mjs";
 
-test("worker health response reports loaded capabilities", async () => {
+const env = {
+  TURNSTILE_SITE_KEY: "public-site-key",
+  TURNSTILE_SECRET_KEY: "server-only-secret",
+  TURNSTILE_SESSION_SECRET: "session-secret-that-is-at-least-32-characters"
+};
+const successfulSiteverify = async () =>
+  Response.json({ success: true, action: "project_access", hostname: "example.test" });
+
+async function getSessionCookie(app, fetchEnv = env) {
+  const challenge = await app.fetch(new Request("https://example.test/"), fetchEnv);
+  assert.equal(challenge.status, 302);
+  const challengeUrl = new URL(challenge.headers.get("location"));
+  assert.equal(challengeUrl.pathname, "/_platform/turnstile/challenge");
+  const verified = await app.fetch(new Request("https://example.test/_platform/turnstile/verify", {
+    method: "POST",
+    headers: { origin: "https://example.test", "content-type": "application/json" },
+    body: JSON.stringify({ token: "opaque-token" })
+  }), fetchEnv);
+  assert.equal(verified.status, 204);
+  return verified.headers.get("set-cookie").split(";")[0];
+}
+
+test("health reports loaded capabilities without requiring a challenge session", async () => {
   const response = await worker.fetch(new Request("https://example.test/health"), {});
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), {
     application: "idea-garden",
     status: "ok",
     sourceCommit: null,
-    capabilities: ["idea-tags"]
+    capabilities: ["idea-tags", "turnstile"]
   });
 });
 
-test("worker routes capability service calls through the runtime", async () => {
-  const response = await worker.fetch(new Request("https://example.test/api/ideas/tags", {
+test("the shared gate protects app pages and capability APIs by default", async () => {
+  const app = createWorker({ fetcher: successfulSiteverify });
+  const noSession = await app.fetch(new Request("https://example.test/api/ideas/tags", {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: "garden" })
+  }), env);
+  assert.equal(noSession.status, 403);
+
+  const cookie = await getSessionCookie(app);
+  const response = await app.fetch(new Request("https://example.test/api/ideas/tags", {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", cookie },
     body: JSON.stringify({ title: "Build a community garden", note: "Shared planting tools" })
-  }), {});
+  }), env);
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { tags: ["community", "garden", "planting", "shared"] });
+});
+
+test("the shared verification route issues a session only after Siteverify succeeds", async () => {
+  let submitted;
+  const app = createWorker({ fetcher: async (url, options) => {
+    submitted = { url, options };
+    return successfulSiteverify();
+  }});
+  const response = await app.fetch(new Request("https://example.test/_platform/turnstile/verify", {
+    method: "POST",
+    headers: { origin: "https://example.test", "content-type": "application/json" },
+    body: JSON.stringify({ token: "opaque-token" })
+  }), env);
+  assert.equal(response.status, 204);
+  assert.equal(submitted.url, "https://challenges.cloudflare.com/turnstile/v0/siteverify");
+  assert.deepEqual(Object.fromEntries(submitted.options.body), {
+    secret: "server-only-secret", response: "opaque-token"
+  });
+  assert.match(response.headers.get("set-cookie"), /HttpOnly/);
+});
+
+test("rejected tokens and provider outages fail closed without a session", async () => {
+  const rejected = createWorker({ fetcher: async () => Response.json({ success: false, "error-codes": ["timeout-or-duplicate"] }) });
+  const rejectedResponse = await rejected.fetch(new Request("https://example.test/_platform/turnstile/verify", {
+    method: "POST", headers: { origin: "https://example.test", "content-type": "application/json" }, body: JSON.stringify({ token: "old-token" })
+  }), env);
+  assert.equal(rejectedResponse.status, 403);
+  assert.equal(rejectedResponse.headers.has("set-cookie"), false);
+
+  const unavailable = createWorker({ fetcher: async () => { throw new Error("network detail"); } });
+  const unavailableResponse = await unavailable.fetch(new Request("https://example.test/_platform/turnstile/verify", {
+    method: "POST", headers: { origin: "https://example.test", "content-type": "application/json" }, body: JSON.stringify({ token: "token" })
+  }), env);
+  assert.equal(unavailableResponse.status, 503);
+  assert.equal(unavailableResponse.headers.has("set-cookie"), false);
+  assert.equal((await unavailableResponse.text()).includes("network detail"), false);
+});
+
+test("verification rejects malformed, oversized, wrong-origin and wrong-content-type requests", async () => {
+  const app = createWorker({ fetcher: async () => { throw new Error("must not be called"); } });
+  const request = (headers, body) => app.fetch(new Request("https://example.test/_platform/turnstile/verify", {
+    method: "POST", headers, body
+  }), env);
+  assert.equal((await request({ origin: "https://example.test", "content-type": "application/json" }, "{")).status, 400);
+  assert.equal((await request({ origin: "https://example.test", "content-type": "application/jsonp" }, "{}")).status, 400);
+  assert.equal((await request({ origin: "https://attacker.test", "content-type": "application/json" }, "{}")).status, 403);
+  assert.equal((await request({ origin: "https://example.test", "content-type": "application/json" }, "x".repeat(8193))).status, 400);
+});
+
+test("missing runtime secrets fail closed for protected pages", async () => {
+  const app = createWorker();
+  const response = await app.fetch(new Request("https://example.test/"), {});
+  assert.equal(response.status, 503);
+  assert.match(await response.text(), /TURNSTILE_SITE_KEY/);
 });

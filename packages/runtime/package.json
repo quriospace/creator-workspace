@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.mjs",
+    "./turnstile-gate": "./src/turnstile-gate.mjs",
     "./package.json": "./package.json"
   },
   "scripts": {
