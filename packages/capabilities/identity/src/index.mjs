@@ -43,9 +43,9 @@ export function createIdentityCapability({ provider, anonymousLogin = false, acc
     requireEmail(email); requireCaptcha(captchaToken);
     return auth.resetPasswordForEmail(email.trim().toLowerCase(), { captchaToken, redirectTo });
   }
-  async function updatePassword(password, captchaToken) {
-    requireNewPassword(password); requireCaptcha(captchaToken);
-    return auth.updatePassword(password, captchaToken);
+  async function updatePassword(password) {
+    requireNewPassword(password);
+    return auth.updatePassword(password);
   }
   async function linkAnonymousEmail({ email, emailRedirectTo } = {}) {
     if (!accountUpgrade) throw new Error("Guest account conversion is not enabled for this application.");
