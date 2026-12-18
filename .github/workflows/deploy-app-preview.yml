@@ -84,6 +84,9 @@ jobs:
           APP_PATH: ${{ steps.pr.outputs.app_path }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          TURNSTILE_SITE_KEY: ${{ vars.DEVELOPMENT_VITE_TURNSTILE_SITE_KEY }}
+          TURNSTILE_SECRET_KEY: ${{ secrets.DEVELOPMENT_TURNSTILE_SECRET_KEY }}
+          TURNSTILE_SESSION_SECRET: ${{ secrets.DEVELOPMENT_TURNSTILE_SESSION_SECRET }}
           SOURCE_COMMIT: ${{ steps.pr.outputs.head_sha }}
           RESULT_FILE: ${{ runner.temp }}/app-preview-result.json
         run: |

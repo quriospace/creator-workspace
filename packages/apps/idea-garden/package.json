@@ -27,7 +27,11 @@
     "deployment": {
       "provider": "@creator-workspace/provider-cloudflare-deployment",
       "config": {
-        "configFile": "./wrangler.jsonc"
+        "configFile": "./wrangler.jsonc",
+        "runtimeBindings": {
+          "variables": ["TURNSTILE_SITE_KEY"],
+          "secrets": ["TURNSTILE_SECRET_KEY", "TURNSTILE_SESSION_SECRET"]
+        }
       }
     },
     "capabilities": {

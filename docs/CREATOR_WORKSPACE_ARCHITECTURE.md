@@ -74,7 +74,11 @@ An application declares `creatorWorkspace` in its package manifest:
     "deployment": {
       "provider": "@creator-workspace/provider-cloudflare-deployment",
       "config": {
-        "configFile": "./wrangler.jsonc"
+        "configFile": "./wrangler.jsonc",
+        "runtimeBindings": {
+          "variables": ["TURNSTILE_SITE_KEY"],
+          "secrets": ["TURNSTILE_SECRET_KEY", "TURNSTILE_SESSION_SECRET"]
+        }
       }
     },
     "capabilities": {
@@ -126,7 +130,7 @@ Every workflow run, including retries, posts a new PR conversation comment with 
 
 A deployment provider is an independently installed package named by the application manifest. Its package manifest declares `creatorWorkspaceProvider.contractVersion = 1`. It exports `createDeploymentProvider({ applicationDirectory })`, returning an adapter with `deploy(input)`. The platform loads the declared package from the application's dependency graph, checks its contract version, installs its declared dependencies when needed, and passes it opaque provider configuration and the deployment environment.
 
-The platform transports `deployment.config` unchanged; it does not interpret provider-specific keys. The selected provider validates and interprets that configuration. The core platform has no dependency on Wrangler, Cloudflare environment names, or Cloudflare config formats. The Cloudflare deployment provider package owns those details and its Wrangler dependency. A second provider can implement the same adapter contract without modifying application lifecycle code or platform core.
+The platform transports `deployment.config` unchanged; it does not interpret provider-specific keys. The selected provider validates and interprets that configuration. The Cloudflare provider's optional `runtimeBindings.variables` and `runtimeBindings.secrets` arrays name environment variables that must be installed on the deployed Worker. Public variables are passed to Wrangler during deployment; secrets are installed with Wrangler's secret command using stdin, never as command-line values. Missing declared values fail before deployment. The Preview workflow supplies the Development Turnstile site key and secrets to this provider contract. The core platform has no dependency on Wrangler, Cloudflare environment names, or Cloudflare config formats. The Cloudflare deployment provider package owns those details and its Wrangler dependency. A second provider can implement the same adapter contract without modifying application lifecycle code or platform core.
 
 ## Capability contract and runtime composition
 

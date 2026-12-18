@@ -12,9 +12,31 @@ function resolveWithin(root, relativePath) {
   return absolutePath;
 }
 
-export async function createDeploymentProvider() {
-  const require = createRequire(import.meta.url);
-  const wranglerEntry = require.resolve("wrangler");
+function bindingNames(value, label) {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || !value.every(name => typeof name === "string" && /^[A-Z][A-Z0-9_]*$/.test(name))) {
+    throw new Error("Cloudflare deployment runtimeBindings." + label + " must be an array of environment binding names.");
+  }
+  if (new Set(value).size !== value.length) {
+    throw new Error("Cloudflare deployment runtimeBindings." + label + " must not contain duplicate names.");
+  }
+  return value;
+}
+
+function runWrangler(run, nodePath, wranglerEntry, args, options) {
+  const result = run(nodePath, [wranglerEntry, ...args], options);
+  if (result.stdout) process.stdout.write(result.stdout);
+  if (result.stderr) process.stderr.write(result.stderr);
+  if (result.error) throw result.error;
+  if (result.status !== 0) throw new Error("Cloudflare Wrangler " + args[0] + " failed with exit code " + result.status + ".");
+  return (result.stdout || "") + "\n" + (result.stderr || "");
+}
+
+export async function createDeploymentProvider({ wranglerEntry, run = spawnSync } = {}) {
+  if (!wranglerEntry) {
+    const require = createRequire(import.meta.url);
+    wranglerEntry = require.resolve("wrangler");
+  }
   return Object.freeze({
     async deploy({ applicationDirectory: appRoot, deploymentConfig, environment, application }) {
       const configFile = deploymentConfig.configFile;
@@ -26,6 +48,27 @@ export async function createDeploymentProvider() {
       const accountId = environment.CLOUDFLARE_ACCOUNT_ID;
       if (!token) throw new Error("CLOUDFLARE_API_TOKEN is required for Cloudflare deployment.");
       if (!accountId) throw new Error("CLOUDFLARE_ACCOUNT_ID is required for Cloudflare deployment.");
+
+      const runtimeBindings = deploymentConfig.runtimeBindings || {};
+      if (!runtimeBindings || typeof runtimeBindings !== "object" || Array.isArray(runtimeBindings)) {
+        throw new Error("Cloudflare deployment runtimeBindings must be an object.");
+      }
+      const variables = bindingNames(runtimeBindings.variables, "variables");
+      const secrets = bindingNames(runtimeBindings.secrets, "secrets");
+      if (new Set([...variables, ...secrets]).size !== variables.length + secrets.length) {
+        throw new Error("Cloudflare deployment runtime binding names must be unique across variables and secrets.");
+      }
+      const resolvedVariables = variables.map(name => {
+        const value = environment[name];
+        if (typeof value !== "string" || value.length === 0) throw new Error("Cloudflare deployment requires runtime variable " + name + ".");
+        return [name, value];
+      });
+      const resolvedSecrets = secrets.map(name => {
+        const value = environment[name];
+        if (typeof value !== "string" || value.length === 0) throw new Error("Cloudflare deployment requires runtime secret " + name + ".");
+        return [name, value];
+      });
+
       await access(configPath);
       const deployEnvironment = {
         PATH: environment.PATH || process.env.PATH || "",
@@ -35,19 +78,22 @@ export async function createDeploymentProvider() {
         CLOUDFLARE_ACCOUNT_ID: accountId,
         WRANGLER_SEND_METRICS: "false"
       };
+      const baseOptions = { cwd: appRoot, env: deployEnvironment, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] };
+      const deployArgs = ["deploy", "--config", configPath];
+      for (const [name, value] of resolvedVariables) deployArgs.push("--var", name + ":" + value);
+
       process.stdout.write("[cloudflare-provider] Deploying " + application.name + " with Wrangler.\n");
-      const result = spawnSync(process.execPath, [wranglerEntry, "deploy", "--config", configPath], {
-        cwd: appRoot,
-        env: deployEnvironment,
-        encoding: "utf8",
-        stdio: ["ignore", "pipe", "pipe"]
-      });
-      if (result.stdout) process.stdout.write(result.stdout);
-      if (result.stderr) process.stderr.write(result.stderr);
-      if (result.error) throw result.error;
-      if (result.status !== 0) throw new Error("Cloudflare deployment failed with exit code " + result.status + ".");
-      const output = (result.stdout || "") + "\n" + (result.stderr || "");
+      const output = runWrangler(run, process.execPath, wranglerEntry, deployArgs, baseOptions);
       const url = output.match(/https:\/\/[a-z0-9.-]+\.workers\.dev/i)?.[0] || null;
+
+      // Install secrets after the Worker exists. Values travel over stdin,
+      // never as command-line arguments or logged output.
+      for (const [name, value] of resolvedSecrets) {
+        runWrangler(run, process.execPath, wranglerEntry,
+          ["secret", "put", name, "--config", configPath],
+          { ...baseOptions, input: value + "\n" });
+      }
+
       return Object.freeze({
         provider: "@creator-workspace/provider-cloudflare-deployment",
         application: application.id,

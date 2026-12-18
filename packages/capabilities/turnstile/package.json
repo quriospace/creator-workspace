@@ -3,21 +3,26 @@
   "version": "1.0.0",
   "type": "module",
   "exports": {
-    ".": "./src/index.mjs",
+    ".": {
+      "types": "./index.d.ts",
+      "import": "./src/index.mjs"
+    },
     "./package.json": "./package.json"
   },
   "creatorWorkspaceCapability": {
     "contractVersion": 1,
     "id": "turnstile",
     "entry": "./src/index.mjs",
-    "requires": ["turnstile.siteverify"],
-    "provides": ["turnstile.verify"]
+    "requires": [
+      "turnstile.siteverify"
+    ],
+    "provides": [
+      "turnstile.verify"
+    ]
   },
   "scripts": {
     "test": "node --test tests/*.test.mjs"
   },
   "types": "./index.d.ts",
-  "publishConfig": {
-    "access": "public"
-  }
+  "private": true
 }
