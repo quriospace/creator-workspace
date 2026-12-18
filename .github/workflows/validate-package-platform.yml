@@ -10,17 +10,6 @@ on:
       - "docs/CREATOR_WORKSPACE_ARCHITECTURE.md"
       - "README.md"
       - ".github/workflows/validate-package-platform.yml"
-  push:
-    branches: [main]
-    paths:
-      - "packages/platform/**"
-      - "packages/providers/**"
-      - "packages/runtime/**"
-      - "packages/capabilities/**"
-      - "packages/apps/**"
-      - "docs/CREATOR_WORKSPACE_ARCHITECTURE.md"
-      - "README.md"
-      - ".github/workflows/validate-package-platform.yml"
 permissions:
   contents: read
 jobs:
