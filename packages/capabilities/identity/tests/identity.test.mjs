@@ -74,6 +74,14 @@ test("exposes normalized sessions, users and removable auth-state subscriptions"
   assert.equal(calls.at(-1)[0], "unsubscribe");
 });
 
+test("password updates do not require CAPTCHA when Supabase does not accept it for updateUser", async () => {
+  const { provider, calls } = createProvider();
+  const identity = createIdentityCapability({ provider });
+  await assert.rejects(identity.updatePassword("long-password"), /at least 8 characters/);
+  await identity.updatePassword("long-password");
+  assert.deepEqual(calls.at(-1), ["updatePassword", "long-password", undefined]);
+});
+
 test("guest email linking is opt-in and preserves the anonymous user id", async () => {
   const { provider, calls } = createProvider();
   const disabled = createIdentityCapability({ provider });
