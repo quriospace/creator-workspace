@@ -86,6 +86,7 @@ test("maps auth operations and auth-state sessions to the provider-neutral contr
 test("links only the email first and exposes pending confirmation without setting a password", async () => {
   const fixture = createClientFixture({
     async updateUser(attributes, options) {
+      fixture.calls.push(["updateUser", attributes, options]);
       return { data: { user: { ...fixture.user, new_email: attributes.email, is_anonymous: true } }, error: null };
     }
   });
