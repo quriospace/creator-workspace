@@ -6,6 +6,10 @@ const UNAVAILABLE_REASONS = new Set([
   "provider-rejected-request",
   "provider-internal-error",
   "network-error",
+  "fetch-timeout",
+  "fetch-aborted",
+  "fetch-type-error",
+  "fetch-error",
   "http-error",
   "invalid-response",
   "provider-error"
