@@ -89,7 +89,7 @@ test("resolves and validates installed capability packages and their declared de
     await writeFile(path.join(packageRoot, "package.json"), JSON.stringify({
       name: "@creator-workspace/capability-fixture",
       version: "1.2.0",
-      exports: { "./package.json": "./package.json" },
+      exports: { ".": "./src/index.mjs", "./package.json": "./package.json" },
       creatorWorkspaceCapability: {
         contractVersion: 1,
         id: "fixture",
