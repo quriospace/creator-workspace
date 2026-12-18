@@ -13,7 +13,7 @@ const valid = {
     id: "example",
     lifecycle: "./lifecycle.mjs",
     artifact: { directory: "dist", entry: "index.html" },
-    deployment: { provider: "@creator-workspace/provider-cloudflare", config: { configFile: "./wrangler.jsonc" } },
+    deployment: { provider: "@creator-workspace/provider-cloudflare-deployment", config: { configFile: "./wrangler.jsonc" } },
     capabilities: {}
   }
 };

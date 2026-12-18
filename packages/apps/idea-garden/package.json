@@ -1,6 +1,6 @@
 {
   "name": "@creator-workspace/app-idea-garden",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,10 +8,12 @@
     "test": "node --test tests/*.test.mjs"
   },
   "devDependencies": {
-    "@creator-workspace/provider-cloudflare": "file:../../providers/cloudflare"
+    "@creator-workspace/provider-cloudflare-deployment": "file:../../providers/cloudflare-deployment"
   },
   "dependencies": {
     "@creator-workspace/capability-idea-tags": "file:../../capabilities/idea-tags",
+    "@creator-workspace/capability-turnstile": "file:../../capabilities/turnstile",
+    "@creator-workspace/provider-cloudflare-turnstile": "file:../../providers/cloudflare-turnstile",
     "@creator-workspace/runtime": "file:../../runtime"
   },
   "creatorWorkspace": {
@@ -23,15 +25,26 @@
       "entry": "index.html"
     },
     "deployment": {
-      "provider": "@creator-workspace/provider-cloudflare",
+      "provider": "@creator-workspace/provider-cloudflare-deployment",
       "config": {
-        "configFile": "./wrangler.jsonc"
+        "configFile": "./wrangler.jsonc",
+        "runtimeBindings": {
+          "variables": ["TURNSTILE_SITE_KEY"],
+          "secrets": ["TURNSTILE_SECRET_KEY", "TURNSTILE_SESSION_SECRET"]
+        }
       }
     },
     "capabilities": {
       "idea-tags": {
         "package": "@creator-workspace/capability-idea-tags",
         "version": "^1.0.0"
+      },
+      "turnstile": {
+        "package": "@creator-workspace/capability-turnstile",
+        "version": "^1.0.0",
+        "config": {
+          "enabled": true
+        }
       }
     }
   }
