@@ -6,9 +6,9 @@ Supabase Auth is the single identity authority. Package-based applications do no
 
 The architecture has three pieces:
 
-1. The reusable @creator-workspace/capability-identity package exposes Supabase Auth operations to the central Hub and a small consumer client to applications.
-2. The Identity Hub is a separately deployed application. It owns the Supabase browser client, refresh-token persistence, anonymous identity, email/password signup and login, guest-account upgrade, password recovery and sign-out.
-3. Each consumer app Worker forwards the shared identity cookie to the Hub. The Hub validates the access token with Supabase and returns a minimal user profile to that app.
+1. The reusable identity capability and consumer client define the app-facing identity contract.
+2. The Identity Hub is a separately deployed application. It owns the Supabase browser session, refresh-token persistence, anonymous identity, email/password signup and login, guest-account upgrade, password recovery and sign-out.
+3. Each consumer app Worker forwards the shared identity cookie to the Hub. The Hub validates the access token with the identity authority and returns a minimal user profile to that app.
 
 ## Cross-app session
 
@@ -50,3 +50,29 @@ The Development workflow currently configures:
 - Allowed consumer origin: https://idea-garden.quriospace.workers.dev
 
 The Hub build uses the public Supabase URL, publishable key and Turnstile site key. Its Worker receives the Supabase URL and publishable key as runtime variables and IDENTITY_COOKIE_SECRET as a Worker secret. No Supabase service-role key or CAPTCHA secret is needed by the Hub Worker.
+
+
+## Provider isolation
+
+The consumer-facing identity client and Worker session handler are provider-neutral: consumer apps do not import the Supabase SDK or hold Supabase credentials.
+
+The current Hub-side implementation is not yet fully provider-isolated. The identity capability currently accepts a Supabase client and calls Supabase-specific Auth methods, while the Hub creates that client directly. Before this architecture is considered complete, move the Supabase SDK and its method mapping into a dedicated `provider-supabase-auth` package. The identity capability should depend on a stable provider-neutral auth contract, and the Hub should consume that contract rather than importing Supabase directly. This keeps Supabase replaceable without changing the Hub's identity flows or any consumer app.
+
+## Troubleshooting
+
+### Turnstile challenge request returns HTTP 401
+
+A request to `challenges.cloudflare.com/cdn-cgi/challenge-platform` fails before Supabase Auth can process the signup or login. First check the Cloudflare Turnstile widget configuration:
+
+- Add `identity-hub.quriospace.workers.dev` to the widget's allowed hostnames. The Hub is where the identity CAPTCHA is rendered.
+- Confirm the Hub build uses the site key belonging to that same widget.
+- Confirm Supabase Auth CAPTCHA is configured with the matching Turnstile secret.
+- Retry and note the Cloudflare error code shown by the Hub if the widget's error callback fires. The code is more useful than the generic 401 alone.
+
+A successful Hub page load or health check does not prove that the Turnstile widget can complete its browser challenge.
+
+### Idea Garden config.js syntax error
+
+The Hub URL is emitted as a JavaScript module during the Idea Garden build. The build must write a real newline after the module export, not the two literal characters `\\n`. The lifecycle test imports the generated module so malformed JavaScript is caught before deployment.
+
+Idea Garden's deployed revision is reported through a Worker runtime binding. The deployment verifier retries the health check briefly because a successful Cloudflare deployment can become visible at the edge after the deployment command returns.
