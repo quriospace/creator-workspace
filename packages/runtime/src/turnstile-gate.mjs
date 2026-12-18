@@ -168,7 +168,10 @@ export function createTurnstileGate({
       } catch {
         result = { status: "unavailable" };
       }
-      if (result?.status === "unavailable") {\n        try { onVerificationUnavailable?.(result.reason || "provider-error"); } catch {}\n        return json({ error: "Verification is temporarily unavailable." }, 503);\n      }
+      if (result?.status === "unavailable") {
+        try { onVerificationUnavailable?.(result.reason || "provider-error"); } catch {}
+        return json({ error: "Verification is temporarily unavailable." }, 503);
+      }
       if (result?.status !== "verified") return json({ error: "Verification failed." }, 403);
 
       const value = await createSession(applicationId, url.hostname, signingSecret, now());

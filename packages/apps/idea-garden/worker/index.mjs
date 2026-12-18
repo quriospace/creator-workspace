@@ -52,7 +52,8 @@ export function createWorker({ fetcher = fetch } = {}) {
         applicationId: applicationManifest.creatorWorkspace.id,
         enabled: turnstileConfig.enabled !== false,
         siteKey: env.TURNSTILE_SITE_KEY,
-        siteverifyConfigured: Boolean(env.TURNSTILE_SECRET_KEY),\n        onVerificationUnavailable: reason => console.error("Turnstile Siteverify unavailable:", reason),
+        siteverifyConfigured: Boolean(env.TURNSTILE_SECRET_KEY),
+        onVerificationUnavailable: reason => console.error("Turnstile Siteverify unavailable:", reason),
         sessionSecret: env.TURNSTILE_SESSION_SECRET,
         verify: input => capabilities.invoke("turnstile.verify", input)
       });
