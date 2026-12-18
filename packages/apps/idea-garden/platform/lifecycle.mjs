@@ -68,7 +68,9 @@ export async function verify(context) {
   if (tags.status !== 403) failures.push("/api/ideas/tags did not reject an unauthenticated request with HTTP 403.");
   for (const result of [appScript, styles]) {
     if (result.status !== 302 || !result.location?.includes("/_platform/turnstile/challenge")) {
-      failures.push(result.pathname + " was not protected by the Turnstile gate.");
+      const location = result.location ? " (Location: " + result.location + ")" : "";
+      failures.push(result.pathname + " returned HTTP " + String(result.status) + location +
+        "; expected a 302 redirect to the Turnstile challenge.");
     }
   }
   if (health.status !== 200) failures.push("/health returned HTTP " + health.status + ".");
