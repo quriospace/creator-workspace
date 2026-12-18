@@ -103,27 +103,26 @@ async function initialize() {
     message.textContent = "Identity is not configured. Contact the application administrator.";
     return;
   }
-  if (!window.turnstile) {
-    message.textContent = "The security check could not load. Refresh and try again.";
-    return;
+  if (window.turnstile) {
+    captchaWidget = window.turnstile.render(captchaContainer, {
+      sitekey: publicConfig.turnstileSiteKey,
+      action: "identity_auth",
+      callback(token) {
+        captchaToken = token;
+        message.textContent = "Security check complete.";
+      },
+      "expired-callback"() {
+        captchaToken = "";
+        message.textContent = "Security check expired. Complete it again.";
+      },
+      "error-callback"() {
+        captchaToken = "";
+        message.textContent = "Security check failed. Please try again.";
+      }
+    });
+  } else {
+    message.textContent = "The security check could not load. You can still view or sign out of your identity; refresh before starting an authentication action.";
   }
-
-  captchaWidget = window.turnstile.render(captchaContainer, {
-    sitekey: publicConfig.turnstileSiteKey,
-    action: "identity_auth",
-    callback(token) {
-      captchaToken = token;
-      message.textContent = "Security check complete.";
-    },
-    "expired-callback"() {
-      captchaToken = "";
-      message.textContent = "Security check expired. Complete it again.";
-    },
-    "error-callback"() {
-      captchaToken = "";
-      message.textContent = "Security check failed. Please try again.";
-    }
-  });
 
   identity.onAuthStateChange((event, session) => {
     queueMicrotask(async () => {
