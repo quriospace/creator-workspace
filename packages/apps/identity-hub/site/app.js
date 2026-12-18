@@ -154,7 +154,7 @@ async function initialize() {
   } else if (requestedMode === "upgrade" && session?.user?.is_anonymous) {
     showMode("upgrade");
   } else if (requestedMode === "account" && session) {
-    showMode("account");
+    showMode(session.user?.is_anonymous ? "upgrade" : "account");
   } else if (session) {
     await completeAuthentication(session);
   } else {
