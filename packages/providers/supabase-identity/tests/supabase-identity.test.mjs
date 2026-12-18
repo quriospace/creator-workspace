@@ -154,6 +154,20 @@ test("worker verifier distinguishes invalid tokens from sanitized provider outag
   });
 });
 
+test("worker verifier treats provider HTTP outages as outages rather than expired sessions", async () => {
+  const verifier = createSupabaseIdentityVerifier({
+    url: "https://project.supabase.co",
+    publishableKey: "publishable-key",
+    fetcher: async () => Response.json({ error: "temporarily unavailable" }, { status: 503 })
+  });
+  await assert.rejects(verifier.verifyAccessToken("access-token"), error => {
+    assert.equal(error.diagnostic.stage, "response");
+    assert.equal(error.diagnostic.httpStatus, 503);
+    assert.equal(error.diagnostic.providerHost, "project.supabase.co");
+    return true;
+  });
+});
+
 test("worker verifier refuses redirects without exposing the redirect target", async () => {
   const verifier = createSupabaseIdentityVerifier({
     url: "https://project.supabase.co",

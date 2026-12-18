@@ -105,6 +105,22 @@ test("session creation exposes sanitized identity provider network diagnostics w
   assert.equal(serialized.includes(secretMessage), false);
 });
 
+test("provider HTTP outages preserve the shared cookie and return a diagnostic 503", async () => {
+  const app = createWorker({
+    fetcher: async () => Response.json({ error: "temporarily unavailable" }, { status: 503 })
+  });
+  const response = await app.fetch(new Request("https://identity-hub.quriospace.workers.dev/api/session", {
+    method: "POST",
+    headers: { origin: "https://identity-hub.quriospace.workers.dev", "content-type": "application/json" },
+    body: JSON.stringify({ accessToken: validToken })
+  }), env);
+  assert.equal(response.status, 503);
+  const result = await response.json();
+  assert.equal(result.diagnostic.stage, "response");
+  assert.equal(result.diagnostic.httpStatus, 503);
+  assert.equal(response.headers.has("set-cookie"), false);
+});
+
 test("reads and validates the encrypted shared cookie; invalid tokens clear it", async () => {
   const valid = createFetch();
   const app = createWorker({ fetcher: valid.fetcher });

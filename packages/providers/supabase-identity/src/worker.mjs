@@ -74,7 +74,10 @@ export function createSupabaseIdentityVerifier({ url, publishableKey, fetcher = 
     if (response.status >= 300 && response.status < 400) {
       throw providerError(new Error("Identity provider redirected the validation request."), "redirect", response.status, hostname);
     }
-    if (!response.ok) return null;
+    if (response.status === 401 || response.status === 403) return null;
+    if (!response.ok) {
+      throw providerError(new Error("Identity provider returned an unsuccessful validation response."), "response", response.status, hostname);
+    }
     try {
       return normalizeUser(await response.json());
     } catch (error) {
