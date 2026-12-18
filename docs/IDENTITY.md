@@ -30,7 +30,7 @@ The guest conversion flow follows Supabase's documented two-stage process:
 3. After the confirmation callback, refresh the provider session and verify that the same user ID is now non-anonymous. If email confirmation is disabled in Supabase, the account becomes permanent immediately and the Hub proceeds to the password step without waiting for an email.
 4. Ask the user to set a password on that same account. Refresh the session again and publish the updated shared session.
 
-While confirmation is pending, the Hub must not show the email-link form as though the request failed or ask the user to repeat it. The user ID must remain unchanged through both stages. A failed email request leaves the guest identity intact. A password is only submitted after the email has been confirmed.
+While confirmation is pending, the Hub must not show the email-link form as though the request failed or ask the user to repeat it. The user ID must remain unchanged through both stages. A failed email request leaves the guest identity intact. A password is only submitted after the email has been confirmed. The password step is optional because a previous implementation may already have set one before email confirmation; in that case, the user can skip password setup and continue with the existing password.
 
 Password recovery is a separate flow. An email rate-limit response is shown as a wait-and-retry instruction; the Hub does not automatically resend or bypass provider limits.
 
