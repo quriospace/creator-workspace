@@ -64,7 +64,7 @@ test("rejects malformed roles, empty messages, excessive input and invalid optio
 });
 
 test("requires provider host services and rejects malformed provider output", async () => {
-  await assert.rejects(() => createCapability({ services: {} }), /requires cloudflare-ai/);
+  await assert.rejects(() => createCapability({ services: {} }), /requires ai\.provider\.generate and ai\.provider\.status/);
   const capability = await createCapability({ services: services({ generate: async () => ({ text: "x".repeat(8001) }) }) });
   await assert.rejects(
     () => capability.services["ai.generate"]({ messages: [{ role: "user", content: "Hello" }] }),
