@@ -23,6 +23,20 @@ test("uses the trusted model and canonical role-based message input", async () =
   assert.deepEqual(result, { text: "A useful suggestion.", finishReason: "stop", usage: { inputTokens: 18, outputTokens: 9 } });
 });
 
+test("normalizes common provider text response shapes", async () => {
+  const responses = [
+    ["A plain response.", "A plain response."],
+    [{ response: "Native Workers AI response." }, "Native Workers AI response."],
+    [{ output_text: "Unified output text." }, "Unified output text."],
+    [{ choices: [{ message: { content: "Chat completion content." }, finish_reason: "stop" }] }, "Chat completion content."],
+    [{ content: [{ type: "text", text: "Part one. " }, { type: "text", text: "Part two." }] }, "Part one. Part two."]
+  ];
+  for (const [response, expected] of responses) {
+    const provider = createCloudflareAIProvider({ enabled: true, binding: { async run() { return response; } } });
+    assert.equal((await provider.generate({ messages: [{ role: "user", content: "Hello" }] })).text, expected);
+  }
+});
+
 test("reports unavailable when disabled or when the binding is missing", () => {
   assert.deepEqual(createCloudflareAIProvider({ enabled: false, binding: { run() {} } }).status(), { available: false });
   assert.deepEqual(createCloudflareAIProvider({ enabled: true }).status(), { available: false });
@@ -47,15 +61,12 @@ test("normalizes provider failures without exposing provider details", async () 
   );
 });
 
-test("rejects malformed and oversized model responses with content-free diagnostics", async () => {
+test("rejects malformed responses with content-free diagnostics", async () => {
   const originalWarn = console.warn;
   const warnings = [];
   console.warn = (...args) => warnings.push(args);
   try {
-    for (const response of [
-      { response: 42, privateField: "must not be logged" },
-      { response: "x".repeat(8001) }
-    ]) {
+    for (const response of [{ response: 42, privateField: "must not be logged" }, { choices: [] }]) {
       const provider = createCloudflareAIProvider({ enabled: true, binding: { async run() { return response; } } });
       await assert.rejects(
         () => provider.generate({ messages: [{ role: "user", content: "Hello" }] }),
@@ -66,15 +77,13 @@ test("rejects malformed and oversized model responses with content-free diagnost
     console.warn = originalWarn;
   }
   assert.equal(warnings.length, 2);
-  assert.equal(warnings[0][0], "Cloudflare Workers AI returned an unusable response");
   assert.deepEqual(warnings[0][1].responseKeys, ["response", "privateField"]);
-  assert.equal(warnings[0][1].textType, "number");
-  assert.equal(warnings[1][1].textLength, 8001);
+  assert.equal(warnings[0][1].textType, "undefined");
   assert.equal(JSON.stringify(warnings).includes("must not be logged"), false);
-  assert.equal(JSON.stringify(warnings).includes("x".repeat(80)), false);
 });
 
-test("supports string responses and normalizes unknown finish reasons", async () => {
-  const provider = createCloudflareAIProvider({ enabled: true, binding: { async run() { return "A plain response."; } } });
-  assert.deepEqual(await provider.generate({ messages: [{ role: "user", content: "Hello" }] }), { text: "A plain response." });
+test("does not impose a provider-specific character limit", async () => {
+  const expected = "x".repeat(12000);
+  const provider = createCloudflareAIProvider({ enabled: true, binding: { async run() { return { response: expected }; } } });
+  assert.equal((await provider.generate({ messages: [{ role: "user", content: "Hello" }] })).text.length, 12000);
 });

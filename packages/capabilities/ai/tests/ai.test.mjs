@@ -63,11 +63,31 @@ test("rejects malformed roles, empty messages, excessive input and invalid optio
   assert.equal(invoked, false);
 });
 
-test("requires provider host services and rejects malformed provider output", async () => {
+test("requires provider host services and rejects output beyond the request-derived safety bound", async () => {
   await assert.rejects(() => createCapability({ services: {} }), /requires ai\.provider\.generate and ai\.provider\.status/);
-  const capability = await createCapability({ services: services({ generate: async () => ({ text: "x".repeat(8001) }) }) });
+  const capability = await createCapability({ services: services({ generate: async () => ({ text: "x".repeat(24577) }) }) });
   await assert.rejects(
-    () => capability.services["ai.generate"]({ messages: [{ role: "user", content: "Hello" }] }),
+    () => capability.services["ai.generate"]({ messages: [{ role: "user", content: "Hello" }], options: { maxOutputTokens: 768 } }),
+    error => error instanceof AICapabilityError && error.category === "provider_error"
+  );
+});
+
+test("accepts responses larger than the former fixed limit when permitted by the token budget", async () => {
+  const capability = await createCapability({ services: services({ generate: async () => ({ text: "x".repeat(12000) }) }) });
+  const result = await capability.services["ai.generate"]({
+    messages: [{ role: "user", content: "Hello" }],
+    options: { maxOutputTokens: 768 }
+  });
+  assert.equal(result.text.length, 12000);
+});
+
+test("applies the output bound to the requested token budget", async () => {
+  const capability = await createCapability({ services: services({ generate: async () => ({ text: "x".repeat(3201) }) }) });
+  await assert.rejects(
+    () => capability.services["ai.generate"]({
+      messages: [{ role: "user", content: "Hello" }],
+      options: { maxOutputTokens: 100 }
+    }),
     error => error instanceof AICapabilityError && error.category === "provider_error"
   );
 });

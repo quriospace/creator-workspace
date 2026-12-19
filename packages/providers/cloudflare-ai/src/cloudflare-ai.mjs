@@ -10,36 +10,54 @@ export class CloudflareAIProviderError extends Error {
     this.retryable = retryable;
   }
 }
-function record(value) { return value !== null && typeof value === "object" ? value : {}; }
+function record(value) { return value !== null && typeof value === "object" && !Array.isArray(value) ? value : {}; }
 function count(value) { return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : undefined; }
-function unusableResponse(value, response) {
-  const text = response.response;
-  const finishReason = response.finish_reason ?? response.finishReason;
+function textFromParts(value) {
+  if (typeof value === "string") return value;
+  if (!Array.isArray(value)) return undefined;
+  const parts = value.map(part => typeof part === "string" ? part :
+    typeof part?.text === "string" && (part.type === undefined || part.type === "text") ? part.text : "").filter(Boolean);
+  return parts.length ? parts.join("") : undefined;
+}
+function extractText(value) {
+  if (typeof value === "string") return { text: value, metadata: {} };
+  const root = record(value);
+  const choice = Array.isArray(root.choices) ? record(root.choices[0]) : {};
+  const message = record(choice.message);
+  const candidates = [
+    root.response,
+    root.output_text,
+    root.text,
+    root.content,
+    message.content,
+    choice.text
+  ];
+  for (const candidate of candidates) {
+    const text = textFromParts(candidate);
+    if (typeof text === "string") return { text, metadata: choice };
+  }
+  return { text: undefined, metadata: choice };
+}
+function unusableResponse(value, text) {
   console.warn("Cloudflare Workers AI returned an unusable response", {
     responseType: value === null ? "null" : Array.isArray(value) ? "array" : typeof value,
     responseKeys: value !== null && typeof value === "object" ? Object.keys(value).slice(0, 12) : [],
     textType: typeof text,
     textLength: typeof text === "string" ? text.length : undefined,
-    textEmpty: typeof text === "string" ? !text.trim() : undefined,
-    finishReason: finishReason === "stop" || finishReason === "length" ? finishReason :
-      typeof finishReason === "string" ? "other" : undefined
+    textEmpty: typeof text === "string" ? !text.trim() : undefined
   });
   throw new CloudflareAIProviderError("provider_error", "The AI provider returned an unusable response.");
 }
 function normalizeResponse(value) {
-  const response = typeof value === "string" ? { response: value } : record(value);
-  if (typeof response.response !== "string" || !response.response.trim()) {
-    return unusableResponse(value, response);
-  }
-  if (response.response.length > 8000) {
-    return unusableResponse(value, response);
-  }
+  const { text, metadata } = extractText(value);
+  if (typeof text !== "string" || !text.trim()) return unusableResponse(value, text);
+  const response = record(value);
   const usage = record(response.usage);
   const inputTokens = count(usage.input_tokens ?? usage.prompt_tokens);
   const outputTokens = count(usage.output_tokens ?? usage.completion_tokens);
-  const finishReason = response.finish_reason ?? response.finishReason;
+  const finishReason = response.finish_reason ?? response.finishReason ?? metadata.finish_reason ?? metadata.finishReason;
   return Object.freeze({
-    text: response.response.trim(),
+    text: text.trim(),
     ...(finishReason === "stop" || finishReason === "length" ? { finishReason } :
       typeof finishReason === "string" && finishReason ? { finishReason: "other" } : {}),
     ...(inputTokens === undefined && outputTokens === undefined ? {} : {

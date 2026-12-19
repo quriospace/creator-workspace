@@ -1,7 +1,8 @@
 const MAX_MESSAGES = 20;
 const MAX_MESSAGE_CHARS = 12000;
 const MAX_OUTPUT_TOKENS = 768;
-const MAX_OUTPUT_CHARS = 8000;
+const MAX_OUTPUT_CHARS_PER_TOKEN = 32;
+const DEFAULT_MAX_OUTPUT_TOKENS = 512;
 const ROLES = new Set(["system", "user", "assistant"]);
 
 export class AICapabilityError extends Error {
@@ -64,7 +65,9 @@ export async function createCapability({ services = {} } = {}) {
         category === "provider_unavailable"
       );
     }
-    if (!result || typeof result.text !== "string" || !result.text.trim() || result.text.length > MAX_OUTPUT_CHARS) {
+    const maxOutputTokens = request.options?.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS;
+    const maxOutputChars = maxOutputTokens * MAX_OUTPUT_CHARS_PER_TOKEN;
+    if (!result || typeof result.text !== "string" || !result.text.trim() || result.text.length > maxOutputChars) {
       throw new AICapabilityError("provider_error", "The AI provider returned an unusable response.");
     }
     return Object.freeze({

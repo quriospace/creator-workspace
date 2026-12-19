@@ -4,12 +4,20 @@
 
 The package-based runtime remains AI-agnostic.
 
-- `@creator-workspace/provider-cloudflare-ai` adapts the native Cloudflare Workers AI binding. It owns the model identifier, provider request mapping, response normalization and provider error isolation.
+- `@creator-workspace/provider-cloudflare-ai` adapts the native Cloudflare Workers AI binding. It owns the model identifier, provider request mapping, response-shape normalization and provider error isolation.
 - `@creator-workspace/capability-ai` exposes the provider-neutral internal `ai.status()` and `ai.generate({ messages, options })` services. It validates role-based messages and bounded generation options. It has no public HTTP routes.
 - Applications own domain prompts, domain data selection, user-facing workflows and explicit persistence decisions. They call the AI capability from server-side handlers and must not let browsers choose the model or trusted system instructions.
 - The platform runtime only composes declared capabilities and host services; it contains no AI-specific behavior.
 
 The package-based path uses Native Workers AI role-based messages and does not add an AI SDK dependency. The earlier `capabilities/ai-inference` and experimental `capabilities/ai` implementations are historical/legacy workspace code; package-based apps use the new provider and capability packages.
+
+## Shared response contract
+
+Provider adapters normalize supported provider response formats into one result: non-empty plain text, with optional finish reason and usage metadata. The Cloudflare adapter accepts native `response` text, plain string results, `output_text`, text content parts and OpenAI-compatible chat completion choices. Unknown or empty response shapes fail with a provider-contract error; adapters never return raw provider payloads to applications.
+
+The provider-neutral capability owns the only output-size check. It derives the character safety bound from the request's output-token budget (32 characters per requested token, with the capability's existing 768-token maximum), rather than imposing a separate fixed 8,000-character ceiling in both the provider and capability. The provider adapter does not independently reject otherwise valid text based on character count. Applications still validate their own domain-specific output requirements.
+
+This boundary is shared by every application that composes `capability-ai`; application routes must not duplicate generic provider response parsing or generic output-size checks.
 
 ## Idea Garden demonstration
 
@@ -44,7 +52,7 @@ The browser sends only the selected topic fields or an action and record ID; it 
 
 ## Provider diagnostics
 
-When Workers AI returns a value that cannot be normalized, the provider emits a content-free warning with the returned value type, a short list of object keys, the response field's type and length/empty state, and a normalized finish reason when present. It never logs the generated text, prompts, or arbitrary response-field values. Inference exceptions are logged separately with safe error metadata. These diagnostics distinguish an incompatible response shape from an empty or oversized text result without exposing user content.
+When Workers AI returns a value that cannot be normalized, the provider emits a content-free warning with the returned value type, a short list of object keys, and the candidate text field's type and length/empty state. It never logs the generated text, prompts, or arbitrary response-field values. Inference exceptions are logged separately with safe error metadata.
 
 ## Idea Garden workspace layout
 
