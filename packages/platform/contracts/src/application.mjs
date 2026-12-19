@@ -70,6 +70,19 @@ export function validateApplicationManifest(manifest) {
     const all = [...(bindings.variables || []), ...(bindings.secrets || [])];
     if (new Set(all).size !== all.length) throw new TypeError("Runtime binding names must be unique across variables and secrets.");
   }
+  if (app.runtime !== undefined) {
+    const runtime = record(app.runtime, "creatorWorkspace.runtime");
+    if (runtime.providers !== undefined) {
+      const providers = record(runtime.providers, "creatorWorkspace.runtime.providers");
+      for (const [id, declaration] of Object.entries(providers)) {
+        if (!/^[a-z0-9][a-z0-9-]*$/.test(id)) throw new TypeError("Runtime provider IDs must be lowercase identifiers.");
+        record(declaration, "runtime provider " + id);
+        if (typeof declaration.provider !== "string" || !declaration.provider) throw new TypeError("Runtime provider " + id + " requires a package name.");
+        requireDeclaredPackage(declaration.provider, "Runtime provider");
+        if (declaration.config !== undefined) record(declaration.config, "runtime provider " + id + " config");
+      }
+    }
+  }
   if (app.migrations !== undefined) {
     const migration = record(app.migrations, "creatorWorkspace.migrations");
     if (typeof migration.provider !== "string" || typeof migration.schema !== "string" || !/^[a-z][a-z0-9_]{0,62}$/.test(migration.schema) || typeof migration.directory !== "string") throw new TypeError("Migration provider, schema and directory are required.");

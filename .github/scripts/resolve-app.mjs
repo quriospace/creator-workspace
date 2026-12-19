@@ -19,7 +19,14 @@ if (packageStat.isSymbolicLink() || !packageStat.isFile()) throw new Error("Sele
 const manifest = JSON.parse(await readFile(packagePath, "utf8"));
 const contract = manifest.creatorWorkspace;
 if (contract?.contractVersion !== 2 || contract.id !== id) throw new Error("Selected package does not implement the Creator Workspace application contract v2 for " + id + ".");
-for (const [label, provider] of [["deployment", contract.deployment?.provider], ["runtime data", contract.data?.provider], ["migration", contract.migrations?.provider]]) {
+const runtimeProviders = contract.runtime?.providers || {};
+if (!runtimeProviders || typeof runtimeProviders !== "object" || Array.isArray(runtimeProviders)) throw new Error("Selected application runtime providers must be an object.");
+const declaredProviders = [
+  ["deployment", contract.deployment?.provider],
+  ["migration", contract.migrations?.provider],
+  ...Object.entries(runtimeProviders).map(([id, declaration]) => ["runtime " + id, declaration?.provider])
+];
+for (const [label, provider] of declaredProviders) {
   if (provider && !manifest.dependencies?.[provider] && !manifest.devDependencies?.[provider]) throw new Error("Selected application does not declare its " + label + " provider dependency: " + provider + ".");
 }
 if (process.env.REQUIRE_MIGRATIONS === "true") {
