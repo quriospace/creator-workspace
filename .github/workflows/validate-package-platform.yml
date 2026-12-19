@@ -8,21 +8,25 @@ on:
       - "packages/capabilities/**"
       - "packages/apps/**"
       - "docs/CREATOR_WORKSPACE_ARCHITECTURE.md"
+      - "docs/IDENTITY.md"
+      - "docs/DATA.md"
+      - "docs/AI.md"
+      - "governance/AI_STANDARD.md"
       - "README.md"
       - ".github/workflows/validate-package-platform.yml"
-  push:
-    branches: [main]
-    paths:
-      - "packages/platform/**"
-      - "packages/providers/**"
-      - "packages/runtime/**"
-      - "packages/capabilities/**"
-      - "packages/apps/**"
-      - "docs/CREATOR_WORKSPACE_ARCHITECTURE.md"
-      - "README.md"
-      - ".github/workflows/validate-package-platform.yml"
+      - ".github/workflows/deploy-app-preview.yml"
+      - ".github/workflows/migrate-app.yml"
+      - ".github/workflows/deploy-production.yml"
+      - ".github/workflows/cleanup-preview.yml"
+      - "governance/GITHUB_WORKFLOW.md"
+      - "docs/IDENTITY.md"
+      - "tests/package-deployment-workflow.test.mjs"
+      - "tests/validation-scope.test.mjs"
 permissions:
   contents: read
+concurrency:
+  group: validate-package-platform-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 jobs:
   package-contracts:
     runs-on: ubuntu-latest
@@ -31,22 +35,61 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install provider and platform packages
+      - name: Install providers, platform, capabilities and applications
         run: |
-          npm install --prefix packages/providers/cloudflare --no-audit --no-fund
+          npm install --prefix packages/providers/cloudflare-deployment --no-audit --no-fund
+          npm install --prefix packages/providers/cloudflare-turnstile --no-audit --no-fund
+          npm install --prefix packages/providers/supabase-identity --no-audit --no-fund
+          npm install --prefix packages/providers/supabase-data --no-audit --no-fund
+          npm install --prefix packages/providers/cloudflare-ai --no-audit --no-fund
           npm install --prefix packages/platform --no-audit --no-fund
           npm install --prefix packages/runtime --no-audit --no-fund
           npm install --prefix packages/capabilities/idea-tags --no-audit --no-fund
+          npm install --prefix packages/capabilities/turnstile --no-audit --no-fund
+          npm install --prefix packages/capabilities/identity --no-audit --no-fund
+          npm install --prefix packages/capabilities/data --no-audit --no-fund
+          npm install --prefix packages/capabilities/ai --no-audit --no-fund
+          npm install --prefix packages/apps/identity-hub --no-audit --no-fund
           npm install --prefix packages/apps/idea-garden --no-audit --no-fund
+      - name: Check maintainer utility syntax
+        run: bash -n tools/local/git/apply-pr-changes.sh
+      - name: Test validation scope and deployment workflow policy
+        run: node --test tests/validation-scope.test.mjs tests/package-deployment-workflow.test.mjs
       - name: Test platform contracts and lifecycle
         run: npm test --prefix packages/platform
       - name: Test deployment provider adapter
-        run: npm test --prefix packages/providers/cloudflare
+        run: npm test --prefix packages/providers/cloudflare-deployment
+      - name: Test Cloudflare Turnstile provider
+        run: npm test --prefix packages/providers/cloudflare-turnstile
+      - name: Test Supabase identity provider
+        run: npm test --prefix packages/providers/supabase-identity
+      - name: Test Supabase data provider and migration runner
+        run: npm test --prefix packages/providers/supabase-data
+      - name: Test Cloudflare AI provider
+        run: npm test --prefix packages/providers/cloudflare-ai
       - name: Test capability runtime
         run: npm test --prefix packages/runtime
       - name: Test reference capability
         run: npm test --prefix packages/capabilities/idea-tags
-      - name: Test application lifecycle and runtime composition
+      - name: Test Turnstile capability
+        run: npm test --prefix packages/capabilities/turnstile
+      - name: Test identity capability
+        run: npm test --prefix packages/capabilities/identity
+      - name: Test data capability
+        run: npm test --prefix packages/capabilities/data
+      - name: Test AI capability
+        run: npm test --prefix packages/capabilities/ai
+      - name: Test Identity Hub application
+        run: npm test --prefix packages/apps/identity-hub
+      - name: Test Idea Garden application and data flows
         run: npm test --prefix packages/apps/idea-garden
-      - name: Verify independent application build
+      - name: Verify independent Identity Hub build
+        env:
+          IDENTITY_PROVIDER_URL: https://identity-preview.example.supabase.co
+          IDENTITY_PROVIDER_PUBLISHABLE_KEY: sb_publishable_validation_placeholder
+          IDENTITY_TURNSTILE_SITE_KEY: 1x00000000000000000000AA
+        run: npm run build --prefix packages/apps/identity-hub
+      - name: Verify independent Idea Garden build
+        env:
+          IDENTITY_HUB_URL: https://identity-hub.quriospace.workers.dev
         run: npm run build --prefix packages/apps/idea-garden

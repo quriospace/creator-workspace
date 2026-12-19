@@ -3,142 +3,238 @@ on:
   issue_comment:
     types: [created]
 permissions: {}
-concurrency:
-  group: app-preview-${{ github.event.issue.number }}
-  cancel-in-progress: false
 
 jobs:
-  deploy:
+  authorize:
     if: >-
-      ${{ github.event.issue.pull_request && (github.event.comment.body == '/deploy-app-preview' || startsWith(github.event.comment.body, '/deploy-app-preview ')) && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) }}
-    runs-on: ubuntu-latest
+      ${{ github.event.issue.pull_request &&
+          startsWith(github.event.comment.body, '/deploy-app-preview ') &&
+          contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) }}
+    runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
     permissions:
-      contents: read
-      issues: write
-      pull-requests: write
+      checks: read
+      pull-requests: read
     outputs:
-      deployment_url: ${{ steps.deploy.outputs.deployment_url }}
-      source_sha: ${{ steps.pr.outputs.head_sha }}
-      app_path: ${{ steps.pr.outputs.app_path }}
+      app_path: ${{ steps.target.outputs.app_path }}
+      head_sha: ${{ steps.target.outputs.head_sha }}
+      base_sha: ${{ steps.target.outputs.base_sha }}
+      merge_sha: ${{ steps.target.outputs.merge_sha }}
     steps:
-      - name: Resolve and authorize the pull request revision and application
-        id: pr
+      - name: Resolve application and require exact successful validation
+        id: target
         uses: actions/github-script@v7
         with:
           script: |
             const command = context.payload.comment.body.trim();
-            const match = command.match(/^\/deploy-app-preview(?:\s+(packages\/apps\/[a-z0-9][a-z0-9-]*))?$/);
-            if (!match || !match[1]) {
-              throw new Error("Usage: /deploy-app-preview packages/apps/<application-directory>");
-            }
+            const match = command.match(/^\/deploy-app-preview (packages\/apps\/(identity-hub|idea-garden))$/);
+            if (!match) throw new Error("Usage: /deploy-app-preview packages/apps/<identity-hub|idea-garden>.");
             const appPath = match[1];
             const { data: pr } = await github.rest.pulls.get({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              pull_number: context.issue.number
+              owner: context.repo.owner, repo: context.repo.repo, pull_number: context.issue.number
             });
             const repository = context.repo.owner + "/" + context.repo.repo;
             if (pr.state !== "open" || pr.merged || pr.base.ref !== "main" ||
-                pr.base.repo.full_name !== repository ||
-                pr.head.repo?.full_name !== repository) {
-              throw new Error("Deployment requires an open PR targeting main from a branch in this repository.");
+                pr.base.repo?.full_name !== repository || pr.head.repo?.full_name !== repository) {
+              throw new Error("Preview requires an open same-repository PR targeting main.");
             }
-            core.setOutput("head_sha", pr.head.sha);
+            const { data } = await github.rest.checks.listForRef({
+              owner: context.repo.owner, repo: context.repo.repo, ref: pr.head.sha, per_page: 100
+            });
+            function latestCheck(name) {
+              return data.check_runs
+                .filter(check => check.name === name && check.app?.slug === "github-actions")
+                .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0];
+            }
+            const validation = latestCheck("PR validation");
+            if (!validation || validation.status !== "completed" || validation.conclusion !== "success") {
+              throw new Error("The latest PR validation for this exact HEAD is not successful. Run /validate-workspace and retry.");
+            }
+            const packageValidation = latestCheck("package-contracts");
+            if (!packageValidation || packageValidation.status !== "completed" || packageValidation.conclusion !== "success") {
+              throw new Error("The package-contracts check for this exact HEAD is not successful. Wait for package validation and retry.");
+            }
+            const baseMatch = validation.output?.summary?.match(/Validated PR base SHA: ([0-9a-f]{40})\./);
+            if (!baseMatch || pr.base.sha !== baseMatch[1]) {
+              throw new Error("The PR base changed after validation. Run /validate-workspace again and retry.");
+            }
+            if (pr.mergeable !== true || !pr.merge_commit_sha) {
+              throw new Error("GitHub has not produced a clean prospective merge commit. Resolve conflicts and retry.");
+            }
             core.setOutput("app_path", appPath);
-            core.notice("Building " + appPath + " from PR #" + pr.number + " at exact head " + pr.head.sha + ".");
-
-      - name: Check out the exact pull request head
-        uses: actions/checkout@v4
+            core.setOutput("head_sha", pr.head.sha);
+            core.setOutput("base_sha", pr.base.sha);
+            core.setOutput("merge_sha", pr.merge_commit_sha);
+  test:
+    needs: authorize
+    runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
         with:
-          ref: ${{ steps.pr.outputs.head_sha }}
-          fetch-depth: 1
+          ref: ${{ needs.authorize.outputs.merge_sha }}
+          fetch-depth: 0
           persist-credentials: false
-
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-
-      - name: Validate the selected application package
+      - name: Install selected application and platform dependencies
         env:
-          APP_PATH: ${{ steps.pr.outputs.app_path }}
+          APP_PATH: ${{ needs.authorize.outputs.app_path }}
         run: |
-          node --input-type=module <<'NODE'
-          import { readFile } from "node:fs/promises";
-          import path from "node:path";
-          const manifest = JSON.parse(await readFile(path.join(process.env.APP_PATH, "package.json"), "utf8"));
-          if (!manifest.name || manifest.creatorWorkspace?.contractVersion !== 1 ||
-              !manifest.creatorWorkspace.deployment?.provider) {
-            throw new Error("Selected package must declare a valid Creator Workspace application contract and deployment provider.");
-          }
-          NODE
-
-      - name: Install platform and selected application dependencies
-        env:
-          APP_PATH: ${{ steps.pr.outputs.app_path }}
-        run: |
+          npm install --prefix packages/providers/cloudflare-deployment --no-audit --no-fund
+          if [ "$APP_PATH" = "packages/apps/identity-hub" ]; then
+            npm install --prefix packages/providers/supabase-identity --no-audit --no-fund
+          else
+            npm install --prefix packages/providers/supabase-data --no-audit --no-fund
+          fi
           npm install --prefix "$APP_PATH" --no-audit --no-fund
           npm install --prefix packages/platform --no-audit --no-fund
-
-      - name: Run platform lifecycle tests
-        id: platform-tests
-        run: npm test --prefix packages/platform
-
-      - name: Run selected application tests when defined
-        id: app-tests
+      - name: Test platform and selected application
         env:
-          APP_PATH: ${{ steps.pr.outputs.app_path }}
+          APP_PATH: ${{ needs.authorize.outputs.app_path }}
         run: |
-          if node -e 'const manifest = require("./" + process.env.APP_PATH + "/package.json"); process.exit(manifest.scripts?.test ? 0 : 1)'; then
-            npm test --prefix "$APP_PATH"
+          npm test --prefix packages/platform
+          npm test --prefix "$APP_PATH"
+      - name: Build selected application through the platform contract
+        env:
+          APP_PATH: ${{ needs.authorize.outputs.app_path }}
+          APP_CONFIG_IDENTITY_PROVIDER_URL: ${{ vars.DEVELOPMENT_VITE_SUPABASE_URL }}
+          APP_CONFIG_IDENTITY_PROVIDER_PUBLISHABLE_KEY: ${{ vars.DEVELOPMENT_VITE_SUPABASE_PUBLISHABLE_KEY }}
+          APP_CONFIG_IDENTITY_TURNSTILE_SITE_KEY: ${{ vars.DEVELOPMENT_VITE_TURNSTILE_SITE_KEY }}
+          APP_CONFIG_IDENTITY_HUB_URL: https://identity-hub-preview.quriospace.workers.dev
+        run: node packages/platform/bin/platform.mjs build --app "$APP_PATH"
+  deploy:
+    needs: [authorize, test]
+    runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
+    environment: Development
+    concurrency:
+      group: cloudflare-app-preview
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+    steps:
+      - name: Recheck the exact validated PR revision before deployment
+        uses: actions/github-script@v7
+        env:
+          HEAD_SHA: ${{ needs.authorize.outputs.head_sha }}
+          BASE_SHA: ${{ needs.authorize.outputs.base_sha }}
+          MERGE_SHA: ${{ needs.authorize.outputs.merge_sha }}
+        with:
+          script: |
+            const { data: pr } = await github.rest.pulls.get({
+              owner: context.repo.owner, repo: context.repo.repo, pull_number: context.issue.number
+            });
+            if (pr.state !== "open" || pr.head.sha !== process.env.HEAD_SHA ||
+                pr.base.sha !== process.env.BASE_SHA || pr.merge_commit_sha !== process.env.MERGE_SHA ||
+                pr.mergeable !== true) {
+              throw new Error("The PR HEAD, base or merge commit changed after validation. Re-run validation before deployment.");
+            }
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.authorize.outputs.merge_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install selected application and platform dependencies
+        env:
+          APP_PATH: ${{ needs.authorize.outputs.app_path }}
+        run: |
+          npm install --prefix packages/providers/cloudflare-deployment --no-audit --no-fund
+          if [ "$APP_PATH" = "packages/apps/identity-hub" ]; then
+            npm install --prefix packages/providers/supabase-identity --no-audit --no-fund
           else
-            echo "Selected application does not define a test script; skipping application tests."
+            npm install --prefix packages/providers/supabase-data --no-audit --no-fund
           fi
-
-      - name: Build and deploy selected application preview
+          npm install --prefix "$APP_PATH" --no-audit --no-fund
+          npm install --prefix packages/platform --no-audit --no-fund
+      - name: Deploy selected application to its Development Preview Worker
         id: deploy
         env:
-          APP_PATH: ${{ steps.pr.outputs.app_path }}
+          APP_PATH: ${{ needs.authorize.outputs.app_path }}
+          SOURCE_COMMIT: ${{ needs.authorize.outputs.merge_sha }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-          SOURCE_COMMIT: ${{ steps.pr.outputs.head_sha }}
+          APP_CONFIG_IDENTITY_PROVIDER_URL: ${{ vars.DEVELOPMENT_VITE_SUPABASE_URL }}
+          APP_CONFIG_IDENTITY_PROVIDER_PUBLISHABLE_KEY: ${{ vars.DEVELOPMENT_VITE_SUPABASE_PUBLISHABLE_KEY }}
+          APP_CONFIG_IDENTITY_TURNSTILE_SITE_KEY: ${{ vars.DEVELOPMENT_VITE_TURNSTILE_SITE_KEY }}
+          APP_CONFIG_IDENTITY_HUB_URL: https://identity-hub-preview.quriospace.workers.dev
+          IDENTITY_PROVIDER_URL: ${{ vars.DEVELOPMENT_VITE_SUPABASE_URL }}
+          IDENTITY_PROVIDER_PUBLISHABLE_KEY: ${{ vars.DEVELOPMENT_VITE_SUPABASE_PUBLISHABLE_KEY }}
+          IDENTITY_TURNSTILE_SITE_KEY: ${{ vars.DEVELOPMENT_VITE_TURNSTILE_SITE_KEY }}
+          IDENTITY_COOKIE_DOMAIN: quriospace.workers.dev
+          IDENTITY_COOKIE_NAME: cw_identity_preview
+          IDENTITY_ALLOWED_APP_ORIGINS: '["https://idea-garden-preview.quriospace.workers.dev"]'
+          IDENTITY_COOKIE_SECRET: ${{ needs.authorize.outputs.app_path == 'packages/apps/identity-hub' && secrets.DEVELOPMENT_IDENTITY_COOKIE_SECRET || '' }}
+          IDENTITY_HUB_URL: https://identity-hub-preview.quriospace.workers.dev
+          IDENTITY_HUB_HOST: identity-hub-preview.quriospace.workers.dev
+          TURNSTILE_SITE_KEY: ${{ vars.DEVELOPMENT_VITE_TURNSTILE_SITE_KEY }}
+          TURNSTILE_SECRET_KEY: ${{ secrets.DEVELOPMENT_TURNSTILE_SECRET_KEY }}
+          TURNSTILE_SESSION_SECRET: ${{ secrets.DEVELOPMENT_TURNSTILE_SESSION_SECRET }}
+          SUPABASE_URL: ${{ vars.DEVELOPMENT_VITE_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.DEVELOPMENT_SUPABASE_SERVICE_ROLE_KEY }}
+          AI_ENABLED: ${{ needs.authorize.outputs.app_path == 'packages/apps/idea-garden' && 'true' || 'false' }}
+          AI_MODEL: '@cf/meta/llama-3.1-8b-instruct-fast'
+          RESULT_FILE: ${{ runner.temp }}/app-preview-result.json
         run: |
           set -euo pipefail
-          test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing repository secret CLOUDFLARE_API_TOKEN"; exit 1; }
-          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Missing repository variable CLOUDFLARE_ACCOUNT_ID"; exit 1; }
-          output="$RUNNER_TEMP/app-preview-deploy.log"
-          node packages/platform/bin/platform.mjs deploy --app "$APP_PATH" 2>&1 | tee "$output"
-          url="$(grep -Eo 'https://[a-z0-9.-]+\.workers\.dev' "$output" | tail -n 1 || true)"
-          test -n "$url" || { echo "Deployment completed without a reported workers.dev URL."; exit 1; }
-          echo "deployment_url=$url" >> "$GITHUB_OUTPUT"
-
-      - name: Update the triggering comment with the result
+          if [ "$APP_PATH" = "packages/apps/identity-hub" ]; then
+            test -n "$IDENTITY_PROVIDER_URL"
+            test -n "$IDENTITY_PROVIDER_PUBLISHABLE_KEY"
+            test -n "$IDENTITY_TURNSTILE_SITE_KEY"
+            test -n "$IDENTITY_COOKIE_SECRET"
+            test "${#IDENTITY_COOKIE_SECRET}" -ge 32
+          else
+            test -n "$SUPABASE_URL"
+            test -n "$SUPABASE_SERVICE_ROLE_KEY"
+            test -n "$TURNSTILE_SECRET_KEY"
+            test -n "$TURNSTILE_SESSION_SECRET"
+            test "${#TURNSTILE_SESSION_SECRET}" -ge 32
+            test "$AI_ENABLED" = "true"
+            node --input-type=module -e '
+              const response = await fetch("https://identity-hub-preview.quriospace.workers.dev/health");
+              if (!response.ok) throw new Error("Identity Hub Preview must be deployed and healthy first.");
+              const body = await response.json();
+              if (body.application !== "identity-hub" || body.status !== "ok") throw new Error("Identity Hub Preview health response is invalid.");
+            '
+          fi
+          node packages/platform/bin/platform.mjs deploy --app "$APP_PATH" --environment preview --result-file "$RESULT_FILE"
+          node --input-type=module >> "$GITHUB_OUTPUT" <<'NODE'
+          import { readFile } from "node:fs/promises";
+          const result = JSON.parse(await readFile(process.env.RESULT_FILE, "utf8"));
+          const url = result.results?.deployment?.url;
+          if (!url) throw new Error("Platform deployment result did not include a Preview URL.");
+          process.stdout.write("deployment_url=" + url + "\n");
+          NODE
+      - name: Report Preview deployment result
         if: always()
         uses: actions/github-script@v7
         env:
-          APP_PATH: ${{ steps.pr.outputs.app_path }}
-          DEPLOYMENT_URL: ${{ steps.deploy.outputs.deployment_url }}
-          SOURCE_SHA: ${{ steps.pr.outputs.head_sha }}
-          TEST_OUTCOME: ${{ steps.platform-tests.outcome }}
-          APP_TEST_OUTCOME: ${{ steps.app-tests.outcome }}
+          APP_PATH: ${{ needs.authorize.outputs.app_path }}
+          SOURCE_SHA: ${{ needs.authorize.outputs.head_sha }}
+          MERGE_SHA: ${{ needs.authorize.outputs.merge_sha }}
+          TEST_OUTCOME: ${{ needs.test.result }}
           DEPLOY_OUTCOME: ${{ steps.deploy.outcome }}
+          DEPLOYMENT_URL: ${{ steps.deploy.outputs.deployment_url }}
         with:
           script: |
-            const succeeded = process.env.DEPLOY_OUTCOME === "success";
+            const runUrl = context.serverUrl + "/" + context.repo.owner + "/" + context.repo.repo + "/actions/runs/" + context.runId;
             const lines = [
-              succeeded ? "App preview deployment succeeded." : "App preview deployment failed.",
+              process.env.DEPLOY_OUTCOME === "success" ? "App Preview deployment succeeded." : "App Preview deployment failed.",
               "",
+              "- Workflow run: [#" + context.runId + "](" + runUrl + ")",
               "- Application: " + (process.env.APP_PATH || "not resolved"),
-              "- PR source commit: " + (process.env.SOURCE_SHA || "not resolved"),
-              "- Platform lifecycle tests: " + (process.env.TEST_OUTCOME || "not run"),
-              "- Application tests: " + (process.env.APP_TEST_OUTCOME || "not run"),
-              "- Build and deployment: " + (process.env.DEPLOY_OUTCOME || "not run")
+              "- Validated PR HEAD: " + (process.env.SOURCE_SHA || "not resolved"),
+              "- Deployed merge commit: " + (process.env.MERGE_SHA || "not resolved"),
+              "- Package validation: " + (process.env.TEST_OUTCOME || "not run"),
+              "- Deployment: " + (process.env.DEPLOY_OUTCOME || "not run")
             ];
-            if (process.env.DEPLOYMENT_URL) {
-              lines.push("- URL: " + process.env.DEPLOYMENT_URL);
-            }
-            await github.rest.issues.updateComment({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              comment_id: context.payload.comment.id,
+            if (process.env.DEPLOYMENT_URL) lines.push("- Preview URL: " + process.env.DEPLOYMENT_URL);
+            await github.rest.issues.createComment({
+              owner: context.repo.owner, repo: context.repo.repo, issue_number: context.issue.number,
               body: lines.join("\n")
             });

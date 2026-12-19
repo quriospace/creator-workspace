@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f6f0">
+    <meta name="description" content="A thoughtful workspace to collect, develop and grow ideas.">
+    <title>Idea Garden — a workspace for what’s next</title>
+    <link rel="stylesheet" href="/styles.css">
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    <div class="workspace">
+      <aside class="sidebar" aria-label="Workspace navigation">
+        <a class="brand" href="#/" aria-label="Idea Garden home"><span class="brand-mark">✳</span><span>idea garden</span></a>
+        <div class="workspace-label">WORKSPACE</div>
+        <a class="home-link" href="#/" data-home-link><span>⌂</span> Home <span class="home-count" id="idea-count">0</span></a>
+        <div class="sidebar-divider"></div>
+        <div class="sidebar-heading"><span class="workspace-label">YOUR COLLECTIONS</span><button class="icon-button" type="button" data-action="new-collection" aria-label="Create collection" title="Create collection">＋</button></div>
+        <nav id="collection-nav" class="collection-nav" aria-label="Collections"></nav>
+        <div class="sidebar-bottom">
+          <div class="identity-mini"><span class="identity-dot"></span><div><strong id="identity-state" role="status" aria-live="polite">Checking identity…</strong><small id="identity-user"></small></div></div>
+          <p id="identity-message">Sign in to keep your ideas in sync.</p>
+          <div id="identity-actions" class="identity-actions">
+            <button id="continue-guest" type="button">Continue as guest</button>
+            <button id="create-account" type="button">Create account</button>
+            <button id="login-account" type="button">Log in</button>
+          </div>
+          <div id="identity-account-actions" class="identity-actions" hidden>
+            <button id="upgrade-identity" type="button">Upgrade guest</button>
+            <button id="manage-identity" type="button">Account</button>
+            <button id="sign-out-identity" type="button">Sign out</button>
+          </div>
+        </div>
+      </aside>
+      <main id="main-content" class="main-content">
+        <p id="data-status" class="data-status" role="status" aria-live="polite" hidden></p>
+        <div id="page-content" aria-live="off"></div>
+        <footer>Make space for the next good idea. <span>✳</span></footer>
+      </main>
+    </div>
+    <dialog id="resource-dialog" class="resource-dialog">
+      <form id="resource-dialog-form" method="dialog">
+        <div class="dialog-top"><div><p class="eyebrow" id="dialog-eyebrow">WORKSPACE</p><h2 id="dialog-title">Create collection</h2></div><button class="icon-button" type="button" data-action="close-dialog" aria-label="Close">×</button></div>
+        <label for="dialog-name" id="dialog-name-label">Name</label><input id="dialog-name" name="name" maxlength="80" required>
+        <p id="dialog-error" class="form-error" role="alert"></p>
+        <div class="dialog-actions"><button class="button button-quiet" type="button" data-action="close-dialog">Cancel</button><button class="button button-primary" type="submit">Save</button></div>
+      </form>
+    </dialog>
+    <dialog id="confirm-dialog" class="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-message">
+      <div class="confirm-dialog-content">
+        <div class="confirm-icon" aria-hidden="true">!</div>
+        <p class="eyebrow">PLEASE CONFIRM</p>
+        <h2 id="confirm-title">Delete this item?</h2>
+        <p id="confirm-message"></p>
+        <div class="dialog-actions">
+          <button class="button button-quiet" type="button" data-action="cancel-confirm">Cancel</button>
+          <button class="button button-danger" id="confirm-accept" type="button" data-action="accept-confirm">Delete</button>
+        </div>
+      </div>
+    </dialog>
+  </body>
+</html>

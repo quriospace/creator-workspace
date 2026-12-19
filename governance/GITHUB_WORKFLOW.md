@@ -7,9 +7,10 @@ This is the single operational reference for repository GitHub Actions. Other go
 | File | Display name | Trigger | Responsibility |
 | --- | --- | --- | --- |
 | `.github/workflows/validate-workspace.yml` | Validate workspace | Authorized `/validate-workspace` PR comment; manual `workflow_dispatch` for main validation (or compatibility PR dispatch) | Validate the exact PR HEAD or current `main` commit. |
-| `.github/workflows/deploy-preview.yml` | Deploy preview | Authorized `/deploy-preview` PR comment | Require PR validation for the exact current PR HEAD, build the prospective merge commit, deploy an isolated Preview and run smoke tests. |
-| `.github/workflows/deploy-production.yml` | Deploy production | Manual `workflow_dispatch` only | Require confirmation and Main validation for the exact current `main` SHA, then deploy through the Production environment. |
-| `.github/workflows/cleanup-preview.yml` | Cleanup Preview | Automatic `pull_request_target` closed event; manual `workflow_dispatch` with a PR number | Check Cloudflare for the PR-specific Preview and delete it if it exists, regardless of PR state or marker labels. |
+| `.github/workflows/deploy-preview.yml` | Deploy preview | Authorized `/deploy-preview` PR comment | Legacy workspace Preview workflow; not the package application path. |
+| `.github/workflows/deploy-app-preview.yml` | Deploy app preview | Authorized `/deploy-app-preview packages/apps/<app>` PR comment | Require exact PR and package validation, then deploy to the selected app's Development Preview Worker. |
+| `.github/workflows/deploy-production.yml` | Deploy production | Manual `workflow_dispatch` only | Require app selection, explicit confirmation and exact Main validation, then deploy the selected package to Production. |
+| `.github/workflows/cleanup-preview.yml` | Cleanup Preview | Automatic `pull_request_target` closed event; manual `workflow_dispatch` with a PR number | Clean up only legacy workspace PR Previews; package app Preview Workers are shared and persistent. |
 | `.github/workflows/create-release-tags.yml` | Create release tags | Automatic `pull_request_target` closed event; manual `workflow_dispatch` with a merged PR number | For merged PRs to `main`, create immutable release tags only after exact-HEAD PR validation succeeds; manual dispatch retries the same checks. |
 
 Validation and Preview deployment require explicit commands; Production deployment requires manual dispatch. Preview cleanup runs automatically when a PR closes and can also be dispatched manually for any PR number, including merged PRs. Release tagging runs automatically after a validated merge to `main` and can also be manually retried from the default branch with a merged PR number. Neither workflow deploys Preview or Production.
@@ -33,6 +34,16 @@ For Main validation, open **Actions → Validate workspace → Run workflow**, k
 
 Fork PRs are not currently eligible; the PR branch must be in this repository. Downstream actions use the most recently created matching check for the same commit.
 
+## Package application Preview procedure
+
+1. Comment exactly `/validate-workspace` and wait for **PR validation** and **package-contracts** to pass on the exact PR HEAD.
+2. Comment `/deploy-app-preview packages/apps/idea-garden` or `/deploy-app-preview packages/apps/identity-hub`.
+3. The workflow checks the validated HEAD/base and prospective merge commit again, tests/builds without Cloudflare credentials, then deploys with the Development environment.
+4. Preview uses `wrangler.preview.jsonc`: `identity-hub-preview` and `idea-garden-preview`. Idea Garden binds to Identity Hub Preview and Development Supabase/Turnstile. AI is enabled only in the authenticated Development Preview.
+5. These are shared app-level Preview Workers, not per-PR Workers. Deployments are globally serialized because Idea Garden depends on the shared Identity Hub Preview. They are not deleted when an individual PR closes.
+
+The legacy `/deploy-preview` workflow remains for the workspace Preview path; it is not used for package apps.
+
 ## Preview procedure
 
 1. Comment exactly `/validate-workspace` and wait for **PR validation** to succeed on the current PR HEAD.
@@ -49,12 +60,13 @@ Production deployment is never automatic.
 1. Merge only after the exact PR HEAD has a successful **PR validation** check and branch protection accepts it.
 2. After merge, dispatch **Validate workspace** from `main` with `pr_number` blank.
 3. Wait for **Main validation** to succeed on the exact current main commit.
-4. Dispatch **Deploy production** from `main` and set `confirm_production` to `true`.
-5. Production independently checks **Main validation**, checks main freshness before changing Worker secrets and again before deployment, then runs the configured smoke test. GitHub Production environment approvals remain in force.
+4. Dispatch **Deploy production** from `main`, select `identity-hub` or `idea-garden`, and set `confirm_production` to `true`.
+5. Production runs package tests/build without deployment credentials, requires the Production environment, checks main freshness immediately before deployment, and uses the app's Production Wrangler config. Idea Garden also requires a healthy Production Identity Hub.
+6. Production always sets `AI_ENABLED=false`. Database migrations remain a separate, explicitly confirmed operation through **Migrate application database**. GitHub Production environment approvals remain in force.
 
 ## Preview cleanup and release tags
 
-**Cleanup Preview** is a standalone workflow. It runs automatically whenever a PR closes and also supports manual dispatch with a PR number. The workflow checks the actual Cloudflare Preview named `pr-<number>` by attempting an idempotent delete: an existing Preview is removed, while an already-absent Preview is treated as a successful no-op. PR open/merged state and marker labels do not gate cleanup. The workflow removes stale Preview marker labels after the Cloudflare check.
+Package Preview Workers are stable app-level Development targets and are intentionally not deleted on PR close; the next serialized deployment replaces their code. **Cleanup Preview** remains a standalone legacy workspace workflow. It runs automatically whenever a PR closes and also supports manual dispatch with a PR number. The workflow checks the actual Cloudflare Preview named `pr-<number>` by attempting an idempotent delete: an existing Preview is removed, while an already-absent Preview is treated as a successful no-op. PR open/merged state and marker labels do not gate cleanup. The workflow removes stale Preview marker labels after the Cloudflare check.
 
 **Create release tags** is a separate workflow. It runs automatically when a PR is closed after being merged into `main`, and can be manually dispatched from the default branch with that merged PR number to retry a missed run. Both paths require the latest successful **PR validation** check for the exact merged PR HEAD and verify that the merge commit is in `main`. The trusted release-tagging script examines only the selected merge commit's release-request changes: if there are no new requests, it exits successfully without creating tags; already-created tags at that same commit are handled idempotently; existing tags are never moved.
 

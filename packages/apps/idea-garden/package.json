@@ -1,0 +1,90 @@
+{
+  "name": "@creator-workspace/app-idea-garden",
+  "version": "0.4.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "devDependencies": {
+    "@creator-workspace/provider-cloudflare-deployment": "file:../../providers/cloudflare-deployment",
+    "esbuild": "^0.25.10"
+  },
+  "dependencies": {
+    "@creator-workspace/capability-identity": "file:../../capabilities/identity",
+    "@creator-workspace/capability-idea-tags": "file:../../capabilities/idea-tags",
+    "@creator-workspace/capability-turnstile": "file:../../capabilities/turnstile",
+    "@creator-workspace/capability-data": "file:../../capabilities/data",
+    "@creator-workspace/capability-ai": "file:../../capabilities/ai",
+    "@creator-workspace/provider-cloudflare-turnstile": "file:../../providers/cloudflare-turnstile",
+    "@creator-workspace/provider-cloudflare-ai": "file:../../providers/cloudflare-ai",
+    "@creator-workspace/provider-supabase-data": "file:../../providers/supabase-data",
+    "@creator-workspace/runtime": "file:../../runtime"
+  },
+  "creatorWorkspace": {
+    "contractVersion": 1,
+    "id": "idea-garden",
+    "lifecycle": "./platform/lifecycle.mjs",
+    "artifact": {
+      "directory": "dist",
+      "entry": "index.html"
+    },
+    "deployment": {
+      "provider": "@creator-workspace/provider-cloudflare-deployment",
+      "config": {
+        "configFile": "./wrangler.jsonc",
+        "runtimeBindings": {
+          "variables": [
+            "TURNSTILE_SITE_KEY",
+            "SOURCE_COMMIT",
+            "IDENTITY_HUB_HOST",
+            "SUPABASE_URL",
+            "AI_ENABLED",
+            "AI_MODEL"
+          ],
+          "secrets": [
+            "TURNSTILE_SECRET_KEY",
+            "TURNSTILE_SESSION_SECRET",
+            "SUPABASE_SERVICE_ROLE_KEY"
+          ]
+        },
+        "previewConfigFile": "./wrangler.preview.jsonc"
+      }
+    },
+    "data": {
+      "provider": "@creator-workspace/provider-supabase-data",
+      "schema": "idea_garden",
+      "migrations": "./database/migrations"
+    },
+    "capabilities": {
+      "idea-tags": {
+        "package": "@creator-workspace/capability-idea-tags",
+        "version": "^1.0.0"
+      },
+      "turnstile": {
+        "package": "@creator-workspace/capability-turnstile",
+        "version": "^1.0.0",
+        "config": {
+          "enabled": true
+        }
+      },
+      "data": {
+        "package": "@creator-workspace/capability-data",
+        "version": "^1.0.0",
+        "config": {
+          "tables": [
+            "collections",
+            "ideas",
+            "tags",
+            "idea_tags"
+          ]
+        }
+      },
+      "ai": {
+        "package": "@creator-workspace/capability-ai",
+        "version": "^1.0.0"
+      }
+    }
+  }
+}

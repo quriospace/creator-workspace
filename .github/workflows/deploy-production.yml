@@ -2,8 +2,13 @@ name: Deploy production
 on:
   workflow_dispatch:
     inputs:
+      application:
+        description: Application package to deploy
+        required: true
+        type: choice
+        options: [identity-hub, idea-garden]
       confirm_production:
-        description: Confirm that the current validated main commit should be deployed to Production
+        description: Confirm deployment of this application to Production
         required: true
         type: boolean
         default: false
@@ -13,235 +18,192 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  scope:
+  authorize:
     runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
     permissions:
-      actions: read
       checks: read
       contents: read
     outputs:
-      validation_run_id: ${{ steps.validation.outputs.run_id }}
+      app_path: ${{ steps.target.outputs.app_path }}
+      deploy_sha: ${{ steps.target.outputs.deploy_sha }}
     steps:
-      - name: Require an explicit Production confirmation from main
+      - name: Require main, explicit confirmation and exact Main validation
+        id: target
         uses: actions/github-script@v7
         env:
           REQUESTED_REF: ${{ github.ref }}
           CONFIRM_PRODUCTION: ${{ inputs.confirm_production }}
+          APPLICATION: ${{ inputs.application }}
         with:
           script: |
-            function assertProductionDispatch(requestedRef, confirmation) {
-              if (requestedRef !== "refs/heads/main") {
-                throw new Error("Production can only be dispatched from main.");
-              }
-              if (confirmation !== "true") {
-                throw new Error("Set confirm_production to true to authorize this deployment.");
-              }
+            if (process.env.REQUESTED_REF !== "refs/heads/main") throw new Error("Production can only be dispatched from main.");
+            if (process.env.CONFIRM_PRODUCTION !== "true") throw new Error("Set confirm_production to true to authorize Production deployment.");
+            const applications = { "identity-hub": "packages/apps/identity-hub", "idea-garden": "packages/apps/idea-garden" };
+            const appPath = applications[process.env.APPLICATION];
+            if (!appPath) throw new Error("Select a supported application package.");
+            const { data } = await github.rest.checks.listForRef({ owner: context.repo.owner, repo: context.repo.repo, ref: context.sha, per_page: 100 });
+            const latest = data.check_runs
+              .filter(check => check.name === "Main validation" && check.app?.slug === "github-actions")
+              .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0];
+            if (!latest || latest.status !== "completed" || latest.conclusion !== "success") {
+              throw new Error("The latest Main validation for this exact commit is not successful.");
             }
-            assertProductionDispatch(process.env.REQUESTED_REF, process.env.CONFIRM_PRODUCTION);
-      - name: Find successful validation for this exact main commit
-        id: validation
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const { data } = await github.rest.checks.listForRef({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              ref: context.sha,
-              per_page: 100
-            });
-            function requireLatestSuccessfulCheck(checkRuns, checkName, failureMessage) {
-              const latest = checkRuns
-                .filter(check => check.name === checkName && check.app?.slug === "github-actions")
-                .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0];
-              if (!latest || latest.status !== "completed" || latest.conclusion !== "success") {
-                throw new Error(failureMessage || ("The latest explicit " + checkName + " check is not successful."));
-              }
-              return latest;
-            }
-            const latest = requireLatestSuccessfulCheck(
-              data.check_runs,
-              "Main validation",
-              "The latest explicit Main validation check for " + context.sha + " is not successful. Dispatch Validate workspace from main without a PR number and retry."
-            );
-            core.setOutput("run_id", String(latest.id));
-            core.notice("Validated main SHA " + context.sha + " in check " + latest.id + ".");
-
-  build:
-    needs: scope
+            core.setOutput("app_path", appPath);
+            core.setOutput("deploy_sha", context.sha);
+  test:
+    needs: authorize
     runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ needs.authorize.outputs.deploy_sha }}
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install workspace dependencies
-        run: npm install --no-package-lock --no-audit --no-fund
-      - name: Build published project releases without deployment credentials
+      - name: Install selected application and platform dependencies
         env:
-          VITE_SUPABASE_URL: ${{ vars.PRODUCTION_VITE_SUPABASE_URL }}
-          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.PRODUCTION_VITE_SUPABASE_PUBLISHABLE_KEY }}
-          VITE_TURNSTILE_SITE_KEY: ${{ vars.PRODUCTION_VITE_TURNSTILE_SITE_KEY }}
+          APP_PATH: ${{ needs.authorize.outputs.app_path }}
         run: |
-          set -euo pipefail
-          test -n "$VITE_TURNSTILE_SITE_KEY" || { echo "Missing repository variable PRODUCTION_VITE_TURNSTILE_SITE_KEY"; exit 1; }
-          npm run build:worker
-      - uses: actions/upload-artifact@v4
-        with:
-          name: production-assets-${{ github.run_id }}
-          path: _site
-          include-hidden-files: true
-          if-no-files-found: error
-          retention-days: 1
-
+          npm install --prefix packages/providers/cloudflare-deployment --no-audit --no-fund
+          if [ "$APP_PATH" = "packages/apps/identity-hub" ]; then
+            npm install --prefix packages/providers/supabase-identity --no-audit --no-fund
+          else
+            npm install --prefix packages/providers/supabase-data --no-audit --no-fund
+          fi
+          npm install --prefix "$APP_PATH" --no-audit --no-fund
+          npm install --prefix packages/platform --no-audit --no-fund
+      - name: Test platform and selected application
+        env:
+          APP_PATH: ${{ needs.authorize.outputs.app_path }}
+        run: |
+          npm test --prefix packages/platform
+          npm test --prefix "$APP_PATH"
+      - name: Build selected application through the platform contract
+        env:
+          APP_PATH: ${{ needs.authorize.outputs.app_path }}
+          APP_CONFIG_IDENTITY_PROVIDER_URL: ${{ vars.PRODUCTION_VITE_SUPABASE_URL }}
+          APP_CONFIG_IDENTITY_PROVIDER_PUBLISHABLE_KEY: ${{ vars.PRODUCTION_VITE_SUPABASE_PUBLISHABLE_KEY }}
+          APP_CONFIG_IDENTITY_TURNSTILE_SITE_KEY: ${{ vars.PRODUCTION_VITE_TURNSTILE_SITE_KEY }}
+          APP_CONFIG_IDENTITY_HUB_URL: https://identity-hub.quriospace.workers.dev
+        run: node packages/platform/bin/platform.mjs build --app "$APP_PATH"
   deploy:
-    needs: [scope, build]
+    needs: [authorize, test]
     runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
     environment: Production
     permissions:
       contents: read
-    outputs:
-      deployed: ${{ steps.deploy_freshness.outputs.deploy }}
-    env:
-      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-      WRANGLER_SEND_METRICS: "false"
-      TURNSTILE_SITE_KEY: ${{ vars.PRODUCTION_VITE_TURNSTILE_SITE_KEY }}
-      TURNSTILE_SECRET_KEY: ${{ secrets.PRODUCTION_TURNSTILE_SECRET_KEY }}
-      TURNSTILE_SESSION_SECRET: ${{ secrets.PRODUCTION_TURNSTILE_SESSION_SECRET }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ needs.authorize.outputs.deploy_sha }}
           fetch-depth: 0
-      - name: Check that the dispatched commit is still the latest main commit
-        id: freshness
-        env:
-          DEPLOY_SHA: ${{ github.sha }}
-        run: |
-          git fetch --no-tags origin main
-          current_main="$(git rev-parse origin/main)"
-          if [ "$current_main" = "$DEPLOY_SHA" ]; then
-            echo "deploy=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "deploy=false" >> "$GITHUB_OUTPUT"
-            echo "Skipping stale dispatch for $DEPLOY_SHA; main is now $current_main."
-          fi
-      - uses: actions/setup-node@v4
-        if: steps.freshness.outputs.deploy == 'true'
-        with:
-          node-version: 22
-      - name: Install isolated Wrangler CLI before exposing deployment credentials
-        if: steps.freshness.outputs.deploy == 'true'
-        run: |
-          mkdir -p "$RUNNER_TEMP/wrangler"
-          npm install --prefix "$RUNNER_TEMP/wrangler" --no-save --no-package-lock --ignore-scripts --no-audit --no-fund wrangler@4.136.3
-      - uses: actions/download-artifact@v4
-        if: steps.freshness.outputs.deploy == 'true'
-        with:
-          name: production-assets-${{ github.run_id }}
-          path: _site
-      - name: Validate deployment configuration
-        if: steps.freshness.outputs.deploy == 'true'
-        run: |
-          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Missing repository variable CLOUDFLARE_ACCOUNT_ID"; exit 1; }
-          test -x "$RUNNER_TEMP/wrangler/node_modules/.bin/wrangler" || { echo "Wrangler was not installed"; exit 1; }
-          test -s _site/_worker.js || { echo "Production Worker artifact is missing"; exit 1; }
-          test -n "$TURNSTILE_SITE_KEY" || { echo "Missing Production environment variable PRODUCTION_VITE_TURNSTILE_SITE_KEY"; exit 1; }
-          test -n "$TURNSTILE_SECRET_KEY" || { echo "Missing Production environment secret PRODUCTION_TURNSTILE_SECRET_KEY"; exit 1; }
-          test -n "$TURNSTILE_SESSION_SECRET" || { echo "Missing Production environment secret PRODUCTION_TURNSTILE_SESSION_SECRET"; exit 1; }
-          test "${#TURNSTILE_SESSION_SECRET}" -ge 32 || { echo "PRODUCTION_TURNSTILE_SESSION_SECRET must contain at least 32 characters"; exit 1; }
-      - name: Final freshness check before Production secret changes
-        id: pre_secrets_freshness
-        if: steps.freshness.outputs.deploy == 'true'
-        env:
-          DEPLOY_SHA: ${{ github.sha }}
-        run: |
-          set -euo pipefail
-          git fetch --no-tags origin main
-          current_main="$(git rev-parse origin/main)"
-          if [ "$current_main" = "$DEPLOY_SHA" ]; then
-            echo "deploy=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "deploy=false" >> "$GITHUB_OUTPUT"
-            echo "Skipping Production secret changes for stale dispatch $DEPLOY_SHA; main is now $current_main."
-          fi
-      - name: Install required Production Turnstile Worker secrets in one bulk update
-        if: steps.pre_secrets_freshness.outputs.deploy == 'true'
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: |
-          set -euo pipefail
-          wrangler="$RUNNER_TEMP/wrangler/node_modules/.bin/wrangler"
-          secrets_file="$(mktemp)"
-          chmod 600 "$secrets_file"
-          trap 'rm -f "$secrets_file"' EXIT
-          node --input-type=module - "$secrets_file" <<'NODE'
-          import { writeFileSync } from "node:fs";
-          const file = process.argv[2];
-          const secrets = {
-            TURNSTILE_SITE_KEY: process.env.TURNSTILE_SITE_KEY,
-            TURNSTILE_SECRET_KEY: process.env.TURNSTILE_SECRET_KEY,
-            TURNSTILE_SESSION_SECRET: process.env.TURNSTILE_SESSION_SECRET,
-          };
-          for (const [name, value] of Object.entries(secrets)) {
-            if (typeof value !== "string" || value.length === 0) {
-              throw new Error("Missing required Production Worker secret: " + name);
-            }
-          }
-          writeFileSync(file, JSON.stringify(secrets), { mode: 0o600 });
-          NODE
-          "$wrangler" secret bulk "$secrets_file"
-      - name: Recheck main immediately before Production deployment
-        id: deploy_freshness
-        if: steps.pre_secrets_freshness.outputs.deploy == 'true'
-        env:
-          DEPLOY_SHA: ${{ github.sha }}
-        run: |
-          set -euo pipefail
-          git fetch --no-tags origin main
-          current_main="$(git rev-parse origin/main)"
-          if [ "$current_main" = "$DEPLOY_SHA" ]; then
-            echo "deploy=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "deploy=false" >> "$GITHUB_OUTPUT"
-            echo "Skipping stale Production Worker deployment: dispatched $DEPLOY_SHA, main is now $current_main."
-          fi
-      - name: Deploy production Worker
-        if: steps.deploy_freshness.outputs.deploy == 'true'
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: |
-          test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing repository secret CLOUDFLARE_API_TOKEN"; exit 1; }
-          "$RUNNER_TEMP/wrangler/node_modules/.bin/wrangler" deploy
-
-  smoke:
-    needs: deploy
-    if: ${{ needs.deploy.result == 'success' && needs.deploy.outputs.deployed == 'true' && vars.WORKER_PRODUCTION_URL != '' }}
-    runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
-    permissions:
-      contents: read
-    env:
-      E2E_BASE_URL: ${{ vars.WORKER_PRODUCTION_URL }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install --no-package-lock --no-audit --no-fund
-      - name: Install Playwright Chromium
+      - name: Install selected application and platform dependencies
+        env:
+          APP_PATH: ${{ needs.authorize.outputs.app_path }}
         run: |
-          if [ "$RUNNER_OS" = "Linux" ]; then
-            npx playwright install --with-deps chromium
+          npm install --prefix packages/providers/cloudflare-deployment --no-audit --no-fund
+          if [ "$APP_PATH" = "packages/apps/identity-hub" ]; then
+            npm install --prefix packages/providers/supabase-identity --no-audit --no-fund
           else
-            npx playwright install chromium
+            npm install --prefix packages/providers/supabase-data --no-audit --no-fund
           fi
-      - name: Smoke-test production after deployment
-        run: npx playwright test tests/e2e/portfolio-smoke.spec.ts
+          npm install --prefix "$APP_PATH" --no-audit --no-fund
+          npm install --prefix packages/platform --no-audit --no-fund
+      - name: Verify required Production configuration and dependency health
+        env:
+          APP_PATH: ${{ needs.authorize.outputs.app_path }}
+          PROD_SUPABASE_URL: ${{ vars.PRODUCTION_VITE_SUPABASE_URL }}
+          PROD_SUPABASE_KEY: ${{ vars.PRODUCTION_VITE_SUPABASE_PUBLISHABLE_KEY }}
+          PROD_TURNSTILE_SITE_KEY: ${{ vars.PRODUCTION_VITE_TURNSTILE_SITE_KEY }}
+          PROD_SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.PRODUCTION_SUPABASE_SERVICE_ROLE_KEY }}
+          PROD_IDENTITY_COOKIE_SECRET: ${{ secrets.PRODUCTION_IDENTITY_COOKIE_SECRET }}
+          PROD_TURNSTILE_SECRET_KEY: ${{ secrets.PRODUCTION_TURNSTILE_SECRET_KEY }}
+          PROD_TURNSTILE_SESSION_SECRET: ${{ secrets.PRODUCTION_TURNSTILE_SESSION_SECRET }}
+        run: |
+          set -euo pipefail
+          test -n "$PROD_SUPABASE_URL" || { echo "Missing Production Supabase URL variable."; exit 1; }
+          test -n "$PROD_SUPABASE_KEY" || { echo "Missing Production Supabase publishable key variable."; exit 1; }
+          if [ "$APP_PATH" = "packages/apps/identity-hub" ]; then
+            test -n "$PROD_IDENTITY_COOKIE_SECRET" || { echo "Missing Production Identity Hub cookie secret."; exit 1; }
+            test "${#PROD_IDENTITY_COOKIE_SECRET}" -ge 32
+          else
+            test -n "$PROD_TURNSTILE_SITE_KEY"
+            test -n "$PROD_TURNSTILE_SECRET_KEY"
+            test -n "$PROD_TURNSTILE_SESSION_SECRET"
+            test "${#PROD_TURNSTILE_SESSION_SECRET}" -ge 32
+            test -n "$PROD_SUPABASE_SERVICE_ROLE_KEY"
+            node --input-type=module -e '
+              const response = await fetch("https://identity-hub.quriospace.workers.dev/health");
+              if (!response.ok) throw new Error("Production Identity Hub must be healthy before deploying Idea Garden.");
+              const body = await response.json();
+              if (body.application !== "identity-hub" || body.status !== "ok") throw new Error("Production Identity Hub health response is invalid.");
+            '
+          fi
+      - name: Recheck main immediately before Production deployment
+        uses: actions/github-script@v7
+        env:
+          DEPLOY_SHA: ${{ needs.authorize.outputs.deploy_sha }}
+        with:
+          script: |
+            const { data: branch } = await github.rest.repos.getBranch({
+              owner: context.repo.owner, repo: context.repo.repo, branch: "main"
+            });
+            if (branch.commit.sha !== process.env.DEPLOY_SHA) {
+              throw new Error("Skipping stale Production deployment; main has advanced beyond " + process.env.DEPLOY_SHA + ".");
+            }
+      - name: Deploy selected application to Production
+        id: deploy
+        env:
+          APP_PATH: ${{ needs.authorize.outputs.app_path }}
+          SOURCE_COMMIT: ${{ needs.authorize.outputs.deploy_sha }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          APP_CONFIG_IDENTITY_PROVIDER_URL: ${{ vars.PRODUCTION_VITE_SUPABASE_URL }}
+          APP_CONFIG_IDENTITY_PROVIDER_PUBLISHABLE_KEY: ${{ vars.PRODUCTION_VITE_SUPABASE_PUBLISHABLE_KEY }}
+          APP_CONFIG_IDENTITY_TURNSTILE_SITE_KEY: ${{ vars.PRODUCTION_VITE_TURNSTILE_SITE_KEY }}
+          APP_CONFIG_IDENTITY_HUB_URL: https://identity-hub.quriospace.workers.dev
+          IDENTITY_PROVIDER_URL: ${{ vars.PRODUCTION_VITE_SUPABASE_URL }}
+          IDENTITY_PROVIDER_PUBLISHABLE_KEY: ${{ vars.PRODUCTION_VITE_SUPABASE_PUBLISHABLE_KEY }}
+          IDENTITY_COOKIE_DOMAIN: quriospace.workers.dev
+          IDENTITY_COOKIE_NAME: cw_identity
+          IDENTITY_ALLOWED_APP_ORIGINS: '["https://idea-garden.quriospace.workers.dev"]'
+          IDENTITY_COOKIE_SECRET: ${{ needs.authorize.outputs.app_path == 'packages/apps/identity-hub' && secrets.PRODUCTION_IDENTITY_COOKIE_SECRET || '' }}
+          IDENTITY_HUB_URL: https://identity-hub.quriospace.workers.dev
+          IDENTITY_HUB_HOST: identity-hub.quriospace.workers.dev
+          TURNSTILE_SITE_KEY: ${{ vars.PRODUCTION_VITE_TURNSTILE_SITE_KEY }}
+          TURNSTILE_SECRET_KEY: ${{ secrets.PRODUCTION_TURNSTILE_SECRET_KEY }}
+          TURNSTILE_SESSION_SECRET: ${{ secrets.PRODUCTION_TURNSTILE_SESSION_SECRET }}
+          SUPABASE_URL: ${{ vars.PRODUCTION_VITE_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.PRODUCTION_SUPABASE_SERVICE_ROLE_KEY }}
+          AI_ENABLED: 'false'
+          AI_MODEL: '@cf/meta/llama-3.1-8b-instruct-fast'
+          RESULT_FILE: ${{ runner.temp }}/app-production-result.json
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          node packages/platform/bin/platform.mjs deploy --app "$APP_PATH" --environment production --result-file "$RESULT_FILE"
+          node --input-type=module >> "$GITHUB_OUTPUT" <<'NODE'
+          import { readFile } from "node:fs/promises";
+          const result = JSON.parse(await readFile(process.env.RESULT_FILE, "utf8"));
+          const url = result.results?.deployment?.url;
+          if (!url) throw new Error("Platform deployment result did not include a Production URL.");
+          process.stdout.write("deployment_url=" + url + "\n");
+          NODE
+          url="$(node -e 'const fs=require("fs");process.stdout.write(JSON.parse(fs.readFileSync(process.env.RESULT_FILE,"utf8")).results.deployment.url)')"
+          {
+            echo "### Production deployment"
+            echo ""
+            echo "- Application: $APP_PATH"
+            echo "- Source commit: $SOURCE_COMMIT"
+            echo "- URL: $url"
+            echo "- AI enabled: false"
+          } >> "$GITHUB_STEP_SUMMARY"
