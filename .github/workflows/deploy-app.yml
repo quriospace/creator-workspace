@@ -128,7 +128,7 @@ jobs:
         env:
           APP_PATH: ${{ steps.resolve.outputs.app_path }}
         run: npm install --prefix "$APP_PATH" --no-audit --no-fund
-      - name: Clear trusted artifact paths before staging the validated build
+      - name: Clear artifact paths before staging the validated build
         env:
           APP_PATH: ${{ steps.resolve.outputs.app_path }}
         run: rm -rf "$APP_PATH/dist" "$APP_PATH/worker" "$APP_PATH/.creator-workspace-artifact.json"
