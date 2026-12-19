@@ -19,6 +19,7 @@ const identityUser = document.querySelector("#identity-user");
 const collectionSelect = document.querySelector("#idea-collection");
 const collectionForm = document.querySelector("#collection-form");
 const collectionInput = document.querySelector("#collection-name");
+const collectionList = document.querySelector("#collection-list");
 const dataStatus = document.querySelector("#data-status");
 const aiPanel = document.querySelector("#ai-panel");
 const aiGuestHint = document.querySelector("#ai-guest-hint");
@@ -65,21 +66,49 @@ async function api(path, options = {}) {
   return result;
 }
 function renderCollections() {
+  const selectedCollectionId = collectionSelect.value;
+  const selectedAICollectionId = aiCollectionSelect.value;
   collectionSelect.replaceChildren();
+  aiCollectionSelect.replaceChildren();
+  collectionList.replaceChildren();
   for (const collection of garden.collections) {
     const option = document.createElement("option");
     option.value = collection.id;
     option.textContent = collection.name;
     collectionSelect.append(option);
+    aiCollectionSelect.append(option.cloneNode(true));
+
+    const row = document.createElement("div");
+    row.className = "collection-row";
+    const details = document.createElement("div");
+    details.className = "collection-details";
+    const name = document.createElement("strong");
+    name.textContent = collection.name;
+    const ideaCount = garden.ideas.filter(idea => idea.collection_id === collection.id).length;
+    const countLabel = document.createElement("small");
+    countLabel.textContent = ideaCount + (ideaCount === 1 ? " idea" : " ideas");
+    details.append(name, countLabel);
+    const actions = document.createElement("div");
+    actions.className = "collection-actions";
+    const rename = document.createElement("button");
+    rename.type = "button";
+    rename.className = "text-button";
+    rename.textContent = "Rename";
+    rename.disabled = busy;
+    rename.addEventListener("click", () => editCollection(collection));
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "text-button";
+    remove.textContent = "Delete";
+    remove.disabled = busy;
+    remove.addEventListener("click", () => removeCollection(collection));
+    actions.append(rename, remove);
+    row.append(details, actions);
+    collectionList.append(row);
   }
+  if (garden.collections.some(item => item.id === selectedCollectionId)) collectionSelect.value = selectedCollectionId;
+  if (garden.collections.some(item => item.id === selectedAICollectionId)) aiCollectionSelect.value = selectedAICollectionId;
   form.querySelector("button[type=submit]").disabled = !garden.collections.length || busy;
-  aiCollectionSelect.replaceChildren();
-  for (const collection of garden.collections) {
-    const option = document.createElement("option");
-    option.value = collection.id;
-    option.textContent = collection.name;
-    aiCollectionSelect.append(option);
-  }
   aiSummarizeButton.disabled = !canUseAI || !aiAvailable || !garden.collections.length || aiBusy;
   aiDiscoverButton.disabled = !canUseAI || !aiAvailable || aiBusy;
 }
@@ -347,6 +376,32 @@ async function addCollection(event) {
     showStatus("Collection created.");
   } catch (error) { showStatus(error.message, true); }
   finally { busy = false; renderCollections(); }
+}
+async function editCollection(collection) {
+  const name = window.prompt("Rename collection", collection.name);
+  if (name === null || !name.trim() || name.trim() === collection.name) return;
+  try {
+    await api("/api/garden/collections/" + encodeURIComponent(collection.id), {
+      method: "PATCH",
+      body: JSON.stringify({ name: name.trim() })
+    });
+    garden = await api("/api/garden");
+    renderGarden();
+    showStatus("Collection renamed.");
+  } catch (error) { showStatus(error.message, true); }
+}
+async function removeCollection(collection) {
+  const ideaCount = garden.ideas.filter(idea => idea.collection_id === collection.id).length;
+  const detail = ideaCount
+    ? " This will also permanently delete " + ideaCount + (ideaCount === 1 ? " idea" : " ideas") + " and their tag links."
+    : "";
+  if (!window.confirm("Delete the collection “" + collection.name + "”?"+detail+" This cannot be undone.")) return;
+  try {
+    await api("/api/garden/collections/" + encodeURIComponent(collection.id), { method: "DELETE" });
+    garden = await api("/api/garden");
+    renderGarden();
+    showStatus("Collection deleted" + (ideaCount ? " with its " + ideaCount + (ideaCount === 1 ? " idea." : " ideas.") : "."));
+  } catch (error) { showStatus(error.message, true); }
 }
 async function addIdea(event) {
   event.preventDefault();

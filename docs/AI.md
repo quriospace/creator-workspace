@@ -21,6 +21,8 @@ Idea Garden offers an AI-led way to start and develop a garden:
 4. **Explore an idea** — propose three practical directions, experiments or questions.
 5. **Summarize a collection** — identify themes, connections and promising next steps from up to the 20 most recently created ideas in that collection.
 
+Collections can be renamed or deleted through owner-scoped Worker routes. Deleting a collection uses the schema's foreign-key cascade to delete its ideas and associated idea-tag links; the UI warns about the number of affected ideas and requires confirmation.
+
 The browser sends only the selected topic fields or an action and record ID; it does not send prompts, model names, user IDs or system instructions. Topic and starter-garden outputs are parsed and validated server-side before being used. Generated starter ideas are saved only after the user explicitly chooses a topic and presses **Build this garden**. The existing manual collection and idea forms remain available to guest identities; AI controls and endpoints remain restricted to registered accounts. The Worker uses the trusted Identity Hub user ID for every insert and read.
 
 ## Access and security
@@ -48,5 +50,5 @@ The AI Studio is placed immediately after the identity panel so registered users
 
 - Provider tests use a fake Workers AI binding; they do not call a live model.
 - Capability tests use deterministic host-service fakes.
-- Idea Garden Worker tests verify that anonymous, missing and unauthenticated sessions are denied before inference; they also verify that idea/collection reads and generated collection/idea inserts carry the trusted user ID, and that a failed multi-row starter-garden save is rolled back.
+- Idea Garden Worker tests verify that anonymous, missing and unauthenticated sessions are denied before inference; they also verify that idea/collection reads and generated collection/idea inserts carry the trusted user ID, that collection rename/delete operations are user-scoped, and that a failed multi-row starter-garden save is rolled back.
 - Manual Preview verification should cover topic discovery, choosing a topic and checking its generated collection and five ideas, all three existing AI actions, guest manual entry, guest AI denial, unavailable-model handling and Production remaining disabled.

@@ -62,6 +62,11 @@ export function createCloudflareAIProvider({ binding, model = DEFAULT_MODEL, ena
         return normalizeResponse(result);
       } catch (error) {
         if (error instanceof CloudflareAIProviderError) throw error;
+        console.warn("Cloudflare Workers AI inference failed", {
+          errorName: typeof error?.name === "string" ? error.name : "unknown",
+          status: Number.isInteger(error?.status) ? error.status : Number.isInteger(error?.statusCode) ? error.statusCode : undefined,
+          code: typeof error?.code === "string" ? error.code.slice(0, 80) : undefined
+        });
         throw new CloudflareAIProviderError("provider_unavailable", "Cloudflare Workers AI is temporarily unavailable.", true);
       }
     }

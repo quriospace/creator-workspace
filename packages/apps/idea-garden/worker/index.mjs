@@ -16,7 +16,13 @@ import { COLLECTION_SUMMARY_PROMPT, IDEA_EXPLORATION_PROMPT, IDEA_IMPROVEMENT_PR
 
 function parseAIJson(text) {
   const normalized = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
-  return JSON.parse(normalized);
+  try { return JSON.parse(normalized); }
+  catch {
+    const start = normalized.indexOf("{");
+    const end = normalized.lastIndexOf("}");
+    if (start < 0 || end <= start) throw new Error("AI did not return a JSON object.");
+    return JSON.parse(normalized.slice(start, end + 1));
+  }
 }
 function validateTopics(value) {
   if (!Array.isArray(value?.topics) || value.topics.length !== 6) throw new Error("AI returned an invalid topic list.");
@@ -168,7 +174,7 @@ export function createWorker({ fetcher = fetch, capabilitiesFactory = createCapa
                 { role: "system", content: IDEA_TOPIC_DISCOVERY_PROMPT },
                 { role: "user", content: "Suggest a fresh mix of creative, practical and unexpected topics for a personal idea garden." }
               ],
-              options: { temperature: 0.9, maxOutputTokens: 640 }
+              options: { temperature: 0.65, maxOutputTokens: 768 }
             });
             let topics;
             try { topics = validateTopics(parseAIJson(result.text)); }
@@ -259,9 +265,15 @@ export function createWorker({ fetcher = fetch, capabilitiesFactory = createCapa
           return Response.json({ error: "AI action not found." }, { status: 404, headers: { "cache-control": "no-store" } });
         } catch (error) {
           const invalid = error?.category === "invalid_request";
+          const providerResponse = error?.category === "provider_error";
+          console.warn("Idea Garden AI request failed", {
+            route: url.pathname,
+            category: typeof error?.category === "string" ? error.category : "unknown",
+            retryable: error?.retryable === true
+          });
           return Response.json(
-            { error: invalid ? "The AI request is invalid." : "AI is temporarily unavailable. Please try again." },
-            { status: invalid ? 400 : 503, headers: { "cache-control": "no-store" } }
+            { error: invalid ? "The AI request is invalid." : providerResponse ? "The AI provider returned an unusable response. Please try again." : "AI is temporarily unavailable. Please try again." },
+            { status: invalid ? 400 : providerResponse ? 502 : 503, headers: { "cache-control": "no-store" } }
           );
         }
       }
@@ -295,6 +307,20 @@ export function createWorker({ fetcher = fetch, capabilitiesFactory = createCapa
             if (!name || name.length > 80) return Response.json({ error: "Collection name must be between 1 and 80 characters." }, { status: 400 });
             const rows = await invoke("insert", { table: "collections", values: { name } });
             return Response.json({ collection: rows[0] }, { status: 201, headers: { "cache-control": "no-store" } });
+          }
+          const collectionMatch = url.pathname.match(/^\/api\/garden\/collections\/([^/]+)$/);
+          if (collectionMatch && request.method === "PATCH") {
+            const id = decodeURIComponent(collectionMatch[1]);
+            const input = await readJson(request);
+            const name = typeof input.name === "string" ? input.name.trim() : "";
+            if (!name || name.length > 80) return Response.json({ error: "Collection name must be between 1 and 80 characters." }, { status: 400 });
+            const rows = await invoke("update", { table: "collections", id, values: { name } });
+            return rows.length ? Response.json({ collection: rows[0] }, { headers: { "cache-control": "no-store" } }) : Response.json({ error: "Collection not found." }, { status: 404 });
+          }
+          if (collectionMatch && request.method === "DELETE") {
+            const id = decodeURIComponent(collectionMatch[1]);
+            const rows = await invoke("delete", { table: "collections", id });
+            return rows.length ? new Response(null, { status: 204 }) : Response.json({ error: "Collection not found." }, { status: 404 });
           }
           if (url.pathname === "/api/garden/ideas" && request.method === "POST") {
             const input = await readJson(request);

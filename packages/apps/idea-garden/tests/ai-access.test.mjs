@@ -210,6 +210,43 @@ test("failed starter-garden persistence rolls back created rows", async () => {
   assert.ok(deleted.some(item => item.table === "collections"));
 });
 
+test("collection rename updates only the authenticated user's collection", async () => {
+  const calls = [];
+  const app = createTestApp(async (service, input) => {
+    calls.push({ service, input });
+    if (service === "data.update") return [{ id: input.id, name: input.values.name }];
+    throw new Error("Unexpected service: " + service);
+  });
+  const cookie = await gateCookie(app);
+  const response = await app.fetch(new Request("https://example.test/api/garden/collections/collection-1", {
+    method: "PATCH", headers: { cookie: cookie + "; cw_identity=registered", "content-type": "application/json" },
+    body: JSON.stringify({ name: "Renamed collection" })
+  }), identityEnvironment(false));
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { collection: { id: "collection-1", name: "Renamed collection" } });
+  assert.equal(calls[0].input.table, "collections");
+  assert.equal(calls[0].input.userId, "11111111-1111-4111-8111-111111111111");
+  assert.deepEqual(calls[0].input.values, { name: "Renamed collection" });
+});
+
+test("collection deletion is owner-scoped and relies on database cascade for its ideas and tag links", async () => {
+  const calls = [];
+  const app = createTestApp(async (service, input) => {
+    calls.push({ service, input });
+    if (service === "data.delete") return [{ id: input.id }];
+    throw new Error("Unexpected service: " + service);
+  });
+  const cookie = await gateCookie(app);
+  const response = await app.fetch(new Request("https://example.test/api/garden/collections/collection-1", {
+    method: "DELETE", headers: { cookie: cookie + "; cw_identity=registered" }
+  }), identityEnvironment(false));
+  assert.equal(response.status, 204);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].input.table, "collections");
+  assert.equal(calls[0].input.id, "collection-1");
+  assert.equal(calls[0].input.userId, "11111111-1111-4111-8111-111111111111");
+});
+
 test("AI-disabled environments return unavailable without invoking generation", async () => {
   let generated = false;
   const app = createTestApp(async service => {
