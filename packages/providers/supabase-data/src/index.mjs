@@ -78,3 +78,16 @@ export function createSupabaseDataService({ url, serviceRoleKey, schema = "publi
     throw new TypeError("Unsupported data operation.");
   };
 }
+
+export function createRuntimeServices({ config = {}, env = {}, fetcher = fetch } = {}) {
+  const envName = value => typeof value === "string" && /^[A-Z][A-Z0-9_]*$/.test(value);
+  if (!envName(config.urlEnv) || !envName(config.serviceRoleKeyEnv) || typeof config.schema !== "string" || !/^[a-z][a-z0-9_]{0,62}$/.test(config.schema)) {
+    throw new TypeError("Supabase Data runtime configuration requires urlEnv, serviceRoleKeyEnv and a valid schema.");
+  }
+  let store;
+  const dataStore = async input => {
+    if (!store) store = createSupabaseDataService({ url: env[config.urlEnv], serviceRoleKey: env[config.serviceRoleKeyEnv], schema: config.schema, fetcher });
+    return store(input);
+  };
+  return Object.freeze({ "data.store": dataStore });
+}

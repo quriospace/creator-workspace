@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createSiteverifyHostService } from "@creator-workspace/provider-cloudflare-turnstile";
+import { createRuntimeServices, createSiteverifyHostService } from "@creator-workspace/provider-cloudflare-turnstile";
 
 const response = (payload, status = 200) => ({
   ok: status >= 200 && status < 300,
@@ -67,4 +67,17 @@ test("classifies network, HTTP and malformed provider responses without exposing
     { status: "unavailable", reason: "missing-secret" }
   );
   await assert.rejects(() => createSiteverifyHostService({ secret: "secret" })({ token: " " }), /Invalid/);
+});
+
+test("runtime factory maps a declared secret binding into the Siteverify service", async () => {
+  let posted;
+  const services = createRuntimeServices({
+    config: { secretEnv: "TURNSTILE_SECRET_KEY" },
+    env: { TURNSTILE_SECRET_KEY: "runtime-secret" },
+    fetcher: async (_url, options) => { posted = Object.fromEntries(options.body); return response({ success: true, action: "submit", hostname: "example.test" }); }
+  });
+  const result = await services["turnstile.siteverify"]({ token: "opaque-token" });
+  assert.equal(result.success, true);
+  assert.deepEqual(posted, { secret: "runtime-secret", response: "opaque-token" });
+  assert.throws(() => createRuntimeServices({ config: { secretEnv: "bad-name" }, env: {} }), /secretEnv/);
 });

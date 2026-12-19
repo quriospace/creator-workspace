@@ -2,6 +2,7 @@ export type OperationProfile = "preview" | "production";
 export type OperationKind = "build" | "test" | "test:live" | "deploy" | "deployment:status" | "deployment:rollback" | "migrate:plan" | "migrate:apply";
 export interface RuntimeBindings { variables?: readonly string[]; secrets?: readonly string[]; }
 export interface DeploymentProfile { configFile: string; runtimeBindings?: RuntimeBindings; }
+export interface RuntimeProviderDeclaration { provider: string; config?: Readonly<Record<string, unknown>>; }
 export interface ApplicationContractV2 {
   contractVersion: 2;
   id: string;
@@ -10,7 +11,7 @@ export interface ApplicationContractV2 {
   tests: { local: readonly { name: string; command: string; args?: readonly string[] }[]; live: Readonly<Record<OperationProfile, string>> };
   deployment: { provider: string; profiles: Readonly<Record<OperationProfile, DeploymentProfile>>; sourceDirectories?: readonly string[] };
   migrations?: { provider: string; schema: string; directory: string };
-  data?: { provider: string; schema: string };
+  runtime?: { providers?: Readonly<Record<string, RuntimeProviderDeclaration>> };
   capabilities?: Readonly<Record<string, unknown>>;
 }
 export interface ApplicationManifestV2 { name: string; version: string; creatorWorkspace: ApplicationContractV2; }
@@ -25,7 +26,7 @@ export interface ResolvedApplicationManifest {
 }
 export interface ProviderManifestV2 {
   name: string;
-  creatorWorkspaceProvider: { contractVersion: 2; id: string };
+  creatorWorkspaceProvider: { contractVersion: 2; id: string; runtime?: { contractVersion: 1; exports: readonly string[]; provides: readonly string[] } };
 }
 export interface OperationRequest { operation: OperationKind; applicationDirectory: string; profile?: OperationProfile; artifactDirectory?: string; mode?: "plan" | "apply"; sourceCommit?: string | null; environment?: Readonly<Record<string, string | undefined>>; }
 export interface OperationContext {

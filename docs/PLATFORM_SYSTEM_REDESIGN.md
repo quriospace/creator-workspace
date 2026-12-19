@@ -286,7 +286,11 @@ The plan is committed first. The complete implementation is then accumulated and
 
 ### Resource model decision
 
-The v2 application contract currently declares runtime data resources under `data` and migration execution under `migrations`, while deployment profiles declare infrastructure configuration and bindings. These sections already have distinct consumers and validation. A second normalized `resources` layer would duplicate provider/schema/path fields without a second resource kind or cross-provider resource relationship to normalize. Defer that abstraction until an application declares multiple independently provisioned resource kinds or providers need shared resource references.
+The v2 application contract declares request-time providers under `runtime.providers`, deployment under `deployment`, and migration execution under `migrations`. These sections have distinct consumers and validation. Runtime provider declarations name a package and non-secret provider configuration; provider factories map that configuration to host services. A second normalized `resources` layer would duplicate provider/schema/path fields without a cross-provider resource relationship to normalize. Defer that abstraction until an application declares multiple independently provisioned resource kinds or providers need shared resource references.
+
+### Runtime composition follow-up
+
+Idea Garden now uses the runtime as the composition boundary: its application manifest selects the Data, Turnstile and AI providers; statically imported provider packages expose a validated `createRuntimeServices` factory; and the runtime checks each provider's declared service set before injecting those services into the declared capabilities. Application request handlers, authentication policy, AI prompt construction and feature-specific configuration remain application-owned. Identity Hub remains independent because its central identity session and cookie-security behavior is not a capability-composition use case.
 
 
 ### Package naming decision

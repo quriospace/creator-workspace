@@ -65,3 +65,8 @@ export function createSiteverifyHostService({ secret, fetcher = fetch } = {}) {
     });
   };
 }
+
+export function createRuntimeServices({ config = {}, env = {}, fetcher = fetch } = {}) {
+  if (typeof config.secretEnv !== "string" || !/^[A-Z][A-Z0-9_]*$/.test(config.secretEnv)) throw new TypeError("Cloudflare Turnstile runtime configuration requires a valid secretEnv name.");
+  return Object.freeze({ "turnstile.siteverify": createSiteverifyHostService({ secret: env[config.secretEnv], fetcher }) });
+}

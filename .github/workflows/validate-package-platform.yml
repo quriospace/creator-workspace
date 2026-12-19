@@ -20,6 +20,8 @@ on:
       - ".github/workflows/deploy-app-production.yml"
       - ".github/scripts/**"
       - ".github/workflows/migrate-app.yml"
+      - ".github/workflows/migrate-app-preview.yml"
+      - ".github/workflows/migrate-app-production.yml"
   push:
     branches: [main]
 permissions:

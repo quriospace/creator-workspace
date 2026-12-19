@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createSupabaseDataService } from "../src/index.mjs";
+import { createRuntimeServices, createSupabaseDataService } from "../src/index.mjs";
 
 const userId = "11111111-1111-4111-8111-111111111111";
 function fixture() {
@@ -57,3 +57,13 @@ test("delete refuses unbounded requests",async()=>{const {store}=fixture();await
 
 
 test("rejects invalid filter containers, ordering flags and immutable update columns",async()=>{const {requests,store}=fixture();await assert.rejects(()=>store({operation:"select",table:"ideas",userId,filters:[]} ),/Filters must be an object/);await assert.rejects(()=>store({operation:"select",table:"ideas",userId,ascending:"false"}),/Ascending must be a boolean/);for(const key of ["id","created_at"])await assert.rejects(()=>store({operation:"update",table:"ideas",userId,id:"row-1",values:{[key]:"changed"}}),/Invalid update request/);assert.equal(requests.length,0)});
+
+test("runtime factory declares a lazy Data API host service from non-secret config", () => {
+  const services = createRuntimeServices({
+    config: { urlEnv: "SUPABASE_URL", serviceRoleKeyEnv: "SUPABASE_SERVICE_ROLE_KEY", schema: "idea_garden" },
+    env: { SUPABASE_URL: "https://project.supabase.co", SUPABASE_SERVICE_ROLE_KEY: "server-secret" },
+    fetcher: async () => Response.json([])
+  });
+  assert.equal(typeof services["data.store"], "function");
+  assert.throws(() => createRuntimeServices({ config: { urlEnv: "bad-name" }, env: {} }), /runtime configuration/);
+});

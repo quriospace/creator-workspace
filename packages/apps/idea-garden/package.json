@@ -143,9 +143,31 @@
         "version": "^1.0.0"
       }
     },
-    "data": {
-      "provider": "@creator-workspace/provider-supabase-data",
-      "schema": "idea_garden"
+    "runtime": {
+      "providers": {
+        "turnstile": {
+          "provider": "@creator-workspace/provider-cloudflare-turnstile",
+          "config": {
+            "secretEnv": "TURNSTILE_SECRET_KEY"
+          }
+        },
+        "data": {
+          "provider": "@creator-workspace/provider-supabase-data",
+          "config": {
+            "urlEnv": "SUPABASE_URL",
+            "serviceRoleKeyEnv": "SUPABASE_SERVICE_ROLE_KEY",
+            "schema": "idea_garden"
+          }
+        },
+        "ai": {
+          "provider": "@creator-workspace/provider-cloudflare-ai",
+          "config": {
+            "bindingEnv": "AI",
+            "modelEnv": "AI_MODEL",
+            "enabledEnv": "AI_ENABLED"
+          }
+        }
+      }
     }
   }
 }

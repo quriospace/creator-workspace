@@ -3,7 +3,25 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "exports": { ".": "./src/index.mjs", "./package.json": "./package.json" },
-  "creatorWorkspaceProvider": { "contractVersion": 1, "id": "cloudflare-ai" },
-  "scripts": { "test": "node --test tests/*.test.mjs" }
+  "exports": {
+    ".": "./src/index.mjs",
+    "./package.json": "./package.json"
+  },
+  "creatorWorkspaceProvider": {
+    "contractVersion": 2,
+    "id": "cloudflare-ai",
+    "runtime": {
+      "contractVersion": 1,
+      "exports": [
+        "createRuntimeServices"
+      ],
+      "provides": [
+        "ai.provider.generate",
+        "ai.provider.status"
+      ]
+    }
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  }
 }

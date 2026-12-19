@@ -35,7 +35,7 @@ Profiles are:
 - `preview`: Development GitHub Environment and Preview resources.
 - `production`: Production GitHub Environment and Production resources.
 
-The app declares provider config paths, runtime binding allowlists and deployment source directories. `data.provider` is a runtime provider declaration and is validated against the installed provider manifest and explicitly imported factory export; `deployment.provider` and `migrations.provider` are operation providers resolved only by their respective platform operations. The platform resolves the profile and validates every declared path against symlink traversal; the provider interprets its infrastructure-specific config. Credentials are not stored in the app manifest.
+The app declares provider config paths, runtime binding allowlists and deployment source directories. `runtime.providers` declares the request-time provider packages and their non-secret configuration (including environment-variable names); the runtime validates provider metadata and composes their service factories. `deployment.provider` and `migrations.provider` are operation providers resolved only by their respective platform operations. The platform resolves the profile and validates every declared path against symlink traversal; the provider interprets its infrastructure-specific config. Credentials are not stored in the app manifest.
 
 Preview deployment is requested on an open same-repository PR with:
 
@@ -67,7 +67,7 @@ DATA_DATABASE_URL='postgresql://…' npm run migrate:preview:plan --prefix packa
 DATA_DATABASE_URL='postgresql://…' npm run migrate:preview --prefix packages/apps/idea-garden
 ```
 
-Production equivalents use `migrate:production:plan` and `migrate:production`. Use the dedicated PostgreSQL connection string for the selected target, not a Supabase service-role API key. In GitHub Actions, dispatch **Migrate application database**, select the app/profile/operation and enter the required confirmation. The selected GitHub Environment supplies its own `DATA_DATABASE_URL`.
+Production equivalents use `migrate:production:plan` and `migrate:production`. Use the dedicated PostgreSQL connection string for the selected target, not a Supabase service-role API key. In GitHub Actions, dispatch **Migrate app Preview** or **Migrate app Production**. Each entry point fixes its target profile; select the app and operation, then enter the required confirmation. Both call the same reusable migration executor. The selected GitHub Environment supplies its own `DATA_DATABASE_URL`.
 
 Responsibility is split deliberately:
 

@@ -56,6 +56,8 @@ Production deployment is never automatic.
 
 Package-app Production is separate from the workspace Worker Production workflow. Dispatch **Deploy app production** from `main`, select the application, and set `confirm_production` to `true`. The workflow requires successful `package-contracts` validation for the exact main commit, then builds, deploys and live-tests that application in the protected Production environment.
 
+Package-app database migrations have separate **Migrate app Preview** and **Migrate app Production** manual entry points. Each fixes its profile (Development or Production) and calls the same reusable migration executor. Select the application and operation, then enter `PLAN` or `MIGRATE` as confirmation. Production applies remain subject to the Production environment's required reviewers. The shared executor rechecks the exact main commit and successful package validation before accessing the selected environment's `DATA_DATABASE_URL`.
+
 ## Package application environment configuration
 
 The package-app Preview and Production workflows use the same unprefixed names in separate GitHub Actions environments:

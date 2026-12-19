@@ -70,11 +70,6 @@ export function validateApplicationManifest(manifest) {
     const all = [...(bindings.variables || []), ...(bindings.secrets || [])];
     if (new Set(all).size !== all.length) throw new TypeError("Runtime binding names must be unique across variables and secrets.");
   }
-  if (app.data !== undefined) {
-    const data = record(app.data, "creatorWorkspace.data");
-    if (typeof data.provider !== "string" || typeof data.schema !== "string" || !/^[a-z][a-z0-9_]{0,62}$/.test(data.schema)) throw new TypeError("Runtime data provider and schema are required.");
-    requireDeclaredPackage(data.provider, "Runtime data provider");
-  }
   if (app.migrations !== undefined) {
     const migration = record(app.migrations, "creatorWorkspace.migrations");
     if (typeof migration.provider !== "string" || typeof migration.schema !== "string" || !/^[a-z][a-z0-9_]{0,62}$/.test(migration.schema) || typeof migration.directory !== "string") throw new TypeError("Migration provider, schema and directory are required.");

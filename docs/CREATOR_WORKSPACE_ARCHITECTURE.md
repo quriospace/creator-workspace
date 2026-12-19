@@ -122,7 +122,9 @@ Deployment providers and runtime host-service providers are different contracts,
 
 ## Runtime and capabilities
 
-The runtime reads the application's capability declarations, validates installed package metadata and composes statically imported capability factories. Each capability receives only the host services named in its `requires` metadata. Duplicate services, missing registrations, mismatched package IDs/versions and undeclared runtime services fail closed.
+The runtime reads the application's capability and `runtime.providers` declarations, validates installed package metadata and composes statically imported capability and provider factories. Applications statically import packages for Worker bundling, but do not manually construct provider services or map them to capability service names. Each provider factory receives its declared non-secret configuration, the Worker environment and fetch implementation; it returns only the services declared in provider metadata. The runtime validates provider identity, contract version, factory export and exact service names before injecting those services into capabilities. Each capability receives only the host services named in its `requires` metadata. Duplicate services, missing registrations, mismatched package IDs/versions and undeclared runtime services fail closed.
+
+Idea Garden is the reference implementation: its manifest declares Supabase Data, Cloudflare Turnstile and Cloudflare AI providers; the runtime composes their host services before creating capabilities. Provider-specific environment mapping and lazy resource initialization remain inside the provider packages. Identity Hub remains independent: its central session, encrypted cookie, origin policy and security headers are application-specific request handling, not a capability-composition use case.
 
 Capabilities expose reusable application services. They do not own deployment, GitHub workflow policy or migration execution.
 

@@ -4,11 +4,12 @@ import * as ideaTags from "@creator-workspace/capability-idea-tags";
 import * as turnstile from "@creator-workspace/capability-turnstile";
 import * as data from "@creator-workspace/capability-data";
 import * as ai from "@creator-workspace/capability-ai";
-import { createSiteverifyHostService } from "@creator-workspace/provider-cloudflare-turnstile";
-import { createCloudflareAIProvider } from "@creator-workspace/provider-cloudflare-ai";
+import * as cloudflareTurnstileProvider from "@creator-workspace/provider-cloudflare-turnstile";
+import cloudflareTurnstileProviderManifest from "@creator-workspace/provider-cloudflare-turnstile/package.json" with { type: "json" };
+import * as cloudflareAIProvider from "@creator-workspace/provider-cloudflare-ai";
+import cloudflareAIProviderManifest from "@creator-workspace/provider-cloudflare-ai/package.json" with { type: "json" };
 import * as supabaseDataProvider from "@creator-workspace/provider-supabase-data";
 import supabaseDataProviderManifest from "@creator-workspace/provider-supabase-data/package.json" with { type: "json" };
-import { validateRuntimeProvider } from "@creator-workspace/runtime";
 import applicationManifest from "../package.json" with { type: "json" };
 import ideaTagsPackageManifest from "@creator-workspace/capability-idea-tags/package.json" with { type: "json" };
 import turnstilePackageManifest from "@creator-workspace/capability-turnstile/package.json" with { type: "json" };
@@ -67,38 +68,20 @@ function validateGeneratedIdeas(value) {
 }
 
 const packages = {
-  "@creator-workspace/capability-idea-tags": { create: ideaTags.createCapability, metadata: ideaTagsPackageManifest.creatorWorkspaceCapability, version: ideaTagsPackageManifest.version, rootExport: ideaTagsPackageManifest.exports["."] },
-  "@creator-workspace/capability-turnstile": { create: turnstile.createCapability, metadata: turnstilePackageManifest.creatorWorkspaceCapability, version: turnstilePackageManifest.version, rootExport: turnstilePackageManifest.exports["."] },
-  "@creator-workspace/capability-data": { create: data.createCapability, metadata: dataPackageManifest.creatorWorkspaceCapability, version: dataPackageManifest.version, rootExport: dataPackageManifest.exports["."] },
-  "@creator-workspace/capability-ai": { create: ai.createCapability, metadata: aiPackageManifest.creatorWorkspaceCapability, version: aiPackageManifest.version, rootExport: aiPackageManifest.exports["."] }
+  "@creator-workspace/capability-idea-tags": { module: ideaTags, manifest: ideaTagsPackageManifest },
+  "@creator-workspace/capability-turnstile": { module: turnstile, manifest: turnstilePackageManifest },
+  "@creator-workspace/capability-data": { module: data, manifest: dataPackageManifest },
+  "@creator-workspace/capability-ai": { module: ai, manifest: aiPackageManifest }
+};
+
+const providers = {
+  "@creator-workspace/provider-cloudflare-turnstile": { module: cloudflareTurnstileProvider, manifest: cloudflareTurnstileProviderManifest },
+  "@creator-workspace/provider-cloudflare-ai": { module: cloudflareAIProvider, manifest: cloudflareAIProviderManifest },
+  "@creator-workspace/provider-supabase-data": { module: supabaseDataProvider, manifest: supabaseDataProviderManifest }
 };
 
 async function createCapabilities(env, fetcher) {
-  const createSupabaseDataService = validateRuntimeProvider(applicationManifest.creatorWorkspace.data, { manifest: supabaseDataProviderManifest, module: supabaseDataProvider, exportName: "createSupabaseDataService" });
-  const schema = applicationManifest.creatorWorkspace.data.schema;
-  let dataStore;
-  const lazyDataStore = async input => {
-    if (!dataStore) dataStore = createSupabaseDataService({
-      url: env.SUPABASE_URL,
-      serviceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY,
-      schema,
-      fetcher
-    });
-    return dataStore(input);
-  };
-  const aiProvider = createCloudflareAIProvider({
-    binding: env.AI,
-    model: env.AI_MODEL || "@cf/meta/llama-3.1-8b-instruct-fast",
-    enabled: env.AI_ENABLED === "true"
-  });
-  return createCapabilityRuntimeFromManifest(applicationManifest, packages, {
-    services: {
-      "turnstile.siteverify": createSiteverifyHostService({ secret: env.TURNSTILE_SECRET_KEY, fetcher }),
-      "data.store": lazyDataStore,
-      "ai.provider.generate": request => aiProvider.generate(request),
-      "ai.provider.status": () => aiProvider.status()
-    }
-  });
+  return createCapabilityRuntimeFromManifest(applicationManifest, packages, { providers, env, fetcher });
 }
 
 export function createWorker({ fetcher = fetch, capabilitiesFactory = createCapabilities } = {}) {

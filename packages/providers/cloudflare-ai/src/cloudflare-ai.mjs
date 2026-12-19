@@ -104,3 +104,10 @@ export function createCloudflareAIProvider({ binding, model = DEFAULT_MODEL, ena
     }
   });
 }
+
+export function createRuntimeServices({ config = {}, env = {} } = {}) {
+  const name = value => typeof value === "string" && /^[A-Z][A-Z0-9_]*$/.test(value);
+  if (!name(config.bindingEnv) || !name(config.enabledEnv) || (config.modelEnv !== undefined && !name(config.modelEnv))) throw new TypeError("Cloudflare AI runtime configuration requires valid bindingEnv and enabledEnv names.");
+  const provider = createCloudflareAIProvider({ binding: env[config.bindingEnv], model: config.modelEnv ? env[config.modelEnv] : DEFAULT_MODEL, enabled: env[config.enabledEnv] === "true" });
+  return Object.freeze({ "ai.provider.generate": request => provider.generate(request), "ai.provider.status": () => provider.status() });
+}

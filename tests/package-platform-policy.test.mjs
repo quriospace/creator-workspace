@@ -42,14 +42,22 @@ test("Preview validates exact PR HEAD and deploys the merge revision with Develo
   assert.match(live, /test:live/);
 });
 
-test("Migration eligibility is declared by the selected application contract", async () => {
-  const content = await workflow("migrate-app.yml");
+test("Preview and Production migrations have fixed entry points and share one executor", async () => {
+  const executor = await workflow("migrate-app.yml");
+  const preview = await workflow("migrate-app-preview.yml");
+  const production = await workflow("migrate-app-production.yml");
   const resolver = await source(".github/scripts/resolve-app.mjs");
-  assert.match(content, /type: string/);
-  assert.match(content, /options: \[plan, apply\]/);
-  assert.match(content, /REQUIRE_MIGRATIONS: "true"/);
-  assert.match(content, /inputs\.confirmation == 'PLAN'/);
-  assert.match(content, /inputs\.confirmation == 'MIGRATE'/);
+  assert.match(executor, /workflow_call:/);
+  assert.match(executor, /REQUIRE_MIGRATIONS: "true"/);
+  assert.match(executor, /inputs\.confirmation == 'PLAN'/);
+  assert.match(executor, /inputs\.confirmation == 'MIGRATE'/);
+  assert.match(executor, /environment: \$\{\{ inputs\.profile == 'preview' && 'Development' \|\| 'Production' \}\}/);
+  assert.match(preview, /profile: preview/);
+  assert.match(production, /profile: production/);
+  const previewInputs = preview.slice(preview.indexOf("    inputs:"), preview.indexOf("permissions:"));
+  const productionInputs = production.slice(production.indexOf("    inputs:"), production.indexOf("permissions:"));
+  assert.doesNotMatch(previewInputs, /profile:/);
+  assert.doesNotMatch(productionInputs, /profile:/);
   assert.match(resolver, /contractVersion !== 2/);
   assert.match(resolver, /valid migration provider, schema and directory/);
 });
@@ -63,14 +71,20 @@ test("application installs follow only the selected package dependency graph", a
   }
 });
 
-test("runtime provider declarations are checked independently from operation providers", async () => {
+test("runtime composes declared capability and provider packages for Idea Garden", async () => {
   const runtime = await source("packages/runtime/src/manifest-runtime.mjs");
   const worker = await source("packages/apps/idea-garden/worker/index.mjs");
-  const manifest = JSON.parse(await source("packages/providers/supabase-data/package.json"));
-  assert.match(runtime, /validateRuntimeProvider/);
-  assert.match(worker, /validateRuntimeProvider/);
-  assert.equal(manifest.creatorWorkspaceProvider.contractVersion, 2);
-  assert.ok(manifest.creatorWorkspaceProvider.runtime.exports.includes("createSupabaseDataService"));
+  const app = JSON.parse(await source("packages/apps/idea-garden/package.json"));
+  assert.match(runtime, /createRuntimeServices/);
+  assert.match(runtime, /services do not match metadata/);
+  assert.match(worker, /createCapabilityRuntimeFromManifest/);
+  assert.doesNotMatch(worker, /validateRuntimeProvider|createCloudflareAIProvider|createSiteverifyHostService/);
+  assert.equal(Object.keys(app.creatorWorkspace.runtime.providers).length, 3);
+  for (const path of ["packages/providers/cloudflare-turnstile/package.json", "packages/providers/cloudflare-ai/package.json", "packages/providers/supabase-data/package.json"]) {
+    const provider = JSON.parse(await source(path));
+    assert.equal(provider.creatorWorkspaceProvider.contractVersion, 2);
+    assert.ok(provider.creatorWorkspaceProvider.runtime.provides.length > 0);
+  }
 });
 
 test("artifact manifests bind identity, revision and hashes and are verified before deployment", async () => {

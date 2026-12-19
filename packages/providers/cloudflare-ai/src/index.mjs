@@ -1,1 +1,1 @@
-export { CloudflareAIProviderError, createCloudflareAIProvider } from "./cloudflare-ai.mjs";
+export { CloudflareAIProviderError, createCloudflareAIProvider, createRuntimeServices } from "./cloudflare-ai.mjs";

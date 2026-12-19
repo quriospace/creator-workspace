@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { CloudflareAIProviderError, createCloudflareAIProvider } from "../src/index.mjs";
+import { CloudflareAIProviderError, createCloudflareAIProvider, createRuntimeServices } from "../src/index.mjs";
 
 test("uses the trusted model and canonical role-based message input", async () => {
   let call;
@@ -86,4 +86,14 @@ test("does not impose a provider-specific character limit", async () => {
   const expected = "x".repeat(12000);
   const provider = createCloudflareAIProvider({ enabled: true, binding: { async run() { return { response: expected }; } } });
   assert.equal((await provider.generate({ messages: [{ role: "user", content: "Hello" }] })).text.length, 12000);
+});
+
+test("runtime factory maps declared Worker bindings into AI capability host services", async () => {
+  const services = createRuntimeServices({
+    config: { bindingEnv: "AI", enabledEnv: "AI_ENABLED", modelEnv: "AI_MODEL" },
+    env: { AI: { async run(model) { return { response: model }; } }, AI_ENABLED: "true", AI_MODEL: "@cf/example/model" }
+  });
+  assert.deepEqual(services["ai.provider.status"](), { available: true });
+  assert.equal((await services["ai.provider.generate"]({ messages: [{ role: "user", content: "hello" }] })).text, "@cf/example/model");
+  assert.throws(() => createRuntimeServices({ config: { bindingEnv: "bad-name", enabledEnv: "AI_ENABLED" }, env: {} }), /bindingEnv/);
 });

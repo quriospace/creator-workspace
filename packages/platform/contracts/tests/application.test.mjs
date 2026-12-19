@@ -128,3 +128,16 @@ test("operation journal appends durable lifecycle events without recording envir
     assert.ok(events.every(item => item.operationId === "op-1"));
   } finally { await rm(root, { recursive: true, force: true }); }
 });
+
+test("runtime provider declarations require installed packages and object configuration", () => {
+  const manifest = structuredClone(app);
+  manifest.devDependencies["@example/runtime-provider"] = "1.0.0";
+  manifest.creatorWorkspace.runtime = { providers: { data: { provider: "@example/runtime-provider", config: { schema: "example" } } } };
+  assert.equal(validateApplicationManifest(manifest).runtime.providers.data.provider, "@example/runtime-provider");
+  const missing = structuredClone(manifest);
+  delete missing.devDependencies["@example/runtime-provider"];
+  assert.throws(() => validateApplicationManifest(missing), /Runtime provider package/);
+  const invalid = structuredClone(manifest);
+  invalid.creatorWorkspace.runtime.providers.data.config = [];
+  assert.throws(() => validateApplicationManifest(invalid), /config must be an object/);
+});

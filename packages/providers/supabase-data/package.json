@@ -13,7 +13,11 @@
     "runtime": {
       "contractVersion": 1,
       "exports": [
-        "createSupabaseDataService"
+        "createSupabaseDataService",
+        "createRuntimeServices"
+      ],
+      "provides": [
+        "data.store"
       ]
     }
   },
