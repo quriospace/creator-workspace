@@ -4,7 +4,7 @@ import { writeFile } from "node:fs/promises";
 import { runApplicationLifecycle } from "../src/lifecycle.mjs";
 import { readApplicationManifest } from "../src/manifest.mjs";
 import { runApplicationMigrations } from "../src/migrations.mjs";
-import { loadDeploymentProvider } from "../src/deployment.mjs";
+import { deployApplicationArtifact, loadDeploymentProvider } from "../src/deployment.mjs";
 import { logger } from "../src/utilities.mjs";
 
 const [command, ...args] = process.argv.slice(2);
@@ -16,11 +16,16 @@ function option(name) {
 const application = option("--app");
 const environment = option("--environment");
 const resultFile = option("--result-file");
-if (!application || !["build", "deploy", "migrate"].includes(command) ||
-    (resultFile && command !== "deploy") ||
+const providerRoot = option("--provider-root");
+const deploymentCommand = command === "deploy" || command === "deploy-artifact";
+if (!application || !["build", "deploy", "deploy-artifact", "migrate"].includes(command) ||
+    (resultFile && !deploymentCommand) ||
     (command === "migrate" && !["development", "production"].includes(environment)) ||
-    (command !== "migrate" && environment !== undefined)) {
-  process.stderr.write("Usage: creator-platform build --app <application-directory>\n       creator-platform deploy --app <application-directory> --environment <preview|production> [--result-file <path>]\n       creator-platform migrate --app <application-directory> --environment <development|production>\n");
+    (deploymentCommand && !["preview", "production"].includes(environment)) ||
+    (command === "build" && environment !== undefined) ||
+    (providerRoot !== undefined && !deploymentCommand) ||
+    (args.includes("--provider-root") && !providerRoot)) {
+  process.stderr.write("Usage: creator-platform build --app <application-directory>\n       creator-platform deploy --app <application-directory> --environment <preview|production> [--provider-root <trusted-package-directory>] [--result-file <path>]\n       creator-platform deploy-artifact --app <application-directory> --environment <preview|production> [--provider-root <trusted-package-directory>] [--result-file <path>]\n       creator-platform migrate --app <application-directory> --environment <development|production>\n");
   process.exit(2);
 }
 
@@ -33,14 +38,17 @@ try {
     logger.info(result.alreadyApplied + " migration(s) already applied.");
   } else {
     const { contract } = await readApplicationManifest(applicationDirectory);
-    const provider = command === "deploy"
+    const provider = deploymentCommand
       ? await loadDeploymentProvider({
           applicationDirectory,
-          providerPackage: contract.deployment.provider
+          providerPackage: contract.deployment.provider,
+          providerRoot: providerRoot ? path.resolve(providerRoot) : undefined
         })
       : undefined;
 
-    const result = await runApplicationLifecycle({ applicationDirectory, mode: command, provider });
+    const result = command === "deploy-artifact"
+      ? await deployApplicationArtifact({ applicationDirectory, deploymentEnvironment: environment, provider })
+      : await runApplicationLifecycle({ applicationDirectory, mode: command, provider, deploymentEnvironment: environment });
     if (resultFile) {
       await writeFile(path.resolve(resultFile), JSON.stringify(result, null, 2) + "\n", "utf8");
     }

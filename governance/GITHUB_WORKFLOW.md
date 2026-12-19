@@ -38,7 +38,7 @@ Fork PRs are not currently eligible; the PR branch must be in this repository. D
 
 1. Comment exactly `/validate-workspace` and wait for **PR validation** and **package-contracts** to pass on the exact PR HEAD.
 2. Comment `/deploy-app-preview packages/apps/idea-garden` or `/deploy-app-preview packages/apps/identity-hub`.
-3. The workflow checks the validated HEAD/base and prospective merge commit again, tests/builds without Cloudflare credentials, then deploys with the Development environment.
+3. The workflow checks the validated HEAD/base and prospective merge commit again. The test job runs PR code without deployment credentials and uploads the built artifact. The deployment job checks out the validated base for trusted platform/provider code, validates the PR manifest and Preview config against a fixed app policy, downloads the tested artifact, and deploys it without executing PR lifecycle hooks.
 4. Preview uses `wrangler.preview.jsonc`: `identity-hub-preview` and `idea-garden-preview`. Idea Garden binds to Identity Hub Preview and Development Supabase/Turnstile. AI is enabled only in the authenticated Development Preview.
 5. These are shared app-level Preview Workers, not per-PR Workers. Deployments are globally serialized because Idea Garden depends on the shared Identity Hub Preview. They are not deleted when an individual PR closes.
 

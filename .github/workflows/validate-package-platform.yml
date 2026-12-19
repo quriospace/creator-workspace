@@ -21,6 +21,8 @@ on:
       - "governance/GITHUB_WORKFLOW.md"
       - "docs/IDENTITY.md"
       - "tests/package-deployment-workflow.test.mjs"
+      - "scripts/validate-app-preview.mjs"
+      - "tests/app-preview-contract.test.mjs"
       - "tests/validation-scope.test.mjs"
 permissions:
   contents: read
@@ -54,7 +56,7 @@ jobs:
       - name: Check maintainer utility syntax
         run: bash -n tools/local/git/apply-pr-changes.sh
       - name: Test validation scope and deployment workflow policy
-        run: node --test tests/validation-scope.test.mjs tests/package-deployment-workflow.test.mjs
+        run: node --test tests/validation-scope.test.mjs tests/package-deployment-workflow.test.mjs tests/app-preview-contract.test.mjs
       - name: Test platform contracts and lifecycle
         run: npm test --prefix packages/platform
       - name: Test deployment provider adapter

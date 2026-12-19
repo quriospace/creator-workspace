@@ -16,6 +16,7 @@ jobs:
       pull-requests: read
     outputs:
       app_path: ${{ steps.target.outputs.app_path }}
+      app_id: ${{ steps.target.outputs.app_id }}
       head_sha: ${{ steps.target.outputs.head_sha }}
       base_sha: ${{ steps.target.outputs.base_sha }}
       merge_sha: ${{ steps.target.outputs.merge_sha }}
@@ -61,6 +62,7 @@ jobs:
               throw new Error("GitHub has not produced a clean prospective merge commit. Resolve conflicts and retry.");
             }
             core.setOutput("app_path", appPath);
+            core.setOutput("app_id", match[2]);
             core.setOutput("head_sha", pr.head.sha);
             core.setOutput("base_sha", pr.base.sha);
             core.setOutput("merge_sha", pr.merge_commit_sha);
@@ -99,11 +101,14 @@ jobs:
       - name: Build selected application through the platform contract
         env:
           APP_PATH: ${{ needs.authorize.outputs.app_path }}
-          APP_CONFIG_IDENTITY_PROVIDER_URL: ${{ vars.DEVELOPMENT_VITE_SUPABASE_URL }}
-          APP_CONFIG_IDENTITY_PROVIDER_PUBLISHABLE_KEY: ${{ vars.DEVELOPMENT_VITE_SUPABASE_PUBLISHABLE_KEY }}
-          APP_CONFIG_IDENTITY_TURNSTILE_SITE_KEY: ${{ vars.DEVELOPMENT_VITE_TURNSTILE_SITE_KEY }}
-          APP_CONFIG_IDENTITY_HUB_URL: https://identity-hub-preview.quriospace.workers.dev
         run: node packages/platform/bin/platform.mjs build --app "$APP_PATH"
+      - name: Upload tested Preview artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-preview-${{ needs.authorize.outputs.app_id }}
+          path: ${{ needs.authorize.outputs.app_path }}/dist
+          if-no-files-found: error
+          retention-days: 1
   deploy:
     needs: [authorize, test]
     runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
@@ -134,24 +139,39 @@ jobs:
             }
       - uses: actions/checkout@v4
         with:
+          ref: ${{ needs.authorize.outputs.base_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
           ref: ${{ needs.authorize.outputs.merge_sha }}
+          path: source
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install selected application and platform dependencies
+      - name: Install PR app dependencies without deployment credentials
         env:
           APP_PATH: ${{ needs.authorize.outputs.app_path }}
+        run: npm install --prefix "source/$APP_PATH" --ignore-scripts --no-audit --no-fund
+      - name: Install trusted deployment tooling
         run: |
           npm install --prefix packages/providers/cloudflare-deployment --no-audit --no-fund
-          if [ "$APP_PATH" = "packages/apps/identity-hub" ]; then
-            npm install --prefix packages/providers/supabase-identity --no-audit --no-fund
-          else
-            npm install --prefix packages/providers/supabase-data --no-audit --no-fund
-          fi
-          npm install --prefix "$APP_PATH" --no-audit --no-fund
           npm install --prefix packages/platform --no-audit --no-fund
+      - name: Validate the PR app against trusted Preview deployment policy
+        env:
+          APP_PATH: ${{ needs.authorize.outputs.app_path }}
+        run: node scripts/validate-app-preview.mjs "source/$APP_PATH"
+      - name: Remove any checked-in app build output
+        env:
+          APP_PATH: ${{ needs.authorize.outputs.app_path }}
+        run: rm -rf "source/$APP_PATH/dist"
+      - name: Download the tested application artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: app-preview-${{ needs.authorize.outputs.app_id }}
+          path: source/${{ needs.authorize.outputs.app_path }}/dist
       - name: Deploy selected application to its Development Preview Worker
         id: deploy
         env:
@@ -165,12 +185,10 @@ jobs:
           APP_CONFIG_IDENTITY_HUB_URL: https://identity-hub-preview.quriospace.workers.dev
           IDENTITY_PROVIDER_URL: ${{ vars.DEVELOPMENT_VITE_SUPABASE_URL }}
           IDENTITY_PROVIDER_PUBLISHABLE_KEY: ${{ vars.DEVELOPMENT_VITE_SUPABASE_PUBLISHABLE_KEY }}
-          IDENTITY_TURNSTILE_SITE_KEY: ${{ vars.DEVELOPMENT_VITE_TURNSTILE_SITE_KEY }}
           IDENTITY_COOKIE_DOMAIN: quriospace.workers.dev
           IDENTITY_COOKIE_NAME: cw_identity_preview
           IDENTITY_ALLOWED_APP_ORIGINS: '["https://idea-garden-preview.quriospace.workers.dev"]'
           IDENTITY_COOKIE_SECRET: ${{ needs.authorize.outputs.app_path == 'packages/apps/identity-hub' && secrets.DEVELOPMENT_IDENTITY_COOKIE_SECRET || '' }}
-          IDENTITY_HUB_URL: https://identity-hub-preview.quriospace.workers.dev
           IDENTITY_HUB_HOST: identity-hub-preview.quriospace.workers.dev
           TURNSTILE_SITE_KEY: ${{ vars.DEVELOPMENT_VITE_TURNSTILE_SITE_KEY }}
           TURNSTILE_SECRET_KEY: ${{ secrets.DEVELOPMENT_TURNSTILE_SECRET_KEY }}
@@ -202,12 +220,29 @@ jobs:
               if (body.application !== "identity-hub" || body.status !== "ok") throw new Error("Identity Hub Preview health response is invalid.");
             '
           fi
-          node packages/platform/bin/platform.mjs deploy --app "$APP_PATH" --environment preview --result-file "$RESULT_FILE"
+          node packages/platform/bin/platform.mjs deploy-artifact --app "source/$APP_PATH" --environment preview --provider-root packages/providers/cloudflare-deployment --result-file "$RESULT_FILE"
           node --input-type=module >> "$GITHUB_OUTPUT" <<'NODE'
           import { readFile } from "node:fs/promises";
           const result = JSON.parse(await readFile(process.env.RESULT_FILE, "utf8"));
           const url = result.results?.deployment?.url;
           if (!url) throw new Error("Platform deployment result did not include a Preview URL.");
+          const expected = process.env.APP_PATH.endsWith("identity-hub") ? "identity-hub" : "idea-garden";
+          let healthy = false;
+          for (let attempt = 0; attempt < 10; attempt += 1) {
+            const response = await fetch(url + "/health");
+            if (response.ok) {
+              const health = await response.json();
+              const revisionMatches = expected === "identity-hub" || health.sourceCommit === process.env.SOURCE_COMMIT;
+              if (health.application === expected && health.status === "ok" && revisionMatches) {
+                healthy = true;
+                break;
+              }
+            }
+            await new Promise(resolve => setTimeout(resolve, 1000));
+          }
+          if (!healthy) throw new Error("Deployed Preview Worker did not become healthy on the expected source revision.");
+          const page = await fetch(url + "/");
+          if (!page.ok) throw new Error("Preview application page failed with HTTP " + page.status + ".");
           process.stdout.write("deployment_url=" + url + "\n");
           NODE
       - name: Report Preview deployment result

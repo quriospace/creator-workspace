@@ -190,7 +190,7 @@ jobs:
           set -euo pipefail
           test -n "$CLOUDFLARE_API_TOKEN"
           test -n "$CLOUDFLARE_ACCOUNT_ID"
-          node packages/platform/bin/platform.mjs deploy --app "$APP_PATH" --environment production --result-file "$RESULT_FILE"
+          node packages/platform/bin/platform.mjs deploy --app "$APP_PATH" --environment production --provider-root packages/providers/cloudflare-deployment --result-file "$RESULT_FILE"
           node --input-type=module >> "$GITHUB_OUTPUT" <<'NODE'
           import { readFile } from "node:fs/promises";
           const result = JSON.parse(await readFile(process.env.RESULT_FILE, "utf8"));

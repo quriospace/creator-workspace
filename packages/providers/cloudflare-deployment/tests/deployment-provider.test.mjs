@@ -132,3 +132,12 @@ test("Cloudflare adapter requires the declared Preview config", async () => {
   assert.equal(calls[0].args[1], "deploy");
   assert.equal(calls[0].args[3], path.resolve("../../apps/idea-garden/wrangler.preview.jsonc"));
 });
+
+test("Cloudflare adapter refuses to publish deployment credentials as runtime bindings", async () => {
+  const provider = await createDeploymentProvider({ wranglerEntry: "/fake/wrangler.mjs", run: fakeRunner([]) });
+  await assert.rejects(() => provider.deploy({
+    applicationDirectory: process.cwd(),
+    deploymentConfig: { ...config, runtimeBindings: { variables: [], secrets: ["CLOUDFLARE_API_TOKEN"] } },
+    environment, application
+  }), /must not expose deployment or CI credentials/);
+});
