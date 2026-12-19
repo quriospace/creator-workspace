@@ -536,9 +536,9 @@ page.addEventListener("click", event => {
   if (button) handleAction(button);
 });
 dialogForm.addEventListener("submit", submitDialog);
-dialog.addEventListener("click", event => { if (event.target === dialog) dialog.close(); });
-confirmDialog.addEventListener("click", event => { if (event.target === confirmDialog) finishConfirmation(false); });
-confirmDialog.addEventListener("cancel", event => { event.preventDefault(); finishConfirmation(false); });
+dialog.addEventListener("click", event => { if (event.target === dialog && !dialogForm.querySelector('button[type="submit"]').disabled) dialog.close(); });
+confirmDialog.addEventListener("click", event => { if (event.target === confirmDialog && !$("#confirm-accept").disabled) finishConfirmation(false); });
+confirmDialog.addEventListener("cancel", event => { event.preventDefault(); if (!$("#confirm-accept").disabled) finishConfirmation(false); });
 window.addEventListener("hashchange", () => { status.hidden = true; window.scrollTo({ top: 0, left: 0, behavior: "instant" }); render(); });
 document.addEventListener("click", event => {
   const button = event.target.closest("[data-action]");

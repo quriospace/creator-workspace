@@ -69,3 +69,9 @@ test("idea form submission resolves only a real form element and binds each rend
 test("rename and delete dialogs remain open and show busy labels until their requests finish",()=>{assert.ok(app.includes('Saving…'));assert.ok(app.includes('setConfirmationBusy(true, "Deleting…")'));assert.ok(app.includes("closeConfirmation();"));assert.ok(app.includes('!dialogForm.querySelector(\'button[type="submit"]\').disabled'));assert.ok(app.includes('!$("#confirm-accept").disabled'))});
 test("idea and collection use the same resource heading and AI output placement",()=>{assert.ok(app.includes('class="resource-hero"><div class="resource-icon idea-detail-icon"'));assert.ok(app.includes('id="idea-ai-result" class="ai-output" hidden'));assert.ok(app.includes("function aiLoadingMarkup"));assert.ok(css.includes(".ai-loading-bar"))});
 test("breadcrumbs align vertically without centering the trail horizontally and collection previews have action spacing",()=>{assert.ok(css.includes(".breadcrumbs{justify-content:flex-start;text-align:left;align-items:center}"));assert.ok(css.includes(".resource-card ul{padding-bottom:11px;margin-bottom:10px}"))});
+
+test("dialog backdrop and Escape cannot dismiss rename or delete while a mutation is running",()=>{
+  assert.ok(app.includes('event.target === dialog && !dialogForm.querySelector(\'button[type="submit"]\').disabled'));
+  assert.ok(app.includes('event.target === confirmDialog && !$("#confirm-accept").disabled'));
+  assert.ok(app.includes('event.preventDefault(); if (!$("#confirm-accept").disabled) finishConfirmation(false)'));
+});
