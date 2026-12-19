@@ -77,7 +77,7 @@ function renderCollection(id) {
   page.innerHTML = breadcrumbs([{label:"Home",href:"#/"},{label:collection.name}]) +
     '<section class="resource-hero"><div class="resource-icon collection-symbol">▤</div><div class="resource-title"><p class="eyebrow">COLLECTION</p><h1>' + esc(collection.name) + '</h1><p>' + ideas.length + (ideas.length === 1 ? ' idea' : ' ideas') + ' · A space to develop related thoughts.</p></div><div class="resource-actions"><button class="button button-secondary" data-action="rename-collection" data-id="' + esc(id) + '">Rename</button><button class="button button-quiet danger-text" data-action="delete-collection" data-id="' + esc(id) + '">Delete</button></div></section>' +
     '<section class="section-block"><div class="section-heading"><div><p class="eyebrow">BUILD ON THE THREAD</p><h2>Ideas in this collection</h2><p>Open any idea to give it a dedicated space.</p></div><span class="count-pill">' + ideas.length + ' TOTAL</span></div>' +
-    '<form id="idea-create-form" class="create-idea-panel"><div class="create-idea-heading"><span class="create-icon">＋</span><div><h3>Plant an idea</h3><p>Start with a title. Add context whenever you’re ready.</p></div></div><label class="visually-hidden" for="new-idea-title">Idea title</label><input id="new-idea-title" name="title" maxlength="120" placeholder="What’s the thought?" required><label class="visually-hidden" for="new-idea-note">Idea notes</label><textarea id="new-idea-note" name="note" maxlength="2000" rows="2" placeholder="A detail, question or possible next step…"></textarea><div class="form-actions"><input id="new-idea-tags" name="tags" maxlength="256" placeholder="Tags, separated by commas (optional)"><button class="button button-primary" type="submit">Save idea →</button></div><p id="tag-status" class="inline-status" role="status"></p></form>' +
+    '<form id="idea-create-form" class="create-idea-panel"><div class="create-idea-heading"><span class="create-icon">＋</span><div><h3>Plant an idea</h3><p>Start with a title. Add context whenever you’re ready.</p></div></div><label class="visually-hidden" for="new-idea-title">Idea title</label><input id="new-idea-title" name="title" maxlength="120" placeholder="What’s the thought?" required><label class="visually-hidden" for="new-idea-note">Idea notes</label><textarea id="new-idea-note" name="note" maxlength="2000" rows="2" placeholder="A detail, question or possible next step…"></textarea><div class="form-actions"><input id="new-idea-tags" name="tags" maxlength="256" placeholder="Tags, separated by commas (optional)"><button class="button button-secondary" type="button" data-action="suggest-tags">Suggest tags</button><button class="button button-primary" type="submit">Save idea →</button></div><p id="tag-status" class="inline-status" role="status"></p><div id="tag-suggestions" class="tag-suggestions" aria-label="Suggested tags"></div></form>' +
     (ideas.length ? '<div class="idea-grid">' + ideas.map(ideaCard).join("") + '</div>' : '<div class="empty-panel compact-empty"><h3>A fresh page</h3><p>This collection is ready for its first idea. Add one above or let AI suggest a starting set.</p></div>') + '</section>' +
     '<section class="collection-ai-panel"><div><p class="eyebrow">THINK WITH AI</p><h2>Find the next thread.</h2><p>Generate new ideas to expand this collection, or step back and see what connects.</p><p class="ai-note">' + (registered ? 'AI works with this collection’s content and saves generated ideas only to this collection.' : 'AI actions are available to registered accounts.') + '</p></div><div class="ai-action-stack"><button class="button button-primary" data-action="generate-ideas" data-id="' + esc(id) + '" ' + (!registered || !state.aiAvailable || state.aiBusy ? 'disabled' : '') + '>✧ Generate ideas</button><button class="button button-secondary" data-action="summarize" data-id="' + esc(id) + '" ' + (!registered || !state.aiAvailable || state.aiBusy || !ideas.length ? 'disabled' : '') + '>Summarise collection</button></div></section><section id="collection-ai-result" class="ai-output" hidden aria-live="polite"></section>';
 }
@@ -172,6 +172,35 @@ async function createIdea(event) {
   } catch (error) { $("#tag-status").textContent = error.message; }
   finally { submit.disabled = false; }
 }
+async function suggestTags(button) {
+  const form = button.closest("#idea-create-form");
+  const title = $("#new-idea-title", form).value.trim();
+  const note = $("#new-idea-note", form).value.trim();
+  const message = $("#tag-status", form);
+  const suggestions = $("#tag-suggestions", form);
+  if (!title && !note) { message.textContent = "Add a title or note first."; return; }
+  button.disabled = true;
+  message.textContent = "Finding useful tags…";
+  suggestions.replaceChildren();
+  try {
+    const result = await api("/api/ideas/tags", { method: "POST", body: JSON.stringify({ title, note }) });
+    for (const tag of result.tags) {
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "tag-pill tag-suggestion";
+      chip.textContent = "#" + tag;
+      chip.addEventListener("click", () => {
+        const input = $("#new-idea-tags", form);
+        const values = new Set(input.value.split(",").map(value => value.trim()).filter(Boolean));
+        values.add(tag);
+        input.value = [...values].join(", ");
+      });
+      suggestions.append(chip);
+    }
+    message.textContent = result.tags.length ? "Choose a suggestion to add it to this idea." : "No suggestions found.";
+  } catch (error) { message.textContent = error.message; }
+  finally { button.disabled = false; }
+}
 async function saveIdea(event) {
   event.preventDefault();
   const id = route().id;
@@ -265,6 +294,7 @@ async function handleAction(button) {
   if (action === "rename-collection") { const item = collectionById(id); if (item) openDialog({ title: "Rename collection", value: item.name, action, id }); }
   if (action === "delete-collection") await deleteCollection(id);
   if (action === "delete-idea") await deleteIdea(id);
+  if (action === "suggest-tags") await suggestTags(button);
   if (action === "discover-topics") await discoverTopics();
   if (action === "build-topic") await buildTopic(button);
   if (["improve","explore","summarize","generate-ideas"].includes(action)) await runAI(action,id);

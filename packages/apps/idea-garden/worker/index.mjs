@@ -231,7 +231,7 @@ export function createWorker({ fetcher = fetch, capabilitiesFactory = createCapa
             }
             return Response.json({ topic: { title, description }, collection, ideas: createdIdeas }, { status: 201, headers: { "cache-control": "no-store" } });
           }
-          const collectionIdeasMatch = url.pathname.match(/^\\/api\\/ai\\/collections\\/([^/]+)\\/ideas$/);
+          const collectionIdeasMatch = url.pathname.match(/^\/api\/ai\/collections\/([^/]+)\/ideas$/);
           if (collectionIdeasMatch) {
             const collectionId = decodeURIComponent(collectionIdeasMatch[1]);
             const collections = await capabilities.invoke("data.select", { table: "collections", filters: { id: collectionId }, limit: 1, userId: auth.userId });
