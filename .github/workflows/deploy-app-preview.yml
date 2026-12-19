@@ -260,7 +260,7 @@ jobs:
 
             const { execFileSync } = require("node:child_process");
             const { readFileSync } = require("node:fs");
-            execFileSync(process.execPath, [
+            execFileSync("node", [
               "packages/platform/bin/platform.mjs", "deploy-artifact",
               "--app", "source/" + appPath,
               "--environment", "preview",

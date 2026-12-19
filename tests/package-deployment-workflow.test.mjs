@@ -22,12 +22,10 @@ test("package Preview requires exact PR and package validation", () => {
   assert.match(preview, /actions\/upload-artifact@v4/);
   assert.match(preview, /actions\/download-artifact@v4/);
   assert.match(preview, /deploy-artifact/);
+  assert.match(preview, /execFileSync\("node"/);
   assert.doesNotMatch(preview, /platform\.mjs deploy --app/);
   assert.match(preview, /--ignore-scripts/);
   assert.ok(preview.indexOf("Final PR freshness check and deploy tested Preview artifact") > preview.indexOf("Download the tested application artifact"));
-  assert.match(preview, /api\/ideas\/tags/);
-  assert.match(preview, /cf-turnstile/);
-  assert.match(preview, /sourceCommit/);
   assert.match(preview, /api\/ideas\/tags/);
   assert.match(preview, /cf-turnstile/);
   assert.match(preview, /sourceCommit/);
@@ -72,6 +70,7 @@ test("Production requires confirmation, exact Main validation and freshness", ()
   assert.match(production, /actions\/upload-artifact@v4/);
   assert.match(production, /actions\/download-artifact@v4/);
   assert.match(production, /deploy-artifact/);
+  assert.match(production, /execFileSync\("node"/);
   assert.ok(production.indexOf("Final Main freshness check and deploy tested Production artifact") > production.indexOf("Download the tested Production artifact"));
   assert.match(production, /api\/ideas\/tags/);
   assert.match(production, /cf-turnstile/);
