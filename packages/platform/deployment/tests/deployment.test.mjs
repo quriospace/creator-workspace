@@ -1,0 +1,2 @@
+import assert from "node:assert/strict";import test from "node:test";import {resolveProfile} from "@creator-workspace/platform-contracts";
+test("requires explicit deployment profiles",()=>{const c={deployment:{profiles:{preview:{configFile:"preview"},production:{configFile:"prod"}}}};assert.equal(resolveProfile(c,"preview").name,"preview");assert.throws(()=>resolveProfile(c,undefined),/explicit preview or production/);});

@@ -3,134 +3,77 @@ on:
   workflow_dispatch:
     inputs:
       application:
-        description: Application package path
+        description: Application ID or packages/apps/<directory>
         required: true
         type: string
-        default: packages/apps/idea-garden
-      environment:
-        description: Target database environment
+      profile:
+        description: Target environment profile
         required: true
         type: choice
-        options: [development, production]
-      source_pr:
-        description: Optional PR number containing the application and migration implementation (Development only)
-        required: false
-        type: string
+        options: [preview, production]
+      operation:
+        description: Plan pending migrations or apply them
+        required: true
+        type: choice
+        options: [plan, apply]
       confirmation:
-        description: Type MIGRATE to explicitly authorize schema changes
+        description: Enter PLAN for a plan or MIGRATE to apply
         required: true
         type: string
 permissions: {}
 concurrency:
-  group: application-migrations-${{ inputs.environment }}
+  group: application-migrations-${{ inputs.profile }}
   cancel-in-progress: false
 jobs:
   migrate:
-    if: github.ref == 'refs/heads/main' && inputs.confirmation == 'MIGRATE'
-    runs-on: ubuntu-latest
-    environment: ${{ inputs.environment == 'development' && 'Development' || 'Production' }}
+    if: ${{ github.ref == 'refs/heads/main' && ((inputs.operation == 'plan' && inputs.confirmation == 'PLAN') || (inputs.operation == 'apply' && inputs.confirmation == 'MIGRATE')) }}
+    runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
+    environment: ${{ inputs.profile == 'preview' && 'Development' || 'Production' }}
     permissions:
+      checks: read
       contents: read
-      pull-requests: read
     steps:
-      - name: Resolve and pin the trusted source revision
-        id: source
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SOURCE_PR: ${{ inputs.source_pr }}
-          TARGET_ENVIRONMENT: ${{ inputs.environment }}
-        run: |
-          if [ -z "$SOURCE_PR" ]; then
-            echo "sha=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
-            echo "Using the workflow's main-branch revision: $GITHUB_SHA"
-            exit 0
-          fi
-
-          if [ "$TARGET_ENVIRONMENT" != "development" ]; then
-            echo "Pre-merge source PR migrations are restricted to Development."
-            exit 1
-          fi
-          if ! [[ "$SOURCE_PR" =~ ^[0-9]+$ ]]; then
-            echo "source_pr must be a pull request number."
-            exit 1
-          fi
-
-          gh api "repos/$GITHUB_REPOSITORY/pulls/$SOURCE_PR" > "$RUNNER_TEMP/source-pr.json"
-          state=$(jq -r '.state' "$RUNNER_TEMP/source-pr.json")
-          merged=$(jq -r '.merged' "$RUNNER_TEMP/source-pr.json")
-          base_ref=$(jq -r '.base.ref' "$RUNNER_TEMP/source-pr.json")
-          base_repo=$(jq -r '.base.repo.full_name' "$RUNNER_TEMP/source-pr.json")
-          head_repo=$(jq -r '.head.repo.full_name // empty' "$RUNNER_TEMP/source-pr.json")
-          head_sha=$(jq -r '.head.sha' "$RUNNER_TEMP/source-pr.json")
-
-          if [ "$base_ref" != "main" ] || [ "$base_repo" != "$GITHUB_REPOSITORY" ]; then
-            echo "Source PR must target this repository's main branch."
-            exit 1
-          fi
-          if [ "$head_repo" != "$GITHUB_REPOSITORY" ]; then
-            echo "Fork pull requests cannot be used as migration sources."
-            exit 1
-          fi
-          if [ "$state" != "open" ] && [ "$merged" != "true" ]; then
-            echo "Source PR must be open or merged."
-            exit 1
-          fi
-          if ! [[ "$head_sha" =~ ^[0-9a-f]{40}$ ]]; then
-            echo "GitHub returned an invalid source PR head SHA."
-            exit 1
-          fi
-
-          echo "sha=$head_sha" >> "$GITHUB_OUTPUT"
-          echo "Resolved source PR #$SOURCE_PR to current head $head_sha and pinned it for this run."
       - uses: actions/checkout@v4
         with:
-          ref: ${{ steps.source.outputs.sha }}
-          path: source
+          ref: ${{ github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Validate selected application path and migration declaration
+      - name: Resolve selected application and validate migration contract
+        id: resolve
         env:
-          APP_PATH: ${{ inputs.application }}
-        run: |
-          if ! [[ "$APP_PATH" =~ ^packages/apps/[a-z0-9][a-z0-9-]*$ ]]; then
-            echo "Application must be a package path under packages/apps/."
-            exit 1
-          fi
-          test -f "source/$APP_PATH/package.json"
-          node --input-type=module - "$APP_PATH" <<'NODE'
-          import { readFile } from "node:fs/promises";
-          const path = "source/" + process.argv[2] + "/package.json";
-          const manifest = JSON.parse(await readFile(path, "utf8"));
-          const data = manifest.creatorWorkspace?.data;
-          if (!data || typeof data.provider !== "string" || typeof data.schema !== "string" || typeof data.migrations !== "string") {
-            throw new Error("Selected application does not declare a complete database migration configuration.");
-          }
-          NODE
-      - name: Install selected application and platform dependencies
+          APP_SELECTOR: ${{ inputs.application }}
+          REQUIRE_MIGRATIONS: "true"
+        run: node .github/scripts/resolve-app.mjs
+      - name: Install selected application dependency graph
         env:
-          APP_PATH: ${{ inputs.application }}
-        run: |
-          cd source
-          npm install --prefix packages/providers/supabase-data --no-audit --no-fund
-          npm install --prefix "$APP_PATH" --no-audit --no-fund
-          npm install --prefix packages/platform --no-audit --no-fund
-      - name: Apply only pending migrations for the explicitly selected target
+          APP_PATH: ${{ steps.resolve.outputs.app_path }}
+        run: npm install --prefix "$APP_PATH" --no-audit --no-fund
+      - name: Recheck main revision and package validation before migration
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const {data:ref}=await github.rest.git.getRef({owner:context.repo.owner,repo:context.repo.repo,ref:"heads/main"});
+            if(ref.object.sha!==context.sha)throw new Error("main advanced after this migration was dispatched.");
+            const {data}=await github.rest.checks.listForRef({owner:context.repo.owner,repo:context.repo.repo,ref:context.sha,per_page:100});
+            const check=data.check_runs.filter(item=>item.name==="package-contracts"&&item.app?.slug==="github-actions"&&item.head_sha===context.sha).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))[0];
+            if(!check||check.status!=="completed"||check.conclusion!=="success")throw new Error("Exact-commit package validation is not successful.");
+      - name: Run explicitly requested migration operation
         env:
-          APP_PATH: ${{ inputs.application }}
-          TARGET_ENVIRONMENT: ${{ inputs.environment }}
-          DATA_DEVELOPMENT_DATABASE_URL: ${{ inputs.environment == 'development' && secrets.DATA_DATABASE_URL || '' }}
-          DATA_PRODUCTION_DATABASE_URL: ${{ inputs.environment == 'production' && secrets.DATA_DATABASE_URL || '' }}
-        run: |
-          cd source
-          node --input-type=module <<'NODE'
-          const key = "DATA_" + process.env.TARGET_ENVIRONMENT.toUpperCase() + "_DATABASE_URL";
-          const value = process.env[key];
-          if (!value) throw new Error(key + " is not configured.");
-          const url = new URL(value);
-          if (/^db\..+\.supabase\.co$/i.test(url.hostname)) {
-            throw new Error("The Supabase direct database endpoint is IPv6-only by default and is not reachable from GitHub-hosted runners. Set the GitHub Environment DATA_DATABASE_URL to the Supabase shared Session pooler connection string (port 5432).");
-          }
-          NODE
-          node packages/platform/bin/platform.mjs migrate --app "$APP_PATH" --environment "$TARGET_ENVIRONMENT"
+          APP_PATH: ${{ steps.resolve.outputs.app_path }}
+          RESULT_FILE: ${{ runner.temp }}/migration-result.json
+          SOURCE_COMMIT: ${{ github.sha }}
+          DATA_DATABASE_URL: ${{ secrets.DATA_DATABASE_URL }}
+        run: node packages/platform/cli/bin/cw.mjs migrate ${{ inputs.operation }} --app "$APP_PATH" --profile ${{ inputs.profile }} --result-file "$RESULT_FILE"
+
+      - name: Preserve migration operation journal and result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-migration-operation-${{ steps.resolve.outputs.app_id }}-${{ github.run_id }}
+          path: |
+            ${{ steps.resolve.outputs.app_path }}/.creator-workspace/operations.jsonl
+            ${{ runner.temp }}/migration-result.json
+          if-no-files-found: ignore
+          retention-days: 7

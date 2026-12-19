@@ -1,0 +1,23 @@
+{
+  "name": "@creator-workspace/platform-cli",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.mjs",
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "cw": "./bin/cw.mjs"
+  },
+  "dependencies": {
+    "@creator-workspace/platform-build": "file:../build",
+    "@creator-workspace/platform-deployment": "file:../deployment",
+    "@creator-workspace/platform-testing": "file:../testing",
+    "@creator-workspace/platform-migrations": "file:../migrations",
+    "@creator-workspace/platform-contracts": "file:../contracts"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  }
+}

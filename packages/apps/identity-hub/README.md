@@ -37,15 +37,20 @@ All participating app hosts must be HTTPS subdomains of the configured cookie do
 - The browser-visible identity profile is not authorization. Database access must later enforce user and application ownership server-side with RLS.
 - Supabase CAPTCHA is configured in Supabase Auth with Cloudflare Turnstile. The CAPTCHA secret stays in Supabase; only the public site key is included in the Hub build.
 
-## Deployment
+## Build and deployment
 
-Deploy `packages/apps/identity-hub` before consumer applications. Configure:
+Install the app dependencies, then use the app-owned scripts:
 
-- `IDENTITY_PROVIDER_URL`
-- `IDENTITY_PROVIDER_PUBLISHABLE_KEY`
-- `IDENTITY_TURNSTILE_SITE_KEY` (public build-time setting)
-- `IDENTITY_COOKIE_DOMAIN`
-- `IDENTITY_ALLOWED_APP_ORIGINS`
-- `IDENTITY_COOKIE_SECRET` (private Worker secret, at least 32 characters)
+```sh
+npm install
+npm test
+npm run build
+npm run deploy:preview
+npm run test:live:preview
+```
 
-The consumer app also configures the Hub browser URL and `IDENTITY_HUB_HOST` for the Service Binding request context.
+The app declares separate `preview` and `production` profiles. Preview uses `wrangler.preview.jsonc` and the Development GitHub Environment; Production uses `wrangler.jsonc` and the protected Production GitHub Environment. The deployment operation consumes an already-built `dist/` artifact. It does not run app build code while deployment credentials are present.
+
+Build-time public settings use `APP_CONFIG_IDENTITY_PROVIDER_URL`, `APP_CONFIG_IDENTITY_PROVIDER_PUBLISHABLE_KEY` and `APP_CONFIG_IDENTITY_TURNSTILE_SITE_KEY`. Runtime Worker variables are `IDENTITY_PROVIDER_URL`, `IDENTITY_PROVIDER_PUBLISHABLE_KEY`, `IDENTITY_COOKIE_DOMAIN` and `IDENTITY_ALLOWED_APP_ORIGINS`. `IDENTITY_COOKIE_SECRET` is a private Worker secret of at least 32 characters. Preview and Production use separate cookie-domain/profile configuration and credentials.
+
+The consumer app also configures the Hub browser URL and `IDENTITY_HUB_HOST` for the Service Binding request context. See [Platform operations](../../../docs/PLATFORM_OPERATIONS.md).

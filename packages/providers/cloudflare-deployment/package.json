@@ -1,6 +1,6 @@
 {
   "name": "@creator-workspace/provider-cloudflare-deployment",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "exports": {
@@ -8,13 +8,14 @@
     "./package.json": "./package.json"
   },
   "creatorWorkspaceProvider": {
-    "contractVersion": 1,
-    "id": "cloudflare"
+    "contractVersion": 2,
+    "id": "cloudflare-deployment"
   },
   "scripts": {
     "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {
+    "@creator-workspace/platform-contracts": "file:../../platform/contracts",
     "wrangler": "4.136.3"
   }
 }

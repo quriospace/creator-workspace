@@ -1,0 +1,17 @@
+{
+  "name": "@creator-workspace/platform-deployment",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.mjs",
+    "./package.json": "./package.json"
+  },
+  "dependencies": {
+    "@creator-workspace/platform-contracts": "file:../contracts",
+    "@creator-workspace/platform-build": "file:../build"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  }
+}

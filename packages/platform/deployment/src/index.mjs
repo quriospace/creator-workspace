@@ -1,0 +1,1 @@
+export { deployApplication } from "./deployment.mjs";

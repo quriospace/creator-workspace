@@ -1,0 +1,4 @@
+import assert from "node:assert/strict";import test from "node:test";import {parseArguments} from "../src/cli.mjs";
+test("parses operation and profile options",()=>{assert.deepEqual(parseArguments(["deploy","--profile","preview","--artifact","dist"]),{command:"deploy",mode:undefined,options:{profile:"preview",artifact:"dist"}});});
+test("parses migration plan and apply as explicit subcommands",()=>{assert.equal(parseArguments(["migrate","plan","--profile","preview"]).mode,"plan");assert.equal(parseArguments(["migrate","apply","--profile","production"]).mode,"apply");});
+test("rejects missing option values",()=>{assert.throws(()=>parseArguments(["deploy","--profile"]),/requires a value/);});
