@@ -12,7 +12,7 @@ import ideaTagsPackageManifest from "@creator-workspace/capability-idea-tags/pac
 import turnstilePackageManifest from "@creator-workspace/capability-turnstile/package.json" with { type: "json" };
 import dataPackageManifest from "@creator-workspace/capability-data/package.json" with { type: "json" };
 import aiPackageManifest from "@creator-workspace/capability-ai/package.json" with { type: "json" };
-import { COLLECTION_SUMMARY_PROMPT, IDEA_EXPLORATION_PROMPT, IDEA_IMPROVEMENT_PROMPT, IDEA_TOPIC_DISCOVERY_PROMPT, IDEA_GARDEN_SEED_PROMPT } from "./ai-prompts.mjs";
+import { COLLECTION_SUMMARY_PROMPT, IDEA_EXPLORATION_PROMPT, IDEA_IMPROVEMENT_PROMPT, IDEA_TOPIC_DISCOVERY_PROMPT, IDEA_GARDEN_SEED_PROMPT, COLLECTION_IDEA_GENERATION_PROMPT } from "./ai-prompts.mjs";
 
 function parseAIJson(text) {
   const normalized = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
@@ -49,6 +49,19 @@ function validateGardenSeed(value) {
     return { title, note };
   });
   return { collectionName, ideas };
+}
+
+function validateGeneratedIdeas(value) {
+  if (!Array.isArray(value?.ideas) || value.ideas.length !== 5) throw new Error("AI returned an invalid idea set.");
+  const seen = new Set();
+  return value.ideas.map(idea => {
+    const title = typeof idea?.title === "string" ? idea.title.trim() : "";
+    const note = typeof idea?.note === "string" ? idea.note.trim() : "";
+    const key = title.toLocaleLowerCase();
+    if (title.length < 3 || title.length > 120 || note.length < 20 || note.length > 500 || seen.has(key)) throw new Error("AI returned an invalid idea set.");
+    seen.add(key);
+    return { title, note };
+  });
 }
 
 const packages = {
@@ -218,6 +231,37 @@ export function createWorker({ fetcher = fetch, capabilitiesFactory = createCapa
             }
             return Response.json({ topic: { title, description }, collection, ideas: createdIdeas }, { status: 201, headers: { "cache-control": "no-store" } });
           }
+          const collectionIdeasMatch = url.pathname.match(/^\\/api\\/ai\\/collections\\/([^/]+)\\/ideas$/);
+          if (collectionIdeasMatch) {
+            const collectionId = decodeURIComponent(collectionIdeasMatch[1]);
+            const collections = await capabilities.invoke("data.select", { table: "collections", filters: { id: collectionId }, limit: 1, userId: auth.userId });
+            const collection = collections[0];
+            if (!collection) return Response.json({ error: "Collection not found." }, { status: 404, headers: { "cache-control": "no-store" } });
+            const result = await capabilities.invoke("ai.generate", {
+              messages: [
+                { role: "system", content: COLLECTION_IDEA_GENERATION_PROMPT },
+                { role: "user", content: JSON.stringify({ collection: collection.name }) }
+              ],
+              options: { temperature: 0.72, maxOutputTokens: 768 }
+            });
+            let ideas;
+            try { ideas = validateGeneratedIdeas(parseAIJson(result.text)); }
+            catch { return Response.json({ error: "AI could not create a usable set of ideas. Please try again." }, { status: 502, headers: { "cache-control": "no-store" } }); }
+            const createdIdeas = [];
+            try {
+              for (const idea of ideas) {
+                const rows = await capabilities.invoke("data.insert", {
+                  table: "ideas", values: { title: idea.title, note: idea.note, collection_id: collectionId }, userId: auth.userId
+                });
+                if (!rows[0]?.id) throw new Error("A generated idea could not be saved.");
+                createdIdeas.push(rows[0]);
+              }
+            } catch {
+              await Promise.all(createdIdeas.map(idea => capabilities.invoke("data.delete", { table: "ideas", id: idea.id, userId: auth.userId }).catch(() => {})));
+              return Response.json({ error: "The generated ideas could not all be saved. Cleanup was attempted; refresh the collection before retrying." }, { status: 503, headers: { "cache-control": "no-store" } });
+            }
+            return Response.json({ ideas: createdIdeas }, { status: 201, headers: { "cache-control": "no-store" } });
+          }
           const ideaMatch = url.pathname.match(/^\/api\/ai\/ideas\/([^/]+)\/(improve|explore)$/);
           if (ideaMatch) {
             const ideaId = decodeURIComponent(ideaMatch[1]);
@@ -363,7 +407,14 @@ export function createWorker({ fetcher = fetch, capabilitiesFactory = createCapa
               if (note.length > 2000) return Response.json({ error: "Idea note must be 2,000 characters or fewer." }, { status: 400 });
               values.note = note;
             }
-            if (!Object.keys(values).length) return Response.json({ error: "Provide a title or note to update." }, { status: 400 });
+            if (typeof input.collectionId === "string") {
+              const collectionId = input.collectionId.trim();
+              if (!collectionId) return Response.json({ error: "Choose a collection for this idea." }, { status: 400 });
+              const collections = await invoke("select", { table: "collections", filters: { id: collectionId }, limit: 1 });
+              if (!collections.length) return Response.json({ error: "Collection not found." }, { status: 404 });
+              values.collection_id = collectionId;
+            }
+            if (!Object.keys(values).length) return Response.json({ error: "Provide a title, note or collection to update." }, { status: 400 });
             const rows = await invoke("update", { table: "ideas", id, values });
             return rows.length ? Response.json({ idea: rows[0] }, { headers: { "cache-control": "no-store" } }) : Response.json({ error: "Idea not found." }, { status: 404 });
           }

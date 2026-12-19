@@ -261,3 +261,48 @@ test("AI-disabled environments return unavailable without invoking generation", 
   assert.equal(response.status, 503);
   assert.equal(generated, false);
 });
+
+test("collection idea generation saves five validated ideas only to the selected user's collection", async () => {
+  const calls = [];
+  let number = 0;
+  const app = createTestApp(async (service, input) => {
+    calls.push({ service, input });
+    if (service === "ai.status") return { available: true };
+    if (service === "data.select") return [{ id: "collection-1", name: "Community experiments" }];
+    if (service === "ai.generate") return { text: JSON.stringify({ ideas: Array.from({ length: 5 }, (_, index) => ({
+      title: "Experiment " + (index + 1), note: "A practical way to test this idea with a small group of people."
+    })) }) };
+    if (service === "data.insert") return [{ id: "generated-" + (++number), ...input.values }];
+    throw new Error("Unexpected service: " + service);
+  });
+  const cookie = await gateCookie(app);
+  const response = await app.fetch(new Request("https://example.test/api/ai/collections/collection-1/ideas", {
+    method: "POST", headers: { cookie: cookie + "; cw_identity=registered" }
+  }), identityEnvironment(false));
+  assert.equal(response.status, 201);
+  assert.equal((await response.json()).ideas.length, 5);
+  const inserts = calls.filter(call => call.service === "data.insert");
+  assert.equal(inserts.length, 5);
+  assert.ok(inserts.every(call => call.input.userId === "11111111-1111-4111-8111-111111111111"));
+  assert.ok(inserts.every(call => call.input.values.collection_id === "collection-1"));
+});
+
+test("idea updates can move an idea only into a collection owned by the same identity", async () => {
+  const calls = [];
+  const app = createTestApp(async (service, input) => {
+    calls.push({ service, input });
+    if (service === "data.select") return [{ id: "collection-2", name: "Another collection" }];
+    if (service === "data.update") return [{ id: input.id, ...input.values }];
+    throw new Error("Unexpected service: " + service);
+  });
+  const cookie = await gateCookie(app);
+  const response = await app.fetch(new Request("https://example.test/api/garden/ideas/idea-1", {
+    method: "PATCH", headers: { cookie: cookie + "; cw_identity=registered", "content-type": "application/json" },
+    body: JSON.stringify({ collectionId: "collection-2" })
+  }), identityEnvironment(false));
+  assert.equal(response.status, 200);
+  assert.equal(calls[0].input.userId, "11111111-1111-4111-8111-111111111111");
+  assert.deepEqual(calls[0].input.filters, { id: "collection-2" });
+  assert.equal(calls[1].input.values.collection_id, "collection-2");
+  assert.equal(calls[1].input.userId, "11111111-1111-4111-8111-111111111111");
+});
