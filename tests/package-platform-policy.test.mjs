@@ -21,24 +21,30 @@ async function runtimeClosure(relative) {
   return seen;
 }
 
-test("Preview validates exact PR HEAD and deploys the merge revision with Development-only credentials", async () => {
-  const content = await workflow("deploy-app-preview.yml");
-  const build = content.slice(content.indexOf("  build:"), content.indexOf("  deploy:"));
-  const deploy = content.slice(content.indexOf("  deploy:"), content.indexOf("  live-test:"));
-  const live = content.slice(content.indexOf("  live-test:"));
-  assert.match(content, /head_sha===pr\.head\.sha/);
-  assert.match(content, /app_id/);
-  assert.match(content, /merge_sha/);
-  assert.match(content, /environment: Development/);
-  assert.match(content, /cloudflare-app-preview/);
-  assert.match(build, /\.creator-workspace-artifact\.json/);
-  assert.doesNotMatch(build, /secrets\./);
-  assert.match(deploy, /ref: \$\{\{ needs\.authorize\.outputs\.merge_sha \}\}/);
-  assert.match(deploy, /node packages\/platform\/cli\/bin\/cw\.mjs deploy --app/);
-  assert.match(deploy, /secrets\.CLOUDFLARE_API_TOKEN/);
-  assert.match(deploy, /app_id == 'idea-garden' && secrets\.SUPABASE_SERVICE_ROLE_KEY/);
-  assert.doesNotMatch(deploy, /deploy-app-preview\.mjs|SOURCE_APP_PATH|--trusted-app/);
-  assert.doesNotMatch(live, /secrets\./);
+test("Preview authorizes the exact PR HEAD and delegates deployment to the shared executor", async () => {
+  const entry = await workflow("deploy-app-preview.yml");
+  const shared = await workflow("deploy-app.yml");
+  const build = shared.slice(shared.indexOf("  preview-build:"), shared.indexOf("  preview-deploy:"));
+  const deploy = shared.slice(shared.indexOf("  preview-deploy:"), shared.indexOf("  preview-live-test:"));
+  const live = shared.slice(shared.indexOf("  preview-live-test:"), shared.indexOf("  production:"));
+  assert.match(entry, /head_sha===pr\\.head\\.sha/);
+  assert.match(entry, /app_id/);
+  assert.match(entry, /merge_sha/);
+  assert.match(entry, /profile: preview/);
+  assert.match(entry, /source_ref: \\$\\{\\{ needs\\.authorize\\.outputs\\.merge_sha \\}\\}/);
+  assert.match(entry, /trusted_ref: \\$\\{\\{ needs\\.authorize\\.outputs\\.base_sha \\}\\}/);
+  assert.match(build, /environment: Development/);
+  assert.match(deploy, /environment: Development/);
+  assert.match(deploy, /cloudflare-app-preview/);
+  assert.match(build, /\\.creator-workspace-artifact\\.json/);
+  assert.doesNotMatch(build, /secrets\\./);
+  assert.match(deploy, /node \\.github\\/scripts\\/deploy-app-preview\\.mjs/);
+  assert.match(deploy, /secrets\\.CLOUDFLARE_API_TOKEN/);
+  assert.match(deploy, /EXPECTED_HEAD/);
+  assert.match(deploy, /EXPECTED_BASE/);
+  assert.match(deploy, /EXPECTED_MERGE/);
+  assert.doesNotMatch(deploy.slice(0, deploy.indexOf("      - name: Deploy validated PR artifact")), /secrets\\./);
+  assert.doesNotMatch(live, /secrets\\./);
   assert.match(live, /test:live/);
 });
 
@@ -63,7 +69,7 @@ test("Preview and Production migrations have fixed entry points and share one ex
 });
 
 test("application installs follow only the selected package dependency graph", async () => {
-  for (const file of ["deploy-app-preview.yml", "deploy-app-production.yml", "migrate-app.yml"]) {
+  for (const file of ["deploy-app.yml", "migrate-app.yml"]) {
     const content = await workflow(file);
     assert.match(content, /npm install --prefix "\$APP_PATH"/);
     assert.doesNotMatch(content, /for provider in cloudflare-deployment/);
