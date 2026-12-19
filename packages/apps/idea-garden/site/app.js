@@ -459,13 +459,15 @@ async function runAI(action, id) {
   if (!output) { state.aiBusy = false; return; }
   output.hidden = false;
   output.innerHTML = aiLoadingMarkup();
+  let actionCompleted = false;
   try {
     let result;
     if (action === "summarize") result = await api("/api/ai/collections/" + encodeURIComponent(id) + "/summary", { method: "POST" });
     else if (action === "generate-ideas") result = await api("/api/ai/collections/" + encodeURIComponent(id) + "/ideas", { method: "POST" });
     else result = await api("/api/ai/ideas/" + encodeURIComponent(id) + "/" + action, { method: "POST" });
+    actionCompleted = true;
     if (action === "generate-ideas") {
-      await loadGarden();
+      await loadGarden({ throwOnError: true });
       const refreshedOutput = $("#collection-ai-result");
       if (refreshedOutput) {
         refreshedOutput.hidden = false;
@@ -476,8 +478,13 @@ async function runAI(action, id) {
       state.pendingAI = action === "improve" ? { id, text: result.text } : null;
       output.innerHTML = '<div class="ai-output-head"><span class="eyebrow">' + esc(heading.toUpperCase()) + '</span><button class="text-action" data-action="dismiss-ai">Dismiss</button></div><div class="ai-output-text">' + esc(result.text).replace(/\n/g,"<br>") + '</div>' + (action === "improve" ? '<button class="button button-primary apply-ai" data-action="apply-ai">Apply improved note</button>' : '') + (result.includedIdeas ? '<p class="ai-note">Based on ' + result.includedIdeas + ' recent ideas.</p>' : '');
     }
-  } catch (error) { output.innerHTML = '<div class="ai-output-head"><span class="eyebrow">AI COULDN’T COMPLETE THIS</span></div><p>' + esc(error.message) + '</p><button class="button button-secondary" data-action="retry-ai" data-id="' + esc(id) + '" data-kind="' + esc(action) + '">Try again</button>'; }
-  finally {
+  } catch (error) {
+    if (action === "generate-ideas" && actionCompleted) {
+      output.innerHTML = '<div class="ai-output-head"><span class="eyebrow">IDEAS CREATED</span></div><p>The ideas were saved, but the collection could not be refreshed. Reload the page before generating more ideas.</p>';
+    } else {
+      output.innerHTML = '<div class="ai-output-head"><span class="eyebrow">AI COULDN’T COMPLETE THIS</span></div><p>' + esc(error.message) + '</p><button class="button button-secondary" data-action="retry-ai" data-id="' + esc(id) + '" data-kind="' + esc(action) + '">Try again</button>';
+    }
+  } finally {
     state.aiBusy = false;
     page.querySelectorAll('[data-action="improve"],[data-action="explore"],[data-action="summarize"],[data-action="generate-ideas"]').forEach(button => { button.disabled = !state.aiAvailable; });
   }
@@ -487,13 +494,16 @@ async function applyAI(button) {
   const originalLabel = button.textContent;
   button.disabled = true;
   button.innerHTML = '<span class="button-spinner" aria-hidden="true"></span> Applying…';
+  let applied = false;
   try {
     await api("/api/garden/ideas/" + encodeURIComponent(state.pendingAI.id), { method: "PATCH", body: JSON.stringify({ note: state.pendingAI.text }) });
+    applied = true;
     state.pendingAI = null;
-    await loadGarden();
+    await loadGarden({ throwOnError: true });
     showStatus("The improved note has been applied.");
-  } catch (error) { showStatus(error.message, true); }
-  finally {
+  } catch (error) {
+    showStatus(applied ? "The improved note was saved, but the workspace could not refresh. Reload the page to see the update." : error.message, true);
+  } finally {
     button.disabled = false;
     button.textContent = originalLabel;
   }
@@ -514,12 +524,23 @@ async function buildTopic(button) {
   const topic = { title: button.dataset.title, description: button.dataset.description };
   button.disabled = true;
   button.textContent = "Building…";
+  let created = false;
   try {
     const result = await api("/api/ai/topics/build", { method: "POST", body: JSON.stringify({ topic }) });
-    await loadGarden();
+    created = true;
+    await loadGarden({ throwOnError: true });
     location.hash = "#/collections/" + encodeURIComponent(result.collection.id);
     showStatus("Created " + result.collection.name + " with " + result.ideas.length + " starter ideas.");
-  } catch (error) { button.disabled = false; button.textContent = "Build this garden →"; showStatus(error.message, true); }
+  } catch (error) {
+    if (created) {
+      button.textContent = "Garden created";
+      showStatus("The starter garden was created, but the workspace could not refresh. Reload the page before trying again.", true);
+    } else {
+      button.disabled = false;
+      button.textContent = "Build this garden →";
+      showStatus(error.message, true);
+    }
+  }
 }
 async function handleAction(button) {
   const { action, id } = button.dataset;

@@ -108,7 +108,7 @@ footer{font-size:.76rem}
 
 
 /* Final workspace alignment */
-.breadcrumbs{justify-content:center;text-align:center;gap:14px}.breadcrumbs a,.breadcrumbs .crumb-current{align-items:center;text-align:center}.breadcrumbs .crumb-type{font-size:.58rem;line-height:1.2;letter-spacing:.12em}.breadcrumbs .crumb-label{font-size:.88rem;line-height:1.3}.breadcrumbs .crumb-separator{align-self:center}
+.breadcrumbs .crumb-type{font-size:.58rem;line-height:1.2;letter-spacing:.12em}.breadcrumbs .crumb-label{font-size:.88rem;line-height:1.3}.breadcrumbs .crumb-separator{align-self:center}
 .resource-card ul{border-bottom:0;padding-bottom:0;margin-bottom:0}.resource-card-actions{border-top:1px solid #f0f2ec}
 .idea-composer-heading h2{margin:0}.idea-composer .tag-field>label{color:#61715e;font-size:.84rem;font-weight:700}.idea-composer .tag-field .idea-tag-tools{width:100%}.idea-composer .tag-field .idea-tag-tools input{font-family:inherit;font-size:.86rem;font-weight:400}
 

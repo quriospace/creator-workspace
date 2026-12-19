@@ -60,7 +60,7 @@ test("identity refresh is serialized and signed-out state is explicit",()=>{asse
 
 test("idea forms bind submit handlers directly and recover protected mutations after Turnstile expiry",()=>{assert.ok(app.includes("function bindIdeaForms"));assert.ok(app.includes('createForm.addEventListener("submit", createIdea)'));assert.ok(app.includes('editForm.addEventListener("submit", saveIdea)'));assert.ok(app.includes("redirectForGate"));assert.ok(app.includes("resumePendingMutation"));assert.ok(app.includes("pendingMutationKey"));assert.ok(app.includes("redirectForIdentity"));assert.ok(app.includes("response.status === 401 && path.startsWith(\"/api/garden/\")"))});
 test("idea composer uses a distinct capture heading and a visibly labelled tags field",()=>{assert.ok(app.includes("Start with a thought"));assert.ok(app.includes("NEW IDEA"));assert.ok(app.includes('for="\' + tagInputId + \'">Tags</label>'))});
-test("breadcrumb and resource cards use centered hierarchy and a single divider before actions",()=>{assert.ok(css.includes(".breadcrumbs{justify-content:center;text-align:center"));assert.ok(css.includes(".breadcrumbs .crumb-type{font-size:.58rem"));assert.ok(css.includes(".resource-card ul{border-bottom:0"))});
+test("breadcrumbs remain left-aligned and vertically centered while resource cards separate actions",()=>{assert.ok(css.includes(".breadcrumbs{justify-content:flex-start;text-align:left;align-items:center}"));assert.ok(css.includes(".breadcrumbs .crumb-type{font-size:.58rem"));assert.ok(css.includes(".resource-card ul{border-bottom:0"))});
 
 test("idea submit handlers resolve the form element even when invoked by a delegated container",()=>{assert.ok(app.includes("function submittedForm(event, selector)"));assert.ok(app.includes("event.submitter?.form"));assert.ok(app.includes("event.target?.closest?.(selector)"));assert.ok(app.includes("candidate instanceof HTMLFormElement"));assert.ok(app.includes("document.querySelector(selector)"))});
 
@@ -87,4 +87,18 @@ test("applying an improved note disables the action and shows an applying spinne
   assert.ok(app.includes('button.innerHTML = \'<span class="button-spinner" aria-hidden="true"></span> Applying…\''));
   assert.ok(app.includes("finally {\n    button.disabled = false;"));
   assert.ok(app.includes("applyAI(button)"));
+});
+
+
+test("AI-created and applied changes require a successful garden refresh before showing completion", () => {
+  const runAI = app.slice(app.indexOf("async function runAI"), app.indexOf("async function applyAI"));
+  const applyAI = app.slice(app.indexOf("async function applyAI"), app.indexOf("async function discoverTopics"));
+  const buildTopic = app.slice(app.indexOf("async function buildTopic"), app.indexOf("async function handleAction"));
+  assert.ok(runAI.includes("await loadGarden({ throwOnError: true })"));
+  assert.ok(runAI.includes("actionCompleted"));
+  assert.ok(runAI.includes("Reload the page before generating more ideas"));
+  assert.ok(applyAI.includes("await loadGarden({ throwOnError: true })"));
+  assert.ok(applyAI.includes("The improved note was saved, but the workspace could not refresh"));
+  assert.ok(buildTopic.includes("await loadGarden({ throwOnError: true })"));
+  assert.ok(buildTopic.includes("The starter garden was created, but the workspace could not refresh"));
 });
