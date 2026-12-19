@@ -139,10 +139,25 @@ export function createWorker({ fetcher = fetch, capabilitiesFactory = createCapa
     return { userId: user.id };
   }
   async function readJson(request) {
-    if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) throw new Error("Expected application/json.");
+    if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) {
+      const error = new TypeError("Expected application/json."); error.status = 400; throw error;
+    }
     const text = await request.text();
-    if (text.length > 12_000) throw new Error("Request body is too large.");
-    return JSON.parse(text);
+    if (text.length > 12_000) { const error = new TypeError("Request body is too large."); error.status = 413; throw error; }
+    const value = JSON.parse(text);
+    if (!value || typeof value !== "object" || Array.isArray(value)) {
+      const error = new TypeError("Expected a JSON object."); error.status = 400; throw error;
+    }
+    return value;
+  }
+  function gardenErrorStatus(error) {
+    if (Number.isInteger(error?.status)) return error.status;
+    const message = String(error?.message || "");
+    if (/23505|duplicate key/i.test(message)) return 409;
+    if (/23503|foreign key/i.test(message)) return 400;
+    if (/Database (?:read|insert|update|delete) failed/.test(message)) return 503;
+    if (error instanceof SyntaxError || error instanceof TypeError) return 400;
+    return 500;
   }
   return {
     async fetch(request, env) {
@@ -164,6 +179,7 @@ export function createWorker({ fetcher = fetch, capabilitiesFactory = createCapa
       const securityResponse = await gate(request);
       if (securityResponse) return securityResponse;
       if (url.pathname === "/api/identity/session") return handleIdentitySession(request, env);
+      if (url.pathname === "/api/ai/status" && request.method !== "GET") return Response.json({ error: "Method not allowed." }, { status: 405, headers: { allow: "GET", "cache-control": "no-store" } });
       if (url.pathname === "/api/ai/status" && request.method === "GET") {
         const auth = await requirePermanentUser(request, env);
         if (auth.response) return auth.response;
@@ -321,13 +337,14 @@ export function createWorker({ fetcher = fetch, capabilitiesFactory = createCapa
           );
         }
       }
+      if (url.pathname === "/api/ideas/tags" && request.method !== "POST") return Response.json({ error: "Method not allowed." }, { status: 405, headers: { allow: "POST", "cache-control": "no-store" } });
       if (url.pathname === "/api/ideas/tags" && request.method === "POST") {
         try {
           const input = await readJson(request);
           const tags = await capabilities.invoke("ideas.suggestTags", input);
           return Response.json({ tags }, { headers: { "cache-control": "no-store" } });
         } catch (error) {
-          return Response.json({ error: error instanceof Error ? error.message : "Unable to suggest tags." }, { status: 400 });
+          return Response.json({ error: error instanceof Error ? error.message : "Unable to suggest tags." }, { status: gardenErrorStatus(error), headers: { "cache-control": "no-store" } });
         }
       }
       if (url.pathname.startsWith("/api/garden")) {
@@ -336,6 +353,9 @@ export function createWorker({ fetcher = fetch, capabilitiesFactory = createCapa
         const userId = auth.userId;
         const invoke = (operation, input) => capabilities.invoke("data." + operation, { ...input, userId });
         try {
+          if (url.pathname === "/api/garden" && request.method !== "GET") return Response.json({ error: "Method not allowed." }, { status: 405, headers: { allow: "GET", "cache-control": "no-store" } });
+          if (url.pathname === "/api/garden/collections" && request.method !== "POST") return Response.json({ error: "Method not allowed." }, { status: 405, headers: { allow: "POST", "cache-control": "no-store" } });
+          if (url.pathname === "/api/garden/ideas" && request.method !== "POST") return Response.json({ error: "Method not allowed." }, { status: 405, headers: { allow: "POST", "cache-control": "no-store" } });
           if (url.pathname === "/api/garden" && request.method === "GET") {
             const [collections, ideas, tags, links] = await Promise.all([
               invoke("select", { table: "collections", orderBy: "created_at" }),
@@ -350,9 +370,11 @@ export function createWorker({ fetcher = fetch, capabilitiesFactory = createCapa
             const name = typeof input.name === "string" ? input.name.trim() : "";
             if (!name || name.length > 80) return Response.json({ error: "Collection name must be between 1 and 80 characters." }, { status: 400 });
             const rows = await invoke("insert", { table: "collections", values: { name } });
+            if (!rows[0]?.id) throw new Error("Collection was not saved.");
             return Response.json({ collection: rows[0] }, { status: 201, headers: { "cache-control": "no-store" } });
           }
           const collectionMatch = url.pathname.match(/^\/api\/garden\/collections\/([^/]+)$/);
+          if (collectionMatch && !["PATCH", "DELETE"].includes(request.method)) return Response.json({ error: "Method not allowed." }, { status: 405, headers: { allow: "PATCH, DELETE", "cache-control": "no-store" } });
           if (collectionMatch && request.method === "PATCH") {
             const id = decodeURIComponent(collectionMatch[1]);
             const input = await readJson(request);
@@ -364,15 +386,18 @@ export function createWorker({ fetcher = fetch, capabilitiesFactory = createCapa
           if (collectionMatch && request.method === "DELETE") {
             const id = decodeURIComponent(collectionMatch[1]);
             const rows = await invoke("delete", { table: "collections", id });
-            return rows.length ? new Response(null, { status: 204 }) : Response.json({ error: "Collection not found." }, { status: 404 });
+            return rows.length ? new Response(null, { status: 204, headers: { "cache-control": "no-store" } }) : Response.json({ error: "Collection not found." }, { status: 404, headers: { "cache-control": "no-store" } });
           }
           if (url.pathname === "/api/garden/ideas" && request.method === "POST") {
             const input = await readJson(request);
             const title = typeof input.title === "string" ? input.title.trim() : "";
             const note = typeof input.note === "string" ? input.note.trim() : "";
             const collectionId = typeof input.collectionId === "string" ? input.collectionId : "";
-            const tagNames = [...new Set((Array.isArray(input.tags) ? input.tags : []).filter(tag => typeof tag === "string").map(tag => tag.trim().toLowerCase()).filter(Boolean))].slice(0, 8);
-            if (!title || title.length > 120 || note.length > 2000 || !collectionId || tagNames.some(tag => tag.length > 32)) return Response.json({ error: "Enter a valid idea, note and collection." }, { status: 400 });
+            if (Object.hasOwn(input, "tags") && (!Array.isArray(input.tags) || input.tags.some(tag => typeof tag !== "string"))) return Response.json({ error: "Tags must be supplied as a list of strings." }, { status: 400 });
+            const tagNames = [...new Set((Array.isArray(input.tags) ? input.tags : []).filter(tag => typeof tag === "string").map(tag => tag.trim().toLowerCase()).filter(Boolean))];
+            if (!title || title.length > 120 || note.length > 2000 || !collectionId || tagNames.length > 8 || tagNames.some(tag => tag.length > 32)) return Response.json({ error: "Enter a valid idea, note, collection and up to eight tags (32 characters each)." }, { status: 400 });
+            const collections = await invoke("select", { table: "collections", filters: { id: collectionId }, limit: 1 });
+            if (!collections.length) return Response.json({ error: "Collection not found." }, { status: 404, headers: { "cache-control": "no-store" } });
             const created = await invoke("insert", { table: "ideas", values: { title, note, collection_id: collectionId } });
             const idea = created[0];
             if (!idea) throw new Error("Idea was not saved.");
@@ -386,14 +411,16 @@ export function createWorker({ fetcher = fetch, capabilitiesFactory = createCapa
                   if (existing[0]) tags.push(existing[0]);
                 }
               }
-              if (tags.length) await invoke("insert", { table: "idea_tags", values: tags.map(tag => ({ idea_id: idea.id, tag_id: tag.id })) });
+              if (tags.length) await invoke("insert", { table: "idea_tags", values: tags.map(tag => ({ idea_id: idea.id, tag_id: tag.id })), onConflict: "idea_id,tag_id" });
               return Response.json({ idea, tags }, { status: 201, headers: { "cache-control": "no-store" } });
             } catch (error) {
               await invoke("delete", { table: "ideas", id: idea.id }).catch(() => {});
               throw error;
             }
           }
-          if (url.pathname.startsWith("/api/garden/ideas/") && request.method === "PATCH") {
+          const ideaMatch = url.pathname.match(/^\/api\/garden\/ideas\/([^/]+)$/);
+          if (ideaMatch && !["PATCH", "DELETE"].includes(request.method)) return Response.json({ error: "Method not allowed." }, { status: 405, headers: { allow: "PATCH, DELETE", "cache-control": "no-store" } });
+          if (ideaMatch && request.method === "PATCH") {
             const id = decodeURIComponent(url.pathname.slice("/api/garden/ideas/".length));
             const input = await readJson(request);
             const values = {};
@@ -414,32 +441,44 @@ export function createWorker({ fetcher = fetch, capabilitiesFactory = createCapa
               if (!collections.length) return Response.json({ error: "Collection not found." }, { status: 404 });
               values.collection_id = collectionId;
             }
-            const hasTags = Array.isArray(input.tags);
-            const tagNames = hasTags ? [...new Set(input.tags.filter(tag => typeof tag === "string").map(tag => tag.trim().toLowerCase()).filter(Boolean))].slice(0, 8) : [];
-            if (hasTags && tagNames.some(tag => tag.length > 32)) return Response.json({ error: "Tags must be 32 characters or fewer." }, { status: 400 });
+            const hasTags = Object.hasOwn(input, "tags");
+            if (hasTags && (!Array.isArray(input.tags) || input.tags.some(tag => typeof tag !== "string"))) return Response.json({ error: "Tags must be supplied as a list of strings." }, { status: 400 });
+            const tagNames = hasTags ? [...new Set(input.tags.filter(tag => typeof tag === "string").map(tag => tag.trim().toLowerCase()).filter(Boolean))] : [];
+            if (hasTags && (tagNames.length > 8 || tagNames.some(tag => tag.length > 32))) return Response.json({ error: "Use up to eight tags, each 32 characters or fewer." }, { status: 400 });
             if (!Object.keys(values).length && !hasTags) return Response.json({ error: "Provide a title, note or tags to update." }, { status: 400 });
-            const rows = Object.keys(values).length ? await invoke("update", { table: "ideas", id, values }) : await invoke("select", { table: "ideas", filters: { id }, limit: 1 });
-            if (!rows.length) return Response.json({ error: "Idea not found." }, { status: 404 });
+            const existingIdeas = await invoke("select", { table: "ideas", filters: { id }, limit: 1 });
+            if (!existingIdeas.length) return Response.json({ error: "Idea not found." }, { status: 404, headers: { "cache-control": "no-store" } });
             if (hasTags) {
-              const tags = [];
+              const currentLinks = await invoke("select", { table: "idea_tags", filters: { idea_id: id }, orderBy: "created_at" });
+              const currentTagIds = new Set(currentLinks.map(link => link.tag_id));
+              const desiredTags = [];
               for (const name of tagNames) {
                 const inserted = await invoke("insert", { table: "tags", values: { name }, onConflict: "user_id,name" });
-                if (inserted[0]) tags.push(inserted[0]);
-                else { const existing = await invoke("select", { table: "tags", filters: { name }, limit: 1 }); if (existing[0]) tags.push(existing[0]); }
+                if (inserted[0]) desiredTags.push(inserted[0]);
+                else {
+                  const existing = await invoke("select", { table: "tags", filters: { name }, limit: 1 });
+                  if (existing[0]) desiredTags.push(existing[0]);
+                }
               }
-              await invoke("delete", { table: "idea_tags", filters: { idea_id: id } });
-              if (tags.length) await invoke("insert", { table: "idea_tags", values: tags.map(tag => ({ idea_id: id, tag_id: tag.id })), onConflict: "idea_id,tag_id" });
+              const desiredTagIds = new Set(desiredTags.map(tag => tag.id));
+              const additions = desiredTags.filter(tag => !currentTagIds.has(tag.id));
+              if (additions.length) await invoke("insert", { table: "idea_tags", values: additions.map(tag => ({ idea_id: id, tag_id: tag.id })), onConflict: "idea_id,tag_id" });
+              const removals = [...currentTagIds].filter(tagId => !desiredTagIds.has(tagId));
+              for (const tagId of removals) await invoke("delete", { table: "idea_tags", filters: { idea_id: id, tag_id: tagId } });
             }
+            const rows = Object.keys(values).length ? await invoke("update", { table: "ideas", id, values }) : existingIdeas;
+            if (!rows.length) return Response.json({ error: "Idea not found." }, { status: 404, headers: { "cache-control": "no-store" } });
             return Response.json({ idea: rows[0] }, { headers: { "cache-control": "no-store" } });
           }
-          if (url.pathname.startsWith("/api/garden/ideas/") && request.method === "DELETE") {
-            const id = decodeURIComponent(url.pathname.slice("/api/garden/ideas/".length));
+          if (ideaMatch && request.method === "DELETE") {
+            const id = decodeURIComponent(ideaMatch[1]);
             const rows = await invoke("delete", { table: "ideas", id });
-            return rows.length ? new Response(null, { status: 204 }) : Response.json({ error: "Idea not found." }, { status: 404 });
+            return rows.length ? new Response(null, { status: 204, headers: { "cache-control": "no-store" } }) : Response.json({ error: "Idea not found." }, { status: 404, headers: { "cache-control": "no-store" } });
           }
           return Response.json({ error: "Not found." }, { status: 404 });
         } catch (error) {
-          return Response.json({ error: error instanceof Error ? error.message : "Garden data request failed." }, { status: 400, headers: { "cache-control": "no-store" } });
+          const status = gardenErrorStatus(error);
+          return Response.json({ error: error instanceof Error ? error.message : "Garden data request failed." }, { status, headers: { "cache-control": "no-store" } });
         }
       }
       return env.ASSETS.fetch(request);

@@ -105,3 +105,9 @@ footer{font-size:.76rem}
 .idea-detail{width:100%;max-width:none;margin:0}.idea-detail .idea-composer{width:100%;margin:0}.idea-ai-panel{width:100%;max-width:none;margin:20px 0 0}.resource-card ul{min-height:0;margin:9px 0;padding:7px 0 7px 16px;line-height:1.5}.collection-card{min-height:0}.resource-card-actions{padding-top:10px}
 .data-status:not([hidden]){position:fixed;z-index:30;right:22px;bottom:20px;width:min(420px,calc(100vw - 32px));margin:0;padding:13px 16px;box-shadow:0 12px 35px #24352320;animation:toast-in .18s ease-out}.button-spinner{width:13px;height:13px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:button-spin .7s linear infinite}@keyframes button-spin{to{transform:rotate(360deg)}}@keyframes toast-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:760px){.identity-mini{display:flex}.sidebar-bottom>p{display:block;max-width:240px;margin:4px 0;font-size:.72rem}.breadcrumbs{margin:8px 0 18px}.idea-composer{padding:15px}.idea-ai-panel{padding:17px}.data-status:not([hidden]){right:12px;bottom:12px}}
+
+
+/* Final workspace alignment */
+.breadcrumbs{justify-content:center;text-align:center;gap:14px}.breadcrumbs a,.breadcrumbs .crumb-current{align-items:center;text-align:center}.breadcrumbs .crumb-type{font-size:.58rem;line-height:1.2;letter-spacing:.12em}.breadcrumbs .crumb-label{font-size:.88rem;line-height:1.3}.breadcrumbs .crumb-separator{align-self:center}
+.resource-card ul{border-bottom:0;padding-bottom:0;margin-bottom:0}.resource-card-actions{border-top:1px solid #f0f2ec}
+.idea-composer-heading h2{margin:0}.idea-composer .tag-field>label{color:#61715e;font-size:.84rem;font-weight:700}.idea-composer .tag-field .idea-tag-tools{width:100%}.idea-composer .tag-field .idea-tag-tools input{font-family:inherit;font-size:.86rem;font-weight:400}

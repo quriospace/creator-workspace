@@ -160,7 +160,7 @@ test("missing runtime secrets fail closed for protected pages", async () => {
 });
 
 
-test("idea PATCH replaces tags using owner-scoped relation writes", async () => {
+test("idea PATCH diffs tag relations and inserts only missing owner-scoped links", async () => {
   const calls = [];
   const app = createWorker({
     fetcher: successfulSiteverify,
@@ -169,6 +169,8 @@ test("idea PATCH replaces tags using owner-scoped relation writes", async () => 
       invoke: async (name, input) => {
         calls.push({ name, input });
         if (name === "turnstile.verify") return { status: "verified" };
+        if (name === "data.select" && input.table === "ideas") return [{ id: "idea-1", title: "Before", note: "Old" }];
+        if (name === "data.select" && input.table === "idea_tags") return [{ tag_id: "old-tag" }];
         if (name === "data.update") return [{ id: "idea-1", title: "Updated", note: "Notes" }];
         if (name === "data.insert" && input.table === "tags") return [{ id: "tag-1", name: "research" }];
         if (name === "data.insert" && input.table === "idea_tags") return [{ idea_id: "idea-1", tag_id: "tag-1" }];
@@ -187,6 +189,7 @@ test("idea PATCH replaces tags using owner-scoped relation writes", async () => 
     IDENTITY_HUB: { fetch: async () => Response.json({ user: { id: "11111111-1111-4111-8111-111111111111", isAnonymous: false } }) }
   });
   assert.equal(response.status, 200);
-  assert.ok(calls.some(call => call.name === "data.delete" && call.input.table === "idea_tags" && call.input.filters.idea_id === "idea-1"));
-  assert.ok(calls.some(call => call.name === "data.insert" && call.input.table === "idea_tags"));
+  assert.ok(calls.some(call => call.name === "data.select" && call.input.table === "idea_tags" && call.input.filters.idea_id === "idea-1"));
+  assert.ok(calls.some(call => call.name === "data.insert" && call.input.table === "idea_tags" && call.input.onConflict === "idea_id,tag_id"));
+  assert.ok(calls.some(call => call.name === "data.delete" && call.input.table === "idea_tags" && call.input.filters.tag_id === "old-tag"));
 });

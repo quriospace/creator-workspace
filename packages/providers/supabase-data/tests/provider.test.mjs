@@ -54,3 +54,6 @@ test("rejects unsafe schema, table, filter and operation identifiers", async () 
 
 test("delete supports owner-scoped filters for composite-key relation rows",async()=>{const {requests,store}=fixture();await store({operation:"delete",table:"idea_tags",userId,filters:{idea_id:"idea-1"}});assert.ok(requests[0].url.includes("idea_id=eq.idea-1"));assert.ok(requests[0].url.includes("user_id=eq."))});
 test("delete refuses unbounded requests",async()=>{const {store}=fixture();await assert.rejects(()=>store({operation:"delete",table:"idea_tags",userId}),/scoped filters/)});
+
+
+test("rejects invalid filter containers, ordering flags and immutable update columns",async()=>{const {requests,store}=fixture();await assert.rejects(()=>store({operation:"select",table:"ideas",userId,filters:[]} ),/Filters must be an object/);await assert.rejects(()=>store({operation:"select",table:"ideas",userId,ascending:"false"}),/Ascending must be a boolean/);for(const key of ["id","created_at"])await assert.rejects(()=>store({operation:"update",table:"ideas",userId,id:"row-1",values:{[key]:"changed"}}),/Invalid update request/);assert.equal(requests.length,0)});

@@ -27,3 +27,22 @@ Guest identities can save data as well as registered accounts. Guest-to-account 
 Run `npm install`, `npm test`, and `npm run build` from this directory. Migrations are explicit operator actions and are never run by build, deploy, preview deployment or application startup.
 
 Collection creation opens the new collection directly. Resource navigation returns the page to the top, and mutation feedback uses inline busy states and transient status toasts.
+
+
+## Garden HTTP API
+
+The browser uses one same-origin JSON contract:
+
+| Method | Route | Purpose |
+| --- | --- | --- |
+| GET | `/api/garden` | Load the signed-in user's collections, ideas, tags and idea-tag links. |
+| POST | `/api/garden/collections` | Create a collection. |
+| PATCH / DELETE | `/api/garden/collections/:id` | Rename or delete an owned collection. |
+| POST | `/api/garden/ideas` | Create an idea in an owned collection, optionally with up to eight tags. |
+| PATCH / DELETE | `/api/garden/ideas/:id` | Update an idea's title, notes and tag links, or delete it. |
+
+Every Garden route requires the shared Identity Hub session. The Worker derives the owner ID from that session; request bodies never select an owner. Guest identities may use Garden CRUD, while AI routes additionally require a registered account. The Turnstile gate protects the application API separately from identity authentication. If its short-lived access cookie expires during a mutation, the browser reopens the challenge and resumes the pending Garden mutation after verification. If the shared identity access token has expired, the browser returns through Identity Hub and resumes the mutation only when the same identity is restored; a different account cannot inherit the pending write.
+
+Validation limits are consistent with the schema: collection names 1–80 characters, idea titles 1–120, notes up to 2,000, and up to eight tags of 1–32 characters. Duplicate collection names return HTTP 409; malformed input returns 400; missing or non-owned resources return 404; unsupported methods return 405; storage-provider failures return 503. API responses are not cached.
+
+Tag edits use a difference update: only newly selected links are inserted and removed links are deleted, rather than deleting every existing link and recreating the entire set. All relation operations remain scoped to the authenticated owner. The Supabase data provider rejects unbounded deletes, malformed filter containers and attempts to update ownership or immutable row metadata.
