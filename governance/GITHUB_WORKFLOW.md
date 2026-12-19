@@ -8,9 +8,10 @@ This is the single operational reference for repository GitHub Actions. Other go
 | --- | --- | --- | --- |
 | `.github/workflows/validate-workspace.yml` | Validate workspace | Authorized `/validate-workspace` PR comment; manual `workflow_dispatch` for main validation (or compatibility PR dispatch) | Validate the exact PR HEAD or current `main` commit. |
 | `.github/workflows/deploy-preview.yml` | Deploy preview | Authorized `/deploy-preview` PR comment | Require PR validation for the exact current PR HEAD, build the prospective merge commit, deploy an isolated Preview and run smoke tests. |
-| `.github/workflows/deploy-app-preview.yml` | Deploy app preview | Authorized command `/deploy-app-preview <app>` | Build and deploy the exact prospective PR merge revision using Development-only credentials. |
+| `.github/workflows/deploy-app-preview.yml` | Deploy app preview | Authorized command `/deploy-app-preview <app>` | Authorize the exact PR revision and call the shared package-app deployment workflow. |
+| `.github/workflows/deploy-app.yml` | Deploy package application | Reusable `workflow_call` only | Shared Preview/Production build, trusted deployment and live-test orchestration. |
 | `.github/workflows/deploy-production.yml` | Deploy production | Manual `workflow_dispatch` only | Require confirmation and Main validation for the exact current `main` SHA, then deploy through the Production environment. |
-| `.github/workflows/deploy-app-production.yml` | Deploy app production | Manual `workflow_dispatch` only | Build, deploy and live-test a selected package application in one protected Production job. |
+| `.github/workflows/deploy-app-production.yml` | Deploy app production | Manual `workflow_dispatch` only | Confirm and authorize Production deployment, then call the shared package-app deployment workflow. |
 | `.github/workflows/cleanup-preview.yml` | Cleanup Preview | Automatic `pull_request_target` closed event; manual `workflow_dispatch` with a PR number | Check Cloudflare for the PR-specific Preview and delete it if it exists, regardless of PR state or marker labels. |
 | `.github/workflows/create-release-tags.yml` | Create release tags | Automatic `pull_request_target` closed event; manual `workflow_dispatch` with a merged PR number | For merged PRs to `main`, create immutable release tags only after exact-HEAD PR validation succeeds; manual dispatch retries the same checks. |
 
@@ -40,7 +41,7 @@ Fork PRs are not currently eligible; the PR branch must be in this repository. D
 1. Comment exactly `/validate-workspace` and wait for **PR validation** to succeed on the current PR HEAD.
 2. Comment exactly `/deploy-preview` on the open PR as an owner, member or collaborator.
    Requests for the same PR are serialized: an active deployment is not cancelled, and the exact-head freshness checks reject stale work.
-3. The workspace Preview workflow independently verifies the current PR HEAD and deploys with trusted configuration. The package-app Preview workflow uses `/deploy-app-preview <app>` and deploys the exact prospective merge revision with Development-only credentials; PR-controlled code never receives Production credentials.
+3. The workspace Preview workflow independently verifies the current PR HEAD and deploys with trusted configuration. The package-app Preview workflow uses `/deploy-app-preview <app>` and delegates to the reusable package-app workflow. It builds the exact prospective merge revision without credentials, then deploys the artifact with trusted PR-base platform/provider code and Development-only credentials after rechecking the exact PR HEAD, base and merge revisions.
 4. Verify the PR-specific Preview URL with synthetic, disposable data. Resource and security details are in [PR Preview environment](PREVIEW_ENVIRONMENT.md).
 5. When the PR closes, **Cleanup Preview** checks Cloudflare for the PR-specific Preview and deletes it if present. If the automatic close-event run cannot start or complete, dispatch **Cleanup Preview** manually from the default branch and supply the PR number. This also works for already-merged PRs; cleanup does not depend on PR state or marker labels.
 
@@ -54,7 +55,7 @@ Production deployment is never automatic.
 4. Dispatch **Deploy production** from `main` and set `confirm_production` to `true`.
 5. Production independently checks **Main validation**, checks main freshness before changing Worker secrets and again before deployment, then runs the configured smoke test. GitHub Production environment approvals remain in force.
 
-Package-app Production is separate from the workspace Worker Production workflow. Dispatch **Deploy app production** from `main`, select the application, and set `confirm_production` to `true`. The workflow requires successful `package-contracts` validation for the exact main commit, then builds, deploys and live-tests that application in the protected Production environment.
+Package-app Production is separate from the workspace Worker Production workflow. Dispatch **Deploy app production** from `main`, select the application, and set `confirm_production` to `true`. The entry point requires successful `package-contracts` validation for the exact main commit, then calls the shared package-app deployment workflow. Build, deploy and live-test run in one protected Production job; credentials are mapped only to the deployment step.
 
 Package-app database migrations have separate **Migrate app Preview** and **Migrate app Production** manual entry points. Each fixes its profile (Development or Production) and calls the same reusable migration executor. Select the application and operation, then enter `PLAN` or `MIGRATE` as confirmation. Production applies remain subject to the Production environment's required reviewers. The shared executor rechecks the exact main commit and successful package validation before accessing the selected environment's `DATA_DATABASE_URL`.
 

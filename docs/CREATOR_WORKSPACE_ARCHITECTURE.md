@@ -118,7 +118,7 @@ A provider package declares `creatorWorkspaceProvider.contractVersion: 2` and im
 - Supabase migration operations live in the dedicated `@creator-workspace/provider-supabase-migrations` package and are not part of runtime data requests.
 - Cloudflare Turnstile and AI providers remain host-service adapters used by runtime capabilities.
 
-Deployment providers and runtime host-service providers are different contracts, even though both are called providers.
+Provider factories are role-specific because they construct adapters for different execution environments; they are not interchangeable merely because they share the word provider. `createDeploymentProvider()` returns the deployment lifecycle adapter validated for `deploy()`, and `createMigrationProvider()` returns the migration adapter validated for `withLock()`. `createSupabaseIdentityProvider()` creates the browser-side authentication adapter consumed by the Identity capability. None of these is a Worker runtime service factory. `createRuntimeServices()` is reserved for request-time Worker providers: it returns the named host services declared in runtime provider metadata, which the runtime validates and injects into capabilities. Keep each factory's name and return contract aligned with its role rather than wrapping unrelated adapters in a misleading `createRuntimeServices()` API.
 
 ## Runtime and capabilities
 
@@ -127,6 +127,10 @@ The runtime reads the application's capability and `runtime.providers` declarati
 Idea Garden is the reference implementation: its manifest declares Supabase Data, Cloudflare Turnstile and Cloudflare AI providers; the runtime composes their host services before creating capabilities. Provider-specific environment mapping and lazy resource initialization remain inside the provider packages. Identity Hub remains independent: its central session, encrypted cookie, origin policy and security headers are application-specific request handling, not a capability-composition use case.
 
 Capabilities expose reusable application services. They do not own deployment, GitHub workflow policy or migration execution.
+
+## GitHub deployment workflow reuse
+
+Package-app Preview and Production use thin, policy-specific entry points backed by `.github/workflows/deploy-app.yml`. The reusable workflow owns the shared application operation orchestration. Preview remains split into build, trusted deployment and credential-free live-test jobs: the build uses the exact prospective PR merge revision, while deployment checks out the PR base revision for the CLI, provider implementation and application deployment configuration, stages the validated artifact, and rechecks PR freshness before using Development credentials. Production keeps build, deploy and live verification in one protected Production job so environment approval is not duplicated; its source and trusted revisions are the exact validated `main` commit. The migration entry points continue to use their separate reusable migration executor because migration has a distinct operation contract and authorization flow.
 
 ## Security invariants
 

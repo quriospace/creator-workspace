@@ -29,7 +29,7 @@ npm run deploy:preview --prefix packages/apps/idea-garden
 npm run deploy:production --prefix packages/apps/idea-garden
 ```
 
-The deploy script builds and then invokes `cw deploy --profile <profile> --artifact dist`. For package-app Preview automation, the workflow builds the exact prospective PR merge revision without deployment credentials, then runs that revision's platform/provider code inside the Development environment. This deliberately exercises platform changes end-to-end; PR-controlled code can access Development credentials only. Package-app Production builds and deploys the exact validated main commit inside one protected Production job, with secrets mapped only to the deployment step.
+The deploy script builds and then invokes `cw deploy --profile <profile> --artifact dist`. Package-app Preview and Production entry points call the shared `.github/workflows/deploy-app.yml` executor. Preview builds and tests the exact prospective PR merge revision without deployment credentials, then checks out the PR base revision for trusted platform/provider code and deployment configuration. It stages the validated artifact into that trusted application tree and invokes `.github/scripts/deploy-app-preview.mjs`; the exact PR HEAD, base and merge revisions are rechecked before Development credentials are mapped to the deployment step. Production builds, deploys and live-tests the exact validated `main` commit inside one protected Production job, with secrets mapped only to the deployment step.
 
 Profiles are:
 - `preview`: Development GitHub Environment and Preview resources.
@@ -84,7 +84,7 @@ Every operation emits a JSON result containing operation, application ID, profil
 ## Security model
 
 - Build, local tests and live tests execute without deployment credentials.
-- The deployment job loads provider implementation, provider config and the selected application's dependency graph from the trusted base revision, not from the PR source tree. It disables lifecycle scripts during the app-root install, then bootstraps trusted local package dependencies explicitly so Wrangler can resolve runtime providers without executing PR code in the credentialed job.
+- Preview deployment loads provider implementation, provider config and the selected application's dependency graph from the trusted PR base revision, not from the PR source tree. It disables lifecycle scripts during the trusted app-root install; the platform installs the provider's declared dependencies explicitly. PR-controlled build output is staged and verified against the trusted application contract before deployment. Production uses the exact validated `main` revision for both source and trusted code.
 - The artifact may come from a PR merge revision but is inspected before deployment. Build writes `.creator-workspace-artifact.json`, a deterministic manifest binding the application identity, source revision, artifact file hashes and declared Worker source hashes. The trusted deployment path verifies its digest and every file hash before invoking the provider.
 - Only explicitly declared runtime bindings are installed; CI/deployment credentials are prohibited.
 - Preview maps to Development resources. Production requires a separate protected environment and explicit dispatch.

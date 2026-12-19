@@ -4,41 +4,61 @@ import test from "node:test";
 const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const preview = read(".github/workflows/deploy-app-preview.yml");
 const production = read(".github/workflows/deploy-app-production.yml");
+const shared = read(".github/workflows/deploy-app.yml");
 
-test("package application deployments select their dedicated GitHub environments", () => {
-  assert.equal((preview.match(/environment: Development/g) || []).length, 2);
-  assert.equal((production.match(/environment: Production/g) || []).length, 1);
-  for (const workflow of [preview, production]) {
-    assert.doesNotMatch(workflow, /(?:DEVELOPMENT|PRODUCTION)_(?:VITE_|TURNSTILE_|SUPABASE_|IDENTITY_)/);
-  }
+test("package application deployment entry points delegate to one reusable workflow", () => {
+  assert.match(preview, /uses: \.\/\.github\/workflows\/deploy-app\.yml/);
+  assert.match(production, /uses: \.\/\.github\/workflows\/deploy-app\.yml/);
+  assert.match(preview, /profile: preview/);
+  assert.match(production, /profile: production/);
+  assert.match(preview, /expected_merge:/);
+  assert.match(production, /confirm_production:/);
+  assert.doesNotMatch(preview, /node packages\/platform\/cli\/bin\/cw\.mjs deploy/);
+  assert.doesNotMatch(production, /node packages\/platform\/cli\/bin\/cw\.mjs deploy/);
 });
 
-test("Preview build receives only public Development environment values", () => {
-  const build = preview.slice(preview.indexOf("  build:"), preview.indexOf("  deploy:"));
+test("Preview builds the exact merge revision without deployment credentials", () => {
+  assert.match(preview, /merge_sha/);
+  const build = shared.slice(shared.indexOf("  preview-build:"), shared.indexOf("  preview-deploy:"));
+  assert.match(build, /ref: \$\{\{ inputs\.source_ref \}\}/);
   assert.match(build, /vars\.SUPABASE_URL/);
   assert.match(build, /vars\.SUPABASE_PUBLISHABLE_KEY/);
   assert.match(build, /vars\.TURNSTILE_SITE_KEY/);
   assert.doesNotMatch(build, /secrets\./);
 });
 
-test("Preview deploys the exact PR merge revision with Development-only credentials", () => {
-  assert.match(preview, /ref: \$\{\{ needs\.authorize\.outputs\.merge_sha \}\}/);
-  assert.match(preview, /node packages\/platform\/cli\/bin\/cw\.mjs deploy --app/);
+test("Preview deployment uses trusted base code and rechecks exact PR authorization", () => {
+  const deploy = shared.slice(shared.indexOf("  preview-deploy:"), shared.indexOf("  preview-live-test:"));
+  assert.match(deploy, /ref: \$\{\{ inputs\.trusted_ref \}\}/);
+  assert.match(deploy, /path: source-tree/);
+  assert.match(deploy, /node \.github\/scripts\/deploy-app-preview\.mjs/);
+  assert.match(deploy, /EXPECTED_HEAD/);
+  assert.match(deploy, /EXPECTED_BASE/);
+  assert.match(deploy, /EXPECTED_MERGE/);
   for (const secret of ["CLOUDFLARE_API_TOKEN", "IDENTITY_COOKIE_SECRET", "TURNSTILE_SECRET_KEY", "TURNSTILE_SESSION_SECRET", "SUPABASE_SERVICE_ROLE_KEY"]) {
-    assert.match(preview, new RegExp("secrets\\." + secret));
+    assert.match(deploy, new RegExp("secrets\\." + secret));
   }
-  assert.match(preview, /EXPECTED_HEAD/);
-  assert.match(preview, /EXPECTED_MERGE/);
-  assert.doesNotMatch(preview, /secrets\.PRODUCTION_/);
+  assert.doesNotMatch(deploy.slice(0, deploy.indexOf("      - name: Deploy validated PR artifact")), /secrets\./);
 });
 
-test("Production package build and deploy share one protected job with step-scoped secrets", () => {
-  const deployStart = production.indexOf("      - name: Deploy selected Production application");
-  const build = production.slice(production.indexOf("      - name: Build selected application"), production.indexOf("      - name: Recheck main revision"));
-  const deploy = production.slice(deployStart);
+test("Production build and deploy remain in one protected job with step-scoped credentials", () => {
+  const productionJob = shared.slice(shared.indexOf("  production:"));
+  assert.match(productionJob, /environment: Production/);
+  const build = productionJob.slice(productionJob.indexOf("      - name: Build selected application"), productionJob.indexOf("      - name: Recheck main revision"));
+  const deploy = productionJob.slice(productionJob.indexOf("      - name: Deploy selected Production application"));
   assert.doesNotMatch(build, /secrets\./);
   assert.match(deploy, /secrets\.CLOUDFLARE_API_TOKEN/);
   assert.match(deploy, /secrets\.SUPABASE_SERVICE_ROLE_KEY/);
-  assert.ok(production.indexOf("Recheck main revision and package validation immediately before Production deployment") < deployStart);
-  assert.match(production, /node packages\/platform\/cli\/bin\/cw\.mjs test:live/);
+  assert.match(productionJob, /main revision and package validation immediately before Production deployment/);
+  assert.match(productionJob, /node packages\/platform\/cli\/bin\/cw\.mjs test:live/);
+});
+
+test("deployment entry points preserve dedicated environment and authorization boundaries", () => {
+  assert.match(preview, /author_association/);
+  assert.match(preview, /pr\.base\.ref!=="main"/);
+  assert.match(preview, /pr\.head\.repo\?\.full_name!==repository/);
+  assert.match(production, /github\.ref == 'refs\/heads\/main'/);
+  assert.match(production, /inputs\.confirm_production/);
+  assert.equal((shared.match(/environment: Development/g) || []).length, 2);
+  assert.equal((shared.match(/environment: Production/g) || []).length, 1);
 });
