@@ -93,7 +93,16 @@ Map the previous repository settings as follows, then remove the old prefixed en
 - `PRODUCTION_TURNSTILE_SESSION_SECRET` → Production `TURNSTILE_SESSION_SECRET`
 - `PRODUCTION_SUPABASE_SERVICE_ROLE_KEY` → Production `SUPABASE_SERVICE_ROLE_KEY`
 
-The former repository-level `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` must be replaced with separate values in each environment. Do not simply duplicate a broad token: scope the Development token to Preview resources and the Production token to Production resources. The identity URL/host/domain/origin values are newly explicit environment variables; use the Preview and Production hostnames appropriate to each app deployment.
+The former repository-level `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` must be replaced with separate values in each environment. Do not simply duplicate a broad token: scope the Development token to Preview resources and the Production token to Production resources. Set the identity routing values as follows:
+
+| Variable | Development | Production |
+| --- | --- | --- |
+| `IDENTITY_HUB_URL` | `https://identity-hub-preview.quriospace.workers.dev` | `https://identity-hub.quriospace.workers.dev` |
+| `IDENTITY_HUB_HOST` | `identity-hub-preview.quriospace.workers.dev` | `identity-hub.quriospace.workers.dev` |
+| `IDENTITY_COOKIE_DOMAIN` | `identity-hub-preview.quriospace.workers.dev` | `quriospace.workers.dev` |
+| `IDENTITY_ALLOWED_APP_ORIGINS` | `["https://idea-garden-preview.quriospace.workers.dev"]` | `["https://idea-garden.quriospace.workers.dev"]` |
+
+
 
 Keep `PREFERRED_RUNNER` as a repository variable. This PR does not change the workspace-wide Preview, Production, cleanup or migration workflow configuration.
 
