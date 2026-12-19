@@ -414,9 +414,23 @@ export function createWorker({ fetcher = fetch, capabilitiesFactory = createCapa
               if (!collections.length) return Response.json({ error: "Collection not found." }, { status: 404 });
               values.collection_id = collectionId;
             }
-            if (!Object.keys(values).length) return Response.json({ error: "Provide a title, note or collection to update." }, { status: 400 });
-            const rows = await invoke("update", { table: "ideas", id, values });
-            return rows.length ? Response.json({ idea: rows[0] }, { headers: { "cache-control": "no-store" } }) : Response.json({ error: "Idea not found." }, { status: 404 });
+            const hasTags = Array.isArray(input.tags);
+            const tagNames = hasTags ? [...new Set(input.tags.filter(tag => typeof tag === "string").map(tag => tag.trim().toLowerCase()).filter(Boolean))].slice(0, 8) : [];
+            if (hasTags && tagNames.some(tag => tag.length > 32)) return Response.json({ error: "Tags must be 32 characters or fewer." }, { status: 400 });
+            if (!Object.keys(values).length && !hasTags) return Response.json({ error: "Provide a title, note or tags to update." }, { status: 400 });
+            const rows = Object.keys(values).length ? await invoke("update", { table: "ideas", id, values }) : await invoke("select", { table: "ideas", filters: { id }, limit: 1 });
+            if (!rows.length) return Response.json({ error: "Idea not found." }, { status: 404 });
+            if (hasTags) {
+              const tags = [];
+              for (const name of tagNames) {
+                const inserted = await invoke("insert", { table: "tags", values: { name }, onConflict: "user_id,name" });
+                if (inserted[0]) tags.push(inserted[0]);
+                else { const existing = await invoke("select", { table: "tags", filters: { name }, limit: 1 }); if (existing[0]) tags.push(existing[0]); }
+              }
+              await invoke("delete", { table: "idea_tags", filters: { idea_id: id } });
+              if (tags.length) await invoke("insert", { table: "idea_tags", values: tags.map(tag => ({ idea_id: id, tag_id: tag.id })), onConflict: "idea_id,tag_id" });
+            }
+            return Response.json({ idea: rows[0] }, { headers: { "cache-control": "no-store" } });
           }
           if (url.pathname.startsWith("/api/garden/ideas/") && request.method === "DELETE") {
             const id = decodeURIComponent(url.pathname.slice("/api/garden/ideas/".length));

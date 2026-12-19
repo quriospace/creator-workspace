@@ -12,7 +12,7 @@ Idea Garden uses resource-oriented navigation rather than a single dashboard:
 
 Navigation uses hash-based resource routes (for example, `#/collections/:id` and `#/ideas/:id`). This keeps deep links and browser history working without requiring a separate Worker fallback for each client-side route. The shared shell, labelled breadcrumbs, resource cards, forms, action rows and confirmation dialog use common patterns so additional resource types such as notebooks can be introduced without turning the sidebar into a list of every operation.
 
-Collection and idea deletion require an explicit in-app confirmation. Idea edits update only the title and notes; the parent collection is intentionally fixed from the idea page. The browser never supplies a user ID; the Worker derives it from the Identity Hub session.
+Collection and idea deletion require an explicit in-app confirmation. Idea edits update the title, notes and tags; the parent collection is intentionally fixed from the idea page. The browser never supplies a user ID; the Worker derives it from the Identity Hub session.
 
 ## Data model and security
 
@@ -25,3 +25,5 @@ Guest identities can save data as well as registered accounts. Guest-to-account 
 ## Build independently
 
 Run `npm install`, `npm test`, and `npm run build` from this directory. Migrations are explicit operator actions and are never run by build, deploy, preview deployment or application startup.
+
+Collection creation opens the new collection directly. Resource navigation returns the page to the top, and mutation feedback uses inline busy states and transient status toasts.

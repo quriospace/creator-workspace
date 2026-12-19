@@ -56,8 +56,19 @@ export function createSupabaseDataService({ url, serviceRoleKey, schema = "publi
       return data || [];
     }
     if (operation === "delete") {
-      if (typeof id !== "string" || !id) throw new TypeError("A row ID is required.");
-      const { data, error } = await source.delete().eq("user_id", userId).eq("id", id).select("id");
+      let query = source.delete().eq("user_id", userId);
+      if (typeof id === "string" && id) query = query.eq("id", id);
+      else {
+        const entries = Object.entries(filters);
+        if (!entries.length) throw new TypeError("A row ID or scoped filters are required for delete.");
+        for (const [key, value] of entries) {
+          assertIdentifier(key, "filter column");
+          if (value === null) query = query.is(key, null);
+          else if (["string", "number", "boolean"].includes(typeof value)) query = query.eq(key, value);
+          else throw new TypeError("Unsupported delete filter value.");
+        }
+      }
+      const { data, error } = await query.select("*");
       if (error) throw new Error("Database delete failed: " + error.code);
       return data || [];
     }

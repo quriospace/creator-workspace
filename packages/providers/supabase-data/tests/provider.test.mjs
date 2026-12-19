@@ -50,3 +50,7 @@ test("rejects unsafe schema, table, filter and operation identifiers", async () 
   await assert.rejects(() => store({ operation: "execute", table: "ideas", userId }), /Unsupported data operation/);
   assert.equal(requests.length, 0);
 });
+
+
+test("delete supports owner-scoped filters for composite-key relation rows",async()=>{const {requests,store}=fixture();await store({operation:"delete",table:"idea_tags",userId,filters:{idea_id:"idea-1"}});assert.ok(requests[0].url.includes("idea_id=eq.idea-1"));assert.ok(requests[0].url.includes("user_id=eq."))});
+test("delete refuses unbounded requests",async()=>{const {store}=fixture();await assert.rejects(()=>store({operation:"delete",table:"idea_tags",userId}),/scoped filters/)});

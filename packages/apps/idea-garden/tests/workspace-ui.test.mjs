@@ -48,3 +48,11 @@ test("shared cards, editor fields, breadcrumbs and loading feedback use readable
   assert.match(css, /\.breadcrumbs\{[^}]*font-size:\.9rem/);
   assert.match(css, /\.loading-dots\{[^}]*font-weight:600/);
 });
+
+
+test("navigation scrolls to top and breadcrumbs stack resource type and title",()=>{assert.ok(app.includes("window.scrollTo"));assert.ok(css.includes("flex-direction:column"));assert.ok(css.includes("border-bottom:1px solid #e4e9df"))});
+test("idea creation and editing both support tags and tag suggestions",()=>{assert.ok(app.includes("edit-idea-tags"));assert.ok(app.includes('tags: String(values.get("tags")'));assert.ok(app.includes("async function suggestTags"))});
+test("collection creation navigates directly to the created collection",()=>{assert.ok(app.includes("created?.collection?.id"));assert.ok(app.includes('location.hash = "#/collections/"'))});
+test("plant and save actions expose busy states and completion feedback",()=>{assert.ok(app.includes("Planting…"));assert.ok(app.includes("Saving your changes…"));assert.ok(app.includes("Idea planted successfully."));assert.ok(app.includes("Idea changes saved."));assert.ok(css.includes(".button-spinner"))});
+test("idea editor and AI panels use full available width",()=>{assert.ok(css.includes(".idea-detail{width:100%;max-width:none"));assert.ok(css.includes(".idea-ai-panel{width:100%;max-width:none"))});
+test("identity refresh is serialized and signed-out state is explicit",()=>{assert.ok(app.includes("identityRefreshing"));assert.ok(app.includes("Not signed in"))});

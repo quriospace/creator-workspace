@@ -98,3 +98,10 @@
 .inline-status,.loading-dots,.ai-note{font-size:.82rem!important;line-height:1.5}
 .loading-dots{letter-spacing:.01em}
 footer{font-size:.76rem}
+
+/* Focused layout and interaction refinements */
+.breadcrumbs{display:flex;align-items:stretch;gap:12px;margin:12px 0 25px;padding-bottom:16px;border-bottom:1px solid #e4e9df}.breadcrumbs a,.crumb-current{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0}.crumb-separator{align-self:center}.crumb-type{display:block;line-height:1.2}.crumb-label{display:block;line-height:1.35;overflow-wrap:anywhere}
+.idea-composer{gap:11px;margin-bottom:20px;padding:17px 19px}.idea-composer-heading h2{margin:0;font-size:1.35rem}.idea-fields{gap:11px}.idea-field{gap:5px}.idea-field textarea{min-height:88px}#idea-edit-form .idea-field textarea{min-height:180px}.idea-tag-tools{margin:0;gap:8px}.idea-composer .inline-status{min-height:0;margin:0}.idea-composer .editor-footer{margin-top:0;padding-top:10px}.idea-composer .editor-footer>span{display:none}
+.idea-detail{width:100%;max-width:none;margin:0}.idea-detail .idea-composer{width:100%;margin:0}.idea-ai-panel{width:100%;max-width:none;margin:20px 0 0}.resource-card ul{min-height:0;margin:9px 0;padding:7px 0 7px 16px;line-height:1.5}.collection-card{min-height:0}.resource-card-actions{padding-top:10px}
+.data-status:not([hidden]){position:fixed;z-index:30;right:22px;bottom:20px;width:min(420px,calc(100vw - 32px));margin:0;padding:13px 16px;box-shadow:0 12px 35px #24352320;animation:toast-in .18s ease-out}.button-spinner{width:13px;height:13px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:button-spin .7s linear infinite}@keyframes button-spin{to{transform:rotate(360deg)}}@keyframes toast-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:760px){.identity-mini{display:flex}.sidebar-bottom>p{display:block;max-width:240px;margin:4px 0;font-size:.72rem}.breadcrumbs{margin:8px 0 18px}.idea-composer{padding:15px}.idea-ai-panel{padding:17px}.data-status:not([hidden]){right:12px;bottom:12px}}

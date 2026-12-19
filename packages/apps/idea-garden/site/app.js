@@ -9,7 +9,7 @@ const confirmDialog = $("#confirm-dialog");
 const dialogForm = $("#resource-dialog-form");
 const dialogName = $("#dialog-name");
 const dialogError = $("#dialog-error");
-const state = { identity: null, user: null, garden: { collections: [], ideas: [], tags: [], links: [] }, aiAvailable: false, aiBusy: false, pendingAI: null, dialogAction: null, confirmResolve: null };
+const state = { identity: null, user: null, garden: { collections: [], ideas: [], tags: [], links: [] }, aiAvailable: false, aiBusy: false, pendingAI: null, dialogAction: null, confirmResolve: null, identityRefreshing: false, toastTimer: null };
 const route = () => {
   const parts = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
   if (parts[0] === "collections" && parts[1]) return { name: "collection", id: parts[1] };
@@ -25,6 +25,9 @@ function showStatus(message, error = false) {
   status.textContent = message;
   status.dataset.kind = error ? "error" : "status";
   status.hidden = !message;
+  status.setAttribute("role", error ? "alert" : "status");
+  if (state.toastTimer) clearTimeout(state.toastTimer);
+  if (message && !error) state.toastTimer = setTimeout(() => { status.hidden = true; }, 4200);
 }
 async function api(path, options = {}) {
   const response = await fetch(path, { ...options, credentials: "same-origin", headers: { ...(options.body ? { "content-type": "application/json" } : {}), ...(options.headers || {}) } });
@@ -36,7 +39,7 @@ async function api(path, options = {}) {
 }
 function updateIdentityUI() {
   const user = state.user;
-  $("#identity-state").textContent = user ? (user.isAnonymous ? "Guest identity" : "Workspace account") : "No identity connected";
+  $("#identity-state").textContent = user ? (user.isAnonymous ? "Guest identity" : "Workspace account") : "Not signed in";
   $("#identity-user").textContent = user ? (user.displayName || user.email || "") : "";
   $("#identity-message").textContent = user ? "Your garden is private to this shared identity." : "Sign in or continue as a guest to start a garden.";
   $("#identity-actions").hidden = Boolean(user);
@@ -82,13 +85,11 @@ function ideaComposer({ editing = false, idea = null }) {
   const noteId = editing ? "edit-note" : "new-idea-note";
   const formId = editing ? "idea-edit-form" : "idea-create-form";
   const tags = editing ? tagsFor(idea.id) : [];
-  const tagControls = editing
-    ? '<div class="tag-row">' + (tags.length ? tags.map(tag => '<span class="tag-pill">#' + esc(tag) + '</span>').join("") : '<span class="muted">No tags yet</span>') + '</div>'
-    : '<div class="idea-tag-tools"><label class="visually-hidden" for="new-idea-tags">Tags</label><input id="new-idea-tags" name="tags" maxlength="256" placeholder="Tags, separated by commas (optional)"><button class="button button-secondary" type="button" data-action="suggest-tags">Suggest tags</button></div><p id="tag-status" class="inline-status" role="status"></p><div id="tag-suggestions" class="tag-suggestions" aria-label="Suggested tags"></div>';
+  const tagControls = '<div class="idea-tag-tools"><label class="visually-hidden" for="' + (editing ? 'edit-idea-tags' : 'new-idea-tags') + '">Tags</label><input id="' + (editing ? 'edit-idea-tags' : 'new-idea-tags') + '" name="tags" maxlength="256" value="' + (editing ? esc(tags.join(", ")) : '') + '" placeholder="Tags, separated by commas (optional)"><button class="button button-secondary" type="button" data-action="suggest-tags">Suggest tags</button></div><p id="tag-status" class="inline-status" role="status"></p><div id="tag-suggestions" class="tag-suggestions" aria-label="Suggested tags"></div>';
   const footer = editing
     ? '<div class="editor-footer"><span id="idea-save-status" class="inline-status" role="status">Changes are saved only when you choose Save.</span><div><button class="button button-quiet danger-text" type="button" data-action="delete-idea" data-id="' + esc(idea.id) + '">Delete idea</button><button class="button button-primary" type="submit">Save changes →</button></div></div>'
     : '<div class="editor-footer"><span class="inline-status">You can edit this idea any time.</span><button class="button button-primary" type="submit">Plant idea →</button></div>';
-  return '<form id="' + formId + '" class="idea-composer"><div class="idea-composer-heading"><div><p class="eyebrow">' + (editing ? 'EDIT IDEA' : 'PLAN AN IDEA') + '</p><h2>' + (editing ? 'Shape the thought.' : 'Plant an idea') + '</h2><p>' + (editing ? 'Give the idea a clear name and capture the thinking behind it.' : 'Start with a title. Add context whenever you’re ready.') + '</p></div></div><div class="idea-fields"><div class="idea-field"><label for="' + titleId + '">Idea title</label><input id="' + titleId + '" name="title" maxlength="120" value="' + (editing ? esc(idea.title) : '') + '" placeholder="What’s the thought?" required></div><div class="idea-field"><label for="' + noteId + '">Notes and thinking</label><textarea id="' + noteId + '" name="note" rows="' + (editing ? '8' : '4') + '" maxlength="2000" placeholder="Capture the context, questions and possibilities…">' + (editing ? esc(idea.note || "") : '') + '</textarea></div></div>' + tagControls + footer + '</form>';
+  return '<form id="' + formId + '" class="idea-composer"><div class="idea-composer-heading"><div><p class="eyebrow">' + (editing ? 'EDIT IDEA' : 'PLAN AN IDEA') + '</p><h2>' + (editing ? 'Shape the thought.' : 'Plant an idea') + '</h2></div></div><div class="idea-fields"><div class="idea-field"><label for="' + titleId + '">Idea title</label><input id="' + titleId + '" name="title" maxlength="120" value="' + (editing ? esc(idea.title) : '') + '" placeholder="What’s the thought?" required></div><div class="idea-field"><label for="' + noteId + '">Notes and thinking</label><textarea id="' + noteId + '" name="note" rows="' + (editing ? '8' : '4') + '" maxlength="2000" placeholder="Capture the context, questions and possibilities…">' + (editing ? esc(idea.note || "") : '') + '</textarea></div></div>' + tagControls + footer + '</form>';
 }
 function renderHome() {
   const collections = state.garden.collections;
@@ -128,10 +129,10 @@ function render() {
   else if (current.name === "idea") renderIdea(current.id);
   else renderHome();
 }
-async function loadGarden() {
+async function loadGarden({ throwOnError = false } = {}) {
   if (!state.user) { state.garden = { collections: [], ideas: [], tags: [], links: [] }; render(); return; }
   try { state.garden = await api("/api/garden"); render(); }
-  catch (error) { showStatus(error.message, true); }
+  catch (error) { showStatus(error.message, true); if (throwOnError) throw error; }
 }
 async function refreshAIStatus() {
   state.aiAvailable = false;
@@ -140,7 +141,8 @@ async function refreshAIStatus() {
   catch { state.aiAvailable = false; }
 }
 async function refreshIdentity() {
-  if (!state.identity) return;
+  if (!state.identity || state.identityRefreshing) return;
+  state.identityRefreshing = true;
   try {
     const result = await state.identity.getSession();
     state.user = result.expired ? null : result.user || null;
@@ -148,7 +150,11 @@ async function refreshIdentity() {
     await loadGarden();
     await refreshAIStatus();
     render();
-  } catch (error) { $("#identity-state").textContent = "Identity service unavailable"; showStatus(error.message, true); }
+  } catch (error) {
+    $("#identity-state").textContent = "Identity service unavailable";
+    $("#identity-message").textContent = "Your identity could not be checked. Retry login or refresh the page.";
+    showStatus(error.message, true);
+  } finally { state.identityRefreshing = false; }
 }
 function openIdentity(mode) { if (state.identity) location.assign(state.identity.getAuthUrl({ mode, returnTo: location.href })); }
 function confirmAction({ title, message, confirmLabel = "Delete" }) {
@@ -183,10 +189,12 @@ async function submitDialog(event) {
   const submit = $('button[type="submit"]', dialogForm);
   submit.disabled = true;
   try {
-    if (action === "create-collection") await api("/api/garden/collections", { method: "POST", body: JSON.stringify({ name }) });
+    let created;
+    if (action === "create-collection") created = await api("/api/garden/collections", { method: "POST", body: JSON.stringify({ name }) });
     if (action === "rename-collection") await api("/api/garden/collections/" + encodeURIComponent(id), { method: "PATCH", body: JSON.stringify({ name }) });
-    await loadGarden();
+    await loadGarden({ throwOnError: true });
     dialog.close();
+    if (action === "create-collection" && created?.collection?.id) location.hash = "#/collections/" + encodeURIComponent(created.collection.id);
     showStatus(action === "create-collection" ? "Collection created." : "Collection renamed.");
   } catch (error) { dialogError.textContent = error.message; }
   finally { submit.disabled = false; }
@@ -201,7 +209,7 @@ async function deleteCollection(id) {
     confirmLabel: "Delete collection"
   });
   if (!accepted) return;
-  try { await api("/api/garden/collections/" + encodeURIComponent(id), { method: "DELETE" }); location.hash = "#/"; await loadGarden(); showStatus("Collection deleted."); }
+  try { await api("/api/garden/collections/" + encodeURIComponent(id), { method: "DELETE" }); location.hash = "#/"; await loadGarden({ throwOnError: true }); showStatus("Collection deleted."); }
   catch (error) { showStatus(error.message, true); }
 }
 async function createIdea(event) {
@@ -212,18 +220,20 @@ async function createIdea(event) {
   const title = String(values.get("title") || "").trim();
   if (!title || !collectionById(collectionId)) return;
   const submit = $('button[type="submit"]', form);
-  submit.disabled = true;
+  const originalLabel = submit.textContent;
+  submit.disabled = true; submit.setAttribute("aria-busy", "true");
+  submit.innerHTML = '<span class="button-spinner" aria-hidden="true"></span> Planting…';
   try {
     await api("/api/garden/ideas", { method: "POST", body: JSON.stringify({ title, note: String(values.get("note") || "").trim(), collectionId, tags: String(values.get("tags") || "").split(",").map(tag => tag.trim()).filter(Boolean) }) });
-    await loadGarden();
-    showStatus("Idea planted in " + collectionById(collectionId)?.name + ".");
-  } catch (error) { $("#tag-status").textContent = error.message; }
-  finally { submit.disabled = false; }
+    await loadGarden({ throwOnError: true }); showStatus("Idea planted successfully.");
+  } catch (error) { const message = $("#tag-status", form); if (message) message.textContent = error.message; showStatus(error.message, true); }
+  finally { if (submit.isConnected) { submit.disabled = false; submit.removeAttribute("aria-busy"); submit.textContent = originalLabel; } }
 }
 async function suggestTags(button) {
-  const form = button.closest("#idea-create-form");
-  const title = $("#new-idea-title", form).value.trim();
-  const note = $("#new-idea-note", form).value.trim();
+  const form = button.closest("#idea-create-form, #idea-edit-form");
+  const editing = form.id === "idea-edit-form";
+  const title = $(editing ? "#edit-title" : "#new-idea-title", form).value.trim();
+  const note = $(editing ? "#edit-note" : "#new-idea-note", form).value.trim();
   const message = $("#tag-status", form);
   const suggestions = $("#tag-suggestions", form);
   if (!title && !note) { message.textContent = "Add a title or note first."; return; }
@@ -238,7 +248,7 @@ async function suggestTags(button) {
       chip.className = "tag-pill tag-suggestion";
       chip.textContent = "#" + tag;
       chip.addEventListener("click", () => {
-        const input = $("#new-idea-tags", form);
+        const input = $("#"+(form.id === "idea-edit-form" ? "edit-idea-tags" : "new-idea-tags"), form);
         const values = new Set(input.value.split(",").map(value => value.trim()).filter(Boolean));
         values.add(tag);
         input.value = [...values].join(", ");
@@ -257,14 +267,16 @@ async function saveIdea(event) {
   const saveStatus = $("#idea-save-status");
   const submit = $('button[type="submit"]', form);
   submit.disabled = true;
-  saveStatus.textContent = "Saving…";
+  const originalLabel = submit.textContent;
+  submit.disabled = true; submit.setAttribute("aria-busy", "true");
+  submit.innerHTML = '<span class="button-spinner" aria-hidden="true"></span> Saving…';
+  saveStatus.textContent = "Saving your changes…";
   try {
-    await api("/api/garden/ideas/" + encodeURIComponent(id), { method: "PATCH", body: JSON.stringify({ title: String(values.get("title") || "").trim(), note: String(values.get("note") || "").trim() }) });
-    await loadGarden();
-    showStatus("Idea saved.");
+    await api("/api/garden/ideas/" + encodeURIComponent(id), { method: "PATCH", body: JSON.stringify({ title: String(values.get("title") || "").trim(), note: String(values.get("note") || "").trim(), tags: String(values.get("tags") || "").split(",").map(tag => tag.trim()).filter(Boolean) }) });
+    await loadGarden({ throwOnError: true }); showStatus("Idea changes saved.");
     if (route().name === "idea" && route().id === id) render();
-  } catch (error) { saveStatus.textContent = error.message; }
-  finally { submit.disabled = false; }
+  } catch (error) { saveStatus.textContent = error.message; showStatus(error.message, true); }
+  finally { if (submit.isConnected) { submit.disabled = false; submit.removeAttribute("aria-busy"); submit.textContent = originalLabel; } }
 }
 async function deleteIdea(id) {
   const idea = ideaById(id);
@@ -275,7 +287,7 @@ async function deleteIdea(id) {
     confirmLabel: "Delete idea"
   });
   if (!accepted) return;
-  try { await api("/api/garden/ideas/" + encodeURIComponent(id), { method: "DELETE" }); location.hash = "#/collections/" + encodeURIComponent(idea.collection_id); await loadGarden(); showStatus("Idea deleted."); }
+  try { await api("/api/garden/ideas/" + encodeURIComponent(id), { method: "DELETE" }); location.hash = "#/collections/" + encodeURIComponent(idea.collection_id); await loadGarden({ throwOnError: true }); showStatus("Idea deleted."); }
   catch (error) { showStatus(error.message, true); }
 }
 async function runAI(action, id) {
@@ -371,7 +383,7 @@ dialogForm.addEventListener("submit", submitDialog);
 dialog.addEventListener("click", event => { if (event.target === dialog) dialog.close(); });
 confirmDialog.addEventListener("click", event => { if (event.target === confirmDialog) finishConfirmation(false); });
 confirmDialog.addEventListener("cancel", event => { event.preventDefault(); finishConfirmation(false); });
-window.addEventListener("hashchange", () => { status.hidden = true; render(); });
+window.addEventListener("hashchange", () => { status.hidden = true; window.scrollTo({ top: 0, left: 0, behavior: "instant" }); render(); });
 document.addEventListener("click", event => {
   const button = event.target.closest("[data-action]");
   if (button && !page.contains(button)) handleAction(button);
