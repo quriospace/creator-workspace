@@ -21,6 +21,23 @@ test("package application deployment entry points delegate to one reusable workf
   assert.doesNotMatch(production, /node packages\/platform\/cli\/bin\/cw\.mjs deploy/);
 });
 
+test("Preview reports success and failure back to the PR", () => {
+  assert.ok(preview.includes("  report:"));
+  assert.ok(preview.includes("needs: [authorize, deploy]"));
+  assert.ok(preview.includes("always()"));
+  assert.ok(preview.includes("actions: read"));
+  assert.ok(preview.includes("issues: write"));
+  assert.ok(preview.includes("github.rest.issues.createComment"));
+  assert.ok(preview.includes("github.rest.actions.listJobsForWorkflowRun"));
+  assert.ok(shared.includes("preview_url:"));
+  assert.ok(shared.includes("value: ${{ jobs.preview-deploy.outputs.url }}"));
+});
+
+test("Development and Production share the tenant cookie domain across applications", () => {
+  const workflowDocs = read("governance/GITHUB_WORKFLOW.md");
+  assert.ok(workflowDocs.includes("| `IDENTITY_COOKIE_DOMAIN` | `quriospace.workers.dev` | `quriospace.workers.dev` |"));
+  assert.ok(!workflowDocs.includes("| `IDENTITY_COOKIE_DOMAIN` | `identity-hub-preview.quriospace.workers.dev`"));
+});
 test("Preview builds the exact merge revision without deployment credentials", () => {
   assert.match(preview, /merge_sha/);
   const build = shared.slice(shared.indexOf("  preview-build:"), shared.indexOf("  preview-deploy:"));

@@ -35,6 +35,10 @@ on:
         required: false
         type: boolean
         default: false
+    outputs:
+      preview_url:
+        description: URL of the deployed Preview application
+        value: ${{ jobs.preview-deploy.outputs.url }}
 permissions: {}
 
 jobs:

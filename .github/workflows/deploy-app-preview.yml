@@ -51,3 +51,31 @@ jobs:
       contents: read
       pull-requests: read
     secrets: inherit
+  report:
+    if: ${{ always() && github.event.issue.pull_request && startsWith(github.event.comment.body, '/deploy-app-preview ') && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) }}
+    needs: [authorize, deploy]
+    runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
+    permissions:
+      actions: read
+      issues: write
+    steps:
+      - uses: actions/github-script@v7
+        env:
+          APP_ID: ${{ needs.authorize.outputs.app_id }}
+          SOURCE_COMMIT: ${{ needs.authorize.outputs.merge_sha }}
+          AUTH_RESULT: ${{ needs.authorize.result }}
+          DEPLOY_RESULT: ${{ needs.deploy.result }}
+          PREVIEW_URL: ${{ needs.deploy.outputs.preview_url }}
+        with:
+          script: |
+            const selector=context.payload.comment.body.trim().slice("/deploy-app-preview ".length);
+            const requested=selector.replace(/^packages\/apps\//,"");
+            const appId=process.env.APP_ID||(/^[a-z0-9][a-z0-9-]*$/.test(requested)?requested:"not resolved");
+            const succeeded=process.env.AUTH_RESULT==="success"&&process.env.DEPLOY_RESULT==="success";
+            const {data}=await github.rest.actions.listJobsForWorkflowRun({owner:context.repo.owner,repo:context.repo.repo,run_id:context.runId,per_page:100});
+            const relevant=data.jobs.filter(job=>/preview-(build|deploy|live-test)/.test(job.name));
+            const jobSummary=relevant.length?relevant.map(job=>"- "+job.name+": "+(job.conclusion||job.status)).join("\n"):["- Authorization: "+process.env.AUTH_RESULT,"- Deployment workflow: "+process.env.DEPLOY_RESULT].join("\n");
+            const runUrl=context.serverUrl+"/"+context.repo.owner+"/"+context.repo.repo+"/actions/runs/"+context.runId;
+            const previewUrl=process.env.PREVIEW_URL;
+            const body=[succeeded?"App Preview deployment succeeded.":"App Preview deployment failed.","","Result for command `/deploy-app-preview "+selector+"`.","","- Workflow run: [#"+context.runNumber+"]("+runUrl+")","- Application: "+appId,"- PR source commit: "+(process.env.SOURCE_COMMIT||"not resolved"),"- Preview URL: "+(previewUrl?"["+previewUrl+"]("+previewUrl+")":"not available"),"","Job results:",jobSummary].join("\n");
+            await github.rest.issues.createComment({owner:context.repo.owner,repo:context.repo.repo,issue_number:context.issue.number,body});

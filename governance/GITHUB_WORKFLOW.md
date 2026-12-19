@@ -8,7 +8,7 @@ This is the single operational reference for repository GitHub Actions. Other go
 | --- | --- | --- | --- |
 | `.github/workflows/validate-workspace.yml` | Validate workspace | Authorized `/validate-workspace` PR comment; manual `workflow_dispatch` for main validation (or compatibility PR dispatch) | Validate the exact PR HEAD or current `main` commit. |
 | `.github/workflows/deploy-preview.yml` | Deploy preview | Authorized `/deploy-preview` PR comment | Require PR validation for the exact current PR HEAD, build the prospective merge commit, deploy an isolated Preview and run smoke tests. |
-| `.github/workflows/deploy-app-preview.yml` | Deploy app preview | Authorized command `/deploy-app-preview <app>` | Authorize the exact PR revision and call the shared package-app deployment workflow. |
+| `.github/workflows/deploy-app-preview.yml` | Deploy app preview | Authorized command `/deploy-app-preview <app>` | Authorize and deploy the exact PR revision through the shared package-app workflow, then post a success/failure summary on the PR. |
 | `.github/workflows/deploy-app.yml` | Deploy package application | Reusable `workflow_call` only | Shared Preview/Production build, Preview deployment using the authorized PR merge's platform/provider code with Development-only credentials, and Production deployment. |
 | `.github/workflows/deploy-production.yml` | Deploy production | Manual `workflow_dispatch` only | Require confirmation and Main validation for the exact current `main` SHA, then deploy through the Production environment. |
 | `.github/workflows/deploy-app-production.yml` | Deploy app production | Manual `workflow_dispatch` only | Confirm and authorize Production deployment, then call the shared package-app deployment workflow. |
@@ -41,7 +41,7 @@ Fork PRs are not currently eligible; the PR branch must be in this repository. D
 1. Comment exactly `/validate-workspace` and wait for **PR validation** to succeed on the current PR HEAD.
 2. Comment exactly `/deploy-preview` on the open PR as an owner, member or collaborator.
    Requests for the same PR are serialized: an active deployment is not cancelled, and the exact-head freshness checks reject stale work.
-3. The workspace Preview workflow independently verifies the current PR HEAD and deploys with trusted configuration. The package-app Preview workflow uses `/deploy-app-preview <app>` and delegates to the reusable package-app workflow. It builds and tests the exact prospective merge revision without deployment credentials, then installs its application dependencies without credentials and deploys the validated artifact using the platform/provider code from that same PR merge revision. Only the deployment step receives Development credentials. The workflow rechecks the exact PR HEAD, base and merge revisions immediately before deployment.
+3. The workspace Preview workflow independently verifies the current PR HEAD and deploys with trusted configuration. The package-app Preview workflow uses `/deploy-app-preview <app>` and delegates to the reusable package-app workflow. It builds and tests the exact prospective merge revision without deployment credentials, then installs its application dependencies without credentials and deploys the validated artifact using the platform/provider code from that same PR merge revision. Only the deployment step receives Development credentials. The workflow rechecks the exact PR HEAD, base and merge revisions immediately before deployment. The command posts a success/failure PR comment with the application, source revision, Preview URL (when available), and job outcomes.
 4. Verify the PR-specific Preview URL with synthetic, disposable data. Resource and security details are in [PR Preview environment](PREVIEW_ENVIRONMENT.md).
 5. When the PR closes, **Cleanup Preview** checks Cloudflare for the PR-specific Preview and deletes it if present. If the automatic close-event run cannot start or complete, dispatch **Cleanup Preview** manually from the default branch and supply the PR number. This also works for already-merged PRs; cleanup does not depend on PR state or marker labels.
 
@@ -104,7 +104,7 @@ The former repository-level `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` m
 | --- | --- | --- |
 | `IDENTITY_HUB_URL` | `https://identity-hub-preview.quriospace.workers.dev` | `https://identity-hub.quriospace.workers.dev` |
 | `IDENTITY_HUB_HOST` | `identity-hub-preview.quriospace.workers.dev` | `identity-hub.quriospace.workers.dev` |
-| `IDENTITY_COOKIE_DOMAIN` | `identity-hub-preview.quriospace.workers.dev` | `quriospace.workers.dev` |
+| `IDENTITY_COOKIE_DOMAIN` | `quriospace.workers.dev` | `quriospace.workers.dev` |
 | `IDENTITY_ALLOWED_APP_ORIGINS` | `["https://idea-garden-preview.quriospace.workers.dev"]` | `["https://idea-garden.quriospace.workers.dev"]` |
 
 Keep `PREFERRED_RUNNER` as a repository variable. This PR does not change the workspace-wide Preview, Production, cleanup or migration workflow configuration.
