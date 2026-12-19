@@ -54,8 +54,14 @@ async function api(path, options = {}) {
     headers: { ...(options.body ? { "content-type": "application/json" } : {}), ...(options.headers || {}) }
   });
   if (response.status === 204) return null;
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.error || "The garden request failed.");
+  let result;
+  try {
+    result = await response.json();
+  } catch {
+    if (!response.ok) throw new Error("The server returned HTTP " + response.status + " for this request. Please try again.");
+    throw new Error("The server returned an unreadable response. Please try again.");
+  }
+  if (!response.ok) throw new Error(result.error || ("The garden request failed (HTTP " + response.status + ")."));
   return result;
 }
 function renderCollections() {
@@ -268,6 +274,7 @@ async function buildTopicGarden(topic) {
     aiTopicStatus.textContent = error.message || "The starter garden could not be created. Please try again.";
   } finally {
     aiBusy = false;
+    for (const button of aiTopics.querySelectorAll("button")) button.disabled = false;
     renderCollections();
     renderGarden();
   }

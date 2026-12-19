@@ -73,3 +73,49 @@ footer { margin-top: 44px; color: #879187; font-size: .8rem; text-align: center;
 .ai-topic-card p { flex: 1; margin: 0; color: #637168; font-size: .86rem; line-height: 1.5; }
 .ai-topic-card button { margin-top: 4px; padding: 8px 13px; font-size: .82rem; }
 @media (max-width: 520px) { .ai-discovery-heading { align-items: flex-start; flex-direction: column; } .ai-discovery-heading button { width: 100%; } }
+
+
+/* Idea Garden dashboard: AI is the primary entry point, not the last section. */
+.skip-link { position: absolute; left: -10000px; top: 8px; z-index: 20; padding: 10px 14px; border-radius: 8px; background: #fffef9; color: #24352d; }
+.skip-link:focus { left: 14px; }
+.shell { width: min(1180px, calc(100% - 48px)); padding-top: 34px; }
+.masthead { margin-bottom: 22px; }
+.masthead h1 { font-size: clamp(3rem, 6vw, 5rem); }
+.identity-panel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(180px, .5fr); align-items: center; gap: 8px 28px; padding: 20px 24px; }
+.identity-panel > div:first-child { grid-row: span 2; }
+.identity-message { margin: 0; text-align: right; }
+.identity-actions { justify-content: flex-end; }
+.ai-panel { margin: 18px 0 22px; padding: clamp(20px, 3vw, 30px); border-color: #cbdac5; background: linear-gradient(135deg, #f7fbf2 0%, #eef5e9 100%); }
+.ai-panel > .garden-heading h2 { font-size: 2rem; }
+.ai-privacy { max-width: 850px; margin: 12px 0 18px; }
+.ai-discovery { margin-top: 16px; padding: 20px; border: 1px solid #dce7d6; border-radius: 16px; background: #fffef9; }
+.ai-discovery-heading h3 { font-size: 1.55rem; }
+.ai-discovery-copy { max-width: 680px; }
+.ai-topics { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.ai-topic-card { min-height: 160px; padding: 17px; }
+.ai-summary-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 16px; }
+.ai-summary-controls > label { flex: 0 0 100%; }
+.ai-summary-controls .form-row { width: 100%; }
+.workspace-grid { display: grid; grid-template-columns: minmax(300px, .88fr) minmax(0, 1.12fr); align-items: start; gap: 22px; }
+.plant-panel { min-width: 0; }
+.garden { min-width: 0; margin-top: 0; padding: 26px; border: 1px solid #dfe5d5; border-radius: 22px; background: #fffef9; box-shadow: 0 14px 36px #293c2410; }
+.idea-list { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+@media (max-width: 860px) {
+  .workspace-grid { grid-template-columns: 1fr; }
+  .garden { margin-top: 0; }
+}
+@media (max-width: 620px) {
+  .shell { width: min(100% - 28px, 560px); padding-top: 26px; }
+  .identity-panel { grid-template-columns: 1fr; }
+  .identity-panel > div:first-child { grid-row: auto; }
+  .identity-message { text-align: left; }
+  .identity-actions { justify-content: flex-start; }
+  .ai-topics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ai-discovery-heading { align-items: flex-start; flex-direction: column; }
+  .ai-discovery-heading button { width: 100%; }
+}
+@media (max-width: 420px) {
+  .ai-topics { grid-template-columns: 1fr; }
+  .ai-topic-card { min-height: 0; }
+  .garden, .plant-panel, .ai-panel { padding: 18px; }
+}

@@ -40,6 +40,10 @@ The browser sends only the selected topic fields or an action and record ID; it 
 - This initial demonstration does not implement per-user rate limiting, usage accounting, aggregate spend controls or an operator kill switch. Turnstile and request-size limits are not cost controls. Keep the feature limited to the authenticated Development Preview while these controls are absent. Do not broadly enable or publish AI access until those controls are designed and implemented.
 - Workers AI usage and account limits are subject to the Cloudflare account's current plan and pricing. Review current Cloudflare limits and pricing before enabling any additional environment.
 
+## Idea Garden workspace layout
+
+The AI Studio is placed immediately after the identity panel so registered users can discover topics without scrolling past the garden. The workspace below uses two columns on desktop for collection/idea entry and the garden, then stacks at tablet and mobile widths. Topic suggestions use a three-column desktop grid that collapses responsively. Guest manual entry remains available; the AI Studio remains restricted to registered accounts.
+
 ## Verification
 
 - Provider tests use a fake Workers AI binding; they do not call a live model.

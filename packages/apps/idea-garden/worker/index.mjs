@@ -208,7 +208,7 @@ export function createWorker({ fetcher = fetch, capabilitiesFactory = createCapa
             } catch {
               await Promise.all(createdIdeas.map(idea => capabilities.invoke("data.delete", { table: "ideas", id: idea.id, userId: auth.userId }).catch(() => {})));
               if (collection?.id) await capabilities.invoke("data.delete", { table: "collections", id: collection.id, userId: auth.userId }).catch(() => {});
-              return Response.json({ error: "The starter garden could not be saved completely. No partial garden was kept; please try again." }, { status: 503, headers: { "cache-control": "no-store" } });
+              return Response.json({ error: "The starter garden could not be saved completely. Cleanup was attempted; refresh the garden and check before retrying." }, { status: 503, headers: { "cache-control": "no-store" } });
             }
             return Response.json({ topic: { title, description }, collection, ideas: createdIdeas }, { status: 201, headers: { "cache-control": "no-store" } });
           }
