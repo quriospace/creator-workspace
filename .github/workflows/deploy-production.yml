@@ -36,18 +36,25 @@ jobs:
           APPLICATION: ${{ inputs.application }}
         with:
           script: |
-            if (process.env.REQUESTED_REF !== "refs/heads/main") throw new Error("Production can only be dispatched from main.");
-            if (process.env.CONFIRM_PRODUCTION !== "true") throw new Error("Set confirm_production to true to authorize Production deployment.");
+            function requireLatestSuccessfulCheck(checkRuns, name) {
+              const latest = checkRuns
+                .filter(check => check.name === name && check.app?.slug === "github-actions")
+                .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0];
+              if (!latest || latest.status !== "completed" || latest.conclusion !== "success") {
+                throw new Error("The latest " + name + " validation for this exact commit is not successful.");
+              }
+              return latest;
+            }
+            function assertProductionDispatch(requestedRef, confirmation) {
+              if (requestedRef !== "refs/heads/main") throw new Error("Production can only be dispatched from main.");
+              if (confirmation !== "true") throw new Error("Set confirm_production to true to authorize Production deployment.");
+            }
+            assertProductionDispatch(process.env.REQUESTED_REF, process.env.CONFIRM_PRODUCTION);
             const applications = { "identity-hub": "packages/apps/identity-hub", "idea-garden": "packages/apps/idea-garden" };
             const appPath = applications[process.env.APPLICATION];
             if (!appPath) throw new Error("Select a supported application package.");
             const { data } = await github.rest.checks.listForRef({ owner: context.repo.owner, repo: context.repo.repo, ref: context.sha, per_page: 100 });
-            const latest = data.check_runs
-              .filter(check => check.name === "Main validation" && check.app?.slug === "github-actions")
-              .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0];
-            if (!latest || latest.status !== "completed" || latest.conclusion !== "success") {
-              throw new Error("The latest Main validation for this exact commit is not successful.");
-            }
+            const latest = requireLatestSuccessfulCheck(data.check_runs, "Main validation");
             core.setOutput("app_path", appPath);
             core.setOutput("deploy_sha", context.sha);
   test:
