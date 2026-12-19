@@ -75,3 +75,16 @@ test("dialog backdrop and Escape cannot dismiss rename or delete while a mutatio
   assert.ok(app.includes('event.target === confirmDialog && !$("#confirm-accept").disabled'));
   assert.ok(app.includes('event.preventDefault(); if (!$("#confirm-accept").disabled) finishConfirmation(false)'));
 });
+
+
+test("idea detail separates its heading from the edit card and places delete in the page header",()=>{
+  assert.ok(app.includes('class="resource-actions"><button class="button button-quiet danger-text" data-action="delete-idea" data-id="\' + esc(id) + \'">Delete idea</button></div></section>'));
+  assert.ok(!app.includes('type="button" data-action="delete-idea" data-id="\' + esc(idea.id) + \'">Delete idea</button>'));
+  assert.ok(css.includes(".idea-detail{margin-top:24px}"));
+});
+test("applying an improved note disables the action and shows an applying spinner until completion",()=>{
+  assert.ok(app.includes("async function applyAI(button)"));
+  assert.ok(app.includes('button.innerHTML = \'<span class="button-spinner" aria-hidden="true"></span> Applying…\''));
+  assert.ok(app.includes("finally {\n    button.disabled = false;"));
+  assert.ok(app.includes("applyAI(button)"));
+});

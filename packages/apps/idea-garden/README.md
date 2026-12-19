@@ -51,3 +51,8 @@ Tag edits use a difference update: only newly selected links are inserted and re
 ## Interaction and visual consistency
 
 Idea creation resolves the submitted element to an actual form before reading `FormData`; form listeners are bound once per rendered form. Collection rename and destructive confirmations remain open during their requests, expose busy labels, and close only after the mutation and refreshed data complete; success and failure are surfaced through the shared green/red toast. Collection and idea pages share the same resource heading structure, breadcrumb items align vertically without centering the trail, and AI actions use one loading treatment with result panels placed consistently outside their action panels.
+
+
+## Idea detail actions
+
+The Idea page keeps its edit form focused on editing and saving. The destructive Delete idea action is in the page header, separated visually from the edit card. The header and editor have breathing room, and applying an AI-improved note exposes a disabled Applying spinner state until the request completes.

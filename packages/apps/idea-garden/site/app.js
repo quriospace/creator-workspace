@@ -163,7 +163,7 @@ function ideaComposer({ editing = false, idea = null }) {
   const tagInputId = editing ? "edit-idea-tags" : "new-idea-tags";
   const tagControls = '<div class="idea-field tag-field"><label for="' + tagInputId + '">Tags</label><div class="idea-tag-tools"><input id="' + tagInputId + '" name="tags" maxlength="256" value="' + (editing ? esc(tags.join(", ")) : '') + '" placeholder="Tags, separated by commas (optional)"><button class="button button-secondary" type="button" data-action="suggest-tags">Suggest tags</button></div><p id="tag-status" class="inline-status" role="status"></p><div id="tag-suggestions" class="tag-suggestions" aria-label="Suggested tags"></div></div>';
   const footer = editing
-    ? '<div class="editor-footer"><span id="idea-save-status" class="inline-status" role="status">Changes are saved only when you choose Save.</span><div><button class="button button-quiet danger-text" type="button" data-action="delete-idea" data-id="' + esc(idea.id) + '">Delete idea</button><button class="button button-primary" type="submit">Save changes →</button></div></div>'
+    ? '<div class="editor-footer"><span id="idea-save-status" class="inline-status" role="status">Changes are saved only when you choose Save.</span><div><button class="button button-primary" type="submit">Save changes →</button></div></div>'
     : '<div class="editor-footer"><span class="inline-status">You can edit this idea any time.</span><button class="button button-primary" type="submit">Plant idea →</button></div>';
   return '<form id="' + formId + '" class="idea-composer"><div class="idea-composer-heading"><div><p class="eyebrow">' + (editing ? 'EDIT IDEA' : 'NEW IDEA') + '</p><h2>' + (editing ? 'Shape the thought.' : 'Start with a thought') + '</h2></div></div><div class="idea-fields"><div class="idea-field"><label for="' + titleId + '">Idea title</label><input id="' + titleId + '" name="title" maxlength="120" value="' + (editing ? esc(idea.title) : '') + '" placeholder="What’s the thought?" required></div><div class="idea-field"><label for="' + noteId + '">Notes and thinking</label><textarea id="' + noteId + '" name="note" rows="' + (editing ? '8' : '4') + '" maxlength="2000" placeholder="Capture the context, questions and possibilities…">' + (editing ? esc(idea.note || "") : '') + '</textarea></div></div>' + tagControls + footer + '</form>';
 }
@@ -195,7 +195,7 @@ function renderIdea(id) {
   const collection = collectionById(idea.collection_id);
   const registered = Boolean(state.user && state.user.isAnonymous === false);
   page.innerHTML = breadcrumbs([{label:"Home",href:"#/"},{type:"COLLECTION",label:collection?.name || "Collection",href:collection ? "#/collections/" + encodeURIComponent(collection.id) : "#/"},{type:"IDEA",label:idea.title}]) +
-    '<section class="resource-hero"><div class="resource-icon idea-detail-icon">✳</div><div class="resource-title"><p class="eyebrow">IDEA</p><h1>' + esc(idea.title) + '</h1><p>' + (collection ? 'In ' + esc(collection.name) + ' · ' : '') + 'Planted ' + new Date(idea.created_at).toLocaleDateString() + '</p></div></section>' +
+    '<section class="resource-hero"><div class="resource-icon idea-detail-icon">✳</div><div class="resource-title"><p class="eyebrow">IDEA</p><h1>' + esc(idea.title) + '</h1><p>' + (collection ? 'In ' + esc(collection.name) + ' · ' : '') + 'Planted ' + new Date(idea.created_at).toLocaleDateString() + '</p></div><div class="resource-actions"><button class="button button-quiet danger-text" data-action="delete-idea" data-id="' + esc(id) + '">Delete idea</button></div></section>' +
     '<section class="idea-detail">' + ideaComposer({ editing: true, idea }) + '</section>' +
     '<section class="idea-ai-panel"><div class="idea-ai-heading"><p class="eyebrow">DEVELOP THE THOUGHT</p><h2>Where could this go?</h2><p>Use AI as a creative collaborator. Your original idea stays untouched until you apply an improvement.</p></div><div class="ai-action-row"><button class="button button-primary" data-action="improve" data-id="' + esc(id) + '" ' + (!registered || !state.aiAvailable || state.aiBusy ? 'disabled' : '') + '>✧ Improve idea</button><button class="button button-secondary" data-action="explore" data-id="' + esc(id) + '" ' + (!registered || !state.aiAvailable || state.aiBusy ? 'disabled' : '') + '>Explore directions</button></div><p class="ai-note">' + (registered ? 'AI suggestions are generated on demand and are not stored as conversation history.' : 'AI actions are available to registered accounts.') + '</p></section><section id="idea-ai-result" class="ai-output" hidden aria-live="polite"></section>';
 }
@@ -482,14 +482,21 @@ async function runAI(action, id) {
     page.querySelectorAll('[data-action="improve"],[data-action="explore"],[data-action="summarize"],[data-action="generate-ideas"]').forEach(button => { button.disabled = !state.aiAvailable; });
   }
 }
-async function applyAI() {
-  if (!state.pendingAI) return;
+async function applyAI(button) {
+  if (!state.pendingAI || button.disabled) return;
+  const originalLabel = button.textContent;
+  button.disabled = true;
+  button.innerHTML = '<span class="button-spinner" aria-hidden="true"></span> Applying…';
   try {
     await api("/api/garden/ideas/" + encodeURIComponent(state.pendingAI.id), { method: "PATCH", body: JSON.stringify({ note: state.pendingAI.text }) });
     state.pendingAI = null;
     await loadGarden();
     showStatus("The improved note has been applied.");
   } catch (error) { showStatus(error.message, true); }
+  finally {
+    button.disabled = false;
+    button.textContent = originalLabel;
+  }
 }
 async function discoverTopics() {
   if (!state.aiAvailable || state.aiBusy) return;
@@ -524,7 +531,7 @@ async function handleAction(button) {
   if (action === "discover-topics") await discoverTopics();
   if (action === "build-topic") await buildTopic(button);
   if (["improve","explore","summarize","generate-ideas"].includes(action)) await runAI(action,id);
-  if (action === "apply-ai") await applyAI();
+  if (action === "apply-ai") await applyAI(button);
   if (action === "dismiss-ai") { const output = button.closest(".ai-output"); output.hidden = true; state.pendingAI = null; }
   if (action === "retry-ai") await runAI(button.dataset.kind,id);
   if (action === "close-dialog" && !dialogForm.querySelector('button[type="submit"]').disabled) dialog.close();
