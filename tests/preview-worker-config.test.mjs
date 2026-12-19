@@ -58,13 +58,13 @@ test("Production and Preview deployment configurations enforce separate exact al
 
 test("Preview build and deployment use each Development application setting exactly once", () => {
   const expectedMappings = [
-    "VITE_SUPABASE_URL: ${{ vars.DEVELOPMENT_VITE_SUPABASE_URL }}",
-    "VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.DEVELOPMENT_VITE_SUPABASE_PUBLISHABLE_KEY }}",
-    "VITE_TURNSTILE_SITE_KEY: ${{ vars.DEVELOPMENT_VITE_TURNSTILE_SITE_KEY }}",
-    "TURNSTILE_SECRET_KEY: ${{ secrets.DEVELOPMENT_TURNSTILE_SECRET_KEY }}",
-    "TURNSTILE_SESSION_SECRET: ${{ secrets.DEVELOPMENT_TURNSTILE_SESSION_SECRET }}",
-    "MCP_OAUTH_PASSPHRASE: ${{ secrets.DEVELOPMENT_MCP_OAUTH_PASSPHRASE }}",
-    "OAUTH_KV_NAMESPACE_ID: ${{ vars.DEVELOPMENT_OAUTH_KV_NAMESPACE_ID }}"
+    "VITE_SUPABASE_URL: ${{ vars.SUPABASE_URL }}",
+    "VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}",
+    "VITE_TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}",
+    "TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}",
+    "TURNSTILE_SESSION_SECRET: ${{ secrets.TURNSTILE_SESSION_SECRET }}",
+    "MCP_OAUTH_PASSPHRASE: ${{ secrets.MCP_OAUTH_PASSPHRASE }}",
+    "OAUTH_KV_NAMESPACE_ID: ${{ vars.OAUTH_KV_NAMESPACE_ID }}"
   ];
   for (const mapping of expectedMappings) {
     assert.equal(previewWorkflow.split("\n").filter(line => line.trim() === mapping).length, 1, mapping);
