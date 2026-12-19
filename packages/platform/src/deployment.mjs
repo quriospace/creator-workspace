@@ -42,7 +42,8 @@ export async function loadDeploymentProvider({
   applicationDirectory,
   providerPackage,
   providerRoot: trustedProviderRoot,
-  installDependencies = installProviderDependencies
+  installDependencies = installProviderDependencies,
+  skipDependencyInstall = false
 }) {
   if (typeof providerPackage !== "string" || !isValidPackageName(providerPackage)) {
     throw new Error("Application manifest must declare a valid deployment provider package name.");
@@ -77,7 +78,7 @@ export async function loadDeploymentProvider({
     ...providerManifest.optionalDependencies,
     ...providerManifest.devDependencies
   };
-  if (Object.keys(dependencies).length) await installDependencies(providerRoot);
+  if (Object.keys(dependencies).length && !skipDependencyInstall) await installDependencies(providerRoot);
 
   const packageExport = providerManifest.exports?.["."];
   const trustedEntry = typeof packageExport === "string"

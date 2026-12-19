@@ -20,7 +20,7 @@ test("trusted provider root takes precedence over a PR-controlled application de
     const metadata = { contractVersion: 1, id: "cloudflare" };
     await writeFile(path.join(trustedProviderRoot, "package.json"), JSON.stringify({
       name: packageName, version: "1.0.0", exports: { ".": "./index.mjs" },
-      creatorWorkspaceProvider: metadata, dependencies: {}
+      creatorWorkspaceProvider: metadata, dependencies: { wrangler: "*" }
     }));
     await writeFile(path.join(trustedProviderRoot, "index.mjs"),
       'export function createDeploymentProvider() { return { source: "trusted" }; }');
@@ -32,7 +32,8 @@ test("trusted provider root takes precedence over a PR-controlled application de
       'export function createDeploymentProvider() { return { source: "untrusted" }; }');
     const provider = await loadDeploymentProvider({
       applicationDirectory, providerPackage: packageName, providerRoot: trustedProviderRoot,
-      installDependencies: async () => {}
+      installDependencies: async () => { throw new Error("Trusted provider dependencies must be installed before deployment."); },
+      skipDependencyInstall: true
     });
     assert.deepEqual(provider, { source: "trusted" });
   } finally {

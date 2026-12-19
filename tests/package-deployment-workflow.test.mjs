@@ -28,6 +28,9 @@ test("package Preview requires exact PR and package validation", () => {
   assert.match(preview, /api\/ideas\/tags/);
   assert.match(preview, /cf-turnstile/);
   assert.match(preview, /sourceCommit/);
+  assert.match(preview, /api\/ideas\/tags/);
+  assert.match(preview, /cf-turnstile/);
+  assert.match(preview, /sourceCommit/);
   assert.ok(preview.indexOf("Download the tested application artifact") > preview.indexOf("Validate the PR app against trusted Preview deployment policy"));
   assert.match(providerLoader, /deployApplicationArtifact/);
 });
@@ -45,6 +48,7 @@ test("platform CLI requires an explicit deployment environment", () => {
   assert.match(platformCli, /deploymentCommand && !\["preview", "production"\]\.includes\(environment\)/);
   assert.match(platformCli, /deploymentEnvironment: environment/);
   assert.match(platformCli, /providerRoot: providerRoot/);
+  assert.match(platformCli, /skipDependencyInstall: Boolean\(providerRoot\)/);
 });
 
 test("package Preview uses dedicated Workers and Development resources", () => {

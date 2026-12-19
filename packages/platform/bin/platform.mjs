@@ -42,7 +42,8 @@ try {
       ? await loadDeploymentProvider({
           applicationDirectory,
           providerPackage: contract.deployment.provider,
-          providerRoot: providerRoot ? path.resolve(providerRoot) : undefined
+          providerRoot: providerRoot ? path.resolve(providerRoot) : undefined,
+          skipDependencyInstall: Boolean(providerRoot)
         })
       : undefined;
 
