@@ -3,127 +3,110 @@
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#f2f4e9">
-    <title>Idea Garden — grow a thought</title>
+    <meta name="theme-color" content="#f7f7f2">
+    <meta name="description" content="A calm, private workspace to capture, organize and grow your ideas.">
+    <title>Idea Garden — make room for ideas</title>
     <link rel="stylesheet" href="/styles.css">
     <script type="module" src="/app.js"></script>
   </head>
   <body>
-    <main class="shell">
-      <a class="skip-link" href="#ai-heading">Skip to AI Studio</a>
-      <header class="masthead">
-        <p class="eyebrow">A small place for big beginnings</p>
-        <h1>Idea Garden<span aria-hidden="true">.</span></h1>
-        <p class="intro">Plant a thought. Give it room to grow.</p>
-      </header>
-      <section class="identity-panel" aria-labelledby="identity-heading">
-        <div>
-          <p class="eyebrow">One workspace identity</p>
-          <h2 id="identity-heading">Your garden, your identity</h2>
-          <p id="identity-state" class="identity-state" role="status" aria-live="polite">Checking shared identity…</p>
-          <p id="identity-user" class="identity-user"></p>
+    <a class="skip-link" href="#main-content">Skip to workspace</a>
+    <div class="app-shell">
+      <aside class="sidebar" aria-label="Workspace navigation">
+        <a class="brand" href="/" aria-label="Idea Garden home"><span class="brand-mark" aria-hidden="true">✳</span><span>idea garden</span></a>
+        <div class="sidebar-section">
+          <p class="sidebar-label">WORKSPACE</p>
+          <a class="nav-link active" href="#garden-heading"><span aria-hidden="true">▦</span> All ideas <span id="idea-count" class="nav-count">0</span></a>
+          <a class="nav-link" href="#ai-heading"><span aria-hidden="true">✧</span> AI studio</a>
         </div>
-        <p id="identity-message" class="identity-message">Sign in to save your garden across sessions.</p>
-        <div id="identity-actions" class="identity-actions">
-          <button id="continue-guest" type="button">Continue as guest</button>
-          <button id="create-account" type="button" class="secondary-button">Create account</button>
-          <button id="login-account" type="button" class="secondary-button">Log in</button>
-        </div>
-        <div id="identity-account-actions" class="identity-actions" hidden>
-          <button id="upgrade-identity" type="button">Upgrade guest account</button>
-          <button id="manage-identity" type="button" class="secondary-button">Manage account</button>
-          <button id="sign-out-identity" type="button" class="secondary-button">Sign out</button>
-        </div>
-      </section>
-      <section id="ai-panel" class="ai-panel" aria-labelledby="ai-heading" hidden>
-        <div class="garden-heading">
-          <div>
-            <p class="eyebrow">A thoughtful companion</p>
-            <h2 id="ai-heading">AI studio</h2>
-          </div>
-          <span id="ai-availability" class="count" role="status" aria-live="polite">Checking availability…</span>
-        </div>
-        <p class="ai-privacy">Improve an idea, explore new directions, or find themes in a collection. Your original ideas stay unchanged until you choose to apply a suggestion. Selected content is sent to Cloudflare Workers AI for generation and is not saved as AI history by Idea Garden.</p>
-        <section class="ai-discovery" aria-labelledby="ai-discovery-heading">
-          <div class="ai-discovery-heading">
-            <div>
-              <p class="eyebrow">Start with a spark</p>
-              <h3 id="ai-discovery-heading">Discover something to explore</h3>
-              <p class="ai-discovery-copy">Ask AI for six fresh topics. Choose one and it will build a collection with five starter ideas in your garden.</p>
-            </div>
-            <button id="ai-discover" type="button" disabled>Discover topics</button>
-          </div>
-          <p id="ai-topic-status" class="tag-status" role="status" aria-live="polite">Generate a fresh set of topics whenever you need inspiration.</p>
-          <div id="ai-topics" class="ai-topics"></div>
+        <section class="sidebar-section collections-nav" aria-labelledby="collection-heading">
+          <div class="sidebar-heading"><p id="collection-heading" class="sidebar-label">COLLECTIONS</p></div>
+          <form id="collection-form" class="collection-create">
+            <label class="visually-hidden" for="collection-name">New collection name</label>
+            <input id="collection-name" name="name" maxlength="80" placeholder="New collection…" required>
+            <button type="submit" aria-label="Add collection">+</button>
+          </form>
+          <div id="collection-list" class="collection-list" aria-label="Your collections"></div>
         </section>
-        <div class="ai-summary-controls">
-          <label for="ai-collection">Summarize a collection</label>
-          <div class="form-row">
-            <select id="ai-collection"></select>
-            <button id="ai-summarize" type="button" class="secondary-button" disabled>Summarize</button>
+        <div class="sidebar-bottom">
+          <div class="identity-mini">
+            <span class="identity-dot" aria-hidden="true"></span>
+            <div><strong id="identity-state" role="status" aria-live="polite">Checking identity…</strong><small id="identity-user"></small></div>
+          </div>
+          <p id="identity-message" class="identity-message">Sign in to keep your ideas in sync.</p>
+          <div id="identity-actions" class="identity-actions">
+            <button id="continue-guest" type="button" class="quiet-button">Continue as guest</button>
+            <button id="create-account" type="button" class="quiet-button">Create account</button>
+            <button id="login-account" type="button" class="quiet-button">Log in</button>
+          </div>
+          <div id="identity-account-actions" class="identity-actions" hidden>
+            <button id="upgrade-identity" type="button" class="quiet-button">Upgrade guest account</button>
+            <button id="manage-identity" type="button" class="quiet-button">Manage account</button>
+            <button id="sign-out-identity" type="button" class="quiet-button">Sign out</button>
           </div>
         </div>
-        <section id="ai-result" class="ai-result" aria-live="polite" hidden>
-          <div class="garden-heading">
-            <h3 id="ai-result-heading">AI suggestion</h3>
-            <button id="ai-dismiss" type="button" class="text-button">Dismiss</button>
-          </div>
-          <p id="ai-result-text" class="ai-result-text"></p>
-          <button id="ai-apply" type="button" hidden>Apply improved note</button>
-        </section>
-      </section>
-      <p id="ai-guest-hint" class="ai-guest-hint">AI tools are available to registered accounts only. Upgrade your guest account or sign in to use them.</p>
-      <div class="workspace-grid">
-        <section class="plant-panel" aria-labelledby="plant-heading">
-          <div>
-            <p class="eyebrow">Your private workspace</p>
-            <h2 id="plant-heading">Organize your thoughts</h2>
-            <p id="data-status" class="data-status" role="status" aria-live="polite">Checking your saved garden…</p>
-          </div>
-          <section class="collection-panel" aria-labelledby="collection-heading">
-            <h3 id="collection-heading">1. Collections</h3>
-            <form id="collection-form" class="inline-form">
-              <label for="collection-name">Create a collection</label>
-              <div class="form-row">
-                <input id="collection-name" name="name" maxlength="80" placeholder="e.g. Product ideas" required>
-                <button type="submit" class="secondary-button">Add collection</button>
-              </div>
-            </form>
-            <div id="collection-list" class="collection-list" aria-label="Your collections"></div>
-          </section>
-          <section class="idea-panel" aria-labelledby="idea-heading">
-            <h3 id="idea-heading">2. Plant an idea</h3>
-            <form id="idea-form">
-              <label for="idea-collection">Collection</label>
+      </aside>
+      <main id="main-content" class="main-content">
+        <header class="topbar">
+          <div><p class="eyebrow">A quiet place to think</p><h1>Your ideas, taking shape.</h1></div>
+          <div class="topbar-meta"><span class="privacy-mark" aria-hidden="true">◈</span><span>Private to your account</span></div>
+        </header>
+        <p id="data-status" class="data-status" role="status" aria-live="polite">Loading your garden…</p>
+        <section class="capture-panel" aria-labelledby="plant-heading">
+          <div class="capture-intro"><span class="section-icon" aria-hidden="true">✎</span><div><p class="eyebrow">START WITH A THOUGHT</p><h2 id="plant-heading">What’s on your mind?</h2><p>Capture it now. You can shape it later.</p></div></div>
+          <form id="idea-form" class="capture-form">
+            <label class="visually-hidden" for="idea-title">Idea title</label>
+            <input id="idea-title" name="title" maxlength="120" placeholder="Give your idea a name…" required>
+            <label class="visually-hidden" for="idea-note">Add context or notes</label>
+            <textarea id="idea-note" name="note" rows="2" maxlength="2000" placeholder="Add a detail, a question, or a next step (optional)"></textarea>
+            <div class="capture-options">
+              <label class="visually-hidden" for="idea-collection">Save to collection</label>
               <select id="idea-collection" required></select>
-              <label for="idea-title">Your idea</label>
-              <input id="idea-title" name="title" maxlength="120" placeholder="A tiny thought with potential…" required>
-              <label for="idea-note">A little more about it <span>(optional)</span></label>
-              <textarea id="idea-note" name="note" rows="3" maxlength="2000" placeholder="Add a detail, a question, or a next step."></textarea>
-              <label for="idea-tags">Tags <span>(comma separated)</span></label>
-              <input id="idea-tags" name="tags" maxlength="256" placeholder="research, design, community">
-              <div class="form-actions">
-                <button type="submit">Plant this idea <span aria-hidden="true">↗</span></button>
-                <button id="suggest-tags" class="secondary-button" type="button" disabled>Suggest tags</button>
-              </div>
-            </form>
-            <p id="tag-status" class="tag-status" role="status" aria-live="polite"></p>
-            <div id="tag-suggestions" class="tag-suggestions" aria-label="Suggested tags"></div>
-          </section>
-        </section>
-        <section class="garden" aria-labelledby="garden-heading">
-          <div class="garden-heading">
-            <div>
-              <p class="eyebrow">Your growing collection</p>
-              <h2 id="garden-heading">3. The garden</h2>
+              <label class="visually-hidden" for="idea-tags">Tags, separated by commas</label>
+              <input id="idea-tags" name="tags" maxlength="256" placeholder="Add tags, separated by commas">
+              <button id="suggest-tags" type="button" class="secondary-button" disabled>Suggest tags</button>
+              <button type="submit" class="primary-button">Save idea <span aria-hidden="true">↗</span></button>
             </div>
-            <span id="idea-count" class="count">0 ideas</span>
+          </form>
+          <p id="tag-status" class="inline-status" role="status" aria-live="polite"></p>
+          <div id="tag-suggestions" class="tag-suggestions" aria-label="Suggested tags"></div>
+        </section>
+        <section id="ai-panel" class="ai-panel" aria-labelledby="ai-heading" hidden>
+          <div class="ai-panel-head"><div><p class="eyebrow">A LITTLE CREATIVE MOMENTUM</p><h2 id="ai-heading">Think it through with AI</h2><p>Discover a new direction or get a fresh perspective on work already in your garden.</p></div><span id="ai-availability" class="availability" role="status" aria-live="polite">Checking…</span></div>
+          <div class="ai-tools">
+            <section class="ai-discovery" aria-labelledby="ai-discovery-heading">
+              <div><h3 id="ai-discovery-heading">Find your next rabbit hole</h3><p class="ai-discovery-copy">Get six topic ideas, then choose one to create a collection with five starter ideas.</p></div>
+              <button id="ai-discover" type="button" class="secondary-button" disabled>Discover topics</button>
+            </section>
+            <div class="ai-summary-controls"><label for="ai-collection">Collection summary</label><div class="form-row"><select id="ai-collection"></select><button id="ai-summarize" type="button" class="secondary-button" disabled>Summarize</button></div></div>
+          </div>
+          <p id="ai-topic-status" class="inline-status" role="status" aria-live="polite">Your next interesting direction might be one prompt away.</p>
+          <div id="ai-topics" class="ai-topics"></div>
+          <section id="ai-result" class="ai-result" aria-live="polite" hidden><div class="result-heading"><h3 id="ai-result-heading">AI suggestion</h3><button id="ai-dismiss" type="button" class="quiet-button">Dismiss</button></div><p id="ai-result-text" class="ai-result-text"></p><button id="ai-apply" type="button" class="primary-button" hidden>Apply improved note</button></section>
+          <p class="ai-privacy">Your original ideas stay unchanged until you apply a suggestion. Selected content is sent to Cloudflare Workers AI for generation and is not saved as AI history by Idea Garden.</p>
+        </section>
+        <p id="ai-guest-hint" class="guest-hint" hidden>AI tools are available to registered accounts. Sign in or upgrade your guest account to explore ideas with AI.</p>
+        <section class="garden-section" aria-labelledby="garden-heading">
+          <div class="garden-heading"><div><p class="eyebrow">YOUR PERSONAL LIBRARY</p><h2 id="garden-heading">The garden</h2><p class="garden-subtitle">Everything you’ve been growing, all in one place.</p></div><span id="garden-total" class="garden-total">0 ideas</span></div>
+          <div class="garden-toolbar">
+            <label class="search-field"><span aria-hidden="true">⌕</span><span class="visually-hidden">Search ideas</span><input id="idea-search" type="search" placeholder="Search ideas or notes…"></label>
+            <label class="visually-hidden" for="garden-filter">Filter by collection</label><select id="garden-filter" class="toolbar-select"><option value="all">All collections</option></select>
+            <label class="visually-hidden" for="garden-sort">Sort ideas</label><select id="garden-sort" class="toolbar-select"><option value="newest">Recently added</option><option value="oldest">Oldest first</option><option value="title">Title A–Z</option></select>
           </div>
           <div id="idea-list" class="idea-list" aria-live="polite"></div>
-          <p id="empty-state" class="empty-state">Sign in and create a collection to plant your first idea.</p>
+          <div id="empty-state" class="empty-state"><span aria-hidden="true">✳</span><h3>Your garden is ready for its first seed.</h3><p>Add an idea above, or create a collection to give your thoughts a home.</p></div>
         </section>
-      </div>
-      <footer>Collections → Ideas → Tags. Four related tables, one private garden. 🌱</footer>
-    </main>
+        <footer>Made for curious minds. Keep planting. <span aria-hidden="true">✳</span></footer>
+      </main>
+    </div>
+    <dialog id="idea-editor" class="editor-dialog" aria-labelledby="editor-heading">
+      <form id="idea-editor-form">
+        <div class="dialog-heading"><div><p class="eyebrow">MAKE IT YOURS</p><h2 id="editor-heading">Edit idea</h2></div><button id="editor-close" type="button" class="icon-button" aria-label="Close editor">×</button></div>
+        <label for="edit-idea-title">Title</label><input id="edit-idea-title" maxlength="120" required>
+        <label for="edit-idea-note">Notes</label><textarea id="edit-idea-note" rows="6" maxlength="2000"></textarea>
+        <div class="dialog-actions"><button type="button" id="editor-cancel" class="secondary-button">Cancel</button><button type="submit" class="primary-button">Save changes</button></div>
+        <p id="editor-status" class="inline-status" role="status" aria-live="polite"></p>
+      </form>
+    </dialog>
   </body>
 </html>

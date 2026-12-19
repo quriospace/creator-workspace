@@ -20,6 +20,16 @@ const collectionSelect = document.querySelector("#idea-collection");
 const collectionForm = document.querySelector("#collection-form");
 const collectionInput = document.querySelector("#collection-name");
 const collectionList = document.querySelector("#collection-list");
+const searchInput = document.querySelector("#idea-search");
+const gardenFilter = document.querySelector("#garden-filter");
+const gardenSort = document.querySelector("#garden-sort");
+const gardenTotal = document.querySelector("#garden-total");
+const editor = document.querySelector("#idea-editor");
+const editorForm = document.querySelector("#idea-editor-form");
+const editTitleInput = document.querySelector("#edit-idea-title");
+const editNoteInput = document.querySelector("#edit-idea-note");
+const editorStatus = document.querySelector("#editor-status");
+let editingIdeaId = null;
 const dataStatus = document.querySelector("#data-status");
 const aiPanel = document.querySelector("#ai-panel");
 const aiGuestHint = document.querySelector("#ai-guest-hint");
@@ -71,7 +81,17 @@ function renderCollections() {
   collectionSelect.replaceChildren();
   aiCollectionSelect.replaceChildren();
   collectionList.replaceChildren();
+  const filterValue = gardenFilter.value || "all";
+  gardenFilter.replaceChildren();
+  const allOption = document.createElement("option");
+  allOption.value = "all";
+  allOption.textContent = "All collections";
+  gardenFilter.append(allOption);
   for (const collection of garden.collections) {
+    const filterOption = document.createElement("option");
+    filterOption.value = collection.id;
+    filterOption.textContent = collection.name;
+    gardenFilter.append(filterOption);
     const option = document.createElement("option");
     option.value = collection.id;
     option.textContent = collection.name;
@@ -108,6 +128,7 @@ function renderCollections() {
   }
   if (garden.collections.some(item => item.id === selectedCollectionId)) collectionSelect.value = selectedCollectionId;
   if (garden.collections.some(item => item.id === selectedAICollectionId)) aiCollectionSelect.value = selectedAICollectionId;
+  if (garden.collections.some(item => item.id === filterValue)) gardenFilter.value = filterValue;
   form.querySelector("button[type=submit]").disabled = !garden.collections.length || busy;
   aiSummarizeButton.disabled = !canUseAI || !aiAvailable || !garden.collections.length || aiBusy;
   aiDiscoverButton.disabled = !canUseAI || !aiAvailable || aiBusy;
@@ -115,9 +136,22 @@ function renderCollections() {
 function renderGarden() {
   renderCollections();
   list.replaceChildren();
-  empty.hidden = garden.ideas.length > 0;
-  count.textContent = garden.ideas.length + (garden.ideas.length === 1 ? " idea" : " ideas");
   const collections = new Map(garden.collections.map(item => [item.id, item.name]));
+  const search = searchInput.value.trim().toLowerCase();
+  const selectedCollection = gardenFilter.value;
+  const visibleIdeas = garden.ideas.filter(idea => {
+    const matchesCollection = selectedCollection === "all" || idea.collection_id === selectedCollection;
+    const ideaTags = garden.links.filter(link => link.idea_id === idea.id).map(link => garden.tags.find(tag => tag.id === link.tag_id)?.name || "");
+    const matchesSearch = !search || [idea.title, idea.note, ...ideaTags].join(" ").toLowerCase().includes(search);
+    return matchesCollection && matchesSearch;
+  });
+  const sortMode = gardenSort.value;
+  visibleIdeas.sort((a, b) => sortMode === "oldest" ? new Date(a.created_at) - new Date(b.created_at) : sortMode === "title" ? a.title.localeCompare(b.title) : new Date(b.created_at) - new Date(a.created_at));
+  count.textContent = garden.ideas.length + (garden.ideas.length === 1 ? " idea" : " ideas");
+  gardenTotal.textContent = visibleIdeas.length === garden.ideas.length ? count.textContent : visibleIdeas.length + " of " + count.textContent;
+  empty.hidden = visibleIdeas.length > 0;
+  empty.querySelector("h3").textContent = garden.ideas.length ? "No ideas match this view." : "Your garden is ready for its first seed.";
+  empty.querySelector("p").textContent = garden.ideas.length ? "Try another search or choose a different collection." : "Add an idea above, or create a collection to give your thoughts a home.";
   const tags = new Map(garden.tags.map(item => [item.id, item.name]));
   const links = new Map();
   for (const link of garden.links) {
@@ -125,7 +159,7 @@ function renderGarden() {
     values.push(tags.get(link.tag_id));
     links.set(link.idea_id, values);
   }
-  for (const idea of garden.ideas) {
+  for (const idea of visibleIdeas) {
     const article = document.createElement("article");
     article.className = "idea-card";
     const heading = document.createElement("h3");
@@ -157,7 +191,7 @@ function renderGarden() {
     const edit = document.createElement("button");
     edit.type = "button";
     edit.className = "text-button";
-    edit.textContent = "Edit title";
+    edit.textContent = "Edit";
     edit.addEventListener("click", () => editIdea(idea));
     const remove = document.createElement("button");
     remove.type = "button";
@@ -427,15 +461,35 @@ async function addIdea(event) {
   } catch (error) { showStatus(error.message, true); }
   finally { busy = false; renderCollections(); titleInput.focus(); }
 }
-async function editIdea(idea) {
-  const title = window.prompt("Edit idea title", idea.title);
-  if (title === null || !title.trim()) return;
+function editIdea(idea) {
+  editingIdeaId = idea.id;
+  editTitleInput.value = idea.title;
+  editNoteInput.value = idea.note || "";
+  editorStatus.textContent = "";
+  editor.showModal();
+  editTitleInput.focus();
+}
+async function saveEditedIdea(event) {
+  event.preventDefault();
+  if (!editingIdeaId) return;
+  const submit = editorForm.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  editorStatus.textContent = "Saving changes…";
   try {
-    await api("/api/garden/ideas/" + encodeURIComponent(idea.id), { method: "PATCH", body: JSON.stringify({ title }) });
+    await api("/api/garden/ideas/" + encodeURIComponent(editingIdeaId), {
+      method: "PATCH",
+      body: JSON.stringify({ title: editTitleInput.value.trim(), note: editNoteInput.value.trim() })
+    });
     garden = await api("/api/garden");
     renderGarden();
+    editor.close();
+    editingIdeaId = null;
     showStatus("Idea updated.");
-  } catch (error) { showStatus(error.message, true); }
+  } catch (error) {
+    editorStatus.textContent = error.message || "The idea could not be saved.";
+  } finally {
+    submit.disabled = false;
+  }
 }
 async function removeIdea(id) {
   try {
@@ -483,6 +537,13 @@ aiDismissButton.addEventListener("click", () => {
   aiResult.hidden = true;
   pendingAIApplication = null;
 });
+searchInput.addEventListener("input", renderGarden);
+gardenFilter.addEventListener("change", renderGarden);
+gardenSort.addEventListener("change", renderGarden);
+editorForm.addEventListener("submit", saveEditedIdea);
+document.querySelector("#editor-cancel").addEventListener("click", () => editor.close());
+document.querySelector("#editor-close").addEventListener("click", () => editor.close());
+editor.addEventListener("close", () => { editingIdeaId = null; });
 form.addEventListener("submit", addIdea);
 collectionForm.addEventListener("submit", addCollection);
 suggestButton.addEventListener("click", suggestTags);
