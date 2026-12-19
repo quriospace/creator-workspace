@@ -10,7 +10,7 @@ test("package application deployment entry points delegate to one reusable workf
   assert.match(preview, /uses: \.\/\.github\/workflows\/deploy-app\.yml/);
   assert.match(production, /uses: \.\/\.github\/workflows\/deploy-app\.yml/);
   assert.match(preview, /profile: preview/);
-  assert.match(preview, /const match=command\\.match/);
+  assert.ok(preview.includes("const match=command.match"));
   
   assert.match(production, /profile: production/);
   assert.match(preview, /expected_merge:/);
