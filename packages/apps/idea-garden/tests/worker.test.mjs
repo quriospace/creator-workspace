@@ -168,6 +168,7 @@ test("idea PATCH replaces tags using owner-scoped relation writes", async () => 
       capabilities: [{ id: "idea-tags" }, { id: "turnstile" }, { id: "data" }, { id: "ai" }],
       invoke: async (name, input) => {
         calls.push({ name, input });
+        if (name === "turnstile.verify") return { status: "verified" };
         if (name === "data.update") return [{ id: "idea-1", title: "Updated", note: "Notes" }];
         if (name === "data.insert" && input.table === "tags") return [{ id: "tag-1", name: "research" }];
         if (name === "data.insert" && input.table === "idea_tags") return [{ idea_id: "idea-1", tag_id: "tag-1" }];
