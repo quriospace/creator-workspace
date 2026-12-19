@@ -54,6 +54,21 @@ test("Preview authorizes the exact PR HEAD and delegates deployment to the share
   assert.match(live, /test:live/);
 });
 
+test("Production entry point stays on the exact main revision and uses the protected Production job", async () => {
+  const entry = await workflow("deploy-app-production.yml");
+  const shared = await workflow("deploy-app.yml");
+  const production = shared.slice(shared.indexOf("  production:"), shared.length);
+  assert.match(entry, /github\.ref == 'refs\/heads\/main'/);
+  assert.match(entry, /profile: production/);
+  assert.match(entry, /source_ref: \$\{\{ github\.sha \}\}/);
+  assert.doesNotMatch(entry, /trusted_ref/);
+  assert.match(production, /environment: Production/);
+  assert.match(production, /inputs\.profile == 'production' && inputs\.confirm_production/);
+  assert.match(production, /secrets\.CLOUDFLARE_API_TOKEN/);
+  assert.match(production, /Deploy selected Production application/);
+  assert.doesNotMatch(production, /source-tree|trusted_ref/);
+});
+
 test("Preview and Production migrations have fixed entry points and share one executor", async () => {
   const executor = await workflow("migrate-app.yml");
   const preview = await workflow("migrate-app-preview.yml");

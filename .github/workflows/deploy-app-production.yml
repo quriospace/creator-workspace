@@ -37,7 +37,6 @@ jobs:
       application: ${{ inputs.application }}
       profile: production
       source_ref: ${{ github.sha }}
-      trusted_ref: ${{ github.sha }}
       confirm_production: ${{ inputs.confirm_production }}
     permissions:
       checks: read
