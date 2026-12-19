@@ -17,6 +17,7 @@ on:
       - "governance/GITHUB_WORKFLOW.md"
       - ".github/workflows/validate-package-platform.yml"
       - ".github/workflows/deploy-app-preview.yml"
+      - ".github/workflows/deploy-app.yml"
       - ".github/workflows/deploy-app-production.yml"
       - ".github/scripts/**"
       - ".github/workflows/migrate-app.yml"

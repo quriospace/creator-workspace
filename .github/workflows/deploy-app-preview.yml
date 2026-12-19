@@ -15,14 +15,13 @@ jobs:
       head_sha: ${{ steps.target.outputs.head_sha }}
       base_sha: ${{ steps.target.outputs.base_sha }}
       merge_sha: ${{ steps.target.outputs.merge_sha }}
-      pull_request_number: ${{ steps.target.outputs.pull_request_number }}
     steps:
       - uses: actions/github-script@v7
         id: target
         with:
           script: |
             const command=context.payload.comment.body.trim();
-            const match=command.match(/^\\/deploy-app-preview (?:[a-z0-9][a-z0-9-]*|packages\\/apps\\/[a-z0-9][a-z0-9-]*)$/);
+            const match=command.match(/^\/deploy-app-preview (?:[a-z0-9][a-z0-9-]*|packages\/apps\/[a-z0-9][a-z0-9-]*)$/);
             if(!match)throw new Error("Usage: /deploy-app-preview <application-id|packages/apps/<application>>");
             const selector=command.slice("/deploy-app-preview ".length);
             const appId=selector.startsWith("packages/apps/")?selector.slice("packages/apps/".length):selector;
@@ -34,7 +33,7 @@ jobs:
             const latest=data.check_runs.filter(item=>item.name==="package-contracts"&&item.app?.slug==="github-actions"&&item.head_sha===pr.head.sha).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))[0];
             if(!latest||latest.status!=="completed"||latest.conclusion!=="success")throw new Error("package-contracts must pass for the exact current PR HEAD ("+pr.head.sha+").");
             if(pr.mergeable!==true||!pr.merge_commit_sha)throw new Error("GitHub has not produced a clean prospective merge commit.");
-            core.setOutput("app_id",appId);core.setOutput("head_sha",pr.head.sha);core.setOutput("base_sha",pr.base.sha);core.setOutput("merge_sha",pr.merge_commit_sha);core.setOutput("pull_request_number",String(pr.number));
+            core.setOutput("app_id",appId);core.setOutput("head_sha",pr.head.sha);core.setOutput("base_sha",pr.base.sha);core.setOutput("merge_sha",pr.merge_commit_sha);
   deploy:
     needs: authorize
     if: ${{ needs.authorize.result == 'success' }}
@@ -44,7 +43,7 @@ jobs:
       profile: preview
       source_ref: ${{ needs.authorize.outputs.merge_sha }}
       trusted_ref: ${{ needs.authorize.outputs.base_sha }}
-      pull_request_number: ${{ needs.authorize.outputs.pull_request_number }}
+      pull_request_number: ${{ github.event.issue.number }}
       expected_head: ${{ needs.authorize.outputs.head_sha }}
       expected_base: ${{ needs.authorize.outputs.base_sha }}
       expected_merge: ${{ needs.authorize.outputs.merge_sha }}

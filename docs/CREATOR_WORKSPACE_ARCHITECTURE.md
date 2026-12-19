@@ -111,7 +111,7 @@ Database migrations are explicit plan/apply operations. They are never part of b
 
 ## Provider boundaries
 
-A provider package declares `creatorWorkspaceProvider.contractVersion: 2` and implements the operation-specific adapter API. Generic platform packages load and validate the declared provider but do not import provider SDKs.
+Infrastructure and platform-operation provider packages declare `creatorWorkspaceProvider.contractVersion: 2` and implement the operation-specific adapter API. Generic platform packages load and validate those declared providers but do not import provider SDKs. The Supabase Identity package is a separate browser-side SDK adapter consumed by the Identity capability, not a platform-operation or Worker runtime provider; its existing version-1 metadata is not part of the v2 platform provider loader and should not be mechanically upgraded to v2.
 
 - Cloudflare deployment owns Wrangler configuration/invocation, deployment secrets and Cloudflare deployment metadata.
 - Supabase Data owns runtime, user-scoped Data API operations.

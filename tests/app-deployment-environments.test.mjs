@@ -10,8 +10,12 @@ test("package application deployment entry points delegate to one reusable workf
   assert.match(preview, /uses: \.\/\.github\/workflows\/deploy-app\.yml/);
   assert.match(production, /uses: \.\/\.github\/workflows\/deploy-app\.yml/);
   assert.match(preview, /profile: preview/);
+  assert.ok(preview.includes("const match=command.match(/^\\/deploy-app-preview")));
+  assert.doesNotMatch(preview, /command\.match\(\/\^\\\\\/deploy-app-preview/);
   assert.match(production, /profile: production/);
   assert.match(preview, /expected_merge:/);
+  assert.match(preview, /pull_request_number: \$\{\{ github\.event\.issue\.number \}\}/);
+  assert.doesNotMatch(preview, /pull_request_number: \$\{\{ needs\.authorize\.outputs/);
   assert.match(production, /confirm_production:/);
   assert.doesNotMatch(preview, /node packages\/platform\/cli\/bin\/cw\.mjs deploy/);
   assert.doesNotMatch(production, /node packages\/platform\/cli\/bin\/cw\.mjs deploy/);
