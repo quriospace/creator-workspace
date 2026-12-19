@@ -1,6 +1,16 @@
 import { versionMatches } from "./version.mjs";
 import { createCapabilityRuntime } from "./capability-runtime.mjs";
 
+export function validateRuntimeProvider(declaration, { manifest, module, exportName } = {}) {
+  const metadata = manifest?.creatorWorkspaceProvider;
+  if (!declaration || typeof declaration.provider !== "string" || declaration.provider !== manifest?.name) throw new Error("Runtime provider package does not match the application declaration.");
+  if (!metadata || metadata.contractVersion !== 2 || typeof metadata.id !== "string" || !/^[a-z0-9][a-z0-9-]*$/.test(metadata.id)) throw new Error("Runtime provider " + declaration.provider + " does not implement provider contract v2.");
+  const runtime = metadata.runtime;
+  if (!runtime || runtime.contractVersion !== 1 || !Array.isArray(runtime.exports) || !runtime.exports.includes(exportName)) throw new Error("Runtime provider " + declaration.provider + " does not declare runtime export " + String(exportName) + ".");
+  if (!module || typeof module[exportName] !== "function") throw new Error("Runtime provider " + declaration.provider + " is missing declared runtime export " + String(exportName) + ".");
+  return module[exportName];
+}
+
 export async function createCapabilityRuntimeFromManifest(applicationManifest, packages, options = {}) {
   const contract = applicationManifest?.creatorWorkspace || applicationManifest;
   const declared = contract?.capabilities;

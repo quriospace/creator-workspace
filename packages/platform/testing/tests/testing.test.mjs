@@ -1,0 +1,2 @@
+import assert from "node:assert/strict";import test from "node:test";import {resolveProfile} from "@creator-workspace/platform-contracts";
+test("live testing rejects unsupported target profiles",()=>{assert.throws(()=>resolveProfile({deployment:{profiles:{}}},"development"),/explicit preview or production/);});

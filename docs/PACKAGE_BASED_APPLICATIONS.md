@@ -1,9 +1,24 @@
-# Initial package-based application experiment
+# Package-based applications
 
-This document records the initial implementation introduced by PR #56.
+The package-based system is the target model for independent Creator Workspace applications. It is distinct from the legacy workspace project pipeline.
 
-The current target architecture and versioned application, deployment-provider, and capability contracts are defined in [Creator Workspace package architecture](./CREATOR_WORKSPACE_ARCHITECTURE.md).
+## Application ownership
 
-The initial implementation established independent npm-compatible application packages, an application-owned build command, platform lifecycle orchestration, portable-artifact inspection, and exact-HEAD GitHub deployment orchestration. Its first Cloudflare-specific adapter was intentionally a starting point; the provider-neutral contract and capability runtime are established by the follow-up architecture work.
+An app package owns its product code, dependencies, build script, tests, live-test assertions, migrations and operation declaration. Its build emits a portable `dist/` artifact. The app does not implement GitHub authorization, deployment credentials, environment approvals or infrastructure provider logic.
 
-The initial package-based implementation does not depend on the legacy project registry, portfolio catalogue, or shared Worker composition. The long-term migration direction is to replace the legacy application model after the package system reaches the required capability and operational parity.
+Applications declare contract v2 in `package.json`. See [Creator Workspace package architecture](./CREATOR_WORKSPACE_ARCHITECTURE.md) for the contract and boundaries and [Platform operations](./PLATFORM_OPERATIONS.md) for commands and workflow behavior.
+
+## Platform packages
+
+- `@creator-workspace/platform-contracts` — schemas and operation/provider contracts.
+- `@creator-workspace/platform-build` — app build invocation and artifact inspection.
+- `@creator-workspace/platform-deployment` — profile resolution and provider deployment orchestration.
+- `@creator-workspace/platform-testing` — local and live test execution.
+- `@creator-workspace/platform-migrations` — explicit migration plan/apply.
+- `@creator-workspace/platform-cli` — thin `cw` command dispatcher.
+
+The request-time `@creator-workspace/runtime` remains separate and does not import operation executors.
+
+## Development and distribution
+
+The monorepo uses local `file:` dependencies while packages are developed together. Publishing packages and replacing those dependencies when extracting an application are separate distribution concerns, not prerequisites for this architecture.

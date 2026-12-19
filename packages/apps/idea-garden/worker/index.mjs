@@ -6,7 +6,9 @@ import * as data from "@creator-workspace/capability-data";
 import * as ai from "@creator-workspace/capability-ai";
 import { createSiteverifyHostService } from "@creator-workspace/provider-cloudflare-turnstile";
 import { createCloudflareAIProvider } from "@creator-workspace/provider-cloudflare-ai";
-import { createSupabaseDataService } from "@creator-workspace/provider-supabase-data";
+import * as supabaseDataProvider from "@creator-workspace/provider-supabase-data";
+import supabaseDataProviderManifest from "@creator-workspace/provider-supabase-data/package.json" with { type: "json" };
+import { validateRuntimeProvider } from "@creator-workspace/runtime";
 import applicationManifest from "../package.json" with { type: "json" };
 import ideaTagsPackageManifest from "@creator-workspace/capability-idea-tags/package.json" with { type: "json" };
 import turnstilePackageManifest from "@creator-workspace/capability-turnstile/package.json" with { type: "json" };
@@ -72,6 +74,7 @@ const packages = {
 };
 
 async function createCapabilities(env, fetcher) {
+  const createSupabaseDataService = validateRuntimeProvider(applicationManifest.creatorWorkspace.data, { manifest: supabaseDataProviderManifest, module: supabaseDataProvider, exportName: "createSupabaseDataService" });
   const schema = applicationManifest.creatorWorkspace.data.schema;
   let dataStore;
   const lazyDataStore = async input => {

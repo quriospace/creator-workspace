@@ -1,0 +1,154 @@
+name: Deploy app production
+on:
+  workflow_dispatch:
+    inputs:
+      application:
+        description: Application ID or packages/apps/<directory>
+        required: true
+        type: string
+      confirm_production:
+        description: Confirm deployment to Production
+        required: true
+        type: boolean
+        default: false
+permissions: {}
+concurrency:
+  group: cloudflare-app-production
+  cancel-in-progress: false
+jobs:
+  authorize:
+    if: ${{ github.ref == 'refs/heads/main' && inputs.confirm_production }}
+    runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
+    permissions:
+      checks: read
+      contents: read
+    steps:
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const {data}=await github.rest.checks.listForRef({owner:context.repo.owner,repo:context.repo.repo,ref:context.sha,per_page:100});
+            const check=data.check_runs.filter(item=>item.name==="package-contracts"&&item.app?.slug==="github-actions"&&item.head_sha===context.sha).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))[0];
+            if(!check||check.status!=="completed"||check.conclusion!=="success")throw new Error("package-contracts must pass for the exact main commit before Production deployment.");
+  build:
+    needs: authorize
+    runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
+    outputs:
+      app_path: ${{ steps.resolve.outputs.app_path }}
+      app_id: ${{ steps.resolve.outputs.app_id }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Resolve and validate selected application contract
+        id: resolve
+        env:
+          APP_SELECTOR: ${{ inputs.application }}
+        run: node .github/scripts/resolve-app.mjs
+      - name: Install selected application dependency graph
+        env:
+          APP_PATH: ${{ steps.resolve.outputs.app_path }}
+        run: npm install --prefix "$APP_PATH" --no-audit --no-fund
+      - name: Test selected application
+        env:
+          APP_PATH: ${{ steps.resolve.outputs.app_path }}
+        run: node packages/platform/cli/bin/cw.mjs test --app "$APP_PATH"
+      - name: Build selected application without deployment credentials
+        env:
+          APP_PATH: ${{ steps.resolve.outputs.app_path }}
+          SOURCE_COMMIT: ${{ github.sha }}
+          APP_CONFIG_IDENTITY_PROVIDER_URL: ${{ vars.PRODUCTION_VITE_SUPABASE_URL }}
+          APP_CONFIG_IDENTITY_PROVIDER_PUBLISHABLE_KEY: ${{ vars.PRODUCTION_VITE_SUPABASE_PUBLISHABLE_KEY }}
+          APP_CONFIG_IDENTITY_TURNSTILE_SITE_KEY: ${{ vars.PRODUCTION_VITE_TURNSTILE_SITE_KEY }}
+          APP_CONFIG_IDENTITY_HUB_URL: https://identity-hub.quriospace.workers.dev
+        run: node packages/platform/cli/bin/cw.mjs build --app "$APP_PATH"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-production-${{ steps.resolve.outputs.app_id }}-${{ github.run_id }}
+          path: |
+            ${{ steps.resolve.outputs.app_path }}/dist
+            ${{ steps.resolve.outputs.app_path }}/worker
+            ${{ steps.resolve.outputs.app_path }}/.creator-workspace-artifact.json
+          if-no-files-found: error
+          retention-days: 1
+      - name: Preserve Production build and test operation journal
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-production-build-operations-${{ steps.resolve.outputs.app_id }}-${{ github.run_id }}
+          path: ${{ steps.resolve.outputs.app_path }}/.creator-workspace/operations.jsonl
+          if-no-files-found: ignore
+          retention-days: 7
+  deploy:
+    needs: [authorize, build]
+    runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
+    environment: Production
+    permissions:
+      checks: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install only trusted deployment tooling
+        env:
+          APP_PATH: ${{ needs.build.outputs.app_path }}
+        run: |
+          npm install --prefix packages/platform/cli --no-audit --no-fund
+          npm install --prefix "$APP_PATH" --no-save --no-package-lock --ignore-scripts "$GITHUB_WORKSPACE/packages/providers/cloudflare-deployment" --no-audit --no-fund
+      - name: Clear trusted artifact paths before staging built output
+        env:
+          APP_PATH: ${{ needs.build.outputs.app_path }}
+        run: rm -rf "$APP_PATH/dist" "$APP_PATH/worker" "$APP_PATH/.creator-workspace-artifact.json"
+      - uses: actions/download-artifact@v4
+        with:
+          name: app-production-${{ needs.build.outputs.app_id }}-${{ github.run_id }}
+          path: ${{ needs.build.outputs.app_path }}
+      - name: Recheck main revision and package validation immediately before deployment
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const {data:ref}=await github.rest.git.getRef({owner:context.repo.owner,repo:context.repo.repo,ref:"heads/main"});
+            if(ref.object.sha!==context.sha)throw new Error("main advanced after this Production deployment was dispatched.");
+            const {data}=await github.rest.checks.listForRef({owner:context.repo.owner,repo:context.repo.repo,ref:context.sha,per_page:100});
+            const check=data.check_runs.filter(item=>item.name==="package-contracts"&&item.app?.slug==="github-actions"&&item.head_sha===context.sha).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))[0];
+            if(!check||check.status!=="completed"||check.conclusion!=="success")throw new Error("Exact-commit package validation is no longer successful.");
+      - name: Deploy selected Production artifact
+        id: deploy
+        env:
+          APP_PATH: ${{ needs.build.outputs.app_path }}
+          SOURCE_COMMIT: ${{ github.sha }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          IDENTITY_PROVIDER_URL: ${{ needs.build.outputs.app_id == 'identity-hub' && vars.PRODUCTION_VITE_SUPABASE_URL || '' }}
+          IDENTITY_PROVIDER_PUBLISHABLE_KEY: ${{ needs.build.outputs.app_id == 'identity-hub' && vars.PRODUCTION_VITE_SUPABASE_PUBLISHABLE_KEY || '' }}
+          IDENTITY_COOKIE_DOMAIN: quriospace.workers.dev
+          IDENTITY_ALLOWED_APP_ORIGINS: '["https://idea-garden.quriospace.workers.dev"]'
+          IDENTITY_COOKIE_SECRET: ${{ needs.build.outputs.app_id == 'identity-hub' && secrets.PRODUCTION_IDENTITY_COOKIE_SECRET || '' }}
+          TURNSTILE_SITE_KEY: ${{ needs.build.outputs.app_id == 'idea-garden' && vars.PRODUCTION_VITE_TURNSTILE_SITE_KEY || '' }}
+          TURNSTILE_SECRET_KEY: ${{ needs.build.outputs.app_id == 'idea-garden' && secrets.PRODUCTION_TURNSTILE_SECRET_KEY || '' }}
+          TURNSTILE_SESSION_SECRET: ${{ needs.build.outputs.app_id == 'idea-garden' && secrets.PRODUCTION_TURNSTILE_SESSION_SECRET || '' }}
+          SUPABASE_URL: ${{ needs.build.outputs.app_id == 'idea-garden' && vars.PRODUCTION_VITE_SUPABASE_URL || '' }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ needs.build.outputs.app_id == 'idea-garden' && secrets.PRODUCTION_SUPABASE_SERVICE_ROLE_KEY || '' }}
+          IDENTITY_HUB_HOST: identity-hub.quriospace.workers.dev
+          AI_ENABLED: "false"
+          AI_MODEL: "@cf/meta/llama-3.1-8b-instruct-fast"
+          RESULT_FILE: ${{ runner.temp }}/app-production-result.json
+        run: |
+          node packages/platform/cli/bin/cw.mjs deploy --app "$APP_PATH" --profile production --artifact "$APP_PATH/dist" --result-file "$RESULT_FILE"
+          node --input-type=module -e 'import {readFileSync} from "node:fs";const result=JSON.parse(readFileSync(process.env.RESULT_FILE,"utf8"));const url=result.data.deployment.url;if(!url)throw new Error("Deployment provider did not return a URL.");process.stdout.write("url="+url+"\n");' >> "$GITHUB_OUTPUT"
+      - name: Verify deployed Production application
+        env:
+          APP_PATH: ${{ needs.build.outputs.app_path }}
+          SOURCE_COMMIT: ${{ github.sha }}
+          APP_BASE_URL: ${{ steps.deploy.outputs.url }}
+        run: node packages/platform/cli/bin/cw.mjs test:live --app "$APP_PATH" --profile production
