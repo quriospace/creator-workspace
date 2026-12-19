@@ -46,3 +46,8 @@ Every Garden route requires the shared Identity Hub session. The Worker derives 
 Validation limits are consistent with the schema: collection names 1–80 characters, idea titles 1–120, notes up to 2,000, and up to eight tags of 1–32 characters. Duplicate collection names return HTTP 409; malformed input returns 400; missing or non-owned resources return 404; unsupported methods return 405; storage-provider failures return 503. API responses are not cached.
 
 Tag edits use a difference update: only newly selected links are inserted and removed links are deleted, rather than deleting every existing link and recreating the entire set. All relation operations remain scoped to the authenticated owner. The Supabase data provider rejects unbounded deletes, malformed filter containers and attempts to update ownership or immutable row metadata.
+
+
+## Interaction and visual consistency
+
+Idea creation resolves the submitted element to an actual form before reading `FormData`; form listeners are bound once per rendered form. Collection rename and destructive confirmations remain open during their requests, expose busy labels, and close only after the mutation and refreshed data complete; success and failure are surfaced through the shared green/red toast. Collection and idea pages share the same resource heading structure, breadcrumb items align vertically without centering the trail, and AI actions use one loading treatment with result panels placed consistently outside their action panels.

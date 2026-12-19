@@ -195,8 +195,12 @@ function renderIdea(id) {
   const collection = collectionById(idea.collection_id);
   const registered = Boolean(state.user && state.user.isAnonymous === false);
   page.innerHTML = breadcrumbs([{label:"Home",href:"#/"},{type:"COLLECTION",label:collection?.name || "Collection",href:collection ? "#/collections/" + encodeURIComponent(collection.id) : "#/"},{type:"IDEA",label:idea.title}]) +
-    '<section class="idea-detail"><div class="idea-detail-kicker"><span class="idea-detail-icon">✳</span><span>IDEA</span><span class="detail-date">Planted ' + new Date(idea.created_at).toLocaleDateString() + '</span></div>' + ideaComposer({ editing: true, idea }) + '</section>' +
-    '<section class="idea-ai-panel"><div class="idea-ai-heading"><p class="eyebrow">DEVELOP THE THOUGHT</p><h2>Where could this go?</h2><p>Use AI as a creative collaborator. Your original idea stays untouched until you apply an improvement.</p></div><div class="ai-action-row"><button class="button button-primary" data-action="improve" data-id="' + esc(id) + '" ' + (!registered || !state.aiAvailable || state.aiBusy ? 'disabled' : '') + '>✧ Improve idea</button><button class="button button-secondary" data-action="explore" data-id="' + esc(id) + '" ' + (!registered || !state.aiAvailable || state.aiBusy ? 'disabled' : '') + '>Explore directions</button></div><p class="ai-note">' + (registered ? 'AI suggestions are generated on demand and are not stored as conversation history.' : 'AI actions are available to registered accounts.') + '</p><section id="idea-ai-result" class="ai-output" hidden aria-live="polite"></section></section>';
+    '<section class="resource-hero"><div class="resource-icon idea-detail-icon">✳</div><div class="resource-title"><p class="eyebrow">IDEA</p><h1>' + esc(idea.title) + '</h1><p>' + (collection ? 'In ' + esc(collection.name) + ' · ' : '') + 'Planted ' + new Date(idea.created_at).toLocaleDateString() + '</p></div></section>' +
+    '<section class="idea-detail">' + ideaComposer({ editing: true, idea }) + '</section>' +
+    '<section class="idea-ai-panel"><div class="idea-ai-heading"><p class="eyebrow">DEVELOP THE THOUGHT</p><h2>Where could this go?</h2><p>Use AI as a creative collaborator. Your original idea stays untouched until you apply an improvement.</p></div><div class="ai-action-row"><button class="button button-primary" data-action="improve" data-id="' + esc(id) + '" ' + (!registered || !state.aiAvailable || state.aiBusy ? 'disabled' : '') + '>✧ Improve idea</button><button class="button button-secondary" data-action="explore" data-id="' + esc(id) + '" ' + (!registered || !state.aiAvailable || state.aiBusy ? 'disabled' : '') + '>Explore directions</button></div><p class="ai-note">' + (registered ? 'AI suggestions are generated on demand and are not stored as conversation history.' : 'AI actions are available to registered accounts.') + '</p></section><section id="idea-ai-result" class="ai-output" hidden aria-live="polite"></section>';
+}
+function aiLoadingMarkup(label = "AI WORKING") {
+  return '<div class="ai-output-head"><span class="eyebrow">' + esc(label) + '</span><span class="loading-dots">Thinking…</span></div><div class="ai-loading-bar" aria-hidden="true"><span></span></div>';
 }
 function render() {
   renderNavigation();
@@ -209,8 +213,14 @@ function render() {
 function bindIdeaForms() {
   const createForm = $("#idea-create-form", page);
   const editForm = $("#idea-edit-form", page);
-  if (createForm) createForm.addEventListener("submit", createIdea);
-  if (editForm) editForm.addEventListener("submit", saveIdea);
+  if (createForm && createForm.dataset.submitBound !== "true") {
+    createForm.addEventListener("submit", createIdea);
+    createForm.dataset.submitBound = "true";
+  }
+  if (editForm && editForm.dataset.submitBound !== "true") {
+    editForm.addEventListener("submit", saveIdea);
+    editForm.dataset.submitBound = "true";
+  }
 }
 async function loadGarden({ throwOnError = false } = {}) {
   if (!state.user) { state.garden = { collections: [], ideas: [], tags: [], links: [] }; render(); return; }
@@ -251,14 +261,27 @@ function confirmAction({ title, message, confirmLabel = "Delete" }) {
   $("#confirm-title").textContent = title;
   $("#confirm-message").textContent = message;
   $("#confirm-accept").textContent = confirmLabel;
+  confirmDialog.dataset.confirmLabel = confirmLabel;
+  setConfirmationBusy(false);
   confirmDialog.showModal();
   return new Promise(resolve => { state.confirmResolve = resolve; });
 }
 function finishConfirmation(accepted) {
   const resolve = state.confirmResolve;
   state.confirmResolve = null;
-  if (confirmDialog.open) confirmDialog.close();
+  if (!accepted && confirmDialog.open) confirmDialog.close();
   if (resolve) resolve(accepted);
+}
+function setConfirmationBusy(busy, label = "Deleting…") {
+  const accept = $("#confirm-accept");
+  const cancel = $('[data-action="cancel-confirm"]', confirmDialog);
+  accept.disabled = busy;
+  cancel.disabled = busy;
+  accept.innerHTML = busy ? '<span class="button-spinner" aria-hidden="true"></span> ' + label : confirmDialog.dataset.confirmLabel || "Delete";
+}
+function closeConfirmation() {
+  confirmDialog.close();
+  setConfirmationBusy(false);
 }
 function openDialog({ title, label = "Name", value = "", action, id = null }) {
   $("#dialog-title").textContent = title;
@@ -277,7 +300,11 @@ async function submitDialog(event) {
   if (!name || !state.dialogAction) return;
   const { action, id } = state.dialogAction;
   const submit = $('button[type="submit"]', dialogForm);
+  const cancel = $('[data-action="close-dialog"]', dialogForm);
+  const originalLabel = submit.textContent;
   submit.disabled = true;
+  cancel.disabled = true;
+  submit.innerHTML = '<span class="button-spinner" aria-hidden="true"></span> Saving…';
   try {
     let created;
     if (action === "create-collection") created = await api("/api/garden/collections", { method: "POST", body: JSON.stringify({ name }) });
@@ -286,8 +313,16 @@ async function submitDialog(event) {
     dialog.close();
     if (action === "create-collection" && created?.collection?.id) location.hash = "#/collections/" + encodeURIComponent(created.collection.id);
     showStatus(action === "create-collection" ? "Collection created." : "Collection renamed.");
-  } catch (error) { if (!error.gateRedirect) dialogError.textContent = error.message; }
-  finally { submit.disabled = false; }
+  } catch (error) {
+    if (!error.gateRedirect) {
+      dialog.close();
+      showStatus(error.message, true);
+    }
+  } finally {
+    submit.disabled = false;
+    cancel.disabled = false;
+    submit.textContent = originalLabel;
+  }
 }
 async function deleteCollection(id) {
   const collection = collectionById(id);
@@ -299,14 +334,31 @@ async function deleteCollection(id) {
     confirmLabel: "Delete collection"
   });
   if (!accepted) return;
-  try { await api("/api/garden/collections/" + encodeURIComponent(id), { method: "DELETE" }); location.hash = "#/"; await loadGarden({ throwOnError: true }); showStatus("Collection deleted."); }
-  catch (error) { if (!error.gateRedirect) showStatus(error.message, true); }
+  setConfirmationBusy(true, "Deleting…");
+  try {
+    await api("/api/garden/collections/" + encodeURIComponent(id), { method: "DELETE" });
+    location.hash = "#/";
+    await loadGarden({ throwOnError: true });
+    closeConfirmation();
+    showStatus("Collection deleted.");
+  } catch (error) {
+    closeConfirmation();
+    if (!error.gateRedirect) showStatus(error.message, true);
+  }
+}
+function submittedForm(event, selector) {
+  const candidates = [
+    event.submitter?.form,
+    event.currentTarget,
+    event.target?.form,
+    event.target?.closest?.(selector),
+    document.querySelector(selector)
+  ];
+  return candidates.find(candidate => candidate instanceof HTMLFormElement && candidate.matches(selector)) || null;
 }
 async function createIdea(event) {
   event.preventDefault();
-  const form = event.currentTarget?.matches?.("#idea-create-form")
-    ? event.currentTarget
-    : event.target?.closest?.("#idea-create-form");
+  const form = submittedForm(event, "#idea-create-form");
   if (!form) {
     showStatus("The idea form could not be found. Refresh the page and try again.", true);
     return;
@@ -358,9 +410,7 @@ async function suggestTags(button) {
 async function saveIdea(event) {
   event.preventDefault();
   const id = route().id;
-  const form = event.currentTarget?.matches?.("#idea-edit-form")
-    ? event.currentTarget
-    : event.target?.closest?.("#idea-edit-form");
+  const form = submittedForm(event, "#idea-edit-form");
   if (!form) {
     showStatus("The idea editor could not be found. Refresh the page and try again.", true);
     return;
@@ -388,8 +438,17 @@ async function deleteIdea(id) {
     confirmLabel: "Delete idea"
   });
   if (!accepted) return;
-  try { await api("/api/garden/ideas/" + encodeURIComponent(id), { method: "DELETE" }); location.hash = "#/collections/" + encodeURIComponent(idea.collection_id); await loadGarden({ throwOnError: true }); showStatus("Idea deleted."); }
-  catch (error) { showStatus(error.message, true); }
+  setConfirmationBusy(true, "Deleting…");
+  try {
+    await api("/api/garden/ideas/" + encodeURIComponent(id), { method: "DELETE" });
+    location.hash = "#/collections/" + encodeURIComponent(idea.collection_id);
+    await loadGarden({ throwOnError: true });
+    closeConfirmation();
+    showStatus("Idea deleted.");
+  } catch (error) {
+    closeConfirmation();
+    if (!error.gateRedirect) showStatus(error.message, true);
+  }
 }
 async function runAI(action, id) {
   if (!state.aiAvailable || state.aiBusy) return;
@@ -399,7 +458,7 @@ async function runAI(action, id) {
   const output = current.name === "idea" ? $("#idea-ai-result") : $("#collection-ai-result");
   if (!output) { state.aiBusy = false; return; }
   output.hidden = false;
-  output.innerHTML = '<div class="ai-output-head"><span class="eyebrow">AI WORKING</span><span class="loading-dots">Thinking…</span></div>';
+  output.innerHTML = aiLoadingMarkup();
   try {
     let result;
     if (action === "summarize") result = await api("/api/ai/collections/" + encodeURIComponent(id) + "/summary", { method: "POST" });
@@ -437,7 +496,7 @@ async function discoverTopics() {
   state.aiBusy = true;
   const results = $("#topic-results");
   results.hidden = false;
-  results.innerHTML = '<div class="ai-output-head"><span class="eyebrow">FINDING FRESH DIRECTIONS</span><span class="loading-dots">Thinking…</span></div>';
+  results.innerHTML = aiLoadingMarkup("FINDING FRESH DIRECTIONS");
   try {
     const result = await api("/api/ai/topics", { method: "POST" });
     results.innerHTML = '<div class="section-heading"><div><p class="eyebrow">SIX NEW PATHS</p><h2>What catches your curiosity?</h2><p>Choose a direction to create a collection and five starter ideas.</p></div></div><div class="topic-grid">' + result.topics.map((topic,index) => '<article class="topic-card"><span class="topic-index">0' + (index+1) + '</span><h3>' + esc(topic.title) + '</h3><p>' + esc(topic.description) + '</p><button class="button button-secondary" data-action="build-topic" data-title="' + esc(topic.title) + '" data-description="' + esc(topic.description) + '">Build this garden →</button></article>').join("") + '</div>';
@@ -468,9 +527,9 @@ async function handleAction(button) {
   if (action === "apply-ai") await applyAI();
   if (action === "dismiss-ai") { const output = button.closest(".ai-output"); output.hidden = true; state.pendingAI = null; }
   if (action === "retry-ai") await runAI(button.dataset.kind,id);
-  if (action === "close-dialog") dialog.close();
-  if (action === "cancel-confirm") finishConfirmation(false);
-  if (action === "accept-confirm") finishConfirmation(true);
+  if (action === "close-dialog" && !dialogForm.querySelector('button[type="submit"]').disabled) dialog.close();
+  if (action === "cancel-confirm" && !$("#confirm-accept").disabled) finishConfirmation(false);
+  if (action === "accept-confirm" && !$("#confirm-accept").disabled) finishConfirmation(true);
 }
 page.addEventListener("click", event => {
   const button = event.target.closest("[data-action]");
