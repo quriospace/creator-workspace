@@ -10,7 +10,7 @@ test("concurrent requests share one capability runtime initialization", async ()
     capabilitiesFactory: async () => {
       initializationCount += 1;
       await barrier;
-      return { capabilities: [{ id: "idea-tags" }, { id: "turnstile" }, { id: "data" }], invoke: async () => undefined };
+      return { capabilities: [{ id: "idea-tags" }, { id: "turnstile" }, { id: "data" }, { id: "ai" }], invoke: async () => undefined };
     }
   });
 
@@ -28,7 +28,7 @@ test("failed runtime initialization is not cached permanently", async () => {
     capabilitiesFactory: async () => {
       initializationCount += 1;
       if (initializationCount === 1) throw new Error("transient initialization failure");
-      return { capabilities: [{ id: "idea-tags" }, { id: "turnstile" }, { id: "data" }], invoke: async () => undefined };
+      return { capabilities: [{ id: "idea-tags" }, { id: "turnstile" }, { id: "data" }, { id: "ai" }], invoke: async () => undefined };
     }
   });
 

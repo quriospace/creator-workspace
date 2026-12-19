@@ -16,7 +16,9 @@
     "@creator-workspace/capability-idea-tags": "file:../../capabilities/idea-tags",
     "@creator-workspace/capability-turnstile": "file:../../capabilities/turnstile",
     "@creator-workspace/capability-data": "file:../../capabilities/data",
+    "@creator-workspace/capability-ai": "file:../../capabilities/ai",
     "@creator-workspace/provider-cloudflare-turnstile": "file:../../providers/cloudflare-turnstile",
+    "@creator-workspace/provider-cloudflare-ai": "file:../../providers/cloudflare-ai",
     "@creator-workspace/provider-supabase-data": "file:../../providers/supabase-data",
     "@creator-workspace/runtime": "file:../../runtime"
   },
@@ -33,7 +35,7 @@
       "config": {
         "configFile": "./wrangler.jsonc",
         "runtimeBindings": {
-          "variables": ["TURNSTILE_SITE_KEY", "SOURCE_COMMIT", "IDENTITY_HUB_HOST", "SUPABASE_URL"],
+          "variables": ["TURNSTILE_SITE_KEY", "SOURCE_COMMIT", "IDENTITY_HUB_HOST", "SUPABASE_URL", "AI_ENABLED", "AI_MODEL"],
           "secrets": ["TURNSTILE_SECRET_KEY", "TURNSTILE_SESSION_SECRET", "SUPABASE_SERVICE_ROLE_KEY"]
         }
       }
@@ -57,6 +59,10 @@
         "package": "@creator-workspace/capability-data",
         "version": "^1.0.0",
         "config": { "tables": ["collections", "ideas", "tags", "idea_tags"] }
+      },
+      "ai": {
+        "package": "@creator-workspace/capability-ai",
+        "version": "^1.0.0"
       }
     }
   }

@@ -6,6 +6,9 @@
     "fetch_redirect_error"
   ],
   "workers_dev": true,
+  "ai": {
+    "binding": "AI"
+  },
   "services": [
     {
       "binding": "IDENTITY_HUB",

@@ -60,6 +60,7 @@ test("idea creation writes owned rows across ideas, tags and the join table", as
     invoke: async (name, input) => {
       if (name === "turnstile.verify") return { status: "verified" };
       calls.push({ name, input });
+      if (name === "data.select" && input.table === "collections") return [{ id: "collection-1" }];
       if (name === "data.insert" && input.table === "ideas") return [{ id: "idea-1", ...input.values }];
       if (name === "data.insert" && input.table === "tags") return [{ id: "tag-1", name: input.values.name }];
       return [];
@@ -95,4 +96,38 @@ test("guest identities can save data under the same stable identity ID", async (
   }), guestEnv);
   assert.equal(response.status, 201);
   assert.equal(calls[0].input.userId, guestId);
+});
+
+
+test("garden API uses explicit method, validation, ownership and conflict statuses", async () => {
+  const calls = [];
+  const app = createWorker({ fetcher: gateFetch, capabilitiesFactory: async () => ({
+    capabilities: [{ id: "idea-tags" }, { id: "turnstile" }, { id: "data" }],
+    invoke: async (name, input) => {
+      if (name === "turnstile.verify") return { status: "verified" };
+      calls.push({ name, input });
+      if (name === "data.select" && input.table === "collections") return [];
+      if (name === "data.insert") throw new Error("Database insert failed: 23505");
+      return [];
+    }
+  }) });
+  const cookie = await gateCookie(app);
+  const headers = { cookie: cookie + "; cw_identity=opaque", "content-type": "application/json" };
+  const wrongMethod = await app.fetch(new Request("https://example.test/api/garden/ideas", { method: "GET", headers }), env);
+  assert.equal(wrongMethod.status, 405);
+  assert.equal(wrongMethod.headers.get("allow"), "POST");
+  const invalidTags = await app.fetch(new Request("https://example.test/api/garden/ideas", {
+    method: "POST", headers, body: JSON.stringify({ title: "Idea", collectionId: "collection-1", tags: Array.from({ length: 9 }, (_, index) => "tag-" + index) })
+  }), env);
+  assert.equal(invalidTags.status, 400);
+  assert.equal(calls.length, 0);
+  const missingCollection = await app.fetch(new Request("https://example.test/api/garden/ideas", {
+    method: "POST", headers, body: JSON.stringify({ title: "Idea", collectionId: "not-owned" })
+  }), env);
+  assert.equal(missingCollection.status, 404);
+  const conflict = await app.fetch(new Request("https://example.test/api/garden/collections", {
+    method: "POST", headers, body: JSON.stringify({ name: "Already exists" })
+  }), env);
+  assert.equal(conflict.status, 409);
+  assert.equal(conflict.headers.get("cache-control"), "no-store");
 });
