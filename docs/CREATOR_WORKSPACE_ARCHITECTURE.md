@@ -138,4 +138,11 @@ Capabilities expose reusable application services. They do not own deployment, G
 - No implicit Production defaults; every deployment/migration selects a profile.
 - Preview and Production resources, credentials and runtime bindings remain separate.
 - Production deployment requires explicit dispatch confirmation and protected-environment approval.
-- Migrations
+- Migrations require explicit plan/apply intent; plans do not create schema or ledger objects.
+- Live tests verify the deployed source revision, not only URL health.
+- Provider errors are normalized and do not expose secret-bearing payloads.
+
+## Current reference applications
+
+- **Identity Hub** demonstrates an independent central identity application, a versioned build artifact, Preview/Production deployments and source-revision-aware live checks.
+- **Idea Garden** demonstrates capability composition, app-owned SQL migrations, explicit migration operations, Preview/Production deployment and protected live checks.
