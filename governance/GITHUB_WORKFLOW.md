@@ -62,7 +62,7 @@ Production deployment is never automatic.
 3. Wait for **Main validation** to succeed on the exact current main commit.
 4. Dispatch **Deploy production** from `main`, select `identity-hub` or `idea-garden`, and set `confirm_production` to `true`.
 5. Production runs package tests/build without deployment credentials, requires the Production environment, checks main freshness immediately before deployment, and uses the app's Production Wrangler config. Idea Garden also requires a healthy Production Identity Hub.
-6. Production always sets `AI_ENABLED=false`. Database migrations remain a separate, explicitly confirmed operation through **Migrate application database**. GitHub Production environment approvals remain in force.
+6. Production always sets `AI_ENABLED=false`. Database migrations remain a separate, explicitly confirmed operation through **Migrate application database**. GitHub Production environment approvals remain in force. Configure `PRODUCTION_IDENTITY_COOKIE_SECRET` for Identity Hub and `PRODUCTION_SUPABASE_SERVICE_ROLE_KEY` for Idea Garden in the Production environment; the workflow fails closed when either selected app's required secret is missing.
 
 ## Preview cleanup and release tags
 
