@@ -304,7 +304,13 @@ async function deleteCollection(id) {
 }
 async function createIdea(event) {
   event.preventDefault();
-  const form = event.currentTarget;
+  const form = event.currentTarget?.matches?.("#idea-create-form")
+    ? event.currentTarget
+    : event.target?.closest?.("#idea-create-form");
+  if (!form) {
+    showStatus("The idea form could not be found. Refresh the page and try again.", true);
+    return;
+  }
   const collectionId = route().id;
   const values = new FormData(form);
   const title = String(values.get("title") || "").trim();
@@ -352,7 +358,13 @@ async function suggestTags(button) {
 async function saveIdea(event) {
   event.preventDefault();
   const id = route().id;
-  const form = event.currentTarget;
+  const form = event.currentTarget?.matches?.("#idea-edit-form")
+    ? event.currentTarget
+    : event.target?.closest?.("#idea-edit-form");
+  if (!form) {
+    showStatus("The idea editor could not be found. Refresh the page and try again.", true);
+    return;
+  }
   const values = new FormData(form);
   const saveStatus = $("#idea-save-status");
   const submit = $('button[type="submit"]', form);

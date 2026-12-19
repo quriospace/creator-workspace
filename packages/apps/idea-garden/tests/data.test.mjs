@@ -117,7 +117,7 @@ test("garden API uses explicit method, validation, ownership and conflict status
   assert.equal(wrongMethod.status, 405);
   assert.equal(wrongMethod.headers.get("allow"), "POST");
   const invalidTags = await app.fetch(new Request("https://example.test/api/garden/ideas", {
-    method: "POST", headers, body: JSON.stringify({ title: "Idea", collectionId: "collection-1", tags: Array(9).fill("tag") })
+    method: "POST", headers, body: JSON.stringify({ title: "Idea", collectionId: "collection-1", tags: Array.from({ length: 9 }, (_, index) => "tag-" + index) })
   }), env);
   assert.equal(invalidTags.status, 400);
   assert.equal(calls.length, 0);

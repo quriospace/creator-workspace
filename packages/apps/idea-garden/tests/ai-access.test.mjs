@@ -303,6 +303,10 @@ test("idea updates can move an idea only into a collection owned by the same ide
   assert.equal(response.status, 200);
   assert.equal(calls[0].input.userId, "11111111-1111-4111-8111-111111111111");
   assert.deepEqual(calls[0].input.filters, { id: "collection-2" });
-  assert.equal(calls[1].input.values.collection_id, "collection-2");
-  assert.equal(calls[1].input.userId, "11111111-1111-4111-8111-111111111111");
+  assert.equal(calls[1].service, "data.select");
+  assert.equal(calls[1].input.table, "ideas");
+  assert.equal(calls[1].input.filters.id, "idea-1");
+  assert.equal(calls[2].service, "data.update");
+  assert.equal(calls[2].input.values.collection_id, "collection-2");
+  assert.equal(calls[2].input.userId, "11111111-1111-4111-8111-111111111111");
 });
