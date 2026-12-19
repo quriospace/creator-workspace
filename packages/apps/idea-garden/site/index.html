@@ -35,8 +35,7 @@
         </div>
       </aside>
       <main id="main-content" class="main-content">
-        <header class="topbar"><div class="topbar-brand">IDEA GARDEN <span> / </span> YOUR WORKSPACE</div><div class="topbar-meta"><span class="privacy-mark">◈</span> Private to your identity</div></header>
-        <p id="data-status" class="data-status" role="status" aria-live="polite">Loading your workspace…</p>
+        <p id="data-status" class="data-status" role="status" aria-live="polite" hidden></p>
         <div id="page-content" aria-live="off"></div>
         <footer>Make space for the next good idea. <span>✳</span></footer>
       </main>
@@ -48,6 +47,18 @@
         <p id="dialog-error" class="form-error" role="alert"></p>
         <div class="dialog-actions"><button class="button button-quiet" type="button" data-action="close-dialog">Cancel</button><button class="button button-primary" type="submit">Save</button></div>
       </form>
+    </dialog>
+    <dialog id="confirm-dialog" class="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-message">
+      <div class="confirm-dialog-content">
+        <div class="confirm-icon" aria-hidden="true">!</div>
+        <p class="eyebrow">PLEASE CONFIRM</p>
+        <h2 id="confirm-title">Delete this item?</h2>
+        <p id="confirm-message"></p>
+        <div class="dialog-actions">
+          <button class="button button-quiet" type="button" data-action="cancel-confirm">Cancel</button>
+          <button class="button button-danger" id="confirm-accept" type="button" data-action="accept-confirm">Delete</button>
+        </div>
+      </div>
     </dialog>
   </body>
 </html>

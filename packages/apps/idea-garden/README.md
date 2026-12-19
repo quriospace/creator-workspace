@@ -8,11 +8,11 @@ Idea Garden uses resource-oriented navigation rather than a single dashboard:
 
 - **Home** is the workspace overview. It lists collections, provides collection creation and offers AI topic discovery.
 - **Collection** is a focused space for its ideas. It supports idea creation, collection rename/delete, AI idea generation and collection summaries.
-- **Idea** is a dedicated editor with title, notes, collection assignment, delete, AI improvement and exploration.
+- **Idea** is a dedicated editor with title, notes, delete, AI improvement and exploration. Its parent collection is shown in the breadcrumb and is not editable from the idea editor.
 
-Navigation uses hash-based resource routes (for example, `#/collections/:id` and `#/ideas/:id`). This keeps deep links and browser history working without requiring a separate Worker fallback for each client-side route. The shared shell, breadcrumbs, resource cards and contextual action areas are deliberately reusable so additional resource types such as notebooks can be introduced without turning the sidebar into a list of every operation.
+Navigation uses hash-based resource routes (for example, `#/collections/:id` and `#/ideas/:id`). This keeps deep links and browser history working without requiring a separate Worker fallback for each client-side route. The shared shell, labelled breadcrumbs, resource cards, forms, action rows and confirmation dialog use common patterns so additional resource types such as notebooks can be introduced without turning the sidebar into a list of every operation.
 
-Collection deletion permanently deletes its ideas and idea-tag links after an explicit confirmation. Idea edits are owner-scoped and can move an idea only into another collection owned by the same identity. The browser never supplies a user ID; the Worker derives it from the Identity Hub session.
+Collection and idea deletion require an explicit in-app confirmation. Idea edits update only the title and notes; the parent collection is intentionally fixed from the idea page. The browser never supplies a user ID; the Worker derives it from the Identity Hub session.
 
 ## Data model and security
 

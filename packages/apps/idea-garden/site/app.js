@@ -5,10 +5,11 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const page = $("#page-content");
 const status = $("#data-status");
 const dialog = $("#resource-dialog");
+const confirmDialog = $("#confirm-dialog");
 const dialogForm = $("#resource-dialog-form");
 const dialogName = $("#dialog-name");
 const dialogError = $("#dialog-error");
-const state = { identity: null, user: null, garden: { collections: [], ideas: [], tags: [], links: [] }, aiAvailable: false, aiBusy: false, pendingAI: null, dialogAction: null };
+const state = { identity: null, user: null, garden: { collections: [], ideas: [], tags: [], links: [] }, aiAvailable: false, aiBusy: false, pendingAI: null, dialogAction: null, confirmResolve: null };
 const route = () => {
   const parts = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
   if (parts[0] === "collections" && parts[1]) return { name: "collection", id: parts[1] };
@@ -20,7 +21,11 @@ const collectionById = id => state.garden.collections.find(item => item.id === i
 const ideaById = id => state.garden.ideas.find(item => item.id === id);
 const ideasFor = id => state.garden.ideas.filter(item => item.collection_id === id).sort((a,b) => new Date(b.created_at)-new Date(a.created_at));
 const tagsFor = id => state.garden.links.filter(link => link.idea_id === id).map(link => state.garden.tags.find(tag => tag.id === link.tag_id)?.name).filter(Boolean);
-function showStatus(message, error = false) { status.textContent = message; status.dataset.kind = error ? "error" : "status"; }
+function showStatus(message, error = false) {
+  status.textContent = message;
+  status.dataset.kind = error ? "error" : "status";
+  status.hidden = !message;
+}
 async function api(path, options = {}) {
   const response = await fetch(path, { ...options, credentials: "same-origin", headers: { ...(options.body ? { "content-type": "application/json" } : {}), ...(options.headers || {}) } });
   if (response.status === 204) return null;
@@ -48,16 +53,42 @@ function renderNavigation() {
   }).join("") || '<p class="nav-empty">Your collections will appear here.</p>';
 }
 function breadcrumbs(items) {
-  return '<nav class="breadcrumbs" aria-label="Breadcrumb">' + items.map((item,index) => (index ? '<span class="crumb-separator">/</span>' : '') + (item.href ? '<a href="' + item.href + '">' + esc(item.label) + '</a>' : '<span aria-current="page">' + esc(item.label) + '</span>')).join("") + '</nav>';
+  return '<nav class="breadcrumbs" aria-label="Breadcrumb">' + items.map((item,index) => {
+    const content = (item.type ? '<span class="crumb-type">' + esc(item.type) + '</span>' : '') + '<span class="crumb-label">' + esc(item.label) + '</span>';
+    return (index ? '<span class="crumb-separator" aria-hidden="true">/</span>' : '') + (item.href ? '<a href="' + item.href + '">' + content + '</a>' : '<span class="crumb-current" aria-current="page">' + content + '</span>');
+  }).join("") + '</nav>';
+}
+function resourceActions(items) {
+  return '<div class="resource-card-actions">' + items.join("") + '</div>';
 }
 function ideaCard(idea) {
   const tags = tagsFor(idea.id);
-  return '<a class="idea-card" href="#/ideas/' + encodeURIComponent(idea.id) + '"><div class="card-kicker">IDEA <span>↗</span></div><h3>' + esc(idea.title) + '</h3><p>' + esc(idea.note || "An idea waiting to be developed.") + '</p><div class="card-foot"><span>' + esc(tags.slice(0,3).map(tag => "#" + tag).join("  ")) + '</span><span>Open idea →</span></div></a>';
+  return '<article class="resource-card idea-card"><div class="resource-card-top"><span class="resource-type">IDEA</span><span class="resource-card-mark">✳</span></div><h3><a href="#/ideas/' + encodeURIComponent(idea.id) + '">' + esc(idea.title) + '</a></h3><p>' + esc(idea.note || "An idea waiting to be developed.") + '</p><div class="resource-card-meta">' + (tags.length ? esc(tags.slice(0,3).map(tag => "#" + tag).join("  ")) : '<span class="muted">No tags yet</span>') + '</div>' + resourceActions([
+    '<a class="button button-primary" href="#/ideas/' + encodeURIComponent(idea.id) + '">Open idea <span>→</span></a>',
+    '<button class="button button-quiet danger-text" data-action="delete-idea" data-id="' + esc(idea.id) + '">Delete</button>'
+  ]) + '</article>';
 }
 function collectionCard(collection) {
   const ideas = ideasFor(collection.id);
   const preview = ideas.slice(0,3).map(idea => '<li>' + esc(idea.title) + '</li>').join("");
-  return '<article class="collection-card"><div class="collection-card-top"><span class="collection-symbol">▤</span><span class="resource-type">COLLECTION</span></div><h3>' + esc(collection.name) + '</h3><p>' + ideas.length + (ideas.length === 1 ? ' idea' : ' ideas') + ' · Updated ' + (collection.updated_at ? new Date(collection.updated_at).toLocaleDateString() : "recently") + '</p><ul>' + (preview || '<li class="muted">A clear space for your next ideas.</li>') + '</ul><div class="collection-card-actions"><a class="button button-primary" href="#/collections/' + encodeURIComponent(collection.id) + '">Open collection <span>→</span></a><button class="button button-quiet" data-action="rename-collection" data-id="' + esc(collection.id) + '">Rename</button><button class="button button-quiet danger-text" data-action="delete-collection" data-id="' + esc(collection.id) + '">Delete</button></div></article>';
+  return '<article class="resource-card collection-card"><div class="resource-card-top"><span class="resource-type">COLLECTION</span><span class="collection-symbol">▤</span></div><h3><a href="#/collections/' + encodeURIComponent(collection.id) + '">' + esc(collection.name) + '</a></h3><p>' + ideas.length + (ideas.length === 1 ? ' idea' : ' ideas') + ' · Updated ' + (collection.updated_at ? new Date(collection.updated_at).toLocaleDateString() : "recently") + '</p><ul>' + (preview || '<li class="muted">A clear space for your next ideas.</li>') + '</ul>' + resourceActions([
+    '<a class="button button-primary" href="#/collections/' + encodeURIComponent(collection.id) + '">Open collection <span>→</span></a>',
+    '<button class="button button-quiet" data-action="rename-collection" data-id="' + esc(collection.id) + '">Rename</button>',
+    '<button class="button button-quiet danger-text" data-action="delete-collection" data-id="' + esc(collection.id) + '">Delete</button>'
+  ]) + '</article>';
+}
+function ideaComposer({ editing = false, idea = null }) {
+  const titleId = editing ? "edit-title" : "new-idea-title";
+  const noteId = editing ? "edit-note" : "new-idea-note";
+  const formId = editing ? "idea-edit-form" : "idea-create-form";
+  const tags = editing ? tagsFor(idea.id) : [];
+  const tagControls = editing
+    ? '<div class="tag-row">' + (tags.length ? tags.map(tag => '<span class="tag-pill">#' + esc(tag) + '</span>').join("") : '<span class="muted">No tags yet</span>') + '</div>'
+    : '<div class="idea-tag-tools"><label class="visually-hidden" for="new-idea-tags">Tags</label><input id="new-idea-tags" name="tags" maxlength="256" placeholder="Tags, separated by commas (optional)"><button class="button button-secondary" type="button" data-action="suggest-tags">Suggest tags</button></div><p id="tag-status" class="inline-status" role="status"></p><div id="tag-suggestions" class="tag-suggestions" aria-label="Suggested tags"></div>';
+  const footer = editing
+    ? '<div class="editor-footer"><span id="idea-save-status" class="inline-status" role="status">Changes are saved only when you choose Save.</span><div><button class="button button-quiet danger-text" type="button" data-action="delete-idea" data-id="' + esc(idea.id) + '">Delete idea</button><button class="button button-primary" type="submit">Save changes →</button></div></div>'
+    : '<div class="editor-footer"><span class="inline-status">You can edit this idea any time.</span><button class="button button-primary" type="submit">Plant idea →</button></div>';
+  return '<form id="' + formId + '" class="idea-composer"><div class="idea-composer-heading"><div><p class="eyebrow">' + (editing ? 'EDIT IDEA' : 'PLAN AN IDEA') + '</p><h2>' + (editing ? 'Shape the thought.' : 'Plant an idea') + '</h2><p>' + (editing ? 'Give the idea a clear name and capture the thinking behind it.' : 'Start with a title. Add context whenever you’re ready.') + '</p></div></div><div class="idea-fields"><div class="idea-field"><label for="' + titleId + '">Idea title</label><input id="' + titleId + '" name="title" maxlength="120" value="' + (editing ? esc(idea.title) : '') + '" placeholder="What’s the thought?" required></div><div class="idea-field"><label for="' + noteId + '">Notes and thinking</label><textarea id="' + noteId + '" name="note" rows="' + (editing ? '8' : '4') + '" maxlength="2000" placeholder="Capture the context, questions and possibilities…">' + (editing ? esc(idea.note || "") : '') + '</textarea></div></div>' + tagControls + footer + '</form>';
 }
 function renderHome() {
   const collections = state.garden.collections;
@@ -74,11 +105,11 @@ function renderCollection(id) {
   if (!collection) { page.innerHTML = '<section class="not-found"><h1>Collection not found</h1><p>It may have been deleted or moved.</p><a class="button button-primary" href="#/">Back home</a></section>'; return; }
   const ideas = ideasFor(id);
   const registered = Boolean(state.user && state.user.isAnonymous === false);
-  page.innerHTML = breadcrumbs([{label:"Home",href:"#/"},{label:collection.name}]) +
+  page.innerHTML = breadcrumbs([{label:"Home",href:"#/"},{type:"COLLECTION",label:collection.name}]) +
     '<section class="resource-hero"><div class="resource-icon collection-symbol">▤</div><div class="resource-title"><p class="eyebrow">COLLECTION</p><h1>' + esc(collection.name) + '</h1><p>' + ideas.length + (ideas.length === 1 ? ' idea' : ' ideas') + ' · A space to develop related thoughts.</p></div><div class="resource-actions"><button class="button button-secondary" data-action="rename-collection" data-id="' + esc(id) + '">Rename</button><button class="button button-quiet danger-text" data-action="delete-collection" data-id="' + esc(id) + '">Delete</button></div></section>' +
-    '<section class="section-block"><div class="section-heading"><div><p class="eyebrow">BUILD ON THE THREAD</p><h2>Ideas in this collection</h2><p>Open any idea to give it a dedicated space.</p></div><span class="count-pill">' + ideas.length + ' TOTAL</span></div>' +
-    '<form id="idea-create-form" class="create-idea-panel"><div class="create-idea-heading"><span class="create-icon">＋</span><div><h3>Plant an idea</h3><p>Start with a title. Add context whenever you’re ready.</p></div></div><label class="visually-hidden" for="new-idea-title">Idea title</label><input id="new-idea-title" name="title" maxlength="120" placeholder="What’s the thought?" required><label class="visually-hidden" for="new-idea-note">Idea notes</label><textarea id="new-idea-note" name="note" maxlength="2000" rows="2" placeholder="A detail, question or possible next step…"></textarea><div class="form-actions"><input id="new-idea-tags" name="tags" maxlength="256" placeholder="Tags, separated by commas (optional)"><button class="button button-secondary" type="button" data-action="suggest-tags">Suggest tags</button><button class="button button-primary" type="submit">Save idea →</button></div><p id="tag-status" class="inline-status" role="status"></p><div id="tag-suggestions" class="tag-suggestions" aria-label="Suggested tags"></div></form>' +
-    (ideas.length ? '<div class="idea-grid">' + ideas.map(ideaCard).join("") + '</div>' : '<div class="empty-panel compact-empty"><h3>A fresh page</h3><p>This collection is ready for its first idea. Add one above or let AI suggest a starting set.</p></div>') + '</section>' +
+    '<section class="section-block">' + ideaComposer({}) +
+    '<div class="section-heading ideas-section-heading"><div><p class="eyebrow">IN THIS COLLECTION</p><h2>Ideas in this collection</h2><p>Open an idea to continue developing it.</p></div><span class="count-pill">' + ideas.length + ' TOTAL</span></div>' +
+    (ideas.length ? '<div class="idea-grid">' + ideas.map(ideaCard).join("") + '</div>' : '<div class="empty-panel compact-empty"><h3>A fresh page</h3><p>Your first idea will appear here. You can also generate a starting set with AI.</p></div>') + '</section>' +
     '<section class="collection-ai-panel"><div><p class="eyebrow">THINK WITH AI</p><h2>Find the next thread.</h2><p>Generate new ideas to expand this collection, or step back and see what connects.</p><p class="ai-note">' + (registered ? 'AI works with this collection’s content and saves generated ideas only to this collection.' : 'AI actions are available to registered accounts.') + '</p></div><div class="ai-action-stack"><button class="button button-primary" data-action="generate-ideas" data-id="' + esc(id) + '" ' + (!registered || !state.aiAvailable || state.aiBusy ? 'disabled' : '') + '>✧ Generate ideas</button><button class="button button-secondary" data-action="summarize" data-id="' + esc(id) + '" ' + (!registered || !state.aiAvailable || state.aiBusy || !ideas.length ? 'disabled' : '') + '>Summarise collection</button></div></section><section id="collection-ai-result" class="ai-output" hidden aria-live="polite"></section>';
 }
 function renderIdea(id) {
@@ -86,9 +117,8 @@ function renderIdea(id) {
   if (!idea) { page.innerHTML = '<section class="not-found"><h1>Idea not found</h1><p>It may have been deleted or moved.</p><a class="button button-primary" href="#/">Back home</a></section>'; return; }
   const collection = collectionById(idea.collection_id);
   const registered = Boolean(state.user && state.user.isAnonymous === false);
-  const tags = tagsFor(id);
-  page.innerHTML = breadcrumbs([{label:"Home",href:"#/"},{label:collection?.name || "Collection",href:collection ? "#/collections/" + encodeURIComponent(collection.id) : "#/"},{label:idea.title}]) +
-    '<section class="idea-detail"><div class="idea-detail-kicker"><span class="idea-detail-icon">✳</span><span>IDEA DETAIL</span><span class="detail-date">Planted ' + new Date(idea.created_at).toLocaleDateString() + '</span></div><form id="idea-edit-form" class="idea-editor"><p class="eyebrow">MAKE IT YOURS</p><label for="edit-title">Give this idea a name</label><input id="edit-title" name="title" maxlength="120" value="' + esc(idea.title) + '" required><label for="edit-note">Notes and thinking</label><textarea id="edit-note" name="note" rows="9" maxlength="2000" placeholder="Capture the context, questions and possibilities…">' + esc(idea.note || "") + '</textarea><div class="editor-meta"><label for="move-collection">Collection</label><select id="move-collection" name="collectionId">' + state.garden.collections.map(item => '<option value="' + esc(item.id) + '" ' + (item.id === idea.collection_id ? 'selected' : '') + '>' + esc(item.name) + '</option>').join("") + '</select></div><div class="tag-row">' + (tags.length ? tags.map(tag => '<span class="tag-pill">#' + esc(tag) + '</span>').join("") : '<span class="muted">No tags yet</span>') + '</div><div class="editor-footer"><span id="idea-save-status" class="inline-status" role="status">Changes are saved only when you choose Save.</span><div><button class="button button-quiet danger-text" type="button" data-action="delete-idea" data-id="' + esc(id) + '">Delete idea</button><button class="button button-primary" type="submit">Save changes →</button></div></div></form></section>' +
+  page.innerHTML = breadcrumbs([{label:"Home",href:"#/"},{type:"COLLECTION",label:collection?.name || "Collection",href:collection ? "#/collections/" + encodeURIComponent(collection.id) : "#/"},{type:"IDEA",label:idea.title}]) +
+    '<section class="idea-detail"><div class="idea-detail-kicker"><span class="idea-detail-icon">✳</span><span>IDEA</span><span class="detail-date">Planted ' + new Date(idea.created_at).toLocaleDateString() + '</span></div>' + ideaComposer({ editing: true, idea }) + '</section>' +
     '<section class="idea-ai-panel"><div class="idea-ai-heading"><p class="eyebrow">DEVELOP THE THOUGHT</p><h2>Where could this go?</h2><p>Use AI as a creative collaborator. Your original idea stays untouched until you apply an improvement.</p></div><div class="ai-action-row"><button class="button button-primary" data-action="improve" data-id="' + esc(id) + '" ' + (!registered || !state.aiAvailable || state.aiBusy ? 'disabled' : '') + '>✧ Improve idea</button><button class="button button-secondary" data-action="explore" data-id="' + esc(id) + '" ' + (!registered || !state.aiAvailable || state.aiBusy ? 'disabled' : '') + '>Explore directions</button></div><p class="ai-note">' + (registered ? 'AI suggestions are generated on demand and are not stored as conversation history.' : 'AI actions are available to registered accounts.') + '</p><section id="idea-ai-result" class="ai-output" hidden aria-live="polite"></section></section>';
 }
 function render() {
@@ -99,8 +129,8 @@ function render() {
   else renderHome();
 }
 async function loadGarden() {
-  if (!state.user) { state.garden = { collections: [], ideas: [], tags: [], links: [] }; render(); showStatus("Continue as guest or sign in to start your workspace."); return; }
-  try { state.garden = await api("/api/garden"); render(); showStatus("Your collections and ideas are synced to your identity."); }
+  if (!state.user) { state.garden = { collections: [], ideas: [], tags: [], links: [] }; render(); return; }
+  try { state.garden = await api("/api/garden"); render(); }
   catch (error) { showStatus(error.message, true); }
 }
 async function refreshAIStatus() {
@@ -121,6 +151,19 @@ async function refreshIdentity() {
   } catch (error) { $("#identity-state").textContent = "Identity service unavailable"; showStatus(error.message, true); }
 }
 function openIdentity(mode) { if (state.identity) location.assign(state.identity.getAuthUrl({ mode, returnTo: location.href })); }
+function confirmAction({ title, message, confirmLabel = "Delete" }) {
+  $("#confirm-title").textContent = title;
+  $("#confirm-message").textContent = message;
+  $("#confirm-accept").textContent = confirmLabel;
+  confirmDialog.showModal();
+  return new Promise(resolve => { state.confirmResolve = resolve; });
+}
+function finishConfirmation(accepted) {
+  const resolve = state.confirmResolve;
+  state.confirmResolve = null;
+  if (confirmDialog.open) confirmDialog.close();
+  if (resolve) resolve(accepted);
+}
 function openDialog({ title, label = "Name", value = "", action, id = null }) {
   $("#dialog-title").textContent = title;
   $("#dialog-eyebrow").textContent = action.includes("idea") ? "IDEA" : "COLLECTION";
@@ -152,7 +195,12 @@ async function deleteCollection(id) {
   const collection = collectionById(id);
   if (!collection) return;
   const count = ideasFor(id).length;
-  if (!confirm('Delete "' + collection.name + '"? This permanently deletes ' + count + (count === 1 ? ' idea' : ' ideas') + ' in it. This cannot be undone.')) return;
+  const accepted = await confirmAction({
+    title: "Delete this collection?",
+    message: '"' + collection.name + '" and its ' + count + (count === 1 ? ' idea' : ' ideas') + ' will be permanently deleted. This action cannot be undone.',
+    confirmLabel: "Delete collection"
+  });
+  if (!accepted) return;
   try { await api("/api/garden/collections/" + encodeURIComponent(id), { method: "DELETE" }); location.hash = "#/"; await loadGarden(); showStatus("Collection deleted."); }
   catch (error) { showStatus(error.message, true); }
 }
@@ -211,7 +259,7 @@ async function saveIdea(event) {
   submit.disabled = true;
   saveStatus.textContent = "Saving…";
   try {
-    await api("/api/garden/ideas/" + encodeURIComponent(id), { method: "PATCH", body: JSON.stringify({ title: String(values.get("title") || "").trim(), note: String(values.get("note") || "").trim(), collectionId: String(values.get("collectionId") || "") }) });
+    await api("/api/garden/ideas/" + encodeURIComponent(id), { method: "PATCH", body: JSON.stringify({ title: String(values.get("title") || "").trim(), note: String(values.get("note") || "").trim() }) });
     await loadGarden();
     showStatus("Idea saved.");
     if (route().name === "idea" && route().id === id) render();
@@ -220,7 +268,13 @@ async function saveIdea(event) {
 }
 async function deleteIdea(id) {
   const idea = ideaById(id);
-  if (!idea || !confirm('Delete "' + idea.title + '" permanently?')) return;
+  if (!idea) return;
+  const accepted = await confirmAction({
+    title: "Delete this idea?",
+    message: '"' + idea.title + '" will be permanently deleted. This action cannot be undone.',
+    confirmLabel: "Delete idea"
+  });
+  if (!accepted) return;
   try { await api("/api/garden/ideas/" + encodeURIComponent(id), { method: "DELETE" }); location.hash = "#/collections/" + encodeURIComponent(idea.collection_id); await loadGarden(); showStatus("Idea deleted."); }
   catch (error) { showStatus(error.message, true); }
 }
@@ -302,6 +356,8 @@ async function handleAction(button) {
   if (action === "dismiss-ai") { const output = button.closest(".ai-output"); output.hidden = true; state.pendingAI = null; }
   if (action === "retry-ai") await runAI(button.dataset.kind,id);
   if (action === "close-dialog") dialog.close();
+  if (action === "cancel-confirm") finishConfirmation(false);
+  if (action === "accept-confirm") finishConfirmation(true);
 }
 page.addEventListener("click", event => {
   const button = event.target.closest("[data-action]");
@@ -313,7 +369,9 @@ page.addEventListener("submit", event => {
 });
 dialogForm.addEventListener("submit", submitDialog);
 dialog.addEventListener("click", event => { if (event.target === dialog) dialog.close(); });
-window.addEventListener("hashchange", render);
+confirmDialog.addEventListener("click", event => { if (event.target === confirmDialog) finishConfirmation(false); });
+confirmDialog.addEventListener("cancel", event => { event.preventDefault(); finishConfirmation(false); });
+window.addEventListener("hashchange", () => { status.hidden = true; render(); });
 document.addEventListener("click", event => {
   const button = event.target.closest("[data-action]");
   if (button && !page.contains(button)) handleAction(button);
