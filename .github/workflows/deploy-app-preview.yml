@@ -42,7 +42,6 @@ jobs:
       application: packages/apps/${{ needs.authorize.outputs.app_id }}
       profile: preview
       source_ref: ${{ needs.authorize.outputs.merge_sha }}
-      trusted_ref: ${{ needs.authorize.outputs.base_sha }}
       pull_request_number: ${{ github.event.issue.number }}
       expected_head: ${{ needs.authorize.outputs.head_sha }}
       expected_base: ${{ needs.authorize.outputs.base_sha }}

@@ -14,10 +14,6 @@ on:
         description: Exact revision whose application is built and tested
         required: true
         type: string
-      trusted_ref:
-        description: Trusted revision supplying deployment implementation and configuration
-        required: true
-        type: string
       pull_request_number:
         description: PR number for Preview freshness checks
         required: false
@@ -113,16 +109,12 @@ jobs:
     outputs:
       url: ${{ steps.deploy.outputs.url }}
     steps:
-      # The workspace checkout is the trusted PR base revision. PR-controlled
-      # code is checked out separately and is never used as the deployment CLI.
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ inputs.trusted_ref }}
-          persist-credentials: false
+      # Preview deliberately deploys with platform/provider code from the exact
+      # authorized PR merge revision. Only Development credentials are exposed,
+      # and only to the deployment step below.
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.source_ref }}
-          path: source-tree
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -132,10 +124,10 @@ jobs:
         env:
           APP_SELECTOR: ${{ inputs.application }}
         run: node .github/scripts/resolve-app.mjs
-      - name: Install trusted application dependencies without lifecycle scripts
+      - name: Install PR application dependencies without deployment credentials
         env:
           APP_PATH: ${{ steps.resolve.outputs.app_path }}
-        run: npm install --prefix "$APP_PATH" --ignore-scripts --no-package-lock --no-audit --no-fund
+        run: npm install --prefix "$APP_PATH" --no-audit --no-fund
       - name: Clear trusted artifact paths before staging the validated build
         env:
           APP_PATH: ${{ steps.resolve.outputs.app_path }}
@@ -160,11 +152,10 @@ jobs:
             const {data}=await github.rest.checks.listForRef({owner:context.repo.owner,repo:context.repo.repo,ref:process.env.EXPECTED_HEAD,per_page:100});
             const check=data.check_runs.filter(item=>item.name==="package-contracts"&&item.app?.slug==="github-actions"&&item.head_sha===process.env.EXPECTED_HEAD).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))[0];
             if(!check||check.status!=="completed"||check.conclusion!=="success")throw new Error("Exact-HEAD package validation is no longer successful.");
-      - name: Deploy validated PR artifact using trusted base-revision code
+      - name: Deploy validated PR artifact using PR platform and provider code
         id: deploy
         env:
           APP_PATH: ${{ steps.resolve.outputs.app_path }}
-          SOURCE_APP_PATH: ${{ github.workspace }}/source-tree/${{ steps.resolve.outputs.app_path }}
           APP_ID: ${{ steps.resolve.outputs.app_id }}
           SOURCE_COMMIT: ${{ inputs.source_ref }}
           RESULT_FILE: ${{ runner.temp }}/app-preview-result.json
