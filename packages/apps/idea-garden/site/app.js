@@ -268,6 +268,7 @@ async function buildTopicGarden(topic) {
     const result = await api("/api/ai/topics/build", { method: "POST", body: JSON.stringify({ topic }) });
     garden = await api("/api/garden");
     renderGarden();
+    aiCollectionSelect.value = result.collection.id;
     aiTopicStatus.textContent = "Created “" + result.collection.name + "” with " + result.ideas.length + " starter ideas. Try Explore, Improve or Summarize below.";
     showStatus("AI created a new collection and " + result.ideas.length + " ideas in your garden.");
   } catch (error) {
