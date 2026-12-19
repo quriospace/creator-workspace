@@ -85,13 +85,16 @@ test("Production remains a separate explicit workflow and requires latest main v
   assert.ok(production.includes("type: boolean"));
   assert.ok(production.includes("REQUESTED_REF:"));
   assert.ok(production.includes("CONFIRM_PRODUCTION:"));
-  assert.ok(production.includes('requireLatestSuccessfulCheck(\n              data.check_runs,\n              "Main validation"'));
+  assert.ok(production.includes('requireLatestSuccessfulCheck(data.check_runs, "Main validation")'));
+  assert.ok(production.includes("function assertProductionDispatch"));
+  assert.ok(production.includes("assertProductionDispatch(process.env.REQUESTED_REF, process.env.CONFIRM_PRODUCTION)"));
   assert.ok(production.includes("ref: context.sha"));
   assert.ok(production.includes('latest.conclusion !== "success"'));
   assert.ok(production.includes("environment: Production"));
   assert.ok(production.includes("cancel-in-progress: false"));
-  assert.ok(production.includes("origin/main"));
-  assert.ok(production.includes("Recheck main immediately before Production deployment"));
+  assert.ok(production.includes("Final Main freshness check and deploy tested Production artifact"));
+  assert.ok(production.includes("github.rest.repos.getBranch"));
+  assert.ok(production.includes("branch.commit.sha !== process.env.DEPLOY_SHA"));
   assert.ok(production.includes("PREFERRED_RUNNER"));
 });
 
@@ -102,19 +105,22 @@ test("runner selection passes PREFERRED_RUNNER through and defaults to GitHub-ho
   }
 });
 
-test("Production checks freshness before changing secrets and deploys only after a successful bulk update", () => {
+test("Production deploys the tested artifact after a final Main validation and freshness check", () => {
   assert.ok(production.includes("PRODUCTION_VITE_SUPABASE_URL"));
   assert.ok(production.includes("PRODUCTION_TURNSTILE_SECRET_KEY"));
   assert.ok(production.includes("PRODUCTION_TURNSTILE_SESSION_SECRET"));
-  assert.ok(production.includes("TURNSTILE_SESSION_SECRET"));
-  assert.ok(production.includes("Final freshness check before Production secret changes"));
-  assert.ok(production.includes("id: pre_secrets_freshness"));
-  assert.ok(production.includes("Install required Production Turnstile Worker secrets in one bulk update"));
-  assert.ok(production.includes('wrangler" secret bulk "$secrets_file"'));
-  assert.ok(!production.includes("secret put TURNSTILE_"));
-  assert.ok(production.includes("id: deploy_freshness"));
-  assert.ok(production.indexOf("Validate deployment configuration") < production.indexOf("Final freshness check before Production secret changes"));
-  assert.ok(production.indexOf("Final freshness check before Production secret changes") < production.indexOf("Install required Production Turnstile Worker secrets in one bulk update"));
-  assert.ok(production.indexOf("Install required Production Turnstile Worker secrets in one bulk update") < production.indexOf("Recheck main immediately before Production deployment"));
-  assert.ok(production.indexOf("Recheck main immediately before Production deployment") < production.indexOf("Deploy production Worker"));
+  assert.ok(production.includes("PRODUCTION_SUPABASE_SERVICE_ROLE_KEY"));
+  assert.ok(production.includes("AI_ENABLED: 'false'"));
+  assert.ok(production.includes("actions/upload-artifact@v4"));
+  assert.ok(production.includes("actions/download-artifact@v4"));
+  assert.ok(production.includes('"deploy-artifact"'));
+  assert.ok(production.includes('"--environment", "production"'));
+  assert.ok(production.includes('"--provider-root", "packages/providers/cloudflare-deployment"'));
+  assert.ok(production.includes("Final Main freshness check and deploy tested Production artifact"));
+  assert.ok(production.includes('requireLatestSuccessfulCheck(checks.check_runs, "Main validation")'));
+  assert.ok(production.includes("branch.commit.sha !== process.env.DEPLOY_SHA"));
+  assert.ok(production.includes("/api/ideas/tags"));
+  assert.ok(production.includes("cf-turnstile"));
+  assert.ok(production.includes("sourceCommit"));
+  assert.ok(!production.includes("secret bulk"));
 });

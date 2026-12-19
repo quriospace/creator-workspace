@@ -38,7 +38,7 @@ Fork PRs are not currently eligible; the PR branch must be in this repository. D
 
 1. Comment exactly `/validate-workspace` and wait for **PR validation** and **package-contracts** to pass on the exact PR HEAD.
 2. Comment `/deploy-app-preview packages/apps/idea-garden` or `/deploy-app-preview packages/apps/identity-hub`.
-3. The workflow checks the validated HEAD/base and prospective merge commit again. The test job runs PR code without deployment credentials and uploads the built artifact. The deployment job checks out the validated base for trusted platform/provider code, validates the PR manifest and Preview config against a fixed app policy, downloads the tested artifact, and deploys it without executing PR lifecycle hooks.
+3. The workflow checks the validated HEAD/base and prospective merge commit again. The test job runs PR code without deployment credentials and uploads the built artifact. The deployment job checks out the validated base for trusted platform/provider code, installs PR dependencies with lifecycle scripts disabled and no deployment credentials, validates the PR manifest and Preview config against a fixed app policy, then downloads the tested artifact. Its final step rechecks PR HEAD/base/merge and the latest required checks immediately before artifact deployment; no PR lifecycle hook or PR provider implementation executes in the credentialed job.
 4. Preview uses `wrangler.preview.jsonc`: `identity-hub-preview` and `idea-garden-preview`. Idea Garden binds to Identity Hub Preview and Development Supabase/Turnstile. AI is enabled only in the authenticated Development Preview.
 5. These are shared app-level Preview Workers, not per-PR Workers. Deployments are globally serialized because Idea Garden depends on the shared Identity Hub Preview. They are not deleted when an individual PR closes.
 
@@ -61,7 +61,7 @@ Production deployment is never automatic.
 2. After merge, dispatch **Validate workspace** from `main` with `pr_number` blank.
 3. Wait for **Main validation** to succeed on the exact current main commit.
 4. Dispatch **Deploy production** from `main`, select `identity-hub` or `idea-garden`, and set `confirm_production` to `true`.
-5. Production runs package tests/build without deployment credentials, requires the Production environment, checks main freshness immediately before deployment, and uses the app's Production Wrangler config. Idea Garden also requires a healthy Production Identity Hub.
+5. Production builds/tests the selected app from the exact Main SHA without deployment credentials and uploads that artifact. The credentialed job requires the Production environment, installs the selected app dependencies, downloads the tested artifact, then rechecks the latest Main validation and current main SHA in the same deployment step immediately before artifact deployment through trusted platform/provider code. Idea Garden also requires a healthy Production Identity Hub.
 6. Production always sets `AI_ENABLED=false`. Database migrations remain a separate, explicitly confirmed operation through **Migrate application database**. GitHub Production environment approvals remain in force. Configure `PRODUCTION_IDENTITY_COOKIE_SECRET` for Identity Hub and `PRODUCTION_SUPABASE_SERVICE_ROLE_KEY` for Idea Garden in the Production environment; the workflow fails closed when either selected app's required secret is missing.
 
 ## Preview cleanup and release tags

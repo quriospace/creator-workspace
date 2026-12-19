@@ -25,6 +25,7 @@ jobs:
       contents: read
     outputs:
       app_path: ${{ steps.target.outputs.app_path }}
+      app_id: ${{ steps.target.outputs.app_id }}
       deploy_sha: ${{ steps.target.outputs.deploy_sha }}
     steps:
       - name: Require main, explicit confirmation and exact Main validation
@@ -56,6 +57,7 @@ jobs:
             const { data } = await github.rest.checks.listForRef({ owner: context.repo.owner, repo: context.repo.repo, ref: context.sha, per_page: 100 });
             const latest = requireLatestSuccessfulCheck(data.check_runs, "Main validation");
             core.setOutput("app_path", appPath);
+            core.setOutput("app_id", process.env.APPLICATION);
             core.setOutput("deploy_sha", context.sha);
   test:
     needs: authorize
@@ -83,6 +85,15 @@ jobs:
           fi
           npm install --prefix "$APP_PATH" --no-audit --no-fund
           npm install --prefix packages/platform --no-audit --no-fund
+      - name: Remove any checked-in Production build output
+        env:
+          APP_PATH: ${{ needs.authorize.outputs.app_path }}
+        run: rm -rf "$APP_PATH/dist"
+      - name: Download the tested Production artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: app-production-${{ needs.authorize.outputs.app_id }}
+          path: ${{ needs.authorize.outputs.app_path }}/dist
       - name: Test platform and selected application
         env:
           APP_PATH: ${{ needs.authorize.outputs.app_path }}
@@ -97,11 +108,19 @@ jobs:
           APP_CONFIG_IDENTITY_TURNSTILE_SITE_KEY: ${{ vars.PRODUCTION_VITE_TURNSTILE_SITE_KEY }}
           APP_CONFIG_IDENTITY_HUB_URL: https://identity-hub.quriospace.workers.dev
         run: node packages/platform/bin/platform.mjs build --app "$APP_PATH"
+      - name: Upload tested Production artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-production-${{ needs.authorize.outputs.app_id }}
+          path: ${{ needs.authorize.outputs.app_path }}/dist
+          if-no-files-found: error
+          retention-days: 1
   deploy:
     needs: [authorize, test]
     runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
     environment: Production
     permissions:
+      checks: read
       contents: read
     steps:
       - uses: actions/checkout@v4
@@ -154,22 +173,12 @@ jobs:
               if (body.application !== "identity-hub" || body.status !== "ok") throw new Error("Production Identity Hub health response is invalid.");
             '
           fi
-      - name: Recheck main immediately before Production deployment
+      - name: Final Main freshness check and deploy tested Production artifact
+        id: deploy
         uses: actions/github-script@v7
         env:
-          DEPLOY_SHA: ${{ needs.authorize.outputs.deploy_sha }}
-        with:
-          script: |
-            const { data: branch } = await github.rest.repos.getBranch({
-              owner: context.repo.owner, repo: context.repo.repo, branch: "main"
-            });
-            if (branch.commit.sha !== process.env.DEPLOY_SHA) {
-              throw new Error("Skipping stale Production deployment; main has advanced beyond " + process.env.DEPLOY_SHA + ".");
-            }
-      - name: Deploy selected application to Production
-        id: deploy
-        env:
           APP_PATH: ${{ needs.authorize.outputs.app_path }}
+          DEPLOY_SHA: ${{ needs.authorize.outputs.deploy_sha }}
           SOURCE_COMMIT: ${{ needs.authorize.outputs.deploy_sha }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
@@ -183,7 +192,6 @@ jobs:
           IDENTITY_COOKIE_NAME: cw_identity
           IDENTITY_ALLOWED_APP_ORIGINS: '["https://idea-garden.quriospace.workers.dev"]'
           IDENTITY_COOKIE_SECRET: ${{ needs.authorize.outputs.app_path == 'packages/apps/identity-hub' && secrets.PRODUCTION_IDENTITY_COOKIE_SECRET || '' }}
-          IDENTITY_HUB_URL: https://identity-hub.quriospace.workers.dev
           IDENTITY_HUB_HOST: identity-hub.quriospace.workers.dev
           TURNSTILE_SITE_KEY: ${{ vars.PRODUCTION_VITE_TURNSTILE_SITE_KEY }}
           TURNSTILE_SECRET_KEY: ${{ secrets.PRODUCTION_TURNSTILE_SECRET_KEY }}
@@ -193,24 +201,100 @@ jobs:
           AI_ENABLED: 'false'
           AI_MODEL: '@cf/meta/llama-3.1-8b-instruct-fast'
           RESULT_FILE: ${{ runner.temp }}/app-production-result.json
-        run: |
-          set -euo pipefail
-          test -n "$CLOUDFLARE_API_TOKEN"
-          test -n "$CLOUDFLARE_ACCOUNT_ID"
-          node packages/platform/bin/platform.mjs deploy --app "$APP_PATH" --environment production --provider-root packages/providers/cloudflare-deployment --result-file "$RESULT_FILE"
-          node --input-type=module >> "$GITHUB_OUTPUT" <<'NODE'
-          import { readFile } from "node:fs/promises";
-          const result = JSON.parse(await readFile(process.env.RESULT_FILE, "utf8"));
-          const url = result.results?.deployment?.url;
-          if (!url) throw new Error("Platform deployment result did not include a Production URL.");
-          process.stdout.write("deployment_url=" + url + "\n");
-          NODE
-          url="$(node -e 'const fs=require("fs");process.stdout.write(JSON.parse(fs.readFileSync(process.env.RESULT_FILE,"utf8")).results.deployment.url)')"
-          {
-            echo "### Production deployment"
-            echo ""
-            echo "- Application: $APP_PATH"
-            echo "- Source commit: $SOURCE_COMMIT"
-            echo "- URL: $url"
-            echo "- AI enabled: false"
-          } >> "$GITHUB_STEP_SUMMARY"
+        with:
+          script: |
+            if (!process.env.CLOUDFLARE_API_TOKEN || !process.env.CLOUDFLARE_ACCOUNT_ID) {
+              throw new Error("Missing Cloudflare Production deployment credentials.");
+            }
+            const { data: checks } = await github.rest.checks.listForRef({
+              owner: context.repo.owner, repo: context.repo.repo, ref: process.env.DEPLOY_SHA, per_page: 100
+            });
+            function requireLatestSuccessfulCheck(checkRuns, name) {
+              const latest = checkRuns
+                .filter(check => check.name === name && check.app?.slug === "github-actions")
+                .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0];
+              if (!latest || latest.status !== "completed" || latest.conclusion !== "success") {
+                throw new Error("The latest " + name + " validation for this exact commit is not successful.");
+              }
+              return latest;
+            }
+            requireLatestSuccessfulCheck(checks.check_runs, "Main validation");
+            const { data: branch } = await github.rest.repos.getBranch({
+              owner: context.repo.owner, repo: context.repo.repo, branch: "main"
+            });
+            if (branch.commit.sha !== process.env.DEPLOY_SHA) {
+              throw new Error("Skipping stale Production deployment; main has advanced beyond " + process.env.DEPLOY_SHA + ".");
+            }
+
+            const { execFileSync } = require("node:child_process");
+            const { readFileSync } = require("node:fs");
+            execFileSync(process.execPath, [
+              "packages/platform/bin/platform.mjs", "deploy-artifact",
+              "--app", process.env.APP_PATH,
+              "--environment", "production",
+              "--provider-root", "packages/providers/cloudflare-deployment",
+              "--result-file", process.env.RESULT_FILE
+            ], { stdio: "inherit", env: process.env });
+            const result = JSON.parse(readFileSync(process.env.RESULT_FILE, "utf8"));
+            const url = result.results?.deployment?.url;
+            if (!url) throw new Error("Platform deployment result did not include a Production URL.");
+            const expected = process.env.APP_PATH.endsWith("identity-hub") ? "identity-hub" : "idea-garden";
+            async function verifyDeployedApp(url, expected, sourceCommit) {
+              const request = async (pathname, options = {}) => {
+                try {
+                  const response = await fetch(new URL(pathname, url), { ...options, redirect: "manual" });
+                  const body = ["/health", "/_platform/turnstile/challenge"].includes(pathname) ? await response.text() : null;
+                  return { pathname, status: response.status, location: response.headers.get("location"), body };
+                } catch (error) {
+                  return { pathname, error: error instanceof Error ? error.message : String(error) };
+                }
+              };
+              let health = await request("/health");
+              if (expected === "idea-garden") for (let attempt = 0; attempt < 10; attempt += 1) {
+                let revision = null;
+                try { revision = JSON.parse(health.body || "null")?.sourceCommit || null; } catch {}
+                if (health.status === 200 && revision === sourceCommit) break;
+                if (attempt < 9) { await new Promise(resolve => setTimeout(resolve, 1000)); health = await request("/health"); }
+              }
+              if (health.error || health.status !== 200) throw new Error("Application health endpoint failed: " + (health.error || health.status));
+              let status;
+              try { status = JSON.parse(health.body); } catch { throw new Error("Application health endpoint returned invalid JSON."); }
+              if (status.application !== expected || status.status !== "ok") throw new Error("Application health response identity/status is invalid.");
+              if (expected === "identity-hub") {
+                const page = await request("/");
+                if (page.error || page.status !== 200) throw new Error("Identity Hub page failed with HTTP " + (page.status || page.error) + ".");
+                return;
+              }
+              if (status.sourceCommit !== sourceCommit) throw new Error("Idea Garden health endpoint reported a different source revision.");
+              if (!Array.isArray(status.capabilities) || !["idea-tags", "turnstile", "data", "ai"].every(id => status.capabilities.includes(id))) {
+                throw new Error("Idea Garden health endpoint reported an unexpected capability set.");
+              }
+              const [page, tags, challenge, appScript, styles] = await Promise.all([
+                request("/"),
+                request("/api/ideas/tags", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: "Community garden", note: "Shared planting tools" }) }),
+                request("/_platform/turnstile/challenge"),
+                request("/app.js"),
+                request("/styles.css")
+              ]);
+              if (page.error || page.status !== 302 || !page.location?.includes("/_platform/turnstile/challenge")) {
+                throw new Error("Idea Garden did not redirect unauthenticated page requests to the Turnstile challenge.");
+              }
+              if (tags.error || tags.status !== 403) throw new Error("Idea Garden unauthenticated API access was not rejected with HTTP 403.");
+              for (const asset of [appScript, styles]) if (asset.error || asset.status !== 302 || !asset.location?.includes("/_platform/turnstile/challenge")) {
+                throw new Error(asset.pathname + " did not redirect to the Turnstile challenge.");
+              }
+              if (challenge.error || challenge.status !== 200 || !challenge.body?.includes("cf-turnstile") ||
+                  !challenge.body.includes("project_access") || !challenge.body.includes("data-sitekey")) {
+                throw new Error("Idea Garden Turnstile challenge page did not render the expected widget.");
+              }
+            }
+            await verifyDeployedApp(url, expected, process.env.SOURCE_COMMIT);
+            core.setOutput("deployment_url", url);
+            await core.summary.addRaw([
+              "### Production deployment",
+              "",
+              "- Application: " + process.env.APP_PATH,
+              "- Source commit: " + process.env.SOURCE_COMMIT,
+              "- URL: " + url,
+              "- AI enabled: false"
+            ].join("\n")).write();
