@@ -12,13 +12,27 @@ export class CloudflareAIProviderError extends Error {
 }
 function record(value) { return value !== null && typeof value === "object" ? value : {}; }
 function count(value) { return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : undefined; }
+function unusableResponse(value, response) {
+  const text = response.response;
+  const finishReason = response.finish_reason ?? response.finishReason;
+  console.warn("Cloudflare Workers AI returned an unusable response", {
+    responseType: value === null ? "null" : Array.isArray(value) ? "array" : typeof value,
+    responseKeys: value !== null && typeof value === "object" ? Object.keys(value).slice(0, 12) : [],
+    textType: typeof text,
+    textLength: typeof text === "string" ? text.length : undefined,
+    textEmpty: typeof text === "string" ? !text.trim() : undefined,
+    finishReason: finishReason === "stop" || finishReason === "length" ? finishReason :
+      typeof finishReason === "string" ? "other" : undefined
+  });
+  throw new CloudflareAIProviderError("provider_error", "The AI provider returned an unusable response.");
+}
 function normalizeResponse(value) {
   const response = typeof value === "string" ? { response: value } : record(value);
   if (typeof response.response !== "string" || !response.response.trim()) {
-    throw new CloudflareAIProviderError("provider_error", "The AI provider returned an unusable response.");
+    return unusableResponse(value, response);
   }
   if (response.response.length > 8000) {
-    throw new CloudflareAIProviderError("provider_error", "The AI provider response exceeded the output limit.");
+    return unusableResponse(value, response);
   }
   const usage = record(response.usage);
   const inputTokens = count(usage.input_tokens ?? usage.prompt_tokens);

@@ -47,14 +47,31 @@ test("normalizes provider failures without exposing provider details", async () 
   );
 });
 
-test("rejects malformed and oversized model responses", async () => {
-  for (const response of [{ response: 42 }, { response: "x".repeat(8001) }]) {
-    const provider = createCloudflareAIProvider({ enabled: true, binding: { async run() { return response; } } });
-    await assert.rejects(
-      () => provider.generate({ messages: [{ role: "user", content: "Hello" }] }),
-      error => error instanceof CloudflareAIProviderError && error.category === "provider_error"
-    );
+test("rejects malformed and oversized model responses with content-free diagnostics", async () => {
+  const originalWarn = console.warn;
+  const warnings = [];
+  console.warn = (...args) => warnings.push(args);
+  try {
+    for (const response of [
+      { response: 42, privateField: "must not be logged" },
+      { response: "x".repeat(8001) }
+    ]) {
+      const provider = createCloudflareAIProvider({ enabled: true, binding: { async run() { return response; } } });
+      await assert.rejects(
+        () => provider.generate({ messages: [{ role: "user", content: "Hello" }] }),
+        error => error instanceof CloudflareAIProviderError && error.category === "provider_error"
+      );
+    }
+  } finally {
+    console.warn = originalWarn;
   }
+  assert.equal(warnings.length, 2);
+  assert.equal(warnings[0][0], "Cloudflare Workers AI returned an unusable response");
+  assert.deepEqual(warnings[0][1].responseKeys, ["response", "privateField"]);
+  assert.equal(warnings[0][1].textType, "number");
+  assert.equal(warnings[1][1].textLength, 8001);
+  assert.equal(JSON.stringify(warnings).includes("must not be logged"), false);
+  assert.equal(JSON.stringify(warnings).includes("x".repeat(80)), false);
 });
 
 test("supports string responses and normalizes unknown finish reasons", async () => {
