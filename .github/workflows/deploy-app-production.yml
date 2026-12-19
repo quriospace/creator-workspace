@@ -1,0 +1,45 @@
+name: Deploy app production
+on:
+  workflow_dispatch:
+    inputs:
+      application:
+        description: Application ID or packages/apps/<directory>
+        required: true
+        type: string
+      confirm_production:
+        description: Confirm deployment to Production
+        required: true
+        type: boolean
+        default: false
+permissions: {}
+concurrency:
+  group: cloudflare-app-production-dispatch
+  cancel-in-progress: false
+jobs:
+  authorize:
+    if: ${{ github.ref == 'refs/heads/main' && inputs.confirm_production }}
+    runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
+    permissions:
+      checks: read
+      contents: read
+    steps:
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const {data}=await github.rest.checks.listForRef({owner:context.repo.owner,repo:context.repo.repo,ref:context.sha,per_page:100});
+            const c=data.check_runs.filter(x=>x.name==="package-contracts"&&x.app?.slug==="github-actions"&&x.head_sha===context.sha).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))[0];
+            if(!c||c.status!=="completed"||c.conclusion!=="success")throw new Error("package-contracts must pass for the exact main commit before Production deployment.");
+  deploy:
+    needs: authorize
+    if: ${{ needs.authorize.result == 'success' }}
+    uses: ./.github/workflows/deploy-app.yml
+    with:
+      application: ${{ inputs.application }}
+      profile: production
+      source_ref: ${{ github.sha }}
+      trusted_ref: ${{ github.sha }}
+      confirm_production: ${{ inputs.confirm_production }}
+    permissions:
+      checks: read
+      contents: read
+    secrets: inherit
