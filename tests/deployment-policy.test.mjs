@@ -103,9 +103,9 @@ test("runner selection passes PREFERRED_RUNNER through and defaults to GitHub-ho
 });
 
 test("Production checks freshness before changing secrets and deploys only after a successful bulk update", () => {
-  assert.ok(production.includes("SUPABASE_URL"));
-  assert.ok(production.includes("TURNSTILE_SECRET_KEY"));
-  assert.ok(production.includes("TURNSTILE_SESSION_SECRET"));
+  assert.ok(production.includes("PRODUCTION_VITE_SUPABASE_URL"));
+  assert.ok(production.includes("PRODUCTION_TURNSTILE_SECRET_KEY"));
+  assert.ok(production.includes("PRODUCTION_TURNSTILE_SESSION_SECRET"));
   assert.ok(production.includes("TURNSTILE_SESSION_SECRET"));
   assert.ok(production.includes("Final freshness check before Production secret changes"));
   assert.ok(production.includes("id: pre_secrets_freshness"));
@@ -113,7 +113,7 @@ test("Production checks freshness before changing secrets and deploys only after
   assert.ok(production.includes('wrangler" secret bulk "$secrets_file"'));
   assert.ok(!production.includes("secret put TURNSTILE_"));
   assert.ok(production.includes("id: deploy_freshness"));
-  assert.ok(production.indexOf("Validate Production deployment configuration") < production.indexOf("Final freshness check before Production secret changes"));
+  assert.ok(production.indexOf("Validate deployment configuration") < production.indexOf("Final freshness check before Production secret changes"));
   assert.ok(production.indexOf("Final freshness check before Production secret changes") < production.indexOf("Install required Production Turnstile Worker secrets in one bulk update"));
   assert.ok(production.indexOf("Install required Production Turnstile Worker secrets in one bulk update") < production.indexOf("Recheck main immediately before Production deployment"));
   assert.ok(production.indexOf("Recheck main immediately before Production deployment") < production.indexOf("Deploy production Worker"));

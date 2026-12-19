@@ -66,29 +66,58 @@ jobs:
             core.setOutput("run_id", String(latest.id));
             core.notice("Validated main SHA " + context.sha + " in check " + latest.id + ".");
 
-  deploy:
+  build:
     needs: scope
+    runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install workspace dependencies
+        run: npm install --no-package-lock --no-audit --no-fund
+      - name: Build published project releases without deployment credentials
+        env:
+          VITE_SUPABASE_URL: ${{ vars.PRODUCTION_VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.PRODUCTION_VITE_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_TURNSTILE_SITE_KEY: ${{ vars.PRODUCTION_VITE_TURNSTILE_SITE_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$VITE_TURNSTILE_SITE_KEY" || { echo "Missing repository variable PRODUCTION_VITE_TURNSTILE_SITE_KEY"; exit 1; }
+          npm run build:worker
+      - uses: actions/upload-artifact@v4
+        with:
+          name: production-assets-${{ github.run_id }}
+          path: _site
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  deploy:
+    needs: [scope, build]
     runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
     environment: Production
     permissions:
       contents: read
     outputs:
       deployed: ${{ steps.deploy_freshness.outputs.deploy }}
-      worker_url: ${{ steps.smoke_url.outputs.url }}
     env:
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
       WRANGLER_SEND_METRICS: "false"
+      TURNSTILE_SITE_KEY: ${{ vars.PRODUCTION_VITE_TURNSTILE_SITE_KEY }}
+      TURNSTILE_SECRET_KEY: ${{ secrets.PRODUCTION_TURNSTILE_SECRET_KEY }}
+      TURNSTILE_SESSION_SECRET: ${{ secrets.PRODUCTION_TURNSTILE_SESSION_SECRET }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
-      - name: Capture Production smoke-test URL
-        id: smoke_url
-        env:
-          WORKER_PRODUCTION_URL: ${{ vars.WORKER_PRODUCTION_URL }}
-        run: |
-          echo "url=$WORKER_PRODUCTION_URL" >> "$GITHUB_OUTPUT"
       - name: Check that the dispatched commit is still the latest main commit
         id: freshness
         env:
@@ -106,38 +135,26 @@ jobs:
         if: steps.freshness.outputs.deploy == 'true'
         with:
           node-version: 22
-      - name: Install workspace dependencies without deployment credentials
-        if: steps.freshness.outputs.deploy == 'true'
-        run: npm install --no-package-lock --no-audit --no-fund
-      - name: Build Production assets without deployment credentials
-        if: steps.freshness.outputs.deploy == 'true'
-        env:
-          VITE_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
-          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
-          VITE_TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
-        run: |
-          set -euo pipefail
-          test -n "$VITE_TURNSTILE_SITE_KEY" || { echo "Missing Production environment variable TURNSTILE_SITE_KEY"; exit 1; }
-          npm run build:worker
       - name: Install isolated Wrangler CLI before exposing deployment credentials
         if: steps.freshness.outputs.deploy == 'true'
         run: |
           mkdir -p "$RUNNER_TEMP/wrangler"
           npm install --prefix "$RUNNER_TEMP/wrangler" --no-save --no-package-lock --ignore-scripts --no-audit --no-fund wrangler@4.136.3
-      - name: Validate Production deployment configuration
+      - uses: actions/download-artifact@v4
         if: steps.freshness.outputs.deploy == 'true'
-        env:
-          TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
-          TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
-          TURNSTILE_SESSION_SECRET: ${{ secrets.TURNSTILE_SESSION_SECRET }}
+        with:
+          name: production-assets-${{ github.run_id }}
+          path: _site
+      - name: Validate deployment configuration
+        if: steps.freshness.outputs.deploy == 'true'
         run: |
-          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Missing Production environment variable CLOUDFLARE_ACCOUNT_ID"; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Missing repository variable CLOUDFLARE_ACCOUNT_ID"; exit 1; }
           test -x "$RUNNER_TEMP/wrangler/node_modules/.bin/wrangler" || { echo "Wrangler was not installed"; exit 1; }
           test -s _site/_worker.js || { echo "Production Worker artifact is missing"; exit 1; }
-          test -n "$TURNSTILE_SITE_KEY" || { echo "Missing Production environment variable TURNSTILE_SITE_KEY"; exit 1; }
-          test -n "$TURNSTILE_SECRET_KEY" || { echo "Missing Production environment secret TURNSTILE_SECRET_KEY"; exit 1; }
-          test -n "$TURNSTILE_SESSION_SECRET" || { echo "Missing Production environment secret TURNSTILE_SESSION_SECRET"; exit 1; }
-          test "${#TURNSTILE_SESSION_SECRET}" -ge 32 || { echo "TURNSTILE_SESSION_SECRET must contain at least 32 characters"; exit 1; }
+          test -n "$TURNSTILE_SITE_KEY" || { echo "Missing Production environment variable PRODUCTION_VITE_TURNSTILE_SITE_KEY"; exit 1; }
+          test -n "$TURNSTILE_SECRET_KEY" || { echo "Missing Production environment secret PRODUCTION_TURNSTILE_SECRET_KEY"; exit 1; }
+          test -n "$TURNSTILE_SESSION_SECRET" || { echo "Missing Production environment secret PRODUCTION_TURNSTILE_SESSION_SECRET"; exit 1; }
+          test "${#TURNSTILE_SESSION_SECRET}" -ge 32 || { echo "PRODUCTION_TURNSTILE_SESSION_SECRET must contain at least 32 characters"; exit 1; }
       - name: Final freshness check before Production secret changes
         id: pre_secrets_freshness
         if: steps.freshness.outputs.deploy == 'true'
@@ -157,9 +174,6 @@ jobs:
         if: steps.pre_secrets_freshness.outputs.deploy == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
-          TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
-          TURNSTILE_SESSION_SECRET: ${{ secrets.TURNSTILE_SESSION_SECRET }}
         run: |
           set -euo pipefail
           wrangler="$RUNNER_TEMP/wrangler/node_modules/.bin/wrangler"
@@ -202,17 +216,17 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
-          test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing Production environment secret CLOUDFLARE_API_TOKEN"; exit 1; }
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing repository secret CLOUDFLARE_API_TOKEN"; exit 1; }
           "$RUNNER_TEMP/wrangler/node_modules/.bin/wrangler" deploy
 
   smoke:
     needs: deploy
-    if: ${{ needs.deploy.result == 'success' && needs.deploy.outputs.deployed == 'true' && needs.deploy.outputs.worker_url != '' }}
+    if: ${{ needs.deploy.result == 'success' && needs.deploy.outputs.deployed == 'true' && vars.WORKER_PRODUCTION_URL != '' }}
     runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
     permissions:
       contents: read
     env:
-      E2E_BASE_URL: ${{ needs.deploy.outputs.worker_url }}
+      E2E_BASE_URL: ${{ vars.WORKER_PRODUCTION_URL }}
     steps:
       - uses: actions/checkout@v4
         with:

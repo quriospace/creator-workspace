@@ -92,7 +92,6 @@ jobs:
           github.event.comment.body == '/deploy-preview' &&
           contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) }}
     runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
-    environment: Development
     permissions:
       contents: read
       pull-requests: read
@@ -166,14 +165,14 @@ jobs:
 
       - name: Build the general-purpose Preview with every registered project from the PR
         env:
-          VITE_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
-          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
-          VITE_TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
+          VITE_SUPABASE_URL: ${{ vars.DEVELOPMENT_VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.DEVELOPMENT_VITE_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_TURNSTILE_SITE_KEY: ${{ vars.DEVELOPMENT_VITE_TURNSTILE_SITE_KEY }}
         run: |
           set -euo pipefail
-          test -n "$VITE_SUPABASE_URL" || { echo "Missing Development environment variable SUPABASE_URL"; exit 1; }
-          test -n "$VITE_SUPABASE_PUBLISHABLE_KEY" || { echo "Missing Development environment variable SUPABASE_PUBLISHABLE_KEY"; exit 1; }
-          test -n "$VITE_TURNSTILE_SITE_KEY" || { echo "Missing Development environment variable TURNSTILE_SITE_KEY"; exit 1; }
+          test -n "$VITE_SUPABASE_URL" || { echo "Missing repository variable DEVELOPMENT_VITE_SUPABASE_URL"; exit 1; }
+          test -n "$VITE_SUPABASE_PUBLISHABLE_KEY" || { echo "Missing repository variable DEVELOPMENT_VITE_SUPABASE_PUBLISHABLE_KEY"; exit 1; }
+          test -n "$VITE_TURNSTILE_SITE_KEY" || { echo "Missing repository variable DEVELOPMENT_VITE_TURNSTILE_SITE_KEY"; exit 1; }
           npm run build:preview
       - name: Validate the generated Preview artifact
         run: node scripts/validate-preview-artifact.mjs _site
@@ -199,7 +198,6 @@ jobs:
     needs: build
     if: ${{ needs.build.result == 'success' }}
     runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
-    environment: Development
     outputs:
       preview_url: ${{ steps.preview.outputs.preview_url }}
     permissions:
@@ -447,25 +445,25 @@ jobs:
         id: preview
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
-          TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
-          TURNSTILE_SESSION_SECRET: ${{ secrets.TURNSTILE_SESSION_SECRET }}
-          MCP_OAUTH_PASSPHRASE: ${{ secrets.MCP_OAUTH_PASSPHRASE }}
-          OAUTH_KV_NAMESPACE_ID: ${{ vars.OAUTH_KV_NAMESPACE_ID }}
+          TURNSTILE_SITE_KEY: ${{ vars.DEVELOPMENT_VITE_TURNSTILE_SITE_KEY }}
+          TURNSTILE_SECRET_KEY: ${{ secrets.DEVELOPMENT_TURNSTILE_SECRET_KEY }}
+          TURNSTILE_SESSION_SECRET: ${{ secrets.DEVELOPMENT_TURNSTILE_SESSION_SECRET }}
+          MCP_OAUTH_PASSPHRASE: ${{ secrets.DEVELOPMENT_MCP_OAUTH_PASSPHRASE }}
+          OAUTH_KV_NAMESPACE_ID: ${{ vars.DEVELOPMENT_OAUTH_KV_NAMESPACE_ID }}
           PR_NUMBER: ${{ github.event.issue.number }}
           HEAD_SHA: ${{ needs.build.outputs.head_sha }}
         run: |
           set -euo pipefail
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing repository secret CLOUDFLARE_API_TOKEN"; exit 1; }
-          test -n "$TURNSTILE_SITE_KEY" || { echo "Missing Development environment variable TURNSTILE_SITE_KEY"; exit 1; }
-          test -n "$TURNSTILE_SECRET_KEY" || { echo "Missing Development environment secret TURNSTILE_SECRET_KEY"; exit 1; }
-          test -n "$TURNSTILE_SESSION_SECRET" || { echo "Missing Development environment secret TURNSTILE_SESSION_SECRET"; exit 1; }
-          test -n "$MCP_OAUTH_PASSPHRASE" || { echo "Missing Development environment secret MCP_OAUTH_PASSPHRASE"; exit 1; }
-          test "${#MCP_OAUTH_PASSPHRASE}" -ge 32 || { echo "MCP_OAUTH_PASSPHRASE must contain at least 32 characters"; exit 1; }
-          test -n "$OAUTH_KV_NAMESPACE_ID" || { echo "Missing repository variable OAUTH_KV_NAMESPACE_ID"; exit 1; }
-          [[ "$OAUTH_KV_NAMESPACE_ID" =~ ^[a-fA-F0-9]{32}$ ]] || { echo "OAUTH_KV_NAMESPACE_ID must be a 32-character KV namespace ID"; exit 1; }
+          test -n "$TURNSTILE_SITE_KEY" || { echo "Missing repository variable DEVELOPMENT_VITE_TURNSTILE_SITE_KEY"; exit 1; }
+          test -n "$TURNSTILE_SECRET_KEY" || { echo "Missing repository secret DEVELOPMENT_TURNSTILE_SECRET_KEY"; exit 1; }
+          test -n "$TURNSTILE_SESSION_SECRET" || { echo "Missing repository secret DEVELOPMENT_TURNSTILE_SESSION_SECRET"; exit 1; }
+          test -n "$MCP_OAUTH_PASSPHRASE" || { echo "Missing repository secret DEVELOPMENT_MCP_OAUTH_PASSPHRASE"; exit 1; }
+          test "${#MCP_OAUTH_PASSPHRASE}" -ge 32 || { echo "DEVELOPMENT_MCP_OAUTH_PASSPHRASE must contain at least 32 characters"; exit 1; }
+          test -n "$OAUTH_KV_NAMESPACE_ID" || { echo "Missing repository variable DEVELOPMENT_OAUTH_KV_NAMESPACE_ID"; exit 1; }
+          [[ "$OAUTH_KV_NAMESPACE_ID" =~ ^[a-fA-F0-9]{32}$ ]] || { echo "DEVELOPMENT_OAUTH_KV_NAMESPACE_ID must be a 32-character KV namespace ID"; exit 1; }
           node scripts/prepare-preview-wrangler-config.mjs
-          test "${#TURNSTILE_SESSION_SECRET}" -ge 32 || { echo "TURNSTILE_SESSION_SECRET must contain at least 32 characters"; exit 1; }
+          test "${#TURNSTILE_SESSION_SECRET}" -ge 32 || { echo "DEVELOPMENT_TURNSTILE_SESSION_SECRET must contain at least 32 characters"; exit 1; }
           secrets_file="$RUNNER_TEMP/preview-secrets.env"
           trap 'rm -f "$secrets_file"' EXIT
           node --input-type=module <<'NODE'

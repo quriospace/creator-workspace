@@ -5,14 +5,14 @@ This document covers Preview-specific resources, isolation and security. Workflo
 ## Configuration and isolation
 
 - Each PR receives an isolated Worker Preview named `pr-<number>`.
-- Package-app PR source is built without deployment credentials, then the exact prospective merge revision's CLI, platform and app code perform Preview deployment with Development-only credentials. Workspace-wide Preview continues to use trusted default-branch deployment tooling.
+- PR source is built without Cloudflare credentials; the deploy job checks out trusted configuration.
 - Use Development Supabase public build values and separately provisioned Preview resources only. Never reuse Production credentials or resources.
 - `wrangler.preview.jsonc` owns Preview bindings and variables; `wrangler.jsonc` remains the Production configuration.
 - Preview MCP endpoints are protected by OAuth 2.1 with PKCE; authorization additionally requires Turnstile and the shared Preview passphrase. The Preview AI endpoint remains unauthenticated and has no rate limiting. Use synthetic, disposable, non-sensitive content only.
 
 ## Integrations
 
-The Preview uses the Development environment values `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and `TURNSTILE_SITE_KEY`, plus Development-only service credentials. Package-app builds receive public variables only; the deploy step receives Development-scoped secrets. The trusted `AI` binding is enabled with `AI_ENABLED=true`. Production keeps AI disabled.
+The Preview uses Development Supabase values (`DEVELOPMENT_VITE_SUPABASE_URL`, `DEVELOPMENT_VITE_SUPABASE_PUBLISHABLE_KEY`, and `DEVELOPMENT_VITE_TURNSTILE_SITE_KEY`) and the trusted `AI` binding with `AI_ENABLED=true`. Production keeps AI disabled.
 
 Every deployed Preview exposes Cloudflare's official Playwright MCP over Streamable HTTP at `/mcp` and legacy SSE at `/sse` (with `/sse/message`). It uses the Preview-only `BROWSER` binding and `WorkspaceMCP` Durable Object; other requests continue through the standard application Worker.
 
@@ -26,4 +26,4 @@ Preview MCP exceptions are logged with the Cloudflare Ray ID, request method/pat
 
 Preview uses the Development Turnstile site key, Siteverify secret and session-signing secret as Worker runtime configuration. They are separate from the MCP OAuth passphrase and OAuth KV binding. The shared project gate fails closed with an actionable 503 if any required value is absent or the signing secret is shorter than 32 characters. The OAuth authorization challenge remains a separate policy with its own action validation; sharing a Siteverify secret does not share sessions or authorization decisions.
 
-Production requires GitHub Production environment variable `TURNSTILE_SITE_KEY` and secrets `TURNSTILE_SECRET_KEY` and `TURNSTILE_SESSION_SECRET`. The manual Production workflow validates these values before deploying and installs the Worker runtime secrets. The Production site key is also passed to the public client build as `VITE_TURNSTILE_SITE_KEY`; private Siteverify/signing secrets are never build variables.
+Production requires GitHub Production environment variable `PRODUCTION_VITE_TURNSTILE_SITE_KEY` and secrets `PRODUCTION_TURNSTILE_SECRET_KEY` and `PRODUCTION_TURNSTILE_SESSION_SECRET`. The manual Production workflow validates these values before deploying and installs the Worker runtime secrets. The Production site key is also passed to the public client build as `VITE_TURNSTILE_SITE_KEY`; private Siteverify/signing secrets are never build variables.

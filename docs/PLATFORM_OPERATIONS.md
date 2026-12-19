@@ -29,7 +29,7 @@ npm run deploy:preview --prefix packages/apps/idea-garden
 npm run deploy:production --prefix packages/apps/idea-garden
 ```
 
-The deploy script builds and then invokes `cw deploy --profile <profile> --artifact dist`. For automation, Preview builds the exact prospective PR merge revision without credentials, then runs that same revision's platform/provider deployment code inside Development. This deliberately tests platform changes end-to-end; PR-controlled code can access Development credentials only. Production builds and deploys the exact validated main commit inside one protected Production job, with secrets mapped only to the deployment step.
+The deploy script builds and then invokes `cw deploy --profile <profile> --artifact dist`. For package-app Preview automation, the workflow builds the exact prospective PR merge revision without deployment credentials, then runs that revision's platform/provider code inside the Development environment. This deliberately exercises platform changes end-to-end; PR-controlled code can access Development credentials only. Package-app Production builds and deploys the exact validated main commit inside one protected Production job, with secrets mapped only to the deployment step.
 
 Profiles are:
 - `preview`: Development GitHub Environment and Preview resources.
@@ -84,9 +84,9 @@ Every operation emits a JSON result containing operation, application ID, profil
 ## Security model
 
 - Build, local tests and live tests execute without deployment credentials.
-- Preview deployment executes the selected PR merge revision's CLI, provider implementation, provider config and application dependency graph. This is permitted only because the job is bound to Development and receives Development-scoped credentials. Production deployment executes main-branch code inside the protected Production environment. Environment secrets are mapped only into deployment steps; install, test and build steps do not receive them.
-- The artifact is inspected before deployment. Build writes `.creator-workspace-artifact.json`, a deterministic manifest binding application identity, source revision, artifact file hashes and declared Worker source hashes. The platform deployment operation verifies its digest and every file hash before invoking the provider.
-- Only explicitly declared runtime bindings are installed; CI/deployment credentials are prohibited. Development and Production use identical environment variable/secret names; GitHub Environment selection supplies different values.
+- The deployment job loads provider implementation, provider config and the selected application's dependency graph from the trusted base revision, not from the PR source tree. It disables lifecycle scripts during the app-root install, then bootstraps trusted local package dependencies explicitly so Wrangler can resolve runtime providers without executing PR code in the credentialed job.
+- The artifact may come from a PR merge revision but is inspected before deployment. Build writes `.creator-workspace-artifact.json`, a deterministic manifest binding the application identity, source revision, artifact file hashes and declared Worker source hashes. The trusted deployment path verifies its digest and every file hash before invoking the provider.
+- Only explicitly declared runtime bindings are installed; CI/deployment credentials are prohibited.
 - Preview maps to Development resources. Production requires a separate protected environment and explicit dispatch.
 
 

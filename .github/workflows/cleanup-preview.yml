@@ -17,7 +17,6 @@ jobs:
   cleanup-preview:
     if: ${{ github.event_name == 'workflow_dispatch' || github.event.action == 'closed' }}
     runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
-    environment: Development
     permissions:
       contents: read
       pull-requests: write
@@ -81,7 +80,7 @@ jobs:
       - name: Validate Cloudflare Preview target configuration
         run: |
           set -euo pipefail
-          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Missing Development environment variable CLOUDFLARE_ACCOUNT_ID"; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Missing repository variable CLOUDFLARE_ACCOUNT_ID"; exit 1; }
           node --input-type=module <<'NODE'
           import fs from "node:fs";
           const config = JSON.parse(fs.readFileSync("wrangler.jsonc", "utf8"));
@@ -96,7 +95,7 @@ jobs:
           PR_NUMBER: ${{ steps.target.outputs.pr_number }}
         run: |
           set -euo pipefail
-          test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing Development environment secret CLOUDFLARE_API_TOKEN"; exit 1; }
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing repository secret CLOUDFLARE_API_TOKEN"; exit 1; }
           wrangler="$RUNNER_TEMP/wrangler/node_modules/.bin/wrangler"
           is_missing_preview_error() {
             printf '%s' "$1" | grep -Eqi 'Preview not found\. \[code: 10025\]'
