@@ -54,7 +54,8 @@ test("package Preview uses dedicated Workers and Development resources", () => {
 test("Production requires confirmation, exact Main validation and freshness", () => {
   assert.match(production, /confirm_production/);
   assert.match(production, /Main validation/);
-  assert.match(production, /REQUESTED_REF !== "refs\/heads\/main"/);
+  assert.match(production, /assertProductionDispatch/);
+  assert.match(production, /requireLatestSuccessfulCheck/);
   assert.match(production, /--environment production/);
   assert.match(production, /--provider-root packages\/providers\/cloudflare-deployment/);
   assert.match(production, /environment: Production/);
