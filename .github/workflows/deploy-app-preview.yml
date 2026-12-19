@@ -11,7 +11,8 @@ jobs:
       checks: read
       pull-requests: read
     outputs:
-      app_selector: ${{ steps.target.outputs.app_selector }}
+      app_path: ${{ steps.target.outputs.app_path }}
+      app_id: ${{ steps.target.outputs.app_id }}
       head_sha: ${{ steps.target.outputs.head_sha }}
       base_sha: ${{ steps.target.outputs.base_sha }}
       merge_sha: ${{ steps.target.outputs.merge_sha }}
@@ -24,6 +25,8 @@ jobs:
             const match=command.match(/^\/deploy-app-preview (?:[a-z0-9][a-z0-9-]*|packages\/apps\/[a-z0-9][a-z0-9-]*)$/);
             if(!match)throw new Error("Usage: /deploy-app-preview <application-id|packages/apps/<application>>");
             const selector=command.slice("/deploy-app-preview ".length);
+            const appId=selector.startsWith("packages/apps/")?selector.slice("packages/apps/".length):selector;
+            const appPath="packages/apps/"+appId;
             const {data:pr}=await github.rest.pulls.get({owner:context.repo.owner,repo:context.repo.repo,pull_number:context.issue.number});
             const repository=context.repo.owner+"/"+context.repo.repo;
             if(pr.state!=="open"||pr.merged||pr.base.ref!=="main"||pr.base.repo?.full_name!==repository||pr.head.repo?.full_name!==repository)throw new Error("Preview requires an open same-repository PR targeting main.");
@@ -31,13 +34,14 @@ jobs:
             const latest=data.check_runs.filter(item=>item.name==="package-contracts"&&item.app?.slug==="github-actions"&&item.head_sha===pr.head.sha).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))[0];
             if(!latest||latest.status!=="completed"||latest.conclusion!=="success")throw new Error("package-contracts must pass for the exact current PR HEAD ("+pr.head.sha+").");
             if(pr.mergeable!==true||!pr.merge_commit_sha)throw new Error("GitHub has not produced a clean prospective merge commit.");
-            core.setOutput("app_selector",selector);core.setOutput("head_sha",pr.head.sha);core.setOutput("base_sha",pr.base.sha);core.setOutput("merge_sha",pr.merge_commit_sha);
+            core.setOutput("app_path",appPath);core.setOutput("app_id",appId);core.setOutput("head_sha",pr.head.sha);core.setOutput("base_sha",pr.base.sha);core.setOutput("merge_sha",pr.merge_commit_sha);
   build:
     needs: authorize
     runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
+    environment: Development
     outputs:
-      app_path: ${{ steps.resolve.outputs.app_path }}
-      app_id: ${{ steps.resolve.outputs.app_id }}
+      app_path: ${{ needs.authorize.outputs.app_path }}
+      app_id: ${{ needs.authorize.outputs.app_id }}
     permissions:
       contents: read
     steps:
@@ -51,32 +55,32 @@ jobs:
       - name: Resolve and validate selected application contract
         id: resolve
         env:
-          APP_SELECTOR: ${{ needs.authorize.outputs.app_selector }}
+          APP_SELECTOR: ${{ needs.authorize.outputs.app_id }}
         run: node .github/scripts/resolve-app.mjs
       - name: Install selected application dependency graph
         env:
-          APP_PATH: ${{ steps.resolve.outputs.app_path }}
+          APP_PATH: ${{ needs.authorize.outputs.app_path }}
         run: npm install --prefix "$APP_PATH" --no-audit --no-fund
       - name: Run selected application tests without deployment credentials
         env:
-          APP_PATH: ${{ steps.resolve.outputs.app_path }}
+          APP_PATH: ${{ needs.authorize.outputs.app_path }}
         run: node packages/platform/cli/bin/cw.mjs test --app "$APP_PATH"
       - name: Build selected application without deployment credentials
         env:
-          APP_PATH: ${{ steps.resolve.outputs.app_path }}
+          APP_PATH: ${{ needs.authorize.outputs.app_path }}
           SOURCE_COMMIT: ${{ needs.authorize.outputs.merge_sha }}
-          APP_CONFIG_IDENTITY_PROVIDER_URL: ${{ vars.DEVELOPMENT_VITE_SUPABASE_URL }}
-          APP_CONFIG_IDENTITY_PROVIDER_PUBLISHABLE_KEY: ${{ vars.DEVELOPMENT_VITE_SUPABASE_PUBLISHABLE_KEY }}
-          APP_CONFIG_IDENTITY_TURNSTILE_SITE_KEY: ${{ vars.DEVELOPMENT_VITE_TURNSTILE_SITE_KEY }}
-          APP_CONFIG_IDENTITY_HUB_URL: https://identity-hub-preview.quriospace.workers.dev
+          APP_CONFIG_IDENTITY_PROVIDER_URL: ${{ needs.authorize.outputs.app_id == 'identity-hub' && vars.SUPABASE_URL || '' }}
+          APP_CONFIG_IDENTITY_PROVIDER_PUBLISHABLE_KEY: ${{ needs.authorize.outputs.app_id == 'identity-hub' && vars.SUPABASE_PUBLISHABLE_KEY || '' }}
+          APP_CONFIG_IDENTITY_TURNSTILE_SITE_KEY: ${{ needs.authorize.outputs.app_id == 'idea-garden' && vars.TURNSTILE_SITE_KEY || '' }}
+          APP_CONFIG_IDENTITY_HUB_URL: ${{ vars.IDENTITY_HUB_URL }}
         run: node packages/platform/cli/bin/cw.mjs build --app "$APP_PATH"
       - uses: actions/upload-artifact@v4
         with:
-          name: app-preview-${{ steps.resolve.outputs.app_id }}
+          name: app-preview-${{ needs.authorize.outputs.app_id }}
           path: |
-            ${{ steps.resolve.outputs.app_path }}/dist
-            ${{ steps.resolve.outputs.app_path }}/worker
-            ${{ steps.resolve.outputs.app_path }}/.creator-workspace-artifact.json
+            ${{ needs.authorize.outputs.app_path }}/dist
+            ${{ needs.authorize.outputs.app_path }}/worker
+            ${{ needs.authorize.outputs.app_path }}/.creator-workspace-artifact.json
           if-no-files-found: error
           retention-days: 1
           include-hidden-files: true
@@ -84,17 +88,17 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: app-preview-build-operations-${{ steps.resolve.outputs.app_id }}-${{ github.run_id }}
-          path: ${{ steps.resolve.outputs.app_path }}/.creator-workspace/operations.jsonl
+          name: app-preview-build-operations-${{ needs.authorize.outputs.app_id }}-${{ github.run_id }}
+          path: ${{ needs.authorize.outputs.app_path }}/.creator-workspace/operations.jsonl
           if-no-files-found: ignore
           retention-days: 7
           include-hidden-files: true
   deploy:
     needs: [authorize, build]
     runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
+    environment: Development
     outputs:
       url: ${{ steps.deploy.outputs.url }}
-    environment: Development
     concurrency:
       group: cloudflare-app-preview
       cancel-in-progress: false
@@ -105,30 +109,23 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.authorize.outputs.base_sha }}
-          persist-credentials: false
-      - uses: actions/checkout@v4
-        with:
           ref: ${{ needs.authorize.outputs.merge_sha }}
-          path: source
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install only trusted deployment tooling
+      - name: Install selected PR application dependencies without deployment credentials
         env:
-          APP_PATH: ${{ needs.build.outputs.app_path }}
-        run: |
-          npm install --prefix "$APP_PATH" --no-package-lock --no-audit --no-fund --ignore-scripts
-          node packages/platform/cli/scripts/install-local-dependencies.mjs "$APP_PATH"
-      - name: Clear trusted artifact paths before staging PR output
+          APP_PATH: ${{ needs.authorize.outputs.app_path }}
+        run: npm install --prefix "$APP_PATH" --no-package-lock --no-audit --no-fund
+      - name: Clear artifact paths before staging validated PR build
         env:
-          APP_PATH: ${{ needs.build.outputs.app_path }}
+          APP_PATH: ${{ needs.authorize.outputs.app_path }}
         run: rm -rf "$APP_PATH/dist" "$APP_PATH/worker" "$APP_PATH/.creator-workspace-artifact.json"
       - uses: actions/download-artifact@v4
         with:
-          name: app-preview-${{ needs.build.outputs.app_id }}
-          path: ${{ needs.build.outputs.app_path }}
+          name: app-preview-${{ needs.authorize.outputs.app_id }}
+          path: ${{ needs.authorize.outputs.app_path }}
       - name: Recheck PR revision and validation immediately before deployment
         uses: actions/github-script@v7
         env:
@@ -142,38 +139,37 @@ jobs:
             const {data}=await github.rest.checks.listForRef({owner:context.repo.owner,repo:context.repo.repo,ref:process.env.EXPECTED_HEAD,per_page:100});
             const check=data.check_runs.filter(item=>item.name==="package-contracts"&&item.app?.slug==="github-actions"&&item.head_sha===process.env.EXPECTED_HEAD).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))[0];
             if(!check||check.status!=="completed"||check.conclusion!=="success")throw new Error("Exact-HEAD package validation is no longer successful.");
-      - name: Deploy artifact using trusted base-revision tooling
+      - name: Deploy PR merge revision with Development-only credentials
         id: deploy
         env:
-          APP_PATH: ${{ needs.build.outputs.app_path }}
-          SOURCE_APP_PATH: source/${{ needs.build.outputs.app_path }}
-          APP_ID: ${{ needs.build.outputs.app_id }}
+          APP_PATH: ${{ needs.authorize.outputs.app_path }}
           SOURCE_COMMIT: ${{ needs.authorize.outputs.merge_sha }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-          IDENTITY_PROVIDER_URL: ${{ needs.build.outputs.app_id == 'identity-hub' && vars.DEVELOPMENT_VITE_SUPABASE_URL || '' }}
-          IDENTITY_PROVIDER_PUBLISHABLE_KEY: ${{ needs.build.outputs.app_id == 'identity-hub' && vars.DEVELOPMENT_VITE_SUPABASE_PUBLISHABLE_KEY || '' }}
-          IDENTITY_COOKIE_DOMAIN: identity-hub-preview.quriospace.workers.dev
-          IDENTITY_ALLOWED_APP_ORIGINS: '["https://idea-garden-preview.quriospace.workers.dev"]'
-          IDENTITY_COOKIE_SECRET: ${{ needs.build.outputs.app_id == 'identity-hub' && secrets.DEVELOPMENT_IDENTITY_COOKIE_SECRET || '' }}
-          TURNSTILE_SITE_KEY: ${{ needs.build.outputs.app_id == 'idea-garden' && vars.DEVELOPMENT_VITE_TURNSTILE_SITE_KEY || '' }}
-          TURNSTILE_SECRET_KEY: ${{ needs.build.outputs.app_id == 'idea-garden' && secrets.DEVELOPMENT_TURNSTILE_SECRET_KEY || '' }}
-          TURNSTILE_SESSION_SECRET: ${{ needs.build.outputs.app_id == 'idea-garden' && secrets.DEVELOPMENT_TURNSTILE_SESSION_SECRET || '' }}
-          SUPABASE_URL: ${{ needs.build.outputs.app_id == 'idea-garden' && vars.DEVELOPMENT_VITE_SUPABASE_URL || '' }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ needs.build.outputs.app_id == 'idea-garden' && secrets.DEVELOPMENT_SUPABASE_SERVICE_ROLE_KEY || '' }}
-          IDENTITY_HUB_HOST: identity-hub-preview.quriospace.workers.dev
-          AI_ENABLED: ${{ needs.build.outputs.app_id == 'idea-garden' && 'true' || 'false' }}
+          IDENTITY_PROVIDER_URL: ${{ vars.SUPABASE_URL }}
+          IDENTITY_PROVIDER_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+          IDENTITY_COOKIE_DOMAIN: ${{ needs.authorize.outputs.app_id == 'identity-hub' && vars.IDENTITY_COOKIE_DOMAIN || '' }}
+          IDENTITY_ALLOWED_APP_ORIGINS: ${{ needs.authorize.outputs.app_id == 'identity-hub' && vars.IDENTITY_ALLOWED_APP_ORIGINS || '' }}
+          IDENTITY_COOKIE_SECRET: ${{ needs.authorize.outputs.app_id == 'identity-hub' && secrets.IDENTITY_COOKIE_SECRET || '' }}
+          TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
+          TURNSTILE_SECRET_KEY: ${{ needs.authorize.outputs.app_id == 'idea-garden' && secrets.TURNSTILE_SECRET_KEY || '' }}
+          TURNSTILE_SESSION_SECRET: ${{ needs.authorize.outputs.app_id == 'idea-garden' && secrets.TURNSTILE_SESSION_SECRET || '' }}
+          SUPABASE_URL: ${{ needs.authorize.outputs.app_id == 'idea-garden' && vars.SUPABASE_URL || '' }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ needs.authorize.outputs.app_id == 'idea-garden' && secrets.SUPABASE_SERVICE_ROLE_KEY || '' }}
+          IDENTITY_HUB_HOST: ${{ needs.authorize.outputs.app_id == 'idea-garden' && vars.IDENTITY_HUB_HOST || '' }}
+          AI_ENABLED: ${{ needs.authorize.outputs.app_id == 'idea-garden' && 'true' || 'false' }}
           AI_MODEL: "@cf/meta/llama-3.1-8b-instruct-fast"
           RESULT_FILE: ${{ runner.temp }}/app-preview-result.json
         run: |
-          node .github/scripts/deploy-app-preview.mjs
+          node packages/platform/cli/bin/cw.mjs deploy --app "$APP_PATH" --profile preview --artifact "$APP_PATH/dist" --result-file "$RESULT_FILE"
+          node --input-type=module -e 'import{readFileSync}from"node:fs";const r=JSON.parse(readFileSync(process.env.RESULT_FILE,"utf8"));const u=r.data.deployment.url;if(!u)throw new Error("Deployment provider did not return a URL.");process.stdout.write("url="+u+"\n");' >> "$GITHUB_OUTPUT"
       - name: Preserve Preview operation journal and result
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: app-preview-operation-${{ needs.build.outputs.app_id }}-${{ github.run_id }}
+          name: app-preview-operation-${{ needs.authorize.outputs.app_id }}-${{ github.run_id }}
           path: |
-            ${{ needs.build.outputs.app_path }}/.creator-workspace/operations.jsonl
+            ${{ needs.authorize.outputs.app_path }}/.creator-workspace/operations.jsonl
             ${{ runner.temp }}/app-preview-result.json
           if-no-files-found: ignore
           retention-days: 7
@@ -193,11 +189,11 @@ jobs:
           node-version: 22
       - name: Install selected application dependency graph
         env:
-          APP_PATH: ${{ needs.build.outputs.app_path }}
+          APP_PATH: ${{ needs.authorize.outputs.app_path }}
         run: npm install --prefix "$APP_PATH" --no-audit --no-fund
       - name: Verify deployed PR revision without deployment credentials
         env:
-          APP_PATH: ${{ needs.build.outputs.app_path }}
+          APP_PATH: ${{ needs.authorize.outputs.app_path }}
           SOURCE_COMMIT: ${{ needs.authorize.outputs.merge_sha }}
           APP_BASE_URL: ${{ needs.deploy.outputs.url }}
         run: node packages/platform/cli/bin/cw.mjs test:live --app "$APP_PATH" --profile preview

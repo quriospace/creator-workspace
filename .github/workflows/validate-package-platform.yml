@@ -13,6 +13,8 @@ on:
       - "docs/DATA.md"
       - "README.md"
       - "tests/package-platform-policy.test.mjs"
+      - "tests/app-deployment-environments.test.mjs"
+      - "governance/GITHUB_WORKFLOW.md"
       - ".github/workflows/validate-package-platform.yml"
       - ".github/workflows/deploy-app-preview.yml"
       - ".github/workflows/deploy-app-production.yml"
@@ -81,8 +83,8 @@ jobs:
           npm test --prefix packages/capabilities/identity
           npm test --prefix packages/capabilities/data
           npm test --prefix packages/capabilities/ai
-      - name: Test package workflow policy
-        run: node --test tests/package-platform-policy.test.mjs
+      - name: Test package and deployment workflow policy
+        run: node --test tests/package-platform-policy.test.mjs tests/app-deployment-environments.test.mjs
       - name: Test applications
         run: |
           node packages/platform/cli/bin/cw.mjs test --app packages/apps/identity-hub

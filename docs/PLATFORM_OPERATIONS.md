@@ -29,7 +29,7 @@ npm run deploy:preview --prefix packages/apps/idea-garden
 npm run deploy:production --prefix packages/apps/idea-garden
 ```
 
-The deploy script builds and then invokes `cw deploy --profile <profile> --artifact dist`. For automation, build and upload the artifact in a credential-free job, then use trusted platform/provider code to deploy it from a protected environment.
+The deploy script builds and then invokes `cw deploy --profile <profile> --artifact dist`. For package-app Preview automation, the workflow builds the exact prospective PR merge revision without deployment credentials, then runs that revision's platform/provider code inside the Development environment. This deliberately exercises platform changes end-to-end; PR-controlled code can access Development credentials only. Package-app Production builds and deploys the exact validated main commit inside one protected Production job, with secrets mapped only to the deployment step.
 
 Profiles are:
 - `preview`: Development GitHub Environment and Preview resources.

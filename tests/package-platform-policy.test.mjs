@@ -21,38 +21,25 @@ async function runtimeClosure(relative) {
   return seen;
 }
 
-test("Preview validates exact PR HEAD and deploys only through trusted base-revision code", async () => {
+test("Preview validates exact PR HEAD and deploys the merge revision with Development-only credentials", async () => {
   const content = await workflow("deploy-app-preview.yml");
-  const helper = await source(".github/scripts/deploy-app-preview.mjs");
   const build = content.slice(content.indexOf("  build:"), content.indexOf("  deploy:"));
   const deploy = content.slice(content.indexOf("  deploy:"), content.indexOf("  live-test:"));
   const live = content.slice(content.indexOf("  live-test:"));
   assert.match(content, /head_sha===pr\.head\.sha/);
-  assert.match(content, /app_selector/);
+  assert.match(content, /app_id/);
   assert.match(content, /merge_sha/);
   assert.match(content, /environment: Development/);
   assert.match(content, /cloudflare-app-preview/);
   assert.match(build, /\.creator-workspace-artifact\.json/);
   assert.doesNotMatch(build, /secrets\./);
-  assert.match(deploy, /ref: \$\{\{ needs\.authorize\.outputs\.base_sha \}\}/);
-  assert.match(deploy, /deploy-app-preview\.mjs/);
-  assert.match(helper, /assertRealTree/);
-  assert.match(helper, /trustedCli/);
-  assert.match(helper, /--trusted-app/);
+  assert.match(deploy, /ref: \$\{\{ needs\.authorize\.outputs\.merge_sha \}\}/);
+  assert.match(deploy, /node packages\/platform\/cli\/bin\/cw\.mjs deploy --app/);
+  assert.match(deploy, /secrets\.CLOUDFLARE_API_TOKEN/);
+  assert.match(deploy, /app_id == 'idea-garden' && secrets\.SUPABASE_SERVICE_ROLE_KEY/);
+  assert.doesNotMatch(deploy, /deploy-app-preview\.mjs|SOURCE_APP_PATH|--trusted-app/);
   assert.doesNotMatch(live, /secrets\./);
   assert.match(live, /test:live/);
-});
-
-test("Production uses a generic app selector, exact main validation and protected environment", async () => {
-  const content = await workflow("deploy-app-production.yml");
-  assert.match(content, /type: string/);
-  assert.match(content, /confirm_production/);
-  assert.match(content, /refs\/heads\/main/);
-  assert.match(content, /environment: Production/);
-  assert.match(content, /main revision and package validation immediately before deployment/);
-  assert.match(content, /AI_ENABLED: "false"/);
-  assert.match(content, /\.creator-workspace-artifact\.json/);
-  assert.doesNotMatch(content, /for provider in cloudflare-deployment/);
 });
 
 test("Migration eligibility is declared by the selected application contract", async () => {
