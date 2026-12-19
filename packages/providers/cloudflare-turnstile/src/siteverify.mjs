@@ -13,7 +13,7 @@ function networkFailureReason(error) {
   return "fetch-error";
 }
 
-export function createSiteverifyHostService({ secret, fetcher = fetch } = {}) {
+function createSiteverifyHostService({ secret, fetcher = fetch } = {}) {
   return async ({ token } = {}) => {
     if (typeof secret !== "string" || secret.trim().length === 0) {
       return unavailable("missing-secret");

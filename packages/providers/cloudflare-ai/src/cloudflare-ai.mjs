@@ -24,14 +24,7 @@ function extractText(value) {
   const root = record(value);
   const choice = Array.isArray(root.choices) ? record(root.choices[0]) : {};
   const message = record(choice.message);
-  const candidates = [
-    root.response,
-    root.output_text,
-    root.text,
-    root.content,
-    message.content,
-    choice.text
-  ];
+  const candidates = [root.response, root.output_text, root.text, root.content, message.content, choice.text];
   for (const candidate of candidates) {
     const text = textFromParts(candidate);
     if (typeof text === "string") return { text, metadata: choice };
@@ -68,7 +61,7 @@ function normalizeResponse(value) {
     })
   });
 }
-export function createCloudflareAIProvider({ binding, model = DEFAULT_MODEL, enabled = false } = {}) {
+function createCloudflareAIProvider({ binding, model = DEFAULT_MODEL, enabled = false } = {}) {
   if (typeof model !== "string" || !model.trim() || model.length > 200) {
     throw new TypeError("A valid trusted Cloudflare AI model identifier is required.");
   }

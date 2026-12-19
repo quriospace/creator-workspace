@@ -1,10 +1,21 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { CloudflareAIProviderError, createCloudflareAIProvider, createRuntimeServices } from "../src/index.mjs";
+import { CloudflareAIProviderError, createRuntimeServices } from "../src/index.mjs";
+
+function createProvider({ binding, model, enabled = false } = {}) {
+  const services = createRuntimeServices({
+    config: { bindingEnv: "AI", enabledEnv: "AI_ENABLED", modelEnv: "AI_MODEL" },
+    env: { AI: binding, AI_ENABLED: enabled ? "true" : "false", AI_MODEL: model }
+  });
+  return {
+    status() { return services["ai.provider.status"](); },
+    generate(request) { return services["ai.provider.generate"](request); }
+  };
+}
 
 test("uses the trusted model and canonical role-based message input", async () => {
   let call;
-  const provider = createCloudflareAIProvider({
+  const provider = createProvider({
     enabled: true, model: "@cf/example/model",
     binding: { async run(model, input) {
       call = { model, input };
@@ -32,19 +43,19 @@ test("normalizes common provider text response shapes", async () => {
     [{ content: [{ type: "text", text: "Part one. " }, { type: "text", text: "Part two." }] }, "Part one. Part two."]
   ];
   for (const [response, expected] of responses) {
-    const provider = createCloudflareAIProvider({ enabled: true, binding: { async run() { return response; } } });
+    const provider = createProvider({ enabled: true, binding: { async run() { return response; } } });
     assert.equal((await provider.generate({ messages: [{ role: "user", content: "Hello" }] })).text, expected);
   }
 });
 
 test("reports unavailable when disabled or when the binding is missing", () => {
-  assert.deepEqual(createCloudflareAIProvider({ enabled: false, binding: { run() {} } }).status(), { available: false });
-  assert.deepEqual(createCloudflareAIProvider({ enabled: true }).status(), { available: false });
+  assert.deepEqual(createProvider({ enabled: false, binding: { run() {} } }).status(), { available: false });
+  assert.deepEqual(createProvider({ enabled: true }).status(), { available: false });
 });
 
 test("disabled provider never invokes inference", async () => {
   let invoked = false;
-  const provider = createCloudflareAIProvider({ enabled: false, binding: { async run() { invoked = true; return { response: "unexpected" }; } } });
+  const provider = createProvider({ enabled: false, binding: { async run() { invoked = true; return { response: "unexpected" }; } } });
   await assert.rejects(
     () => provider.generate({ messages: [{ role: "user", content: "Hello" }] }),
     error => error instanceof CloudflareAIProviderError && error.category === "disabled"
@@ -53,7 +64,7 @@ test("disabled provider never invokes inference", async () => {
 });
 
 test("normalizes provider failures without exposing provider details", async () => {
-  const provider = createCloudflareAIProvider({ enabled: true, binding: { async run() { throw new Error("account-specific secret"); } } });
+  const provider = createProvider({ enabled: true, binding: { async run() { throw new Error("account-specific secret"); } } });
   await assert.rejects(
     () => provider.generate({ messages: [{ role: "user", content: "Hello" }] }),
     error => error instanceof CloudflareAIProviderError && error.category === "provider_unavailable" &&
@@ -67,7 +78,7 @@ test("rejects malformed responses with content-free diagnostics", async () => {
   console.warn = (...args) => warnings.push(args);
   try {
     for (const response of [{ response: 42, privateField: "must not be logged" }, { choices: [] }]) {
-      const provider = createCloudflareAIProvider({ enabled: true, binding: { async run() { return response; } } });
+      const provider = createProvider({ enabled: true, binding: { async run() { return response; } } });
       await assert.rejects(
         () => provider.generate({ messages: [{ role: "user", content: "Hello" }] }),
         error => error instanceof CloudflareAIProviderError && error.category === "provider_error"
@@ -84,7 +95,7 @@ test("rejects malformed responses with content-free diagnostics", async () => {
 
 test("does not impose a provider-specific character limit", async () => {
   const expected = "x".repeat(12000);
-  const provider = createCloudflareAIProvider({ enabled: true, binding: { async run() { return { response: expected }; } } });
+  const provider = createProvider({ enabled: true, binding: { async run() { return { response: expected }; } } });
   assert.equal((await provider.generate({ messages: [{ role: "user", content: "Hello" }] })).text.length, 12000);
 });
 
