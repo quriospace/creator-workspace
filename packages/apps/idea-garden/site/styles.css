@@ -74,7 +74,6 @@ footer { margin-top: 44px; color: #879187; font-size: .8rem; text-align: center;
 .ai-topic-card button { margin-top: 4px; padding: 8px 13px; font-size: .82rem; }
 @media (max-width: 520px) { .ai-discovery-heading { align-items: flex-start; flex-direction: column; } .ai-discovery-heading button { width: 100%; } }
 
-
 /* Idea Garden dashboard: AI is the primary entry point, not the last section. */
 .skip-link { position: absolute; left: -10000px; top: 8px; z-index: 20; padding: 10px 14px; border-radius: 8px; background: #fffef9; color: #24352d; }
 .skip-link:focus { left: 14px; }
@@ -118,4 +117,19 @@ footer { margin-top: 44px; color: #879187; font-size: .8rem; text-align: center;
   .ai-topics { grid-template-columns: 1fr; }
   .ai-topic-card { min-height: 0; }
   .garden, .plant-panel, .ai-panel { padding: 18px; }
+}
+
+/* Keep all three identity actions on one line whenever the panel has room. */
+.identity-panel { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); }
+.identity-actions { flex-wrap: nowrap; gap: 8px; }
+.identity-actions button { flex: 0 1 auto; min-width: 0; padding: 10px 12px; font-size: .86rem; white-space: nowrap; }
+@media (max-width: 860px) {
+  .identity-panel { grid-template-columns: 1fr; }
+  .identity-panel > div:first-child { grid-row: auto; }
+  .identity-message { text-align: left; }
+  .identity-actions { justify-content: flex-start; }
+}
+@media (max-width: 520px) {
+  .identity-actions { flex-wrap: wrap; }
+  .identity-actions button { flex: 1 1 auto; }
 }
