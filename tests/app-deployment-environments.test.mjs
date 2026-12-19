@@ -31,18 +31,21 @@ test("Preview builds the exact merge revision without deployment credentials", (
   assert.doesNotMatch(build, /secrets\./);
 });
 
-test("Preview deployment uses trusted base code and rechecks exact PR authorization", () => {
+test("Preview deployment uses the exact PR merge code and rechecks authorization", () => {
   const deploy = shared.slice(shared.indexOf("  preview-deploy:"), shared.indexOf("  preview-live-test:"));
-  assert.match(deploy, /ref: \$\{\{ inputs\.trusted_ref \}\}/);
-  assert.match(deploy, /path: source-tree/);
-  assert.match(deploy, /node \.github\/scripts\/deploy-app-preview\.mjs/);
+  assert.match(deploy, /ref: \\$\\{\\{ inputs\\.source_ref \\}\\}/);
+  assert.doesNotMatch(deploy, /trusted_ref|source-tree/);
+  assert.match(deploy, /node \\.github\\/scripts\\/deploy-app-preview\\.mjs/);
   assert.match(deploy, /EXPECTED_HEAD/);
   assert.match(deploy, /EXPECTED_BASE/);
   assert.match(deploy, /EXPECTED_MERGE/);
   for (const secret of ["CLOUDFLARE_API_TOKEN", "IDENTITY_COOKIE_SECRET", "TURNSTILE_SECRET_KEY", "TURNSTILE_SESSION_SECRET", "SUPABASE_SERVICE_ROLE_KEY"]) {
-    assert.match(deploy, new RegExp("secrets\\." + secret));
+    assert.match(deploy, new RegExp("secrets\\\\." + secret));
   }
-  assert.doesNotMatch(deploy.slice(0, deploy.indexOf("      - name: Deploy validated PR artifact")), /secrets\./);
+  const deployStep = deploy.indexOf("      - name: Deploy validated PR artifact using PR platform and provider code");
+  assert.ok(deployStep > 0);
+  assert.doesNotMatch(deploy.slice(0, deployStep), /secrets\\./);
+  assert.match(deploy.slice(deployStep), /secrets\\.CLOUDFLARE_API_TOKEN/);
 });
 
 test("Production build and deploy remain in one protected job with step-scoped credentials", () => {
