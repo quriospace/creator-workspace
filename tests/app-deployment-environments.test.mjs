@@ -56,25 +56,23 @@ test("Preview builds the exact merge revision without deployment credentials", (
   assert.doesNotMatch(build, /secrets\./);
 });
 
-test("Preview deployment uses trusted control-plane code and keeps live tests inside the lock", () => {
+test("Preview deploys the exact PR merge revision with Development-only credentials and live-tests under the app lock", () => {
   const deploy = shared.slice(shared.indexOf("  preview-deploy:"), shared.indexOf("  production:"));
-  assert.ok(deploy.includes("ref: ${{ github.event.repository.default_branch }}"));
-  assert.ok(deploy.includes("path: source"));
-  assert.ok(deploy.includes("TRUSTED_APP_PATH"));
-  assert.ok(deploy.includes("trusted main"));
+  assert.ok(deploy.includes("ref: ${{ inputs.source_ref }}"));
   assert.ok(deploy.includes("cloudflare-app-preview-${{ inputs.application }}"));
-  assert.ok(deploy.includes("node .github/scripts/deploy-app-preview.mjs"));
+  assert.ok(deploy.includes("Deploy PR platform, provider and application code to isolated Development"));
+  assert.ok(deploy.includes('node packages/platform/cli/bin/cw.mjs deploy --app "$APP_PATH" --profile preview'));
   assert.ok(deploy.includes("Verify deployed PR revision while retaining the Preview lock"));
   assert.ok(deploy.includes('node packages/platform/cli/bin/cw.mjs test:live --app "$APP_PATH" --profile preview'));
-  assert.ok(!deploy.includes("node source/packages/platform/cli/bin"));
+  assert.ok(!deploy.includes("github.event.repository.default_branch"));
+  assert.ok(!deploy.includes("TRUSTED_APP_PATH"));
+  assert.ok(!deploy.includes("--trusted-app"));
   assert.ok(!shared.includes("  preview-live-test:"));
   assert.ok(deploy.includes('IDENTITY_COOKIE_NAME: "cw_identity_preview"'));
-  const deployStep = deploy.indexOf("      - name: Deploy validated PR artifact with trusted platform, provider and Preview config");
+  const deployStep = deploy.indexOf("      - name: Deploy PR platform, provider and application code to isolated Development");
   assert.ok(deployStep > 0);
   assert.doesNotMatch(deploy.slice(0, deployStep), /secrets\./);
-  for (const secret of ["CLOUDFLARE_API_TOKEN", "IDENTITY_COOKIE_SECRET", "TURNSTILE_SECRET_KEY", "TURNSTILE_SESSION_SECRET", "SUPABASE_SERVICE_ROLE_KEY"]) {
-    assert.ok(deploy.slice(deployStep).includes("secrets." + secret));
-  }
+  for (const secret of ["CLOUDFLARE_API_TOKEN", "IDENTITY_COOKIE_SECRET", "TURNSTILE_SECRET_KEY", "TURNSTILE_SESSION_SECRET", "SUPABASE_SERVICE_ROLE_KEY"]) assert.ok(deploy.slice(deployStep).includes("secrets." + secret));
   assert.ok(deploy.indexOf("Verify deployed PR revision while retaining the Preview lock") > deployStep);
 });
 test("Production build and deploy remain in one protected job with step-scoped credentials", () => {

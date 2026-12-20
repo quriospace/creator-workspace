@@ -13,30 +13,26 @@ export function installProviderDependencies(providerRoot, runner = spawnSync) {
   if (result.error) throw result.error;
   if (result.status !== 0) throw new Error("Deployment provider dependency installation failed with exit code " + result.status + ".");
 }
-export async function deployApplication({ applicationDirectory = process.cwd(), trustedApplicationDirectory = applicationDirectory, profile, artifactDirectory, environment = process.env, sourceCommit = environment.SOURCE_COMMIT || null, installDependencies = installProviderDependencies, operationId } = {}) {
+export async function deployApplication({ applicationDirectory = process.cwd(), profile, artifactDirectory, environment = process.env, sourceCommit = environment.SOURCE_COMMIT || null, installDependencies = installProviderDependencies, operationId } = {}) {
   if (typeof artifactDirectory !== "string" || !artifactDirectory) throw new Error("Deployment requires a previously built artifact directory.");
   const request = createOperationRequest({ operation: "deploy", applicationDirectory: path.resolve(applicationDirectory), profile, artifactDirectory: path.resolve(artifactDirectory), sourceCommit, environment });
   const startedAt = new Date().toISOString();
   const app = await readApplicationManifest(request.applicationDirectory);
-  const trusted = await readApplicationManifest(trustedApplicationDirectory);
-  if (app.contract.id !== trusted.contract.id || app.contract.deployment.provider !== trusted.contract.deployment.provider) throw new Error("Trusted deployment package must match the selected application ID and provider.");
-  if (app.contract.artifact.directory !== trusted.contract.artifact.directory || app.contract.artifact.entry !== trusted.contract.artifact.entry) throw new Error("Artifact contract differs from the trusted application declaration.");
-  if (JSON.stringify(app.contract.deployment.sourceDirectories || []) !== JSON.stringify(trusted.contract.deployment.sourceDirectories || [])) throw new Error("Deployment source contract differs from the trusted application declaration.");
-  const selected = resolveProfile(trusted.contract, profile);
-  const artifactRoot = request.artifactDirectory, expectedArtifact = path.resolve(trusted.root, trusted.contract.artifact.directory);
+  const selected = resolveProfile(app.contract, profile);
+  const artifactRoot = request.artifactDirectory, expectedArtifact = path.resolve(app.root, app.contract.artifact.directory);
   if (artifactRoot !== expectedArtifact) throw new Error("Deployment artifact must be staged at the trusted application's declared artifact directory.");
-  const artifact = await inspectArtifact(artifactRoot, { applicationRoot: trusted.root, entry: app.contract.artifact.entry });
-  for (const directory of trusted.contract.deployment.sourceDirectories || []) await inspectSourceDirectory(path.resolve(trusted.root, directory), { applicationRoot: trusted.root });
-  await verifyArtifactManifest(trusted.root, { application: app.application, sourceCommit, artifactEntry: app.contract.artifact.entry, sourceDirectories: trusted.contract.deployment.sourceDirectories || [], artifactDirectory: trusted.contract.artifact.directory });
-  const require = createRequire(trusted.manifestPath), name = trusted.contract.deployment.provider;
+  const artifact = await inspectArtifact(artifactRoot, { applicationRoot: app.root, entry: app.contract.artifact.entry });
+  for (const directory of app.contract.deployment.sourceDirectories || []) await inspectSourceDirectory(path.resolve(app.root, directory), { applicationRoot: app.root });
+  await verifyArtifactManifest(app.root, { application: app.application, sourceCommit, artifactEntry: app.contract.artifact.entry, sourceDirectories: app.contract.deployment.sourceDirectories || [], artifactDirectory: app.contract.artifact.directory });
+  const require = createRequire(app.manifestPath), name = app.contract.deployment.provider;
   const manifestPath = require.resolve(name + "/package.json"), manifest = JSON.parse(await readFile(manifestPath, "utf8"));
   validateProviderManifest(manifest, name);
   const providerRoot = path.dirname(manifestPath), dependencies = { ...manifest.dependencies, ...manifest.optionalDependencies, ...manifest.devDependencies };
   if (Object.keys(dependencies).length) installDependencies(providerRoot);
   const module = await import(pathToFileURL(require.resolve(name)).href);
   if (typeof module.createDeploymentProvider !== "function") throw new Error("Deployment provider must export createDeploymentProvider().");
-  const provider = validateDeploymentProvider(await module.createDeploymentProvider({ applicationDirectory: trusted.root }));
-  const context = createOperationContext({ operation: "deploy", application: app.application, profile: selected.name, sourceCommit, applicationRoot: trusted.root, provider: name, providerConfig: selected.config, environment });
-  const deployment = await provider.deploy({ ...context, applicationDirectory: trusted.root, artifactDirectory: artifact.directory, profile: selected.name, deploymentConfig: selected.config, environment, application: app.application, sourceCommit, artifact });
+  const provider = validateDeploymentProvider(await module.createDeploymentProvider({ applicationDirectory: app.root }));
+  const context = createOperationContext({ operation: "deploy", application: app.application, profile: selected.name, sourceCommit, applicationRoot: app.root, provider: name, providerConfig: selected.config, environment });
+  const deployment = await provider.deploy({ ...context, applicationDirectory: app.root, artifactDirectory: artifact.directory, profile: selected.name, deploymentConfig: selected.config, environment, application: app.application, sourceCommit, artifact });
   return createOperationResult({ operationId, operation: "deploy", application: app.application, profile: selected.name, sourceCommit, status: "success", startedAt, data: { artifact, deployment } });
 }

@@ -9,7 +9,7 @@ import { runLocalTests, runLiveTests } from "@creator-workspace/platform-testing
 import { runMigrations } from "@creator-workspace/platform-migrations";
 import { appendOperationEvent, createOperationResult } from "@creator-workspace/platform-contracts";
 
-function usage() { process.stderr.write("Usage: cw build|test [--app path] [--json]\n       cw test:live --profile preview|production [--app path]\n       cw deploy --profile preview|production --artifact absolute-path [--app path] [--trusted-app path]\n       cw migrate plan|apply --profile preview|production [--app path]\n"); }
+function usage() { process.stderr.write("Usage: cw build|test [--app path] [--json]\n       cw test:live --profile preview|production [--app path]\n       cw deploy --profile preview|production --artifact absolute-path [--app path]\n       cw migrate plan|apply --profile preview|production [--app path]\n"); }
 const operationId = randomUUID();
 const startedAt = new Date().toISOString();
 let parsed, applicationDirectory = process.cwd(), operation, profile = null, sourceCommit = process.env.SOURCE_COMMIT || null;
@@ -30,7 +30,7 @@ try {
   else if (parsed.command === "test:live") result = await runLiveTests({ applicationDirectory, profile, operationId });
   else if (parsed.command === "deploy") {
     if (!parsed.options.artifact) throw new Error("Deploy requires --artifact from a completed credential-free build.");
-    result = await deployApplication({ applicationDirectory, trustedApplicationDirectory: path.resolve(parsed.options["trusted-app"] || applicationDirectory), profile, artifactDirectory: path.resolve(parsed.options.artifact), operationId });
+    result = await deployApplication({ applicationDirectory, profile, artifactDirectory: path.resolve(parsed.options.artifact), operationId });
   } else if (parsed.command === "migrate" && ["plan", "apply"].includes(parsed.mode)) result = await runMigrations({ applicationDirectory, profile, mode: parsed.mode, operationId });
   else { usage(); process.exitCode = 2; }
   if (result) {

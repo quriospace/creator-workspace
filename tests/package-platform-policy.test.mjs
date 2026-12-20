@@ -21,7 +21,7 @@ async function runtimeClosure(relative) {
   return seen;
 }
 
-test("Preview authorizes exact PR validation and deploys with trusted platform/provider code", async () => {
+test("Preview authorizes exact PR validation and exercises the PR platform/provider with Development-only credentials", async () => {
   const entry = await workflow("deploy-app-preview.yml");
   const shared = await workflow("deploy-app.yml");
   const build = shared.slice(shared.indexOf("  preview-build:"), shared.indexOf("  preview-deploy:"));
@@ -33,36 +33,27 @@ test("Preview authorizes exact PR validation and deploys with trusted platform/p
   assert.ok(entry.includes("source_ref: ${{ needs.authorize.outputs.merge_sha }}"));
   assert.match(build, /ref: \$\{\{ inputs\.source_ref \}\}/);
   assert.doesNotMatch(build, /secrets\./);
-  assert.ok(deploy.includes("ref: ${{ github.event.repository.default_branch }}"));
-  assert.ok(deploy.includes("path: source"));
+  assert.ok(deploy.includes("ref: ${{ inputs.source_ref }}"));
   assert.ok(deploy.includes("cloudflare-app-preview-${{ inputs.application }}"));
-  assert.ok(deploy.includes("TRUSTED_APP_PATH"));
-  assert.ok(deploy.includes("node .github/scripts/deploy-app-preview.mjs"));
+  assert.ok(deploy.includes("Deploy PR platform, provider and application code to isolated Development"));
+  assert.ok(deploy.includes('node packages/platform/cli/bin/cw.mjs deploy --app "$APP_PATH" --profile preview'));
   assert.ok(deploy.includes("Verify deployed PR revision while retaining the Preview lock"));
   assert.ok(deploy.includes('node packages/platform/cli/bin/cw.mjs test:live --app "$APP_PATH" --profile preview'));
-  assert.ok(!deploy.includes("node source/packages/platform/cli/bin"));
-  assert.ok(!deploy.includes('npm install --prefix "source/'));
+  assert.ok(!deploy.includes("github.event.repository.default_branch"));
+  assert.ok(!deploy.includes("TRUSTED_APP_PATH"));
+  assert.ok(!deploy.includes("--trusted-app"));
   assert.ok(!shared.includes("  preview-live-test:"));
-  const deployScript = await source(".github/scripts/deploy-app-preview.mjs");
-  assert.match(deployScript, /TRUSTED_APP_PATH/);
-  assert.match(deployScript, /--trusted-app/);
-  assert.match(deployScript, /Trusted main revision/);
-  assert.match(deployScript, /PR source and trusted application directories separate/);
-  assert.match(deployScript, /deployment contract differs from the trusted main-branch contract/);
-  assert.doesNotMatch(deployScript, /sourceRef|PR provider code/);
-  const credentialed = deploy.slice(deploy.indexOf("      - name: Deploy validated PR artifact"));
-  assert.match(credentialed, /secrets\.CLOUDFLARE_API_TOKEN/);
-  assert.doesNotMatch(deploy.slice(0, deploy.indexOf("      - name: Deploy validated PR artifact")), /secrets\./);
-});
-
-test("trusted deployment resolves the profile and provider from the trusted application manifest", async () => {
   const deployment = await source("packages/platform/deployment/src/deployment.mjs");
-  assert.match(deployment, /readApplicationManifest\(trustedApplicationDirectory\)/);
-  assert.match(deployment, /resolveProfile\(trusted\.contract, profile\)/);
-  assert.match(deployment, /createRequire\(trusted\.manifestPath\)/);
-  assert.match(deployment, /applicationDirectory: trusted\.root/);
+  const cli = await source("packages/platform/cli/bin/cw.mjs");
+  assert.match(deployment, /resolveProfile\(app\.contract, profile\)/);
+  assert.match(deployment, /createRequire\(app\.manifestPath\)/);
+  assert.match(deployment, /createDeploymentProvider\(\{ applicationDirectory: app\.root \}\)/);
+  assert.doesNotMatch(deployment, /trustedApplicationDirectory|const trusted =/);
+  assert.doesNotMatch(cli, /trusted-app/);
+  const credentialed = deploy.slice(deploy.indexOf("      - name: Deploy PR platform, provider and application code"));
+  assert.match(credentialed, /secrets\.CLOUDFLARE_API_TOKEN/);
+  assert.doesNotMatch(deploy.slice(0, deploy.indexOf("      - name: Deploy PR platform, provider and application code")), /secrets\./);
 });
-
 test("Preview resources and Identity Hub cookies are isolated from Production", async () => {
   const identity = JSON.parse(await source("packages/apps/identity-hub/package.json"));
   const identityPreview = JSON.parse(await source("packages/apps/identity-hub/wrangler.preview.jsonc"));
