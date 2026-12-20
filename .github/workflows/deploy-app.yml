@@ -75,7 +75,7 @@ jobs:
           SOURCE_COMMIT: ${{ inputs.source_ref }}
           APP_CONFIG_IDENTITY_PROVIDER_URL: ${{ steps.resolve.outputs.app_id == 'identity-hub' && vars.SUPABASE_URL || '' }}
           APP_CONFIG_IDENTITY_PROVIDER_PUBLISHABLE_KEY: ${{ steps.resolve.outputs.app_id == 'identity-hub' && vars.SUPABASE_PUBLISHABLE_KEY || '' }}
-          APP_CONFIG_IDENTITY_TURNSTILE_SITE_KEY: ${{ steps.resolve.outputs.app_id == 'idea-garden' && vars.TURNSTILE_SITE_KEY || '' }}
+          APP_CONFIG_IDENTITY_TURNSTILE_SITE_KEY: ${{ steps.resolve.outputs.app_id == 'identity-hub' && vars.TURNSTILE_SITE_KEY || '' }}
           APP_CONFIG_IDENTITY_HUB_URL: ${{ vars.IDENTITY_HUB_URL }}
         run: node packages/platform/cli/bin/cw.mjs build --app "$APP_PATH"
       - uses: actions/upload-artifact@v4
@@ -258,7 +258,7 @@ jobs:
           SOURCE_COMMIT: ${{ inputs.source_ref }}
           APP_CONFIG_IDENTITY_PROVIDER_URL: ${{ steps.resolve.outputs.app_id == 'identity-hub' && vars.SUPABASE_URL || '' }}
           APP_CONFIG_IDENTITY_PROVIDER_PUBLISHABLE_KEY: ${{ steps.resolve.outputs.app_id == 'identity-hub' && vars.SUPABASE_PUBLISHABLE_KEY || '' }}
-          APP_CONFIG_IDENTITY_TURNSTILE_SITE_KEY: ${{ steps.resolve.outputs.app_id == 'idea-garden' && vars.TURNSTILE_SITE_KEY || '' }}
+          APP_CONFIG_IDENTITY_TURNSTILE_SITE_KEY: ${{ steps.resolve.outputs.app_id == 'identity-hub' && vars.TURNSTILE_SITE_KEY || '' }}
           APP_CONFIG_IDENTITY_HUB_URL: ${{ vars.IDENTITY_HUB_URL }}
         run: node packages/platform/cli/bin/cw.mjs build --app "$APP_PATH"
       - name: Recheck main revision and package validation immediately before Production deployment

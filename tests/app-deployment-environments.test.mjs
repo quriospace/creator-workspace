@@ -38,6 +38,12 @@ test("Development and Production share the tenant cookie domain across applicati
   assert.ok(workflowDocs.includes("| `IDENTITY_COOKIE_DOMAIN` | `quriospace.workers.dev` | `quriospace.workers.dev` |"));
   assert.ok(!workflowDocs.includes("| `IDENTITY_COOKIE_DOMAIN` | `identity-hub-preview.quriospace.workers.dev`"));
 });
+test("Identity Hub receives the Turnstile site key required by its public build configuration", () => {
+  const mapping = "APP_CONFIG_IDENTITY_TURNSTILE_SITE_KEY: ${{ steps.resolve.outputs.app_id == 'identity-hub' && vars.TURNSTILE_SITE_KEY || '' }}";
+  assert.equal(shared.split(mapping).length - 1, 2);
+  assert.equal(shared.includes("APP_CONFIG_IDENTITY_TURNSTILE_SITE_KEY: ${{ steps.resolve.outputs.app_id == 'idea-garden'"), false);
+});
+
 test("Preview builds the exact merge revision without deployment credentials", () => {
   assert.match(preview, /merge_sha/);
   const build = shared.slice(shared.indexOf("  preview-build:"), shared.indexOf("  preview-deploy:"));
