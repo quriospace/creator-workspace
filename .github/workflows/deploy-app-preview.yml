@@ -57,7 +57,7 @@ jobs:
   deploy:
     needs: authorize
     if: ${{ needs.authorize.result == 'success' }}
-    uses: ./.github/workflows/deploy-app.yml
+    uses: ./.github/workflows/run-deploy-app.yml
     with:
       application: ${{ needs.authorize.outputs.application }}
       profile: preview

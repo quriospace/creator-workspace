@@ -4,7 +4,7 @@ import test from "node:test";
 const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const preview = read(".github/workflows/deploy-app-preview.yml");
 const production = read(".github/workflows/deploy-app-production.yml");
-const shared = read(".github/workflows/deploy-app.yml");
+const shared = read(".github/workflows/run-deploy-app.yml");
 
 test("package application deployment entry points delegate to one reusable workflow", () => {
   assert.match(preview, /uses: \.\/\.github\/workflows\/deploy-app\.yml/);

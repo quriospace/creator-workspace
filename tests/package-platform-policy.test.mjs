@@ -23,7 +23,7 @@ async function runtimeClosure(relative) {
 
 test("Preview authorizes exact PR validation and exercises the PR platform/provider with Development-only credentials", async () => {
   const entry = await workflow("deploy-app-preview.yml");
-  const shared = await workflow("deploy-app.yml");
+  const shared = await workflow("run-deploy-app.yml");
   const build = shared.slice(shared.indexOf("  preview-build:"), shared.indexOf("  preview-deploy:"));
   const deploy = shared.slice(shared.indexOf("  preview-deploy:"), shared.indexOf("  production:"));
   assert.ok(entry.includes('latestCheck("PR validation")'));
@@ -75,7 +75,7 @@ test("Preview resources and Identity Hub cookies are isolated from Production", 
 
 test("Production entry point stays on the exact main revision and uses the protected Production job", async () => {
   const entry = await workflow("deploy-app-production.yml");
-  const shared = await workflow("deploy-app.yml");
+  const shared = await workflow("run-deploy-app.yml");
   const production = shared.slice(shared.indexOf("  production:"), shared.length);
   assert.match(entry, /github\.ref == 'refs\/heads\/main'/);
   assert.match(entry, /profile: production/);
@@ -92,12 +92,12 @@ test("Production entry point stays on the exact main revision and uses the prote
 });
 
 test("Preview and Production migrations have fixed entry points and share one executor", async () => {
-  const executor = await workflow("migrate-app.yml");
+  const executor = await workflow("run-migrate-app.yml");
   const preview = await workflow("migrate-app-preview.yml");
   const production = await workflow("migrate-app-production.yml");
   const registry = await source("packages/platform/registry/src/index.mjs");
   const browserPackage = JSON.parse(await source("packages/tools/browser-mcp/package.json"));
-  assert.ok(browserPackage.creatorWorkspaceValidation.watch.includes(".github/workflows/deploy-browser-mcp.yml"));
+  assert.ok(browserPackage.creatorWorkspaceValidation.watch.includes(".github/workflows/run-deploy-browser-mcp.yml"));
   assert.match(executor, /workflow_call:/);
   assert.match(executor, /Main validation/);
   assert.match(executor, /PROFILE/);
@@ -117,7 +117,7 @@ test("Preview and Production migrations have fixed entry points and share one ex
 });
 
 test("application installs follow only the selected package dependency graph", async () => {
-  for (const file of ["deploy-app.yml", "migrate-app.yml"]) {
+  for (const file of ["run-deploy-app.yml", "run-migrate-app.yml"]) {
     const content = await workflow(file);
     assert.match(content, /npm install --prefix "\$APP_PATH"/);
     assert.doesNotMatch(content, /for provider in cloudflare-deployment/);
@@ -257,8 +257,8 @@ test("registry, operation packages and orchestration have one-way dependencies",
 });
 
 test("GitHub delegates application sequencing to shared workflow stages", async () => {
-  const shared = await workflow("deploy-app.yml");
-  const migration = await workflow("migrate-app.yml");
+  const shared = await workflow("run-deploy-app.yml");
+  const migration = await workflow("run-migrate-app.yml");
   assert.match(shared, /workflow deploy --stage prepare/);
   assert.match(shared, /workflow deploy --stage deploy/);
   assert.match(shared, /workflow deploy --stage verify/);
@@ -269,7 +269,7 @@ test("GitHub delegates application sequencing to shared workflow stages", async 
 
 
 test("package workflow display names are human-readable and Browser MCP is explicitly Development", async () => {
-  const expected = {"validate-packages.yml":"Validate packages","deploy-app-preview.yml":"Deploy app preview","deploy-app-production.yml":"Deploy app production","deploy-app.yml":"Deploy app","migrate-app.yml":"Migrate app","migrate-app-preview.yml":"Migrate app preview","migrate-app-production.yml":"Migrate app production","deploy-browser-mcp-development.yml":"Deploy browser MCP development","deploy-browser-mcp-preview.yml":"Deploy browser MCP preview","deploy-browser-mcp.yml":"Deploy browser MCP","cleanup-browser-mcp-preview.yml":"Cleanup browser MCP preview"};
+  const expected = {"validate-packages.yml":"Validate packages","deploy-app-preview.yml":"Deploy app preview","deploy-app-production.yml":"Deploy app production","run-deploy-app.yml":"Run deploy app","run-migrate-app.yml":"Run migrate app","migrate-app-preview.yml":"Migrate app preview","migrate-app-production.yml":"Migrate app production","deploy-browser-mcp-development.yml":"Deploy browser MCP development","deploy-browser-mcp-preview.yml":"Deploy browser MCP preview","run-deploy-browser-mcp.yml":"Run browser MCP","cleanup-browser-mcp-preview.yml":"Cleanup browser MCP preview"};
   for (const [file,label] of Object.entries(expected)) assert.equal((await workflow(file)).split(/\r?\n/,1)[0], "name: "+label, file+" display name");
   const development=await workflow("deploy-browser-mcp-development.yml");
   assert.match(development,/confirm_development/);assert.doesNotMatch(development,/confirm_production/);
@@ -279,7 +279,7 @@ test("package workflow display names are human-readable and Browser MCP is expli
 test("Browser MCP entry points authorize fixed profiles and share one trusted executor", async () => {
   const development = await workflow("deploy-browser-mcp-development.yml");
   const preview = await workflow("deploy-browser-mcp-preview.yml");
-  const executor = await workflow("deploy-browser-mcp.yml");
+  const executor = await workflow("run-deploy-browser-mcp.yml");
   assert.match(development, /workflow_dispatch:/);
   assert.match(development, /confirm_development/);
   assert.match(development, /uses: \.\/\.github\/workflows\/deploy-browser-mcp\.yml/);

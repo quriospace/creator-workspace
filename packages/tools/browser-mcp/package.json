@@ -22,7 +22,7 @@
       ".github/workflows/cleanup-browser-mcp-preview.yml",
       "governance/BROWSER_EXECUTION_DIRECTION.md",
       "governance/PREVIEW_ENVIRONMENT.md",
-      ".github/workflows/deploy-browser-mcp.yml"
+      ".github/workflows/run-deploy-browser-mcp.yml"
     ],
     "groups": {
       "must": [

@@ -9,7 +9,7 @@ Browser MCP is an independent developer tool and has two Development deployment 
 | Workflow | Trigger | Source and purpose |
 | --- | --- | --- |
 | **Deploy browser MCP development** (`.github/workflows/deploy-browser-mcp-development.yml`) | Manual dispatch from `main`, with `confirm_development=true` | Fixes the Development profile and current `main` source revision, then calls the shared executor. |
-| **Deploy browser MCP** (`.github/workflows/deploy-browser-mcp.yml`) | Reusable `workflow_call` only | Shared Browser MCP package test/build and credentialed Development deployment executor; checks out source and trusted deployment revisions separately. |
+| **Run browser MCP** (`.github/workflows/run-deploy-browser-mcp.yml`) | Reusable `workflow_call` only | Shared Browser MCP package test/build and credentialed Development deployment executor; checks out source and trusted deployment revisions separately. |
 | **Deploy browser MCP preview** (`.github/workflows/deploy-browser-mcp-preview.yml`) | Authorized `/deploy-browser-mcp-preview` PR comment | Builds the exact PR merge revision and deploys a dedicated Worker and OAuth KV namespace. |
 | **Cleanup browser MCP preview** (`.github/workflows/cleanup-browser-mcp-preview.yml`) | Automatic PR-close event | Deletes that PR's Worker and OAuth KV namespace. |
 
@@ -35,10 +35,10 @@ The shared executor runs package tests and builds the bundle from the selected s
 | `.github/workflows/validate-workspace.yml` | Validate workspace | Authorized `/validate-workspace` PR comment; manual `workflow_dispatch` for main validation (or compatibility PR dispatch) | Legacy workspace validation, retained temporarily until its separate retirement. |
 | `.github/workflows/deploy-preview.yml` | Deploy preview | Authorized `/deploy-preview` PR comment | Require PR validation for the exact current PR HEAD, build the prospective merge commit, deploy an isolated Preview and run smoke tests. |
 | `.github/workflows/deploy-app-preview.yml` | Deploy app preview | Authorized command `/deploy-app-preview <app>` | Authorize and deploy the exact PR revision through the shared package-app workflow, then post a success/failure summary on the PR. |
-| `.github/workflows/deploy-app.yml` | Deploy app | Reusable `workflow_call` only | Shared Preview/Production executor; Preview builds, deploys and live-tests the same authorized PR merge revision using isolated Development credentials; Production requires exact Main and package validation. |
+| `.github/workflows/run-deploy-app.yml` | Run deploy app | Reusable `workflow_call` only | Shared Preview/Production executor; Preview builds, deploys and live-tests the same authorized PR merge revision using isolated Development credentials; Production requires exact Main and package validation. |
 | `.github/workflows/deploy-production.yml` | Deploy production | Manual `workflow_dispatch` only | Require confirmation and Main validation for the exact current `main` SHA, then deploy through the Production environment. |
 | `.github/workflows/deploy-app-production.yml` | Deploy app production | Manual `workflow_dispatch` only | Require confirmation plus exact-commit Main validation and package-contracts before calling the shared package-app deployment workflow. |
-| `.github/workflows/migrate-app.yml` | Migrate app | Reusable `workflow_call` only | Serialize migrations per environment; require package validation, and require Main validation for Production. |
+| `.github/workflows/run-migrate-app.yml` | Run migrate app | Reusable `workflow_call` only | Serialize migrations per environment; require package validation, and require Main validation for Production. |
 | `.github/workflows/migrate-app-preview.yml` | Migrate app preview | Manual `workflow_dispatch` only | Fix the Development profile and require explicit `PLAN` or `MIGRATE` confirmation. |
 | `.github/workflows/migrate-app-production.yml` | Migrate app production | Manual `workflow_dispatch` only | Fix the Production profile; require Main/package validation and Production environment approval. |
 | `.github/workflows/cleanup-preview.yml` | Cleanup Preview | Automatic `pull_request_target` closed event; manual `workflow_dispatch` with a PR number | Check Cloudflare for the PR-specific Preview and delete it if it exists, regardless of PR state or marker labels. |

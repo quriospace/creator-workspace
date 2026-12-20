@@ -1,4 +1,4 @@
-name: Deploy app
+name: Run deploy app
 on:
   workflow_call:
     inputs:

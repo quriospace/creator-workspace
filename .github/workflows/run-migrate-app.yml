@@ -1,4 +1,4 @@
-name: Migrate app
+name: Run migrate app
 on:
   workflow_call:
     inputs:

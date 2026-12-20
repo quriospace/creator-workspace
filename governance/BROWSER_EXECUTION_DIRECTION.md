@@ -15,7 +15,7 @@ There are two Development deployment modes:
 
 1. **Shared service:** `.github/workflows/deploy-browser-mcp-development.yml` is the manual `main` entry point. It fixes the Development profile and source revision, and requires explicit confirmation.
 2. **PR Preview:** `.github/workflows/deploy-browser-mcp-preview.yml` handles `/deploy-browser-mcp-preview` comments. It authorizes the exact PR HEAD/base/merge tuple and required checks before calling the shared executor with the merge revision and trusted `main` deployment revision.
-3. **Shared executor:** `.github/workflows/deploy-browser-mcp.yml` owns package dependency installation, tests, bundle build, artifact transfer, trusted deployment configuration, Development credentials and deployment. The source revision is built in a credential-free job; the deployment job checks out the separately supplied trusted revision. The close workflow deletes PR resources.
+3. **Shared executor:** `.github/workflows/run-deploy-browser-mcp.yml` owns package dependency installation, tests, bundle build, artifact transfer, trusted deployment configuration, Development credentials and deployment. The source revision is built in a credential-free job; the deployment job checks out the separately supplied trusted revision. The close workflow deletes PR resources.
 
 The shared service has a persistent OAuth KV namespace. Each PR Preview has its own OAuth KV namespace and Worker. Both use the same Development GitHub Environment, Browser Run binding, Turnstile configuration, passphrase and mandatory domain allowlist. Neither is a Production deployment. Consumer applications continue to deploy independently.
 
