@@ -1,19 +1,19 @@
 # Creator Workspace Kit
 
-Agent-first GitHub template for independent creator applications and reusable capabilities. The target architecture is a package-based application platform: applications own their code and builds, the platform provides lifecycle and deployment orchestration, provider packages implement infrastructure, and applications opt into versioned capability packages. See [Creator Workspace package architecture](docs/CREATOR_WORKSPACE_ARCHITECTURE.md) and [Application-owned data](docs/DATA.md).
+Agent-first GitHub template for independent creator applications and reusable capabilities. The target application model is package-based: apps own product code, build scripts, tests and migrations; platform packages execute declared operations; providers implement infrastructure adapters; runtime composes request-time capabilities.
 
-The package-based system is being developed alongside the legacy project pipeline so it can mature independently. The long-term direction is to make the package system the kit's only application model and deprecate the legacy project/runtime pipeline after migration and capability parity are demonstrated. New package applications do not need to adopt the legacy `projects/`, `capabilities/`, portfolio catalogue, or shared-Worker conventions.
+Read [Creator Workspace package architecture](docs/CREATOR_WORKSPACE_ARCHITECTURE.md), [Platform operations](docs/PLATFORM_OPERATIONS.md), [Application-owned data](docs/DATA.md) and [Package-based applications](docs/PACKAGE_BASED_APPLICATIONS.md).
 
-## Legacy project pipeline (temporary)
+## Package-based application system
 
-The existing project pipeline remains operational during the transition. Each legacy project builds independently and emits a portable `dist/` artifact. Preview and Production prepare their different project selections into generated `_src/`, then use the same build and site-assembly pipeline to produce `_build/` and `_site/`. The assembler consumes project artifacts only and deploys one Cloudflare Worker with Static Assets.
+- `packages/apps/` contains independent applications.
+- `packages/platform/` contains contracts, build, deployment, testing, migrations and CLI packages.
+- `packages/runtime/` composes capabilities at request time.
+- `packages/capabilities/` contains reusable application features.
+- `packages/providers/` contains infrastructure and host-service adapters.
 
-Home is an ordinary versioned legacy project that owns `/`, selected or excluded through `releases/portfolio.json` and version-pinned like every other project. Every project API receives an explicit `buildType`; client builds receive `VITE_BUILD_TYPE`. Home's API currently returns hard-coded sample data in both modes and a catalogue generated from the selected project artifacts.
+Applications expose `cw` operations through their own npm scripts. Preview maps to Development resources; Production uses a separate protected GitHub Environment. Database migrations are explicit plan/apply operations.
 
-Read AGENTS.md, governance/SESSION_PLAYBOOK.md, governance/PLATFORM_CONTRACT.md and governance/GITHUB_WORKFLOW.md for the authoritative procedures governing the legacy pipeline. PR validation is explicitly requested by commenting exactly `/validate-workspace` on an open PR; Preview deployment requires successful validation of that exact PR HEAD followed by `/deploy-preview`. Production deployment is a separate, manual **Deploy production** Actions dispatch from `main`, requiring explicit confirmation, successful **Main validation** for the exact current commit and the Production environment. No push, PR update or validation completion automatically deploys Preview or Production. When a PR closes, **Cleanup Preview** checks Cloudflare and removes its PR-specific Preview if it still exists; it can also be manually dispatched with a PR number, including for already-merged PRs. Separately, **Create release tags** creates eligible immutable tags after a merge into `main` only when validation of the exact merged PR HEAD succeeded; it can also be manually retried from the default branch with a merged PR number and safely no-ops when that PR has no new release requests. Tag creation is not a deployment. Production assembles portfolio-selected immutable releases. Preview uses Development Supabase values and separately provisioned Preview resources; never reuse Production resources. Every PR Preview includes the hosted Cloudflare Playwright MCP endpoint for ChatGPT at `/mcp`; it supplements rather than replaces the application Preview. Preview remains isolated from Production resources and does not modify the Production runtime.
+## Legacy workspace project pipeline
 
-## Repository transition
-
-- `packages/` contains the new package-based applications, platform, deployment providers, runtime, and capabilities.
-- `platform/`, `scripts/`, `projects/`, `capabilities/`, `schemas/`, `kit/`, and `releases/` currently support the legacy pipeline and will be migrated or retired in a later, separately planned effort.
-- The new package architecture and migration principles are documented in `docs/CREATOR_WORKSPACE_ARCHITECTURE.md`.
+The existing `projects/`, `capabilities/`, `platform/`, `scripts/`, `schemas/`, `kit/` and `releases/` pipeline remains separate during migration. Its workflows and operational procedures are documented in the legacy governance files. Package applications do not need to adopt its project registry, portfolio catalogue or shared-Worker conventions.

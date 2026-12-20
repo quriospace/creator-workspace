@@ -1,13 +1,19 @@
 {
   "name": "@creator-workspace/app-identity-hub",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "scripts": {
+    "postinstall": "node ../../platform/cli/scripts/install-local-dependencies.mjs .",
     "build": "node scripts/build.mjs",
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "deploy:preview": "npm run build && cw deploy --profile preview --artifact dist",
+    "deploy:production": "npm run build && cw deploy --profile production --artifact dist",
+    "test:live:preview": "cw test:live --profile preview",
+    "test:live:production": "cw test:live --profile production"
   },
   "devDependencies": {
+    "@creator-workspace/platform-cli": "file:../../platform/cli",
     "@creator-workspace/provider-cloudflare-deployment": "file:../../providers/cloudflare-deployment",
     "esbuild": "^0.25.10"
   },
@@ -16,27 +22,76 @@
     "@creator-workspace/provider-supabase-identity": "file:../../providers/supabase-identity"
   },
   "creatorWorkspace": {
-    "contractVersion": 1,
+    "contractVersion": 2,
     "id": "identity-hub",
-    "lifecycle": "./platform/lifecycle.mjs",
     "artifact": {
       "directory": "dist",
       "entry": "index.html"
     },
+    "build": {
+      "command": "npm",
+      "args": [
+        "run",
+        "build"
+      ],
+      "environment": [
+        "APP_CONFIG_IDENTITY_PROVIDER_URL",
+        "APP_CONFIG_IDENTITY_PROVIDER_PUBLISHABLE_KEY",
+        "APP_CONFIG_IDENTITY_TURNSTILE_SITE_KEY"
+      ]
+    },
+    "tests": {
+      "local": [
+        {
+          "name": "application",
+          "command": "npm",
+          "args": [
+            "test"
+          ]
+        }
+      ],
+      "live": {
+        "preview": "./tests/live.mjs",
+        "production": "./tests/live.mjs"
+      }
+    },
     "deployment": {
       "provider": "@creator-workspace/provider-cloudflare-deployment",
-      "config": {
-        "configFile": "./wrangler.jsonc",
-        "runtimeBindings": {
-          "variables": [
-            "IDENTITY_PROVIDER_URL",
-            "IDENTITY_PROVIDER_PUBLISHABLE_KEY",
-            "IDENTITY_COOKIE_DOMAIN",
-            "IDENTITY_ALLOWED_APP_ORIGINS"
-          ],
-          "secrets": ["IDENTITY_COOKIE_SECRET"]
+      "profiles": {
+        "preview": {
+          "configFile": "./wrangler.preview.jsonc",
+          "runtimeBindings": {
+            "variables": [
+              "IDENTITY_PROVIDER_URL",
+              "IDENTITY_PROVIDER_PUBLISHABLE_KEY",
+              "IDENTITY_COOKIE_DOMAIN",
+              "IDENTITY_ALLOWED_APP_ORIGINS",
+              "SOURCE_COMMIT"
+            ],
+            "secrets": [
+              "IDENTITY_COOKIE_SECRET"
+            ]
+          }
+        },
+        "production": {
+          "configFile": "./wrangler.jsonc",
+          "runtimeBindings": {
+            "variables": [
+              "IDENTITY_PROVIDER_URL",
+              "IDENTITY_PROVIDER_PUBLISHABLE_KEY",
+              "IDENTITY_COOKIE_DOMAIN",
+              "IDENTITY_ALLOWED_APP_ORIGINS",
+              "SOURCE_COMMIT"
+            ],
+            "secrets": [
+              "IDENTITY_COOKIE_SECRET"
+            ]
+          }
         }
-      }
+      },
+      "sourceDirectories": [
+        "worker"
+      ]
     },
     "capabilities": {}
   }

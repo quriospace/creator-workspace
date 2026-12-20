@@ -1,1 +1,1 @@
-export { createSiteverifyHostService } from "./siteverify.mjs";
+export { createRuntimeServices } from "./siteverify.mjs";

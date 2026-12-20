@@ -3,192 +3,80 @@ on:
   issue_comment:
     types: [created]
 permissions: {}
-concurrency:
-  group: app-preview-${{ github.event.issue.number }}
-  cancel-in-progress: false
-
 jobs:
-  deploy:
-    if: >-
-      ${{ github.event.issue.pull_request && startsWith(github.event.comment.body, '/deploy-app-preview ') && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) }}
-    runs-on: ubuntu-latest
+  authorize:
+    if: ${{ github.event.issue.pull_request && startsWith(github.event.comment.body, '/deploy-app-preview ') && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) }}
+    runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
     permissions:
+      checks: read
+      pull-requests: read
+    outputs:
+      app_id: ${{ steps.target.outputs.app_id }}
+      head_sha: ${{ steps.target.outputs.head_sha }}
+      base_sha: ${{ steps.target.outputs.base_sha }}
+      merge_sha: ${{ steps.target.outputs.merge_sha }}
+    steps:
+      - uses: actions/github-script@v7
+        id: target
+        with:
+          script: |
+            const command=context.payload.comment.body.trim();
+            const match=command.match(/^\/deploy-app-preview (?:[a-z0-9][a-z0-9-]*|packages\/apps\/[a-z0-9][a-z0-9-]*)$/);
+            if(!match)throw new Error("Usage: /deploy-app-preview <application-id|packages/apps/<application>>");
+            const selector=command.slice("/deploy-app-preview ".length);
+            const appId=selector.startsWith("packages/apps/")?selector.slice("packages/apps/".length):selector;
+            const appPath="packages/apps/"+appId;
+            const {data:pr}=await github.rest.pulls.get({owner:context.repo.owner,repo:context.repo.repo,pull_number:context.issue.number});
+            const repository=context.repo.owner+"/"+context.repo.repo;
+            if(pr.state!=="open"||pr.merged||pr.base.ref!=="main"||pr.base.repo?.full_name!==repository||pr.head.repo?.full_name!==repository)throw new Error("Preview requires an open same-repository PR targeting main.");
+            const {data}=await github.rest.checks.listForRef({owner:context.repo.owner,repo:context.repo.repo,ref:pr.head.sha,per_page:100});
+            const latest=data.check_runs.filter(item=>item.name==="package-contracts"&&item.app?.slug==="github-actions"&&item.head_sha===pr.head.sha).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))[0];
+            if(!latest||latest.status!=="completed"||latest.conclusion!=="success")throw new Error("package-contracts must pass for the exact current PR HEAD ("+pr.head.sha+").");
+            if(pr.mergeable!==true||!pr.merge_commit_sha)throw new Error("GitHub has not produced a clean prospective merge commit.");
+            core.setOutput("app_id",appId);core.setOutput("head_sha",pr.head.sha);core.setOutput("base_sha",pr.base.sha);core.setOutput("merge_sha",pr.merge_commit_sha);
+  deploy:
+    needs: authorize
+    if: ${{ needs.authorize.result == 'success' }}
+    uses: ./.github/workflows/deploy-app.yml
+    with:
+      application: packages/apps/${{ needs.authorize.outputs.app_id }}
+      profile: preview
+      source_ref: ${{ needs.authorize.outputs.merge_sha }}
+      pull_request_number: ${{ github.event.issue.number }}
+      expected_head: ${{ needs.authorize.outputs.head_sha }}
+      expected_base: ${{ needs.authorize.outputs.base_sha }}
+      expected_merge: ${{ needs.authorize.outputs.merge_sha }}
+    permissions:
+      checks: read
       contents: read
+      pull-requests: read
+    secrets: inherit
+  report:
+    if: ${{ always() && github.event.issue.pull_request && startsWith(github.event.comment.body, '/deploy-app-preview ') && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) }}
+    needs: [authorize, deploy]
+    runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
+    permissions:
+      actions: read
       issues: write
       pull-requests: write
     steps:
-      - name: Resolve and authorize the pull request revision and application
-        id: pr
-        uses: actions/github-script@v7
+      - uses: actions/github-script@v7
+        env:
+          APP_ID: ${{ needs.authorize.outputs.app_id }}
+          SOURCE_COMMIT: ${{ needs.authorize.outputs.merge_sha }}
+          AUTH_RESULT: ${{ needs.authorize.result }}
+          DEPLOY_RESULT: ${{ needs.deploy.result }}
+          PREVIEW_URL: ${{ needs.deploy.outputs.preview_url }}
         with:
           script: |
-            const command = context.payload.comment.body.trim();
-            const prefix = "/deploy-app-preview ";
-            const appPath = command.startsWith(prefix) ? command.slice(prefix.length) : "";
-            const segments = appPath.split("/");
-            if (segments.length !== 3 || segments[0] !== "packages" ||
-                segments[1] !== "apps" || !/^[a-z0-9][a-z0-9-]*$/.test(segments[2])) {
-              throw new Error("Usage: /deploy-app-preview packages/apps/<application-directory>");
-            }
-            const { data: pr } = await github.rest.pulls.get({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              pull_number: context.issue.number
-            });
-            const repository = context.repo.owner + "/" + context.repo.repo;
-            if (pr.state !== "open" || pr.merged || pr.base.ref !== "main" ||
-                pr.base.repo.full_name !== repository ||
-                pr.head.repo?.full_name !== repository) {
-              throw new Error("Deployment requires an open PR targeting main from a branch in this repository.");
-            }
-            core.setOutput("head_sha", pr.head.sha);
-            core.setOutput("app_path", appPath);
-            core.notice("Deploying " + appPath + " from PR #" + pr.number + " at exact head " + pr.head.sha + ".");
-
-      - name: Check out the exact pull request head
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ steps.pr.outputs.head_sha }}
-          fetch-depth: 1
-          persist-credentials: false
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-
-      - name: Install application and platform dependencies
-        env:
-          APP_PATH: ${{ steps.pr.outputs.app_path }}
-        run: |
-          if [ "$APP_PATH" = "packages/apps/identity-hub" ]; then
-            npm install --prefix packages/providers/supabase-identity --no-audit --no-fund
-          fi
-          if [ "$APP_PATH" = "packages/apps/idea-garden" ]; then
-            npm install --prefix packages/providers/supabase-data --no-audit --no-fund
-          fi
-          npm install --prefix "$APP_PATH" --no-audit --no-fund
-          npm install --prefix packages/platform --no-audit --no-fund
-
-      - name: Run platform tests
-        id: platform-tests
-        run: npm test --prefix packages/platform
-
-      - name: Run application tests when defined
-        id: app-tests
-        env:
-          APP_PATH: ${{ steps.pr.outputs.app_path }}
-        run: |
-          if node -e 'const manifest = require("./" + process.env.APP_PATH + "/package.json"); process.exit(manifest.scripts?.test ? 0 : 1)'; then
-            npm test --prefix "$APP_PATH"
-          else
-            echo "Selected application does not define a test script; skipping application tests."
-          fi
-
-      - name: Test Supabase identity provider when deploying Identity Hub
-        if: steps.pr.outputs.app_path == 'packages/apps/identity-hub'
-        run: npm test --prefix packages/providers/supabase-identity
-
-      - name: Deploy selected application through the platform
-        id: deploy
-        env:
-          APP_PATH: ${{ steps.pr.outputs.app_path }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-          TURNSTILE_SITE_KEY: ${{ vars.DEVELOPMENT_VITE_TURNSTILE_SITE_KEY }}
-          TURNSTILE_SECRET_KEY: ${{ secrets.DEVELOPMENT_TURNSTILE_SECRET_KEY }}
-          TURNSTILE_SESSION_SECRET: ${{ secrets.DEVELOPMENT_TURNSTILE_SESSION_SECRET }}
-          IDENTITY_PROVIDER_URL: ${{ vars.DEVELOPMENT_VITE_SUPABASE_URL }}
-          IDENTITY_PROVIDER_PUBLISHABLE_KEY: ${{ vars.DEVELOPMENT_VITE_SUPABASE_PUBLISHABLE_KEY }}
-          IDENTITY_TURNSTILE_SITE_KEY: ${{ vars.DEVELOPMENT_VITE_TURNSTILE_SITE_KEY }}
-          APP_CONFIG_IDENTITY_PROVIDER_URL: ${{ vars.DEVELOPMENT_VITE_SUPABASE_URL }}
-          APP_CONFIG_IDENTITY_PROVIDER_PUBLISHABLE_KEY: ${{ vars.DEVELOPMENT_VITE_SUPABASE_PUBLISHABLE_KEY }}
-          APP_CONFIG_IDENTITY_TURNSTILE_SITE_KEY: ${{ vars.DEVELOPMENT_VITE_TURNSTILE_SITE_KEY }}
-          APP_CONFIG_IDENTITY_HUB_URL: https://identity-hub.quriospace.workers.dev
-          IDENTITY_COOKIE_SECRET: ${{ secrets.DEVELOPMENT_IDENTITY_COOKIE_SECRET }}
-          IDENTITY_HUB_URL: https://identity-hub.quriospace.workers.dev
-          IDENTITY_COOKIE_DOMAIN: quriospace.workers.dev
-          IDENTITY_HUB_HOST: identity-hub.quriospace.workers.dev
-          SUPABASE_URL: ${{ steps.pr.outputs.app_path == 'packages/apps/idea-garden' && vars.DEVELOPMENT_VITE_SUPABASE_URL || '' }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ steps.pr.outputs.app_path == 'packages/apps/idea-garden' && secrets.DEVELOPMENT_SUPABASE_SERVICE_ROLE_KEY || '' }}
-          AI_ENABLED: ${{ steps.pr.outputs.app_path == 'packages/apps/idea-garden' && 'true' || 'false' }}
-          AI_MODEL: '@cf/meta/llama-3.1-8b-instruct-fast'
-          IDENTITY_ALLOWED_APP_ORIGINS: '["https://idea-garden.quriospace.workers.dev"]'
-          SOURCE_COMMIT: ${{ steps.pr.outputs.head_sha }}
-          RESULT_FILE: ${{ runner.temp }}/app-preview-result.json
-        run: |
-          set -euo pipefail
-          case "$APP_PATH" in
-            packages/apps/identity-hub)
-              test -n "$IDENTITY_PROVIDER_URL" || { echo "Missing repository variable DEVELOPMENT_VITE_SUPABASE_URL"; exit 1; }
-              test -n "$IDENTITY_PROVIDER_PUBLISHABLE_KEY" || { echo "Missing repository variable DEVELOPMENT_VITE_SUPABASE_PUBLISHABLE_KEY"; exit 1; }
-              test -n "$IDENTITY_TURNSTILE_SITE_KEY" || { echo "Missing repository variable DEVELOPMENT_VITE_TURNSTILE_SITE_KEY"; exit 1; }
-              test -n "$IDENTITY_COOKIE_DOMAIN" || { echo "Identity cookie domain is required"; exit 1; }
-              test -n "$IDENTITY_ALLOWED_APP_ORIGINS" || { echo "Identity redirect allowlist is required"; exit 1; }
-              test -n "$IDENTITY_COOKIE_SECRET" || { echo "Missing repository secret DEVELOPMENT_IDENTITY_COOKIE_SECRET"; exit 1; }
-              test "${#IDENTITY_COOKIE_SECRET}" -ge 32 || { echo "DEVELOPMENT_IDENTITY_COOKIE_SECRET must contain at least 32 characters"; exit 1; }
-              ;;
-            packages/apps/idea-garden)
-              test -n "$TURNSTILE_SITE_KEY" || { echo "Missing repository variable DEVELOPMENT_VITE_TURNSTILE_SITE_KEY"; exit 1; }
-              test -n "$TURNSTILE_SECRET_KEY" || { echo "Missing repository secret DEVELOPMENT_TURNSTILE_SECRET_KEY"; exit 1; }
-              test -n "$TURNSTILE_SESSION_SECRET" || { echo "Missing repository secret DEVELOPMENT_TURNSTILE_SESSION_SECRET"; exit 1; }
-              test -n "$SUPABASE_URL" || { echo "Missing repository variable DEVELOPMENT_VITE_SUPABASE_URL"; exit 1; }
-              test -n "$SUPABASE_SERVICE_ROLE_KEY" || { echo "Missing repository secret DEVELOPMENT_SUPABASE_SERVICE_ROLE_KEY"; exit 1; }
-              test "${#TURNSTILE_SESSION_SECRET}" -ge 32 || { echo "DEVELOPMENT_TURNSTILE_SESSION_SECRET must contain at least 32 characters"; exit 1; }
-              test "$AI_ENABLED" = "true" || { echo "Idea Garden Preview must explicitly enable its authenticated AI demo"; exit 1; }
-              test -n "$AI_MODEL" || { echo "AI_MODEL is required for the Idea Garden Preview"; exit 1; }
-              ;;
-            *)
-              echo "This workflow has no identity-specific preview configuration for $APP_PATH."
-              ;;
-          esac
-          if [ "$APP_PATH" = "packages/apps/idea-garden" ]; then
-            node --input-type=module -e '
-              const response = await fetch(process.env.APP_CONFIG_IDENTITY_HUB_URL + "/health");
-              if (!response.ok) throw new Error("Identity Hub must be deployed and healthy before deploying a consumer app.");
-              const body = await response.json();
-              if (body.application !== "identity-hub" || body.status !== "ok") throw new Error("Identity Hub health response is invalid.");
-            '
-          fi
-          node packages/platform/bin/platform.mjs deploy --app "$APP_PATH" --result-file "$RESULT_FILE"
-          node --input-type=module >> "$GITHUB_OUTPUT" <<'NODE'
-          import { readFile } from "node:fs/promises";
-          const result = JSON.parse(await readFile(process.env.RESULT_FILE, "utf8"));
-          const url = result.results?.deployment?.url;
-          if (!url) throw new Error("Platform deployment result did not include a preview URL.");
-          process.stdout.write("deployment_url=" + url + "\n");
-          NODE
-
-      - name: Post a new deployment result comment for this run
-        if: always()
-        uses: actions/github-script@v7
-        env:
-          APP_PATH: ${{ steps.pr.outputs.app_path }}
-          DEPLOYMENT_URL: ${{ steps.deploy.outputs.deployment_url }}
-          SOURCE_SHA: ${{ steps.pr.outputs.head_sha }}
-          TEST_OUTCOME: ${{ steps.platform-tests.outcome }}
-          APP_TEST_OUTCOME: ${{ steps.app-tests.outcome }}
-          DEPLOY_OUTCOME: ${{ steps.deploy.outcome }}
-        with:
-          script: |
-            const succeeded = process.env.DEPLOY_OUTCOME === "success";
-            const runUrl = context.serverUrl + "/" + context.repo.owner + "/" + context.repo.repo +
-              "/actions/runs/" + context.runId;
-            const lines = [
-              succeeded ? "App preview deployment succeeded." : "App preview deployment failed.",
-              "",
-              "Result for command " + (context.payload.comment.body.trim() || "/deploy-app-preview") + ".",
-              "",
-              "- Workflow run: [#" + context.runId + "](" + runUrl + ")",
-              "- Application: " + (process.env.APP_PATH || "not resolved"),
-              "- PR source commit: " + (process.env.SOURCE_SHA || "not resolved"),
-              "- Platform tests: " + (process.env.TEST_OUTCOME || "not run"),
-              "- Application tests: " + (process.env.APP_TEST_OUTCOME || "not run"),
-              "- Build and deployment: " + (process.env.DEPLOY_OUTCOME || "not run")
-            ];
-            if (process.env.DEPLOYMENT_URL) lines.push("- URL: " + process.env.DEPLOYMENT_URL);
-            await github.rest.issues.createComment({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              issue_number: context.issue.number,
-              body: lines.join("\n")
-            });
+            const selector=context.payload.comment.body.trim().slice("/deploy-app-preview ".length);
+            const requested=selector.replace(/^packages\/apps\//,"");
+            const appId=process.env.APP_ID||(/^[a-z0-9][a-z0-9-]*$/.test(requested)?requested:"not resolved");
+            const succeeded=process.env.AUTH_RESULT==="success"&&process.env.DEPLOY_RESULT==="success";
+            const {data}=await github.rest.actions.listJobsForWorkflowRun({owner:context.repo.owner,repo:context.repo.repo,run_id:context.runId,per_page:100});
+            const relevant=data.jobs.filter(job=>/preview-(build|deploy|live-test)/.test(job.name));
+            const jobSummary=relevant.length?relevant.map(job=>"- "+job.name+": "+(job.conclusion||job.status)).join("\n"):["- Authorization: "+process.env.AUTH_RESULT,"- Deployment workflow: "+process.env.DEPLOY_RESULT].join("\n");
+            const runUrl=context.serverUrl+"/"+context.repo.owner+"/"+context.repo.repo+"/actions/runs/"+context.runId;
+            const previewUrl=process.env.PREVIEW_URL;
+            const body=[succeeded?"App Preview deployment succeeded.":"App Preview deployment failed.","","Result for command `/deploy-app-preview "+selector+"`.","","- Workflow run: [#"+context.runNumber+"]("+runUrl+")","- Application: "+appId,"- PR source commit: "+(process.env.SOURCE_COMMIT||"not resolved"),"- Preview URL: "+(previewUrl?"["+previewUrl+"]("+previewUrl+")":"not available"),"","Job results:",jobSummary].join("\n");
+            await github.rest.issues.createComment({owner:context.repo.owner,repo:context.repo.repo,issue_number:context.issue.number,body});

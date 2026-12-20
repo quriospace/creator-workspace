@@ -111,7 +111,9 @@ export function createWorker({ fetcher = fetch, verifierFactory = createSupabase
     async fetch(request, env) {
       const url = new URL(request.url);
       if (url.pathname === "/health" && request.method === "GET") {
-        return json({ application: "identity-hub", status: "ok" });
+        const health = { application: "identity-hub", status: "ok" };
+        if (typeof env.SOURCE_COMMIT === "string" && env.SOURCE_COMMIT) health.sourceCommit = env.SOURCE_COMMIT;
+        return json(health);
       }
       const verifier = verifierFactory({ url: env.IDENTITY_PROVIDER_URL, publishableKey: env.IDENTITY_PROVIDER_PUBLISHABLE_KEY, fetcher });
       const respond = (body, status = 200, headers = {}) => json(body, status, headers, verifier.origin);

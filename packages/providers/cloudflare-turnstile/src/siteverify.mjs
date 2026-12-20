@@ -13,7 +13,7 @@ function networkFailureReason(error) {
   return "fetch-error";
 }
 
-export function createSiteverifyHostService({ secret, fetcher = fetch } = {}) {
+function createSiteverifyHostService({ secret, fetcher = fetch } = {}) {
   return async ({ token } = {}) => {
     if (typeof secret !== "string" || secret.trim().length === 0) {
       return unavailable("missing-secret");
@@ -64,4 +64,9 @@ export function createSiteverifyHostService({ secret, fetcher = fetch } = {}) {
       expired: errorCodes.includes("timeout-or-duplicate")
     });
   };
+}
+
+export function createRuntimeServices({ config = {}, env = {}, fetcher = fetch } = {}) {
+  if (typeof config.secretEnv !== "string" || !/^[A-Z][A-Z0-9_]*$/.test(config.secretEnv)) throw new TypeError("Cloudflare Turnstile runtime configuration requires a valid secretEnv name.");
+  return Object.freeze({ "turnstile.siteverify": createSiteverifyHostService({ secret: env[config.secretEnv], fetcher }) });
 }

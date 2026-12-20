@@ -22,9 +22,11 @@ Composite foreign keys include `user_id`, preventing a row belonging to one user
 
 Guest identities can save data as well as registered accounts. Guest-to-account conversion retains the same Auth user ID. AI endpoints require a verified non-anonymous Identity Hub account server-side. Prompts and model selection remain server-owned, and generated suggestions are not saved as AI history. AI is intended for isolated Development Preview only; Production remains disabled. Per-user rate limiting and usage accounting are not implemented, so do not enable AI broadly until cost controls exist. See [docs/AI.md](../../../docs/AI.md).
 
-## Build independently
+## Build, deploy and migrations
 
-Run `npm install`, `npm test`, and `npm run build` from this directory. Migrations are explicit operator actions and are never run by build, deploy, preview deployment or application startup.
+Run `npm install`, `npm test`, and `npm run build` from this directory. The app exposes `deploy:preview` and `deploy:production` scripts, plus `test:live:preview` and `test:live:production`. Preview uses `wrangler.preview.jsonc` and the Development GitHub Environment; Production uses `wrangler.jsonc` and the protected Production GitHub Environment. Deployment consumes the inspected build artifact and does not execute the application build with deployment credentials.
+
+Migrations are explicit operator actions and are never run by build, deploy, preview deployment or application startup. Use `npm run migrate:preview:plan`, `npm run migrate:preview`, `npm run migrate:production:plan` or `npm run migrate:production` with the matching `DATA_DATABASE_URL`. The migration operation is handled by the dedicated Supabase migrations provider, separate from the runtime Supabase Data API provider. Plan is read-only; apply is serialized and checksum-protected. See [Platform operations](../../../docs/PLATFORM_OPERATIONS.md) and [Application-owned data](../../../docs/DATA.md).
 
 Collection creation opens the new collection directly. Resource navigation returns the page to the top, and mutation feedback uses inline busy states and transient status toasts.
 

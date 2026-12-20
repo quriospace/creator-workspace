@@ -24,14 +24,7 @@ function extractText(value) {
   const root = record(value);
   const choice = Array.isArray(root.choices) ? record(root.choices[0]) : {};
   const message = record(choice.message);
-  const candidates = [
-    root.response,
-    root.output_text,
-    root.text,
-    root.content,
-    message.content,
-    choice.text
-  ];
+  const candidates = [root.response, root.output_text, root.text, root.content, message.content, choice.text];
   for (const candidate of candidates) {
     const text = textFromParts(candidate);
     if (typeof text === "string") return { text, metadata: choice };
@@ -68,7 +61,7 @@ function normalizeResponse(value) {
     })
   });
 }
-export function createCloudflareAIProvider({ binding, model = DEFAULT_MODEL, enabled = false } = {}) {
+function createCloudflareAIProvider({ binding, model = DEFAULT_MODEL, enabled = false } = {}) {
   if (typeof model !== "string" || !model.trim() || model.length > 200) {
     throw new TypeError("A valid trusted Cloudflare AI model identifier is required.");
   }
@@ -103,4 +96,11 @@ export function createCloudflareAIProvider({ binding, model = DEFAULT_MODEL, ena
       }
     }
   });
+}
+
+export function createRuntimeServices({ config = {}, env = {} } = {}) {
+  const name = value => typeof value === "string" && /^[A-Z][A-Z0-9_]*$/.test(value);
+  if (!name(config.bindingEnv) || !name(config.enabledEnv) || (config.modelEnv !== undefined && !name(config.modelEnv))) throw new TypeError("Cloudflare AI runtime configuration requires valid bindingEnv and enabledEnv names.");
+  const provider = createCloudflareAIProvider({ binding: env[config.bindingEnv], model: config.modelEnv ? env[config.modelEnv] : DEFAULT_MODEL, enabled: env[config.enabledEnv] === "true" });
+  return Object.freeze({ "ai.provider.generate": request => provider.generate(request), "ai.provider.status": () => provider.status() });
 }
