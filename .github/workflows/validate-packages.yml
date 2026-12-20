@@ -59,7 +59,7 @@ jobs:
         uses: actions/setup-go@v5
         with:
           go-version: "1.23"
-      - name: Set up Node.js for package-contract validation
+      - name: Set up Node.js for package manifest validation
         uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -96,7 +96,7 @@ jobs:
           script: |
             const repo={owner:context.repo.owner,repo:context.repo.repo};let conclusion=[process.env.CONTRACTS,process.env.LINT,process.env.TESTS].every(x=>x==="success")?"success":"failure";let summary="Validated commit: "+process.env.SHA+".";
             if(process.env.BASE){const pr=(await github.rest.pulls.get({...repo,pull_number:context.payload.pull_request.number})).data;summary="Validated PR base SHA: "+process.env.BASE+".\\nTarget: "+process.env.SHA+".";if(pr.state!=="open"||pr.head.sha!==process.env.SHA||pr.base.sha!==process.env.BASE){conclusion="failure";summary+="\\nPR changed during package manifest validation.";}}
-            else{const main=(await github.rest.git.getRef({...repo,ref:"heads/main"})).data.object.sha;if(main!==process.env.SHA){conclusion="failure";summary+="\\nmain advanced during package contract validation.";}}
+            else{const main=(await github.rest.git.getRef({...repo,ref:"heads/main"})).data.object.sha;if(main!==process.env.SHA){conclusion="failure";summary+="\\nmain advanced during package manifest validation.";}}
             await github.rest.checks.update({...repo,check_run_id:Number(process.env.CHECK_ID),status:"completed",conclusion,completed_at:new Date().toISOString(),output:{title:"Package manifest validation "+conclusion,summary}});if(conclusion!=="success")core.setFailed("Package manifest validation did not pass for the exact revision.");
   validate:
     name: Run requested package validation
