@@ -27,7 +27,7 @@ test("Preview authorizes exact PR validation and exercises the PR platform/provi
   const build = shared.slice(shared.indexOf("  preview-build:"), shared.indexOf("  preview-deploy:"));
   const deploy = shared.slice(shared.indexOf("  preview-deploy:"), shared.indexOf("  production:"));
   assert.ok(entry.includes('latestCheck("PR validation")'));
-  assert.ok(entry.includes('latestCheck("package-contracts")'));
+  assert.ok(entry.includes('latestCheck("Package manifest validation")'));
   assert.ok(entry.includes("Validated PR base SHA"));
   assert.ok(entry.includes('core.setOutput("base_sha",validatedBase)'));
   assert.ok(entry.includes('core.setOutput("application",appId)'));
@@ -86,7 +86,7 @@ test("Production entry point stays on the exact main revision and uses the prote
   assert.match(production, /secrets\.CLOUDFLARE_API_TOKEN/);
   assert.match(production, /Deploy selected Production application/);
   assert.match(entry, /Main validation/);
-  assert.match(entry, /package-contracts/);
+  assert.match(entry, /Package manifest validation/);
   assert.match(production, /Main validation/);
   assert.doesNotMatch(production, /source-tree|trusted_ref/);
 });
@@ -101,7 +101,7 @@ test("Preview and Production migrations have fixed entry points and share one ex
   assert.match(executor, /workflow_call:/);
   assert.match(executor, /Main validation/);
   assert.match(executor, /PROFILE/);
-  assert.ok(executor.includes('process.env.PROFILE==="production"?["Main validation","package-contracts"]:["package-contracts"]'));
+  assert.ok(executor.includes('process.env.PROFILE==="production"?["Main validation","Package manifest validation"]:["Package manifest validation"]'));
   assert.match(executor, /--require-migrations/);
   assert.match(executor, /inputs\.confirmation == 'PLAN'/);
   assert.match(executor, /inputs\.confirmation == 'MIGRATE'/);
@@ -292,7 +292,7 @@ test("Browser MCP entry points authorize fixed profiles and share one trusted ex
   assert.match(preview, /issue_comment:/);
   assert.match(preview, /author_association/);
   assert.match(preview, /PR validation/);
-  assert.match(preview, /package-contracts/);
+  assert.match(preview, /Package manifest validation/);
   assert.match(preview, /merge_sha/);
   assert.match(preview, /uses: \.\/\.github\/workflows\/run-deploy-browser-mcp\.yml/);
   assert.match(preview, /profile: preview/);
@@ -373,4 +373,13 @@ test("every package-platform workflow step has a descriptive name", async () => 
       assert.ok(named, file + ":" + (index + 1) + " has an unnamed workflow step: " + lines[index].trim());
     }
   }
+});
+
+
+test("package validation jobs and check names distinguish automatic manifest checks from requested runs", async () => {
+  const validation = await workflow("validate-packages.yml");
+  assert.match(validation, /package-manifest-validation:\n    name: Automatic package manifest validation \\(PR\\/push\\)/);
+  assert.match(validation, /  validate:\n    name: Run requested package validation/);
+  assert.match(validation, /name:"Package manifest validation"/);
+  assert.doesNotMatch(validation, /package-contracts|Package contract validation/);
 });

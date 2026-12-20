@@ -159,7 +159,7 @@ jobs:
             const {data:pr}=await github.rest.pulls.get({owner:context.repo.owner,repo:context.repo.repo,pull_number:number});
             if(pr.state!=="open"||pr.head.sha!==process.env.EXPECTED_HEAD||pr.base.sha!==process.env.EXPECTED_BASE||pr.merge_commit_sha!==process.env.EXPECTED_MERGE||pr.mergeable!==true)throw new Error("PR HEAD, base or merge revision changed after build; restart Preview deployment.");
             const {data}=await github.rest.checks.listForRef({owner:context.repo.owner,repo:context.repo.repo,ref:process.env.EXPECTED_HEAD,per_page:100});
-            for(const name of ["PR validation","package-contracts"]){
+            for(const name of ["PR validation","Package manifest validation"]){
               const check=data.check_runs.filter(item=>item.name===name&&item.app?.slug==="github-actions"&&item.head_sha===process.env.EXPECTED_HEAD).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))[0];
               if(!check||check.status!=="completed"||check.conclusion!=="success")throw new Error("Exact-HEAD "+name+" validation is no longer successful.");
             }
@@ -255,7 +255,7 @@ jobs:
             const {data:ref}=await github.rest.git.getRef({owner:context.repo.owner,repo:context.repo.repo,ref:"heads/main"});
             if(ref.object.sha!==context.sha||context.sha!=="${{ inputs.source_ref }}")throw new Error("main advanced or the selected source revision changed after Production deployment was dispatched.");
             const {data}=await github.rest.checks.listForRef({owner:context.repo.owner,repo:context.repo.repo,ref:context.sha,per_page:100});
-            for(const name of ["Main validation","package-contracts"]){
+            for(const name of ["Main validation","Package manifest validation"]){
               const check=data.check_runs.filter(item=>item.name===name&&item.app?.slug==="github-actions"&&item.head_sha===context.sha).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))[0];
               if(!check||check.status!=="completed"||check.conclusion!=="success")throw new Error("Exact-commit "+name+" is no longer successful.");
             }

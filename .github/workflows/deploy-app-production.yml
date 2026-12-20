@@ -45,8 +45,8 @@ jobs:
               }
               if(!ok)throw new Error("Timed out waiting for Main validation.");
             }
-            const packageValidation=latestCheck("package-contracts");
-            if(!packageValidation||packageValidation.status!=="completed"||packageValidation.conclusion!=="success")throw new Error("package-contracts must pass for the exact main commit.");
+            const packageValidation=latestCheck("Package manifest validation");
+            if(!packageValidation||packageValidation.status!=="completed"||packageValidation.conclusion!=="success")throw new Error("Package manifest validation must pass for the exact main commit.");
   deploy:
     needs: authorize
     if: ${{ needs.authorize.result == 'success' }}

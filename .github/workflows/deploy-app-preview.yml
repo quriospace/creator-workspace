@@ -48,8 +48,8 @@ jobs:
               }
               if(!ok)throw new Error("Timed out waiting for mandatory PR validation.");
             }
-            const packageValidation=latestCheck("package-contracts");
-            if(!packageValidation||packageValidation.status!=="completed"||packageValidation.conclusion!=="success")throw new Error("package-contracts must pass for this PR HEAD.");
+            const packageValidation=latestCheck("Package manifest validation");
+            if(!packageValidation||packageValidation.status!=="completed"||packageValidation.conclusion!=="success")throw new Error("Package manifest validation must pass for this PR HEAD.");
             const fresh=(await github.rest.pulls.get({owner:context.repo.owner,repo:context.repo.repo,pull_number:pr.number})).data;
             if(fresh.head.sha!==pr.head.sha||fresh.base.sha!==pr.base.sha)throw new Error("PR changed after validation.");
             if(pr.mergeable!==true||!pr.merge_commit_sha)throw new Error("GitHub has not produced a clean prospective merge commit.");

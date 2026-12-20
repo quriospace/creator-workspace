@@ -50,11 +50,11 @@ jobs:
             }
             const deadline=Date.now()+10*60*1000;let contract=null;
             while(Date.now()<deadline){
-              items=await checks();contract=latest(items,"package-contracts");
+              items=await checks();contract=latest(items,"Package manifest validation");
               if(contract?.status==="completed"&&baseOf(contract)===pr.base.sha)break;
               await new Promise(resolve=>setTimeout(resolve,10000));
             }
-            if(!contract||contract.status!=="completed"||contract.conclusion!=="success"||baseOf(contract)!==pr.base.sha)throw new Error("Exact-HEAD package-contracts check did not succeed for the current PR base.");
+            if(!contract||contract.status!=="completed"||contract.conclusion!=="success"||baseOf(contract)!==pr.base.sha)throw new Error("Exact-HEAD Package manifest validation check did not succeed for the current PR base.");
             const fresh=(await github.rest.pulls.get({...repo,pull_number:pr.number})).data;
             if(fresh.head.sha!==pr.head.sha||fresh.base.sha!==pr.base.sha||fresh.merge_commit_sha!==pr.merge_commit_sha||fresh.mergeable!==true)throw new Error("PR revision changed or is not mergeable.");
             core.setOutput("pr_number",String(pr.number));core.setOutput("head_sha",pr.head.sha);core.setOutput("base_sha",pr.base.sha);core.setOutput("merge_sha",pr.merge_commit_sha);
