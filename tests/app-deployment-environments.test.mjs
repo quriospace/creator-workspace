@@ -68,7 +68,7 @@ test("Preview deployment uses trusted control-plane code and keeps live tests in
   assert.ok(deploy.includes('node packages/platform/cli/bin/cw.mjs test:live --app "$APP_PATH" --profile preview'));
   assert.ok(!deploy.includes("node source/packages/platform/cli/bin"));
   assert.ok(!shared.includes("  preview-live-test:"));
-  assert.ok(deploy.includes("IDENTITY_COOKIE_NAME: "cw_identity_preview""));
+  assert.ok(deploy.includes('IDENTITY_COOKIE_NAME: "cw_identity_preview"'));
   const deployStep = deploy.indexOf("      - name: Deploy validated PR artifact with trusted platform, provider and Preview config");
   assert.ok(deployStep > 0);
   assert.doesNotMatch(deploy.slice(0, deployStep), /secrets\./);

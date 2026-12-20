@@ -5,8 +5,10 @@ import { spawnSync } from "node:child_process";
 
 const root = process.cwd();
 const appRoot = path.resolve(process.env.APP_PATH);
+const trustedAppRoot = path.resolve(process.env.TRUSTED_APP_PATH);
 const appId = process.env.APP_ID;
 if (appRoot === trustedAppRoot) throw new Error("Preview deployment must keep PR source and trusted application directories separate.");
+
 function assertRealTree(directory) {
   const stat = lstatSync(directory);
   if (stat.isSymbolicLink() || !stat.isDirectory()) throw new Error("Staged deployment directory must be a real directory: " + directory);
@@ -18,16 +20,39 @@ function assertRealTree(directory) {
     else if (!item.isFile()) throw new Error("Staged deployment content contains an unsupported entry: " + target);
   }
 }
-const manifest = JSON.parse(readFileSync(path.join(appRoot, "package.json"), "utf8"));
+
+function readManifest(directory, label) {
+  const file = path.join(directory, "package.json");
+  const stat = lstatSync(file);
+  if (stat.isSymbolicLink() || !stat.isFile()) throw new Error(label + " package.json must be a regular file.");
+  return JSON.parse(readFileSync(file, "utf8"));
+}
+
+const manifest = readManifest(appRoot, "PR application");
+const trustedManifest = readManifest(trustedAppRoot, "Trusted application");
 const contract = manifest.creatorWorkspace;
+const trustedContract = trustedManifest.creatorWorkspace;
 if (contract?.contractVersion !== 2 || contract.id !== appId) throw new Error("PR application declaration does not match the authorized application ID.");
-assertRealTree(path.join(appRoot, contract.artifact.directory));
-for (const directory of contract.deployment.sourceDirectories || []) assertRealTree(path.join(appRoot, directory));
-const manifestPath = path.join(appRoot, ".creator-workspace-artifact.json");
+if (trustedContract?.contractVersion !== 2 || trustedContract.id !== appId) throw new Error("Trusted application declaration does not match the authorized application ID.");
+if (contract.deployment?.provider !== trustedContract.deployment?.provider ||
+    contract.artifact?.directory !== trustedContract.artifact?.directory ||
+    contract.artifact?.entry !== trustedContract.artifact?.entry ||
+    JSON.stringify(contract.deployment?.sourceDirectories || []) !== JSON.stringify(trustedContract.deployment?.sourceDirectories || [])) {
+  throw new Error("PR application deployment contract differs from the trusted main-branch contract.");
+}
+
+assertRealTree(path.join(trustedAppRoot, trustedContract.artifact.directory));
+for (const directory of trustedContract.deployment.sourceDirectories || []) assertRealTree(path.join(trustedAppRoot, directory));
+const manifestPath = path.join(trustedAppRoot, ".creator-workspace-artifact.json");
 if (!existsSync(manifestPath) || !lstatSync(manifestPath).isFile() || lstatSync(manifestPath).isSymbolicLink()) throw new Error("Build artifact manifest is missing or unsafe.");
+
 const cli = path.join(root, "packages/platform/cli/bin/cw.mjs");
-if (!existsSync(cli)) throw new Error("PR merge revision does not contain the platform CLI; refusing deployment.");
-const result = spawnSync(process.execPath, [cli, "deploy", "--app", appRoot, "--profile", "preview", "--artifact", path.join(appRoot, contract.artifact.directory), "--result-file", process.env.RESULT_FILE], { cwd: root, env: process.env, encoding: "utf8", stdio: "inherit" });
+if (!existsSync(cli)) throw new Error("Trusted main revision does not contain the platform CLI; refusing deployment.");
+const artifactDirectory = path.join(trustedAppRoot, trustedContract.artifact.directory);
+const result = spawnSync(process.execPath, [
+  cli, "deploy", "--app", appRoot, "--trusted-app", trustedAppRoot,
+  "--profile", "preview", "--artifact", artifactDirectory, "--result-file", process.env.RESULT_FILE
+], { cwd: root, env: process.env, encoding: "utf8", stdio: "inherit" });
 if (result.error) throw result.error;
 if (result.status !== 0) throw new Error("Preview deployment failed with exit code " + result.status + ".");
 const deployment = JSON.parse(readFileSync(process.env.RESULT_FILE, "utf8")).data?.deployment;
