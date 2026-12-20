@@ -25,7 +25,9 @@ test("deployment keeps Browser Run and OAuth secrets in the trusted deploy job",
   assert.match(workflow, /environment: Development/);
   assert.match(workflow, /  deploy:[\s\S]*?permissions:\n      checks: read/);
   assert.match(workflow, /MCP_OAUTH_PASSPHRASE\.length<32/);
-  assert.match(workflow, /DEVELOPMENT_OAUTH_KV_NAMESPACE_ID/);
+  assert.match(workflow, /prepare-preview-config\.mjs/);
+  assert.match(workflow, /Install pinned Wrangler CLI without deployment credentials/);
+  assert.match(cleanup, /cleanup-preview\.mjs/);
   assert.match(workflow, /DEVELOPMENT_MCP_OAUTH_PASSPHRASE/);
   assert.match(workflow, /DEVELOPMENT_TURNSTILE_SECRET_KEY/);
   assert.match(workflow, /npm install --prefix packages\/tools\/browser-mcp/);
