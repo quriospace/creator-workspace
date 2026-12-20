@@ -61,9 +61,9 @@ test("Preview deploys the exact PR merge revision with Development-only credenti
   assert.ok(deploy.includes("ref: ${{ inputs.source_ref }}"));
   assert.ok(deploy.includes("cloudflare-app-preview-${{ inputs.application }}"));
   assert.ok(deploy.includes("Deploy PR platform, provider and application code to isolated Development"));
-  assert.ok(deploy.includes('node packages/platform/cli/bin/cw.mjs deploy --app "$APP_PATH" --profile preview'));
+  assert.ok(deploy.includes('node packages/platform/cli/bin/cw.mjs workflow deploy --stage deploy --app "$APP_PATH" --profile preview'));
   assert.ok(deploy.includes("Verify deployed PR revision while retaining the Preview lock"));
-  assert.ok(deploy.includes('node packages/platform/cli/bin/cw.mjs test:live --app "$APP_PATH" --profile preview'));
+  assert.ok(deploy.includes('node packages/platform/cli/bin/cw.mjs workflow deploy --stage verify --app "$APP_PATH" --profile preview'));
   assert.ok(!deploy.includes("github.event.repository.default_branch"));
   assert.ok(!deploy.includes("TRUSTED_APP_PATH"));
   assert.ok(!deploy.includes("--trusted-app"));
@@ -78,14 +78,15 @@ test("Preview deploys the exact PR merge revision with Development-only credenti
 test("Production build and deploy remain in one protected job with step-scoped credentials", () => {
   const productionJob = shared.slice(shared.indexOf("  production:"));
   assert.match(productionJob, /environment: Production/);
-  const build = productionJob.slice(productionJob.indexOf("      - name: Build selected application"), productionJob.indexOf("      - name: Recheck main revision"));
+  const build = productionJob.slice(productionJob.indexOf("      - name: Prepare Production application through the shared workflow"), productionJob.indexOf("      - name: Recheck main revision"));
+  assert.match(build, /workflow deploy --stage prepare/);
   const deploy = productionJob.slice(productionJob.indexOf("      - name: Deploy selected Production application"));
   assert.doesNotMatch(build, /secrets\./);
   assert.match(deploy, /secrets\.CLOUDFLARE_API_TOKEN/);
   assert.match(deploy, /secrets\.SUPABASE_SERVICE_ROLE_KEY/);
   assert.match(productionJob, /main revision and package validation immediately before Production deployment/);
   assert.match(productionJob, /Main validation/);
-  assert.match(productionJob, /node packages\/platform\/cli\/bin\/cw\.mjs test:live/);
+  assert.match(productionJob, /node packages\/platform\/cli\/bin\/cw\.mjs workflow deploy --stage verify/);
 });
 
 test("deployment entry points preserve dedicated environment and authorization boundaries", () => {
