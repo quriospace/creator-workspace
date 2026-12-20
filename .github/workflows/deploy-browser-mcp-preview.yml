@@ -27,10 +27,10 @@ jobs:
             if(pr.state!=="open"||pr.merged||pr.base.ref!=="main"||pr.base.repo?.full_name!==full||pr.head.repo?.full_name!==full)throw new Error("Browser MCP Preview requires an open same-repository PR targeting main.");
             const checks=async()=> (await github.rest.checks.listForRef({...repo,ref:pr.head.sha,per_page:100})).data.check_runs;
             const latest=(items,name)=>items.filter(x=>x.name===name&&x.app?.slug==="github-actions"&&x.head_sha===pr.head.sha).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))[0];
-            let items=await checks(),must=latest(items,"PR validation");
             const baseOf=x=>x?.output?.summary?.match(/Validated PR base SHA: ([0-9a-f]{40})\./)?.[1];
+            let items=await checks(),must=latest(items,"PR validation");
             if(!must||must.status!=="completed"||must.conclusion!=="success"||baseOf(must)!==pr.base.sha){
-              const running=must&&must.status!=="completed"&&baseOf(must)===pr.base.sha?must:null,started=Date.now();
+              const running=must&&must.status!=="completed"&&baseOf(must)===pr.base.sha?must:null;
               if(!running)await github.rest.actions.createWorkflowDispatch({...repo,workflow_id:"validate-package-platform.yml",ref:"main",inputs:{variant:"must",pr_number:String(pr.number)}});
               const deadline=Date.now()+25*60*1000;let ok=false;
               while(Date.now()<deadline){
@@ -71,7 +71,7 @@ jobs:
       - name: Lint Browser MCP deployment workflows
         run: |
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
-          "$(go env GOPATH)/bin/actionlint" -color=false .github/workflows/deploy-browser-mcp-preview.yml .github/workflows/cleanup-browser-mcp-preview.yml
+          "$(go env GOPATH)/bin/actionlint" -color=false .github/workflows/deploy-browser-mcp.yml .github/workflows/deploy-browser-mcp-preview.yml .github/workflows/cleanup-browser-mcp-preview.yml
       - name: Install package dependencies without deployment credentials
         run: npm install --prefix packages/tools/browser-mcp --no-audit --no-fund
       - name: Test Browser MCP package without deployment credentials
@@ -125,7 +125,10 @@ jobs:
         run: npm install --prefix "$RUNNER_TEMP/wrangler" --no-save --no-audit --no-fund wrangler@4.136.3
       - name: Prepare trusted per-PR Preview configuration and secrets
         env:
-          PR_NUMBER: ${{ needs.authorize.outputs.pr_number }}
+          WORKER_NAME: creator-workspace-browser-mcp-pr-${{ needs.authorize.outputs.pr_number }}
+          OAUTH_KV_NAMESPACE_TITLE: creator-workspace-browser-mcp-pr-${{ needs.authorize.outputs.pr_number }}-oauth
+          WRANGLER_CONFIG_OUTPUT: wrangler.preview.runtime.jsonc
+          BROWSER_MCP_ALLOWED_DOMAINS: ${{ vars.BROWSER_MCP_ALLOWED_DOMAINS }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           TURNSTILE_SITE_KEY: ${{ vars.DEVELOPMENT_VITE_TURNSTILE_SITE_KEY }}

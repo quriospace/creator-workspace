@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test tests/*.test.mjs && node scripts/check-preview-mcp-schema-deps.mjs",
+    "test": "node --test tests/*.test.mjs src/*.test.mjs && node scripts/check-preview-mcp-schema-deps.mjs",
     "build": "node scripts/check-preview-mcp-schema-deps.mjs && node scripts/build.mjs"
   },
   "devDependencies": {
@@ -17,6 +17,7 @@
   },
   "creatorWorkspaceValidation": {
     "watch": [
+      ".github/workflows/deploy-browser-mcp.yml",
       ".github/workflows/deploy-browser-mcp-preview.yml",
       ".github/workflows/cleanup-browser-mcp-preview.yml",
       "governance/BROWSER_EXECUTION_DIRECTION.md",

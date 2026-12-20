@@ -2,10 +2,14 @@ import { env } from "cloudflare:workers";
 import { createMcpAgent } from "@cloudflare/playwright-mcp";
 import { createPreviewMcpOAuthProvider } from "../src/preview-mcp-oauth.ts";
 import { createPreviewWorker } from "../src/preview-worker-router.mjs";
+import { parseAllowedDomains } from "../src/domain-policy.mjs";
 
+const allowedDomains = parseAllowedDomains(env.BROWSER_MCP_ALLOWED_DOMAINS);
 const browserOptions = {
   capabilities: ["core", "tabs", "wait", "testing"],
-  vision: true
+  vision: true,
+  network: { allowedOrigins: allowedDomains },
+  browser: { contextOptions: { serviceWorkers: "block" } }
 };
 const PlaywrightMCP = createMcpAgent(env.BROWSER, browserOptions);
 export { PlaywrightMCP as WorkspaceMCP };

@@ -5,30 +5,44 @@ import test from "node:test";
 
 const root = path.resolve(import.meta.dirname, "..");
 const config = JSON.parse(readFileSync(path.join(root, "wrangler.preview.jsonc"), "utf8"));
-const workflow = readFileSync(path.resolve(root, "../../..", ".github/workflows/deploy-browser-mcp-preview.yml"), "utf8");
+const sharedWorkflow = readFileSync(path.resolve(root, "../../..", ".github/workflows/deploy-browser-mcp.yml"), "utf8");
+const previewWorkflow = readFileSync(path.resolve(root, "../../..", ".github/workflows/deploy-browser-mcp-preview.yml"), "utf8");
 const cleanup = readFileSync(path.resolve(root, "../../..", ".github/workflows/cleanup-browser-mcp-preview.yml"), "utf8");
+const worker = readFileSync(path.join(root, "worker/index.mjs"), "utf8");
 
-test("Browser MCP is a dedicated Preview-only Worker", () => {
-  assert.equal(config.name, "creator-workspace-browser-mcp-preview");
-  assert.match(workflow, /config\.name="creator-workspace-browser-mcp-pr-"\+prNumber/);
-  assert.match(workflow, /cloudflare-browser-mcp-preview-pr-\$\{\{ needs\.authorize\.outputs\.pr_number \}\}/);
-  assert.match(cleanup, /workers\/scripts\/\$\{name\}/);
-  assert.match(cleanup, /types: \[closed\]/);
+test("Browser MCP has an independent shared Development Worker and isolated PR Preview workers", () => {
   assert.equal(config.main, "./dist/_worker.js");
   assert.equal(config.previews.browser.binding, "BROWSER");
   assert.deepEqual(config.previews.durable_objects.bindings, [{ name: "MCP_OBJECT", class_name: "WorkspaceMCP" }]);
   assert.equal(config.previews.kv_namespaces[0].binding, "OAUTH_KV");
   assert.equal(config.previews.vars.MCP_ENABLED, "true");
+  assert.match(sharedWorkflow, /workflow_dispatch:/);
+  assert.match(sharedWorkflow, /WORKER_NAME: creator-workspace-browser-mcp/);
+  assert.match(sharedWorkflow, /group: cloudflare-browser-mcp-development/);
+  assert.match(previewWorkflow, /issue_comment:/);
+  assert.match(previewWorkflow, /WORKER_NAME: creator-workspace-browser-mcp-pr-/);
+  assert.match(previewWorkflow, /cloudflare-browser-mcp-preview-pr-/);
+  assert.match(cleanup, /types: \[closed\]/);
+  assert.match(cleanup, /cleanup-preview\.mjs/);
 });
 
-test("deployment keeps Browser Run and OAuth secrets in the trusted deploy job", () => {
-  assert.match(workflow, /environment: Development/);
-  assert.match(workflow, /  deploy:[\s\S]*?permissions:\n      checks: read/);
-  assert.match(workflow, /MCP_OAUTH_PASSPHRASE\.length<32/);
-  assert.match(workflow, /prepare-preview-config\.mjs/);
-  assert.match(workflow, /Install pinned Wrangler CLI without deployment credentials/);
-  assert.match(cleanup, /cleanup-preview\.mjs/);
-  assert.match(workflow, /DEVELOPMENT_MCP_OAUTH_PASSPHRASE/);
-  assert.match(workflow, /DEVELOPMENT_TURNSTILE_SECRET_KEY/);
-  assert.match(workflow, /npm install --prefix packages\/tools\/browser-mcp/);
+test("both deployment paths use the same mandatory Development domain allowlist", () => {
+  for (const workflow of [sharedWorkflow, previewWorkflow]) {
+    assert.match(workflow, /BROWSER_MCP_ALLOWED_DOMAINS: \$\{\{ vars\.BROWSER_MCP_ALLOWED_DOMAINS \}\}/);
+    assert.match(workflow, /environment: Development/);
+    assert.match(workflow, /prepare-preview-config\.mjs/);
+    assert.match(workflow, /MCP_OAUTH_PASSPHRASE/);
+    assert.match(workflow, /TURNSTILE_SECRET_KEY/);
+  }
+  assert.match(worker, /network: \{ allowedOrigins: allowedDomains \}/);
+  assert.match(worker, /serviceWorkers: "block"/);
+});
+
+test("Browser MCP build and tests run before Development credentials are made available", () => {
+  for (const workflow of [sharedWorkflow, previewWorkflow]) {
+    assert.match(workflow, /Install package dependencies without deployment credentials/);
+    assert.match(workflow, /Test Browser MCP package without deployment credentials/);
+    assert.match(workflow, /Build Browser MCP bundle without deployment credentials/);
+    assert.match(workflow, /Install pinned Wrangler CLI without deployment credentials/);
+  }
 });
