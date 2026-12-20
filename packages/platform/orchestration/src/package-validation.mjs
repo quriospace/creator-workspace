@@ -23,6 +23,7 @@ export async function validatePackages({
   base,
   head,
   packageId,
+  runAllPackages = false,
   contractsOnly = false,
   environment = process.env,
   npmCommand = "npm"
@@ -31,6 +32,7 @@ export async function validatePackages({
   const packages = await discoverValidationPackages({ workspaceRoot: root });
   if (contractsOnly) return Object.freeze({ contractsOnly: true, packages });
   if (!VARIANTS.has(variant)) fail("variant must be must, browser or all.");
+  if (runAllPackages && packageId) fail("Package targeting and full validation are mutually exclusive.");
   if (Boolean(base) !== Boolean(head)) fail("Both exact comparison revisions are required.");
   let files = null;
   if (base && head) {
@@ -43,7 +45,7 @@ export async function validatePackages({
     }
   }
   const selected = selectAffectedValidationPackages(packages, files || [], {
-    runAll: files === null && !packageId,
+    runAll: runAllPackages || (files === null && !packageId),
     packageId
   });
   process.stdout.write("Selected " + selected.length + " package(s) for " + variant + ".\n");

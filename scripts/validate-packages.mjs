@@ -13,9 +13,10 @@ async function main() {
   const head = value("--head");
   const variant = value("--variant") || "must";
   const packageId = value("--package");
+  const runAllPackages = process.argv.includes("--all-packages");
   if (Boolean(base) !== Boolean(head)) throw new Error("--base and --head must be supplied together.");
   const result = await validatePackages({
-    workspaceRoot: root, base, head, variant, packageId,
+    workspaceRoot: root, base, head, variant, packageId, runAllPackages,
     contractsOnly: process.argv.includes("--contracts-only")
   });
   if (result.contractsOnly) {

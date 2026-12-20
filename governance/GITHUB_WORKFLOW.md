@@ -30,7 +30,7 @@ The build, package tests and bundle build run without Cloudflare credentials. On
 
 | File | Display name | Trigger | Responsibility |
 | --- | --- | --- | --- |
-| `.github/workflows/validate-package-platform.yml` | Validate package platform | Authorized `/validate-workspace` full run; `/validate-package must|browser|all` affected-package tier; `/validate-package <package-id>` package plus transitive dependents; manual `workflow_dispatch` | Validate exact PR HEAD or current `main` commit. Package-specific checks use a distinct check name and cannot authorize app deployment. |
+| `.github/workflows/validate-package-platform.yml` | Validate package platform | Authorized `/validate-workspace` all checks for every package; `/validate-package must|browser|all` affected-package tier; `/validate-package <package-id>` package plus transitive dependents; manual `workflow_dispatch` | Validate exact PR HEAD or current `main` commit. Package-specific checks use a distinct check name and cannot authorize app deployment. |
 | `.github/workflows/validate-workspace.yml` | Legacy workspace validation | Manual `workflow_dispatch` only; no PR-comment command handler | Compatibility path pending legacy workflow retirement. |
 | `.github/workflows/deploy-preview.yml` | Deploy preview | Authorized `/deploy-preview` PR comment | Require PR validation for the exact current PR HEAD, build the prospective merge commit, deploy an isolated Preview and run smoke tests. |
 | `.github/workflows/deploy-app-preview.yml` | Deploy app preview | Authorized command `/deploy-app-preview <app>` | Authorize and deploy the exact PR revision through the shared package-app workflow, then post a success/failure summary on the PR. |

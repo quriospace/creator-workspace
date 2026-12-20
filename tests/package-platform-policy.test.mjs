@@ -223,6 +223,9 @@ test("package validation is split between registry discovery and orchestration e
   assert.doesNotMatch(wrapper, /spawnSync|readdirSync|readFileSync/);
   assert.match(packageWorkflow, /--package/);
   assert.match(packageWorkflow, /package_id/);
+  assert.match(packageWorkflow, /all_packages/);
+  assert.match(packageWorkflow, /--all-packages/);
+  assert.match(packageWorkflow, /runAll=true/);
   assert.doesNotMatch(legacy, /issue_comment:/);
 });
 
