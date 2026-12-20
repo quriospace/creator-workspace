@@ -33,7 +33,7 @@ jobs:
             if(pr.state!=="open"||pr.merged||pr.base.ref!=="main"||pr.base.repo?.full_name!==repository||pr.head.repo?.full_name!==repository)throw new Error("Preview requires an open same-repository PR targeting main.");
             const latestCheck=name=>data.check_runs.filter(x=>x.name===name&&x.app?.slug==="github-actions"&&x.head_sha===pr.head.sha).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))[0];
             let data=(await github.rest.checks.listForRef({owner:context.repo.owner,repo:context.repo.repo,ref:pr.head.sha,per_page:100})).data;
-            let check=latestCheck("PR validation"),base=check?.output?.summary?.match(/Validated PR base SHA: ([0-9a-f]{40})\./)?.[1];
+            let check=latestCheck("Package validation: required tier"),base=check?.output?.summary?.match(/Validated PR base SHA: ([0-9a-f]{40})\./)?.[1];
             if(!check||check.status!=="completed"||check.conclusion!=="success"||base!==pr.base.sha){
               const running=check&&check.status!=="completed"&&base===pr.base.sha?check:null,started=Date.now();
               if(!running)await github.rest.actions.createWorkflowDispatch({owner:context.repo.owner,repo:context.repo.repo,workflow_id:"validate-packages.yml",ref:"main",inputs:{variant:"must",pr_number:String(pr.number)}});
@@ -42,11 +42,11 @@ jobs:
                 const current=(await github.rest.pulls.get({owner:context.repo.owner,repo:context.repo.repo,pull_number:pr.number})).data;
                 if(current.state!=="open"||current.head.sha!==pr.head.sha||current.base.sha!==pr.base.sha)throw new Error("PR revision changed during validation.");
                 data=(await github.rest.checks.listForRef({owner:context.repo.owner,repo:context.repo.repo,ref:pr.head.sha,per_page:100})).data;
-                const next=data.check_runs.filter(x=>x.name==="PR validation"&&x.app?.slug==="github-actions"&&x.head_sha===pr.head.sha&&(x.id===running?.id||Date.parse(x.created_at)>=started-5000)).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))[0];
-                if(next?.status==="completed"){base=next.output?.summary?.match(/Validated PR base SHA: ([0-9a-f]{40})\./)?.[1];if(next.conclusion!=="success"||base!==pr.base.sha)throw new Error("Mandatory PR validation failed.");check=next;ok=true;break;}
+                const next=data.check_runs.filter(x=>x.name==="Package validation: required tier"&&x.app?.slug==="github-actions"&&x.head_sha===pr.head.sha&&(x.id===running?.id||Date.parse(x.created_at)>=started-5000)).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))[0];
+                if(next?.status==="completed"){base=next.output?.summary?.match(/Validated PR base SHA: ([0-9a-f]{40})\./)?.[1];if(next.conclusion!=="success"||base!==pr.base.sha)throw new Error("Required package validation failed.");check=next;ok=true;break;}
                 await new Promise(resolve=>setTimeout(resolve,10000));
               }
-              if(!ok)throw new Error("Timed out waiting for mandatory PR validation.");
+              if(!ok)throw new Error("Timed out waiting for required package validation.");
             }
             const packageValidation=latestCheck("Package manifest validation");
             if(!packageValidation||packageValidation.status!=="completed"||packageValidation.conclusion!=="success")throw new Error("Package manifest validation must pass for this PR HEAD.");

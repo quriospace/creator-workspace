@@ -34,7 +34,7 @@ jobs:
             const checks=async()=> (await github.rest.checks.listForRef({...repo,ref:pr.head.sha,per_page:100})).data.check_runs;
             const latest=(items,name)=>items.filter(x=>x.name===name&&x.app?.slug==="github-actions"&&x.head_sha===pr.head.sha).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))[0];
             const baseOf=x=>x?.output?.summary?.match(/Validated PR base SHA: ([0-9a-f]{40})\./)?.[1];
-            let items=await checks(),must=latest(items,"PR validation");
+            let items=await checks(),must=latest(items,"Package validation: required tier");
             if(!must||must.status!=="completed"||must.conclusion!=="success"||baseOf(must)!==pr.base.sha){
               const running=must&&must.status!=="completed"&&baseOf(must)===pr.base.sha?must:null;
               if(!running)await github.rest.actions.createWorkflowDispatch({...repo,workflow_id:"validate-packages.yml",ref:"main",inputs:{variant:"must",pr_number:String(pr.number)}});
@@ -42,7 +42,7 @@ jobs:
               while(Date.now()<deadline){
                 const current=(await github.rest.pulls.get({...repo,pull_number:pr.number})).data;
                 if(current.state!=="open"||current.head.sha!==pr.head.sha||current.base.sha!==pr.base.sha)throw new Error("PR changed during mandatory validation.");
-                items=await checks();const next=latest(items,"PR validation");
+                items=await checks();const next=latest(items,"Package validation: required tier");
                 if(next?.status==="completed"&&baseOf(next)===pr.base.sha){if(next.conclusion!=="success")throw new Error("Mandatory validation failed.");must=next;ok=true;break;}
                 await new Promise(resolve=>setTimeout(resolve,10000));
               }

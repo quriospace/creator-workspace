@@ -152,9 +152,9 @@ jobs:
               sha=pr.head.sha;base=pr.base.sha;isPr=true;
               if(context.payload.inputs?.target_sha&&context.payload.inputs.target_sha!==sha)throw new Error("PR HEAD changed.");
             }
-            const name=packageId?(isPr?"PR package validation":"Main package validation"):
-              (isPr?(variant==="must"?"PR validation":variant==="browser"?"PR browser validation":"PR full validation"):
-                (variant==="must"?"Main validation":variant==="browser"?"Main browser validation":"Main full validation"));
+            const name=packageId?(isPr?"Package validation: "+packageId+" + dependents":"Main package validation: "+packageId+" + dependents"):
+              (isPr?(variant==="must"?"Package validation: required tier":variant==="browser"?"Package validation: browser tier":"Package validation: full suite"):
+                (variant==="must"?"Main package validation: required tier":variant==="browser"?"Main package validation: browser tier":"Main package validation: full suite"));
             const summary=(isPr?"Validated PR base SHA: "+base+".\n":"")+"Target: "+sha+".\nVariant: "+variant+"."+(packageId?"\nPackage: "+packageId+".":"");
             const check=(await github.rest.checks.create({...repo,head_sha:sha,name,status:"in_progress",output:{title:"Validation started",summary}})).data;
             for(const [k,v] of Object.entries({sha,base,variant,packageId,runAll:String(runAll),check:String(check.id),isPr:String(isPr),pr:String(pr?.number||"")}))core.setOutput(k,v);

@@ -21,12 +21,12 @@ async function runtimeClosure(relative) {
   return seen;
 }
 
-test("Preview authorizes exact PR validation and exercises the PR platform/provider with Development-only credentials", async () => {
+test("Preview requires the exact required-tier package check and exercises the PR platform/provider with Development-only credentials", async () => {
   const entry = await workflow("deploy-app-preview.yml");
   const shared = await workflow("run-deploy-app.yml");
   const build = shared.slice(shared.indexOf("  preview-build:"), shared.indexOf("  preview-deploy:"));
   const deploy = shared.slice(shared.indexOf("  preview-deploy:"), shared.indexOf("  production:"));
-  assert.ok(entry.includes('latestCheck("PR validation")'));
+  assert.ok(entry.includes('latestCheck("Package validation: required tier")'));
   assert.ok(entry.includes('latestCheck("Package manifest validation")'));
   assert.ok(entry.includes("Validated PR base SHA"));
   assert.ok(entry.includes('core.setOutput("base_sha",validatedBase)'));
@@ -291,7 +291,7 @@ test("Browser MCP entry points authorize fixed profiles and share one trusted ex
   assert.doesNotMatch(development, /environment: Development|wrangler deploy|prepare-preview-config/);
   assert.match(preview, /issue_comment:/);
   assert.match(preview, /author_association/);
-  assert.match(preview, /PR validation/);
+  assert.match(preview, /Package validation: required tier/);
   assert.match(preview, /Package manifest validation/);
   assert.match(preview, /merge_sha/);
   assert.match(preview, /uses: \.\/\.github\/workflows\/run-deploy-browser-mcp\.yml/);
@@ -382,4 +382,13 @@ test("package validation jobs and check names distinguish automatic manifest che
   assert.match(validation, /  validate:\n    name: Run requested package validation/);
   assert.match(validation, /name:"Package manifest validation"/);
   assert.doesNotMatch(validation, /package-contracts|Package contract validation/);
+});
+
+
+test("requested package validation uses descriptive tier and package check names", async () => {
+  const validation = await workflow("validate-packages.yml");
+  assert.ok(validation.includes('variant==="must"?"Package validation: required tier"'));
+  assert.ok(validation.includes('variant==="browser"?"Package validation: browser tier"'));
+  assert.ok(validation.includes('"Package validation: "+packageId+" + dependents"'));
+  assert.doesNotMatch(validation, /"PR validation"|"PR browser validation"|"PR full validation"|"PR package validation"/);
 });
