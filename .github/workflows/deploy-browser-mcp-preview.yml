@@ -45,10 +45,10 @@ jobs:
             const deadline=Date.now()+10*60*1000;let contract=null;
             while(Date.now()<deadline){
               items=await checks();contract=latest(items,"package-contracts");
-              if(contract?.status==="completed")break;
+              if(contract?.status==="completed"&&baseOf(contract)===pr.base.sha)break;
               await new Promise(resolve=>setTimeout(resolve,10000));
             }
-            if(!contract||contract.status!=="completed"||contract.conclusion!=="success")throw new Error("Exact-HEAD package-contracts check did not succeed.");
+            if(!contract||contract.status!=="completed"||contract.conclusion!=="success"||baseOf(contract)!==pr.base.sha)throw new Error("Exact-HEAD package-contracts check did not succeed for the current PR base.");
             const fresh=(await github.rest.pulls.get({...repo,pull_number:pr.number})).data;
             if(fresh.head.sha!==pr.head.sha||fresh.base.sha!==pr.base.sha||fresh.merge_commit_sha!==pr.merge_commit_sha||fresh.mergeable!==true)throw new Error("PR revision changed or is not mergeable.");
             core.setOutput("pr_number",String(pr.number));core.setOutput("head_sha",pr.head.sha);core.setOutput("base_sha",pr.base.sha);core.setOutput("merge_sha",pr.merge_commit_sha);
@@ -120,7 +120,7 @@ jobs:
             const {data:pr}=await github.rest.pulls.get({...repo,pull_number:number});
             if(pr.state!=="open"||pr.head.sha!==process.env.HEAD_SHA||pr.base.sha!==process.env.BASE_SHA||pr.merge_commit_sha!==process.env.MERGE_SHA||pr.mergeable!==true)throw new Error("PR changed after Browser MCP build.");
             const {data}=await github.rest.checks.listForRef({...repo,ref:process.env.HEAD_SHA,per_page:100});
-            for(const name of ["PR validation","package-contracts"]){const check=data.check_runs.filter(x=>x.name===name&&x.app?.slug==="github-actions"&&x.head_sha===process.env.HEAD_SHA).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))[0];if(!check||check.status!=="completed"||check.conclusion!=="success")throw new Error("Required exact-HEAD check failed: "+name);}
+            for(const name of ["PR validation","package-contracts"]){const check=data.check_runs.filter(x=>x.name===name&&x.app?.slug==="github-actions"&&x.head_sha===process.env.HEAD_SHA).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))[0];if(!check||check.status!=="completed"||check.conclusion!=="success"||!check.output?.summary?.includes("Validated PR base SHA: "+process.env.BASE_SHA+"."))throw new Error("Required exact-HEAD/base check failed: "+name);}
       - name: Prepare trusted Preview configuration and secret input
         env:
           PR_NUMBER: ${{ needs.authorize.outputs.pr_number }}
