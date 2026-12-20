@@ -267,7 +267,7 @@ test("GitHub delegates application sequencing to shared workflow stages", async 
 
 
 test("package workflow display names are human-readable and Browser MCP is explicitly Development", async () => {
-  const expected = {"validate-packages.yml":"Validate packages","deploy-app-preview.yml":"Deploy app preview","deploy-app-production.yml":"Deploy app production","deploy-app.yml":"Deploy app","migrate-app.yml":"Migrate app","migrate-app-preview.yml":"Migrate app preview","migrate-app-production.yml":"Migrate app production","deploy-browser-mcp-development.yml":"Deploy browser MCP development","deploy-browser-mcp-preview.yml":"Deploy browser MCP preview","cleanup-browser-mcp-preview.yml":"Cleanup browser MCP preview"};
+  const expected = {"validate-packages.yml":"Validate packages","deploy-app-preview.yml":"Deploy app preview","deploy-app-production.yml":"Deploy app production","deploy-app.yml":"Deploy app","migrate-app.yml":"Migrate app","migrate-app-preview.yml":"Migrate app preview","migrate-app-production.yml":"Migrate app production","deploy-browser-mcp-development.yml":"Deploy browser MCP development","deploy-browser-mcp-preview.yml":"Deploy browser MCP preview","deploy-browser-mcp.yml":"Deploy browser MCP","cleanup-browser-mcp-preview.yml":"Cleanup browser MCP preview"};
   for (const [file,label] of Object.entries(expected)) assert.equal((await workflow(file)).split(/\r?\n/,1)[0], "name: "+label, file+" display name");
   const development=await workflow("deploy-browser-mcp-development.yml");
   assert.match(development,/confirm_development/);assert.doesNotMatch(development,/confirm_production/);
@@ -296,6 +296,7 @@ test("Browser MCP entry points authorize fixed profiles and share one trusted ex
   assert.match(preview, /profile: preview/);
   assert.match(preview, /source_ref: \$\{\{ needs\.authorize\.outputs\.merge_sha \}\}/);
   assert.match(preview, /deployment_ref: main/);
+  assert.match(preview, /fromJSON\(needs\.authorize\.outputs\.pr_number\)/);
   assert.doesNotMatch(preview, /environment: Development|wrangler deploy|prepare-preview-config/);
   assert.match(executor, /workflow_call:/);
   assert.match(executor, /ref: \$\{\{ inputs\.source_ref \}\}/);
@@ -305,7 +306,7 @@ test("Browser MCP entry points authorize fixed profiles and share one trusted ex
   assert.match(executor, /inputs\.profile == 'preview'/);
   assert.match(executor, /inputs\.profile == 'development' && inputs\.confirm_development != true/);
   assert.match(executor, /secrets\.CLOUDFLARE_API_TOKEN/);
-  assert.match(executor, /wrangler deploy/);
+  assert.match(executor, /deploy --config/);
   assert.match(executor, /Recheck exact PR revision before deployment/);
   assert.match(executor, /PR_NUMBER/);
   assert.match(executor, /checks\.listForRef/);
