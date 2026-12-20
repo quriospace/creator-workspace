@@ -13,8 +13,9 @@ Browser MCP is a standalone developer tool package at `packages/tools/browser-mc
 
 There are two Development deployment modes:
 
-1. **Shared service:** `.github/workflows/deploy-browser-mcp-development.yml` deploys the `main` revision manually to the stable `creator-workspace-browser-mcp` Worker. It is the general-purpose MCP service for day-to-day browser testing.
-2. **PR Preview:** `.github/workflows/deploy-browser-mcp-preview.yml` handles `/deploy-browser-mcp-preview` comments. It builds the exact authorized PR merge revision without credentials, then deploys that artifact using trusted `main` deployment configuration to a PR-specific Worker and OAuth KV namespace. The close workflow deletes those PR resources.
+1. **Shared service:** `.github/workflows/deploy-browser-mcp-development.yml` is the manual `main` entry point. It fixes the Development profile and source revision, and requires explicit confirmation.
+2. **PR Preview:** `.github/workflows/deploy-browser-mcp-preview.yml` handles `/deploy-browser-mcp-preview` comments. It authorizes the exact PR HEAD/base/merge tuple and required checks before calling the shared executor with the merge revision and trusted `main` deployment revision.
+3. **Shared executor:** `.github/workflows/deploy-browser-mcp.yml` owns package dependency installation, tests, bundle build, artifact transfer, trusted deployment configuration, Development credentials and deployment. The source revision is built in a credential-free job; the deployment job checks out the separately supplied trusted revision. The close workflow deletes PR resources.
 
 The shared service has a persistent OAuth KV namespace. Each PR Preview has its own OAuth KV namespace and Worker. Both use the same Development GitHub Environment, Browser Run binding, Turnstile configuration, passphrase and mandatory domain allowlist. Neither is a Production deployment. Consumer applications continue to deploy independently.
 
@@ -34,8 +35,8 @@ Use synthetic, disposable, non-sensitive browser content. Do not connect persona
 
 ## Deployment and verification
 
-For the shared service, dispatch **Deploy browser MCP development** from `main` and set `confirm_development` to true. The workflow tests and builds the `main` package without credentials, then deploys the stable Worker using the protected Development environment.
+For the shared service, dispatch **Deploy browser MCP development** from `main` and set `confirm_development` to true. The entry point calls the shared executor, which tests and builds the `main` package without credentials, then checks out trusted `main` deployment configuration and deploys the stable Worker using the protected Development environment.
 
-For a package change, comment `/deploy-browser-mcp-preview` on an authorized same-repository PR targeting `main`. The workflow requires successful exact-HEAD `PR validation` and `package-contracts`, builds the exact PR merge revision without credentials, rechecks PR freshness, and deploys with trusted `main` configuration. The per-PR Worker and OAuth namespace are removed when the PR closes.
+For a package change, comment `/deploy-browser-mcp-preview` on an authorized same-repository PR targeting `main`. The entry point requires successful exact-HEAD `PR validation` and `package-contracts`, then passes the exact PR merge revision and trusted `main` deployment revision to the shared executor. The executor builds without credentials, rechecks PR freshness and validation before deployment, and deploys with trusted configuration. The per-PR Worker and OAuth namespace are removed when the PR closes.
 
 Package tests cover OAuth scope enforcement, Turnstile verification, request routing, domain policy and deployment configuration. The smoke script checks OAuth challenges, metadata, PKCE/CIMD discovery and the health endpoint; these checks do not prove an authenticated end-to-end Browser Run session lifecycle. Verify authenticated tool discovery, an allowed synthetic browser operation, rejection of a disallowed hostname, session continuity and a fresh-session lifecycle manually in Development.

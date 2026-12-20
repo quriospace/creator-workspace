@@ -8,7 +8,8 @@ Browser MCP is an independent developer tool and has two Development deployment 
 
 | Workflow | Trigger | Source and purpose |
 | --- | --- | --- |
-| **Deploy browser MCP development** (`.github/workflows/deploy-browser-mcp-development.yml`) | Manual dispatch from `main`, with `confirm_development=true` | Builds and deploys the current `main` package to the stable shared Worker. |
+| **Deploy browser MCP development** (`.github/workflows/deploy-browser-mcp-development.yml`) | Manual dispatch from `main`, with `confirm_development=true` | Fixes the Development profile and current `main` source revision, then calls the shared executor. |
+| **Deploy browser MCP** (`.github/workflows/deploy-browser-mcp.yml`) | Reusable `workflow_call` only | Shared Browser MCP package test/build and credentialed Development deployment executor; checks out source and trusted deployment revisions separately. |
 | **Deploy browser MCP preview** (`.github/workflows/deploy-browser-mcp-preview.yml`) | Authorized `/deploy-browser-mcp-preview` PR comment | Builds the exact PR merge revision and deploys a dedicated Worker and OAuth KV namespace. |
 | **Cleanup browser MCP preview** (`.github/workflows/cleanup-browser-mcp-preview.yml`) | Automatic PR-close event | Deletes that PR's Worker and OAuth KV namespace. |
 
@@ -24,7 +25,7 @@ Required Development environment configuration:
 - Secret: `DEVELOPMENT_TURNSTILE_SECRET_KEY`
 - Secret: `DEVELOPMENT_MCP_OAUTH_PASSPHRASE` (at least 32 characters)
 
-The build, package tests and bundle build run without Cloudflare credentials. Only the deployment job enters the Development environment and receives secrets. The shared service deployment is serialized globally; PR deployments and cleanup are serialized per PR. Never place Production credentials or data in Development. Use synthetic, disposable browser content only.
+The shared executor runs package tests and builds the bundle from the selected source revision without Cloudflare credentials. Its deployment job separately checks out the trusted deployment revision, enters the Development environment and receives secrets. The Preview entry point authorizes the exact PR revision and passes it to the executor; the executor rechecks PR freshness and required checks immediately before using credentials. The shared service deployment is serialized globally; PR deployments and cleanup are serialized per PR. Never place Production credentials or data in Development. Use synthetic, disposable browser content only.
 
 ## Workflow inventory
 

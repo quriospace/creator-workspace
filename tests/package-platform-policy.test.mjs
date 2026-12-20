@@ -272,3 +272,40 @@ test("package workflow display names are human-readable and Browser MCP is expli
   const development=await workflow("deploy-browser-mcp-development.yml");
   assert.match(development,/confirm_development/);assert.doesNotMatch(development,/confirm_production/);
 });
+
+
+test("Browser MCP entry points authorize fixed profiles and share one trusted executor", async () => {
+  const development = await workflow("deploy-browser-mcp-development.yml");
+  const preview = await workflow("deploy-browser-mcp-preview.yml");
+  const executor = await workflow("deploy-browser-mcp.yml");
+  assert.match(development, /workflow_dispatch:/);
+  assert.match(development, /confirm_development/);
+  assert.match(development, /uses: \.\/\.github\/workflows\/deploy-browser-mcp\.yml/);
+  assert.match(development, /profile: development/);
+  assert.match(development, /source_ref: \$\{\{ github\.sha \}\}/);
+  assert.match(development, /deployment_ref: \$\{\{ github\.sha \}\}/);
+  assert.doesNotMatch(development, /environment: Development|wrangler deploy|prepare-preview-config/);
+  assert.match(preview, /issue_comment:/);
+  assert.match(preview, /author_association/);
+  assert.match(preview, /PR validation/);
+  assert.match(preview, /package-contracts/);
+  assert.match(preview, /merge_sha/);
+  assert.match(preview, /uses: \.\/\.github\/workflows\/deploy-browser-mcp\.yml/);
+  assert.match(preview, /profile: preview/);
+  assert.match(preview, /source_ref: \$\{\{ needs\.authorize\.outputs\.merge_sha \}\}/);
+  assert.match(preview, /deployment_ref: main/);
+  assert.doesNotMatch(preview, /environment: Development|wrangler deploy|prepare-preview-config/);
+  assert.match(executor, /workflow_call:/);
+  assert.match(executor, /ref: \$\{\{ inputs\.source_ref \}\}/);
+  assert.match(executor, /ref: \$\{\{ inputs\.deployment_ref \}\}/);
+  assert.match(executor, /environment: Development/);
+  assert.match(executor, /BROWSER_MCP_ALLOWED_DOMAINS/);
+  assert.match(executor, /inputs\.profile == 'preview'/);
+  assert.match(executor, /inputs\.profile == 'development' && inputs\.confirm_development != true/);
+  assert.match(executor, /secrets\.CLOUDFLARE_API_TOKEN/);
+  assert.match(executor, /wrangler deploy/);
+  assert.match(executor, /Recheck exact PR revision before deployment/);
+  assert.match(executor, /PR_NUMBER/);
+  assert.match(executor, /checks\.listForRef/);
+  assert.match(executor, /browser-mcp-\$\{\{ inputs\.profile \}\}-\$\{\{ github\.run_id \}\}/);
+});

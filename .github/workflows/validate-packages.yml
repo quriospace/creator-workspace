@@ -69,7 +69,7 @@ jobs:
         name: Lint package workflows
         run: |
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
-          "$(go env GOPATH)/bin/actionlint" -color=false .github/workflows/validate-packages.yml .github/workflows/deploy-app-preview.yml .github/workflows/deploy-app.yml .github/workflows/deploy-app-production.yml .github/workflows/migrate-app.yml .github/workflows/migrate-app-preview.yml .github/workflows/migrate-app-production.yml .github/workflows/deploy-browser-mcp-development.yml .github/workflows/deploy-browser-mcp-preview.yml .github/workflows/cleanup-browser-mcp-preview.yml
+          "$(go env GOPATH)/bin/actionlint" -color=false .github/workflows/validate-packages.yml .github/workflows/deploy-app-preview.yml .github/workflows/deploy-app.yml .github/workflows/deploy-app-production.yml .github/workflows/migrate-app.yml .github/workflows/migrate-app-preview.yml .github/workflows/migrate-app-production.yml .github/workflows/deploy-browser-mcp-development.yml .github/workflows/deploy-browser-mcp-preview.yml .github/workflows/deploy-browser-mcp.yml .github/workflows/cleanup-browser-mcp-preview.yml
       - id: tests
         run: |
           npm test --prefix packages/platform/registry
