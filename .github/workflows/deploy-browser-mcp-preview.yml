@@ -60,7 +60,7 @@ jobs:
             core.setOutput("pr_number",String(pr.number));core.setOutput("head_sha",pr.head.sha);core.setOutput("base_sha",pr.base.sha);core.setOutput("merge_sha",pr.merge_commit_sha);
   deploy:
     needs: authorize
-    uses: ./.github/workflows/deploy-browser-mcp.yml
+    uses: ./.github/workflows/run-deploy-browser-mcp.yml
     permissions:
       checks: read
       contents: read
