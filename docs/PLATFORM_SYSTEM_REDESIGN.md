@@ -231,7 +231,7 @@ Avoid PR conversation comments as progress updates. A workflow may publish one r
 ## 7. Security and reliability invariants
 
 - No secrets in manifests, artifacts, build output, logs, operation results or browser assets.
-- No app-controlled code executes with deployment credentials.
+- Application build, test, live-test and dependency-installation code never receives deployment credentials. Preview deployment code from the authorized PR merge revision does execute with Development credentials in the deployment step; Production deployment code comes from the validated `main` revision inside the protected Production environment.
 - No provider can expand the declared runtime binding allowlist.
 - Every path from app declaration to filesystem access is normalized and contained; reject symlinks and traversal at every existing path component, including artifact directories/entries, live-test modules, deployment configs, deployment source directories, migration directories/files, and Wrangler main/assets/blob paths referenced by the deployment config.
 - Every operation explicitly selects a profile; no implicit Production defaults.
