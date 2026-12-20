@@ -48,14 +48,17 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out the exact Browser MCP source revision for build and tests
+        uses: actions/checkout@v4
         with:
           ref: ${{ inputs.source_ref }}
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - name: Set up Node.js for Browser MCP package validation and build
+        uses: actions/setup-node@v4
         with:
           node-version: 22
-      - uses: actions/setup-go@v5
+      - name: Set up Go for Browser MCP workflow linting
+        uses: actions/setup-go@v5
         with:
           go-version: "1.23"
       - name: Lint Browser MCP deployment workflows
@@ -68,7 +71,8 @@ jobs:
         run: npm test --prefix packages/tools/browser-mcp
       - name: Build Browser MCP bundle without deployment credentials
         run: npm run build --prefix packages/tools/browser-mcp
-      - uses: actions/upload-artifact@v4
+      - name: Upload the built Browser MCP artifact
+        uses: actions/upload-artifact@v4
         with:
           name: browser-mcp-${{ inputs.profile }}-${{ github.run_id }}
           path: packages/tools/browser-mcp/dist
@@ -93,14 +97,17 @@ jobs:
         run: |
           echo "Set confirm_development to true to deploy the shared Development Browser MCP service."
           exit 1
-      - uses: actions/checkout@v4
+      - name: Check out trusted Browser MCP deployment configuration
+        uses: actions/checkout@v4
         with:
           ref: ${{ inputs.deployment_ref }}
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - name: Set up Node.js for Browser MCP deployment
+        uses: actions/setup-node@v4
         with:
           node-version: 22
-      - uses: actions/download-artifact@v4
+      - name: Download the built Browser MCP artifact
+        uses: actions/download-artifact@v4
         with:
           name: browser-mcp-${{ inputs.profile }}-${{ github.run_id }}
           path: packages/tools/browser-mcp/dist

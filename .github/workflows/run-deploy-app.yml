@@ -49,11 +49,13 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out the exact PR merge revision for the Preview build
+        uses: actions/checkout@v4
         with:
           ref: ${{ inputs.source_ref }}
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - name: Set up Node.js for the Preview build
+        uses: actions/setup-node@v4
         with:
           node-version: 22
       - name: Install platform CLI dependency graph for registry resolution
@@ -78,7 +80,8 @@ jobs:
           APP_CONFIG_IDENTITY_TURNSTILE_SITE_KEY: ${{ steps.resolve.outputs.app_id == 'identity-hub' && vars.TURNSTILE_SITE_KEY || '' }}
           APP_CONFIG_IDENTITY_HUB_URL: ${{ vars.IDENTITY_HUB_URL }}
         run: node packages/platform/cli/bin/cw.mjs workflow deploy --stage prepare --app "$APP_PATH" --profile preview
-      - uses: actions/upload-artifact@v4
+      - name: Upload the prepared Preview application artifact
+        uses: actions/upload-artifact@v4
         with:
           name: app-preview-${{ steps.resolve.outputs.app_id }}-${{ github.run_id }}
           path: |
@@ -115,11 +118,13 @@ jobs:
     steps:
       # Deliberately exercise the PR's integrated platform/provider/application revision.
       # Authorized same-repository contributors are trusted with isolated Development.
-      - uses: actions/checkout@v4
+      - name: Check out trusted deployment configuration for Preview
+        uses: actions/checkout@v4
         with:
           ref: ${{ inputs.source_ref }}
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - name: Set up Node.js for Preview deployment
+        uses: actions/setup-node@v4
         with:
           node-version: 22
       - name: Install platform CLI dependency graph for registry resolution
@@ -135,7 +140,8 @@ jobs:
         env:
           APP_PATH: ${{ steps.resolve.outputs.app_path }}
         run: npm install --prefix "$APP_PATH" --no-audit --no-fund
-      - uses: actions/download-artifact@v4
+      - name: Download the prepared Preview application artifact
+        uses: actions/download-artifact@v4
         with:
           name: app-preview-${{ steps.resolve.outputs.app_id }}-${{ github.run_id }}
           path: ${{ steps.resolve.outputs.app_path }}
@@ -211,11 +217,13 @@ jobs:
       checks: read
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out the exact main revision for the Production build
+        uses: actions/checkout@v4
         with:
           ref: ${{ inputs.source_ref }}
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - name: Set up Node.js for the Production build
+        uses: actions/setup-node@v4
         with:
           node-version: 22
       - name: Install platform CLI dependency graph for registry resolution

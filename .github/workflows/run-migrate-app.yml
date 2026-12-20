@@ -31,11 +31,13 @@ jobs:
       checks: read
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out the trusted revision for migration execution
+        uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - name: Set up Node.js for migration execution
+        uses: actions/setup-node@v4
         with:
           node-version: 22
       - name: Install platform CLI dependency graph for registry resolution
@@ -74,7 +76,7 @@ jobs:
           PROFILE: ${{ inputs.profile }}
           MIGRATION_OPERATION: ${{ inputs.operation }}
         run: node packages/platform/cli/bin/cw.mjs workflow migrate "$MIGRATION_OPERATION" --app "$APP_PATH" --profile "$PROFILE" --result-file "$RESULT_FILE"
-      - name: Preserve migration operation journal and result
+      - name: Upload the migration operation journal and result
         if: always()
         uses: actions/upload-artifact@v4
         with:

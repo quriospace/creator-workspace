@@ -24,7 +24,8 @@ jobs:
       checks: read
       contents: read
     steps:
-      - uses: actions/github-script@v7
+      - name: Verify exact-main validation before authorizing Production deployment
+        uses: actions/github-script@v7
         with:
           script: |
             const latestCheck=name=>data.check_runs.filter(x=>x.name===name&&x.app?.slug==="github-actions"&&x.head_sha===context.sha).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))[0];

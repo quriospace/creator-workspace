@@ -14,11 +14,13 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out trusted Browser MCP cleanup scripts
+        uses: actions/checkout@v4
         with:
           ref: main
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - name: Set up Node.js for Browser MCP resource cleanup
+        uses: actions/setup-node@v4
         with:
           node-version: 22
       - name: Delete the isolated PR Browser MCP Worker and OAuth KV namespace

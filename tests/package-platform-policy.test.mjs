@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
 
@@ -95,7 +95,7 @@ test("Preview and Production migrations have fixed entry points and share one ex
   const executor = await workflow("run-migrate-app.yml");
   const preview = await workflow("migrate-app-preview.yml");
   const production = await workflow("migrate-app-production.yml");
-  const registry = await source("packages/platform/registry/src/index.mjs");
+  const registry = await source("packages/platform/registry/src/registry.mjs");
   const browserPackage = JSON.parse(await source("packages/tools/browser-mcp/package.json"));
   assert.ok(browserPackage.creatorWorkspaceValidation.watch.includes(".github/workflows/run-deploy-browser-mcp.yml"));
   assert.match(executor, /workflow_call:/);
@@ -210,7 +210,7 @@ test("package validation declarations and workflow syntax remain checked", async
 });
 
 test("package validation is split between registry discovery and orchestration execution", async () => {
-  const registry = await source("packages/platform/registry/src/index.mjs");
+  const registry = await source("packages/platform/registry/src/registry.mjs");
   const engine = await source("packages/platform/orchestration/src/package-validation.mjs");
   const cli = await source("packages/platform/cli/bin/cw.mjs");
   const cliParser = await source("packages/platform/cli/src/cli.mjs");
@@ -238,8 +238,8 @@ test("package validation is split between registry discovery and orchestration e
 });
 
 test("registry, operation packages and orchestration have one-way dependencies", async () => {
-  const registry = await source("packages/platform/registry/src/index.mjs");
-  const orchestration = await source("packages/platform/orchestration/src/index.mjs");
+  const registry = await source("packages/platform/registry/src/registry.mjs");
+  const orchestration = await source("packages/platform/orchestration/src/orchestration.mjs");
   assert.match(registry, /discoverApplications/);
   assert.match(registry, /resolveApplication/);
   assert.doesNotMatch(registry, /platform-(?:build|testing|deployment|migrations|orchestration)/);
@@ -282,7 +282,7 @@ test("Browser MCP entry points authorize fixed profiles and share one trusted ex
   const executor = await workflow("run-deploy-browser-mcp.yml");
   assert.match(development, /workflow_dispatch:/);
   assert.match(development, /confirm_development/);
-  assert.match(development, /uses: \.\/\.github\/workflows\/deploy-browser-mcp\.yml/);
+  assert.match(development, /uses: \.\/\.github\/workflows\/run-deploy-browser-mcp\.yml/);
   assert.match(development, /checks: read/);
   assert.match(development, /pull-requests: read/);
   assert.match(development, /profile: development/);
@@ -294,7 +294,7 @@ test("Browser MCP entry points authorize fixed profiles and share one trusted ex
   assert.match(preview, /PR validation/);
   assert.match(preview, /package-contracts/);
   assert.match(preview, /merge_sha/);
-  assert.match(preview, /uses: \.\/\.github\/workflows\/deploy-browser-mcp\.yml/);
+  assert.match(preview, /uses: \.\/\.github\/workflows\/run-deploy-browser-mcp\.yml/);
   assert.match(preview, /profile: preview/);
   assert.match(preview, /source_ref: \$\{\{ needs\.authorize\.outputs\.merge_sha \}\}/);
   assert.match(preview, /deployment_ref: main/);
@@ -313,4 +313,53 @@ test("Browser MCP entry points authorize fixed profiles and share one trusted ex
   assert.match(executor, /PR_NUMBER/);
   assert.match(executor, /checks\.listForRef/);
   assert.match(executor, /browser-mcp-\$\{\{ inputs\.profile \}\}-\$\{\{ github\.run_id \}\}/);
+});
+
+
+ 
+test("package public index files are consistent named re-export barrels", async () => {
+  const entrypoints = [
+    "packages/capabilities/ai/src/index.mjs",
+    "packages/capabilities/data/src/index.mjs",
+    "packages/capabilities/idea-tags/src/index.mjs",
+    "packages/capabilities/identity/src/index.mjs",
+    "packages/capabilities/turnstile/src/index.mjs",
+    "packages/platform/build/src/index.mjs",
+    "packages/platform/cli/src/index.mjs",
+    "packages/platform/contracts/src/index.mjs",
+    "packages/platform/deployment/src/index.mjs",
+    "packages/platform/migrations/src/index.mjs",
+    "packages/platform/orchestration/src/index.mjs",
+    "packages/platform/registry/src/index.mjs",
+    "packages/platform/testing/src/index.mjs",
+    "packages/providers/cloudflare-ai/src/index.mjs",
+    "packages/providers/cloudflare-deployment/src/index.mjs",
+    "packages/providers/cloudflare-turnstile/src/index.mjs",
+    "packages/providers/supabase-data/src/index.mjs",
+    "packages/providers/supabase-identity/src/index.mjs",
+    "packages/providers/supabase-migrations/src/index.mjs",
+    "packages/runtime/src/index.mjs"
+  ];
+  for (const file of entrypoints) {
+    const lines = (await source(file)).trim().split(/\r?\n/);
+    assert.ok(lines.length > 0, file + " must expose a public API.");
+    for (const line of lines) {
+      assert.match(line, /^export \{ [^}]+ \} from "\.\/[^"]+\.mjs";$/, file + " must contain only formatted named re-exports.");
+    }
+  }
+});
+
+test("every GitHub Actions workflow step has a descriptive name", async () => {
+  const directory = path.join(root, ".github/workflows");
+  const files = (await readdir(directory)).filter(file => /\.ya?ml$/.test(file)).sort();
+  for (const file of files) {
+    const lines = (await workflow(file)).split(/\r?\n/);
+    for (let index = 0; index < lines.length; index += 1) {
+      if (!/^      - /.test(lines[index])) continue;
+      const next = lines.findIndex((line, offset) => offset > index && /^      - /.test(line));
+      const block = lines.slice(index, next < 0 ? lines.length : next);
+      const named = /^      - name:/.test(lines[index]) || block.slice(1).some(line => /^        name:/.test(line));
+      assert.ok(named, file + ":" + (index + 1) + " has an unnamed workflow step: " + lines[index].trim());
+    }
+  }
 });

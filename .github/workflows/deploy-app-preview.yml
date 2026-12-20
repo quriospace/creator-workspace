@@ -18,7 +18,8 @@ jobs:
       base_sha: ${{ steps.target.outputs.base_sha }}
       merge_sha: ${{ steps.target.outputs.merge_sha }}
     steps:
-      - uses: actions/github-script@v7
+      - name: Authorize the Preview request and validate the exact PR revision
+        uses: actions/github-script@v7
         id: target
         with:
           script: |
@@ -80,7 +81,8 @@ jobs:
       issues: write
       pull-requests: write
     steps:
-      - uses: actions/github-script@v7
+      - name: Report the Preview deployment outcome on the PR
+        uses: actions/github-script@v7
         env:
           APP_ID: ${{ needs.authorize.outputs.app_id }}
           SOURCE_COMMIT: ${{ needs.authorize.outputs.merge_sha }}

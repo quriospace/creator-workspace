@@ -12,6 +12,10 @@ The CLI is the public command adapter. Standalone application commands resolve a
 
 Git/GitHub is deliberately outside these packages. The registry and orchestration receive an application selector and explicit execution inputs; they do not inspect branches, commits, PRs, actors, GitHub events or repository authorization. A future Git integration, if required, must be a separate capability rather than an implicit dependency of either layer.
 
+## Package public entrypoints
+
+Packages that expose a Node.js public API map the package root export to `src/index.mjs` (the contracts package retains its conditional `types`/`import` mapping). Each `src/index.mjs` is a stable barrel: one named re-export per line from a sibling implementation module. It contains no implementation logic or imports. Implementation lives in purpose-named modules such as `registry.mjs` and `orchestration.mjs`. Application and tool `worker/index.mjs` files are runtime entrypoints, not package API barrels, and are intentionally outside this convention.
+
 ## Standalone operations
 
     cw deploy --app idea-garden --profile preview --artifact packages/apps/idea-garden/dist
