@@ -1,4 +1,4 @@
-name: Validate package platform
+name: validate-packages.yml
 on:
   pull_request:
   push:
@@ -64,12 +64,12 @@ jobs:
           npm install --prefix packages/platform/cli --no-audit --no-fund
           node packages/platform/cli/scripts/install-local-dependencies.mjs packages/platform/cli
       - id: contracts
-        run: node scripts/validate-packages.mjs --contracts-only
+        run: node packages/platform/cli/bin/cw.mjs validate packages --contracts-only
       - id: lint
         name: Lint package workflows
         run: |
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
-          "$(go env GOPATH)/bin/actionlint" -color=false .github/workflows/validate-package-platform.yml .github/workflows/deploy-app-preview.yml .github/workflows/deploy-app.yml .github/workflows/deploy-app-production.yml .github/workflows/migrate-app.yml .github/workflows/migrate-app-preview.yml .github/workflows/migrate-app-production.yml .github/workflows/deploy-browser-mcp.yml .github/workflows/deploy-browser-mcp-preview.yml .github/workflows/cleanup-browser-mcp-preview.yml
+          "$(go env GOPATH)/bin/actionlint" -color=false .github/workflows/validate-packages.yml .github/workflows/deploy-app-preview.yml .github/workflows/deploy-app.yml .github/workflows/deploy-app-production.yml .github/workflows/migrate-app.yml .github/workflows/migrate-app-preview.yml .github/workflows/migrate-app-production.yml .github/workflows/deploy-browser-mcp.yml .github/workflows/deploy-browser-mcp-preview.yml .github/workflows/cleanup-browser-mcp-preview.yml
       - id: tests
         run: |
           npm test --prefix packages/platform/registry
@@ -92,7 +92,7 @@ jobs:
             else{const main=(await github.rest.git.getRef({...repo,ref:"heads/main"})).data.object.sha;if(main!==process.env.SHA){conclusion="failure";summary+="\\nmain advanced during package contract validation.";}}
             await github.rest.checks.update({...repo,check_run_id:Number(process.env.CHECK_ID),status:"completed",conclusion,completed_at:new Date().toISOString(),output:{title:"Package contracts "+conclusion,summary}});if(conclusion!=="success")core.setFailed("Package contract validation did not pass for the exact revision.");
   validate:
-    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'issue_comment' && github.event.issue.pull_request && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) && (github.event.comment.body == '/validate-workspace' || startsWith(github.event.comment.body, '/validate-package '))) }}
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'issue_comment' && github.event.issue.pull_request && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) && startsWith(github.event.comment.body, '/validate-package ')) }}
     runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
     permissions:
       actions: write
@@ -115,13 +115,10 @@ jobs:
             const repo={owner:context.repo.owner,repo:context.repo.repo};let pr=null,variant="must",sha="",base="",isPr=false,packageId="",runAll=false;
             if(context.eventName==="issue_comment"){
               const body=context.payload.comment.body;
-              if(body==="/validate-workspace"){variant="all";runAll=true;}
-              else{
-                const match=body.match(/^\/validate-package ([^\s]+)$/);
-                if(!match)throw new Error("Use /validate-package <tier-or-package-id> or /validate-workspace");
-                if(["must","browser","all"].includes(match[1]))variant=match[1];
-                else{packageId=match[1];variant="all";}
-              }
+              const match=body.match(/^\/validate-package ([^\s]+)$/);
+              if(!match)throw new Error("Use /validate-package <tier-or-package-id>");
+              if(["must","browser","all"].includes(match[1]))variant=match[1];
+              else{packageId=match[1];variant="all";}
               pr=(await github.rest.pulls.get({...repo,pull_number:context.issue.number})).data;
             }else{
               packageId=context.payload.inputs?.package_id||"";
@@ -169,12 +166,13 @@ jobs:
           APP_CONFIG_IDENTITY_TURNSTILE_SITE_KEY: 1x00000000000000000000AA
           APP_CONFIG_IDENTITY_HUB_URL: https://identity-hub-preview.quriospace.workers.dev
         run: |
-          npm install --prefix source/packages/platform/orchestration --no-audit --no-fund
-          node source/packages/platform/cli/scripts/install-local-dependencies.mjs source/packages/platform/orchestration
-          args=(--root source --base "$BASE" --head "$HEAD" --variant "$VARIANT")
+          npm install --prefix source/packages/platform/cli --no-audit --no-fund
+          node source/packages/platform/cli/scripts/install-local-dependencies.mjs source/packages/platform/cli
+          args=(--base "$BASE" --head "$HEAD" --variant "$VARIANT")
           if [ -n "$PACKAGE_ID" ]; then args+=(--package "$PACKAGE_ID"); fi
           if [ "$RUN_ALL" = "true" ]; then args+=(--all-packages); fi
-          node source/scripts/validate-packages.mjs "${args[@]}"
+          cd source
+          node packages/platform/cli/bin/cw.mjs validate packages "${args[@]}"
       - if: always() && steps.target.outputs.check != ''
         uses: actions/github-script@v7
         env:

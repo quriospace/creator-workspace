@@ -18,7 +18,7 @@ The package platform boundaries are:
 - `migrations`: explicit plan/apply operations;
 - `registry`: repository-local application and package discovery, manifest validation, local file: dependency resolution, affected-package selection and selector resolution;
 - `orchestration`: named end-to-end workflow definitions, stage contracts, operation sequencing, package validation execution and aggregate lifecycle results;
-- `cli`: thin `cw` adapter; standalone commands call operation packages directly, while named workflow commands call orchestration.
+- `cli`: thin `cw` adapter; standalone commands call operation packages directly, while named workflow and package-validation commands call orchestration.
 
 The request-time `packages/runtime` remains independent from platform operation executors. Provider packages own infrastructure-specific behavior. GitHub workflows own Git/PR/source-revision authorization, approvals, protected environments, concurrency, credentials and cross-job artifact transfer. Registry and orchestration must not depend on Git or GitHub context. Operation packages must not depend on registry, orchestration or CLI.
 

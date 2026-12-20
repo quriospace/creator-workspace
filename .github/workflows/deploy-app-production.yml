@@ -1,4 +1,4 @@
-name: Deploy app production
+name: deploy-app-production.yml
 on:
   workflow_dispatch:
     inputs:

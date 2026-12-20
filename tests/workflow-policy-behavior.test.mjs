@@ -31,19 +31,20 @@ function workflowFunction(source, name) {
   return vm.runInNewContext("(" + extractFunction(source, name) + ")");
 }
 
-test("package validation command has one comment handler and legacy workspace validation is dispatch-only", async () => {
-  const packageWorkflow = read(".github/workflows/validate-package-platform.yml");
+test("package validation and legacy workspace commands are routed to separate workflows", async () => {
+  const packageWorkflow = read(".github/workflows/validate-packages.yml");
   const legacyWorkflow = read(".github/workflows/validate-workspace.yml");
   assert.ok(packageWorkflow.includes("issue_comment:"));
   assert.ok(packageWorkflow.includes("OWNER"));
   assert.ok(packageWorkflow.includes("MEMBER"));
   assert.ok(packageWorkflow.includes("COLLABORATOR"));
   assert.ok(packageWorkflow.includes("github.event.issue.pull_request"));
-  assert.ok(packageWorkflow.includes("/validate-workspace"));
+  assert.ok(!packageWorkflow.includes("/validate-workspace"));
   assert.ok(packageWorkflow.includes("/validate-package ([^\\s]+)"));
   assert.ok(packageWorkflow.includes('packageId=match[1];variant="all"'));
-  assert.ok(!legacyWorkflow.includes("issue_comment:"));
-  assert.ok(!legacyWorkflow.includes("isAuthorizedValidationComment"));
+  assert.ok(legacyWorkflow.includes("issue_comment:"));
+  assert.ok(legacyWorkflow.includes("body === \"/validate-workspace\""));
+  assert.ok(!legacyWorkflow.includes("/validate-package"));
 });
 
 test("Preview authorization rejects closed issues, untrusted authors and near-match commands", () => {

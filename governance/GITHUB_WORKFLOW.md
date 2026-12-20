@@ -30,16 +30,16 @@ The build, package tests and bundle build run without Cloudflare credentials. On
 
 | File | Display name | Trigger | Responsibility |
 | --- | --- | --- | --- |
-| `.github/workflows/validate-package-platform.yml` | Validate package platform | Authorized `/validate-workspace` all checks for every package; `/validate-package must|browser|all` affected-package tier; `/validate-package <package-id>` package plus transitive dependents; manual `workflow_dispatch` | Validate exact PR HEAD or current `main` commit. Package-specific checks use a distinct check name and cannot authorize app deployment. |
-| `.github/workflows/validate-workspace.yml` | Legacy workspace validation | Manual `workflow_dispatch` only; no PR-comment command handler | Compatibility path pending legacy workflow retirement. |
+| `.github/workflows/validate-packages.yml` | `validate-packages.yml` | Authorized `/validate-package must|browser|all` affected-package tier; `/validate-package <package-id>` package plus transitive dependents; manual `workflow_dispatch` | Validate exact PR HEAD or current `main` commit through `cw validate packages`. Package-specific checks use a distinct check name and cannot authorize app deployment. |
+| `.github/workflows/validate-workspace.yml` | Validate workspace | Authorized `/validate-workspace` PR comment; manual `workflow_dispatch` for main validation (or compatibility PR dispatch) | Legacy workspace validation, retained temporarily until its separate retirement. |
 | `.github/workflows/deploy-preview.yml` | Deploy preview | Authorized `/deploy-preview` PR comment | Require PR validation for the exact current PR HEAD, build the prospective merge commit, deploy an isolated Preview and run smoke tests. |
-| `.github/workflows/deploy-app-preview.yml` | Deploy app preview | Authorized command `/deploy-app-preview <app>` | Authorize and deploy the exact PR revision through the shared package-app workflow, then post a success/failure summary on the PR. |
-| `.github/workflows/deploy-app.yml` | Deploy package application | Reusable `workflow_call` only | Shared Preview/Production executor; Preview builds, deploys and live-tests the same authorized PR merge revision using isolated Development credentials; Production requires exact Main and package validation. |
+| `.github/workflows/deploy-app-preview.yml` | `deploy-app-preview.yml` | Authorized command `/deploy-app-preview <app>` | Authorize and deploy the exact PR revision through the shared package-app workflow, then post a success/failure summary on the PR. |
+| `.github/workflows/deploy-app.yml` | `deploy-app.yml` | Reusable `workflow_call` only | Shared Preview/Production executor; Preview builds, deploys and live-tests the same authorized PR merge revision using isolated Development credentials; Production requires exact Main and package validation. |
 | `.github/workflows/deploy-production.yml` | Deploy production | Manual `workflow_dispatch` only | Require confirmation and Main validation for the exact current `main` SHA, then deploy through the Production environment. |
-| `.github/workflows/deploy-app-production.yml` | Deploy app production | Manual `workflow_dispatch` only | Require confirmation plus exact-commit Main validation and package-contracts before calling the shared package-app deployment workflow. |
-| `.github/workflows/migrate-app.yml` | Migrate app database | Reusable `workflow_call` only | Serialize migrations per environment; require package validation, and require Main validation for Production. |
-| `.github/workflows/migrate-app-preview.yml` | Migrate app Preview | Manual `workflow_dispatch` only | Fix the Development profile and require explicit `PLAN` or `MIGRATE` confirmation. |
-| `.github/workflows/migrate-app-production.yml` | Migrate app Production | Manual `workflow_dispatch` only | Fix the Production profile; require Main/package validation and Production environment approval. |
+| `.github/workflows/deploy-app-production.yml` | `deploy-app-production.yml` | Manual `workflow_dispatch` only | Require confirmation plus exact-commit Main validation and package-contracts before calling the shared package-app deployment workflow. |
+| `.github/workflows/migrate-app.yml` | `migrate-app.yml` | Reusable `workflow_call` only | Serialize migrations per environment; require package validation, and require Main validation for Production. |
+| `.github/workflows/migrate-app-preview.yml` | `migrate-app-preview.yml` | Manual `workflow_dispatch` only | Fix the Development profile and require explicit `PLAN` or `MIGRATE` confirmation. |
+| `.github/workflows/migrate-app-production.yml` | `migrate-app-production.yml` | Manual `workflow_dispatch` only | Fix the Production profile; require Main/package validation and Production environment approval. |
 | `.github/workflows/cleanup-preview.yml` | Cleanup Preview | Automatic `pull_request_target` closed event; manual `workflow_dispatch` with a PR number | Check Cloudflare for the PR-specific Preview and delete it if it exists, regardless of PR state or marker labels. |
 | `.github/workflows/create-release-tags.yml` | Create release tags | Automatic `pull_request_target` closed event; manual `workflow_dispatch` with a merged PR number | For merged PRs to `main`, create immutable release tags only after exact-HEAD PR validation succeeds; manual dispatch retries the same checks. |
 
@@ -58,15 +58,15 @@ Checks are commit-specific. A new PR commit needs a new successful `PR validatio
 
 ## Running validation
 
-For full package validation, comment exactly `/validate-workspace` on the open PR. For affected-package tiers, use `/validate-package must`, `/validate-package browser` or `/validate-package all`. To validate one package and every transitive local dependent, use `/validate-package <package-id>`; the package ID is its package name or declared Creator Workspace application ID. The package-platform workflow is the sole comment handler. The legacy workspace workflow is dispatch-only. The workflow checks out the exact PR HEAD, computes affected packages against the exact base and attaches the check to that HEAD.
+The legacy full-workspace command remains `/validate-workspace` until that workflow is retired. For package validation, use `/validate-package must`, `/validate-package browser` or `/validate-package all`. To validate one package and every transitive local dependent, use `/validate-package <package-id>`; the package ID is its package name or declared Creator Workspace application ID. The package workflow handles only `/validate-package` commands. The legacy workspace workflow remains the sole handler for `/validate-workspace` until it is retired. The workflow checks out the exact PR HEAD, computes affected packages against the exact base and attaches the check to that HEAD.
 
-For Main validation, open **Actions → Validate workspace → Run workflow**, keep the workflow ref set to `main`, and leave `pr_number` blank. The check is attached to the exact main SHA selected by the dispatch. The optional PR-number dispatch input remains available as a compatibility/manual path, but the supported PR command is `/validate-workspace`.
+For Main validation, open **Actions → validate-packages.yml → Run workflow**, keep the workflow ref set to `main`, and leave `pr_number` blank. The check is attached to the exact main SHA selected by the dispatch. The optional PR-number dispatch input remains available as a compatibility/manual path, but the supported PR command is `/validate-workspace`.
 
 Fork PRs are not currently eligible; the PR branch must be in this repository. Downstream actions use the most recently created matching check for the same commit.
 
 ## Preview procedure
 
-1. Comment exactly `/validate-workspace` and wait for **PR validation** to succeed on the current PR HEAD.
+1. Comment exactly `/validate-workspace` and wait for the legacy workspace validation check to succeed on the current PR HEAD.
 2. Comment exactly `/deploy-preview` on the open PR as an owner, member or collaborator.
    Requests for the same PR are serialized: an active deployment is not cancelled, and the exact-head freshness checks reject stale work.
 3. The workspace Preview workflow independently verifies the current PR HEAD and deploys with trusted configuration. The package-app Preview workflow uses `/deploy-app-preview <app>` and delegates to the reusable package-app workflow. It requires successful `PR validation` and `package-contracts` checks for the exact PR HEAD and confirms that the validated base is still current. It builds the prospective merge revision without credentials. The app-scoped deployment job checks out the exact same PR merge revision for the platform CLI, deployment package, provider, app manifest, Wrangler configuration and Worker source. It deploys the inspected build artifact and rechecks PR HEAD/base/merge plus exact-HEAD validation immediately before the credentialed step. Only that deployment step receives Development credentials; app-owned live tests run afterward without credentials while retaining the same concurrency lock. This deliberately gives authorized same-repository PR code access to isolated Development credentials so Preview tests integrated platform/provider/application changes. Never switch this checkout to `main` as a security hardening measure; isolate Development from Production instead. The command posts a success/failure PR comment with the application, source revision, Preview URL (when available), and job outcomes.
@@ -78,7 +78,7 @@ Fork PRs are not currently eligible; the PR branch must be in this repository. D
 Production deployment is never automatic.
 
 1. Merge only after the exact PR HEAD has a successful **PR validation** check and branch protection accepts it.
-2. After merge, dispatch **Validate workspace** from `main` with `pr_number` blank.
+2. After merge, dispatch `validate-packages.yml` from `main` with `pr_number` blank.
 3. Wait for **Main validation** to succeed on the exact current main commit.
 4. Dispatch **Deploy production** from `main` and set `confirm_production` to `true`.
 5. Production independently checks **Main validation**, checks main freshness before changing Worker secrets and again before deployment, then runs the configured smoke test. GitHub Production environment approvals remain in force.

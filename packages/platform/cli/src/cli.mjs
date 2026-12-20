@@ -2,7 +2,7 @@ export function parseArguments(argv) {
   const values = [...argv];
   const command = values.shift();
   let mode;
-  if (command === "apps" || command === "migrate") mode = values[0] && !values[0].startsWith("--") ? values.shift() : undefined;
+  if (["apps", "migrate", "validate"].includes(command)) mode = values[0] && !values[0].startsWith("--") ? values.shift() : undefined;
   if (command === "workflow") {
     mode = values.shift();
     if (mode === "migrate") {
@@ -15,7 +15,7 @@ export function parseArguments(argv) {
     const item = values[index];
     if (!item.startsWith("--")) throw new Error("Unexpected argument: " + item);
     const key = item.slice(2);
-    if (["json", "all", "require-migrations"].includes(key)) {
+    if (["json", "all", "require-migrations", "all-packages", "contracts-only"].includes(key)) {
       options[key] = true;
       continue;
     }
@@ -25,6 +25,7 @@ export function parseArguments(argv) {
   }
   const allowed = {
     apps: mode === "list" ? ["json"] : mode === "resolve" ? ["app", "json", "require-migrations"] : null,
+    validate: mode === "packages" ? ["variant", "base", "head", "package", "all-packages", "contracts-only", "json"] : null,
     build: ["app", "all", "json", "result-file", "env-file"],
     test: ["app", "all", "json", "result-file", "env-file"],
     "test:live": ["app", "profile", "json", "result-file", "env-file"],
@@ -36,6 +37,9 @@ export function parseArguments(argv) {
   if (!allowed) throw new Error("Unsupported command: " + String(command) + (command === "apps" ? " (use list or resolve)" : ""));
   for (const key of Object.keys(options)) if (!allowed.includes(key)) throw new Error("Unsupported option for " + command + ": --" + key);
   if (command === "migrate" && !["plan", "apply"].includes(mode)) throw new Error("Migration command must be plan or apply.");
+  if (command === "validate" && mode !== "packages") throw new Error("Validation command must be packages.");
+  if (command === "validate" && Boolean(options.base) !== Boolean(options.head)) throw new Error("Package validation requires both --base and --head.");
+  if (command === "validate" && options["all-packages"] && options.package) throw new Error("Use either --all-packages or --package, not both.");
   if (command === "apps" && mode === "resolve" && !options.app) throw new Error("Application resolution requires --app.");
   if (command === "apps" && mode === "resolve" && options["require-migrations"] && !options.app) throw new Error("Migration validation requires an application selector.");
   if (options.all && !["build", "test"].includes(command)) throw new Error("--all is supported only for build and test.");

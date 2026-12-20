@@ -1,4 +1,4 @@
-name: Deploy Browser MCP Development
+name: deploy-browser-mcp.yml
 on:
   workflow_dispatch:
     inputs:

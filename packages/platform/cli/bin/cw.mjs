@@ -5,7 +5,7 @@ import { writeFile, appendFile } from "node:fs/promises";
 import { parseArguments } from "../src/cli.mjs";
 import { loadEnvironment } from "../src/environment.mjs";
 import { discoverApplications, resolveApplication } from "@creator-workspace/platform-registry";
-import { runApplicationWorkflow } from "@creator-workspace/platform-orchestration";
+import { runApplicationWorkflow, validatePackages } from "@creator-workspace/platform-orchestration";
 import { buildApplication } from "@creator-workspace/platform-build";
 import { deployApplication } from "@creator-workspace/platform-deployment";
 import { runLocalTests, runLiveTests } from "@creator-workspace/platform-testing";
@@ -34,6 +34,25 @@ async function main() {
   try {
     parsed = parseArguments(process.argv.slice(2));
     const root = process.cwd();
+    if (parsed.command === "validate") {
+      const result = await validatePackages({
+        workspaceRoot: root,
+        variant: parsed.options.variant || "must",
+        base: parsed.options.base,
+        head: parsed.options.head,
+        packageId: parsed.options.package,
+        runAllPackages: Boolean(parsed.options["all-packages"]),
+        contractsOnly: Boolean(parsed.options["contracts-only"])
+      });
+      if (result.contractsOnly) {
+        process.stdout.write("Validated " + result.packages.length + " package declarations.\\n");
+      } else {
+        process.stdout.write("Selected " + result.selected.length + " package(s) for " + result.variant +
+          (result.packageId ? " and dependents of " + result.packageId : "") + ".\\n");
+      }
+      return;
+    }
+
     if (parsed.command === "apps") {
       if (parsed.mode === "list") {
         const applications = await discoverApplications({ workspaceRoot: root });

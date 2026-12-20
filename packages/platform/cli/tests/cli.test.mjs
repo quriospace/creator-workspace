@@ -18,6 +18,20 @@ test("parses application registry commands and workspace selectors", () => {
   assert.equal(parseArguments(["test", "--app", "idea-garden", "--env-file", ".env.preview"]).options["env-file"], ".env.preview");
 });
 
+test("parses package validation through the public CLI", () => {
+  assert.deepEqual(parseArguments(["validate", "packages", "--variant", "browser", "--base", "abc", "--head", "def"]), {
+    command: "validate", mode: "packages", options: { variant: "browser", base: "abc", head: "def" }
+  });
+  assert.deepEqual(parseArguments(["validate", "packages", "--package", "@creator-workspace/example"]), {
+    command: "validate", mode: "packages", options: { package: "@creator-workspace/example" }
+  });
+  assert.deepEqual(parseArguments(["validate", "packages", "--all-packages", "--contracts-only"]), {
+    command: "validate", mode: "packages", options: { "all-packages": true, "contracts-only": true }
+  });
+  assert.throws(() => parseArguments(["validate", "packages", "--base", "abc"]), /both --base and --head/);
+  assert.throws(() => parseArguments(["validate", "packages", "--package", "x", "--all-packages"]), /either --all-packages or --package/);
+});
+
 test("parses named workflow commands and security-separated stages", () => {
   assert.deepEqual(parseArguments(["workflow", "deploy", "--stage", "prepare", "--profile", "preview", "--app", "idea-garden"]), {
     command: "workflow", mode: "deploy", options: { stage: "prepare", profile: "preview", app: "idea-garden" }

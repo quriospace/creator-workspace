@@ -8,7 +8,7 @@ The platform has three distinct layers:
 - **Operation packages** implement one operation each: build, local/live test, deployment or migration. They are independently callable and must not depend on the registry, orchestration, CLI or GitHub.
 - **Workflow orchestration** coordinates named end-to-end workflows and package validation execution. It owns operation order, stage names, stage-to-operation mapping, lifecycle events, aggregate results, and the package-check execution engine. It calls operation packages and the registry; it does not implement their work.
 
-The CLI is an adapter. Standalone commands resolve an application through the registry and call the operation package directly. Named workflow commands resolve through the registry and invoke orchestration. For package validation, the registry discovers package manifests, validates owner-declared checks, resolves local file: dependency edges and selects affected packages plus their dependents; orchestration installs and executes those packages' declared scripts. The `all` tier is derived as the deduplicated union of every declared check group, never stored in package manifests.
+The CLI is the public command adapter. Standalone application commands resolve an application through the registry and call the operation package directly. Named workflow commands resolve through the registry and invoke orchestration. Package validation is exposed as `cw validate packages`; the CLI calls the orchestration package public export, while registry discovery and package-owned check declarations remain separate. For package validation, the registry discovers package manifests, validates owner-declared checks, resolves local file: dependency edges and selects affected packages plus their dependents; orchestration installs and executes those packages' declared scripts. The `all` tier is derived as the deduplicated union of every declared check group, never stored in package manifests.
 
 Git/GitHub is deliberately outside these packages. The registry and orchestration receive an application selector and explicit execution inputs; they do not inspect branches, commits, PRs, actors, GitHub events or repository authorization. A future Git integration, if required, must be a separate capability rather than an implicit dependency of either layer.
 
@@ -25,7 +25,7 @@ Git/GitHub is deliberately outside these packages. The registry and orchestratio
            v
     deployment provider
 
-The same applies to cw build, cw test, cw test:live and cw migrate plan|apply. These commands do not pass through orchestration. Another trusted program can import the operation package directly and provide an application directory and explicit inputs without using the registry at all.
+The same applies to cw build, cw test, cw test:live and cw migrate plan|apply. Package validation uses `cw validate packages --variant must|browser|all`, `--package <package-id>`, or `--all-packages`; exact comparison revisions are supplied with `--base` and `--head`. Use `--contracts-only` to validate declarations without running package scripts. These commands do not pass through orchestration. Another trusted program can import the operation package directly and provide an application directory and explicit inputs without using the registry at all.
 
 ## Named end-to-end workflows
 

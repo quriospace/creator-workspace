@@ -203,15 +203,16 @@ test("migration semantics live in platform and PostgreSQL mechanics live in prov
 });
 
 test("package validation declarations and workflow syntax remain checked", async () => {
- const validation=await workflow("validate-package-platform.yml");
+ const validation=await workflow("validate-packages.yml");
  assert.match(validation,/actionlint/);assert.ok(validation.includes(".github/workflows/deploy-browser-mcp.yml"));assert.match(validation,/--contracts-only/);assert.match(validation,/--package/);assert.match(validation,/workflow_dispatch/);assert.match(validation,/package_id/);
 });
 
 test("package validation is split between registry discovery and orchestration execution", async () => {
   const registry = await source("packages/platform/registry/src/index.mjs");
   const engine = await source("packages/platform/orchestration/src/package-validation.mjs");
-  const wrapper = await source("scripts/validate-packages.mjs");
-  const packageWorkflow = await workflow("validate-package-platform.yml");
+  const cli = await source("packages/platform/cli/bin/cw.mjs");
+  const cliParser = await source("packages/platform/cli/src/cli.mjs");
+  const packageWorkflow = await workflow("validate-packages.yml");
   const legacy = await workflow("validate-workspace.yml");
   assert.match(registry, /discoverValidationPackages/);
   assert.match(registry, /selectAffectedValidationPackages/);
@@ -219,14 +220,18 @@ test("package validation is split between registry discovery and orchestration e
   assert.match(engine, /discoverValidationPackages/);
   assert.match(engine, /selectAffectedValidationPackages/);
   assert.match(engine, /spawnSync/);
-  assert.match(wrapper, /validatePackages/);
-  assert.doesNotMatch(wrapper, /spawnSync|readdirSync|readFileSync/);
+  assert.match(cli, /validatePackages/);
+  assert.match(cliParser, /validate: mode === "packages"/);
+  assert.doesNotMatch(cli, /packages\/platform\/orchestration\/src\/package-validation/);
+  assert.doesNotMatch(cli, /scripts\/validate-packages/);
   assert.match(packageWorkflow, /--package/);
   assert.match(packageWorkflow, /package_id/);
   assert.match(packageWorkflow, /all_packages/);
   assert.match(packageWorkflow, /--all-packages/);
   assert.match(packageWorkflow, /runAll=true/);
-  assert.doesNotMatch(legacy, /issue_comment:/);
+  assert.match(legacy, /issue_comment:/);
+  assert.match(legacy, /body === \"\\/validate-workspace\"/);
+  assert.doesNotMatch(packageWorkflow, /validate-workspace/);
 });
 
 test("registry, operation packages and orchestration have one-way dependencies", async () => {

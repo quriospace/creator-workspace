@@ -1,4 +1,4 @@
-name: Migrate application database
+name: migrate-app.yml
 on:
   workflow_call:
     inputs:

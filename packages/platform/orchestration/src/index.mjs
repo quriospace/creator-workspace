@@ -99,3 +99,5 @@ export async function runApplicationWorkflow({
     results: Object.freeze(results)
   });
 }
+
+export { validatePackages } from "./package-validation.mjs";

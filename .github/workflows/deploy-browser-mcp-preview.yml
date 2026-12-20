@@ -1,4 +1,4 @@
-name: Deploy browser MCP Preview
+name: deploy-browser-mcp-preview.yml
 on:
   issue_comment:
     types: [created]

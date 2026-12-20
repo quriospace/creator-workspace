@@ -210,7 +210,7 @@ Keep the existing runtime composition API cohesive and independent from platform
 ## 6. GitHub automation
 
 Update only package-based automation:
-- `.github/workflows/validate-package-platform.yml`
+- `.github/workflows/validate-packages.yml`
 - `.github/workflows/deploy-app-preview.yml`
 - add a package Production deployment workflow (do not repurpose the legacy `deploy-production.yml`);
 - `.github/workflows/migrate-app.yml`.

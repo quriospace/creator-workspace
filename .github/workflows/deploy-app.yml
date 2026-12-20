@@ -1,4 +1,4 @@
-name: Deploy package application
+name: deploy-app.yml
 on:
   workflow_call:
     inputs:
