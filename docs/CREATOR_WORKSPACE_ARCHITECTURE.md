@@ -101,11 +101,11 @@ The operation sequence is:
 2. Inspect and upload the resulting artifact.
 3. Enter the protected target GitHub Environment.
 4. Revalidate the exact source revision and operation authorization.
-5. Deploy the artifact using trusted platform/provider code and trusted profile configuration.
+5. For package-app Preview, deploy using platform/provider/application code from the exact authorized PR merge revision and trusted profile configuration; only this deployment step receives isolated Development credentials.
 6. Run app-owned live tests without deployment credentials.
 7. Record a structured result.
 
-The deployment package accepts an already-built artifact. It never invokes an application build or lifecycle hook while deployment credentials are present. For PR Preview, the workflow uses the trusted main-branch application manifest, provider and deployment configuration while deploying the artifact built from the exact PR merge revision.
+The deployment package accepts an already-built artifact. It never invokes an application build or lifecycle hook while deployment credentials are present. For PR Preview, the workflow builds and tests the exact prospective PR merge revision without credentials, then deploys its inspected artifact using platform/provider/application code from that same authorized merge revision. Only the deployment step receives Development credentials; same-repository PR contributors are therefore trusted with isolated Development resources, never Production resources.
 
 Database migrations are explicit plan/apply operations. They are never part of build, deploy, application startup or Preview deployment. Plan is read-only. Apply uses provider-level serialization, transactional migrations and checksums to reject edits to already-applied migrations.
 
@@ -130,13 +130,13 @@ Capabilities expose reusable application services. They do not own deployment, G
 
 ## GitHub deployment workflow reuse
 
-Package-app Preview and Production use thin, policy-specific entry points backed by `.github/workflows/deploy-app.yml`. The reusable workflow owns the shared application operation orchestration. Preview remains split into build, trusted deployment and credential-free live-test jobs: the build uses the exact prospective PR merge revision, while deployment checks out the PR base revision for the CLI, provider implementation and application deployment configuration, stages the validated artifact, and rechecks PR freshness before using Development credentials. Production keeps build, deploy and live verification in one protected Production job so environment approval is not duplicated; its source and trusted revisions are the exact validated `main` commit. The migration entry points continue to use their separate reusable migration executor because migration has a distinct operation contract and authorization flow.
+Package-app Preview and Production use thin, policy-specific entry points backed by `.github/workflows/deploy-app.yml`. The reusable workflow owns the shared application operation orchestration. Preview remains split into build, deployment and credential-free live-test jobs: the build uses the exact prospective PR merge revision, and deployment checks out that same authorized merge revision for the CLI, provider implementation and application deployment configuration, stages the validated artifact, and rechecks PR freshness before using Development credentials. Production keeps build, deploy and live verification in one protected Production job so environment approval is not duplicated; its source and trusted revisions are the exact validated `main` commit. The migration entry points continue to use their separate reusable migration executor because migration has a distinct operation contract and authorization flow.
 
 ## Security invariants
 
 - No secrets in manifests, build output, artifacts, logs or operation results.
 - Application build/test/live-test code never receives deployment credentials.
-- Deployment provider code and provider configuration used in credentialed jobs come from the trusted base revision.
+- Package-app Preview deployment code comes from the exact authorized PR merge revision and receives Development credentials only in the deployment step; Development credentials/resources must be isolated and safe for same-repository PR-controlled code. Production deployment code comes from the exact validated `main` revision inside the protected Production environment.
 - Runtime bindings are allowlisted by the trusted profile; deployment credentials are never runtime bindings.
 - All app-declared filesystem paths are relative and contained; artifact inspection rejects symlinks and prohibited secret/config paths.
 - No implicit Production defaults; every deployment/migration selects a profile.

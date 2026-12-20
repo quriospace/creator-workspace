@@ -1,6 +1,6 @@
 # Platform System Redesign — Implementation Plan
 
-**Status:** Approved implementation direction; execution tracked by the pull request checklist.  
+**Status:** Implemented in [PR #64](https://github.com/quriospace/creator-workspace-kit/pull/64); package-platform validation passed on the current PR head. Preview deployment and operator verification are complete for the current application flow. Production deployment, Production migrations and live Production resource isolation checks remain intentionally unperformed.  
 **Baseline:** `main` at `9ce7931c5caae845c9e09bf731bc197689e8b9aa`.  
 **Scope:** Replace the current package-based platform operation system as one coordinated change. Do not preserve its v1 internal APIs merely for compatibility.
 
@@ -301,3 +301,8 @@ Keep the existing Supabase package names in this v2 implementation. Renaming bot
 ### Workflow binding configuration
 
 Application selection is now package-contract driven and the workflow no longer hard-codes a list of eligible application paths. Runtime binding values still use the existing explicit Development/Production GitHub environment variable and secret names for Idea Garden and Identity Hub. Do not infer that the environment-value registry is fully generic: migrating it to a single application-keyed secret/variable map requires a coordinated GitHub Environment settings change, so it is intentionally not silently substituted in this PR.
+
+
+## Implementation status
+
+The package-based platform redesign is implemented in PR #64. The current PR head passed the `package-contracts` validation workflow ([run 50557885716](https://github.com/quriospace/creator-workspace-kit/actions/runs/50557885716)). Identity Hub Preview deployment and its live test succeeded ([run 50557966677](https://github.com/quriospace/creator-workspace-kit/actions/runs/50557966677)); the operator has since confirmed that the Preview application flow is functional. The report job in that deployment run failed to publish its PR comment with HTTP 403 even though deployment and live testing succeeded. The report job now requests both `issues: write` and `pull-requests: write`; because issue-comment workflows load from the default branch, that permission adjustment can only be exercised after the PR is merged. No Production deployment or migration has been performed. Development/Production protection and resource isolation still require final operator verification.

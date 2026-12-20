@@ -23,6 +23,8 @@ test("package application deployment entry points delegate to one reusable workf
 
 test("Preview reports success and failure back to the PR", () => {
   assert.ok(preview.includes("  report:"));
+  assert.ok(preview.includes("      issues: write"));
+  assert.ok(preview.includes("      pull-requests: write"));
   assert.ok(preview.includes("needs: [authorize, deploy]"));
   assert.ok(preview.includes("always()"));
   assert.ok(preview.includes("actions: read"));
