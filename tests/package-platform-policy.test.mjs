@@ -268,7 +268,7 @@ test("GitHub delegates application sequencing to shared workflow stages", async 
 
 test("package workflow display names are human-readable and Browser MCP is explicitly Development", async () => {
   const expected = {"validate-packages.yml":"Validate packages","deploy-app-preview.yml":"Deploy app preview","deploy-app-production.yml":"Deploy app production","deploy-app.yml":"Deploy app","migrate-app.yml":"Migrate app","migrate-app-preview.yml":"Migrate app preview","migrate-app-production.yml":"Migrate app production","deploy-browser-mcp-development.yml":"Deploy browser MCP development","deploy-browser-mcp-preview.yml":"Deploy browser MCP preview","cleanup-browser-mcp-preview.yml":"Cleanup browser MCP preview"};
-  for (const [file,label] of Object.entries(expected)) assert.ok((await workflow(file)).startsWith("name: "+label+"\\n"), file+" display name");
+  for (const [file,label] of Object.entries(expected)) assert.ok((await workflow(file)).startsWith("name: "+label+"\n"), file+" display name");
   const development=await workflow("deploy-browser-mcp-development.yml");
   assert.match(development,/confirm_development/);assert.doesNotMatch(development,/confirm_production/);
 });
