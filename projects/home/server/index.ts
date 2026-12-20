@@ -1,2 +1,0 @@
-import type {ProjectModule} from "./contract.js";
-export const project:ProjectModule={kind:"project",id:"home",routes:[{method:"GET",path:"/",handler:({buildType,projects})=>Response.json({schema_version:1,buildType,display_name:"Curious Creator",tagline:"A space for projects, experiments and ideas, made one curious step at a time.",bio:"A place to explore questions, learn by making and share what you discover.",location:"",projects})}]};
