@@ -145,13 +145,19 @@ test("artifact manifests bind identity, revision and hashes and are verified bef
   assert.match(deployment, /verifyArtifactManifest/);
 });
 
-test("operation journal records start and terminal state and CLI writes structured failures", async () => {
+test("orchestration and CLI preserve application selection, journal lifecycle and structured failures", async () => {
   const contracts = await source("packages/platform/contracts/src/operations.mjs");
   const cli = await source("packages/platform/cli/bin/cw.mjs");
+  const orchestration = await source("packages/platform/orchestration/src/index.mjs");
+  const environment = await source("packages/platform/cli/src/environment.mjs");
   assert.match(contracts, /appendOperationEvent/);
-  assert.match(cli, /status: "started"/);
-  assert.match(cli, /status: "failure"/);
+  assert.match(orchestration, /discoverApplications/);
+  assert.match(orchestration, /resolveApplication/);
+  assert.match(orchestration, /all && !\["build", "test"\]/);
+  assert.match(cli, /event\.phase === "completed"/);
+  assert.match(cli, /event\.phase === "failed" \? "failure"/);
   assert.match(cli, /status: "failure", startedAt/);
+  assert.match(environment, /\.\.\.fileValues, \.\.\.baseEnvironment/);
 });
 
 test("migration connectivity errors include actionable Supabase pooler guidance", async () => {
