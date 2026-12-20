@@ -1,4 +1,4 @@
-name: migrate-app-production.yml
+name: Migrate app production
 on:
   workflow_dispatch:
     inputs:

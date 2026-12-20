@@ -8,9 +8,9 @@ Browser MCP is an independent developer tool and has two Development deployment 
 
 | Workflow | Trigger | Source and purpose |
 | --- | --- | --- |
-| **Deploy Browser MCP Development** (`.github/workflows/deploy-browser-mcp.yml`) | Manual dispatch from `main`, with `confirm_development=true` | Builds and deploys the current `main` package to the stable shared Worker. |
-| **Deploy browser MCP Preview** (`.github/workflows/deploy-browser-mcp-preview.yml`) | Authorized `/deploy-browser-mcp-preview` PR comment | Builds the exact PR merge revision and deploys a dedicated Worker and OAuth KV namespace. |
-| **Cleanup browser MCP Preview** (`.github/workflows/cleanup-browser-mcp-preview.yml`) | Automatic PR-close event | Deletes that PR's Worker and OAuth KV namespace. |
+| **Deploy browser MCP development** (`.github/workflows/deploy-browser-mcp-development.yml`) | Manual dispatch from `main`, with `confirm_development=true` | Builds and deploys the current `main` package to the stable shared Worker. |
+| **Deploy browser MCP preview** (`.github/workflows/deploy-browser-mcp-preview.yml`) | Authorized `/deploy-browser-mcp-preview` PR comment | Builds the exact PR merge revision and deploys a dedicated Worker and OAuth KV namespace. |
+| **Cleanup browser MCP preview** (`.github/workflows/cleanup-browser-mcp-preview.yml`) | Automatic PR-close event | Deletes that PR's Worker and OAuth KV namespace. |
 
 Both deployment workflows use the same `Development` GitHub Environment and require `BROWSER_MCP_ALLOWED_DOMAINS`. Set it in **Settings → Environments → Development → Environment variables** as a comma-separated list of exact DNS hostnames, for example `staging.example.com,app.example.test`. Do not include schemes, ports, paths, wildcards, IP addresses or single-label hosts. Subdomains must be listed separately. An empty or invalid list blocks deployment and Worker startup. The Worker passes these hostnames to Playwright MCP's network `allowedOrigins` request interception and blocks service workers; browser requests to other hosts are aborted.
 
@@ -30,16 +30,16 @@ The build, package tests and bundle build run without Cloudflare credentials. On
 
 | File | Display name | Trigger | Responsibility |
 | --- | --- | --- | --- |
-| `.github/workflows/validate-packages.yml` | `validate-packages.yml` | Authorized `/validate-package must|browser|all` affected-package tier; `/validate-package <package-id>` package plus transitive dependents; manual `workflow_dispatch` | Validate exact PR HEAD or current `main` commit through `cw validate packages`. Package-specific checks use a distinct check name and cannot authorize app deployment. |
+| `.github/workflows/validate-packages.yml` | Validate packages | Authorized `/validate-package must|browser|all` affected-package tier; `/validate-package <package-id>` package plus transitive dependents; manual `workflow_dispatch` | Validate exact PR HEAD or current `main` commit through `cw validate packages`. Package-specific checks use a distinct check name and cannot authorize app deployment. |
 | `.github/workflows/validate-workspace.yml` | Validate workspace | Authorized `/validate-workspace` PR comment; manual `workflow_dispatch` for main validation (or compatibility PR dispatch) | Legacy workspace validation, retained temporarily until its separate retirement. |
 | `.github/workflows/deploy-preview.yml` | Deploy preview | Authorized `/deploy-preview` PR comment | Require PR validation for the exact current PR HEAD, build the prospective merge commit, deploy an isolated Preview and run smoke tests. |
-| `.github/workflows/deploy-app-preview.yml` | `deploy-app-preview.yml` | Authorized command `/deploy-app-preview <app>` | Authorize and deploy the exact PR revision through the shared package-app workflow, then post a success/failure summary on the PR. |
-| `.github/workflows/deploy-app.yml` | `deploy-app.yml` | Reusable `workflow_call` only | Shared Preview/Production executor; Preview builds, deploys and live-tests the same authorized PR merge revision using isolated Development credentials; Production requires exact Main and package validation. |
+| `.github/workflows/deploy-app-preview.yml` | Deploy app preview | Authorized command `/deploy-app-preview <app>` | Authorize and deploy the exact PR revision through the shared package-app workflow, then post a success/failure summary on the PR. |
+| `.github/workflows/deploy-app.yml` | Deploy app | Reusable `workflow_call` only | Shared Preview/Production executor; Preview builds, deploys and live-tests the same authorized PR merge revision using isolated Development credentials; Production requires exact Main and package validation. |
 | `.github/workflows/deploy-production.yml` | Deploy production | Manual `workflow_dispatch` only | Require confirmation and Main validation for the exact current `main` SHA, then deploy through the Production environment. |
-| `.github/workflows/deploy-app-production.yml` | `deploy-app-production.yml` | Manual `workflow_dispatch` only | Require confirmation plus exact-commit Main validation and package-contracts before calling the shared package-app deployment workflow. |
-| `.github/workflows/migrate-app.yml` | `migrate-app.yml` | Reusable `workflow_call` only | Serialize migrations per environment; require package validation, and require Main validation for Production. |
-| `.github/workflows/migrate-app-preview.yml` | `migrate-app-preview.yml` | Manual `workflow_dispatch` only | Fix the Development profile and require explicit `PLAN` or `MIGRATE` confirmation. |
-| `.github/workflows/migrate-app-production.yml` | `migrate-app-production.yml` | Manual `workflow_dispatch` only | Fix the Production profile; require Main/package validation and Production environment approval. |
+| `.github/workflows/deploy-app-production.yml` | Deploy app production | Manual `workflow_dispatch` only | Require confirmation plus exact-commit Main validation and package-contracts before calling the shared package-app deployment workflow. |
+| `.github/workflows/migrate-app.yml` | Migrate app | Reusable `workflow_call` only | Serialize migrations per environment; require package validation, and require Main validation for Production. |
+| `.github/workflows/migrate-app-preview.yml` | Migrate app preview | Manual `workflow_dispatch` only | Fix the Development profile and require explicit `PLAN` or `MIGRATE` confirmation. |
+| `.github/workflows/migrate-app-production.yml` | Migrate app production | Manual `workflow_dispatch` only | Fix the Production profile; require Main/package validation and Production environment approval. |
 | `.github/workflows/cleanup-preview.yml` | Cleanup Preview | Automatic `pull_request_target` closed event; manual `workflow_dispatch` with a PR number | Check Cloudflare for the PR-specific Preview and delete it if it exists, regardless of PR state or marker labels. |
 | `.github/workflows/create-release-tags.yml` | Create release tags | Automatic `pull_request_target` closed event; manual `workflow_dispatch` with a merged PR number | For merged PRs to `main`, create immutable release tags only after exact-HEAD PR validation succeeds; manual dispatch retries the same checks. |
 
@@ -60,7 +60,7 @@ Checks are commit-specific. A new PR commit needs a new successful `PR validatio
 
 The legacy full-workspace command remains `/validate-workspace` until that workflow is retired. For package validation, use `/validate-package must`, `/validate-package browser` or `/validate-package all`. To validate one package and every transitive local dependent, use `/validate-package <package-id>`; the package ID is its package name or declared Creator Workspace application ID. The package workflow handles only `/validate-package` commands. The legacy workspace workflow remains the sole handler for `/validate-workspace` until it is retired. The workflow checks out the exact PR HEAD, computes affected packages against the exact base and attaches the check to that HEAD.
 
-For Main validation, open **Actions → validate-packages.yml → Run workflow**, keep the workflow ref set to `main`, and leave `pr_number` blank. The check is attached to the exact main SHA selected by the dispatch. The optional PR-number dispatch input remains available as a compatibility/manual path, but the supported PR command is `/validate-workspace`.
+For Main validation, open **Actions → Validate packages → Run workflow**, keep the workflow ref set to `main`, and leave `pr_number` blank. The check is attached to the exact main SHA selected by the dispatch. The optional PR-number dispatch input remains available as a compatibility/manual path, but the supported PR command is `/validate-workspace`.
 
 Fork PRs are not currently eligible; the PR branch must be in this repository. Downstream actions use the most recently created matching check for the same commit.
 
@@ -78,7 +78,7 @@ Fork PRs are not currently eligible; the PR branch must be in this repository. D
 Production deployment is never automatic.
 
 1. Merge only after the exact PR HEAD has a successful **PR validation** check and branch protection accepts it.
-2. After merge, dispatch `validate-packages.yml` from `main` with `pr_number` blank.
+2. After merge, dispatch **Validate packages** from `main` with `pr_number` blank.
 3. Wait for **Main validation** to succeed on the exact current main commit.
 4. Dispatch **Deploy production** from `main` and set `confirm_production` to `true`.
 5. Production independently checks **Main validation**, checks main freshness before changing Worker secrets and again before deployment, then runs the configured smoke test. GitHub Production environment approvals remain in force.

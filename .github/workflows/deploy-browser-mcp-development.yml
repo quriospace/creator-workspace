@@ -1,4 +1,4 @@
-name: deploy-browser-mcp.yml
+name: Deploy browser MCP development
 on:
   workflow_dispatch:
     inputs:
@@ -28,7 +28,7 @@ jobs:
       - name: Lint Browser MCP deployment workflows
         run: |
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
-          "$(go env GOPATH)/bin/actionlint" -color=false .github/workflows/deploy-browser-mcp.yml .github/workflows/deploy-browser-mcp-preview.yml .github/workflows/cleanup-browser-mcp-preview.yml
+          "$(go env GOPATH)/bin/actionlint" -color=false .github/workflows/deploy-browser-mcp-development.yml .github/workflows/deploy-browser-mcp-preview.yml .github/workflows/cleanup-browser-mcp-preview.yml
       - name: Install package dependencies without deployment credentials
         run: npm install --prefix packages/tools/browser-mcp --no-audit --no-fund
       - name: Test Browser MCP package without deployment credentials

@@ -17,7 +17,7 @@
   },
   "creatorWorkspaceValidation": {
     "watch": [
-      ".github/workflows/deploy-browser-mcp.yml",
+      ".github/workflows/deploy-browser-mcp-development.yml",
       ".github/workflows/deploy-browser-mcp-preview.yml",
       ".github/workflows/cleanup-browser-mcp-preview.yml",
       "governance/BROWSER_EXECUTION_DIRECTION.md",

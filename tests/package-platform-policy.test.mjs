@@ -204,7 +204,7 @@ test("migration semantics live in platform and PostgreSQL mechanics live in prov
 
 test("package validation declarations and workflow syntax remain checked", async () => {
  const validation=await workflow("validate-packages.yml");
- assert.match(validation,/actionlint/);assert.ok(validation.includes(".github/workflows/deploy-browser-mcp.yml"));assert.match(validation,/--contracts-only/);assert.match(validation,/--package/);assert.match(validation,/workflow_dispatch/);assert.match(validation,/package_id/);
+ assert.match(validation,/actionlint/);assert.ok(validation.includes(".github/workflows/deploy-browser-mcp-development.yml"));assert.match(validation,/--contracts-only/);assert.match(validation,/--package/);assert.match(validation,/workflow_dispatch/);assert.match(validation,/package_id/);
 });
 
 test("package validation is split between registry discovery and orchestration execution", async () => {
@@ -263,4 +263,12 @@ test("GitHub delegates application sequencing to shared workflow stages", async 
   assert.match(migration, /workflow migrate "\$MIGRATION_OPERATION"/);
   assert.doesNotMatch(shared, /cw\.mjs (?:test|build|deploy|test:live) --app/);
   assert.doesNotMatch(migration, /\.github\/scripts\/resolve-app/);
+});
+
+
+test("package workflow display names are human-readable and Browser MCP is explicitly Development", async () => {
+  const expected = {"validate-packages.yml":"Validate packages","deploy-app-preview.yml":"Deploy app preview","deploy-app-production.yml":"Deploy app production","deploy-app.yml":"Deploy app","migrate-app.yml":"Migrate app","migrate-app-preview.yml":"Migrate app preview","migrate-app-production.yml":"Migrate app production","deploy-browser-mcp-development.yml":"Deploy browser MCP development","deploy-browser-mcp-preview.yml":"Deploy browser MCP preview","cleanup-browser-mcp-preview.yml":"Cleanup browser MCP preview"};
+  for (const [file,label] of Object.entries(expected)) assert.ok((await workflow(file)).startsWith("name: "+label+"\\n"), file+" display name");
+  const development=await workflow("deploy-browser-mcp-development.yml");
+  assert.match(development,/confirm_development/);assert.doesNotMatch(development,/confirm_production/);
 });

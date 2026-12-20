@@ -1,4 +1,4 @@
-name: cleanup-browser-mcp-preview.yml
+name: Cleanup browser MCP preview
 on:
   pull_request:
     types: [closed]

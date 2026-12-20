@@ -1,4 +1,4 @@
-name: migrate-app-preview.yml
+name: Migrate app preview
 on:
   workflow_dispatch:
     inputs:
