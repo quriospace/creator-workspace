@@ -4,7 +4,7 @@ set -euo pipefail
 usage() {
   cat <<'EOF'
 Usage:
-  cherry-pick-pr.sh <PR_NUMBER> [START_COMMIT] [OPTIONS]
+  apply-pr-changes.sh <PR_NUMBER> [START_COMMIT] [OPTIONS]
 
 Arguments:
   PR_NUMBER              GitHub PR number
@@ -21,27 +21,27 @@ Options:
 Examples:
 
   # Entire PR
-  ./cherry-pick-pr.sh 52
+  ./apply-pr-changes.sh 52
 
   # Start from a specific PR commit (inclusive)
-  ./cherry-pick-pr.sh 52 abc1234
+  ./apply-pr-changes.sh 52 abc1234
 
   # Using named argument
-  ./cherry-pick-pr.sh 52 --start-commit abc1234
+  ./apply-pr-changes.sh 52 --start-commit abc1234
 
   # Multiple paths
-  ./cherry-pick-pr.sh 52 \
+  ./apply-pr-changes.sh 52 \
     --include-path src/ \
     --include-path tests/ \
     --include-path package.json
 
   # Extension filtering
-  ./cherry-pick-pr.sh 52 \
+  ./apply-pr-changes.sh 52 \
     --include-ext '^(js|ts|json)$' \
     --exclude-ext '^(lock|snap)$'
 
   # Combined filtering
-  ./cherry-pick-pr.sh 52 abc1234 \
+  ./apply-pr-changes.sh 52 abc1234 \
     --include-path src/ \
     --include-path .github/ \
     --include-ext '^(json|yml|yaml)$' \

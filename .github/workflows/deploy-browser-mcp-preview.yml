@@ -85,6 +85,7 @@ jobs:
       group: cloudflare-browser-mcp-preview
       cancel-in-progress: false
     permissions:
+      checks: read
       contents: read
       pull-requests: read
     steps:
@@ -124,7 +125,7 @@ jobs:
           import { readFileSync, writeFileSync } from "node:fs";
           const id=process.env.OAUTH_KV_NAMESPACE_ID||"";
           if(!/^[a-fA-F0-9]{32}$/.test(id))throw new Error("Development OAuth KV namespace ID is missing or invalid.");
-          if(!process.env.TURNSTILE_SITE_KEY||!process.env.TURNSTILE_SECRET_KEY||!process.env.MCP_OAUTH_PASSPHRASE)throw new Error("Development Browser MCP Turnstile/passphrase configuration is incomplete.");
+          if(!process.env.TURNSTILE_SITE_KEY||!process.env.TURNSTILE_SECRET_KEY||!process.env.MCP_OAUTH_PASSPHRASE||process.env.MCP_OAUTH_PASSPHRASE.length<32)throw new Error("Development Browser MCP Turnstile/passphrase configuration is incomplete or the passphrase is too short.");
           const file="packages/tools/browser-mcp/wrangler.preview.jsonc";
           const config=JSON.parse(readFileSync(file,"utf8"));
           config.previews.kv_namespaces=[{binding:"OAUTH_KV",id}];

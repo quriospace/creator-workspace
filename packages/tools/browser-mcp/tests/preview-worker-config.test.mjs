@@ -18,6 +18,8 @@ test("Browser MCP is a dedicated Preview-only Worker", () => {
 
 test("deployment keeps Browser Run and OAuth secrets in the trusted deploy job", () => {
   assert.match(workflow, /environment: Development/);
+  assert.match(workflow, /  deploy:[\\s\\S]*?permissions:\\n      checks: read/);
+  assert.match(workflow, /MCP_OAUTH_PASSPHRASE.length<32/);
   assert.match(workflow, /DEVELOPMENT_OAUTH_KV_NAMESPACE_ID/);
   assert.match(workflow, /DEVELOPMENT_MCP_OAUTH_PASSPHRASE/);
   assert.match(workflow, /DEVELOPMENT_TURNSTILE_SECRET_KEY/);
