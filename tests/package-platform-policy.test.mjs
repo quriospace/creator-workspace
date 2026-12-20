@@ -154,7 +154,7 @@ test("operation journal records start and terminal state and CLI writes structur
   assert.match(contracts, /appendOperationEvent/);
   assert.match(cli, /status: "started"/);
   assert.match(cli, /status: "failure"/);
-  assert.match(cli, /status: "failure", startedAt/);
+  assert.match(cli, /status: "failure",\s+startedAt/);
 });
 
 test("migration connectivity errors include actionable Supabase pooler guidance", async () => {
@@ -232,7 +232,7 @@ test("GitHub delegates application sequencing to shared workflow stages", async 
   assert.match(shared, /workflow deploy --stage prepare/);
   assert.match(shared, /workflow deploy --stage deploy/);
   assert.match(shared, /workflow deploy --stage verify/);
-  assert.match(migration, /workflow migrate "\\$MIGRATION_OPERATION"/);
+  assert.match(migration, /workflow migrate "\$MIGRATION_OPERATION"/);
   assert.doesNotMatch(shared, /cw\.mjs (?:test|build|deploy|test:live) --app/);
   assert.doesNotMatch(migration, /\.github\/scripts\/resolve-app/);
 });
