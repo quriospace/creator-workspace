@@ -19,16 +19,16 @@ async function main() {
     contractsOnly: process.argv.includes("--contracts-only")
   });
   if (result.contractsOnly) {
-    process.stdout.write("Validated " + result.packages.length + " package declarations.\\n");
+    process.stdout.write("Validated " + result.packages.length + " package declarations.\n");
   } else {
     process.stdout.write("Selected " + result.selected.length + " package(s) for " + variant +
-      (packageId ? " and dependents of " + packageId : "") + ".\\n");
+      (packageId ? " and dependents of " + packageId : "") + ".\n");
   }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   main().catch(error => {
-    process.stderr.write((error.stack || String(error)) + "\\n");
+    process.stderr.write((error.stack || String(error)) + "\n");
     process.exitCode = 1;
   });
 }

@@ -24,9 +24,11 @@
       "governance/PREVIEW_ENVIRONMENT.md"
     ],
     "groups": {
-      "must": ["test", "build"],
-      "browser": [],
-      "all": ["test", "build"]
+      "must": [
+        "test",
+        "build"
+      ],
+      "browser": []
     }
   }
 }
