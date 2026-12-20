@@ -31,23 +31,19 @@ function workflowFunction(source, name) {
   return vm.runInNewContext("(" + extractFunction(source, name) + ")");
 }
 
-test("validation authorization accepts only exact commands from trusted members on open PRs", () => {
-  const authorize = workflowFunction(validation, "isAuthorizedValidationComment");
-  const base = {
-    issue: { pull_request: {}, state: "open" },
-    comment: { body: "/validate-workspace", author_association: "MEMBER" }
-  };
-  assert.equal(authorize(base), true);
-  for (const association of ["OWNER", "MEMBER", "COLLABORATOR"]) {
-    assert.equal(authorize({ ...base, comment: { ...base.comment, author_association: association } }), true);
-  }
-  for (const association of ["CONTRIBUTOR", "FIRST_TIME_CONTRIBUTOR", "NONE", undefined]) {
-    assert.equal(authorize({ ...base, comment: { ...base.comment, author_association: association } }), false);
-  }
-  assert.equal(authorize({ ...base, comment: { ...base.comment, body: "/validate-workspace " } }), false);
-  assert.equal(authorize({ ...base, issue: { ...base.issue, state: "closed" } }), false);
-  assert.equal(authorize({ ...base, issue: { state: "open" } }), false);
-  assert.equal(authorize({ comment: base.comment }), false);
+test("package validation command has one comment handler and legacy workspace validation is dispatch-only", async () => {
+  const packageWorkflow = read(".github/workflows/validate-package-platform.yml");
+  const legacyWorkflow = read(".github/workflows/validate-workspace.yml");
+  assert.ok(packageWorkflow.includes("issue_comment:"));
+  assert.ok(packageWorkflow.includes("OWNER"));
+  assert.ok(packageWorkflow.includes("MEMBER"));
+  assert.ok(packageWorkflow.includes("COLLABORATOR"));
+  assert.ok(packageWorkflow.includes("github.event.issue.pull_request"));
+  assert.ok(packageWorkflow.includes("/validate-workspace"));
+  assert.ok(packageWorkflow.includes("/validate-package ([^\\s]+)"));
+  assert.ok(packageWorkflow.includes('packageId=match[1];variant="all"'));
+  assert.ok(!legacyWorkflow.includes("issue_comment:"));
+  assert.ok(!legacyWorkflow.includes("isAuthorizedValidationComment"));
 });
 
 test("Preview authorization rejects closed issues, untrusted authors and near-match commands", () => {

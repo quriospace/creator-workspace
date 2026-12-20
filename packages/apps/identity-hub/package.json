@@ -103,11 +103,7 @@
         "test",
         "build"
       ],
-      "browser": [],
-      "all": [
-        "test",
-        "build"
-      ]
+      "browser": []
     }
   }
 }

@@ -30,7 +30,8 @@ The build, package tests and bundle build run without Cloudflare credentials. On
 
 | File | Display name | Trigger | Responsibility |
 | --- | --- | --- | --- |
-| `.github/workflows/validate-workspace.yml` | Validate workspace | Authorized `/validate-workspace` PR comment; manual `workflow_dispatch` for main validation (or compatibility PR dispatch) | Validate the exact PR HEAD or current `main` commit. |
+| `.github/workflows/validate-package-platform.yml` | Validate package platform | Authorized `/validate-workspace` full run; `/validate-package must|browser|all` affected-package tier; `/validate-package <package-id>` package plus transitive dependents; manual `workflow_dispatch` | Validate exact PR HEAD or current `main` commit. Package-specific checks use a distinct check name and cannot authorize app deployment. |
+| `.github/workflows/validate-workspace.yml` | Legacy workspace validation | Manual `workflow_dispatch` only; no PR-comment command handler | Compatibility path pending legacy workflow retirement. |
 | `.github/workflows/deploy-preview.yml` | Deploy preview | Authorized `/deploy-preview` PR comment | Require PR validation for the exact current PR HEAD, build the prospective merge commit, deploy an isolated Preview and run smoke tests. |
 | `.github/workflows/deploy-app-preview.yml` | Deploy app preview | Authorized command `/deploy-app-preview <app>` | Authorize and deploy the exact PR revision through the shared package-app workflow, then post a success/failure summary on the PR. |
 | `.github/workflows/deploy-app.yml` | Deploy package application | Reusable `workflow_call` only | Shared Preview/Production executor; Preview builds, deploys and live-tests the same authorized PR merge revision using isolated Development credentials; Production requires exact Main and package validation. |
@@ -57,7 +58,7 @@ Checks are commit-specific. A new PR commit needs a new successful `PR validatio
 
 ## Running validation
 
-For PR validation, comment exactly `/validate-workspace` on the open PR as an owner, member or collaborator. The workflow runs from trusted `main`, checks out the PR's exact HEAD, detects the PR diff against its merge base and creates the **PR validation** check on that HEAD. Only the exact command is accepted; extra words do not trigger it.
+For full package validation, comment exactly `/validate-workspace` on the open PR. For affected-package tiers, use `/validate-package must`, `/validate-package browser` or `/validate-package all`. To validate one package and every transitive local dependent, use `/validate-package <package-id>`; the package ID is its package name or declared Creator Workspace application ID. The package-platform workflow is the sole comment handler. The legacy workspace workflow is dispatch-only. The workflow checks out the exact PR HEAD, computes affected packages against the exact base and attaches the check to that HEAD.
 
 For Main validation, open **Actions → Validate workspace → Run workflow**, keep the workflow ref set to `main`, and leave `pr_number` blank. The check is attached to the exact main SHA selected by the dispatch. The optional PR-number dispatch input remains available as a compatibility/manual path, but the supported PR command is `/validate-workspace`.
 

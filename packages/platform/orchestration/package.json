@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.mjs",
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./package-validation": "./src/package-validation.mjs"
   },
   "dependencies": {
     "@creator-workspace/platform-registry": "file:../registry",

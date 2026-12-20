@@ -6,9 +6,9 @@ The platform has three distinct layers:
 
 - **Application registry** discovers contract-v2 applications from repository-local roots, validates their manifests and resolves IDs or paths. It does not execute operations.
 - **Operation packages** implement one operation each: build, local/live test, deployment or migration. They are independently callable and must not depend on the registry, orchestration, CLI or GitHub.
-- **Workflow orchestration** coordinates named end-to-end workflows. It owns operation order, stage names, stage-to-operation mapping, lifecycle events and aggregate results. It calls operation packages; it does not implement their work.
+- **Workflow orchestration** coordinates named end-to-end workflows and package validation execution. It owns operation order, stage names, stage-to-operation mapping, lifecycle events, aggregate results, and the package-check execution engine. It calls operation packages and the registry; it does not implement their work.
 
-The CLI is an adapter. Standalone commands resolve an application through the registry and call the operation package directly. Named workflow commands resolve through the registry and invoke orchestration.
+The CLI is an adapter. Standalone commands resolve an application through the registry and call the operation package directly. Named workflow commands resolve through the registry and invoke orchestration. For package validation, the registry discovers package manifests, validates owner-declared checks, resolves local file: dependency edges and selects affected packages plus their dependents; orchestration installs and executes those packages' declared scripts. The `all` tier is derived as the deduplicated union of every declared check group, never stored in package manifests.
 
 Git/GitHub is deliberately outside these packages. The registry and orchestration receive an application selector and explicit execution inputs; they do not inspect branches, commits, PRs, actors, GitHub events or repository authorization. A future Git integration, if required, must be a separate capability rather than an implicit dependency of either layer.
 
