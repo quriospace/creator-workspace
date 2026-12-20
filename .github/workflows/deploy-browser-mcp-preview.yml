@@ -68,7 +68,7 @@ jobs:
       profile: preview
       source_ref: ${{ needs.authorize.outputs.merge_sha }}
       deployment_ref: main
-      pull_request_number: ${{ needs.authorize.outputs.pr_number }}
+      pull_request_number: ${{ fromJSON(needs.authorize.outputs.pr_number) }}
       expected_head: ${{ needs.authorize.outputs.head_sha }}
       expected_base: ${{ needs.authorize.outputs.base_sha }}
       expected_merge: ${{ needs.authorize.outputs.merge_sha }}

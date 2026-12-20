@@ -13,9 +13,7 @@ jobs:
     if: ${{ github.ref == 'refs/heads/main' }}
     uses: ./.github/workflows/deploy-browser-mcp.yml
     permissions:
-      checks: read
       contents: read
-      pull-requests: read
     with:
       profile: development
       source_ref: ${{ github.sha }}
