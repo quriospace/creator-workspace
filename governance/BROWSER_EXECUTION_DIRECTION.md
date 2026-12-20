@@ -13,7 +13,7 @@ Browser MCP is a standalone developer tool package at `packages/tools/browser-mc
 
 There are two Development deployment modes:
 
-1. **Shared service:** `.github/workflows/deploy-browser-mcp.yml` deploys the `main` revision manually to the stable `creator-workspace-browser-mcp` Worker. It is the general-purpose MCP service for day-to-day browser testing.
+1. **Shared service:** `.github/workflows/deploy-browser-mcp-development.yml` deploys the `main` revision manually to the stable `creator-workspace-browser-mcp` Worker. It is the general-purpose MCP service for day-to-day browser testing.
 2. **PR Preview:** `.github/workflows/deploy-browser-mcp-preview.yml` handles `/deploy-browser-mcp-preview` comments. It builds the exact authorized PR merge revision without credentials, then deploys that artifact using trusted `main` deployment configuration to a PR-specific Worker and OAuth KV namespace. The close workflow deletes those PR resources.
 
 The shared service has a persistent OAuth KV namespace. Each PR Preview has its own OAuth KV namespace and Worker. Both use the same Development GitHub Environment, Browser Run binding, Turnstile configuration, passphrase and mandatory domain allowlist. Neither is a Production deployment. Consumer applications continue to deploy independently.
@@ -34,7 +34,7 @@ Use synthetic, disposable, non-sensitive browser content. Do not connect persona
 
 ## Deployment and verification
 
-For the shared service, dispatch **Deploy Browser MCP Development** from `main` and set `confirm_development` to true. The workflow tests and builds the `main` package without credentials, then deploys the stable Worker using the protected Development environment.
+For the shared service, dispatch **Deploy browser MCP development** from `main` and set `confirm_development` to true. The workflow tests and builds the `main` package without credentials, then deploys the stable Worker using the protected Development environment.
 
 For a package change, comment `/deploy-browser-mcp-preview` on an authorized same-repository PR targeting `main`. The workflow requires successful exact-HEAD `PR validation` and `package-contracts`, builds the exact PR merge revision without credentials, rechecks PR freshness, and deploys with trusted `main` configuration. The per-PR Worker and OAuth namespace are removed when the PR closes.
 
