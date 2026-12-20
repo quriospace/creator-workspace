@@ -6,9 +6,13 @@ import test from "node:test";
 const root = path.resolve(import.meta.dirname, "..");
 const config = JSON.parse(readFileSync(path.join(root, "wrangler.preview.jsonc"), "utf8"));
 const workflow = readFileSync(path.resolve(root, "../../..", ".github/workflows/deploy-browser-mcp-preview.yml"), "utf8");
+const cleanup = readFileSync(path.resolve(root, "../../..", ".github/workflows/cleanup-browser-mcp-preview.yml"), "utf8");
 
 test("Browser MCP is a dedicated Preview-only Worker", () => {
   assert.equal(config.name, "creator-workspace-browser-mcp-preview");
+  assert.match(workflow, /config.name="creator-workspace-browser-mcp-pr-\+"\+prNumber/);
+  assert.match(workflow, /cloudflare-browser-mcp-preview-pr-\$\{\{ needs.authorize.outputs.pr_number \}\}/);
+  assert.match(cleanup, /workers\/scripts\/\$\{NAME\}/);
   assert.equal(config.main, "./dist/_worker.js");
   assert.equal(config.previews.browser.binding, "BROWSER");
   assert.deepEqual(config.previews.durable_objects.bindings, [{ name: "MCP_OBJECT", class_name: "WorkspaceMCP" }]);

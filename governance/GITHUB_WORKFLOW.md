@@ -11,7 +11,8 @@
 | migrate-app-preview.yml | Manual dispatch | Explicit Development migration plan/apply. |
 | migrate-app-production.yml | Manual dispatch | Explicit Production migration plan/apply with protected environment. |
 | migrate-app.yml | Reusable workflow | Shared package migration executor. |
-| deploy-browser-mcp-preview.yml | Authorized /deploy-browser-mcp-preview command | Build the standalone Browser MCP package without credentials, then deploy its inspected bundle with trusted configuration and Development-only credentials. |
+| deploy-browser-mcp-preview.yml | Authorized /deploy-browser-mcp-preview command | Build the standalone Browser MCP package without credentials, then deploy a per-PR Worker with trusted configuration and Development-only credentials. |
+| cleanup-browser-mcp-preview.yml | PR closed | Delete that PR\u2019s isolated Browser MCP Worker from the Development account. |
 
 ## Validation
 

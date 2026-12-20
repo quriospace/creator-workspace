@@ -11,7 +11,7 @@ The browser automation service is a standalone developer tool package at package
 - OAuth KV binding: OAUTH_KV
 - Public health endpoint: /mcp/health
 
-The service is Preview-only. It has a dedicated Preview deployment workflow and Development resources. There is no Production deployment path. Consumer applications deploy independently through the package application workflows.
+The service is Preview-only. It has a dedicated per-PR Preview deployment workflow and a matching PR-close cleanup workflow. Each PR receives its own Worker name; deployment and cleanup share a per-PR concurrency group. It uses Development resources and has no Production deployment path. Consumer applications deploy independently through the package application workflows.
 
 ## Security
 
