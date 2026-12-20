@@ -13,6 +13,7 @@ jobs:
       pull-requests: read
     outputs:
       app_id: ${{ steps.target.outputs.app_id }}
+      application: ${{ steps.target.outputs.application }}
       head_sha: ${{ steps.target.outputs.head_sha }}
       base_sha: ${{ steps.target.outputs.base_sha }}
       merge_sha: ${{ steps.target.outputs.merge_sha }}
@@ -26,7 +27,6 @@ jobs:
             if(!match)throw new Error("Usage: /deploy-app-preview <application-id|packages/apps/<application>>");
             const selector=command.slice("/deploy-app-preview ".length);
             const appId=selector.startsWith("packages/apps/")?selector.slice("packages/apps/".length):selector;
-            const appPath="packages/apps/"+appId;
             const {data:pr}=await github.rest.pulls.get({owner:context.repo.owner,repo:context.repo.repo,pull_number:context.issue.number});
             const repository=context.repo.owner+"/"+context.repo.repo;
             if(pr.state!=="open"||pr.merged||pr.base.ref!=="main"||pr.base.repo?.full_name!==repository||pr.head.repo?.full_name!==repository)throw new Error("Preview requires an open same-repository PR targeting main.");
@@ -53,13 +53,13 @@ jobs:
             if(fresh.head.sha!==pr.head.sha||fresh.base.sha!==pr.base.sha)throw new Error("PR changed after validation.");
             if(pr.mergeable!==true||!pr.merge_commit_sha)throw new Error("GitHub has not produced a clean prospective merge commit.");
             const validatedBase=base;
-            core.setOutput("app_id",appId);core.setOutput("head_sha",pr.head.sha);core.setOutput("base_sha",validatedBase);core.setOutput("merge_sha",pr.merge_commit_sha);
+            core.setOutput("app_id",appId);core.setOutput("application",selector);core.setOutput("head_sha",pr.head.sha);core.setOutput("base_sha",validatedBase);core.setOutput("merge_sha",pr.merge_commit_sha);
   deploy:
     needs: authorize
     if: ${{ needs.authorize.result == 'success' }}
     uses: ./.github/workflows/deploy-app.yml
     with:
-      application: packages/apps/${{ needs.authorize.outputs.app_id }}
+      application: ${{ needs.authorize.outputs.application }}
       profile: preview
       source_ref: ${{ needs.authorize.outputs.merge_sha }}
       pull_request_number: ${{ github.event.issue.number }}

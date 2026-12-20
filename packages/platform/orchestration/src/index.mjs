@@ -25,9 +25,10 @@ const WORKFLOWS = Object.freeze({
   }),
   migrate: Object.freeze({
     stages: Object.freeze({
-      execute: Object.freeze(["migrate:plan", "migrate:apply"])
+      plan: Object.freeze(["migrate:plan"]),
+      apply: Object.freeze(["migrate:apply"])
     }),
-    order: Object.freeze(["execute"])
+    order: Object.freeze(["plan", "apply"])
   })
 });
 
@@ -37,8 +38,8 @@ export function planWorkflowStages({ workflow, stage = "all", operation } = {}) 
   if (!definition) throw new Error("Unsupported application workflow: " + String(workflow));
   if (workflow === "migrate") {
     if (!["plan", "apply"].includes(operation)) throw new Error("Migration workflow requires an explicit plan or apply operation.");
-    if (stage !== "all" && stage !== "execute") throw new Error("Migration workflow supports only the execute stage.");
-    return Object.freeze([operation === "plan" ? "migrate:plan" : "migrate:apply"]);
+    if (stage !== "all" && stage !== operation) throw new Error("Migration workflow stage must match the explicit " + operation + " operation.");
+    return definition.stages[operation];
   }
   if (stage === "all") return Object.freeze(definition.order.flatMap(name => definition.stages[name]));
   const selected = definition.stages[stage];

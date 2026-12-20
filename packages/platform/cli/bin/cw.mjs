@@ -30,6 +30,7 @@ async function writeResult(file, result) {
 async function main() {
   const startedAt = new Date().toISOString();
   let parsed, operation = null, applicationDirectory = process.cwd(), profile = null, sourceCommit = process.env.SOURCE_COMMIT || null;
+  let activeJournalPath = null, activeOperationId = null, activeApplicationId = null;
   try {
     parsed = parseArguments(process.argv.slice(2));
     const root = process.cwd();
@@ -65,19 +66,25 @@ async function main() {
       applicationDirectory = event.application.root;
       const journalPath = environment.CW_OPERATION_JOURNAL || path.join(applicationDirectory, ".creator-workspace", "operations.jsonl");
       const status = event.phase === "completed" ? event.result.status : event.phase === "failed" ? "failure" : "started";
+      activeJournalPath = journalPath;
+      activeOperationId = event.operationId;
+      activeApplicationId = event.application.application.id;
       await appendOperationEvent(journalPath, {
         operationId: event.operationId,
         operation: event.operation,
         applicationId: event.application.application.id,
         profile,
         sourceCommit,
-        status
+        status,
+        diagnostic: event.error ? safeMessage(event.error) : undefined
       });
+      if (event.phase === "completed" || event.phase === "failed") activeOperationId = null;
     };
 
     if (parsed.command === "workflow") {
       const workflow = parsed.mode.startsWith("migrate:") ? "migrate" : parsed.mode;
       const migrationOperation = parsed.mode.startsWith("migrate:") ? parsed.mode.slice("migrate:".length) : undefined;
+      operation = workflow === "deploy" ? "deploy" : "migrate:" + migrationOperation;
       const stage = parsed.options.stage || "all";
       const result = await runApplicationWorkflow({
         workflow,
@@ -106,10 +113,43 @@ async function main() {
       migrate: runMigrations
     };
     operation = parsed.command === "migrate" ? "migrate:" + parsed.mode : parsed.command;
+    if (parsed.options.all) {
+      const applications = await discoverApplications({ workspaceRoot: root });
+      if (!applications.length) throw new Error("No applications were discovered for --all.");
+      const results = [];
+      for (const app of applications) {
+        applicationDirectory = app.root;
+        const operationId = randomUUID();
+        const journalPath = environment.CW_OPERATION_JOURNAL || path.join(app.root, ".creator-workspace", "operations.jsonl");
+        activeJournalPath = journalPath;
+        activeOperationId = operationId;
+        activeApplicationId = app.application.id;
+        await appendOperationEvent(journalPath, { operationId, operation, applicationId: app.application.id, profile, sourceCommit, status: "started" });
+        try {
+          const handler = parsed.command === "build" ? buildApplication : runLocalTests;
+          const result = await handler({ applicationDirectory: app.root, artifactDirectory: app.artifactDirectory, environment, sourceCommit, operationId });
+          await appendOperationEvent(journalPath, { operationId, operation, applicationId: app.application.id, profile, sourceCommit, status: result.status, completedAt: result.completedAt });
+          activeOperationId = null;
+          results.push(result);
+        } catch (error) {
+          const message = safeMessage(error);
+          try { await appendOperationEvent(journalPath, { operationId, operation, applicationId: app.application.id, profile, sourceCommit, status: "failure", diagnostic: message }); } catch {}
+          activeOperationId = null;
+          throw error;
+        }
+      }
+      const aggregate = { operation, status: "success", applications: results.map(result => result.application), results };
+      await writeResult(parsed.options["result-file"], aggregate);
+      output(aggregate, parsed.options.json);
+      return;
+    }
     const app = await resolveApplication({ workspaceRoot: root, selector: parsed.options.app });
     applicationDirectory = app.root;
     const operationId = randomUUID();
     const journalPath = environment.CW_OPERATION_JOURNAL || path.join(app.root, ".creator-workspace", "operations.jsonl");
+    activeJournalPath = journalPath;
+    activeOperationId = operationId;
+    activeApplicationId = app.application.id;
     await appendOperationEvent(journalPath, { operationId, operation, applicationId: app.application.id, profile, sourceCommit, status: "started" });
     const options = {
       applicationDirectory: app.root,
@@ -123,16 +163,20 @@ async function main() {
       ? await handlers.migrate({ ...options, mode: parsed.mode })
       : await handlers[parsed.command](options);
     await appendOperationEvent(journalPath, { operationId, operation, applicationId: app.application.id, profile, sourceCommit, status: result.status, completedAt: result.completedAt });
+    activeOperationId = null;
     await writeResult(parsed.options["result-file"], result);
     output(result, parsed.options.json);
   } catch (error) {
     const message = safeMessage(error);
+    if (activeJournalPath && activeOperationId) {
+      try { await appendOperationEvent(activeJournalPath, { operationId: activeOperationId, operation, applicationId: activeApplicationId || "unknown", profile, sourceCommit, status: "failure", diagnostic: message }); } catch {}
+    }
     process.stderr.write("[cw] " + message + "\n");
     if (parsed?.options?.["result-file"] && operation) {
       const failure = createOperationResult({
         operationId: randomUUID(),
         operation,
-        application: { id: path.basename(applicationDirectory).replace(/[^a-z0-9-]/g, "") || "unknown" },
+        application: { id: activeApplicationId || path.basename(applicationDirectory).replace(/[^a-z0-9-]/g, "") || "unknown" },
         profile: ["preview", "production"].includes(profile) ? profile : null,
         sourceCommit,
         status: "failure",

@@ -58,7 +58,14 @@ jobs:
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
           "$(go env GOPATH)/bin/actionlint" -color=false .github/workflows/validate-package-platform.yml .github/workflows/deploy-app-preview.yml .github/workflows/deploy-app.yml .github/workflows/deploy-app-production.yml .github/workflows/migrate-app.yml .github/workflows/migrate-app-preview.yml .github/workflows/migrate-app-production.yml .github/workflows/deploy-browser-mcp.yml .github/workflows/deploy-browser-mcp-preview.yml .github/workflows/cleanup-browser-mcp-preview.yml
       - id: tests
-        run: node --test tests/package-validation.test.mjs tests/package-platform-policy.test.mjs tests/app-deployment-environments.test.mjs
+        run: |
+          npm install --prefix packages/platform/registry --no-audit --no-fund
+          npm install --prefix packages/platform/orchestration --no-audit --no-fund
+          npm install --prefix packages/platform/cli --no-audit --no-fund
+          npm test --prefix packages/platform/registry
+          npm test --prefix packages/platform/orchestration
+          npm test --prefix packages/platform/cli
+          node --test tests/package-validation.test.mjs tests/package-platform-policy.test.mjs tests/app-deployment-environments.test.mjs
       - if: always() && steps.target.outputs.check_id != ''
         uses: actions/github-script@v7
         env:

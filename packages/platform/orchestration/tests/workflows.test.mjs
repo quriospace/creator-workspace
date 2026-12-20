@@ -11,7 +11,7 @@ test("deploy workflow has one canonical E2E sequence", () => {
 
 test("migration workflow requires explicit plan or apply intent", () => {
   assert.deepEqual(planWorkflowStages({ workflow: "migrate", operation: "plan" }), ["migrate:plan"]);
-  assert.deepEqual(planWorkflowStages({ workflow: "migrate", operation: "apply", stage: "execute" }), ["migrate:apply"]);
+  assert.deepEqual(planWorkflowStages({ workflow: "migrate", operation: "apply", stage: "apply" }), ["migrate:apply"]);
   assert.throws(() => planWorkflowStages({ workflow: "migrate" }), /explicit plan or apply/);
 });
 

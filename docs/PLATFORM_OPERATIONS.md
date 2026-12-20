@@ -1,6 +1,40 @@
 # Platform operations
 
-The package platform is operated from an application package. Install the app's declared dependencies, then use its npm scripts or the `cw` CLI.
+The package platform can be operated from an application package or repository root. Install the app's declared dependencies, then use its npm scripts or the `cw` CLI. The CLI discovers managed applications from the current repository; it does not scan installed dependencies.
+
+## Workspace discovery and local environment
+
+From the repository root, list applications discovered in `packages/apps/` and `apps/`, or in configured application roots:
+
+```sh
+node packages/platform/cli/bin/cw.mjs apps list
+node packages/platform/cli/bin/cw.mjs build --app idea-garden
+node packages/platform/cli/bin/cw.mjs test --all
+node packages/platform/cli/bin/cw.mjs build --all
+```
+
+Discovery checks the repository root itself for an application contract and the direct child directories of the default roots. It does not recursively scan arbitrary directories, `node_modules`, installed kit dependencies, capabilities or providers. A consumer can add `creator-workspace.config.json`:
+
+```json
+{
+  "applications": {
+    "roots": ["apps", "services"]
+  }
+}
+```
+
+Each root must be a safe repository-relative path and contains direct application directories. Application IDs must be unique. `--app` accepts an application ID or its repository-relative/absolute path. `--all` is deliberately limited to sequential build and local-test operations; deploy and migration always require one explicitly selected application. A multi-app operation stops at the first failure.
+
+The CLI loads `.env` from the current working directory by default, or a selected file with `--env-file .env.preview`; `CW_ENV_FILE` can select the default file. Shell-provided variables always override file values. The parser supports simple `KEY=value`, `export KEY=value`, quoted values and comments; it does not perform variable expansion. Environment files must be regular non-symlink files. `.env` and `.env.*` are ignored by Git (except `.env.example`), and secrets must never be committed. Build commands receive only the application's declared build-environment allowlist; local tests receive a restricted non-secret environment; deployment/live-test/migration operations receive the explicitly selected local environment.
+
+Example local operations:
+
+```sh
+node packages/platform/cli/bin/cw.mjs deploy --app idea-garden --profile preview --artifact packages/apps/idea-garden/dist --env-file .env.preview
+node packages/platform/cli/bin/cw.mjs migrate plan --app idea-garden --profile preview --env-file .env.preview
+```
+
+For an independent consumer repository whose root package is itself an application, run `cw apps list`, `cw build` and other commands from that repository root after installing the platform CLI dependency. A standalone repository can also configure `applications.roots` for multiple applications.
 
 ## Local operations
 
@@ -19,6 +53,18 @@ APP_CONFIG_IDENTITY_HUB_URL=https://identity-hub-preview.quriospace.workers.dev 
 ```
 
 The app owns its build script, test files and Worker source. `cw` writes append-only operation lifecycle events to `.creator-workspace/operations.jsonl` (override with `CW_OPERATION_JOURNAL` (a path contained within the application package)) and writes a structured failure result when `--result-file` is supplied. This is an audit/recovery record, not an automatic retry engine: inspect the last event and rerun only after confirming the operation is safe to repeat. The platform runs declared commands, filters build environment variables to the app's explicit allowlist and inspects the artifact and every declared deployment source directory for missing entries, symlinks and prohibited secret/config paths. Worker source directories packaged by Wrangler are declared as `creatorWorkspace.deployment.sourceDirectories` and are included alongside `dist/` in Preview artifacts.
+
+## End-to-end workflows
+
+Standalone commands such as cw build, cw test, cw deploy and cw migrate call their operation packages directly after application resolution. Use a named workflow when you want the complete lifecycle coordinated by the platform:
+
+    cw workflow deploy --app idea-garden --profile preview
+    cw workflow migrate plan --app idea-garden --profile preview
+    cw workflow migrate apply --app idea-garden --profile preview
+
+The deploy workflow defines three stages: prepare runs local tests then builds; deploy publishes the previously built and verified artifact; verify runs live tests. A local invocation runs all stages in order. GitHub invokes the same stages in separate jobs so build/test and live verification remain credential-free and only the deployment job receives Development or protected Production credentials. GitHub retains revision authorization, environment approvals, permissions, concurrency and cross-job artifact transfer.
+
+The CLI loads .env by default, or a selected file through --env-file; shell environment variables take precedence. Environment files must be regular non-symlink files, support simple assignments, export syntax, quotes and comments, and are never printed. Keep secrets out of source control.
 
 ## Deployments
 
