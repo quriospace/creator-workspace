@@ -25,8 +25,8 @@ export function parseArguments(argv) {
   }
   const allowed = {
     apps: mode === "list" ? ["json"] : mode === "resolve" ? ["app", "json", "require-migrations"] : null,
-    build: ["app", "json", "result-file", "env-file"],
-    test: ["app", "json", "result-file", "env-file"],
+    build: ["app", "all", "json", "result-file", "env-file"],
+    test: ["app", "all", "json", "result-file", "env-file"],
     "test:live": ["app", "profile", "json", "result-file", "env-file"],
     deploy: ["app", "profile", "artifact", "json", "result-file", "env-file"],
     migrate: ["app", "profile", "json", "result-file", "env-file"],
