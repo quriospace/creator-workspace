@@ -113,8 +113,7 @@ jobs:
               core.setOutput("check_run_id", String(check.id));
               core.notice("Validating main commit " + context.sha + ".");
             }
-      - name: Check out the exact validation revision for change-scope detection
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
           repository: ${{ steps.target.outputs.validation_repo }}
           ref: ${{ steps.target.outputs.validation_sha }}
@@ -134,8 +133,7 @@ jobs:
             base_sha="$TARGET_BASE_SHA"
           fi
           echo "base_sha=$base_sha" >> "$GITHUB_OUTPUT"
-      - name: Set up Node.js for change-scope detection
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
       - name: Detect changed files once
@@ -153,18 +151,15 @@ jobs:
     if: ${{ needs.scope.outputs.workspace == 'true' }}
     runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
     steps:
-      - name: Check out the exact validation revision for workspace tests
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
           repository: ${{ needs.scope.outputs.validation_repo }}
           ref: ${{ needs.scope.outputs.validation_sha }}
           fetch-depth: 0
-      - name: Set up Node.js for workspace tests
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Set up Go for workflow linting
-        uses: actions/setup-go@v5
+      - uses: actions/setup-go@v5
         with:
           go-version: '1.23'
       - name: Validate workflow syntax and run fast tests
@@ -296,13 +291,11 @@ jobs:
     if: ${{ needs.scope.outputs.backend == 'true' }}
     runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
     steps:
-      - name: Check out the exact validation revision for backend tests
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
           repository: ${{ needs.scope.outputs.validation_repo }}
           ref: ${{ needs.scope.outputs.validation_sha }}
-      - name: Set up Node.js for backend tests
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
       - name: Check backend validator syntax
@@ -315,14 +308,12 @@ jobs:
     if: ${{ needs.scope.outputs.browser == 'true' }}
     runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
     steps:
-      - name: Check out the exact validation revision for browser tests
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
           repository: ${{ needs.scope.outputs.validation_repo }}
           ref: ${{ needs.scope.outputs.validation_sha }}
           fetch-depth: 0
-      - name: Set up Node.js for browser tests
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
       - name: Install workspace dependencies
@@ -339,8 +330,7 @@ jobs:
             git status --short --untracked-files=all
             exit 1
           fi
-      - name: Upload the Playwright browser test report
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: playwright-report-${{ needs.scope.outputs.validation_sha }}
@@ -353,14 +343,12 @@ jobs:
     if: ${{ needs.scope.outputs.release == 'true' }}
     runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
     steps:
-      - name: Check out the exact validation revision for release checks
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
           repository: ${{ needs.scope.outputs.validation_repo }}
           ref: ${{ needs.scope.outputs.validation_sha }}
           fetch-depth: 0
-      - name: Set up Node.js for release checks
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
       - name: Validate actual changed release requests and append-only history
