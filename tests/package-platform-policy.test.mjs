@@ -208,12 +208,7 @@ test("migration semantics live in platform and PostgreSQL mechanics live in prov
   assert.doesNotMatch(provider, /MIGRATION_PATTERN|createHash|readdir/);
 });
 
-test("package CI actionlints deployment workflows and checks local Git helper syntax", async () => {
-  const validation = await workflow("validate-package-platform.yml");
-  assert.match(validation, /actionlint/);
-  for (const file of ["deploy-app-preview.yml", "deploy-app.yml", "deploy-app-production.yml", "migrate-app.yml", "migrate-app-preview.yml", "migrate-app-production.yml"]) {
-    assert.ok(validation.includes(".github/workflows/" + file));
-  }
-  assert.match(validation, /bash -n tools\/local\/git\/apply-pr-changes\.sh/);
-  assert.match(validation, /tests\/validation-scope\.test\.mjs/);
+test("package validation declarations and workflow syntax remain checked", async () => {
+ const validation=await workflow("validate-package-platform.yml");
+ assert.match(validation,/actionlint/);assert.match(validation,/--contracts-only/);assert.match(validation,/issue_comment/);assert.match(validation,/workflow_dispatch/);
 });

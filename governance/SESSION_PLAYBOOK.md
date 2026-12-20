@@ -1,6 +1,4 @@
-# Legacy workspace session playbook
-
-> The project-specific build, Preview and release instructions below describe the legacy root `projects/` pipeline. General collaboration and repository safety rules remain in `AGENTS.md`; package-app operations use `docs/CREATOR_WORKSPACE_ARCHITECTURE.md` and `governance/GITHUB_WORKFLOW.md`.
+# Session playbook
 
 Check actual GitHub, Actions, Cloudflare, Supabase and browser-tool access; never infer one integration from another. Inspect main, open PRs and matching branches; read project metadata, progress, changelog and source before resuming. Choose project or maintenance mode and work on a task branch. Read the root `AGENTS.md` first. One assigned task or review iteration means one consolidated commit: accumulate related changes, tests and documentation, validate, then create one commit. Avoid incremental and per-file commits; use Git Data API blobs/tree/commit plus an expected-SHA ref update for multi-file changes. Multiple commits need explicit authorization.
 

@@ -1,12 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Applies selected file snapshots from a PR as one local commit; it does not replay the PR's original commits.
-
 usage() {
   cat <<'EOF'
 Usage:
-  apply-pr-changes.sh <PR_NUMBER> [START_COMMIT] [OPTIONS]
+  cherry-pick-pr.sh <PR_NUMBER> [START_COMMIT] [OPTIONS]
 
 Arguments:
   PR_NUMBER              GitHub PR number
@@ -18,33 +16,32 @@ Options:
   --include-ext REGEX    Include extensions matching regex (repeatable)
   --exclude-path PATH    Exclude file or folder (repeatable)
   --exclude-ext REGEX    Exclude extensions matching regex (repeatable)
-  --dry-run              Show selected files without changing files or creating a commit
   -h, --help             Show help
 
 Examples:
 
   # Entire PR
-  ./apply-pr-changes.sh 52
+  ./cherry-pick-pr.sh 52
 
   # Start from a specific PR commit (inclusive)
-  ./apply-pr-changes.sh 52 abc1234
+  ./cherry-pick-pr.sh 52 abc1234
 
   # Using named argument
-  ./apply-pr-changes.sh 52 --start-commit abc1234
+  ./cherry-pick-pr.sh 52 --start-commit abc1234
 
   # Multiple paths
-  ./apply-pr-changes.sh 52 \
+  ./cherry-pick-pr.sh 52 \
     --include-path src/ \
     --include-path tests/ \
     --include-path package.json
 
   # Extension filtering
-  ./apply-pr-changes.sh 52 \
+  ./cherry-pick-pr.sh 52 \
     --include-ext '^(js|ts|json)$' \
     --exclude-ext '^(lock|snap)$'
 
   # Combined filtering
-  ./apply-pr-changes.sh 52 abc1234 \
+  ./cherry-pick-pr.sh 52 abc1234 \
     --include-path src/ \
     --include-path .github/ \
     --include-ext '^(json|yml|yaml)$' \
@@ -65,7 +62,7 @@ if [[ -z "$PR_NUMBER" ]]; then
   exit 1
 fi
 
-if [[ ! "$PR_NUMBER" =~ ^[1-9][0-9]*$ ]]; then
+if [[ ! "$PR_NUMBER" =~ ^[0-9]+$ ]]; then
   echo "Error: Invalid PR number."
   exit 1
 fi
@@ -73,7 +70,6 @@ fi
 shift
 
 START_COMMIT=""
-DRY_RUN=0
 
 INCLUDE_PATHS=()
 INCLUDE_EXTS=()
@@ -131,11 +127,6 @@ while (($#)); do
       shift 2
       ;;
 
-    --dry-run)
-      DRY_RUN=1
-      shift
-      ;;
-
     -h|--help)
       usage
       exit 0
@@ -169,12 +160,12 @@ validate_regex() {
   fi
 }
 
-for ((i = 0; i < INCLUDE_EXT_COUNT; i++)); do
-  validate_regex "${INCLUDE_EXTS[$i]}"
+for regex in "${INCLUDE_EXTS[@]+"${INCLUDE_EXTS[@]}"}"; do
+  validate_regex "$regex"
 done
 
-for ((i = 0; i < EXCLUDE_EXT_COUNT; i++)); do
-  validate_regex "${EXCLUDE_EXTS[$i]}"
+for regex in "${EXCLUDE_EXTS[@]+"${EXCLUDE_EXTS[@]}"}"; do
+  validate_regex "$regex"
 done
 
 # --------------------------------------------------
@@ -193,12 +184,6 @@ CURRENT_BRANCH=$(git branch --show-current)
 
 if [[ -z "$CURRENT_BRANCH" ]]; then
   echo "Error: Detached HEAD. Check out a branch first."
-  exit 1
-fi
-
-DEFAULT_BRANCH=${DEFAULT_BRANCH:-main}
-if [[ "$CURRENT_BRANCH" == "$DEFAULT_BRANCH" || "$CURRENT_BRANCH" == "main" || "$CURRENT_BRANCH" == "master" ]]; then
-  echo "Error: Refusing to apply PR changes directly to the default/protected branch '$CURRENT_BRANCH'. Check out a task branch first."
   exit 1
 fi
 
@@ -337,11 +322,11 @@ for ((i = 0; i < CHANGED_COUNT; i++)); do
   extension=$(get_extension "$file")
 
   # Exclusions always win.
-  if ((EXCLUDE_PATH_COUNT > 0)) && matches_any_path "$file" "${EXCLUDE_PATHS[@]}"; then
+  if matches_any_path "$file" "${EXCLUDE_PATHS[@]+"${EXCLUDE_PATHS[@]}"}"; then
     continue
   fi
 
-  if ((EXCLUDE_EXT_COUNT > 0)) && matches_any_regex "$extension" "${EXCLUDE_EXTS[@]}"; then
+  if matches_any_regex "$extension" "${EXCLUDE_EXTS[@]+"${EXCLUDE_EXTS[@]}"}"; then
     continue
   fi
 
@@ -350,9 +335,9 @@ for ((i = 0; i < CHANGED_COUNT; i++)); do
 
     included=0
 
-    if ((INCLUDE_COUNT > 0)) && matches_any_path "$file" "${INCLUDE_PATHS[@]}"; then
+    if matches_any_path "$file" "${INCLUDE_PATHS[@]+"${INCLUDE_PATHS[@]}"}"; then
       included=1
-    elif ((INCLUDE_EXT_COUNT > 0)) && matches_any_regex "$extension" "${INCLUDE_EXTS[@]}"; then
+    elif matches_any_regex "$extension" "${INCLUDE_EXTS[@]+"${INCLUDE_EXTS[@]}"}"; then
       included=1
     fi
 
@@ -382,11 +367,6 @@ for ((i = 0; i < SELECTED_COUNT; i++)); do
 done
 
 echo "--------------------------------"
-
-if ((DRY_RUN)); then
-  echo "Dry run: no files changed and no commit created."
-  exit 0
-fi
 
 # --------------------------------------------------
 # Apply selected files from PR tree

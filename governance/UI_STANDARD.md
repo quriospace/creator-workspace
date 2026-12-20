@@ -1,6 +1,4 @@
-# Legacy workspace UI framework standard
-
-> Legacy workspace guidance: this describes project-level `project.json`, the shared workspace assembler and legacy starters. New package apps own their `package.json`, build contract and portable artifact; see `docs/PACKAGE_BASED_APPLICATIONS.md`.
+# UI framework standard
 
 New interactive projects use React 19, TypeScript 5 and Vite 7. Small/static pages may remain HTML/CSS/JS. The default starter has no optional backend SDK. Supabase is added only when a project opts into the versioned `supabase-data` package and supplies its own client adapter.
 

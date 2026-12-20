@@ -159,3 +159,8 @@ The root-level `projects/`, `capabilities/`, `platform/`, `src/`, `schemas/`, `s
 Do not create new applications or capabilities in the legacy directories. Retire that system only after Home has been migrated to a package application, the Production portfolio and release-tag flow have been cut over, and no active workflow or documentation references the old project/capability contracts. Until then, keep the legacy implementation isolated and clearly labeled rather than deleting files based on architecture similarity alone.
 
 Local maintainer utilities are kept under `tools/local/`; they are not imported into application packages or deployment workflows.
+
+
+## Package-owned validation
+
+Each package can declare extra protected repository paths and its own `must`, `browser` and `all` script groups in `creatorWorkspaceValidation`. Package directories are protected implicitly; local `file:` dependencies select transitive dependents. Unknown paths fail safe by selecting every package. The central workflow orchestrates package declarations rather than maintaining a central file registry. Deployment requires exact-commit `must` validation and triggers it if missing; browser validation is an independent tier.

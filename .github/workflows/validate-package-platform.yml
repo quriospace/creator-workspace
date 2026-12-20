@@ -1,43 +1,33 @@
 name: Validate package platform
 on:
   pull_request:
-    paths:
-      - "packages/platform/**"
-      - "packages/providers/**"
-      - "packages/runtime/**"
-      - "packages/capabilities/**"
-      - "packages/apps/**"
-      - "docs/CREATOR_WORKSPACE_ARCHITECTURE.md"
-      - "docs/PLATFORM_SYSTEM_REDESIGN.md"
-      - "docs/PLATFORM_OPERATIONS.md"
-      - "docs/DATA.md"
-      - "docs/IDENTITY.md"
-      - "AGENTS.md"
-      - "README.md"
-      - "tests/package-platform-policy.test.mjs"
-      - "tests/app-deployment-environments.test.mjs"
-      - "tests/validation-scope.test.mjs"
-      - "scripts/detect-validation-scope.mjs"
-      - "tools/local/git/**"
-      - "governance/GITHUB_WORKFLOW.md"
-      - ".github/workflows/validate-package-platform.yml"
-      - ".github/workflows/deploy-app-preview.yml"
-      - ".github/workflows/deploy-app.yml"
-      - ".github/workflows/deploy-app-production.yml"
-      - ".github/scripts/**"
-      - ".github/workflows/migrate-app.yml"
-      - ".github/workflows/migrate-app-preview.yml"
-      - ".github/workflows/migrate-app-production.yml"
   push:
     branches: [main]
-permissions:
-  contents: read
-concurrency:
-  group: validate-package-platform-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  workflow_dispatch:
+    inputs:
+      variant:
+        description: Validation tier
+        required: true
+        type: choice
+        options: [must, browser, all]
+        default: must
+      pr_number:
+        description: PR number, blank validates main
+        required: false
+        type: string
+      target_sha:
+        description: Exact main commit, blank uses current main
+        required: false
+        type: string
+  issue_comment:
+    types: [created]
+permissions: {}
 jobs:
   package-contracts:
+    if: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
     runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
         with:
@@ -48,80 +38,72 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Validate package workflow syntax
+      - run: node scripts/validate-packages.mjs --contracts-only
+      - name: Lint package workflows
         run: |
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
-          "$(go env GOPATH)/bin/actionlint" -color=false \
-            .github/workflows/validate-package-platform.yml \
-            .github/workflows/deploy-app-preview.yml \
-            .github/workflows/deploy-app.yml \
-            .github/workflows/deploy-app-production.yml \
-            .github/workflows/migrate-app.yml \
-            .github/workflows/migrate-app-preview.yml \
-            .github/workflows/migrate-app-production.yml
-      - name: Check local maintainer Git helper syntax
-        run: bash -n tools/local/git/apply-pr-changes.sh
-      - name: Install providers and operation packages
-        run: |
-          npm install --prefix packages/providers/cloudflare-deployment --no-audit --no-fund
-          npm install --prefix packages/providers/cloudflare-turnstile --no-audit --no-fund
-          npm install --prefix packages/providers/supabase-identity --no-audit --no-fund
-          npm install --prefix packages/providers/supabase-data --no-audit --no-fund
-          npm install --prefix packages/providers/supabase-migrations --no-audit --no-fund
-          npm install --prefix packages/providers/cloudflare-ai --no-audit --no-fund
-          npm install --prefix packages/platform/contracts --no-audit --no-fund
-          npm install --prefix packages/platform/build --no-audit --no-fund
-          npm install --prefix packages/platform/deployment --no-audit --no-fund
-          npm install --prefix packages/platform/testing --no-audit --no-fund
-          npm install --prefix packages/platform/migrations --no-audit --no-fund
-          npm install --prefix packages/platform/cli --no-audit --no-fund
-          npm install --prefix packages/runtime --no-audit --no-fund
-          npm install --prefix packages/capabilities/idea-tags --no-audit --no-fund
-          npm install --prefix packages/capabilities/turnstile --no-audit --no-fund
-          npm install --prefix packages/capabilities/identity --no-audit --no-fund
-          npm install --prefix packages/capabilities/data --no-audit --no-fund
-          npm install --prefix packages/capabilities/ai --no-audit --no-fund
-          npm install --prefix packages/apps/identity-hub --no-audit --no-fund
-          npm install --prefix packages/apps/idea-garden --no-audit --no-fund
-      - name: Test platform packages
-        run: |
-          npm test --prefix packages/platform/contracts
-          npm test --prefix packages/platform/build
-          npm test --prefix packages/platform/deployment
-          npm test --prefix packages/platform/testing
-          npm test --prefix packages/platform/migrations
-          npm test --prefix packages/platform/cli
-      - name: Test provider packages
-        run: |
-          npm test --prefix packages/providers/cloudflare-deployment
-          npm test --prefix packages/providers/cloudflare-turnstile
-          npm test --prefix packages/providers/supabase-identity
-          npm test --prefix packages/providers/supabase-data
-          npm test --prefix packages/providers/supabase-migrations
-          npm test --prefix packages/providers/cloudflare-ai
-      - name: Test runtime and capabilities
-        run: |
-          npm test --prefix packages/runtime
-          npm test --prefix packages/capabilities/idea-tags
-          npm test --prefix packages/capabilities/turnstile
-          npm test --prefix packages/capabilities/identity
-          npm test --prefix packages/capabilities/data
-          npm test --prefix packages/capabilities/ai
-      - name: Test package and deployment workflow policy
-        run: node --test tests/package-platform-policy.test.mjs tests/app-deployment-environments.test.mjs tests/validation-scope.test.mjs
-      - name: Test applications
-        run: |
-          node packages/platform/cli/bin/cw.mjs test --app packages/apps/identity-hub
-          node packages/platform/cli/bin/cw.mjs test --app packages/apps/idea-garden
-      - name: Build Identity Hub through the platform
+          "$(go env GOPATH)/bin/actionlint" -color=false .github/workflows/validate-package-platform.yml .github/workflows/deploy-app-preview.yml .github/workflows/deploy-app.yml .github/workflows/deploy-app-production.yml .github/workflows/migrate-app.yml .github/workflows/migrate-app-preview.yml .github/workflows/migrate-app-production.yml
+      - run: node --test tests/package-validation.test.mjs tests/package-platform-policy.test.mjs tests/app-deployment-environments.test.mjs
+  validate:
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'issue_comment' && github.event.issue.pull_request && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) && (github.event.comment.body == '/validate-workspace' || startsWith(github.event.comment.body, '/validate-package '))) }}
+    runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
+    permissions:
+      actions: write
+      checks: write
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: target
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const repo={owner:context.repo.owner,repo:context.repo.repo};let pr=null,variant="must",sha="",base="",isPr=false;
+            if(context.eventName==="issue_comment"){const body=context.payload.comment.body.trim();if(body==="/validate-workspace")variant="all";else{const m=body.match(/^\/validate-package (must|browser|all)$/);if(!m)throw new Error("Use /validate-package must|browser|all or /validate-workspace");variant=m[1];}pr=(await github.rest.pulls.get({...repo,pull_number:context.issue.number})).data;}
+            else{variant=context.payload.inputs?.variant||"must";const n=Number(context.payload.inputs?.pr_number||0);if(n)pr=(await github.rest.pulls.get({...repo,pull_number:n})).data;else{sha=context.payload.inputs?.target_sha||context.sha;const main=(await github.rest.git.getRef({...repo,ref:"heads/main"})).data.object.sha;if(sha!==main)throw new Error("Main validation requires current main.");const commit=(await github.rest.git.getCommit({...repo,commit_sha:sha})).data;base=commit.parents?.[0]?.sha||"";}}
+            if(pr){const full=context.repo.owner+"/"+context.repo.repo;if(pr.state!=="open"||pr.merged||pr.base.ref!=="main"||pr.base.repo?.full_name!==full||pr.head.repo?.full_name!==full)throw new Error("Only open same-repository PRs targeting main are supported.");sha=pr.head.sha;base=pr.base.sha;isPr=true;if(context.payload.inputs?.target_sha&&context.payload.inputs.target_sha!==sha)throw new Error("PR HEAD changed.");}
+            const name=isPr?(variant==="must"?"PR validation":variant==="browser"?"PR browser validation":"PR full validation"):(variant==="must"?"Main validation":variant==="browser"?"Main browser validation":"Main full validation");
+            const summary=isPr?"Validated PR base SHA: "+base+".\nVariant: "+variant+".":"Validated main commit: "+sha+".\nVariant: "+variant+".";
+            const check=(await github.rest.checks.create({...repo,head_sha:sha,name,status:"in_progress",output:{title:"Validation started",summary}})).data;
+            for(const [k,v] of Object.entries({sha,base,variant,check:String(check.id),isPr:String(isPr),pr:String(pr?.number||"")}))core.setOutput(k,v);
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.target.outputs.sha }}
+          path: source
+          fetch-depth: 0
+          persist-credentials: false
+      - id: tests
         env:
-          SOURCE_COMMIT: ${{ github.sha }}
+          BASE: ${{ steps.target.outputs.base }}
+          HEAD: ${{ steps.target.outputs.sha }}
+          VARIANT: ${{ steps.target.outputs.variant }}
+          SOURCE_COMMIT: ${{ steps.target.outputs.sha }}
           APP_CONFIG_IDENTITY_PROVIDER_URL: https://identity-preview.example.supabase.co
           APP_CONFIG_IDENTITY_PROVIDER_PUBLISHABLE_KEY: sb_publishable_validation_placeholder
           APP_CONFIG_IDENTITY_TURNSTILE_SITE_KEY: 1x00000000000000000000AA
-        run: node packages/platform/cli/bin/cw.mjs build --app packages/apps/identity-hub
-      - name: Build Idea Garden through the platform
-        env:
-          SOURCE_COMMIT: ${{ github.sha }}
           APP_CONFIG_IDENTITY_HUB_URL: https://identity-hub-preview.quriospace.workers.dev
-        run: node packages/platform/cli/bin/cw.mjs build --app packages/apps/idea-garden
+        run: node scripts/validate-packages.mjs --root source --base "$BASE" --head "$HEAD" --variant "$VARIANT"
+      - if: always() && steps.target.outputs.check != ''
+        uses: actions/github-script@v7
+        env:
+          CHECK: ${{ steps.target.outputs.check }}
+          SHA: ${{ steps.target.outputs.sha }}
+          BASE: ${{ steps.target.outputs.base }}
+          IS_PR: ${{ steps.target.outputs.isPr }}
+          PR: ${{ steps.target.outputs.pr }}
+          VARIANT: ${{ steps.target.outputs.variant }}
+          OUTCOME: ${{ steps.tests.outcome }}
+        with:
+          script: |
+            const repo={owner:context.repo.owner,repo:context.repo.repo};let conclusion=process.env.OUTCOME==="success"?"success":"failure",summary="Variant: "+process.env.VARIANT+".\nTarget: "+process.env.SHA+".";
+            if(process.env.IS_PR==="true"){const pr=(await github.rest.pulls.get({...repo,pull_number:Number(process.env.PR)})).data;summary="Validated PR base SHA: "+process.env.BASE+".\nVariant: "+process.env.VARIANT+".\nTarget: "+process.env.SHA+".";if(pr.state!=="open"||pr.head.sha!==process.env.SHA||pr.base.sha!==process.env.BASE){conclusion="failure";summary+="\nPR changed during validation.";}}
+            else{const main=(await github.rest.git.getRef({...repo,ref:"heads/main"})).data.object.sha;if(main!==process.env.SHA){conclusion="failure";summary+="\nmain advanced during validation.";}}
+            await github.rest.checks.update({...repo,check_run_id:Number(process.env.CHECK),status:"completed",conclusion,completed_at:new Date().toISOString(),output:{title:"Validation "+conclusion,summary}});
+            if(conclusion!=="success")core.setFailed("Exact revision validation failed.");

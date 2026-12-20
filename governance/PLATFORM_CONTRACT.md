@@ -1,6 +1,4 @@
-# Legacy Workspace Platform Contract v5
-
-> Legacy workspace contract: this document describes the root-level `projects/`, `capabilities/` and shared Worker pipeline. New applications must use the package-based contracts documented in `docs/CREATOR_WORKSPACE_ARCHITECTURE.md` and must not extend this v5 project contract.
+# Creator Workspace Platform Contract v5
 
 ## Layers
 

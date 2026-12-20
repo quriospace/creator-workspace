@@ -1,6 +1,4 @@
-# Legacy workspace backend standard v2
-
-> Legacy workspace guidance: this describes `capabilities/supabase-data/`, `project.json` and the root workspace builder. New package apps use `packages/capabilities/data`, provider packages and the package application contract.
+# Workspace Backend Standard v2
 
 Supabase is optional. `capabilities/supabase-data/client/index.ts` contains canonical reusable anonymous-demo and app-scoped record helpers. Projects opt in via `project.json`, declare the versioned `@creator-workspace/supabase-data` client package and its Supabase SDK dependency, and supply their own client factory and stable app ID. The workspace build resolves the local capability package; publish the package before an extracted project installs it independently. The default starter has no Supabase SDK. Do not copy helper implementations into projects.
 

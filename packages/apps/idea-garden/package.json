@@ -170,5 +170,19 @@
         }
       }
     }
+  },
+  "creatorWorkspaceValidation": {
+    "watch": [],
+    "groups": {
+      "must": [
+        "test",
+        "build"
+      ],
+      "browser": [],
+      "all": [
+        "test",
+        "build"
+      ]
+    }
   }
 }

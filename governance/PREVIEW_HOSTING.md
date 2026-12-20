@@ -1,7 +1,5 @@
 # Cloudflare Workers hosting and previews
 
-> Legacy hosting path: this document covers the shared workspace Worker and root-level project Preview system. Package-app Preview/Production deployments are documented in `docs/CREATOR_WORKSPACE_ARCHITECTURE.md`, `docs/PLATFORM_OPERATIONS.md` and `governance/GITHUB_WORKFLOW.md`.
-
 One Cloudflare Worker with Static Assets serves the workspace. Wrangler's main entry is the compiled `_site/_worker.js`; `src/worker.ts` is the standard application entrypoint. Worker-first routing is enabled for every path with Wrangler `assets.run_worker_first: ["/*"]`. The shared Worker therefore runs before static-asset matching for project pages, APIs, platform routes and other paths; the security gate cannot be bypassed by requesting a static asset directly. Platform APIs use `/api/platform/*`, capabilities `/api/capabilities/<id>/*`, and project APIs `/api/projects/<id>/*`. There is no Worker/deployment per project.
 
 ## Project artifact boundary
