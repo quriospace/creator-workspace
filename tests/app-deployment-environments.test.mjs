@@ -7,8 +7,8 @@ const production = read(".github/workflows/deploy-app-production.yml");
 const shared = read(".github/workflows/run-deploy-app.yml");
 
 test("package application deployment entry points delegate to one reusable workflow", () => {
-  assert.match(preview, /uses: \.\/\.github\/workflows\/deploy-app\.yml/);
-  assert.match(production, /uses: \.\/\.github\/workflows\/deploy-app\.yml/);
+  assert.match(preview, /uses: \.\/\.github\/workflows\/run-deploy-app\.yml/);
+  assert.match(production, /uses: \.\/\.github\/workflows\/run-deploy-app\.yml/);
   assert.match(preview, /profile: preview/);
   assert.ok(preview.includes("const match=command.match"));
   
