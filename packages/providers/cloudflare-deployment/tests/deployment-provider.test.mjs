@@ -36,7 +36,7 @@ function fakeRunner(calls, { failSecret = null, failActivation = false, failRoll
     calls.push({ args, options, configPath, stagedConfig });
     const isActivation = command === "deploy" && configPath?.endsWith("wrangler.jsonc");
     const isRollback = command === "deploy" && stagedConfig && calls.filter(call => call.args[1] === "deploy").length > 2;
-    if (command === "secret" && args[2] === failSecret) return { status: 1, stdout: "", stderr: "secret upload failed" };
+    if (command === "secret" && args[3] === failSecret) return { status: 1, stdout: "", stderr: "secret upload failed" };
     if (isActivation && failActivation) return { status: 1, stdout: "", stderr: "activation failed" };
     if (isRollback && failRollback) return { status: 1, stdout: "", stderr: "rollback failed" };
     return { status: 0, stdout: command === "deploy" && isActivation ? "https://fixture.workers.dev\n" : "", stderr: "" };
