@@ -54,6 +54,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Install platform validation dependencies
+        run: |
+          npm install --prefix packages/platform/cli --no-audit --no-fund
+          node packages/platform/cli/scripts/install-local-dependencies.mjs packages/platform/cli
       - id: contracts
         run: node scripts/validate-packages.mjs --contracts-only
       - id: lint
@@ -63,8 +67,6 @@ jobs:
           "$(go env GOPATH)/bin/actionlint" -color=false .github/workflows/validate-package-platform.yml .github/workflows/deploy-app-preview.yml .github/workflows/deploy-app.yml .github/workflows/deploy-app-production.yml .github/workflows/migrate-app.yml .github/workflows/migrate-app-preview.yml .github/workflows/migrate-app-production.yml .github/workflows/deploy-browser-mcp.yml .github/workflows/deploy-browser-mcp-preview.yml .github/workflows/cleanup-browser-mcp-preview.yml
       - id: tests
         run: |
-          npm install --prefix packages/platform/cli --no-audit --no-fund
-          node packages/platform/cli/scripts/install-local-dependencies.mjs packages/platform/cli
           npm test --prefix packages/platform/registry
           npm test --prefix packages/platform/orchestration
           npm test --prefix packages/platform/cli
