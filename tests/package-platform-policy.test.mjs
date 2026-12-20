@@ -228,7 +228,8 @@ test("package validation is split between registry discovery and orchestration e
   assert.match(packageWorkflow, /package_id/);
   assert.match(packageWorkflow, /all_packages/);
   assert.match(packageWorkflow, /--all-packages/);
-  assert.match(packageWorkflow, /runAll=true/);
+  assert.match(packageWorkflow, /allPackagesInput/);
+  assert.match(packageWorkflow, /runAll=allPackagesInput===true\|\|allPackagesInput===\"true\"/);
   assert.match(legacy, /issue_comment:/);
   assert.ok(legacy.includes('body === "/validate-workspace"'));
   assert.doesNotMatch(packageWorkflow, /validate-workspace/);
