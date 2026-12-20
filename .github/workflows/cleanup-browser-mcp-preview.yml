@@ -18,26 +18,12 @@ jobs:
         with:
           ref: main
           persist-credentials: false
-      - name: Delete the isolated PR Browser MCP Worker
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Delete the isolated PR Browser MCP Worker and OAuth KV namespace
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: node packages/tools/browser-mcp/scripts/cleanup-preview.mjs
-          name="creator-workspace-browser-mcp-pr-${PR_NUMBER}"
-          response="$(curl -sS -w '\n%{http_code}' -X DELETE \
-            -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
-            -H "Content-Type: application/json" \
-            "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/scripts/${name}")"
-          status="${response##*$'\n'}"
-          body="${response%$'\n'*}"
-          if [ "${status}" = "404" ]; then
-            echo "Browser MCP Worker ${name} was already absent."
-            exit 0
-          fi
-          if [ "${status}" -lt 200 ] || [ "${status}" -ge 300 ]; then
-            printf '%s\n' "${body}" >&2
-            exit 1
-          fi
-          printf '%s' "${body}" | jq -e '.success == true' >/dev/null
-          echo "Deleted Browser MCP Worker ${name}."
