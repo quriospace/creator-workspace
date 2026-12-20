@@ -1,0 +1,207 @@
+name: Validate packages
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      variant:
+        description: Validation tier
+        required: true
+        type: choice
+        options: [must, browser, all]
+        default: must
+      pr_number:
+        description: PR number, blank validates main
+        required: false
+        type: string
+      target_sha:
+        description: Exact main commit, blank uses current main
+        required: false
+        type: string
+      package_id:
+        description: Optional package ID; validates it and all transitive dependents
+        required: false
+        type: string
+      all_packages:
+        description: Run all declared checks for every discovered package
+        required: false
+        type: boolean
+        default: false
+  issue_comment:
+    types: [created]
+permissions: {}
+jobs:
+  package-manifest-validation:
+    name: Automatic package manifest validation (PR/push)
+    if: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
+    runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
+    permissions:
+      checks: write
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Resolve the exact revision and register the package manifest validation check
+        id: target
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const repo={owner:context.repo.owner,repo:context.repo.repo};const pr=context.payload.pull_request;const sha=pr?.head?.sha||context.sha;const base=pr?.base?.sha||"";
+            const summary=pr?"Validated PR base SHA: "+base+".":"Validated main commit: "+sha+".";
+            const check=(await github.rest.checks.create({...repo,head_sha:sha,name:"Package manifest validation",status:"in_progress",output:{title:"Package manifest validation started",summary}})).data;
+            core.setOutput("sha",sha);core.setOutput("base",base);core.setOutput("check_id",String(check.id));
+      - name: Check out the exact revision for package manifest validation
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.target.outputs.sha }}
+          persist-credentials: false
+      - name: Set up Go for workflow linting
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.23"
+      - name: Set up Node.js for package manifest validation
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install the platform CLI and local package dependencies
+        run: |
+          npm install --prefix packages/platform/cli --no-audit --no-fund
+          node packages/platform/cli/scripts/install-local-dependencies.mjs packages/platform/cli
+      - name: Validate package manifests and validation declarations
+        id: contracts
+        run: node packages/platform/cli/bin/cw.mjs validate packages --contracts-only
+      - id: lint
+        name: Lint package workflow syntax with actionlint
+        run: |
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
+          "$(go env GOPATH)/bin/actionlint" -color=false .github/workflows/validate-packages.yml .github/workflows/deploy-app-preview.yml .github/workflows/run-deploy-app.yml .github/workflows/deploy-app-production.yml .github/workflows/run-migrate-app.yml .github/workflows/migrate-app-preview.yml .github/workflows/migrate-app-production.yml .github/workflows/deploy-browser-mcp-development.yml .github/workflows/deploy-browser-mcp-preview.yml .github/workflows/run-deploy-browser-mcp.yml .github/workflows/cleanup-browser-mcp-preview.yml
+      - name: Run registry, orchestration, CLI and platform policy tests
+        id: tests
+        run: |
+          npm test --prefix packages/platform/registry
+          npm test --prefix packages/platform/orchestration
+          npm test --prefix packages/platform/cli
+          node --test tests/package-validation.test.mjs tests/package-platform-policy.test.mjs tests/app-deployment-environments.test.mjs
+      - if: always() && steps.target.outputs.check_id != ''
+        name: Complete package manifest validation and verify the exact revision
+        uses: actions/github-script@v7
+        env:
+          CHECK_ID: ${{ steps.target.outputs.check_id }}
+          SHA: ${{ steps.target.outputs.sha }}
+          BASE: ${{ steps.target.outputs.base }}
+          CONTRACTS: ${{ steps.contracts.outcome }}
+          LINT: ${{ steps.lint.outcome }}
+          TESTS: ${{ steps.tests.outcome }}
+        with:
+          script: |
+            const repo={owner:context.repo.owner,repo:context.repo.repo};let conclusion=[process.env.CONTRACTS,process.env.LINT,process.env.TESTS].every(x=>x==="success")?"success":"failure";let summary="Validated commit: "+process.env.SHA+".";
+            if(process.env.BASE){const pr=(await github.rest.pulls.get({...repo,pull_number:context.payload.pull_request.number})).data;summary="Validated PR base SHA: "+process.env.BASE+".\\nTarget: "+process.env.SHA+".";if(pr.state!=="open"||pr.head.sha!==process.env.SHA||pr.base.sha!==process.env.BASE){conclusion="failure";summary+="\\nPR changed during package manifest validation.";}}
+            else{const main=(await github.rest.git.getRef({...repo,ref:"heads/main"})).data.object.sha;if(main!==process.env.SHA){conclusion="failure";summary+="\\nmain advanced during package manifest validation.";}}
+            await github.rest.checks.update({...repo,check_run_id:Number(process.env.CHECK_ID),status:"completed",conclusion,completed_at:new Date().toISOString(),output:{title:"Package manifest validation "+conclusion,summary}});if(conclusion!=="success")core.setFailed("Package manifest validation did not pass for the exact revision.");
+  validate:
+    name: Run requested package validation
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'issue_comment' && github.event.issue.pull_request && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) && startsWith(github.event.comment.body, '/validate-package ')) }}
+    runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
+    permissions:
+      actions: write
+      checks: write
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Check out trusted main for command authorization and target resolution
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up Node.js for package validation
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Resolve the target revision and register its validation check
+        id: target
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const repo={owner:context.repo.owner,repo:context.repo.repo};let pr=null,variant="must",sha="",base="",isPr=false,packageId="",runAll=false;
+            if(context.eventName==="issue_comment"){
+              const body=context.payload.comment.body;
+              const match=body.match(/^\/validate-package ([^\s]+)$/);
+              if(!match)throw new Error("Use /validate-package <tier-or-package-id>");
+              if(["must","browser","all"].includes(match[1]))variant=match[1];
+              else{packageId=match[1];variant="all";}
+              pr=(await github.rest.pulls.get({...repo,pull_number:context.issue.number})).data;
+            }else{
+              packageId=context.payload.inputs?.package_id||"";
+              const allPackagesInput=context.payload.inputs?.all_packages;
+              runAll=allPackagesInput===true||allPackagesInput==="true";
+              if(packageId&&runAll)throw new Error("Choose either package_id or all_packages, not both.");
+              variant=(packageId||runAll)?"all":(context.payload.inputs?.variant||"must");
+              const n=Number(context.payload.inputs?.pr_number||0);
+              if(n)pr=(await github.rest.pulls.get({...repo,pull_number:n})).data;
+              else{
+                sha=context.payload.inputs?.target_sha||context.sha;
+                const main=(await github.rest.git.getRef({...repo,ref:"heads/main"})).data.object.sha;
+                if(sha!==main)throw new Error("Main validation requires current main.");
+                const commit=(await github.rest.git.getCommit({...repo,commit_sha:sha})).data;base=commit.parents?.[0]?.sha||"";
+              }
+            }
+            if(pr){
+              const full=context.repo.owner+"/"+context.repo.repo;
+              if(pr.state!=="open"||pr.merged||pr.base.ref!=="main"||pr.base.repo?.full_name!==full||pr.head.repo?.full_name!==full)throw new Error("Only open same-repository PRs targeting main are supported.");
+              sha=pr.head.sha;base=pr.base.sha;isPr=true;
+              if(context.payload.inputs?.target_sha&&context.payload.inputs.target_sha!==sha)throw new Error("PR HEAD changed.");
+            }
+            const name=packageId?(isPr?"Package validation: "+packageId+" + dependents":"Main package validation: "+packageId+" + dependents"):
+              (isPr?(variant==="must"?"Package validation: required tier":variant==="browser"?"Package validation: browser tier":"Package validation: full suite"):
+                (variant==="must"?"Main package validation: required tier":variant==="browser"?"Main package validation: browser tier":"Main package validation: full suite"));
+            const summary=(isPr?"Validated PR base SHA: "+base+".\n":"")+"Target: "+sha+".\nVariant: "+variant+"."+(packageId?"\nPackage: "+packageId+".":"");
+            const check=(await github.rest.checks.create({...repo,head_sha:sha,name,status:"in_progress",output:{title:"Validation started",summary}})).data;
+            for(const [k,v] of Object.entries({sha,base,variant,packageId,runAll:String(runAll),check:String(check.id),isPr:String(isPr),pr:String(pr?.number||"")}))core.setOutput(k,v);
+      - name: Check out the exact revision selected for package validation
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.target.outputs.sha }}
+          path: source
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install selected package dependencies and run validation checks
+        id: tests
+        env:
+          BASE: ${{ steps.target.outputs.base }}
+          HEAD: ${{ steps.target.outputs.sha }}
+          VARIANT: ${{ steps.target.outputs.variant }}
+          PACKAGE_ID: ${{ steps.target.outputs.packageId }}
+          RUN_ALL: ${{ steps.target.outputs.runAll }}
+          SOURCE_COMMIT: ${{ steps.target.outputs.sha }}
+          APP_CONFIG_IDENTITY_PROVIDER_URL: https://identity-preview.example.supabase.co
+          APP_CONFIG_IDENTITY_PROVIDER_PUBLISHABLE_KEY: sb_publishable_validation_placeholder
+          APP_CONFIG_IDENTITY_TURNSTILE_SITE_KEY: 1x00000000000000000000AA
+          APP_CONFIG_IDENTITY_HUB_URL: https://identity-hub-preview.quriospace.workers.dev
+        run: |
+          npm install --prefix source/packages/platform/cli --no-audit --no-fund
+          node source/packages/platform/cli/scripts/install-local-dependencies.mjs source/packages/platform/cli
+          args=(--base "$BASE" --head "$HEAD" --variant "$VARIANT")
+          if [ -n "$PACKAGE_ID" ]; then args+=(--package "$PACKAGE_ID"); fi
+          if [ "$RUN_ALL" = "true" ]; then args+=(--all-packages); fi
+          cd source
+          node packages/platform/cli/bin/cw.mjs validate packages "${args[@]}"
+      - if: always() && steps.target.outputs.check != ''
+        name: Complete the validation check and verify target freshness
+        uses: actions/github-script@v7
+        env:
+          CHECK: ${{ steps.target.outputs.check }}
+          SHA: ${{ steps.target.outputs.sha }}
+          BASE: ${{ steps.target.outputs.base }}
+          IS_PR: ${{ steps.target.outputs.isPr }}
+          PR: ${{ steps.target.outputs.pr }}
+          VARIANT: ${{ steps.target.outputs.variant }}
+          PACKAGE_ID: ${{ steps.target.outputs.packageId }}
+          OUTCOME: ${{ steps.tests.outcome }}
+        with:
+          script: |
+            const repo={owner:context.repo.owner,repo:context.repo.repo};let conclusion=process.env.OUTCOME==="success"?"success":"failure",summary="Variant: "+process.env.VARIANT+".\nTarget: "+process.env.SHA+".";
+            if(process.env.IS_PR==="true"){const pr=(await github.rest.pulls.get({...repo,pull_number:Number(process.env.PR)})).data;summary="Validated PR base SHA: "+process.env.BASE+".\nVariant: "+process.env.VARIANT+".\nTarget: "+process.env.SHA+".";if(pr.state!=="open"||pr.head.sha!==process.env.SHA||pr.base.sha!==process.env.BASE){conclusion="failure";summary+="\nPR changed during validation.";}}
+            else{const main=(await github.rest.git.getRef({...repo,ref:"heads/main"})).data.object.sha;if(main!==process.env.SHA){conclusion="failure";summary+="\nmain advanced during validation.";}}
+            await github.rest.checks.update({...repo,check_run_id:Number(process.env.CHECK),status:"completed",conclusion,completed_at:new Date().toISOString(),output:{title:"Validation "+conclusion,summary}});
+            if(conclusion!=="success")core.setFailed("Exact revision validation failed.");

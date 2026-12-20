@@ -20,19 +20,37 @@ jobs:
     if: ${{ github.ref == 'refs/heads/main' && inputs.confirm_production }}
     runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
     permissions:
+      actions: write
       checks: read
       contents: read
     steps:
-      - uses: actions/github-script@v7
+      - name: Verify exact-main validation before authorizing Production deployment
+        uses: actions/github-script@v7
         with:
           script: |
-            const {data}=await github.rest.checks.listForRef({owner:context.repo.owner,repo:context.repo.repo,ref:context.sha,per_page:100});
-            const c=data.check_runs.filter(x=>x.name==="package-contracts"&&x.app?.slug==="github-actions"&&x.head_sha===context.sha).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))[0];
-            if(!c||c.status!=="completed"||c.conclusion!=="success")throw new Error("package-contracts must pass for the exact main commit before Production deployment.");
+            const latestCheck=name=>data.check_runs.filter(x=>x.name===name&&x.app?.slug==="github-actions"&&x.head_sha===context.sha).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))[0];
+            let data=(await github.rest.checks.listForRef({owner:context.repo.owner,repo:context.repo.repo,ref:context.sha,per_page:100})).data;
+            let check=latestCheck("Main validation");
+            if(!check||check.status!=="completed"||check.conclusion!=="success"){
+              const running=check&&check.status!=="completed"?check:null,started=Date.now();
+              if(!running)await github.rest.actions.createWorkflowDispatch({owner:context.repo.owner,repo:context.repo.repo,workflow_id:"validate-packages.yml",ref:"main",inputs:{variant:"must",target_sha:context.sha}});
+              const deadline=Date.now()+25*60*1000;let ok=false;
+              while(Date.now()<deadline){
+                const main=(await github.rest.git.getRef({owner:context.repo.owner,repo:context.repo.repo,ref:"heads/main"})).data.object.sha;
+                if(main!==context.sha)throw new Error("main advanced during mandatory validation.");
+                data=(await github.rest.checks.listForRef({owner:context.repo.owner,repo:context.repo.repo,ref:context.sha,per_page:100})).data;
+                const next=data.check_runs.filter(x=>x.name==="Main validation"&&x.app?.slug==="github-actions"&&x.head_sha===context.sha&&(x.id===running?.id||Date.parse(x.created_at)>=started-5000)).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))[0];
+                if(next?.status==="completed"){if(next.conclusion!=="success")throw new Error("Mandatory Main validation failed.");check=next;ok=true;break;}
+                await new Promise(resolve=>setTimeout(resolve,10000));
+              }
+              if(!ok)throw new Error("Timed out waiting for Main validation.");
+            }
+            const packageValidation=latestCheck("Package manifest validation");
+            if(!packageValidation||packageValidation.status!=="completed"||packageValidation.conclusion!=="success")throw new Error("Package manifest validation must pass for the exact main commit.");
   deploy:
     needs: authorize
     if: ${{ needs.authorize.result == 'success' }}
-    uses: ./.github/workflows/deploy-app.yml
+    uses: ./.github/workflows/run-deploy-app.yml
     with:
       application: ${{ inputs.application }}
       profile: production

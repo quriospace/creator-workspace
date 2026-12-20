@@ -72,12 +72,14 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out the exact validated main revision for the Production build
+        uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - name: Set up Node.js for the Production build
+        uses: actions/setup-node@v4
         with:
           node-version: 22
       - name: Install workspace dependencies
@@ -91,7 +93,8 @@ jobs:
           set -euo pipefail
           test -n "$VITE_TURNSTILE_SITE_KEY" || { echo "Missing repository variable PRODUCTION_VITE_TURNSTILE_SITE_KEY"; exit 1; }
           npm run build:worker
-      - uses: actions/upload-artifact@v4
+      - name: Upload the built Production site assets
+        uses: actions/upload-artifact@v4
         with:
           name: production-assets-${{ github.run_id }}
           path: _site
@@ -114,7 +117,8 @@ jobs:
       TURNSTILE_SECRET_KEY: ${{ secrets.PRODUCTION_TURNSTILE_SECRET_KEY }}
       TURNSTILE_SESSION_SECRET: ${{ secrets.PRODUCTION_TURNSTILE_SESSION_SECRET }}
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out trusted Production deployment configuration
+        uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
@@ -131,7 +135,8 @@ jobs:
             echo "deploy=false" >> "$GITHUB_OUTPUT"
             echo "Skipping stale dispatch for $DEPLOY_SHA; main is now $current_main."
           fi
-      - uses: actions/setup-node@v4
+      - name: Set up Node.js for Production deployment
+        uses: actions/setup-node@v4
         if: steps.freshness.outputs.deploy == 'true'
         with:
           node-version: 22
@@ -140,7 +145,8 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/wrangler"
           npm install --prefix "$RUNNER_TEMP/wrangler" --no-save --no-package-lock --ignore-scripts --no-audit --no-fund wrangler@4.136.3
-      - uses: actions/download-artifact@v4
+      - name: Download the built Production site assets
+        uses: actions/download-artifact@v4
         if: steps.freshness.outputs.deploy == 'true'
         with:
           name: production-assets-${{ github.run_id }}
@@ -228,14 +234,17 @@ jobs:
     env:
       E2E_BASE_URL: ${{ vars.WORKER_PRODUCTION_URL }}
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out the deployed main revision for Production smoke tests
+        uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - name: Set up Node.js for Production smoke tests
+        uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install --no-package-lock --no-audit --no-fund
+      - name: Install dependencies for Production smoke tests
+        run: npm install --no-package-lock --no-audit --no-fund
       - name: Install Playwright Chromium
         run: |
           if [ "$RUNNER_OS" = "Linux" ]; then

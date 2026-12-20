@@ -157,7 +157,8 @@ jobs:
           ref: ${{ steps.pr.outputs.merge_sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - name: Set up Node.js for the trusted Preview deployment
+        uses: actions/setup-node@v4
         with:
           node-version: 22
       - name: Install workspace dependencies
@@ -180,13 +181,15 @@ jobs:
         run: |
           mkdir -p _preview-config
           cp wrangler.jsonc wrangler.preview.jsonc _preview-config/
-      - uses: actions/upload-artifact@v4
+      - name: Upload the PR-generated Wrangler configuration inputs
+        uses: actions/upload-artifact@v4
         with:
           name: preview-config-${{ github.run_id }}
           path: _preview-config/
           if-no-files-found: error
           retention-days: 1
-      - uses: actions/upload-artifact@v4
+      - name: Upload the built Preview site assets
+        uses: actions/upload-artifact@v4
         with:
           name: preview-assets-${{ github.run_id }}
           path: _site
@@ -213,7 +216,8 @@ jobs:
         with:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
-      - uses: actions/download-artifact@v4
+      - name: Download the built Preview site assets
+        uses: actions/download-artifact@v4
         with:
           name: preview-assets-${{ github.run_id }}
           path: _site
@@ -222,7 +226,8 @@ jobs:
         with:
           name: preview-config-${{ github.run_id }}
           path: _preview-config
-      - uses: actions/setup-node@v4
+      - name: Set up Node.js for the Preview smoke tests
+        uses: actions/setup-node@v4
         with:
           node-version: 22
       - name: Install isolated Wrangler CLI without lifecycle scripts
@@ -508,10 +513,12 @@ jobs:
           repository: ${{ github.repository }}
           ref: ${{ needs.build.outputs.merge_sha }}
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - name: Set up Node.js for the Preview failure reporter
+        uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install --no-package-lock --no-audit --no-fund
+      - name: Install dependencies for Preview smoke tests
+        run: npm install --no-package-lock --no-audit --no-fund
       - name: Verify OAuth protection and metadata for Streamable HTTP and SSE
         run: node scripts/smoke-preview-mcp.mjs
       - name: Install Playwright Chromium
@@ -583,7 +590,8 @@ jobs:
       issues: write
       pull-requests: write
     steps:
-      - uses: actions/github-script@v7
+      - name: Report a failed or stale Preview request on the PR
+        uses: actions/github-script@v7
         with:
           script: |
             await github.rest.issues.createComment({

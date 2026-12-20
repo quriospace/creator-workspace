@@ -1,0 +1,150 @@
+name: Run browser MCP
+on:
+  workflow_call:
+    inputs:
+      profile:
+        description: Fixed target profile supplied by a trusted entry point
+        required: true
+        type: string
+      source_ref:
+        description: Exact revision whose Browser MCP package is tested and built
+        required: true
+        type: string
+      deployment_ref:
+        description: Trusted revision containing deployment scripts and configuration
+        required: true
+        type: string
+      pull_request_number:
+        description: PR number for Preview freshness checks and resource naming
+        required: false
+        type: number
+        default: 0
+      expected_head:
+        description: Authorized PR HEAD
+        required: false
+        type: string
+        default: ''
+      expected_base:
+        description: Authorized PR base SHA
+        required: false
+        type: string
+        default: ''
+      expected_merge:
+        description: Authorized prospective PR merge SHA
+        required: false
+        type: string
+        default: ''
+      confirm_development:
+        description: Explicit confirmation for the shared Development service
+        required: false
+        type: boolean
+        default: false
+permissions: {}
+
+jobs:
+  build:
+    if: ${{ inputs.profile == 'development' || inputs.profile == 'preview' }}
+    runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the exact Browser MCP source revision for build and tests
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_ref }}
+          persist-credentials: false
+      - name: Set up Node.js for Browser MCP package validation and build
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Set up Go for Browser MCP workflow linting
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.23"
+      - name: Lint Browser MCP deployment workflows
+        run: |
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
+          "$(go env GOPATH)/bin/actionlint" -color=false .github/workflows/deploy-browser-mcp-development.yml .github/workflows/deploy-browser-mcp-preview.yml .github/workflows/run-deploy-browser-mcp.yml .github/workflows/cleanup-browser-mcp-preview.yml
+      - name: Install package dependencies without deployment credentials
+        run: npm install --prefix packages/tools/browser-mcp --no-audit --no-fund
+      - name: Test Browser MCP package without deployment credentials
+        run: npm test --prefix packages/tools/browser-mcp
+      - name: Build Browser MCP bundle without deployment credentials
+        run: npm run build --prefix packages/tools/browser-mcp
+      - name: Upload the built Browser MCP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-mcp-${{ inputs.profile }}-${{ github.run_id }}
+          path: packages/tools/browser-mcp/dist
+          if-no-files-found: error
+          retention-days: 1
+
+  deploy:
+    if: ${{ inputs.profile == 'development' || inputs.profile == 'preview' }}
+    needs: build
+    runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
+    environment: Development
+    concurrency:
+      group: ${{ inputs.profile == 'development' && 'cloudflare-browser-mcp-development' || format('cloudflare-browser-mcp-preview-pr-{0}', inputs.pull_request_number) }}
+      cancel-in-progress: false
+    permissions:
+      checks: read
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Require explicit Development confirmation
+        if: ${{ inputs.profile == 'development' && inputs.confirm_development != true }}
+        run: |
+          echo "Set confirm_development to true to deploy the shared Development Browser MCP service."
+          exit 1
+      - name: Check out trusted Browser MCP deployment configuration
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.deployment_ref }}
+          persist-credentials: false
+      - name: Set up Node.js for Browser MCP deployment
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Download the built Browser MCP artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: browser-mcp-${{ inputs.profile }}-${{ github.run_id }}
+          path: packages/tools/browser-mcp/dist
+      - name: Recheck exact PR revision before deployment
+        if: ${{ inputs.profile == 'preview' }}
+        uses: actions/github-script@v7
+        env:
+          PR_NUMBER: ${{ inputs.pull_request_number }}
+          HEAD_SHA: ${{ inputs.expected_head }}
+          BASE_SHA: ${{ inputs.expected_base }}
+          MERGE_SHA: ${{ inputs.expected_merge }}
+        with:
+          script: |
+            const repo={owner:context.repo.owner,repo:context.repo.repo},number=Number(process.env.PR_NUMBER);
+            if(!number||!process.env.HEAD_SHA||!process.env.BASE_SHA||!process.env.MERGE_SHA)throw new Error("Preview requires the authorized PR number and exact revision tuple.");
+            const {data:pr}=await github.rest.pulls.get({...repo,pull_number:number});
+            if(pr.state!=="open"||pr.head.sha!==process.env.HEAD_SHA||pr.base.sha!==process.env.BASE_SHA||pr.merge_commit_sha!==process.env.MERGE_SHA||pr.mergeable!==true)throw new Error("PR changed after Browser MCP build.");
+            const {data}=await github.rest.checks.listForRef({...repo,ref:process.env.HEAD_SHA,per_page:100});
+            for(const name of ["Package validation: required tier","Package manifest validation"]){const check=data.check_runs.filter(x=>x.name===name&&x.app?.slug==="github-actions"&&x.head_sha===process.env.HEAD_SHA).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))[0];if(!check||check.status!=="completed"||check.conclusion!=="success"||!check.output?.summary?.includes("Validated PR base SHA: "+process.env.BASE_SHA+"."))throw new Error("Required exact-HEAD/base check failed: "+name);}
+      - name: Install pinned Wrangler CLI without deployment credentials
+        run: npm install --prefix "$RUNNER_TEMP/wrangler" --no-save --no-audit --no-fund wrangler@4.136.3
+      - name: Prepare trusted Development configuration and secrets
+        env:
+          WORKER_NAME: ${{ inputs.profile == 'development' && 'creator-workspace-browser-mcp' || format('creator-workspace-browser-mcp-pr-{0}', inputs.pull_request_number) }}
+          OAUTH_KV_NAMESPACE_TITLE: ${{ inputs.profile == 'development' && 'creator-workspace-browser-mcp-oauth' || format('creator-workspace-browser-mcp-pr-{0}-oauth', inputs.pull_request_number) }}
+          WRANGLER_CONFIG_OUTPUT: ${{ inputs.profile == 'development' && 'wrangler.development.runtime.jsonc' || 'wrangler.preview.runtime.jsonc' }}
+          BROWSER_MCP_ALLOWED_DOMAINS: ${{ vars.BROWSER_MCP_ALLOWED_DOMAINS }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          TURNSTILE_SITE_KEY: ${{ vars.DEVELOPMENT_VITE_TURNSTILE_SITE_KEY }}
+          TURNSTILE_SECRET_KEY: ${{ secrets.DEVELOPMENT_TURNSTILE_SECRET_KEY }}
+          MCP_OAUTH_PASSPHRASE: ${{ secrets.DEVELOPMENT_MCP_OAUTH_PASSPHRASE }}
+        run: node packages/tools/browser-mcp/scripts/prepare-preview-config.mjs
+      - name: Publish Development secrets and deploy trusted Browser MCP configuration
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          "$RUNNER_TEMP/wrangler/node_modules/.bin/wrangler" secret bulk "$RUNNER_TEMP/browser-mcp-secrets.json" --config "packages/tools/browser-mcp/${{ inputs.profile == 'development' && 'wrangler.development.runtime.jsonc' || 'wrangler.preview.runtime.jsonc' }}"
+          "$RUNNER_TEMP/wrangler/node_modules/.bin/wrangler" deploy --config "packages/tools/browser-mcp/${{ inputs.profile == 'development' && 'wrangler.development.runtime.jsonc' || 'wrangler.preview.runtime.jsonc' }}"
