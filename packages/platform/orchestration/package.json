@@ -1,0 +1,20 @@
+{
+  "name": "@creator-workspace/platform-orchestration",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.mjs",
+    "./package.json": "./package.json"
+  },
+  "dependencies": {
+    "@creator-workspace/platform-contracts": "file:../contracts",
+    "@creator-workspace/platform-build": "file:../build",
+    "@creator-workspace/platform-deployment": "file:../deployment",
+    "@creator-workspace/platform-testing": "file:../testing",
+    "@creator-workspace/platform-migrations": "file:../migrations"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  }
+}

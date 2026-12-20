@@ -12,12 +12,13 @@ The package-based application system is the target application model. Each appli
 - **Platform deployment** resolves trusted profiles and provider implementations, then deploys an already-built artifact.
 - **Platform testing** runs declared local test groups and app-owned live tests.
 - **Platform migrations** plans and applies explicit schema migrations through a provider contract.
-- **Platform CLI** parses commands and dispatches to operation packages; it contains no operation implementation.
+- **Platform orchestration** discovers contract-v2 applications from repository-local roots, resolves application selectors and coordinates existing operation packages without implementing build/deploy/test/migration behavior. This first contract manages applications; standalone tool packages such as Browser MCP retain their own lifecycle until a separate tool contract is defined.
+- **Platform CLI** parses commands, loads local environment files and dispatches to orchestration/operation packages; it contains no operation implementation.
 - **Runtime** composes application capabilities and shared request-time services. It does not build, deploy, test or migrate.
 - **Providers** implement concrete infrastructure and host-service adapters.
 - **GitHub automation** owns Git/PR checks, exact source revisions, authorization, protected environments, concurrency, credentials and workflow orchestration.
 
-Git/GitHub operations are not a platform package. Do not create a platform Git abstraction.
+Git/GitHub operations are not a platform package. Do not create a platform Git abstraction. GitHub workflows and trusted repository automation own PR/revision authorization, source comparison, protected environments, concurrency and credentials. Local platform commands must remain usable without GitHub credentials or a GitHub API connection.
 
 ## Package layout
 
@@ -25,6 +26,7 @@ Git/GitHub operations are not a platform package. Do not create a platform Git a
 packages/
   platform/
     contracts/   # @creator-workspace/platform-contracts
+    orchestration/ # repository-local application discovery and operation coordination
     build/       # @creator-workspace/platform-build
     deployment/  # @creator-workspace/platform-deployment
     testing/     # @creator-workspace/platform-testing
@@ -130,7 +132,7 @@ Capabilities expose reusable application services. They do not own deployment, G
 
 ## GitHub deployment workflow reuse
 
-Package-app Preview and Production use thin, policy-specific entry points backed by `.github/workflows/deploy-app.yml`. The reusable workflow owns the shared application operation orchestration. Preview remains split into build, deployment and credential-free live-test jobs: the build uses the exact prospective PR merge revision, and deployment checks out that same authorized merge revision for the CLI, provider implementation and application deployment configuration, stages the validated artifact, and rechecks PR freshness before using Development credentials. Production keeps build, deploy and live verification in one protected Production job so environment approval is not duplicated; it requires exact-commit Main validation and package-contracts, and its source and trusted revisions are the exact validated `main` commit. The migration entry points continue to use their separate reusable migration executor because migration has a distinct operation contract and authorization flow.
+Package-app Preview and Production use policy-specific entry points backed by `.github/workflows/deploy-app.yml`. The reusable workflow owns the trusted event-level deployment pipeline, exact-revision authorization, protected environment, concurrency and credential hand-off. The platform orchestration package owns repository-local application discovery and operation dispatch; it does not determine which Git revision is trusted or authorize a deployment. Preview remains split into build, deployment and credential-free live-test jobs: the build uses the exact prospective PR merge revision, and deployment checks out that same authorized merge revision for the CLI, provider implementation and application deployment configuration, stages the validated artifact, and rechecks PR freshness before using Development credentials. Production keeps build, deploy and live verification in one protected Production job so environment approval is not duplicated; it requires exact-commit Main validation and package-contracts, and its source and trusted revisions are the exact validated `main` commit. The migration entry points continue to use their separate reusable migration executor because migration has a distinct operation contract and authorization flow.
 
 ## Security invariants
 

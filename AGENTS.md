@@ -16,7 +16,8 @@ The package platform boundaries are:
 - `deployment`: explicit profile resolution and trusted provider orchestration;
 - `testing`: local and live test execution;
 - `migrations`: explicit plan/apply operations;
-- `cli`: thin `cw` dispatcher.
+- `orchestration`: repository-local application discovery, selection and coordination of existing operation packages; it does not own Git/GitHub operations.
+- `cli`: thin `cw` dispatcher with local environment-file loading.
 
 The request-time `packages/runtime` remains independent from platform operation executors. Provider packages own infrastructure-specific behavior. GitHub workflows own source-revision authorization, approvals, protected environments, concurrency and credentials.
 
