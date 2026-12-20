@@ -1,14 +1,13 @@
 import path from "node:path";
+import { randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
 import { spawnSync } from "node:child_process";
-import { access, lstat, readFile } from "node:fs/promises";
+import { access, lstat, readFile, writeFile, unlink } from "node:fs/promises";
 import { resolveWithin } from "@creator-workspace/platform-contracts";
 
 function bindingNames(value, label) {
   if (value === undefined) return [];
-  if (!Array.isArray(value) || !value.every(name => typeof name === "string" && /^[A-Z][A-Z0-9_]*$/.test(name)) || new Set(value).size !== value.length) {
-    throw new Error("Cloudflare runtimeBindings." + label + " must contain unique environment binding names.");
-  }
+  if (!Array.isArray(value) || !value.every(name => typeof name === "string" && /^[A-Z][A-Z0-9_]*$/.test(name)) || new Set(value).size !== value.length) throw new Error("Cloudflare runtimeBindings." + label + " must contain unique environment binding names.");
   return value;
 }
 function runWrangler(run, nodePath, entry, args, options, { quiet = false } = {}) {
@@ -19,6 +18,9 @@ function runWrangler(run, nodePath, entry, args, options, { quiet = false } = {}
   if (result.status !== 0) throw new Error("Cloudflare Wrangler " + args[0] + " failed with exit code " + result.status + ".");
   return quiet ? "" : (result.stdout || "") + "\n" + (result.stderr || "");
 }
+function workerUrl(output) {
+  return output.split("\n").map(line => line.trim()).find(line => line.startsWith("https://") && line.includes(".workers.dev")) || null;
+}
 const FORBIDDEN_BINDINGS = new Set(["CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID", "GITHUB_TOKEN", "GH_TOKEN", "NODE_AUTH_TOKEN"]);
 
 function parseJsonc(source) {
@@ -27,13 +29,7 @@ function parseJsonc(source) {
     const char = source[i], next = source[i + 1];
     if (lineComment) { if (char === "\n") { lineComment = false; output += "\n"; } else output += " "; continue; }
     if (blockComment) { if (char === "*" && next === "/") { blockComment = false; output += "  "; i += 1; } else output += char === "\n" ? "\n" : " "; continue; }
-    if (inString) {
-      output += char;
-      if (escaped) escaped = false;
-      else if (char === "\\") escaped = true;
-      else if (char === '"') inString = false;
-      continue;
-    }
+    if (inString) { output += char; if (escaped) escaped = false; else if (char === "\\") escaped = true; else if (char === '"') inString = false; continue; }
     if (char === '"') { inString = true; output += char; continue; }
     if (char === "/" && next === "/") { lineComment = true; output += "  "; i += 1; continue; }
     if (char === "/" && next === "*") { blockComment = true; output += "  "; i += 1; continue; }
@@ -43,17 +39,11 @@ function parseJsonc(source) {
   let normalized = "", quoted = false, escapedValue = false;
   for (let i = 0; i < output.length; i += 1) {
     const char = output[i];
-    if (quoted) {
-      normalized += char;
-      if (escapedValue) escapedValue = false;
-      else if (char.charCodeAt(0) === 92) escapedValue = true;
-      else if (char === '"') quoted = false;
-      continue;
-    }
+    if (quoted) { normalized += char; if (escapedValue) escapedValue = false; else if (char.charCodeAt(0) === 92) escapedValue = true; else if (char === '"') quoted = false; continue; }
     if (char === '"') { quoted = true; normalized += char; continue; }
     if (char === ",") {
       let next = i + 1;
-      while (next < output.length && /\s/.test(output[next])) next += 1;
+      while (next < output.length && [" ", "\t", "\r", "\n"].includes(output[next])) next += 1;
       if (output[next] === "}" || output[next] === "]") continue;
     }
     normalized += char;
@@ -72,32 +62,28 @@ async function validateWranglerPaths(appRoot, configPath, manifest) {
   if (config.main !== undefined) {
     if (typeof config.main !== "string") throw new Error("Wrangler main must be a relative application path.");
     const mainPath = resolveWithin(appRoot, config.main, "Wrangler main");
-    const stat = await lstat(mainPath);
-    if (!stat.isFile()) throw new Error("Wrangler main must be a regular file.");
+    if (!(await lstat(mainPath)).isFile()) throw new Error("Wrangler main must be a regular file.");
     if (!sourceRoots.some(root => isWithin(root, mainPath))) throw new Error("Wrangler main must be inside a declared deployment source directory.");
   }
   const expectedAssets = resolveWithin(appRoot, contract.artifact.directory, "Artifact directory");
-  if (config.assets?.directory !== undefined) {
-    if (typeof config.assets.directory !== "string" || resolveWithin(appRoot, config.assets.directory, "Wrangler assets directory") !== expectedAssets) throw new Error("Wrangler assets directory must match the declared application artifact directory.");
-  }
-  if (config.site?.bucket !== undefined) {
-    if (typeof config.site.bucket !== "string" || resolveWithin(appRoot, config.site.bucket, "Wrangler site bucket") !== expectedAssets) throw new Error("Wrangler site bucket must match the declared application artifact directory.");
-  }
-  for (const collection of ["wasm_modules", "text_blobs", "data_blobs"]) {
-    for (const item of config[collection] || []) {
-      if (!item || typeof item.path !== "string") throw new Error("Wrangler " + collection + " entries require a relative path.");
-      const file = resolveWithin(appRoot, item.path, "Wrangler " + collection + " path");
-      if (!(await lstat(file)).isFile()) throw new Error("Wrangler " + collection + " path must be a regular file.");
-    }
+  if (config.assets?.directory !== undefined && (typeof config.assets.directory !== "string" || resolveWithin(appRoot, config.assets.directory, "Wrangler assets directory") !== expectedAssets)) throw new Error("Wrangler assets directory must match the declared application artifact directory.");
+  if (config.site?.bucket !== undefined && (typeof config.site.bucket !== "string" || resolveWithin(appRoot, config.site.bucket, "Wrangler site bucket") !== expectedAssets)) throw new Error("Wrangler site bucket must match the declared application artifact directory.");
+  for (const collection of ["wasm_modules", "text_blobs", "data_blobs"]) for (const item of config[collection] || []) {
+    if (!item || typeof item.path !== "string") throw new Error("Wrangler " + collection + " entries require a relative path.");
+    if (!(await lstat(resolveWithin(appRoot, item.path, "Wrangler " + collection + " path"))).isFile()) throw new Error("Wrangler " + collection + " path must be a regular file.");
   }
   if (config.build?.cwd !== undefined) resolveWithin(appRoot, config.build.cwd, "Wrangler build cwd");
 }
+function createUnpublishedConfig(config) {
+  const staged = { ...config, workers_dev: false };
+  delete staged.routes;
+  delete staged.route;
+  delete staged.custom_domains;
+  return staged;
+}
 
 export async function createDeploymentProvider({ wranglerEntry, run = spawnSync } = {}) {
-  if (!wranglerEntry) {
-    const require = createRequire(import.meta.url);
-    wranglerEntry = require.resolve("wrangler");
-  }
+  if (!wranglerEntry) wranglerEntry = createRequire(import.meta.url).resolve("wrangler");
   return Object.freeze({
     async deploy({ applicationDirectory: appRoot, artifactDirectory, deploymentConfig, environment, application, profile, sourceCommit } = {}) {
       const configFile = deploymentConfig?.configFile;
@@ -132,12 +118,33 @@ export async function createDeploymentProvider({ wranglerEntry, run = spawnSync 
       if (!(await lstat(expectedArtifact)).isDirectory()) throw new Error("Cloudflare deployment artifact must be a real directory.");
       const deployEnvironment = { PATH: environment.PATH || process.env.PATH || "", HOME: environment.HOME || process.env.HOME || "", ...(environment.SystemRoot ? { SystemRoot: environment.SystemRoot } : {}), CLOUDFLARE_API_TOKEN: token, CLOUDFLARE_ACCOUNT_ID: accountId, WRANGLER_SEND_METRICS: "false" };
       const options = { cwd: appRoot, env: deployEnvironment, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] };
-      const args = ["deploy", "--config", configPath];
-      for (const [name, value] of resolvedVariables) args.push("--var", name + ":" + value);
+      const deployArgs = config => ["deploy", "--config", config, ...resolvedVariables.flatMap(([name, value]) => ["--var", name + ":" + value])];
       process.stdout.write("[cloudflare-provider] Deploying " + application.name + " (" + (profile || "selected profile") + ") with Wrangler.\n");
-      const output = runWrangler(run, process.execPath, wranglerEntry, args, options);
-      const url = output.match(/https:\/\/[a-z0-9.-]+\.workers\.dev/i)?.[0] || null;
-      for (const [name, value] of resolvedSecrets) runWrangler(run, process.execPath, wranglerEntry, ["secret", "put", name, "--config", configPath], { ...options, input: value + "\n" }, { quiet: true });
+
+      let url = null;
+      if (resolvedSecrets.length) {
+        const stagedConfigPath = path.join(path.dirname(configPath), "." + path.basename(configPath) + ".unpublished-" + randomUUID() + ".json");
+        await writeFile(stagedConfigPath, JSON.stringify(createUnpublishedConfig(parseJsonc(await readFile(configPath, "utf8"))), null, 2) + "\n", { flag: "wx" });
+        try {
+          // Publish the script without public entry points before installing secrets.
+          runWrangler(run, process.execPath, wranglerEntry, deployArgs(stagedConfigPath), options);
+          for (const [name, value] of resolvedSecrets) runWrangler(run, process.execPath, wranglerEntry, ["secret", "put", name, "--config", stagedConfigPath], { ...options, input: value + "\n" }, { quiet: true });
+          try {
+            url = workerUrl(runWrangler(run, process.execPath, wranglerEntry, deployArgs(configPath), options));
+          } catch (activationError) {
+            try {
+              runWrangler(run, process.execPath, wranglerEntry, deployArgs(stagedConfigPath), options, { quiet: true });
+            } catch (rollbackError) {
+              throw new Error("Cloudflare Worker activation failed (" + activationError.message + ") and exposure rollback also failed (" + rollbackError.message + "). The Worker may remain exposed; disable its workers.dev endpoint and routes immediately.", { cause: activationError });
+            }
+            throw new Error("Cloudflare Worker activation failed after secrets were installed; the Worker was redeployed with workers_dev and routes disabled. " + activationError.message, { cause: activationError });
+          }
+        } finally {
+          await unlink(stagedConfigPath).catch(() => {});
+        }
+      } else {
+        url = workerUrl(runWrangler(run, process.execPath, wranglerEntry, deployArgs(configPath), options));
+      }
       return Object.freeze({ provider: "@creator-workspace/provider-cloudflare-deployment", application: application.id, profile: profile || null, config: configPath, sourceCommit: sourceCommit || environment.SOURCE_COMMIT || null, url });
     }
   });

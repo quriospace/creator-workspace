@@ -31,6 +31,16 @@ npm run deploy:production --prefix packages/apps/idea-garden
 
 The deploy script builds and then invokes `cw deploy --profile <profile> --artifact dist`. Package-app Preview and Production entry points call the shared `.github/workflows/deploy-app.yml` executor. Preview builds and tests the exact prospective PR merge revision without deployment credentials, then checks out that same authorized merge revision for the platform/provider/application deployment code and configuration. It installs dependencies without credentials, verifies and stages the built artifact, and rechecks the exact PR HEAD, base and merge revisions immediately before deployment. Only the deployment step receives Development credentials. This is an intentional trust boundary: same-repository PR contributors can change code that runs with Development credentials, so those credentials and backing resources must be isolated from Production. Production builds, deploys and live-tests the exact validated `main` commit inside one protected Production job, with secrets mapped only to the deployment step.
 
+### Worker publication sequence
+
+When a deployment declares runtime secrets, the Cloudflare provider uses a two-phase publish:
+
+1. Deploy the Worker with `workers_dev: false` and without route or custom-domain declarations. The script is uploaded without a public entry point.
+2. Install every declared Worker secret through Wrangler stdin.
+3. Deploy the original Wrangler config to activate the intended workers.dev endpoint, routes or custom domains.
+
+If secret installation fails, activation is never attempted and the staged Worker remains unpublished. If activation fails, the provider attempts another unpublished deployment to disable exposure. If that rollback also fails, the operation reports a critical condition and directs the operator to disable the Worker endpoint and routes immediately. This is not an atomic Cloudflare transaction: inspect the operation result before retrying and do not treat a failed operation as proof that Cloudflare made no changes.
+
 Profiles are:
 - `preview`: Development GitHub Environment and Preview resources.
 - `production`: Production GitHub Environment and Production resources.
@@ -85,10 +95,10 @@ Every operation emits a JSON result containing operation, application ID, profil
 
 - Build, local tests and live tests execute without deployment credentials.
 - Preview deployment uses the platform/provider/application code and configuration from the exact authorized PR merge revision. Dependency installation and artifact preparation run without deployment credentials; only the deployment step receives Development credentials. The workflow rechecks PR freshness immediately before deployment and verifies the artifact manifest and file hashes. This deliberately allows same-repository PR-controlled deployment code to use Development credentials, so the Development environment must contain isolated, least-privilege credentials and resources that are safe for PR-controlled code. Production uses the exact validated `main` revision for source and deployment code inside the protected Production environment.
+- When runtime secrets are declared, the Cloudflare provider stages the Worker without public entry points, installs secrets, then deploys the original config. Secret-upload failure leaves the staged Worker unpublished; activation failure triggers an unpublished redeploy. Rollback failure requires immediate operator intervention to disable exposure.
 - The artifact may come from a PR merge revision but is inspected before deployment. Build writes `.creator-workspace-artifact.json`, a deterministic manifest binding the application identity, source revision, artifact file hashes and declared Worker source hashes. The trusted deployment path verifies its digest and every file hash before invoking the provider.
 - Only explicitly declared runtime bindings are installed; CI/deployment credentials are prohibited.
 - Preview maps to Development resources. Production requires a separate protected environment and explicit dispatch.
-
 
 ## Shared platform contracts
 
