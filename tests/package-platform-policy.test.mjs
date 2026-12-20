@@ -96,6 +96,8 @@ test("Preview and Production migrations have fixed entry points and share one ex
   const preview = await workflow("migrate-app-preview.yml");
   const production = await workflow("migrate-app-production.yml");
   const registry = await source("packages/platform/registry/src/index.mjs");
+  const browserPackage = JSON.parse(await source("packages/tools/browser-mcp/package.json"));
+  assert.ok(browserPackage.creatorWorkspaceValidation.watch.includes(".github/workflows/deploy-browser-mcp.yml"));
   assert.match(executor, /workflow_call:/);
   assert.match(executor, /Main validation/);
   assert.match(executor, /PROFILE/);
