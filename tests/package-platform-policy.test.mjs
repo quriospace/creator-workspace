@@ -378,7 +378,10 @@ test("every package-platform workflow step has a descriptive name", async () => 
 
 test("package validation jobs and check names distinguish automatic manifest checks from requested runs", async () => {
   const validation = await workflow("validate-packages.yml");
-  assert.ok(validation.includes("package-manifest-validation:\n    name: Automatic package manifest validation (PR/push)"));
+  assert.ok(validation.includes("package-manifest-validation:\n    name: Validate package manifests"));
+  assert.match(validation, /pull_request:\n    types: \[opened, synchronize, reopened, ready_for_review\]/);
+  assert.match(validation, /push:\n    branches: \[main\]/);
+  assert.match(validation, /name:"Package manifest validation"/);
   assert.match(validation, /  validate:\n    name: Run requested package validation/);
   assert.match(validation, /name:"Package manifest validation"/);
   assert.doesNotMatch(validation, /package-contracts|Package contract validation/);
