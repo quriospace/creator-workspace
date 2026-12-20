@@ -11,9 +11,14 @@ on:
       - "docs/PLATFORM_SYSTEM_REDESIGN.md"
       - "docs/PLATFORM_OPERATIONS.md"
       - "docs/DATA.md"
+      - "docs/IDENTITY.md"
+      - "AGENTS.md"
       - "README.md"
       - "tests/package-platform-policy.test.mjs"
       - "tests/app-deployment-environments.test.mjs"
+      - "tests/validation-scope.test.mjs"
+      - "scripts/detect-validation-scope.mjs"
+      - "tools/local/git/**"
       - "governance/GITHUB_WORKFLOW.md"
       - ".github/workflows/validate-package-platform.yml"
       - ".github/workflows/deploy-app-preview.yml"
@@ -37,9 +42,25 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.23"
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Validate package workflow syntax
+        run: |
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
+          "$(go env GOPATH)/bin/actionlint" -color=false \
+            .github/workflows/validate-package-platform.yml \
+            .github/workflows/deploy-app-preview.yml \
+            .github/workflows/deploy-app.yml \
+            .github/workflows/deploy-app-production.yml \
+            .github/workflows/migrate-app.yml \
+            .github/workflows/migrate-app-preview.yml \
+            .github/workflows/migrate-app-production.yml
+      - name: Check local maintainer Git helper syntax
+        run: bash -n tools/local/git/apply-pr-changes.sh
       - name: Install providers and operation packages
         run: |
           npm install --prefix packages/providers/cloudflare-deployment --no-audit --no-fund
@@ -87,7 +108,7 @@ jobs:
           npm test --prefix packages/capabilities/data
           npm test --prefix packages/capabilities/ai
       - name: Test package and deployment workflow policy
-        run: node --test tests/package-platform-policy.test.mjs tests/app-deployment-environments.test.mjs
+        run: node --test tests/package-platform-policy.test.mjs tests/app-deployment-environments.test.mjs tests/validation-scope.test.mjs
       - name: Test applications
         run: |
           node packages/platform/cli/bin/cw.mjs test --app packages/apps/identity-hub

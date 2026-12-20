@@ -1,4 +1,6 @@
-# Project workflow
+# Legacy workspace project workflow
+
+> Migration-only workflow: this describes projects under `projects/` and the legacy workspace builder. Do not use it to create new package applications; keep it only while the Home project and legacy portfolio still depend on it.
 
 Projects live in `projects/<id>/` in this workspace, but each directory is also a standalone repository boundary. A project owns its `project.json`, package manifest, source, assets, tests, build script and optional `server/index.ts`. It must build from its own directory using only its declared dependencies. The build emits `dist/index.html`, static assets, `dist/project.json`, and optional self-contained `dist/server.js`.
 

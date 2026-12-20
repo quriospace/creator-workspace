@@ -1,4 +1,6 @@
-# PR Preview environment
+# Legacy PR Preview environment
+
+> Legacy Preview environment: this document covers the shared PR-wide workspace Worker and root project pipeline. Package-app Preview uses independent application Workers and is documented in `docs/CREATOR_WORKSPACE_ARCHITECTURE.md` and `governance/GITHUB_WORKFLOW.md`.
 
 This document covers Preview-specific resources, isolation and security. Workflow triggers, validation requirements, runner selection, cleanup and the developer procedure are maintained centrally in [GitHub workflow operations](GITHUB_WORKFLOW.md).
 

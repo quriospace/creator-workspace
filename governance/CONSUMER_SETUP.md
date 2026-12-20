@@ -1,4 +1,6 @@
-# Consumer setup
+# Legacy template consumer setup
+
+> Legacy template setup: these instructions apply to repositories generated from the root workspace project template. They are not the package-app deployment procedure; see `docs/CREATOR_WORKSPACE_ARCHITECTURE.md` and `docs/PLATFORM_OPERATIONS.md` for package applications.
 
 Create an independent repository with GitHub Use this template, set `kit/manifest.json` to the canonical template, protect main and configure the unique Cloudflare Worker name in `wrangler.jsonc`. Add repository variable `CLOUDFLARE_ACCOUNT_ID` and secret `CLOUDFLARE_API_TOKEN`; disable Cloudflare automatic builds. GitHub Actions is the only deployment controller.
 

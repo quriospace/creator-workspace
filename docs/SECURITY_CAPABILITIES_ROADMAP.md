@@ -1,8 +1,10 @@
-# Security capabilities: Turnstile and identity
+# Historical: Security capabilities roadmap — Turnstile and identity
+
+> Historical roadmap: Turnstile and shared Identity Hub are implemented in the current package architecture. This document preserves the original design exploration; use [Identity](IDENTITY.md), [Creator Workspace package architecture](CREATOR_WORKSPACE_ARCHITECTURE.md) and the package capability/provider manifests as the current implementation source of truth.
 
 ## Scope
 
-This implementation provides server-side Cloudflare Turnstile verification and a shared request-time access gate for package-based applications. Identity remains a separate future design and implementation.
+The original roadmap covered server-side Cloudflare Turnstile verification, a shared request-time access gate and a future identity design. Both Turnstile and the shared Identity Hub are now implemented in the package architecture; the remaining sections are historical design notes, not an implementation backlog.
 
 Turnstile is an anti-abuse signal. It is not authentication, authorization, identity, or a data-access permission. The short-lived challenge session only records that a browser passed the configured anti-abuse check.
 

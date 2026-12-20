@@ -1,8 +1,9 @@
-# Platform System Redesign — Implementation Plan
+# Historical: Platform System Redesign — Implementation Plan
 
-**Status:** Implementation is in [PR #64](https://github.com/quriospace/creator-workspace-kit/pull/64). Package-platform validation passed for implementation head `28d7c1717685533e890c8618523f721681260247` ([run 50560087417](https://github.com/quriospace/creator-workspace-kit/actions/runs/50560087417)), including provider tests for staged secret installation and activation rollback. The latest package-platform validation passed for code-complete head `0438e1f07fd1676a27b9d4bb0c4c6d9945f0098c` ([run 50560194811]); no implementation code has changed since that validation. The prior Preview application flow was operator-confirmed functional, but the new staged-publication flow still needs a real Preview run. Production deployment, Production migrations and live Production resource isolation checks remain intentionally unperformed.  
-**Baseline:** `main` at `9ce7931c5caae845c9e09bf731bc197689e8b9aa`.  
-**Scope:** Replace the current package-based platform operation system as one coordinated change. Do not preserve its v1 internal APIs merely for compatibility.
+> Historical implementation record: the package-based platform redesign was implemented and merged in PR #64. This document preserves the original plan and validation history; the current source of truth is [Creator Workspace package architecture](CREATOR_WORKSPACE_ARCHITECTURE.md), [Package-based applications](PACKAGE_BASED_APPLICATIONS.md) and [Platform operations](PLATFORM_OPERATIONS.md).
+
+**Status:** Implemented and merged in PR #64. This file is retained as the original implementation plan and validation record.
+**Current source of truth:** `CREATOR_WORKSPACE_ARCHITECTURE.md`, `PACKAGE_BASED_APPLICATIONS.md` and `PLATFORM_OPERATIONS.md`.
 
 ## 1. Outcome
 

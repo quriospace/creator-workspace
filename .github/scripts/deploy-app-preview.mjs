@@ -6,6 +6,7 @@ import { spawnSync } from "node:child_process";
 const root = process.cwd();
 const appRoot = path.resolve(process.env.APP_PATH);
 const appId = process.env.APP_ID;
+if (appRoot === trustedAppRoot) throw new Error("Preview deployment must keep PR source and trusted application directories separate.");
 function assertRealTree(directory) {
   const stat = lstatSync(directory);
   if (stat.isSymbolicLink() || !stat.isDirectory()) throw new Error("Staged deployment directory must be a real directory: " + directory);

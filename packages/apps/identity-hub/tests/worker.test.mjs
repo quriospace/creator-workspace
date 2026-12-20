@@ -238,3 +238,28 @@ test("identity provider DNS failures are classified without exposing the underly
   assert.equal(result.diagnostic.causeCode, "ENOTFOUND");
   assert.equal(result.error.includes("secret-project"), false);
 });
+
+test("Preview and Production use separate cookie names on their shared parent domain", async () => {
+  const app = createWorker({ fetcher: createFetch().fetcher });
+  const previewEnv = { ...env, IDENTITY_COOKIE_NAME: "cw_identity_preview" };
+  const productionEnv = { ...env };
+  const createSession = async (host, environment) => app.fetch(new Request("https://" + host + "/api/session", {
+    method: "POST",
+    headers: { origin: "https://" + host, "content-type": "application/json" },
+    body: JSON.stringify({ accessToken: validToken })
+  }), environment);
+  const preview = await createSession("identity-hub-preview.quriospace.workers.dev", previewEnv);
+  const production = await createSession("identity-hub.quriospace.workers.dev", productionEnv);
+  const previewCookie = preview.headers.get("set-cookie").split(";")[0];
+  const productionCookie = production.headers.get("set-cookie").split(";")[0];
+  assert.match(previewCookie, /^cw_identity_preview=/);
+  assert.match(productionCookie, /^cw_identity=/);
+  const previewRead = await app.fetch(new Request("https://identity-hub-preview.quriospace.workers.dev/api/session", {
+    headers: { cookie: productionCookie }
+  }), previewEnv);
+  const productionRead = await app.fetch(new Request("https://identity-hub.quriospace.workers.dev/api/session", {
+    headers: { cookie: previewCookie }
+  }), productionEnv);
+  assert.deepEqual(await previewRead.json(), { user: null });
+  assert.deepEqual(await productionRead.json(), { user: null });
+});

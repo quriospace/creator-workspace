@@ -130,7 +130,7 @@ Capabilities expose reusable application services. They do not own deployment, G
 
 ## GitHub deployment workflow reuse
 
-Package-app Preview and Production use thin, policy-specific entry points backed by `.github/workflows/deploy-app.yml`. The reusable workflow owns the shared application operation orchestration. Preview remains split into build, deployment and credential-free live-test jobs: the build uses the exact prospective PR merge revision, and deployment checks out that same authorized merge revision for the CLI, provider implementation and application deployment configuration, stages the validated artifact, and rechecks PR freshness before using Development credentials. Production keeps build, deploy and live verification in one protected Production job so environment approval is not duplicated; its source and trusted revisions are the exact validated `main` commit. The migration entry points continue to use their separate reusable migration executor because migration has a distinct operation contract and authorization flow.
+Package-app Preview and Production use thin, policy-specific entry points backed by `.github/workflows/deploy-app.yml`. The reusable workflow owns the shared application operation orchestration. Preview remains split into build, deployment and credential-free live-test jobs: the build uses the exact prospective PR merge revision, and deployment checks out that same authorized merge revision for the CLI, provider implementation and application deployment configuration, stages the validated artifact, and rechecks PR freshness before using Development credentials. Production keeps build, deploy and live verification in one protected Production job so environment approval is not duplicated; it requires exact-commit Main validation and package-contracts, and its source and trusted revisions are the exact validated `main` commit. The migration entry points continue to use their separate reusable migration executor because migration has a distinct operation contract and authorization flow.
 
 ## Security invariants
 
@@ -150,3 +150,12 @@ Package-app Preview and Production use thin, policy-specific entry points backed
 
 - **Identity Hub** demonstrates an independent central identity application, a versioned build artifact, Preview/Production deployments and source-revision-aware live checks.
 - **Idea Garden** demonstrates capability composition, app-owned SQL migrations, explicit migration operations, Preview/Production deployment and protected live checks.
+
+
+## Legacy workspace pipeline retirement boundary
+
+The root-level `projects/`, `capabilities/`, `platform/`, `src/`, `schemas/`, `starter/`, `releases/` and their legacy build/deployment workflows are not part of the package-based application architecture. They remain active for the Home project and the existing workspace portfolio/release process. The current Production portfolio still selects `projects/home`, so removing the legacy Worker, project builder, release automation or Preview cleanup now would break a live deployment path.
+
+Do not create new applications or capabilities in the legacy directories. Retire that system only after Home has been migrated to a package application, the Production portfolio and release-tag flow have been cut over, and no active workflow or documentation references the old project/capability contracts. Until then, keep the legacy implementation isolated and clearly labeled rather than deleting files based on architecture similarity alone.
+
+Local maintainer utilities are kept under `tools/local/`; they are not imported into application packages or deployment workflows.

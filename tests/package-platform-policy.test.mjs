@@ -21,37 +21,62 @@ async function runtimeClosure(relative) {
   return seen;
 }
 
-test("Preview authorizes the exact PR HEAD and delegates deployment to the shared executor", async () => {
+test("Preview authorizes exact PR validation and deploys with trusted platform/provider code", async () => {
   const entry = await workflow("deploy-app-preview.yml");
   const shared = await workflow("deploy-app.yml");
   const build = shared.slice(shared.indexOf("  preview-build:"), shared.indexOf("  preview-deploy:"));
-  const deploy = shared.slice(shared.indexOf("  preview-deploy:"), shared.indexOf("  preview-live-test:"));
-  const live = shared.slice(shared.indexOf("  preview-live-test:"), shared.indexOf("  production:"));
-  assert.ok(entry.includes("head_sha===pr.head.sha"));
-  assert.ok(entry.includes("profile: preview"));
+  const deploy = shared.slice(shared.indexOf("  preview-deploy:"), shared.indexOf("  production:"));
+  assert.ok(entry.includes('latestCheck("PR validation")'));
+  assert.ok(entry.includes('latestCheck("package-contracts")'));
+  assert.ok(entry.includes("Validated PR base SHA"));
+  assert.ok(entry.includes('core.setOutput("base_sha",validatedBase)'));
   assert.ok(entry.includes("source_ref: ${{ needs.authorize.outputs.merge_sha }}"));
-  assert.ok(!entry.includes("trusted_ref:"));
-  assert.match(build, /environment: Development/);
-  assert.match(deploy, /environment: Development/);
-  assert.match(deploy, /cloudflare-app-preview/);
-  assert.ok(build.includes(".creator-workspace-artifact.json"));
+  assert.match(build, /ref: \$\{\{ inputs\.source_ref \}\}/);
   assert.doesNotMatch(build, /secrets\./);
-  assert.ok(deploy.includes("ref: ${{ inputs.source_ref }}"));
+  assert.ok(deploy.includes("ref: ${{ github.event.repository.default_branch }}"));
+  assert.ok(deploy.includes("path: source"));
+  assert.ok(deploy.includes("cloudflare-app-preview-${{ inputs.application }}"));
+  assert.ok(deploy.includes("TRUSTED_APP_PATH"));
   assert.ok(deploy.includes("node .github/scripts/deploy-app-preview.mjs"));
-  assert.ok(deploy.includes("PR platform and provider code"));
-  assert.ok(deploy.includes("Install PR application dependencies without deployment credentials"));
-  assert.ok(deploy.includes('npm install --prefix "$APP_PATH" --no-audit --no-fund'));
-  assert.ok(!deploy.includes("trusted_ref"));
-  assert.ok(!deploy.includes("source-tree"));
-  assert.ok(deploy.includes("secrets.CLOUDFLARE_API_TOKEN"));
-  for (const name of ["EXPECTED_HEAD", "EXPECTED_BASE", "EXPECTED_MERGE"]) assert.ok(deploy.includes(name));
-  assert.doesNotMatch(deploy.slice(0, deploy.indexOf("      - name: Deploy validated PR artifact")), /secrets\./);
+  assert.ok(deploy.includes("Verify deployed PR revision while retaining the Preview lock"));
+  assert.ok(deploy.includes('node packages/platform/cli/bin/cw.mjs test:live --app "$APP_PATH" --profile preview'));
+  assert.ok(!deploy.includes("node source/packages/platform/cli/bin"));
+  assert.ok(!deploy.includes('npm install --prefix "source/'));
+  assert.ok(!shared.includes("  preview-live-test:"));
   const deployScript = await source(".github/scripts/deploy-app-preview.mjs");
-  assert.match(deployScript, /contractVersion !== 2/);
-  assert.match(deployScript, /"deploy", "--app", appRoot/);
-  assert.doesNotMatch(deployScript, /trustedApplicationDirectory|trusted-app|SOURCE_APP_PATH/);
-  assert.doesNotMatch(live, /secrets\./);
-  assert.match(live, /test:live/);
+  assert.match(deployScript, /TRUSTED_APP_PATH/);
+  assert.match(deployScript, /--trusted-app/);
+  assert.match(deployScript, /Trusted main revision/);
+  assert.match(deployScript, /PR source and trusted application directories separate/);
+  assert.match(deployScript, /deployment contract differs from the trusted main-branch contract/);
+  assert.doesNotMatch(deployScript, /sourceRef|PR provider code/);
+  const credentialed = deploy.slice(deploy.indexOf("      - name: Deploy validated PR artifact"));
+  assert.match(credentialed, /secrets\.CLOUDFLARE_API_TOKEN/);
+  assert.doesNotMatch(deploy.slice(0, deploy.indexOf("      - name: Deploy validated PR artifact")), /secrets\./);
+});
+
+test("trusted deployment resolves the profile and provider from the trusted application manifest", async () => {
+  const deployment = await source("packages/platform/deployment/src/deployment.mjs");
+  assert.match(deployment, /readApplicationManifest\(trustedApplicationDirectory\)/);
+  assert.match(deployment, /resolveProfile\(trusted\.contract, profile\)/);
+  assert.match(deployment, /createRequire\(trusted\.manifestPath\)/);
+  assert.match(deployment, /applicationDirectory: trusted\.root/);
+});
+
+test("Preview resources and Identity Hub cookies are isolated from Production", async () => {
+  const identity = JSON.parse(await source("packages/apps/identity-hub/package.json"));
+  const identityPreview = JSON.parse(await source("packages/apps/identity-hub/wrangler.preview.jsonc"));
+  const identityProduction = JSON.parse(await source("packages/apps/identity-hub/wrangler.jsonc"));
+  const garden = JSON.parse(await source("packages/apps/idea-garden/package.json"));
+  const gardenPreview = JSON.parse(await source("packages/apps/idea-garden/wrangler.preview.jsonc"));
+  const gardenProduction = JSON.parse(await source("packages/apps/idea-garden/wrangler.jsonc"));
+  assert.notEqual(identityPreview.name, identityProduction.name);
+  assert.notEqual(gardenPreview.name, gardenProduction.name);
+  assert.equal(gardenPreview.services.find(item => item.binding === "IDENTITY_HUB").service, identityPreview.name);
+  assert.equal(gardenProduction.services.find(item => item.binding === "IDENTITY_HUB").service, identityProduction.name);
+  assert.ok(identity.creatorWorkspace.deployment.profiles.preview.runtimeBindings.variables.includes("IDENTITY_COOKIE_NAME"));
+  assert.ok(garden.creatorWorkspace.deployment.profiles.preview.runtimeBindings.variables.includes("IDENTITY_COOKIE_NAME"));
+  assert.ok(!identity.creatorWorkspace.deployment.profiles.production.runtimeBindings.variables.includes("IDENTITY_COOKIE_NAME"));
 });
 
 test("Production entry point stays on the exact main revision and uses the protected Production job", async () => {
@@ -66,6 +91,9 @@ test("Production entry point stays on the exact main revision and uses the prote
   assert.match(production, /inputs\.profile == 'production' && inputs\.confirm_production/);
   assert.match(production, /secrets\.CLOUDFLARE_API_TOKEN/);
   assert.match(production, /Deploy selected Production application/);
+  assert.match(entry, /Main validation/);
+  assert.match(entry, /package-contracts/);
+  assert.match(production, /Main validation/);
   assert.doesNotMatch(production, /source-tree|trusted_ref/);
 });
 
@@ -75,6 +103,9 @@ test("Preview and Production migrations have fixed entry points and share one ex
   const production = await workflow("migrate-app-production.yml");
   const resolver = await source(".github/scripts/resolve-app.mjs");
   assert.match(executor, /workflow_call:/);
+  assert.match(executor, /Main validation/);
+  assert.match(executor, /PROFILE/);
+  assert.ok(executor.includes('process.env.PROFILE==="production"?["Main validation","package-contracts"]:["package-contracts"]'));
   assert.match(executor, /REQUIRE_MIGRATIONS: "true"/);
   assert.match(executor, /inputs\.confirmation == 'PLAN'/);
   assert.match(executor, /inputs\.confirmation == 'MIGRATE'/);
@@ -175,4 +206,14 @@ test("migration semantics live in platform and PostgreSQL mechanics live in prov
   assert.match(provider, /pg_advisory_lock/);
   assert.match(provider, /applyMigration/);
   assert.doesNotMatch(provider, /MIGRATION_PATTERN|createHash|readdir/);
+});
+
+test("package CI actionlints deployment workflows and checks local Git helper syntax", async () => {
+  const validation = await workflow("validate-package-platform.yml");
+  assert.match(validation, /actionlint/);
+  for (const file of ["deploy-app-preview.yml", "deploy-app.yml", "deploy-app-production.yml", "migrate-app.yml", "migrate-app-preview.yml", "migrate-app-production.yml"]) {
+    assert.ok(validation.includes(".github/workflows/" + file));
+  }
+  assert.match(validation, /bash -n tools\/local\/git\/apply-pr-changes\.sh/);
+  assert.match(validation, /tests\/validation-scope\.test\.mjs/);
 });

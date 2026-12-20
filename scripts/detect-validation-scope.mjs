@@ -33,7 +33,7 @@ export function detectScope(files, { runAll = false } = {}) {
   const scope = emptyScope();
   for (const raw of files) {
     const file = raw.replace(/^\.\//, "").replace(/\\/g, "/");
-    if (!file || isDocumentation(file)) continue;
+    if (!file || isDocumentation(file) || file.startsWith("tools/local/")) continue;
     if (file === "releases/portfolio.json") {
       Object.assign(scope, { workspace: true, browser: true, release: true });
       continue;

@@ -1,4 +1,6 @@
-# AI capability standard
+# Legacy workspace AI capability standard
+
+> Legacy workspace guidance: this describes the root `capabilities/` and `projects/` AI implementation. New package applications use the provider/capability contracts in `packages/capabilities/`, `packages/providers/` and `docs/CREATOR_WORKSPACE_ARCHITECTURE.md`.
 
 QurioSpace AI is implemented as two independently versioned capabilities. The platform runtime remains AI-agnostic.
 

@@ -30,10 +30,15 @@ jobs:
             const repository=context.repo.owner+"/"+context.repo.repo;
             if(pr.state!=="open"||pr.merged||pr.base.ref!=="main"||pr.base.repo?.full_name!==repository||pr.head.repo?.full_name!==repository)throw new Error("Preview requires an open same-repository PR targeting main.");
             const {data}=await github.rest.checks.listForRef({owner:context.repo.owner,repo:context.repo.repo,ref:pr.head.sha,per_page:100});
-            const latest=data.check_runs.filter(item=>item.name==="package-contracts"&&item.app?.slug==="github-actions"&&item.head_sha===pr.head.sha).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))[0];
-            if(!latest||latest.status!=="completed"||latest.conclusion!=="success")throw new Error("package-contracts must pass for the exact current PR HEAD ("+pr.head.sha+").");
+            const latestCheck=name=>data.check_runs.filter(item=>item.name===name&&item.app?.slug==="github-actions"&&item.head_sha===pr.head.sha).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))[0];
+            const prValidation=latestCheck("PR validation");
+            if(!prValidation||prValidation.status!=="completed"||prValidation.conclusion!=="success")throw new Error("PR validation must pass for the exact current PR HEAD ("+pr.head.sha+"). Run /validate-workspace and retry.");
+            const validatedBase=prValidation.output?.summary?.match(/Validated PR base SHA: ([0-9a-f]{40})\./)?.[1];
+            if(!validatedBase||validatedBase!==pr.base.sha)throw new Error("PR base changed after validation. Run /validate-workspace again and retry.");
+            const packageValidation=latestCheck("package-contracts");
+            if(!packageValidation||packageValidation.status!=="completed"||packageValidation.conclusion!=="success")throw new Error("package-contracts must pass for the exact current PR HEAD ("+pr.head.sha+").");
             if(pr.mergeable!==true||!pr.merge_commit_sha)throw new Error("GitHub has not produced a clean prospective merge commit.");
-            core.setOutput("app_id",appId);core.setOutput("head_sha",pr.head.sha);core.setOutput("base_sha",pr.base.sha);core.setOutput("merge_sha",pr.merge_commit_sha);
+            core.setOutput("app_id",appId);core.setOutput("head_sha",pr.head.sha);core.setOutput("base_sha",validatedBase);core.setOutput("merge_sha",pr.merge_commit_sha);
   deploy:
     needs: authorize
     if: ${{ needs.authorize.result == 'success' }}

@@ -1,4 +1,6 @@
-# Versions and releases
+# Legacy workspace versions and releases
+
+> Legacy release lifecycle: this document covers `projects/`, `capabilities/`, immutable project/capability tags and the root portfolio. Package application versions and deployment contracts are managed through their application package manifests; do not apply these legacy release mechanics to new package apps.
 
 Projects and capabilities use MAJOR.MINOR.PATCH and the same release lifecycle: update the unit manifest and CHANGELOG, add one append-only release request, merge the reviewed PR, then let automation create an immutable tag.
 

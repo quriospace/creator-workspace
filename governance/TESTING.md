@@ -1,4 +1,6 @@
-# Testing boundaries
+# Legacy workspace testing boundaries
+
+> Legacy workspace validation: this file documents the root workspace/project validation groups. Package applications have a separate contract, provider, application and workflow validation suite in `.github/workflows/validate-package-platform.yml`.
 
 The authoritative workflow inventory, triggers, validation gates, runner selection, check names and manual operating procedure are documented in [GitHub workflow operations](GITHUB_WORKFLOW.md). This file describes what the validation suites cover, not how Actions are triggered.
 

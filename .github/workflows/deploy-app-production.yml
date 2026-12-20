@@ -27,8 +27,10 @@ jobs:
         with:
           script: |
             const {data}=await github.rest.checks.listForRef({owner:context.repo.owner,repo:context.repo.repo,ref:context.sha,per_page:100});
-            const c=data.check_runs.filter(x=>x.name==="package-contracts"&&x.app?.slug==="github-actions"&&x.head_sha===context.sha).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))[0];
-            if(!c||c.status!=="completed"||c.conclusion!=="success")throw new Error("package-contracts must pass for the exact main commit before Production deployment.");
+            for(const name of ["Main validation","package-contracts"]){
+              const check=data.check_runs.filter(x=>x.name===name&&x.app?.slug==="github-actions"&&x.head_sha===context.sha).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))[0];
+              if(!check||check.status!=="completed"||check.conclusion!=="success")throw new Error(name+" must pass for the exact main commit before Production deployment.");
+            }
   deploy:
     needs: authorize
     if: ${{ needs.authorize.result == 'success' }}

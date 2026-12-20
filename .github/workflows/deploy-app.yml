@@ -104,7 +104,7 @@ jobs:
     runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
     environment: Development
     concurrency:
-      group: cloudflare-app-preview
+      group: cloudflare-app-preview-${{ inputs.application }}
       cancel-in-progress: false
     permissions:
       checks: read
@@ -113,12 +113,17 @@ jobs:
     outputs:
       url: ${{ steps.deploy.outputs.url }}
     steps:
-      # Preview deliberately deploys with platform/provider code from the exact
-      # authorized PR merge revision. Only Development credentials are exposed,
-      # and only to the deployment step below.
+      # The trusted main checkout supplies deployment policy, provider code and
+      # Wrangler configuration. PR-controlled code is limited to the artifact
+      # and app-owned live tests; neither receives deployment credentials.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.source_ref }}
+          path: source
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -128,11 +133,11 @@ jobs:
         env:
           APP_SELECTOR: ${{ inputs.application }}
         run: node .github/scripts/resolve-app.mjs
-      - name: Install PR application dependencies without deployment credentials
+      - name: Install trusted application and platform dependencies without deployment credentials
         env:
           APP_PATH: ${{ steps.resolve.outputs.app_path }}
         run: npm install --prefix "$APP_PATH" --no-audit --no-fund
-      - name: Clear artifact paths before staging the validated build
+      - name: Clear trusted artifact paths before staging the validated PR build
         env:
           APP_PATH: ${{ steps.resolve.outputs.app_path }}
         run: rm -rf "$APP_PATH/dist" "$APP_PATH/worker" "$APP_PATH/.creator-workspace-artifact.json"
@@ -154,12 +159,15 @@ jobs:
             const {data:pr}=await github.rest.pulls.get({owner:context.repo.owner,repo:context.repo.repo,pull_number:number});
             if(pr.state!=="open"||pr.head.sha!==process.env.EXPECTED_HEAD||pr.base.sha!==process.env.EXPECTED_BASE||pr.merge_commit_sha!==process.env.EXPECTED_MERGE||pr.mergeable!==true)throw new Error("PR HEAD, base or merge revision changed after validation; restart Preview deployment.");
             const {data}=await github.rest.checks.listForRef({owner:context.repo.owner,repo:context.repo.repo,ref:process.env.EXPECTED_HEAD,per_page:100});
-            const check=data.check_runs.filter(item=>item.name==="package-contracts"&&item.app?.slug==="github-actions"&&item.head_sha===process.env.EXPECTED_HEAD).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))[0];
-            if(!check||check.status!=="completed"||check.conclusion!=="success")throw new Error("Exact-HEAD package validation is no longer successful.");
-      - name: Deploy validated PR artifact using PR platform and provider code
+            for(const name of ["PR validation","package-contracts"]){
+              const check=data.check_runs.filter(item=>item.name===name&&item.app?.slug==="github-actions"&&item.head_sha===process.env.EXPECTED_HEAD).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))[0];
+              if(!check||check.status!=="completed"||check.conclusion!=="success")throw new Error("Exact-HEAD "+name+" validation is no longer successful.");
+            }
+      - name: Deploy validated PR artifact with trusted platform, provider and Preview config
         id: deploy
         env:
-          APP_PATH: ${{ steps.resolve.outputs.app_path }}
+          APP_PATH: source/${{ steps.resolve.outputs.app_path }}
+          TRUSTED_APP_PATH: ${{ steps.resolve.outputs.app_path }}
           APP_ID: ${{ steps.resolve.outputs.app_id }}
           SOURCE_COMMIT: ${{ inputs.source_ref }}
           RESULT_FILE: ${{ runner.temp }}/app-preview-result.json
@@ -168,6 +176,7 @@ jobs:
           IDENTITY_PROVIDER_URL: ${{ vars.SUPABASE_URL }}
           IDENTITY_PROVIDER_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
           IDENTITY_COOKIE_DOMAIN: ${{ steps.resolve.outputs.app_id == 'identity-hub' && vars.IDENTITY_COOKIE_DOMAIN || '' }}
+          IDENTITY_COOKIE_NAME: "cw_identity_preview"
           IDENTITY_ALLOWED_APP_ORIGINS: ${{ steps.resolve.outputs.app_id == 'identity-hub' && vars.IDENTITY_ALLOWED_APP_ORIGINS || '' }}
           IDENTITY_COOKIE_SECRET: ${{ steps.resolve.outputs.app_id == 'identity-hub' && secrets.IDENTITY_COOKIE_SECRET || '' }}
           TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
@@ -179,47 +188,23 @@ jobs:
           AI_ENABLED: ${{ steps.resolve.outputs.app_id == 'idea-garden' && 'true' || 'false' }}
           AI_MODEL: "@cf/meta/llama-3.1-8b-instruct-fast"
         run: node .github/scripts/deploy-app-preview.mjs
+      - name: Verify deployed PR revision while retaining the Preview lock
+        env:
+          APP_PATH: source/${{ steps.resolve.outputs.app_path }}
+          SOURCE_COMMIT: ${{ inputs.source_ref }}
+          APP_BASE_URL: ${{ steps.deploy.outputs.url }}
+        run: node packages/platform/cli/bin/cw.mjs test:live --app "$APP_PATH" --profile preview
       - name: Preserve Preview operation journal and result
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: app-preview-operation-${{ steps.resolve.outputs.app_id }}-${{ github.run_id }}
           path: |
-            ${{ steps.resolve.outputs.app_path }}/.creator-workspace/operations.jsonl
+            source/${{ steps.resolve.outputs.app_path }}/.creator-workspace/operations.jsonl
             ${{ runner.temp }}/app-preview-result.json
           if-no-files-found: ignore
           retention-days: 7
           include-hidden-files: true
-
-  preview-live-test:
-    if: ${{ inputs.profile == 'preview' }}
-    needs: preview-deploy
-    runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ inputs.source_ref }}
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Resolve selected application contract
-        id: resolve
-        env:
-          APP_SELECTOR: ${{ inputs.application }}
-        run: node .github/scripts/resolve-app.mjs
-      - name: Install selected application dependency graph
-        env:
-          APP_PATH: ${{ steps.resolve.outputs.app_path }}
-        run: npm install --prefix "$APP_PATH" --no-audit --no-fund
-      - name: Verify deployed PR revision without deployment credentials
-        env:
-          APP_PATH: ${{ steps.resolve.outputs.app_path }}
-          SOURCE_COMMIT: ${{ inputs.source_ref }}
-          APP_BASE_URL: ${{ needs.preview-deploy.outputs.url }}
-        run: node packages/platform/cli/bin/cw.mjs test:live --app "$APP_PATH" --profile preview
 
   production:
     if: ${{ inputs.profile == 'production' && inputs.confirm_production }}
@@ -268,8 +253,10 @@ jobs:
             const {data:ref}=await github.rest.git.getRef({owner:context.repo.owner,repo:context.repo.repo,ref:"heads/main"});
             if(ref.object.sha!==context.sha||context.sha!=="${{ inputs.source_ref }}")throw new Error("main advanced or the selected source revision changed after Production deployment was dispatched.");
             const {data}=await github.rest.checks.listForRef({owner:context.repo.owner,repo:context.repo.repo,ref:context.sha,per_page:100});
-            const check=data.check_runs.filter(item=>item.name==="package-contracts"&&item.app?.slug==="github-actions"&&item.head_sha===context.sha).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))[0];
-            if(!check||check.status!=="completed"||check.conclusion!=="success")throw new Error("Exact-commit package validation is no longer successful.");
+            for(const name of ["Main validation","package-contracts"]){
+              const check=data.check_runs.filter(item=>item.name===name&&item.app?.slug==="github-actions"&&item.head_sha===context.sha).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))[0];
+              if(!check||check.status!=="completed"||check.conclusion!=="success")throw new Error("Exact-commit "+name+" is no longer successful.");
+            }
       - name: Deploy selected Production application
         id: deploy
         env:
