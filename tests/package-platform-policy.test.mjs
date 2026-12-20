@@ -201,5 +201,5 @@ test("migration semantics live in platform and PostgreSQL mechanics live in prov
 
 test("package validation declarations and workflow syntax remain checked", async () => {
  const validation=await workflow("validate-package-platform.yml");
- assert.match(validation,/actionlint/);assert.match(validation,/deploy-browser-mcp\\.yml/);assert.match(validation,/--contracts-only/);assert.match(validation,/issue_comment/);assert.match(validation,/workflow_dispatch/);
+ assert.match(validation,/actionlint/);assert.ok(validation.includes(".github/workflows/deploy-browser-mcp.yml"));assert.match(validation,/--contracts-only/);assert.match(validation,/issue_comment/);assert.match(validation,/workflow_dispatch/);
 });
