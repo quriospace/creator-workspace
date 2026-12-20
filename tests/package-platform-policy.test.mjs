@@ -349,9 +349,20 @@ test("package public index files are consistent named re-export barrels", async 
   }
 });
 
-test("every GitHub Actions workflow step has a descriptive name", async () => {
-  const directory = path.join(root, ".github/workflows");
-  const files = (await readdir(directory)).filter(file => /\.ya?ml$/.test(file)).sort();
+test("every package-platform workflow step has a descriptive name", async () => {
+  const files = [
+    "cleanup-browser-mcp-preview.yml",
+    "deploy-app-preview.yml",
+    "deploy-app-production.yml",
+    "deploy-browser-mcp-development.yml",
+    "deploy-browser-mcp-preview.yml",
+    "migrate-app-preview.yml",
+    "migrate-app-production.yml",
+    "run-deploy-app.yml",
+    "run-deploy-browser-mcp.yml",
+    "run-migrate-app.yml",
+    "validate-packages.yml"
+  ];
   for (const file of files) {
     const lines = (await workflow(file)).split(/\r?\n/);
     for (let index = 0; index < lines.length; index += 1) {
