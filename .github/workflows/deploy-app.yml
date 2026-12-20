@@ -177,7 +177,7 @@ jobs:
           AI_MODEL: "@cf/meta/llama-3.1-8b-instruct-fast"
         run: |
           node packages/platform/cli/bin/cw.mjs deploy --app "$APP_PATH" --profile preview --artifact "$APP_PATH/dist" --result-file "$RESULT_FILE"
-          node --input-type=module -e 'import{readFileSync}from"node:fs";const r=JSON.parse(readFileSync(process.env.RESULT_FILE,"utf8"));const u=r.data.deployment.url;if(!u)throw new Error("Deployment provider did not return a URL.");process.stdout.write("url="+u+"\\n");' >> "$GITHUB_OUTPUT"
+          node --input-type=module -e 'import{readFileSync}from"node:fs";const r=JSON.parse(readFileSync(process.env.RESULT_FILE,"utf8"));const u=r.data.deployment.url;if(!u)throw new Error("Deployment provider did not return a URL.");process.stdout.write("url="+u+"\n");' >> "$GITHUB_OUTPUT"
       - name: Verify deployed PR revision while retaining the Preview lock
         env:
           APP_PATH: ${{ steps.resolve.outputs.app_path }}
@@ -270,7 +270,7 @@ jobs:
           RESULT_FILE: ${{ runner.temp }}/app-production-result.json
         run: |
           node packages/platform/cli/bin/cw.mjs deploy --app "$APP_PATH" --profile production --artifact "$APP_PATH/dist" --result-file "$RESULT_FILE"
-          node --input-type=module -e 'import{readFileSync}from"node:fs";const r=JSON.parse(readFileSync(process.env.RESULT_FILE,"utf8"));const u=r.data.deployment.url;if(!u)throw new Error("Deployment provider did not return a URL.");process.stdout.write("url="+u+"\\n");' >> "$GITHUB_OUTPUT"
+          node --input-type=module -e 'import{readFileSync}from"node:fs";const r=JSON.parse(readFileSync(process.env.RESULT_FILE,"utf8"));const u=r.data.deployment.url;if(!u)throw new Error("Deployment provider did not return a URL.");process.stdout.write("url="+u+"\n");' >> "$GITHUB_OUTPUT"
       - name: Verify deployed Production application without deployment credentials
         env:
           APP_PATH: ${{ steps.resolve.outputs.app_path }}
