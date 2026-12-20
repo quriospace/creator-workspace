@@ -59,7 +59,7 @@ Migrations are never silently included in deployment.
 
 GitHub Actions remains responsible for event and actor authorization, exact PR HEAD/base/merge or validated-main revision checks, workflow permissions and token scope, concurrency, Development/Production environment selection and approvals, credential injection, and cross-job artifact transfer.
 
-It delegates application discovery to cw apps resolve and application lifecycle sequencing to cw workflow deploy --stage or cw workflow migrate. YAML may express security-separated jobs and pass trusted inputs, but it must not implement manifest validation, application resolution or the order of application operations.
+It delegates application discovery to cw apps resolve and application lifecycle sequencing to cw workflow deploy --stage or cw workflow migrate. The Preview comment adapter normalizes an accepted ID/path selector to the application ID before invoking the reusable workflow, keeping per-application concurrency keys stable while allowing registry-configured roots. YAML may express security-separated jobs and pass trusted inputs, but it must not implement manifest validation, application resolution or the order of application operations.
 
 Application manifests never select GitHub environments, provide credentials or authorize privileged execution. App-specific secret mapping remains in trusted workflow configuration and cannot be requested by PR-controlled manifests.
 

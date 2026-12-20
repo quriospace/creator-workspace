@@ -30,7 +30,7 @@ test("Preview authorizes exact PR validation and exercises the PR platform/provi
   assert.ok(entry.includes('latestCheck("package-contracts")'));
   assert.ok(entry.includes("Validated PR base SHA"));
   assert.ok(entry.includes('core.setOutput("base_sha",validatedBase)'));
-  assert.ok(entry.includes('core.setOutput("application",selector)'));
+  assert.ok(entry.includes('core.setOutput("application",appId)'));
   assert.ok(entry.includes("application: ${{ needs.authorize.outputs.application }}"));
   assert.ok(entry.includes("source_ref: ${{ needs.authorize.outputs.merge_sha }}"));
   assert.match(build, /ref: \$\{\{ inputs\.source_ref \}\}/);
