@@ -28,7 +28,7 @@ export function parseArguments(argv) {
     build: ["app", "all", "json", "result-file", "env-file"],
     test: ["app", "all", "json", "result-file", "env-file"],
     "test:live": ["app", "profile", "json", "result-file", "env-file"],
-    deploy: ["app", "profile", "artifact", "json", "result-file", "env-file"],
+    deploy: ["app", "profile", "artifact", "all", "json", "result-file", "env-file"],
     migrate: ["app", "profile", "json", "result-file", "env-file"],
     workflow: mode === "deploy" ? ["app", "profile", "stage", "artifact", "json", "result-file", "env-file"] :
       mode?.startsWith("migrate:") ? ["app", "profile", "json", "result-file", "env-file"] : null
