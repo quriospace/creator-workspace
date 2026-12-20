@@ -52,7 +52,8 @@ jobs:
             const fresh=(await github.rest.pulls.get({owner:context.repo.owner,repo:context.repo.repo,pull_number:pr.number})).data;
             if(fresh.head.sha!==pr.head.sha||fresh.base.sha!==pr.base.sha)throw new Error("PR changed after validation.");
             if(pr.mergeable!==true||!pr.merge_commit_sha)throw new Error("GitHub has not produced a clean prospective merge commit.");
-            core.setOutput("app_id",appId);core.setOutput("head_sha",pr.head.sha);core.setOutput("base_sha",base);core.setOutput("merge_sha",pr.merge_commit_sha);
+            const validatedBase=base;
+            core.setOutput("app_id",appId);core.setOutput("head_sha",pr.head.sha);core.setOutput("base_sha",validatedBase);core.setOutput("merge_sha",pr.merge_commit_sha);
   deploy:
     needs: authorize
     if: ${{ needs.authorize.result == 'success' }}
