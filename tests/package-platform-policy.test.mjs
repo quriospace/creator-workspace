@@ -281,6 +281,8 @@ test("Browser MCP entry points authorize fixed profiles and share one trusted ex
   assert.match(development, /workflow_dispatch:/);
   assert.match(development, /confirm_development/);
   assert.match(development, /uses: \.\/\.github\/workflows\/deploy-browser-mcp\.yml/);
+  assert.match(development, /checks: read/);
+  assert.match(development, /pull-requests: read/);
   assert.match(development, /profile: development/);
   assert.match(development, /source_ref: \$\{\{ github\.sha \}\}/);
   assert.match(development, /deployment_ref: \$\{\{ github\.sha \}\}/);
