@@ -38,12 +38,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Resolve selected application and validate migration contract
+      - name: Install platform CLI for registry resolution
+        run: npm install --prefix packages/platform/cli --no-audit --no-fund
+      - name: Resolve application and validate migration declaration through the registry
         id: resolve
         env:
           APP_SELECTOR: ${{ inputs.application }}
-          REQUIRE_MIGRATIONS: "true"
-        run: node .github/scripts/resolve-app.mjs
+        run: node packages/platform/cli/bin/cw.mjs apps resolve --app "$APP_SELECTOR" --require-migrations
       - name: Install selected application dependency graph
         env:
           APP_PATH: ${{ steps.resolve.outputs.app_path }}
@@ -68,7 +69,9 @@ jobs:
           RESULT_FILE: ${{ runner.temp }}/migration-result.json
           SOURCE_COMMIT: ${{ github.sha }}
           DATA_DATABASE_URL: ${{ secrets.DATA_DATABASE_URL }}
-        run: node packages/platform/cli/bin/cw.mjs migrate ${{ inputs.operation }} --app "$APP_PATH" --profile ${{ inputs.profile }} --result-file "$RESULT_FILE"
+          PROFILE: ${{ inputs.profile }}
+          MIGRATION_OPERATION: ${{ inputs.operation }}
+        run: node packages/platform/cli/bin/cw.mjs workflow migrate "$MIGRATION_OPERATION" --app "$APP_PATH" --profile "$PROFILE" --result-file "$RESULT_FILE"
       - name: Preserve migration operation journal and result
         if: always()
         uses: actions/upload-artifact@v4

@@ -16,9 +16,11 @@ The package platform boundaries are:
 - `deployment`: explicit profile resolution and trusted provider orchestration;
 - `testing`: local and live test execution;
 - `migrations`: explicit plan/apply operations;
-- `cli`: thin `cw` dispatcher.
+- `registry`: repository-local contract-v2 application discovery, manifest validation and selector resolution;
+- `orchestration`: named end-to-end workflow definitions, stage contracts, operation sequencing and aggregate lifecycle results only;
+- `cli`: thin `cw` adapter; standalone commands call operation packages directly, while named workflow commands call orchestration.
 
-The request-time `packages/runtime` remains independent from platform operation executors. Provider packages own infrastructure-specific behavior. GitHub workflows own source-revision authorization, approvals, protected environments, concurrency and credentials.
+The request-time `packages/runtime` remains independent from platform operation executors. Provider packages own infrastructure-specific behavior. GitHub workflows own Git/PR/source-revision authorization, approvals, protected environments, concurrency, credentials and cross-job artifact transfer. Registry and orchestration must not depend on Git or GitHub context. Operation packages must not depend on registry, orchestration or CLI.
 
 Build/test/live-test and dependency-installation steps must not receive deployment credentials. Package-app Preview builds and tests the exact prospective PR merge revision without credentials, then executes the platform, provider and application deployment code from that same authorized PR merge revision; only the deployment step receives Development credentials. **This is intentional, not a gap to harden by switching Preview back to trusted `main` code.** Preview is an integration test of the proposed package platform and application together. It deliberately trusts authorized same-repository PR contributors with the isolated Development environment. Development credentials, Cloudflare resources, Supabase projects/data, Turnstile configuration, service bindings and every reachable service must be isolated from Production and safe for PR-controlled code; the Development Cloudflare token must not manage Production resources. GitHub environment separation is the credential boundary, not a claim that untrusted code is safe after secrets are injected. The artifact is inspected and PR freshness is rechecked immediately before deployment. Production uses only the exact validated `main` revision, explicit confirmation and protected-environment approval. Migrations are never automatic; plan must be read-only and apply must be explicitly authorized.
 

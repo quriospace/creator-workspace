@@ -30,15 +30,18 @@ test("Preview authorizes exact PR validation and exercises the PR platform/provi
   assert.ok(entry.includes('latestCheck("package-contracts")'));
   assert.ok(entry.includes("Validated PR base SHA"));
   assert.ok(entry.includes('core.setOutput("base_sha",validatedBase)'));
+  assert.ok(entry.includes('core.setOutput("application",selector)'));
+  assert.ok(entry.includes("application: ${{ needs.authorize.outputs.application }}"));
   assert.ok(entry.includes("source_ref: ${{ needs.authorize.outputs.merge_sha }}"));
   assert.match(build, /ref: \$\{\{ inputs\.source_ref \}\}/);
   assert.doesNotMatch(build, /secrets\./);
   assert.ok(deploy.includes("ref: ${{ inputs.source_ref }}"));
   assert.ok(deploy.includes("cloudflare-app-preview-${{ inputs.application }}"));
   assert.ok(deploy.includes("Deploy PR platform, provider and application code to isolated Development"));
-  assert.ok(deploy.includes('node packages/platform/cli/bin/cw.mjs deploy --app "$APP_PATH" --profile preview'));
+  assert.ok(build.includes("workflow deploy --stage prepare"));
+  assert.ok(deploy.includes('node packages/platform/cli/bin/cw.mjs workflow deploy --stage deploy --app "$APP_PATH" --profile preview'));
   assert.ok(deploy.includes("Verify deployed PR revision while retaining the Preview lock"));
-  assert.ok(deploy.includes('node packages/platform/cli/bin/cw.mjs test:live --app "$APP_PATH" --profile preview'));
+  assert.ok(deploy.includes('node packages/platform/cli/bin/cw.mjs workflow deploy --stage verify --app "$APP_PATH" --profile preview'));
   assert.ok(!deploy.includes("github.event.repository.default_branch"));
   assert.ok(!deploy.includes("TRUSTED_APP_PATH"));
   assert.ok(!deploy.includes("--trusted-app"));
@@ -92,12 +95,12 @@ test("Preview and Production migrations have fixed entry points and share one ex
   const executor = await workflow("migrate-app.yml");
   const preview = await workflow("migrate-app-preview.yml");
   const production = await workflow("migrate-app-production.yml");
-  const resolver = await source(".github/scripts/resolve-app.mjs");
+  const registry = await source("packages/platform/registry/src/index.mjs");
   assert.match(executor, /workflow_call:/);
   assert.match(executor, /Main validation/);
   assert.match(executor, /PROFILE/);
   assert.ok(executor.includes('process.env.PROFILE==="production"?["Main validation","package-contracts"]:["package-contracts"]'));
-  assert.match(executor, /REQUIRE_MIGRATIONS: "true"/);
+  assert.match(executor, /--require-migrations/);
   assert.match(executor, /inputs\.confirmation == 'PLAN'/);
   assert.match(executor, /inputs\.confirmation == 'MIGRATE'/);
   assert.match(executor, /environment: \$\{\{ inputs\.profile == 'preview' && 'Development' \|\| 'Production' \}\}/);
@@ -107,8 +110,8 @@ test("Preview and Production migrations have fixed entry points and share one ex
   const productionInputs = production.slice(production.indexOf("    inputs:"), production.indexOf("permissions:"));
   assert.doesNotMatch(previewInputs, /profile:/);
   assert.doesNotMatch(productionInputs, /profile:/);
-  assert.match(resolver, /contractVersion !== 2/);
-  assert.match(resolver, /valid migration provider, schema and directory/);
+  assert.match(executor, /apps resolve --app "\$APP_SELECTOR" --require-migrations/);
+  assert.match(registry, /resolveApplication/);
 });
 
 test("application installs follow only the selected package dependency graph", async () => {
@@ -202,4 +205,34 @@ test("migration semantics live in platform and PostgreSQL mechanics live in prov
 test("package validation declarations and workflow syntax remain checked", async () => {
  const validation=await workflow("validate-package-platform.yml");
  assert.match(validation,/actionlint/);assert.ok(validation.includes(".github/workflows/deploy-browser-mcp.yml"));assert.match(validation,/--contracts-only/);assert.match(validation,/issue_comment/);assert.match(validation,/workflow_dispatch/);
+});
+
+test("registry, operation packages and orchestration have one-way dependencies", async () => {
+  const registry = await source("packages/platform/registry/src/index.mjs");
+  const orchestration = await source("packages/platform/orchestration/src/index.mjs");
+  assert.match(registry, /discoverApplications/);
+  assert.match(registry, /resolveApplication/);
+  assert.doesNotMatch(registry, /platform-(?:build|testing|deployment|migrations|orchestration)/);
+  assert.match(orchestration, /planWorkflowStages/);
+  assert.match(orchestration, /prepare: Object.freeze\(\["test", "build"\]\)/);
+  assert.match(orchestration, /verify: Object.freeze\(\["test:live"\]\)/);
+  for (const name of ["build", "testing", "deployment", "migrations"]) {
+    const manifest = JSON.parse(await source("packages/platform/" + name + "/package.json"));
+    assert.ok(!Object.keys(manifest.dependencies || {}).some(dependency => dependency.includes("platform-registry") || dependency.includes("platform-orchestration") || dependency.includes("platform-cli")));
+  }
+  const cli = await source("packages/platform/cli/bin/cw.mjs");
+  assert.match(cli, /runApplicationWorkflow/);
+  assert.match(cli, /buildApplication/);
+  assert.doesNotMatch(cli, /runWorkspaceOperation/);
+});
+
+test("GitHub delegates application sequencing to shared workflow stages", async () => {
+  const shared = await workflow("deploy-app.yml");
+  const migration = await workflow("migrate-app.yml");
+  assert.match(shared, /workflow deploy --stage prepare/);
+  assert.match(shared, /workflow deploy --stage deploy/);
+  assert.match(shared, /workflow deploy --stage verify/);
+  assert.match(migration, /workflow migrate "\\$MIGRATION_OPERATION"/);
+  assert.doesNotMatch(shared, /cw\.mjs (?:test|build|deploy|test:live) --app/);
+  assert.doesNotMatch(migration, /\.github\/scripts\/resolve-app/);
 });
