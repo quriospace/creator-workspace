@@ -8,33 +8,31 @@
     "global_fetch_strictly_public"
   ],
   "workers_dev": true,
+  "browser": {
+    "binding": "BROWSER"
+  },
   "migrations": [
     {
       "tag": "v1",
       "new_sqlite_classes": ["WorkspaceMCP"]
     }
   ],
-  "previews": {
-    "browser": {
-      "binding": "BROWSER"
-    },
-    "durable_objects": {
-      "bindings": [
-        {
-          "name": "MCP_OBJECT",
-          "class_name": "WorkspaceMCP"
-        }
-      ]
-    },
-    "kv_namespaces": [
+  "durable_objects": {
+    "bindings": [
       {
-        "binding": "OAUTH_KV",
-        "id": "00000000000000000000000000000000"
+        "name": "MCP_OBJECT",
+        "class_name": "WorkspaceMCP"
       }
-    ],
-    "vars": {
-      "MCP_ENABLED": "true"
+    ]
+  },
+  "kv_namespaces": [
+    {
+      "binding": "OAUTH_KV",
+      "id": "00000000000000000000000000000000"
     }
+  ],
+  "vars": {
+    "MCP_ENABLED": "true"
   },
   "assets": {
     "directory": "./dist",

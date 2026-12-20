@@ -27,9 +27,9 @@ if (!process.env.RUNNER_TEMP) throw new Error("RUNNER_TEMP is required.");
 const namespace = await ensureKvNamespace({ token, accountId, title: namespaceTitle });
 const config = JSON.parse(readFileSync(path.join(root, "wrangler.preview.jsonc"), "utf8"));
 config.name = workerName;
-config.previews.kv_namespaces = [{ binding: "OAUTH_KV", id: namespace.id }];
-config.previews.vars.TURNSTILE_SITE_KEY = siteKey;
-config.previews.vars.BROWSER_MCP_ALLOWED_DOMAINS = domains.join(",");
+config.kv_namespaces = [{ binding: "OAUTH_KV", id: namespace.id }];
+config.vars.TURNSTILE_SITE_KEY = siteKey;
+config.vars.BROWSER_MCP_ALLOWED_DOMAINS = domains.join(",");
 writeFileSync(path.join(root, outputName), JSON.stringify(config, null, 2) + "\n");
 writeFileSync(path.join(process.env.RUNNER_TEMP, "browser-mcp-secrets.json"), JSON.stringify({
   TURNSTILE_SECRET_KEY: turnstileSecret,

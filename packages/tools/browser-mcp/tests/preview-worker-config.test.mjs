@@ -9,13 +9,20 @@ const sharedWorkflow = readFileSync(path.resolve(root, "../../..", ".github/work
 const previewWorkflow = readFileSync(path.resolve(root, "../../..", ".github/workflows/deploy-browser-mcp-preview.yml"), "utf8");
 const cleanup = readFileSync(path.resolve(root, "../../..", ".github/workflows/cleanup-browser-mcp-preview.yml"), "utf8");
 const worker = readFileSync(path.join(root, "worker/index.mjs"), "utf8");
+const prepare = readFileSync(path.join(root, "scripts/prepare-preview-config.mjs"), "utf8");
+
+test("Browser MCP uses Wrangler's top-level Browser Run, Durable Object, KV and vars bindings", () => {
+  assert.equal(config.main, "./dist/_worker.js");
+  assert.equal(config.browser.binding, "BROWSER");
+  assert.deepEqual(config.durable_objects.bindings, [{ name: "MCP_OBJECT", class_name: "WorkspaceMCP" }]);
+  assert.equal(config.kv_namespaces[0].binding, "OAUTH_KV");
+  assert.equal(config.vars.MCP_ENABLED, "true");
+  assert.equal("previews" in config, false);
+  assert.match(prepare, /config\.kv_namespaces =/);
+  assert.match(prepare, /config\.vars\.BROWSER_MCP_ALLOWED_DOMAINS/);
+});
 
 test("Browser MCP has an independent shared Development Worker and isolated PR Preview workers", () => {
-  assert.equal(config.main, "./dist/_worker.js");
-  assert.equal(config.previews.browser.binding, "BROWSER");
-  assert.deepEqual(config.previews.durable_objects.bindings, [{ name: "MCP_OBJECT", class_name: "WorkspaceMCP" }]);
-  assert.equal(config.previews.kv_namespaces[0].binding, "OAUTH_KV");
-  assert.equal(config.previews.vars.MCP_ENABLED, "true");
   assert.match(sharedWorkflow, /workflow_dispatch:/);
   assert.match(sharedWorkflow, /WORKER_NAME: creator-workspace-browser-mcp/);
   assert.match(sharedWorkflow, /group: cloudflare-browser-mcp-development/);
