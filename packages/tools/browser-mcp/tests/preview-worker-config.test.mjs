@@ -10,9 +10,10 @@ const cleanup = readFileSync(path.resolve(root, "../../..", ".github/workflows/c
 
 test("Browser MCP is a dedicated Preview-only Worker", () => {
   assert.equal(config.name, "creator-workspace-browser-mcp-preview");
-  assert.match(workflow, /config.name="creator-workspace-browser-mcp-pr-\+"\+prNumber/);
-  assert.match(workflow, /cloudflare-browser-mcp-preview-pr-\$\{\{ needs.authorize.outputs.pr_number \}\}/);
-  assert.match(cleanup, /workers\/scripts\/\$\{NAME\}/);
+  assert.match(workflow, /config\.name="creator-workspace-browser-mcp-pr-"\+prNumber/);
+  assert.match(workflow, /cloudflare-browser-mcp-preview-pr-\$\{\{ needs\.authorize\.outputs\.pr_number \}\}/);
+  assert.match(cleanup, /workers\/scripts\/\$\{name\}/);
+  assert.match(cleanup, /types: \[closed\]/);
   assert.equal(config.main, "./dist/_worker.js");
   assert.equal(config.previews.browser.binding, "BROWSER");
   assert.deepEqual(config.previews.durable_objects.bindings, [{ name: "MCP_OBJECT", class_name: "WorkspaceMCP" }]);
@@ -22,8 +23,8 @@ test("Browser MCP is a dedicated Preview-only Worker", () => {
 
 test("deployment keeps Browser Run and OAuth secrets in the trusted deploy job", () => {
   assert.match(workflow, /environment: Development/);
-  assert.match(workflow, /  deploy:[\\s\\S]*?permissions:\\n      checks: read/);
-  assert.match(workflow, /MCP_OAUTH_PASSPHRASE.length<32/);
+  assert.match(workflow, /  deploy:[\s\S]*?permissions:\n      checks: read/);
+  assert.match(workflow, /MCP_OAUTH_PASSPHRASE\.length<32/);
   assert.match(workflow, /DEVELOPMENT_OAUTH_KV_NAMESPACE_ID/);
   assert.match(workflow, /DEVELOPMENT_MCP_OAUTH_PASSPHRASE/);
   assert.match(workflow, /DEVELOPMENT_TURNSTILE_SECRET_KEY/);
