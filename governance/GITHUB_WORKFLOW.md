@@ -58,7 +58,7 @@ The validation workflow creates a GitHub Check Run directly on the commit being 
 
 For the package-based flow, configure branch protection/rulesets for `main` to require **`Package manifest validation`** and **`Package validation: required tier`** from **GitHub Actions**, and require the branch to be up to date. The full-workspace `/validate-workspace` profile creates the stable `PR validation` check; the required-tier package profile remains a distinct check for package Preview gates. `Main validation` is the post-merge Production prerequisite.
 
-Checks are commit-specific. A new PR commit needs new successful `Package manifest validation` and `Package validation: required tier` checks. Package-app and Browser MCP Preview look up the required-tier check on the exact PR HEAD; the legacy workspace Preview and release-tagging workflows continue to look up `PR validation`. Production looks up `Main validation` on the exact current `main` SHA.
+Checks are commit-specific. A new PR commit needs new successful `Package manifest validation` and `Package validation: required tier` checks. Package-app and Browser MCP Preview look up the required-tier check on the exact PR HEAD; the workspace Preview and release-tagging workflows look up `PR validation`. Production looks up `Main validation` on the exact current `main` SHA.
 
 ## Running validation
 
@@ -70,7 +70,7 @@ Fork PRs are not currently eligible; the PR branch must be in this repository. D
 
 ## Preview procedure
 
-1. Comment exactly `/validate-workspace` and wait for the legacy workspace validation check to succeed on the current PR HEAD.
+1. Comment exactly `/validate-workspace` and wait for the package-based full-workspace validation check to succeed on the current PR HEAD.
 2. Comment exactly `/deploy-preview` on the open PR as an owner, member or collaborator.
    Requests for the same PR are serialized: an active deployment is not cancelled, and the exact-head freshness checks reject stale work.
 3. The workspace Preview workflow independently verifies the current PR HEAD and deploys with trusted configuration. The package-app Preview workflow uses `/deploy-app-preview <app>` and delegates to the reusable package-app workflow. It requires successful `Package validation: required tier` and `Package manifest validation` checks for the exact PR HEAD and confirms that the validated base is still current. It builds the prospective merge revision without credentials. The app-scoped deployment job checks out the exact same PR merge revision for the platform CLI, deployment package, provider, app manifest, Wrangler configuration and Worker source. It deploys the inspected build artifact and rechecks PR HEAD/base/merge plus exact-HEAD validation immediately before the credentialed step. Only that deployment step receives Development credentials; app-owned live tests run afterward without credentials while retaining the same concurrency lock. This deliberately gives authorized same-repository PR code access to isolated Development credentials so Preview tests integrated platform/provider/application changes. Never switch this checkout to `main` as a security hardening measure; isolate Development from Production instead. The command posts a success/failure PR comment with the application, source revision, Preview URL (when available), and job outcomes.

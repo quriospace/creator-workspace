@@ -24,6 +24,8 @@ export async function validatePackages({
   head,
   packageId,
   runAllPackages = false,
+  scope = "all",
+  includeDependents = true,
   contractsOnly = false,
   environment = process.env,
   npmCommand = "npm"
@@ -32,8 +34,10 @@ export async function validatePackages({
   const packages = await discoverValidationPackages({ workspaceRoot: root });
   if (contractsOnly) return Object.freeze({ contractsOnly: true, packages });
   if (!VARIANTS.has(variant)) fail("variant must be must, browser or all.");
+  if (!["all", "changed"].includes(scope)) fail("scope must be all or changed.");
   if (runAllPackages && packageId) fail("Package targeting and full validation are mutually exclusive.");
   if (Boolean(base) !== Boolean(head)) fail("Both exact comparison revisions are required.");
+  if (scope === "changed" && (!base || !head || packageId || runAllPackages)) fail("Changed scope requires exact base/head revisions and cannot target a package or all packages.");
   let files = null;
   if (base && head) {
     try {
@@ -45,9 +49,9 @@ export async function validatePackages({
     }
   }
   const selected = selectAffectedValidationPackages(packages, files || [], {
-    runAll: runAllPackages || (files === null && !packageId),
-    packageId
+    runAll: scope === "all" && !packageId, packageId, includeDependents, changedScope: scope === "changed"
   });
+  if (scope === "changed" && selected.length === 0) fail("No package-owned changes were found in the selected comparison range.");
   process.stdout.write("Selected " + selected.length + " package(s) for " + variant + ".\n");
   for (const record of selected) {
     run(npmCommand, ["install", "--prefix", record.dir, "--no-audit", "--no-fund"], root, environment);
@@ -57,5 +61,5 @@ export async function validatePackages({
       run(npmCommand, ["--prefix", record.dir, "run", script], root, environment);
     }
   }
-  return Object.freeze({ contractsOnly: false, variant, packageId: packageId || null, selected });
+  return Object.freeze({ contractsOnly: false, variant, scope, includeDependents, packageId: packageId || null, selected });
 }
