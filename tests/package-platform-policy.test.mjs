@@ -394,7 +394,7 @@ test("requested package validation uses descriptive tier and package check names
   assert.ok(validation.includes('variant==="must"?"Package validation: required tier"'));
   assert.ok(validation.includes('variant==="browser"?"Package validation: browser tier"'));
   assert.ok(validation.includes('"Package validation: "+packageId+(includeDependents?" + dependents":" (selected only)")'));
-  assert.match(validation, /fullWorkspace&&/);
+  assert.match(validation, /fullWorkspace=workspaceCommand&&/);
   assert.match(validation, /"PR validation"/);
   assert.match(validation, /"Main validation"/);
 });
