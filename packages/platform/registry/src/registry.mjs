@@ -200,7 +200,7 @@ export async function discoverValidationPackages({ workspaceRoot = process.cwd()
 }
 
 /** Resolve local file: dependencies and select packages changed directly or depending on them. */
-export function selectAffectedValidationPackages(packages, files, { runAll = false, packageId } = {}) {
+export function selectAffectedValidationPackages(packages, files, { runAll = false, packageId, includeDependents = true, changedScope = false } = {}) {
   const byDirectory = new Map(packages.map(record => [path.resolve(record.dir), record]));
   const dependents = new Map(packages.map(record => [record, new Set()]));
   for (const record of packages) {
@@ -221,7 +221,7 @@ export function selectAffectedValidationPackages(packages, files, { runAll = fal
     );
     if (!target) throw new Error("Unknown package ID: " + packageId);
     selected.add(target);
-  } else if (runAll || !files?.length) {
+  } else if (runAll || (!changedScope && !files?.length)) {
     for (const record of packages) selected.add(record);
   } else {
     let unknown = false;
@@ -239,11 +239,13 @@ export function selectAffectedValidationPackages(packages, files, { runAll = fal
     }
     if (unknown) for (const record of packages) selected.add(record);
   }
-  const pending = [...selected];
-  while (pending.length) {
-    const record = pending.pop();
-    for (const dependent of dependents.get(record) || []) {
-      if (!selected.has(dependent)) { selected.add(dependent); pending.push(dependent); }
+  if (includeDependents) {
+    const pending = [...selected];
+    while (pending.length) {
+      const record = pending.pop();
+      for (const dependent of dependents.get(record) || []) {
+        if (!selected.has(dependent)) { selected.add(dependent); pending.push(dependent); }
+      }
     }
   }
   return Object.freeze([...selected].sort((a, b) => a.relative.localeCompare(b.relative)));

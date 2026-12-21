@@ -31,8 +31,7 @@ The shared executor runs package tests and builds the bundle from the selected s
 
 | File | Display name | Trigger | Responsibility |
 | --- | --- | --- | --- |
-| `.github/workflows/validate-packages.yml` | Validate packages | Automatic `Package manifest validation` on PR open/update/reopen and pushes to `main`; authorized `/validate-package must|browser|all` affected-package tier; `/validate-package <package-id>` package plus transitive dependents; manual `workflow_dispatch` | Validate exact PR HEAD or current `main` commit through `cw validate packages`. The automatic `Package manifest validation` check covers manifests, declarations, workflow syntax and platform policy; requested command checks have separate tier/package names. |
-| `.github/workflows/validate-workspace.yml` | Validate workspace | Authorized `/validate-workspace` PR comment; manual `workflow_dispatch` for main validation (or compatibility PR dispatch) | Legacy workspace validation, retained temporarily until its separate retirement. |
+| `.github/workflows/validate-workspace.yml` | Validate workspace | Automatic `Package manifest validation` on PR open/update/reopen and pushes to `main`; authorized `/validate-workspace` and `/validate-package` comments; manual `workflow_dispatch` | Sole package-based validation entry point. Both command families use `cw validate packages` and share package discovery, selection and execution. |
 | `.github/workflows/deploy-preview.yml` | Deploy preview | Authorized `/deploy-preview` PR comment | Require PR validation for the exact current PR HEAD, build the prospective merge commit, deploy an isolated Preview and run smoke tests. |
 | `.github/workflows/deploy-app-preview.yml` | Deploy app preview | Authorized command `/deploy-app-preview <app>` | Authorize and deploy the exact PR revision through the shared package-app workflow, then post a success/failure summary on the PR. |
 | `.github/workflows/run-deploy-app.yml` | Run deploy app | Reusable `workflow_call` only | Shared Preview/Production executor; Preview builds, deploys and live-tests the same authorized PR merge revision using isolated Development credentials; Production requires exact Main and package validation. |
@@ -57,15 +56,15 @@ The validation workflow creates a GitHub Check Run directly on the commit being 
 - **`Package validation: browser tier`** and **`Package validation: full suite`** — the browser-only and complete package validation tiers passed for the exact PR HEAD.
 - **`Package validation: <package-id> + dependents`** — all declared checks passed for the selected package and its transitive dependents.
 
-For the package-based flow, configure branch protection/rulesets for `main` to require **`Package manifest validation`** and **`Package validation: required tier`** from **GitHub Actions**, and require the branch to be up to date. The legacy `PR validation` check remains associated with `/validate-workspace`; do not confuse it with the package-based required-tier check. `Main validation` is the post-merge Production prerequisite.
+For the package-based flow, configure branch protection/rulesets for `main` to require **`Package manifest validation`** and **`Package validation: required tier`** from **GitHub Actions**, and require the branch to be up to date. The full-workspace `/validate-workspace` profile creates the stable `PR validation` check; the required-tier package profile remains a distinct check for package Preview gates. `Main validation` is the post-merge Production prerequisite.
 
 Checks are commit-specific. A new PR commit needs new successful `Package manifest validation` and `Package validation: required tier` checks. Package-app and Browser MCP Preview look up the required-tier check on the exact PR HEAD; the legacy workspace Preview and release-tagging workflows continue to look up `PR validation`. Production looks up `Main validation` on the exact current `main` SHA.
 
 ## Running validation
 
-The legacy full-workspace command remains `/validate-workspace` until that workflow is retired. For package validation, use `/validate-package must`, `/validate-package browser` or `/validate-package all`. These create `Package validation: required tier`, `Package validation: browser tier` and `Package validation: full suite` checks respectively; `/validate-package <package-id>` creates `Package validation: <package-id> + dependents`. To validate one package and every transitive local dependent, use `/validate-package <package-id>`; the package ID is its package name or declared Creator Workspace application ID. The package workflow handles only `/validate-package` commands. The legacy workspace workflow remains the sole handler for `/validate-workspace` until it is retired. The workflow checks out the exact PR HEAD, computes affected packages against the exact base and attaches the check to that HEAD.
+`/validate-workspace` validates all packages and all groups by default. Add `scope-changed` to select packages whose owned paths changed, `group-must` or `group-browser` to narrow validation, and `skip-dependents` to omit reverse/transitive dependents. Example: `/validate-workspace scope-changed group-must skip-dependents`. `/validate-package <package-id>` validates the named package and its transitive dependents using all groups by default; optional group flags and `skip-dependents` are supported. Package IDs may be package names or declared Creator Workspace application IDs. Legacy aliases `/validate-package must`, `/validate-package browser` and `/validate-package all` remain supported. Both command families are routed by this single workflow and use the same `cw validate packages` engine. Changed scope requires exact base/head revisions; an empty package-owned change set fails rather than silently selecting all. Unknown/unowned paths fail safe by selecting all packages.
 
-For Main validation, open **Actions → Validate packages → Run workflow**, keep the workflow ref set to `main`, and leave `pr_number` blank. The check is attached to the exact main SHA selected by the dispatch. The optional PR-number dispatch input remains available as a compatibility/manual path, but the supported PR command is `/validate-workspace`.
+For Main validation, open **Actions → Validate workspace → Run workflow**, keep the workflow ref set to `main`, and leave `pr_number` blank. The check is attached to the exact main SHA selected by the dispatch. The optional PR-number dispatch input remains available as a compatibility/manual path, but the supported PR command is `/validate-workspace`.
 
 Fork PRs are not currently eligible; the PR branch must be in this repository. Downstream actions use the most recently created matching check for the same commit.
 
@@ -83,7 +82,7 @@ Fork PRs are not currently eligible; the PR branch must be in this repository. D
 Production deployment is never automatic.
 
 1. Merge only after the exact PR HEAD has a successful **PR validation** check and branch protection accepts it.
-2. After merge, dispatch **Validate packages** from `main` with `pr_number` blank.
+2. After merge, dispatch **Validate workspace** from `main` with `pr_number` blank.
 3. Wait for **Main validation** to succeed on the exact current main commit.
 4. Dispatch **Deploy production** from `main` and set `confirm_production` to `true`.
 5. Production independently checks **Main validation**, checks main freshness before changing Worker secrets and again before deployment, then runs the configured smoke test. GitHub Production environment approvals remain in force.

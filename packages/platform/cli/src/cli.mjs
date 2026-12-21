@@ -15,7 +15,7 @@ export function parseArguments(argv) {
     const item = values[index];
     if (!item.startsWith("--")) throw new Error("Unexpected argument: " + item);
     const key = item.slice(2);
-    if (["json", "all", "require-migrations", "all-packages", "contracts-only"].includes(key)) {
+    if (["json", "all", "require-migrations", "all-packages", "contracts-only", "skip-dependents"].includes(key)) {
       options[key] = true;
       continue;
     }
@@ -25,7 +25,7 @@ export function parseArguments(argv) {
   }
   const allowed = {
     apps: mode === "list" ? ["json"] : mode === "resolve" ? ["app", "json", "require-migrations"] : null,
-    validate: mode === "packages" ? ["variant", "base", "head", "package", "all-packages", "contracts-only", "json"] : null,
+    validate: mode === "packages" ? ["variant", "base", "head", "package", "all-packages", "contracts-only", "json", "scope", "skip-dependents"] : null,
     build: ["app", "all", "json", "result-file", "env-file"],
     test: ["app", "all", "json", "result-file", "env-file"],
     "test:live": ["app", "profile", "json", "result-file", "env-file"],
@@ -40,6 +40,9 @@ export function parseArguments(argv) {
   if (command === "validate" && mode !== "packages") throw new Error("Validation command must be packages.");
   if (command === "validate" && Boolean(options.base) !== Boolean(options.head)) throw new Error("Package validation requires both --base and --head.");
   if (command === "validate" && options["all-packages"] && options.package) throw new Error("Use either --all-packages or --package, not both.");
+  if (command === "validate" && options.scope && !["all", "changed"].includes(options.scope)) throw new Error("--scope must be all or changed.");
+  if (command === "validate" && options.scope === "changed" && (options.package || options["all-packages"])) throw new Error("Changed scope cannot be combined with package or all-package targeting.");
+  if (command === "validate" && options.scope === "changed" && (!options.base || !options.head)) throw new Error("Changed scope requires both --base and --head.");
   if (command === "apps" && mode === "resolve" && !options.app) throw new Error("Application resolution requires --app.");
   if (command === "apps" && mode === "resolve" && options["require-migrations"] && !options.app) throw new Error("Migration validation requires an application selector.");
   if (options.all && !["build", "test"].includes(command)) throw new Error("--all is supported only for build and test.");

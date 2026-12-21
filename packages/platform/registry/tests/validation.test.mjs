@@ -40,6 +40,17 @@ test("package targeting includes the target and every transitive dependent", asy
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
+test("changed scope can return no packages and skip dependent expansion", async () => {
+  const { root, create } = await fixture();
+  try {
+    await create("packages/base", "@example/base");
+    await create("packages/dependent", "@example/dependent", { "@example/base": "file:../base" });
+    const packages = await discoverValidationPackages({ workspaceRoot: root });
+    assert.deepEqual(selectAffectedValidationPackages(packages, [], { changedScope: true }), []);
+    assert.deepEqual(selectAffectedValidationPackages(packages, ["packages/base/src/index.mjs"], { includeDependents: false }).map(x => x.id), ["@example/base"]);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
 test("all checks are a deduplicated union of every declared tier", async () => {
   const { root, create } = await fixture();
   try {

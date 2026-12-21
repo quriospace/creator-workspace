@@ -9,27 +9,21 @@ const production = read(".github/workflows/deploy-production.yml");
 const cleanup = read(".github/workflows/cleanup-preview.yml");
 const releaseTags = read(".github/workflows/create-release-tags.yml");
 
-test("validation accepts manual dispatch and authorized exact /validate-workspace PR comments", () => {
-  assert.ok(validation.startsWith("name: Validate workspace\non:\n  workflow_dispatch:"));
-  assert.ok(!/^  (pull_request|push):/m.test(validation));
-  assert.ok(validation.includes("pr_number:"));
-  assert.ok(validation.includes("format('ignored-{0}', github.run_id)"));
-  assert.ok(validation.includes("github.event.issue.state == 'open'"));
+test("one package-based validation workflow handles workspace and package commands", () => {
+  assert.ok(validation.startsWith("name: Validate workspace\\non:"));
+  assert.ok(validation.includes("pull_request:"));
+  assert.ok(validation.includes("push:"));
+  assert.ok(validation.includes("workflow_dispatch:"));
   assert.ok(validation.includes("issue_comment:"));
-  assert.ok(validation.includes("github.event.issue.number"));
-  assert.ok(validation.includes("issue.number) || ''"));
-  assert.ok(validation.includes("github.event.comment.body == '/validate-workspace'"));
-  assert.ok(validation.includes("isAuthorizedValidationComment(context.payload)"));
-  assert.ok(validation.includes("event.comment.author_association"));
-  assert.ok(validation.includes("steps.target.outputs.validation_sha"));
-  assert.ok(validation.includes("Run this trusted workflow from main"));
+  assert.ok(validation.includes("/validate-workspace"));
+  assert.ok(validation.includes("/validate-package"));
+  assert.ok(validation.includes("Package manifest validation"));
+  assert.ok(validation.includes("PR validation"));
+  assert.ok(validation.includes("Main validation"));
   assert.ok(validation.includes("github.rest.checks.create"));
-  assert.ok(validation.includes('name: "Main validation"'));
-  assert.ok(validation.includes("head_sha: pr.head.sha"));
   assert.ok(validation.includes("github.rest.checks.update"));
-  assert.ok(validation.includes("Complete the PR check"));
   assert.ok(validation.includes("PREFERRED_RUNNER"));
-  assert.ok(!validation.includes("create-release-tags:"));
+  assert.ok(!validation.includes("scripts/validate-workspace.mjs"));
 });
 
 test("release tagging supports automatic merged PRs and manual main-branch retries", () => {

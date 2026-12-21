@@ -205,7 +205,7 @@ test("migration semantics live in platform and PostgreSQL mechanics live in prov
 });
 
 test("package validation declarations and workflow syntax remain checked", async () => {
- const validation=await workflow("validate-packages.yml");
+ const validation=await workflow("validate-workspace.yml");
  assert.match(validation,/actionlint/);assert.ok(validation.includes(".github/workflows/deploy-browser-mcp-development.yml"));assert.match(validation,/--contracts-only/);assert.match(validation,/--package/);assert.match(validation,/workflow_dispatch/);assert.match(validation,/package_id/);
 });
 
@@ -214,8 +214,8 @@ test("package validation is split between registry discovery and orchestration e
   const engine = await source("packages/platform/orchestration/src/package-validation.mjs");
   const cli = await source("packages/platform/cli/bin/cw.mjs");
   const cliParser = await source("packages/platform/cli/src/cli.mjs");
-  const packageWorkflow = await workflow("validate-packages.yml");
-  const legacy = await workflow("validate-workspace.yml");
+  const packageWorkflow = await workflow("validate-workspace.yml");
+  const legacy = packageWorkflow;
   assert.match(registry, /discoverValidationPackages/);
   assert.match(registry, /selectAffectedValidationPackages/);
   assert.match(registry, /file:/);
@@ -233,8 +233,9 @@ test("package validation is split between registry discovery and orchestration e
   assert.match(packageWorkflow, /allPackagesInput/);
   assert.match(packageWorkflow, /runAll=allPackagesInput===true\|\|allPackagesInput===\"true\"/);
   assert.match(legacy, /issue_comment:/);
-  assert.ok(legacy.includes('body === "/validate-workspace"'));
-  assert.doesNotMatch(packageWorkflow, /validate-workspace/);
+  assert.ok(legacy.includes("/validate-workspace"));
+  assert.ok(packageWorkflow.includes("/validate-workspace"));
+  assert.ok(packageWorkflow.includes("/validate-package"));
 });
 
 test("registry, operation packages and orchestration have one-way dependencies", async () => {
@@ -269,7 +270,7 @@ test("GitHub delegates application sequencing to shared workflow stages", async 
 
 
 test("package workflow display names are human-readable and Browser MCP is explicitly Development", async () => {
-  const expected = {"validate-packages.yml":"Validate packages","deploy-app-preview.yml":"Deploy app preview","deploy-app-production.yml":"Deploy app production","run-deploy-app.yml":"Run deploy app","run-migrate-app.yml":"Run migrate app","migrate-app-preview.yml":"Migrate app preview","migrate-app-production.yml":"Migrate app production","deploy-browser-mcp-development.yml":"Deploy browser MCP development","deploy-browser-mcp-preview.yml":"Deploy browser MCP preview","run-deploy-browser-mcp.yml":"Run browser MCP","cleanup-browser-mcp-preview.yml":"Cleanup browser MCP preview"};
+  const expected = {"validate-workspace.yml":"Validate workspace","deploy-app-preview.yml":"Deploy app preview","deploy-app-production.yml":"Deploy app production","run-deploy-app.yml":"Run deploy app","run-migrate-app.yml":"Run migrate app","migrate-app-preview.yml":"Migrate app preview","migrate-app-production.yml":"Migrate app production","deploy-browser-mcp-development.yml":"Deploy browser MCP development","deploy-browser-mcp-preview.yml":"Deploy browser MCP preview","run-deploy-browser-mcp.yml":"Run browser MCP","cleanup-browser-mcp-preview.yml":"Cleanup browser MCP preview"};
   for (const [file,label] of Object.entries(expected)) assert.equal((await workflow(file)).split(/\r?\n/,1)[0], "name: "+label, file+" display name");
   const development=await workflow("deploy-browser-mcp-development.yml");
   assert.match(development,/confirm_development/);assert.doesNotMatch(development,/confirm_production/);
@@ -361,7 +362,7 @@ test("every package-platform workflow step has a descriptive name", async () => 
     "run-deploy-app.yml",
     "run-deploy-browser-mcp.yml",
     "run-migrate-app.yml",
-    "validate-packages.yml"
+    "validate-workspace.yml"
   ];
   for (const file of files) {
     const lines = (await workflow(file)).split(/\r?\n/);
@@ -377,7 +378,7 @@ test("every package-platform workflow step has a descriptive name", async () => 
 
 
 test("package validation jobs and check names distinguish automatic manifest checks from requested runs", async () => {
-  const validation = await workflow("validate-packages.yml");
+  const validation = await workflow("validate-workspace.yml");
   assert.ok(validation.includes("package-manifest-validation:\n    name: Validate package manifests"));
   assert.match(validation, /pull_request:\n    types: \[opened, synchronize, reopened, ready_for_review\]/);
   assert.match(validation, /push:\n    branches: \[main\]/);
@@ -389,7 +390,7 @@ test("package validation jobs and check names distinguish automatic manifest che
 
 
 test("requested package validation uses descriptive tier and package check names", async () => {
-  const validation = await workflow("validate-packages.yml");
+  const validation = await workflow("validate-workspace.yml");
   assert.ok(validation.includes('variant==="must"?"Package validation: required tier"'));
   assert.ok(validation.includes('variant==="browser"?"Package validation: browser tier"'));
   assert.ok(validation.includes('"Package validation: "+packageId+" + dependents"'));

@@ -42,6 +42,8 @@ async function main() {
         head: parsed.options.head,
         packageId: parsed.options.package,
         runAllPackages: Boolean(parsed.options["all-packages"]),
+        scope: parsed.options.scope || "all",
+        includeDependents: !parsed.options["skip-dependents"],
         contractsOnly: Boolean(parsed.options["contracts-only"])
       });
       if (result.contractsOnly) {
