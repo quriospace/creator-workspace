@@ -15,6 +15,7 @@ export function parseArguments(argv) {
     const item = values[index];
     if (!item.startsWith("--")) throw new Error("Unexpected argument: " + item);
     const key = item.slice(2);
+    if (Object.hasOwn(options, key)) throw new Error("Option --" + key + " may be specified only once.");
     if (["json", "all", "require-migrations", "all-packages", "contracts-only", "skip-dependents"].includes(key)) {
       options[key] = true;
       continue;

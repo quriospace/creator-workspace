@@ -33,6 +33,7 @@ test("parses package validation through the public CLI", () => {
   assert.deepEqual(parseArguments(["validate","packages","--scope","changed","--base","abc","--head","def","--skip-dependents"]).options, {scope:"changed",base:"abc",head:"def","skip-dependents":true});
   assert.throws(() => parseArguments(["validate","packages","--scope","changed"]), /requires both --base and --head/);
   assert.throws(() => parseArguments(["validate","packages","--scope","unknown"]), /scope must be all or changed/);
+  assert.throws(() => parseArguments(["validate","packages","--skip-dependents","--skip-dependents"]), /may be specified only once/);
 });
 
 test("parses named workflow commands and security-separated stages", () => {
