@@ -141,8 +141,8 @@ jobs:
               workspaceCommand=body==="/validate-workspace"||body.startsWith("/validate-workspace ");
               const args=body.replace(/^\/validate-(?:workspace|package)/,"").trim();
               const tokens=args?args.split(/\s+/):[];
-              if(workspaceCommand){for(const token of tokens){if(token==="scope-changed")scope="changed";else if(token==="group-must"||token==="group-browser"||token==="group-all")variant=token.slice(6);else if(token==="skip-dependents")includeDependents=false;else throw new Error("Unknown /validate-workspace option: "+token);}}
-              else{if(!tokens.length)throw new Error("Use /validate-package <tier-or-package-id> [group-must|group-browser|group-all] [skip-dependents]");const first=tokens.shift();if(["must","browser","all"].includes(first)&&tokens.length===0)variant=first;else{packageId=first;variant="all";}for(const token of tokens){if(token==="group-must"||token==="group-browser"||token==="group-all")variant=token.slice(6);else if(token==="skip-dependents")includeDependents=false;else throw new Error("Unknown /validate-package option: "+token);}}
+              if(workspaceCommand){const seen=new Set();for(const token of tokens){const key=token.startsWith("group-")?"group":token==="scope-changed"?"scope":token;if(seen.has(key))throw new Error("Duplicate validation option: "+key);seen.add(key);if(token==="scope-changed")scope="changed";else if(token==="group-must"||token==="group-browser"||token==="group-all")variant=token.slice(6);else if(token==="skip-dependents")includeDependents=false;else throw new Error("Unknown /validate-workspace option: "+token);}}
+              else{if(!tokens.length)throw new Error("Use /validate-package <tier-or-package-id> [group-must|group-browser|group-all] [skip-dependents]");const first=tokens.shift();if(["must","browser","all"].includes(first)&&tokens.length===0)variant=first;else{packageId=first;variant="all";}const seen=new Set();for(const token of tokens){const key=token.startsWith("group-")?"group":token;if(seen.has(key))throw new Error("Duplicate validation option: "+key);seen.add(key);if(token==="group-must"||token==="group-browser"||token==="group-all")variant=token.slice(6);else if(token==="skip-dependents")includeDependents=false;else throw new Error("Unknown /validate-package option: "+token);}}
               if(scope==="changed"&&packageId)throw new Error("scope-changed cannot be combined with package targeting.");
               pr=(await github.rest.pulls.get({...repo,pull_number:context.issue.number})).data;
             }else{
@@ -171,6 +171,7 @@ jobs:
             }
             const fullWorkspace=workspaceCommand&&scope==="all"&&variant==="all"&&includeDependents;
             const name=fullWorkspace?(isPr?"PR validation":"Main validation"):
+              workspaceCommand?(isPr?"Workspace validation / "+scope+" / "+variant+" / "+(includeDependents?"dependents":"selected"):"Main workspace validation / "+scope+" / "+variant+" / "+(includeDependents?"dependents":"selected")):
               packageId?(isPr?"Package validation: "+packageId+(includeDependents?" + dependents":" (selected only)"):"Main package validation: "+packageId+(includeDependents?" + dependents":" (selected only)")):
               (isPr?(variant==="must"?"Package validation: required tier":variant==="browser"?"Package validation: browser tier":"Workspace validation / "+scope+" / "+variant+" / "+(includeDependents?"dependents":"selected")):
                 (variant==="must"?"Main package validation: required tier":variant==="browser"?"Main package validation: browser tier":"Main workspace validation / "+scope+" / "+variant+" / "+(includeDependents?"dependents":"selected")));
