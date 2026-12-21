@@ -10,7 +10,7 @@ const cleanup = read(".github/workflows/cleanup-preview.yml");
 const releaseTags = read(".github/workflows/create-release-tags.yml");
 
 test("one package-based validation workflow handles workspace and package commands", () => {
-  assert.ok(validation.startsWith("name: Validate workspace\\non:"));
+  assert.ok(validation.startsWith("name: Validate workspace\non:"));
   assert.ok(validation.includes("pull_request:"));
   assert.ok(validation.includes("push:"));
   assert.ok(validation.includes("workflow_dispatch:"));

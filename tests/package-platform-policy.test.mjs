@@ -393,6 +393,8 @@ test("requested package validation uses descriptive tier and package check names
   const validation = await workflow("validate-workspace.yml");
   assert.ok(validation.includes('variant==="must"?"Package validation: required tier"'));
   assert.ok(validation.includes('variant==="browser"?"Package validation: browser tier"'));
-  assert.ok(validation.includes('"Package validation: "+packageId+" + dependents"'));
-  assert.doesNotMatch(validation, /"PR validation"|"PR browser validation"|"PR full validation"|"PR package validation"/);
+  assert.ok(validation.includes('"Package validation: "+packageId+(includeDependents?" + dependents":" (selected only)")'));
+  assert.match(validation, /fullWorkspace&&/);
+  assert.match(validation, /"PR validation"/);
+  assert.match(validation, /"Main validation"/);
 });
