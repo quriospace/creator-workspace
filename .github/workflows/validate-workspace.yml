@@ -93,7 +93,7 @@ jobs:
           npm test --prefix packages/platform/registry
           npm test --prefix packages/platform/orchestration
           npm test --prefix packages/platform/cli
-          node --test tests/package-validation.test.mjs tests/package-platform-policy.test.mjs tests/app-deployment-environments.test.mjs
+          node --test tests/package-validation.test.mjs tests/package-platform-policy.test.mjs tests/app-deployment-environments.test.mjs tests/deployment-policy.test.mjs tests/workflow-policy-behavior.test.mjs
       - if: always() && steps.target.outputs.check_id != ''
         name: Complete package manifest validation and verify the exact revision
         uses: actions/github-script@v7
