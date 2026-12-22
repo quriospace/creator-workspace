@@ -51,7 +51,7 @@ export async function runCli(argv = process.argv.slice(2), { cwd = process.cwd()
         });
       } catch {}
     }
-    process.stderr.write("[cw] " + message + "\\n");
+    process.stderr.write("[cw] " + message + "\n");
     if (parsed?.options?.["result-file"] && state.operation) {
       const failure = createOperationResult({
         operationId: randomUUID(),
