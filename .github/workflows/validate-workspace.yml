@@ -7,17 +7,19 @@ on:
   workflow_dispatch:
     inputs:
       variant:
-        description: Validation tier
+        description: Validation group for package validation or workspace profile
         required: true
         type: choice
         options: [must, browser, all]
         default: all
+      validation_mode:
+        description: Select the package tier or full workspace profile
+        required: true
+        type: choice
+        options: [workspace, package]
+        default: workspace
       pr_number:
         description: PR number, blank validates main
-        required: false
-        type: string
-      target_sha:
-        description: Exact main commit, blank uses current main
         required: false
         type: string
       package_id:
@@ -67,7 +69,16 @@ jobs:
         with:
           ref: ${{ steps.target.outputs.sha }}
           persist-credentials: false
+      - id: platform
+        name: Detect package validation CLI support on the selected revision
+        run: |
+          if grep -Fq 'validate: mode === "packages"' packages/platform/cli/src/cli.mjs; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Set up Go for workflow linting
+        if: steps.platform.outputs.available == 'true'
         uses: actions/setup-go@v5
         with:
           go-version: "1.23"
@@ -76,18 +87,22 @@ jobs:
         with:
           node-version: 22
       - name: Install the platform CLI and local package dependencies
+        if: steps.platform.outputs.available == 'true'
         run: |
           npm install --prefix packages/platform/cli --no-audit --no-fund
           node packages/platform/cli/scripts/install-local-dependencies.mjs packages/platform/cli
       - name: Validate package manifests and validation declarations
+        if: steps.platform.outputs.available == 'true'
         id: contracts
         run: node packages/platform/cli/bin/cw.mjs validate packages --contracts-only
       - id: lint
+        if: steps.platform.outputs.available == 'true'
         name: Lint package workflow syntax with actionlint
         run: |
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
           "$(go env GOPATH)/bin/actionlint" -color=false .github/workflows/validate-workspace.yml .github/workflows/deploy-app-preview.yml .github/workflows/run-deploy-app.yml .github/workflows/deploy-app-production.yml .github/workflows/run-migrate-app.yml .github/workflows/migrate-app-preview.yml .github/workflows/migrate-app-production.yml .github/workflows/deploy-browser-mcp-development.yml .github/workflows/deploy-browser-mcp-preview.yml .github/workflows/run-deploy-browser-mcp.yml .github/workflows/cleanup-browser-mcp-preview.yml
       - name: Run registry, orchestration, CLI and platform policy tests
+        if: steps.platform.outputs.available == 'true'
         id: tests
         run: |
           npm test --prefix packages/platform/registry
@@ -104,9 +119,10 @@ jobs:
           CONTRACTS: ${{ steps.contracts.outcome }}
           LINT: ${{ steps.lint.outcome }}
           TESTS: ${{ steps.tests.outcome }}
+          SUPPORTED: ${{ steps.platform.outputs.available }}
         with:
           script: |
-            const repo={owner:context.repo.owner,repo:context.repo.repo};let conclusion=[process.env.CONTRACTS,process.env.LINT,process.env.TESTS].every(x=>x==="success")?"success":"failure";let summary="Validated commit: "+process.env.SHA+".";
+            const repo={owner:context.repo.owner,repo:context.repo.repo};let conclusion=process.env.SUPPORTED==="true"?([process.env.CONTRACTS,process.env.LINT,process.env.TESTS].every(x=>x==="success")?"success":"failure"):(process.env.BASE?"failure":"neutral");let summary=process.env.SUPPORTED==="true"?"Validated commit: "+process.env.SHA+".":"Package validation CLI is not present on this bootstrap main revision; package manifest validation is deferred until the package platform is merged.";
             if(process.env.BASE){const pr=(await github.rest.pulls.get({...repo,pull_number:context.payload.pull_request.number})).data;summary="Validated PR base SHA: "+process.env.BASE+".\\nTarget: "+process.env.SHA+".";if(pr.state!=="open"||pr.head.sha!==process.env.SHA||pr.base.sha!==process.env.BASE){conclusion="failure";summary+="\\nPR changed during package manifest validation.";}}
             else{const main=(await github.rest.git.getRef({...repo,ref:"heads/main"})).data.object.sha;if(main!==process.env.SHA){conclusion="failure";summary+="\\nmain advanced during package manifest validation.";}}
             await github.rest.checks.update({...repo,check_run_id:Number(process.env.CHECK_ID),status:"completed",conclusion,completed_at:new Date().toISOString(),output:{title:"Package manifest validation "+conclusion,summary}});if(conclusion!=="success")core.setFailed("Package manifest validation did not pass for the exact revision.");
@@ -149,15 +165,17 @@ jobs:
               packageId=context.payload.inputs?.package_id||"";
               scope=context.payload.inputs?.scope||"all";
               includeDependents=!(context.payload.inputs?.skip_dependents===true||context.payload.inputs?.skip_dependents==="true");
-              workspaceCommand=!packageId&&!context.payload.inputs?.all_packages;
+              const validationMode=context.payload.inputs?.validation_mode||"workspace";
+              if(!["workspace","package"].includes(validationMode))throw new Error("Unsupported validation mode.");
+              workspaceCommand=validationMode==="workspace"&&!packageId&&!context.payload.inputs?.all_packages;
               const allPackagesInput=context.payload.inputs?.all_packages;
               runAll=allPackagesInput===true||allPackagesInput==="true";
               if(packageId&&runAll)throw new Error("Choose either package_id or all_packages, not both.");
-              variant=(packageId||runAll)?"all":(context.payload.inputs?.variant||"all");
+              variant=context.payload.inputs?.variant||"all";
               const n=Number(context.payload.inputs?.pr_number||0);
               if(n)pr=(await github.rest.pulls.get({...repo,pull_number:n})).data;
               else{
-                sha=context.payload.inputs?.target_sha||context.sha;
+                sha=context.sha;
                 const main=(await github.rest.git.getRef({...repo,ref:"heads/main"})).data.object.sha;
                 if(sha!==main)throw new Error("Main validation requires current main.");
                 const commit=(await github.rest.git.getCommit({...repo,commit_sha:sha})).data;base=commit.parents?.[0]?.sha||"";
@@ -167,7 +185,6 @@ jobs:
               const full=context.repo.owner+"/"+context.repo.repo;
               if(pr.state!=="open"||pr.merged||pr.base.ref!=="main"||pr.base.repo?.full_name!==full||pr.head.repo?.full_name!==full)throw new Error("Only open same-repository PRs targeting main are supported.");
               sha=pr.head.sha;base=pr.base.sha;isPr=true;
-              if(context.payload.inputs?.target_sha&&context.payload.inputs.target_sha!==sha)throw new Error("PR HEAD changed.");
             }
             const fullWorkspace=workspaceCommand&&scope==="all"&&variant==="all"&&includeDependents;
             const name=fullWorkspace?(isPr?"PR validation":"Main validation"):
@@ -203,7 +220,8 @@ jobs:
         run: |
           npm install --prefix source/packages/platform/cli --no-audit --no-fund
           node source/packages/platform/cli/scripts/install-local-dependencies.mjs source/packages/platform/cli
-          args=(--base "$BASE" --head "$HEAD" --variant "$VARIANT" --scope "$SCOPE")
+          args=(--variant "$VARIANT" --scope "$SCOPE")
+          if [ "$SCOPE" = "changed" ]; then args+=(--base "$BASE" --head "$HEAD"); fi
           if [ "$INCLUDE_DEPENDENTS" != "true" ]; then args+=(--skip-dependents); fi
           if [ -n "$PACKAGE_ID" ]; then args+=(--package "$PACKAGE_ID"); fi
           if [ "$RUN_ALL" = "true" ]; then args+=(--all-packages); fi
