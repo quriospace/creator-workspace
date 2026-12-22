@@ -1,5 +1,5 @@
 import { createSupabaseIdentityProvider } from "@creator-workspace/provider-supabase-identity";
-import { createIdentityCapability } from "@creator-workspace/identity";
+import { createIdentityCapability } from "@creator-workspace/capability-identity";
 import { createIdentitySessionFlow } from "./session-flow.js";
 import publicConfig from "./config.js";
 

@@ -2,18 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
-
-test("manual command workflow selects exact source revisions and environment boundaries", () => {
-  const workflow = read(".github/workflows/cw-command.yml");
-  assert.match(workflow, /issue_comment:/);
-  assert.match(workflow, /workflow_dispatch:/);
-  assert.match(workflow, /sha=pr\.head\.sha/);
-  assert.match(workflow, /sha=context\.sha/);
-  assert.match(workflow, /github\.ref != 'refs\/heads\/main'/);
-  assert.match(workflow, /environment: \$\{\{ .*'Development' \|\| 'Production'/);
-  assert.doesNotMatch(workflow, /^  (?:pull_request|push):/m);
-});
+const root = new URL("../../", import.meta.url);
+const read = path => readFileSync(new URL(path, root), "utf8");
 
 test("Preview and Production identity cookie names remain isolated", () => {
   const workflow = read(".github/workflows/cw-command.yml");

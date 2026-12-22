@@ -6,12 +6,12 @@ Package-based applications share one identity through a central Identity Hub. Su
 
 The implementation has four boundaries:
 
-1. **Identity provider —** `@creator-workspace/provider-supabase-identity` owns the Supabase JS SDK, Auth method mapping, session/user normalization and server-side access-token validation. Its root export implements the provider-neutral browser auth contract; its explicit `/worker` export exposes the Worker verifier.
-2. **Identity integration library —** `@creator-workspace/identity` validates identity operation inputs, enforces feature flags and CAPTCHA requirements, preserves the guest user ID during upgrade, and exposes the provider-neutral auth operations and consumer session client. It does not import the Supabase SDK or use Supabase-specific response shapes. It is a cross-application integration library, not a request-time runtime-composed capability, and declares `creatorWorkspaceIdentity` metadata.
-3. **Identity Hub —** the independently deployed Hub's browser site composes the identity integration library with the Supabase browser provider. Its Worker imports the provider's explicit Worker verifier entry point. The Hub owns the browser session, refresh-token persistence, authentication UI and shared-cookie lifecycle.
-4. **Consumer applications —** apps use the integration library's public client and `/worker` entry point. They do not install Supabase credentials, create a Supabase auth client, or receive refresh tokens.
+1. **Identity provider —** `@creator-workspace/provider-supabase-identity` owns the Supabase JS SDK, Auth method mapping, session/user normalization and server-side access-token validation. Its root export implements the provider-neutral browser auth contract. Its explicit `/worker` export isolates the Worker verifier so server-side consumers do not bundle the browser Supabase SDK.
+2. **Identity capability —** `@creator-workspace/capability-identity` validates identity operation inputs, enforces feature flags and CAPTCHA requirements, preserves the guest user ID during upgrade, and exposes provider-neutral auth operations, the consumer session client and the consumer Worker session adapter. All public methods are exported from the package root. The Hub instantiates this capability directly; it does not currently declare it in the generic request-time runtime manifest. That composition choice does not change the service classification.
+3. **Identity Hub —** the independently deployed Hub's browser site composes the identity capability with the Supabase browser provider. Its Worker imports the provider's explicit Worker verifier entry point. The Hub owns the browser session, refresh-token persistence, authentication UI and shared-cookie lifecycle.
+4. **Consumer applications —** apps use the capability package's root API. They do not install Supabase credentials, create a Supabase auth client, or receive refresh tokens.
 
-To change identity providers, implement the same provider-neutral auth contract and use the new provider from the Hub browser application. The integration library and consumer applications should not need provider-specific changes.
+To change identity providers, implement the same provider-neutral auth contract and use the new provider from the Hub browser application. The capability and consumer applications should not need provider-specific changes.
 
 ## Authentication experience
 
@@ -63,9 +63,9 @@ The provider package owns all Supabase-specific code:
 - Mapping provider user/session objects to stable camelCase identity objects.
 - Worker-side access-token validation, including Supabase endpoint construction and sanitized provider diagnostics.
 
-The capability owns generic input validation, CAPTCHA requirements, feature flags and guest-ID preservation. The Hub owns UI, redirects, cookie encryption and session endpoints. The consumer client owns only app-local session lookup and construction of Hub navigation URLs.
+The identity capability owns generic input validation, CAPTCHA requirements, feature flags, guest-ID preservation, the consumer client and Worker session adapter. The Hub owns UI, redirects, cookie encryption and session endpoints. The consumer client owns only app-local session lookup and construction of Hub navigation URLs.
 
-The Identity Hub application depends on the identity integration library and identity provider. The provider package alone owns `@supabase/supabase-js`. Do not add Supabase SDK dependencies to other application or capability packages.
+The Identity Hub application depends on the identity capability and identity provider. The provider package alone owns `@supabase/supabase-js`. Do not add Supabase SDK dependencies to other application or capability packages.
 
 ## Development configuration
 

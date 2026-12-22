@@ -53,20 +53,21 @@ test("application packages do not require monorepo postinstall bootstrapping", (
   }
 });
 
-test("capability, identity integration and provider metadata use their distinct classifications", () => {
-  for (const record of packages.filter(item => item.relative.startsWith("packages/capabilities/"))) {
-    assert.equal(record.manifest.creatorWorkspaceCapability?.id, record.id.slice("@creator-workspace/capability-".length));
+test("capability and provider metadata follow their package contracts", () => {
+  const capabilities = packages.filter(item => item.relative.startsWith("packages/capabilities/"));
+  for (const record of capabilities) {
+    assert.equal(record.manifest.creatorWorkspaceCapability?.id, record.id.slice("@creator-workspace/capability-".length), record.relative);
+    assert.equal(record.manifest.creatorWorkspaceIdentity, undefined, record.relative);
+    assert.equal(record.manifest.exports["./worker"], undefined, record.relative);
   }
-  const identity = packages.find(item => item.id === "@creator-workspace/identity");
+  const identity = capabilities.find(item => item.id === "@creator-workspace/capability-identity");
   assert.ok(identity);
-  assert.equal(identity.manifest.creatorWorkspaceCapability, undefined);
-  assert.equal(identity.manifest.creatorWorkspaceIdentity?.id, "identity");
-  assert.equal(identity.manifest.exports["./worker"], "./src/worker.mjs");
-  assert.equal(identity.manifest.creatorWorkspaceIdentity.browserEntry, "./src/index.mjs");
-  assert.equal(identity.manifest.creatorWorkspaceIdentity.workerEntry, "./src/worker.mjs");
+  assert.deepEqual(Object.keys(identity.manifest.exports).sort(), [".", "./package.json"]);
   for (const record of packages.filter(item => item.relative.startsWith("packages/providers/"))) {
     assert.ok(record.manifest.creatorWorkspaceProvider?.id, record.relative);
   }
+  const supabaseIdentity = packages.find(item => item.id === "@creator-workspace/provider-supabase-identity");
+  assert.equal(supabaseIdentity.manifest.exports["./worker"], "./src/worker.mjs");
 });
 
 test("Node-based platform and operation-provider packages declare a supported Node engine", () => {

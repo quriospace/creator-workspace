@@ -43,6 +43,10 @@ npm install --ignore-scripts --no-audit --no-fund
 
 Do not install provider dependencies dynamically during deployment, migration or validation operations.
 
+## Repository integration and GitHub policy tests
+
+Root `tests/github/` contains only assertions about GitHub workflow triggers, revision selection and environment policy. Cross-package behavior and architecture assertions live in `tests/integration/`. Package-owned tests stay under their owning package; registry validation-selection tests live in `packages/platform/registry/tests/`.
+
 ## Application tests
 
 Applications own their test scripts and fixtures. The platform executes those declarations; it does not duplicate application tests in platform packages.
@@ -58,7 +62,8 @@ npm test --prefix packages/apps/identity-hub
 npm test --prefix packages/platform/registry
 npm test --prefix packages/platform/orchestration
 npm test --prefix packages/platform/cli
-node --test tests/package-validation.test.mjs tests/package-platform-policy.test.mjs tests/app-deployment-environments.test.mjs
+node --test tests/github/*.test.mjs tests/integration/*.test.mjs
+npm test --workspace @creator-workspace/platform-registry
 ```
 
 The registry package's validation tests include package distribution contract checks: package-root imports, public export targets, package metadata, package documentation and packability. A successful local command is not a substitute for checking the exact GitHub Actions run if the author explicitly requested a GitHub run.

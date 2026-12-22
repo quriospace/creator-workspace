@@ -1,5 +1,5 @@
 import { createCapabilityRuntimeFromManifest, createTurnstileGate } from "@creator-workspace/runtime";
-import { createIdentitySessionHandler } from "@creator-workspace/identity/worker";
+import { createIdentitySessionHandler } from "@creator-workspace/capability-identity";
 import * as ideaTags from "@creator-workspace/capability-idea-tags";
 import * as turnstile from "@creator-workspace/capability-turnstile";
 import * as data from "@creator-workspace/capability-data";

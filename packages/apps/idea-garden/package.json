@@ -30,7 +30,7 @@
     "@creator-workspace/provider-cloudflare-ai": "^1.0.0",
     "@creator-workspace/provider-supabase-data": "^1.0.0",
     "@creator-workspace/runtime": "^0.1.0",
-    "@creator-workspace/identity": "^1.0.0"
+    "@creator-workspace/capability-identity": "^1.0.0"
   },
   "creatorWorkspace": {
     "contractVersion": 2,

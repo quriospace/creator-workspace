@@ -6,12 +6,12 @@ GitHub is the source of truth. Work on task branches and pull requests. Never co
 
 - Deployable applications live under `packages/apps`.
 - Reusable provider-neutral capabilities live under `packages/capabilities`.
-- Cross-application integration libraries live under `packages/integrations`.
+- Cross-application integration adapters that are not themselves provider-neutral application services may live under `packages/integrations`.
 - Infrastructure and host-service implementations live under `packages/providers`.
 - Platform contracts and operation executors live under `packages/platform`.
 - Request-time composition lives under `packages/runtime`.
 
-Applications own product code, dependencies, build scripts, tests, live-test assertions, migrations and declarative operation metadata. Platform packages own generic operation execution. Providers own infrastructure-specific behavior. Integrations own cross-application SDK/client behavior that is not request-time runtime composition.
+Applications own product code, dependencies, build scripts, tests, live-test assertions, migrations and declarative operation metadata. Platform packages own generic operation execution. Providers own infrastructure-specific behavior. Integrations own cross-application adapters/clients that compose external services; a provider-neutral application service remains a capability even when an application instantiates it outside the generic runtime.
 
 Reusable packages expose deliberate package-root APIs through `src/index.mjs`; consumers do not import another package's implementation files. Internal dependencies use package-name semver ranges and npm workspaces, not repository-relative `file:` paths. Package installation is handled by the package manager before operations; applications and operation packages must not bootstrap or install provider dependencies during runtime.
 

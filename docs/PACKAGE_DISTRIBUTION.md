@@ -32,7 +32,7 @@ The package distribution contract test runs as part of the platform registry pac
 - Every reusable package has a root entry point and README.
 - Every declared export target exists.
 - Public package-root imports resolve.
-- Capability, identity and provider metadata are classified consistently.
+- Capability and provider metadata are classified consistently.
 - Internal dependencies use package names and semver, not `file:` paths.
 - No TypeScript declaration surface is accidentally introduced.
 - Packages can be packed with `npm pack --dry-run`.

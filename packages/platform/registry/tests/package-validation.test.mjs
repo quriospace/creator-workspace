@@ -6,9 +6,9 @@ import {
   getValidationChecks,
   matchesValidationPattern,
   selectAffectedValidationPackages
-} from "@creator-workspace/platform-registry";
+} from "../src/index.mjs";
 
-const root = path.resolve(import.meta.dirname, "..");
+const root = path.resolve(import.meta.dirname, "../../../..");
 const items = await discoverValidationPackages({ workspaceRoot: root });
 
 test("packages declare mandatory test scripts", () => {

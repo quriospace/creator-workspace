@@ -101,22 +101,23 @@ A committed root npm lockfile is still required before dependency resolution can
 ## Package metadata and compatibility
 
 - npm package versions follow semantic versioning.
-- Capability `creatorWorkspaceCapability.contractVersion`, provider `creatorWorkspaceProvider.contractVersion`, runtime provider `runtime.contractVersion` and identity `creatorWorkspaceIdentity.contractVersion` identify interface generations, not npm package versions.
+- Capability `creatorWorkspaceCapability.contractVersion`, provider `creatorWorkspaceProvider.contractVersion` and runtime provider `runtime.contractVersion` identify interface generations, not npm package versions.
 - Breaking public API or interface changes require an appropriate major version/contract generation change.
 - Additive, backward-compatible API/contract changes are minor; compatible fixes are patch.
 - Providers must implement the contract generation and exact methods required by their consumer.
 - Keep compatibility rules close to the owning package README and this versioning policy.
 
-## Identity integration library
+## Identity capability
 
-The identity package is a cross-application integration library, not an ordinary runtime-composed capability. Its package metadata uses `creatorWorkspaceIdentity`, not `creatorWorkspaceCapability`.
+Identity is a provider-neutral application capability, even though the current Identity Hub instantiates it directly rather than declaring it in the generic request-time runtime manifest. Runtime composition is an implementation mechanism; it does not define whether a service is a capability.
 
-- `@creator-workspace/identity` exposes the provider-neutral identity capability and browser identity client.
-- `@creator-workspace/identity/worker` exposes the consumer Worker session handler.
-- Identity Hub owns provider-backed authentication, cookie issuance, origin policy and its Worker-specific request handling.
-- Consumer applications import the explicit Worker entry point rather than reaching into the implementation file.
+- `@creator-workspace/capability-identity` owns generic authentication operations, input/CAPTCHA validation, guest-account invariants, the browser-facing identity client and the consumer Worker session adapter.
+- All three public methods are exported from the package root. Browser and Worker applications import the same package API without a special identity subpath.
+- `@creator-workspace/provider-supabase-identity` implements the provider-neutral auth contract. Its separate `/worker` subpath is retained because its Worker verifier must not pull the browser Supabase SDK into the Worker bundle.
+- Identity Hub owns authentication UI, provider session persistence, cookie issuance, redirect policy and the Hub session endpoint.
+- Consumer applications forward the opaque shared cookie through the Service Binding and do not receive provider refresh tokens.
 
-This preserves separate browser and Worker entry points without adding identity to the generic runtime capability composition model.
+The identity capability uses the ordinary `creatorWorkspaceCapability` metadata contract. There is no identity-specific metadata contract or registry because no separate identity metadata consumer requires one.
 
 ## Small platform contracts
 

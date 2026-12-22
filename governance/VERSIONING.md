@@ -15,7 +15,6 @@ Public exports are deliberate. Implementation files are private unless a documen
 - `platform-contracts` owns the stable application/provider and operation interfaces. Its exported contract version changes when the corresponding interface generation changes incompatibly.
 - Capability metadata `creatorWorkspaceCapability.contractVersion` versions the capability contract independently of the npm package version.
 - Provider metadata `creatorWorkspaceProvider.contractVersion` versions the platform provider contract. Runtime provider metadata may declare its own `runtime.contractVersion`.
-- The identity integration library uses `creatorWorkspaceIdentity.contractVersion`; it is not a runtime capability.
 - Runtime composition remains separate from platform operation contracts.
 
 A provider must implement the contract version and methods required by the consuming platform/capability interface. A breaking interface generation requires coordinated major package versions or an explicitly supported compatibility adapter; do not silently reinterpret an existing contract version.

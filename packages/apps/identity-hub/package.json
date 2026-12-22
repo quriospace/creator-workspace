@@ -18,7 +18,7 @@
   },
   "dependencies": {
     "@creator-workspace/provider-supabase-identity": "^1.0.0",
-    "@creator-workspace/identity": "^1.0.0"
+    "@creator-workspace/capability-identity": "^1.0.0"
   },
   "creatorWorkspace": {
     "contractVersion": 2,

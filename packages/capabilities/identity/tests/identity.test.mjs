@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createIdentityCapability, createIdentityClient } from "@creator-workspace/identity";
+import { createIdentityCapability, createIdentityClient, createIdentitySessionHandler } from "@creator-workspace/capability-identity";
 
 function createProvider(overrides = {}) {
   const calls = [];
@@ -134,7 +134,7 @@ test("consumer identity client uses its app-local session endpoint and builds ce
 
 test("consumer Worker session handler forwards only the encrypted cookie through the configured Hub host", async () => {
   let forwarded;
-  const handler = (await import("@creator-workspace/identity/worker")).createIdentitySessionHandler();
+  const handler = createIdentitySessionHandler();
   const response = await handler(new Request("https://app.example.test/api/identity/session", {
     headers: { cookie: "other=ignore; cw_identity=opaque-encrypted-cookie" }
   }), {
@@ -153,7 +153,7 @@ test("consumer Worker session handler forwards only the encrypted cookie through
 });
 
 test("consumer Worker session handler does not contact the Hub without a cookie", async () => {
-  const handler = (await import("@creator-workspace/identity/worker")).createIdentitySessionHandler();
+  const handler = createIdentitySessionHandler();
   const response = await handler(new Request("https://app.example.test/api/identity/session"), {
     IDENTITY_HUB: { fetch: async () => { throw new Error("must not call the hub"); } }
   });
@@ -162,7 +162,7 @@ test("consumer Worker session handler does not contact the Hub without a cookie"
 
 test("consumer Worker forwards the environment-specific Preview identity cookie name", async () => {
   let forwarded;
-  const handler = (await import("@creator-workspace/identity/worker")).createIdentitySessionHandler();
+  const handler = createIdentitySessionHandler();
   const response = await handler(new Request("https://app.example.test/api/identity/session", {
     headers: { cookie: "cw_identity=production-cookie; cw_identity_preview=preview-cookie" }
   }), {
