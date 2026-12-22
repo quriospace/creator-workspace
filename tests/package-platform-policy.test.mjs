@@ -398,8 +398,10 @@ test("package validation jobs and check names distinguish automatic manifest che
   assert.match(validation, /name:"Package manifest validation"/);
   assert.match(validation, /  validate:\n    name: Run requested package validation/);
   assert.match(validation, /validation_mode:/);
+  assert.match(validation, /validationMode==="workspace"/);
+  assert.match(validation, /SUPPORTED/);
   assert.doesNotMatch(validation, /target_sha/);
-  assert.match(validation, /scope === "changed"/);
+  assert.match(validation, /SCOPE" = "changed"/);
   assert.match(validation, /name:"Package manifest validation"/);
   assert.doesNotMatch(validation, /package-contracts|Package contract validation/);
 });
