@@ -15,5 +15,5 @@ test("orchestration validation rejects unsupported tiers and ambiguous full/pack
   await assert.rejects(validatePackages({ workspaceRoot, variant: "unknown" }), /variant must be must, browser or all/);
   await assert.rejects(validatePackages({ workspaceRoot, packageId: "@example/package", runAllPackages: true }), /mutually exclusive/);
   await assert.rejects(validatePackages({ workspaceRoot, scope: "changed" }), /requires exact base\/head revisions/);
-  await assert.rejects(validatePackages({ workspaceRoot, base: "abc", head: "def" }), /only supported for changed scope/);
+  await assert.rejects(validatePackages({ workspaceRoot, base: "abc", head: "def" }), /only supported with changed scope/);
 });
