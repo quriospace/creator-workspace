@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import path from "node:path";
 import test from "node:test";
-import { validatePackages } from "../src/package-validation.mjs";
+import { validatePackages } from "../src/index.mjs";
 
 const workspaceRoot = path.resolve(import.meta.dirname, "../../../..");
 
@@ -14,4 +14,6 @@ test("orchestration validation can validate package declarations without executi
 test("orchestration validation rejects unsupported tiers and ambiguous full/package targeting", async () => {
   await assert.rejects(validatePackages({ workspaceRoot, variant: "unknown" }), /variant must be must, browser or all/);
   await assert.rejects(validatePackages({ workspaceRoot, packageId: "@example/package", runAllPackages: true }), /mutually exclusive/);
+  await assert.rejects(validatePackages({ workspaceRoot, scope: "changed" }), /requires exact base\/head revisions/);
+  await assert.rejects(validatePackages({ workspaceRoot, base: "abc", head: "def" }), /only supported for changed scope/);
 });
