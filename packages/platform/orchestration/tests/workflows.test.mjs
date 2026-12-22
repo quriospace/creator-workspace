@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { planWorkflowStages } from "../src/index.mjs";
 
+test("workflow stage planning remains an internal orchestration helper", () => {
+  assert.equal("planWorkflowStages" in orchestrationApi, false);
+});
 test("deploy workflow has one canonical E2E sequence", () => {
   assert.deepEqual(planWorkflowStages({ workflow: "deploy" }), ["test", "build", "deploy", "test:live"]);
   assert.deepEqual(planWorkflowStages({ workflow: "deploy", stage: "prepare" }), ["test", "build"]);

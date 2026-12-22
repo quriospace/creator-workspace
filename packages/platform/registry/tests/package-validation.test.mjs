@@ -3,12 +3,13 @@ import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import * as registryApi from "../src/index.mjs";
 import {
   discoverValidationPackages,
   getValidationChecks,
-  matchesValidationPattern,
   selectAffectedValidationPackages
 } from "../src/index.mjs";
+import { matchesValidationPattern } from "../src/registry.mjs";
 
 const root = path.resolve(import.meta.dirname, "../../../..");
 const items = await discoverValidationPackages({ workspaceRoot: root });
@@ -43,7 +44,8 @@ test("packages declare mandatory test scripts", () => {
   for (const record of items) assert.ok(record.validation.groups.must.length, record.relative);
 });
 
-test("glob patterns support nested paths", () => {
+test("glob matching remains an internal registry helper", () => {
+  assert.equal("matchesValidationPattern" in registryApi, false);
   assert.equal(matchesValidationPattern("docs/a.md", "docs/**"), true);
   assert.equal(matchesValidationPattern("docs/n/a.md", "docs/*.md"), false);
   assert.equal(matchesValidationPattern("docs/n/a.md", "docs/**/*.md"), true);

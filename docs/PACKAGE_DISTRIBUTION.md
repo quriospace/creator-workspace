@@ -4,7 +4,7 @@ Independent extraction is a design constraint for reusable packages, even while 
 
 ## Package requirements
 
-Every reusable library under `packages/capabilities`, `packages/integrations`, `packages/platform`, `packages/providers` and `packages/runtime` must have. The `@creator-workspace/platform-cli` executable is the exception: it exposes the `cw` binary, not a reusable package-root API, and is checked for executable packaging separately.
+Every reusable library under `packages/capabilities`, `packages/integrations`, `packages/platform`, `packages/providers` and `packages/runtime` must meet the following requirements. The `@creator-workspace/platform-cli` executable is the exception: it exposes the `cw` binary, not a reusable package-root API, and is checked for executable packaging separately.
 
 - A `package.json` with a unique package name and semantic version.
 - A deliberate root export targeting `src/index.mjs`.

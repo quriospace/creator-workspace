@@ -2,7 +2,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 
 export const PLATFORM_CONTRACT_VERSION = 2;
-export const OPERATION_KINDS = Object.freeze(["build", "test", "test:live", "deploy", "deployment:status", "deployment:rollback", "migrate:plan", "migrate:apply"]);
+export const OPERATION_KINDS = Object.freeze(["build", "test", "test:live", "deploy", "migrate:plan", "migrate:apply"]);
 export const OPERATION_PROFILES = Object.freeze(["preview", "production"]);
 
 function object(value, label) {
@@ -40,7 +40,7 @@ export function validateOperationRequest(value) {
   if (typeof request.applicationDirectory !== "string" || !request.applicationDirectory || !path.isAbsolute(request.applicationDirectory)) throw new TypeError("Operation request requires an absolute applicationDirectory.");
   optionalString(request.sourceCommit, "Operation request sourceCommit");
   if (request.environment !== undefined) object(request.environment, "Operation request environment");
-  if (["test:live", "deploy", "deployment:status", "deployment:rollback", "migrate:plan", "migrate:apply"].includes(request.operation) && !OPERATION_PROFILES.includes(request.profile)) throw new TypeError("Operation request requires an explicit preview or production profile.");
+  if (["test:live", "deploy", "migrate:plan", "migrate:apply"].includes(request.operation) && !OPERATION_PROFILES.includes(request.profile)) throw new TypeError("Operation request requires an explicit preview or production profile.");
   if (request.operation === "deploy" && (typeof request.artifactDirectory !== "string" || !path.isAbsolute(request.artifactDirectory))) throw new TypeError("Deployment request requires an absolute artifactDirectory.");
   if (request.operation === "migrate:plan" && request.mode !== undefined && request.mode !== "plan") throw new TypeError("Migration plan request has an invalid mode.");
   if (request.operation === "migrate:apply" && request.mode !== undefined && request.mode !== "apply") throw new TypeError("Migration apply request has an invalid mode.");

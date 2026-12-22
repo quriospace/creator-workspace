@@ -49,9 +49,9 @@ The only workflow entry point for platform commands is `.github/workflows/cw-com
 - A direct dispatch from `main` checks out the dispatched main commit and uses Production.
 - A direct dispatch from any other branch checks out that exact branch commit and uses Development.
 
-The workflow installs workspace dependencies before execution and exposes environment secrets only to the CLI execution step. The CLI selects the operation profile from `CW_EXECUTION_PROFILE` and rejects conflicting explicit profiles.
+The workflow installs workspace dependencies before execution and exposes only command-required secrets to the CLI execution step. Validation and live tests receive no deployment/database secrets; live-test modules run with a sanitized process environment. The CLI selects the operation profile from `CW_EXECUTION_PROFILE` and rejects conflicting explicit profiles.
 
-No PR authorization, validation, freshness or command-specific security rules are implemented in the workflow. Development/Production GitHub Environment separation is the security boundary. Production can only be selected by dispatching from `main`.
+PR comment commands require a repository owner, member or collaborator and a same-repository PR head; fork PRs and untrusted commenters are rejected before checkout. No package validation is implicitly added before a requested command. Development/Production GitHub Environment separation remains the environment boundary, and Production can only be selected by dispatching from `main`.
 
 A PR head change during execution is informational only. The result reports the original checkout SHA and whether the PR head changed; it does not fail or retry solely due to that change.
 

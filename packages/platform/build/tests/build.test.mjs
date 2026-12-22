@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import {mkdtemp,mkdir,writeFile,rm,symlink} from "node:fs/promises";
 import {mkdirSync,writeFileSync} from "node:fs";
 import os from "node:os";import path from "node:path";import test from "node:test";
+import * as buildApi from "../src/index.mjs";
 import {buildApplication,inspectArtifact,inspectSourceDirectory} from "../src/index.mjs";
+test("artifact manifest writing remains an internal build helper", () => {
+  assert.equal("writeArtifactManifest" in buildApi, false);
+});
 test("inspects portable output and rejects secret files and symlinks",async()=>{const root=await mkdtemp(path.join(os.tmpdir(),"cw-artifact-")),dist=path.join(root,"dist");try{await mkdir(dist);await writeFile(path.join(dist,"index.html"),"ok");assert.deepEqual((await inspectArtifact(dist,{applicationRoot:root})).files,["index.html"]);await writeFile(path.join(dist,".env.production"),"secret");await assert.rejects(()=>inspectArtifact(dist,{applicationRoot:root}),/prohibited path/);await rm(path.join(dist,".env.production"));await symlink(path.join(root,"outside"),path.join(dist,"linked"));await assert.rejects(()=>inspectArtifact(dist,{applicationRoot:root}),/symbolic links/);}finally{await rm(root,{recursive:true,force:true});}});
 test("build passes only declared application config and source revision to app code",async()=>{const root=await mkdtemp(path.join(os.tmpdir(),"cw-build-"));try{
 const manifest={name:"@example/app",version:"1.0.0",devDependencies:{"@example/provider":"1.0.0"},creatorWorkspace:{contractVersion:2,id:"example",artifact:{directory:"dist",entry:"index.html"},build:{command:"npm",args:["run","build"],environment:["APP_CONFIG_PUBLIC_URL"]},tests:{local:[],live:{preview:"./live.mjs",production:"./live.mjs"}},deployment:{provider:"@example/provider",profiles:{preview:{configFile:"./preview.jsonc"},production:{configFile:"./wrangler.jsonc"}}}}};

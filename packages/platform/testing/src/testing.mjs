@@ -14,8 +14,20 @@ export async function runLiveTests({applicationDirectory=process.cwd(),profile,e
   if(!entry)throw new Error("Application does not declare live tests for "+profile+".");
   const baseUrl=environment.APP_BASE_URL;if(typeof baseUrl!=="string"||!/^https:\/\//.test(baseUrl))throw new Error("APP_BASE_URL must be an HTTPS deployment URL.");
   const modulePath=resolveWithin(app.root,entry,"Live test entry");
-  const module=await import(pathToFileURL(modulePath).href),run=module.runLiveTests||module.default;if(typeof run!=="function")throw new Error("Live test module must export runLiveTests().");
-  const result=await run(Object.freeze({application:app.application,profile,baseUrl,sourceCommit:environment.SOURCE_COMMIT||null}));
+  const safeNames=["PATH","HOME","SystemRoot","TEMP","TMP","TMPDIR","NODE_ENV","CI","GITHUB_ACTIONS","APP_BASE_URL","SOURCE_COMMIT","CW_EXECUTION_PROFILE"];
+  const safeEnvironment=Object.fromEntries(safeNames.filter(name=>typeof environment[name]==="string").map(name=>[name,environment[name]]));
+  const previousEnvironment={...process.env};
+  for(const name of Object.keys(process.env))delete process.env[name];
+  Object.assign(process.env,safeEnvironment);
+  let result;
+  try {
+    const module=await import(pathToFileURL(modulePath).href),run=module.runLiveTests||module.default;
+    if(typeof run!=="function")throw new Error("Live test module must export runLiveTests().");
+    result=await run(Object.freeze({application:app.application,profile,baseUrl,sourceCommit:environment.SOURCE_COMMIT||null}));
+  } finally {
+    for(const name of Object.keys(process.env))delete process.env[name];
+    Object.assign(process.env,previousEnvironment);
+  }
   if(result?.verified!==true)throw new Error("Live test module did not report verified: true.");
   return createOperationResult({operationId,operation:"test:live",application:app.application,profile,sourceCommit:environment.SOURCE_COMMIT||null,status:"success",startedAt,data:{live:result}});
 }

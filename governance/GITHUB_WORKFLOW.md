@@ -42,7 +42,7 @@ See the complete [CLI reference](../docs/CLI.md) for all command combinations an
 
 Production is available only from `main`. Development is used for PR revisions and direct runs from other branches. The Production GitHub Environment's configured approval/reviewer settings remain effective; no additional workflow-specific confirmation or validation gate is added.
 
-There are no workflow-side PR author, repository, target-branch, validation or freshness restrictions. The workflow does not require PR checks to pass before invoking the CLI.
+PR comment commands are restricted to comments by repository owners, members or collaborators and to PRs whose head branch is in this repository. Fork PRs and untrusted commenters are rejected before checkout or secret exposure. The workflow does not require package validation to pass before invoking a requested command; validation remains author-selected.
 
 If a PR head changes while a command is running, the workflow reports the starting SHA and whether the current PR head differs. It does not fail, cancel or retry solely because the head changed.
 
@@ -50,7 +50,7 @@ If a PR head changes while a command is running, the workflow reports the starti
 
 The workflow installs the npm workspace dependency graph once, from the repository root, before preparing or executing the command. It does not run application-specific postinstall bootstraps, recursively install local packages or install provider dependencies during operations.
 
-GitHub Environment variables and secrets are scoped to the CLI execution step, not the dependency installation step. Development and Production should define corresponding variable/secret names but point to separate resources and use separate least-privilege credentials.
+GitHub Environment variables are available to the command step, but secrets are passed only when the command needs them: deployment credentials for deploy commands/stages, and `DATA_DATABASE_URL` for migration commands. Validation, local tests and live tests receive no deployment/database secrets. Live-test modules also run with a sanitized process environment. Development and Production should point to separate resources and use separate least-privilege credentials.
 
 | Setting | Purpose |
 | --- | --- |

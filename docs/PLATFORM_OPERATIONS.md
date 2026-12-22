@@ -10,7 +10,7 @@ The package platform is operated through application packages and the `cw` CLI. 
 - **CLI** is the public command adapter. It parses commands, loads environment files, resolves applications and dispatches to operation packages.
 - **GitHub Actions** selects the source revision and GitHub Environment, checks out the exact revision, installs the workspace dependency graph and invokes the same CLI used locally.
 
-GitHub Actions does not implement command-specific logic or a second security model. Runtime request composition remains separate from platform operations.
+GitHub Actions owns the command trigger trust boundary and credential scoping; the CLI and platform packages own command behavior. Runtime request composition remains separate from platform operations.
 
 ## Install dependencies
 
@@ -41,9 +41,9 @@ The single `.github/workflows/cw-command.yml` workflow accepts commands in two w
 - **PR command:** comment on a PR with `cw ...` or `/cw ...`. The workflow checks out the exact PR head repository and SHA and selects the Development GitHub Environment.
 - **Direct run:** dispatch **Run cw command** from any branch with a `cw ...` command. A run dispatched from `main` selects Production and checks out that exact main revision. A run dispatched from any other branch selects Development and checks out that exact branch revision.
 
-There are no automatic validation triggers. The workflow executes only the requested CLI command. Development and Production GitHub Environment separation is the security boundary.
+There are no automatic validation triggers. PR comment commands are accepted only from repository owners, members or collaborators and only for same-repository PRs; fork PRs and untrusted commenters are rejected before checkout. Development and Production GitHub Environments remain separate.
 
-The workflow passes the selected environment's configured values to the CLI execution step. Dependency installation and command preparation do not receive deployment secrets. The CLI and operation/provider implementations decide which values each operation consumes.
+Only command-required secrets reach the CLI execution step: deployment secrets for deploy operations/stages, and the database connection only for migration commands. Package validation, local tests and live tests receive no deployment/database secrets. Live-test modules also run with a sanitized process environment. Dependency installation and command preparation receive no secrets.
 
 If the PR head advances during a command, the workflow reports that fact alongside the starting SHA. It does not fail, cancel or retry solely because the PR head changed.
 

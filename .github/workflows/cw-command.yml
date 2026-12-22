@@ -30,19 +30,31 @@ jobs:
             const repo={owner:context.repo.owner,repo:context.repo.repo};
             let commandText,sha,repository,prNumber="";
             if(context.eventName==="issue_comment"){
+              const association=String(context.payload.comment.author_association||"");
+              if(!["OWNER","MEMBER","COLLABORATOR"].includes(association))throw new Error("Only repository owners, members and collaborators may run PR commands.");
               commandText=String(context.payload.comment.body||"").trim();
               const pr=(await github.rest.pulls.get({...repo,pull_number:context.issue.number})).data;
-              sha=pr.head.sha;repository=pr.head.repo?.full_name;
+              repository=pr.head.repo?.full_name;
+              const expectedRepository=context.repo.owner+"/"+context.repo.repo;
+              if(repository!==expectedRepository)throw new Error("PR commands are limited to pull requests whose head branch is in this repository.");
+              sha=pr.head.sha;
               prNumber=String(pr.number);
-              if(!repository)throw new Error("The PR head repository is no longer available.");
             }else{
               commandText=String(context.payload.inputs?.command||"").trim();
               sha=context.sha;repository=context.repo.owner+"/"+context.repo.repo;
             }
+            const normalized=commandText.startsWith("/cw ")?"cw "+commandText.slice(4):commandText;
+            const workflowDeploy=normalized.startsWith("cw workflow deploy ");
+            const directDeploy=normalized.startsWith("cw deploy ");
+            const deployStage=!/(?:^|\s)--stage\s+(?:prepare|verify)(?:\s|$)/.test(normalized);
+            const needsDeploymentSecrets=directDeploy||(workflowDeploy&&deployStage);
+            const needsDatabaseSecret=normalized.startsWith("cw migrate ")||normalized.startsWith("cw workflow migrate ");
             core.setOutput("command_text",commandText);
             core.setOutput("sha",sha);
             core.setOutput("repository",repository);
             core.setOutput("pr_number",prNumber);
+            core.setOutput("needs_deployment_secrets",String(needsDeploymentSecrets));
+            core.setOutput("needs_database_secret",String(needsDatabaseSecret));
       - name: Check out the exact requested revision
         uses: actions/checkout@v4
         with:
@@ -69,21 +81,21 @@ jobs:
           SOURCE_COMMIT: ${{ steps.target.outputs.sha }}
           CW_EXECUTION_PROFILE: ${{ (github.event_name == 'issue_comment' || github.ref != 'refs/heads/main') && 'preview' || 'production' }}
           APP_BASE_URL: ${{ vars.APP_BASE_URL }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ steps.target.outputs.needs_deployment_secrets == 'true' && secrets.CLOUDFLARE_API_TOKEN || '' }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           IDENTITY_PROVIDER_URL: ${{ vars.SUPABASE_URL }}
           IDENTITY_PROVIDER_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
           IDENTITY_COOKIE_DOMAIN: ${{ vars.IDENTITY_COOKIE_DOMAIN }}
           IDENTITY_COOKIE_NAME: ${{ (github.event_name == 'issue_comment' || github.ref != 'refs/heads/main') && 'cw_identity_preview' || 'cw_identity' }}
           IDENTITY_ALLOWED_APP_ORIGINS: ${{ vars.IDENTITY_ALLOWED_APP_ORIGINS }}
-          IDENTITY_COOKIE_SECRET: ${{ secrets.IDENTITY_COOKIE_SECRET }}
+          IDENTITY_COOKIE_SECRET: ${{ steps.target.outputs.needs_deployment_secrets == 'true' && secrets.IDENTITY_COOKIE_SECRET || '' }}
           TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
-          TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
-          TURNSTILE_SESSION_SECRET: ${{ secrets.TURNSTILE_SESSION_SECRET }}
+          TURNSTILE_SECRET_KEY: ${{ steps.target.outputs.needs_deployment_secrets == 'true' && secrets.TURNSTILE_SECRET_KEY || '' }}
+          TURNSTILE_SESSION_SECRET: ${{ steps.target.outputs.needs_deployment_secrets == 'true' && secrets.TURNSTILE_SESSION_SECRET || '' }}
           SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          DATA_DATABASE_URL: ${{ secrets.DATA_DATABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ steps.target.outputs.needs_deployment_secrets == 'true' && secrets.SUPABASE_SERVICE_ROLE_KEY || '' }}
+          DATA_DATABASE_URL: ${{ steps.target.outputs.needs_database_secret == 'true' && secrets.DATA_DATABASE_URL || '' }}
           IDENTITY_HUB_URL: ${{ vars.IDENTITY_HUB_URL }}
           IDENTITY_HUB_HOST: ${{ vars.IDENTITY_HUB_HOST }}
           AI_ENABLED: ${{ vars.AI_ENABLED || 'false' }}
@@ -110,12 +122,18 @@ jobs:
             const success=process.env.PREPARE_OUTCOME==="success"&&process.env.EXECUTE_OUTCOME==="success"&&result?.status!=="failure";
             const lines=["Command: "+process.env.COMMAND_TEXT,"Revision: "+process.env.SHA,"Result: "+(success?"success":"failure")];
             if(process.env.PR_NUMBER){
-              const pr=(await github.rest.pulls.get({owner:context.repo.owner,repo:context.repo.repo,pull_number:Number(process.env.PR_NUMBER)})).data;
-              lines.push("PR HEAD changed during execution: "+(pr.head.sha!==process.env.SHA?"yes":"no"));
+              try{
+                const pr=(await github.rest.pulls.get({owner:context.repo.owner,repo:context.repo.repo,pull_number:Number(process.env.PR_NUMBER)})).data;
+                lines.push("PR HEAD changed during execution: "+(pr.head.sha!==process.env.SHA?"yes":"no"));
+              }catch(error){core.warning("Could not read the latest PR head: "+error.message);}
             }
             if(result?.operation)lines.push("Operation: "+result.operation);
             if(result?.application?.id)lines.push("Application: "+result.application.id);
             if(result?.data?.deployment?.url)lines.push("Deployment URL: "+result.data.deployment.url);
-            if(process.env.PR_NUMBER)await github.rest.issues.createComment({owner:context.repo.owner,repo:context.repo.repo,issue_number:Number(process.env.PR_NUMBER),body:"### cw command "+(success?"succeeded":"failed")+"\n\n"+lines.map(line=>"- "+line).join("\n")});
-            else await core.summary.addHeading("cw command "+(success?"succeeded":"failed")).addCodeBlock(lines.join("\n")).write();
+            await core.summary.addHeading("cw command "+(success?"succeeded":"failed")).addCodeBlock(lines.join("\n")).write();
+            if(process.env.PR_NUMBER){
+              try{
+                await github.rest.issues.createComment({owner:context.repo.owner,repo:context.repo.repo,issue_number:Number(process.env.PR_NUMBER),body:"### cw command "+(success?"succeeded":"failed")+"\n\n"+lines.map(line=>"- "+line).join("\n")});
+              }catch(error){core.warning("Could not post the PR result comment; see the Actions run summary instead: "+error.message);}
+            }
             if(!success)core.setFailed("The platform CLI command did not complete successfully.");

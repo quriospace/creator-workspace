@@ -136,7 +136,7 @@ The single `.github/workflows/cw-command.yml` entry point supports PR comments a
 - PR comments check out the exact PR head repository/SHA and use Development.
 - Manual dispatch from `main` checks out the exact dispatched main SHA and uses Production.
 - Manual dispatch from any other branch checks out that exact branch SHA and uses Development.
-- The workflow installs workspace dependencies once before the command and exposes Environment values/secrets only to the CLI execution step.
+- The workflow installs workspace dependencies once before the command and exposes only command-required secrets to the CLI execution step. Validation and live tests receive no deployment/database secrets; live-test modules run with a sanitized process environment.
 - The CLI is authoritative for command parsing, profile selection, application resolution and operation execution.
 - A PR head change during execution is reported but does not independently fail, cancel or retry the operation.
 

@@ -7,6 +7,10 @@ import { discoverMigrations, executeMigrations, runMigrations } from "../src/ind
 
 const migration = (name = "001_initial.sql", sql = "SELECT 1;") => ({ name, sql, checksum: "a".repeat(64) });
 
+test("migration discovery and execution helpers are not public package exports", () => {
+  assert.equal("discoverMigrations" in migrationApi, false);
+  assert.equal("executeMigrations" in migrationApi, false);
+});
 test("migration mode is explicit", async () => {
   await assert.rejects(() => runMigrations({ mode: "run", profile: "preview" }), /mode must be plan or apply/);
 });
