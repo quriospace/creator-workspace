@@ -9,6 +9,8 @@ import { discoverValidationPackages } from "../src/index.mjs";
 const root = path.resolve(import.meta.dirname, "../../../..");
 const packages = await discoverValidationPackages({ workspaceRoot: root });
 const libraries = packages.filter(record => !record.relative.startsWith("packages/apps/"));
+const cliPackage = libraries.find(record => record.id === "@creator-workspace/platform-cli");
+const reusableLibraries = libraries.filter(record => record !== cliPackage);
 const byName = new Map(packages.map(record => [record.id, record]));
 const rootManifest = JSON.parse(await readFile(path.join(root, "package.json"), "utf8"));
 
@@ -19,7 +21,7 @@ test("root npm workspaces include every package category", () => {
 });
 
 test("every reusable library has the standard public entry point and package documentation", async () => {
-  for (const record of libraries) {
+  for (const record of reusableLibraries) {
     const manifest = record.manifest;
     assert.equal(manifest.type, "module", record.relative);
     assert.equal(manifest.exports?.["."], "./src/index.mjs", record.relative);
@@ -79,13 +81,19 @@ test("Node-based platform and operation-provider packages declare a supported No
   for (const record of nodePackages) assert.equal(record.manifest.engines?.node, ">=22.0.0", record.relative);
 });
 
-test("all public package roots resolve and reusable libraries can be packed", async () => {
+test("public library roots resolve and all library packages can be packed", async () => {
   for (const record of libraries) {
-    const imported = await import(record.id);
-    assert.ok(imported && typeof imported === "object", record.id);
-    for (const subpath of Object.keys(record.manifest.exports).filter(item => item.startsWith("./") && item !== "./package.json")) {
-      const subpathImport = await import(record.id + subpath.slice(1));
-      assert.ok(subpathImport && typeof subpathImport === "object", record.id + subpath);
+    if (record === cliPackage) {
+      assert.equal(record.manifest.exports?.["."], undefined);
+      assert.equal(record.manifest.bin?.cw, "./bin/cw.mjs");
+      await access(path.join(record.dir, "bin/cw.mjs"));
+    } else {
+      const imported = await import(record.id);
+      assert.ok(imported && typeof imported === "object", record.id);
+      for (const subpath of Object.keys(record.manifest.exports).filter(item => item.startsWith("./") && item !== "./package.json")) {
+        const subpathImport = await import(record.id + subpath.slice(1));
+        assert.ok(subpathImport && typeof subpathImport === "object", record.id + subpath);
+      }
     }
     const packed = spawnSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], {
       cwd: record.dir,
@@ -97,7 +105,8 @@ test("all public package roots resolve and reusable libraries can be packed", as
     const result = JSON.parse(packed.stdout);
     assert.equal(result.length, 1, record.id);
     assert.equal(result[0].name, record.id);
-    assert.ok(result[0].files.some(file => file.path === "src/index.mjs"), record.id);
+    if (record === cliPackage) assert.ok(result[0].files.some(file => file.path === "bin/cw.mjs"), record.id);
+    else assert.ok(result[0].files.some(file => file.path === "src/index.mjs"), record.id);
     assert.ok(result[0].files.some(file => file.path === "README.md"), record.id);
   }
 });

@@ -1,1 +1,1 @@
-export { discoverApplications, resolveApplication, discoverValidationPackages, selectAffectedValidationPackages, getValidationChecks, matchesValidationPattern } from "./registry.mjs";
+export { discoverApplications, resolveApplication, discoverValidationPackages, selectAffectedValidationPackages, getValidationChecks } from "./registry.mjs";

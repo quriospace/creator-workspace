@@ -54,7 +54,7 @@ jobs:
         with:
           node-version: 22
       - name: Install the declared workspace dependency graph
-        run: npm install --ignore-scripts --no-audit --no-fund
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Let the platform CLI parse the command and resolve its application dependencies
         id: prepare
         env:
