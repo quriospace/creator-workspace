@@ -22,5 +22,14 @@
       "identity.client",
       "identity.session"
     ]
+  },
+  "creatorWorkspaceValidation": {
+    "watch": [],
+    "groups": {
+      "must": [
+        "test"
+      ],
+      "browser": []
+    }
   }
 }

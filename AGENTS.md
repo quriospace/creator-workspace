@@ -19,7 +19,7 @@ Application manifests declare contract v2 in `package.json`. Keep credentials ou
 
 ## Validation and operations
 
-Package validation is manual and author-selected. There are no automatic package-validation triggers on PR commits or pushes to `main`. Authors choose the `cw validate packages` group and scope. See [CLI reference](docs/CLI.md), [testing governance](governance/TESTING.md) and [GitHub Actions operations](governance/GITHUB_WORKFLOW.md).
+Package validation is manual and author-selected. Every package must explicitly declare `creatorWorkspaceValidation` with a non-empty `must` group; the registry does not infer checks from npm scripts. There are no automatic package-validation triggers on PR commits or pushes to `main`. Authors choose the `cw validate packages` group and scope. See [CLI reference](docs/CLI.md), [testing governance](governance/TESTING.md) and [GitHub Actions operations](governance/GITHUB_WORKFLOW.md).
 
 The single `.github/workflows/cw-command.yml` workflow supports PR comments and direct workflow dispatch. It checks out the exact requested revision, selects Development or Production, installs the declared npm workspace dependency graph and invokes the CLI. The CLI owns command parsing, application resolution, validation and operation execution.
 

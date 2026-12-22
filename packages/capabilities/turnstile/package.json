@@ -20,5 +20,14 @@
   "scripts": {
     "test": "node --test tests/*.test.mjs"
   },
-  "private": true
+  "private": true,
+  "creatorWorkspaceValidation": {
+    "watch": [],
+    "groups": {
+      "must": [
+        "test"
+      ],
+      "browser": []
+    }
+  }
 }

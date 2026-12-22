@@ -54,7 +54,7 @@ The selector can be an application ID or an in-workspace application path. `--re
 
 ## Package validation
 
-Package owners declare named validation groups in `creatorWorkspaceValidation.groups` in their `package.json`. `must` is required. `browser` is conventional but optional. Additional group names are allowed and are selected by their declared name. `all` is reserved and is derived as the deduplicated union of all declared groups; it must not be declared in a manifest.
+Every package manifest must explicitly declare `creatorWorkspaceValidation`, including its `watch` array and named `groups`. The registry does not infer validation checks from available npm scripts. Each package must declare a non-empty `must` group. `browser` is conventional but optional; additional group names are allowed and selected by their declared name. `all` is reserved and is derived as the deduplicated union of declared groups; it must not be declared in a manifest.
 
 ```sh
 cw validate packages --contracts-only

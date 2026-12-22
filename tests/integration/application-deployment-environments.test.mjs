@@ -16,9 +16,15 @@ test("Preview and Production identity cookie names remain isolated", () => {
   assert.ok(!garden.creatorWorkspace.deployment.profiles.production.runtimeBindings.variables.includes("IDENTITY_COOKIE_NAME"));
 });
 
-test("Identity Hub and consumer application use distinct provider and identity integration entry points", () => {
+test("Identity Hub and consumer application use provider and capability public entry points", () => {
   const identityWorker = read("packages/apps/identity-hub/worker/index.mjs");
   const gardenWorker = read("packages/apps/idea-garden/worker/index.mjs");
   assert.match(identityWorker, /@creator-workspace\/provider-supabase-identity\/worker/);
-  assert.match(gardenWorker, /@creator-workspace\/capability-identity\/worker/);
+  const identityCapability = JSON.parse(read("packages/capabilities/identity/package.json"));
+  const identityCapabilityIndex = read("packages/capabilities/identity/src/index.mjs");
+  assert.ok(gardenWorker.includes("@creator-workspace/capability-identity"));
+  assert.ok(!gardenWorker.includes("@creator-workspace/capability-identity/worker"));
+  assert.equal(identityCapability.exports["."], "./src/index.mjs");
+  assert.equal(identityCapability.exports["./worker"], undefined);
+  assert.ok(identityCapabilityIndex.includes("createIdentityCapability, createIdentityClient, createIdentitySessionHandler"));
 });

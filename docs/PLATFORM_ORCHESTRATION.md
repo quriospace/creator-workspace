@@ -15,7 +15,7 @@ Git/GitHub is not a platform package. Registry and orchestration do not inspect 
 
 Package validation is exposed as `cw validate packages`. The registry discovers package manifests, validates owner-declared named groups and resolves internal dependency edges by package name. Orchestration selects affected packages plus transitive dependents and executes the requested scripts. The package manager installs dependencies before validation; validation does not install packages.
 
-The `must` group is required. `browser` is conventional and optional. Additional names are supported. `all` is derived as a deduplicated union of every declared group and cannot be declared in a manifest.
+Every package must explicitly declare its validation metadata; the registry does not infer checks from npm scripts. The `must` group must be non-empty. `browser` is conventional and optional. Additional names are supported. `all` is derived as a deduplicated union of every declared group and cannot be declared in a manifest.
 
 ## Named end-to-end workflows
 

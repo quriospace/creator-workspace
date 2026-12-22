@@ -154,4 +154,4 @@ cw validate packages --group all
 cw validate packages --scope changed --base <base-sha> --head <head-sha>
 ```
 
-Named validation groups are declared by package owners. `all` is derived from the declared groups. No package validation runs automatically on every commit; see [testing governance](../governance/TESTING.md).
+Every package explicitly declares `creatorWorkspaceValidation` with a non-empty `must` group; the registry does not infer checks from npm scripts. Additional named groups are package-owned and `all` is derived from their declared groups. No package validation runs automatically on every commit; see [testing governance](../governance/TESTING.md).

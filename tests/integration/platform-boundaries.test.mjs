@@ -67,8 +67,10 @@ test("operation journal behavior is owned by CLI rather than platform contracts"
   const main = await source("packages/platform/cli/src/main.mjs");
   assert.doesNotMatch(contracts, /appendOperationEvent/);
   assert.match(journal, /appendOperationEvent/);
-  assert.match(operations, /status: "started"/);
-  assert.match(operations, /status: "failure"/);
+  assert.match(operations, /async function recordOperationEvent/);
+  assert.match(operations, /async function runJournaledOperation/);
+  assert.ok(operations.includes('phase === "failed" ? "failure" : "started"'));
+  assert.equal(operations.split("appendOperationEvent(").length - 1, 1);
   assert.match(main, /status: "failure",\s+startedAt/);
   assert.match(entrypoint, /runCli/);
   assert.doesNotMatch(entrypoint, /appendOperationEvent|runApplicationWorkflow|buildApplication/);
@@ -131,4 +133,15 @@ test("application runtime dependency graphs remain isolated", async () => {
   assert.ok(identity.dependencies["@creator-workspace/capability-identity"]);
   assert.ok(garden.dependencies["@creator-workspace/capability-identity"]);
   assert.ok(garden.devDependencies["@creator-workspace/provider-supabase-migrations"]);
+});
+
+test("application manifests do not duplicate public CLI operation commands", async () => {
+  for (const relative of ["packages/apps/idea-garden", "packages/apps/identity-hub"]) {
+    const manifest = JSON.parse(await source(relative + "/package.json"));
+    const scripts = Object.keys(manifest.scripts || {});
+    assert.ok(scripts.includes("build"), relative);
+    assert.ok(scripts.includes("test"), relative);
+    assert.deepEqual(scripts.filter(name => /^(deploy:|test:live:|migrate:)/.test(name)), [], relative);
+    assert.equal(manifest.devDependencies?.["@creator-workspace/platform-cli"], undefined, relative);
+  }
 });

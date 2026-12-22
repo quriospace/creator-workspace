@@ -4,9 +4,9 @@ The Identity Hub is the central authentication application for package-based app
 
 ## Package boundaries
 
-- `@creator-workspace/identity` defines provider-neutral identity operations, validation, CAPTCHA requirements and guest-upgrade behavior.
+- `@creator-workspace/capability-identity` defines provider-neutral identity operations, validation, CAPTCHA requirements and guest-upgrade behavior.
 - `@creator-workspace/provider-supabase-identity` owns the Supabase SDK, Auth method mapping, normalized user/session objects and Worker access-token verification.
-- The Hub browser application composes the identity integration library with the provider's browser API. Its Worker imports the provider's explicit `/worker` verifier entry point. The Hub does not import the Supabase SDK directly.
+- The Hub browser application composes the identity capability with the provider's browser API. Its Worker imports the provider's explicit `/worker` verifier entry point. The Hub does not import the Supabase SDK directly.
 - Consumer applications use only the identity client and Worker session handler; they do not persist provider refresh tokens.
 
 ## User experience

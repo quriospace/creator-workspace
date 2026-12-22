@@ -10,7 +10,7 @@ See the complete [CLI reference](../docs/CLI.md) and [GitHub workflow policy](GI
 
 ## Package validation
 
-Package owners declare checks in `creatorWorkspaceValidation.groups` in their `package.json`. The registry validates declarations and resolves package dependencies by package name. The package manager installs the workspace dependency graph before operations; validation itself does not install dependencies.
+Every package manifest must explicitly declare `creatorWorkspaceValidation` with a `watch` array and named `groups`; the registry does not infer checks from npm scripts. Each package must declare a non-empty `must` group. The registry validates declarations and resolves package dependencies by package name. The package manager installs the workspace dependency graph before operations; validation itself does not install dependencies.
 
 - `must`: required package checks.
 - `browser`: conventional browser-specific checks, optional.

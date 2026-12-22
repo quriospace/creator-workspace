@@ -116,11 +116,7 @@ const VALIDATION_GROUP = /^[a-z][a-z0-9-]*$/;
 function validationDeclaration(manifest, relative) {
   const declared = manifest.creatorWorkspaceValidation;
   if (declared === undefined) {
-    const must = manifest.scripts?.test ? ["test"] : [];
-    if (manifest.creatorWorkspace?.contractVersion === 2 && manifest.scripts?.build) must.push("build");
-    const browser = manifest.scripts?.["test:browser"] ? ["test:browser"] : [];
-    if (!must.length) throw new Error(relative + ": must validation group is empty.");
-    return { watch: [], groups: { must, browser }, all: [...new Set([...must, ...browser])] };
+    throw new Error(relative + ": creatorWorkspaceValidation declaration is required.");
   }
   if (!declared || typeof declared !== "object" || Array.isArray(declared) ||
       !Array.isArray(declared.watch) ||
