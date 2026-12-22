@@ -19,7 +19,7 @@ function run(command, args, cwd, environment) {
 /** Validate package declarations, select the requested package set and execute its owned checks. */
 export async function validatePackages({
   workspaceRoot = process.cwd(),
-  variant = "must",
+  variant = "all",
   base,
   head,
   packageId,
@@ -36,8 +36,12 @@ export async function validatePackages({
   if (!VARIANTS.has(variant)) fail("variant must be must, browser or all.");
   if (!["all", "changed"].includes(scope)) fail("scope must be all or changed.");
   if (runAllPackages && packageId) fail("Package targeting and full validation are mutually exclusive.");
-  if (Boolean(base) !== Boolean(head)) fail("Both exact comparison revisions are required.");
-  if (scope === "changed" && (!base || !head || packageId || runAllPackages)) fail("Changed scope requires exact base/head revisions and cannot target a package or all packages.");
+  if (scope === "changed" && (!base || !head || packageId || runAllPackages)) {
+    fail("Changed scope requires exact base/head revisions and cannot target a package or all packages.");
+  }
+  if (scope === "all" && (base || head)) {
+    fail("Base/head revisions are only supported with changed scope.");
+  }
   let files = null;
   if (base && head) {
     try {
