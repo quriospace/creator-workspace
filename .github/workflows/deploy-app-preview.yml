@@ -36,7 +36,7 @@ jobs:
             let check=latestCheck("Package validation: required tier"),base=check?.output?.summary?.match(/Validated PR base SHA: ([0-9a-f]{40})\./)?.[1];
             if(!check||check.status!=="completed"||check.conclusion!=="success"||base!==pr.base.sha){
               const running=check&&check.status!=="completed"&&base===pr.base.sha?check:null,started=Date.now();
-              if(!running)await github.rest.actions.createWorkflowDispatch({owner:context.repo.owner,repo:context.repo.repo,workflow_id:"validate-packages.yml",ref:"main",inputs:{variant:"must",pr_number:String(pr.number)}});
+              if(!running)await github.rest.actions.createWorkflowDispatch({owner:context.repo.owner,repo:context.repo.repo,workflow_id:"validate-workspace.yml",ref:"main",inputs:{variant:"must",validation_mode:"package",pr_number:String(pr.number)}});
               const deadline=Date.now()+25*60*1000;let ok=false;
               while(Date.now()<deadline){
                 const current=(await github.rest.pulls.get({owner:context.repo.owner,repo:context.repo.repo,pull_number:pr.number})).data;
