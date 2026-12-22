@@ -1,0 +1,21 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { planWorkflowStages } from "../src/index.mjs";
+
+test("deploy workflow has one canonical E2E sequence", () => {
+  assert.deepEqual(planWorkflowStages({ workflow: "deploy" }), ["test", "build", "deploy", "test:live"]);
+  assert.deepEqual(planWorkflowStages({ workflow: "deploy", stage: "prepare" }), ["test", "build"]);
+  assert.deepEqual(planWorkflowStages({ workflow: "deploy", stage: "deploy" }), ["deploy"]);
+  assert.deepEqual(planWorkflowStages({ workflow: "deploy", stage: "verify" }), ["test:live"]);
+});
+
+test("migration workflow requires explicit plan or apply intent", () => {
+  assert.deepEqual(planWorkflowStages({ workflow: "migrate", operation: "plan" }), ["migrate:plan"]);
+  assert.deepEqual(planWorkflowStages({ workflow: "migrate", operation: "apply", stage: "apply" }), ["migrate:apply"]);
+  assert.throws(() => planWorkflowStages({ workflow: "migrate" }), /explicit plan or apply/);
+});
+
+test("unknown workflows and stages fail closed", () => {
+  assert.throws(() => planWorkflowStages({ workflow: "deploy", stage: "migration" }), /Unsupported deploy workflow stage/);
+  assert.throws(() => planWorkflowStages({ workflow: "unknown" }), /Unsupported application workflow/);
+});

@@ -1,4 +1,4 @@
-name: Migrate app Production
+name: Migrate app production
 on:
   workflow_dispatch:
     inputs:
@@ -20,7 +20,7 @@ permissions:
   contents: read
 jobs:
   migrate:
-    uses: ./.github/workflows/migrate-app.yml
+    uses: ./.github/workflows/run-migrate-app.yml
     with:
       application: ${{ inputs.application }}
       profile: production
