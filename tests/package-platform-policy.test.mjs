@@ -152,11 +152,15 @@ test("artifact manifests bind identity, revision and hashes and are verified bef
 
 test("operation journal records start and terminal state and CLI writes structured failures", async () => {
   const contracts = await source("packages/platform/contracts/src/operations.mjs");
-  const cli = await source("packages/platform/cli/bin/cw.mjs");
+  const entrypoint = await source("packages/platform/cli/bin/cw.mjs");
+  const operations = await source("packages/platform/cli/src/commands/operations.mjs");
+  const main = await source("packages/platform/cli/src/main.mjs");
   assert.match(contracts, /appendOperationEvent/);
-  assert.match(cli, /status: "started"/);
-  assert.match(cli, /status: "failure"/);
-  assert.match(cli, /status: "failure",\s+startedAt/);
+  assert.match(operations, /status: "started"/);
+  assert.match(operations, /status: "failure"/);
+  assert.match(main, /status: "failure",\s+startedAt/);
+  assert.match(entrypoint, /runCli/);
+  assert.doesNotMatch(entrypoint, /appendOperationEvent|runApplicationWorkflow|buildApplication/);
 });
 
 test("migration connectivity errors include actionable Supabase pooler guidance", async () => {
@@ -213,6 +217,9 @@ test("package validation is split between registry discovery and orchestration e
   const registry = await source("packages/platform/registry/src/registry.mjs");
   const engine = await source("packages/platform/orchestration/src/package-validation.mjs");
   const cli = await source("packages/platform/cli/bin/cw.mjs");
+  const validationCommand = await source("packages/platform/cli/src/commands/validation.mjs");
+  const orchestrationIndex = await source("packages/platform/orchestration/src/index.mjs");
+  const orchestrationModule = await source("packages/platform/orchestration/src/orchestration.mjs");
   const cliParser = await source("packages/platform/cli/src/cli.mjs");
   const packageWorkflow = await workflow("validate-workspace.yml");
   const legacy = packageWorkflow;
@@ -222,8 +229,12 @@ test("package validation is split between registry discovery and orchestration e
   assert.match(engine, /discoverValidationPackages/);
   assert.match(engine, /selectAffectedValidationPackages/);
   assert.match(engine, /spawnSync/);
-  assert.match(cli, /validatePackages/);
+  assert.match(validationCommand, /validatePackages/);
+  assert.match(orchestrationIndex, /validatePackages/);
+  assert.doesNotMatch(orchestrationModule, /validatePackages/);
   assert.match(cliParser, /validate: mode === "packages"/);
+  assert.match(cli, /runCli/);
+  assert.doesNotMatch(cli, /validatePackages|runApplicationWorkflow|buildApplication/);
   assert.doesNotMatch(cli, /packages\/platform\/orchestration\/src\/package-validation/);
   assert.doesNotMatch(cli, /scripts\/validate-packages/);
   assert.match(packageWorkflow, /--package/);
@@ -251,10 +262,12 @@ test("registry, operation packages and orchestration have one-way dependencies",
     const manifest = JSON.parse(await source("packages/platform/" + name + "/package.json"));
     assert.ok(!Object.keys(manifest.dependencies || {}).some(dependency => dependency.includes("platform-registry") || dependency.includes("platform-orchestration") || dependency.includes("platform-cli")));
   }
-  const cli = await source("packages/platform/cli/bin/cw.mjs");
-  assert.match(cli, /runApplicationWorkflow/);
-  assert.match(cli, /buildApplication/);
-  assert.doesNotMatch(cli, /runWorkspaceOperation/);
+  const entrypoint = await source("packages/platform/cli/bin/cw.mjs");
+  const operations = await source("packages/platform/cli/src/commands/operations.mjs");
+  assert.match(entrypoint, /runCli/);
+  assert.match(operations, /runApplicationWorkflow/);
+  assert.match(operations, /buildApplication/);
+  assert.doesNotMatch(entrypoint, /runWorkspaceOperation|runApplicationWorkflow|buildApplication/);
 });
 
 test("GitHub delegates application sequencing to shared workflow stages", async () => {
@@ -384,6 +397,9 @@ test("package validation jobs and check names distinguish automatic manifest che
   assert.match(validation, /push:\n    branches: \[main\]/);
   assert.match(validation, /name:"Package manifest validation"/);
   assert.match(validation, /  validate:\n    name: Run requested package validation/);
+  assert.match(validation, /validation_mode:/);
+  assert.doesNotMatch(validation, /target_sha/);
+  assert.match(validation, /scope === "changed"/);
   assert.match(validation, /name:"Package manifest validation"/);
   assert.doesNotMatch(validation, /package-contracts|Package contract validation/);
 });
