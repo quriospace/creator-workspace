@@ -60,7 +60,7 @@ jobs:
         uses: actions/github-script@v7
         with:
           script: |
-            const repo={owner:context.repo.owner,repo:context.repo.repo};const number=Number(context.payload.inputs?.pr_number||(context.eventName===\"issue_comment\"?context.issue.number:0));const pr=context.payload.pull_request||(number?(await github.rest.pulls.get({...repo,pull_number:number})).data:null);const sha=pr?.head?.sha||context.sha;const base=pr?.base?.sha||"";
+            const repo={owner:context.repo.owner,repo:context.repo.repo};const number=Number(context.payload.inputs?.pr_number||(context.eventName==="issue_comment"?context.issue.number:0));const pr=context.payload.pull_request||(number?(await github.rest.pulls.get({...repo,pull_number:number})).data:null);const sha=pr?.head?.sha||context.sha;const base=pr?.base?.sha||"";
             const summary=pr?"Validated PR base SHA: "+base+".":"Validated main commit: "+sha+".";
             const check=(await github.rest.checks.create({...repo,head_sha:sha,name:"Package manifest validation",status:"in_progress",output:{title:"Package manifest validation started",summary}})).data;
             core.setOutput("sha",sha);core.setOutput("base",base);core.setOutput("check_id",String(check.id));
