@@ -28,7 +28,7 @@ export async function runApplicationsCommand({ parsed, workspaceRoot }) {
     path: relative(workspaceRoot, app.root)
   };
   if (process.env.GITHUB_OUTPUT) {
-    await appendFile(process.env.GITHUB_OUTPUT, "app_id=" + resolved.id + "\\napp_path=" + resolved.path + "\\n");
+    await appendFile(process.env.GITHUB_OUTPUT, "app_id=" + resolved.id + "\napp_path=" + resolved.path + "\n");
   }
   output(resolved, parsed.options.json);
 }
