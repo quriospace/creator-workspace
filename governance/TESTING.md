@@ -10,7 +10,7 @@ The workflow installs and tests:
 - Identity Hub and Idea Garden application packages.
 - Deployment workflow policy tests.
 
-It then runs the reference applications' platform test operations and builds both applications through the platform CLI. A successful run produces the `package-contracts` check, which is required by the application Preview and Production deployment entry points for the exact source commit.
+It then runs the reference applications' platform test operations and builds both applications through the platform CLI. A successful run produces the `package-contracts` check. Exact workflow triggers, the check's use as a deployment gate and environment procedures are maintained in [GitHub Actions operations](GITHUB_WORKFLOW.md).
 
 ## Local package tests
 
@@ -51,7 +51,7 @@ APP_BASE_URL=https://idea-garden-preview.quriospace.workers.dev \
   npm run test:live:preview --prefix packages/apps/idea-garden
 ```
 
-Migrations are separate explicit plan/apply operations. A migration plan is read-only; applying migrations requires an explicit operation and the selected environment's database connection. Migration workflows are documented in [GitHub Actions operations](GITHUB_WORKFLOW.md).
+Migrations are separate explicit plan/apply operations. A migration plan is read-only; applying migrations requires an explicit operation and the selected environment's database connection. Migration workflows are documented in [GitHub Actions operations](GITHUB_WORKFLOW.md), while migration semantics are in [Application-owned data](../docs/DATA.md).
 
 ## Browser tests
 
@@ -59,4 +59,4 @@ Browser tests belong to the application package that owns the user journey. Keep
 
 ## Validation limits
 
-The package validation workflow does not deploy applications, apply database migrations or verify Production resources. Application Preview and Production deployment workflows perform their own exact-revision authorization and app-owned live tests. Manual browser verification and database checks must be recorded separately from automated package test results.
+Package validation does not deploy applications, apply database migrations or verify Production resources. Application Preview and Production deployment workflows perform their own exact-revision authorization and app-owned live tests. Manual browser verification and database checks must be recorded separately from automated package test results.
