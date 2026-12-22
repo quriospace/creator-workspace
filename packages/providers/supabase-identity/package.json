@@ -15,10 +15,7 @@
   "scripts": {
     "test": "node --test tests/*.test.mjs"
   },
-  "peerDependencies": {
-    "@supabase/supabase-js": "^2.57.4"
-  },
-  "devDependencies": {
+  "dependencies": {
     "@supabase/supabase-js": "^2.57.4"
   }
 }

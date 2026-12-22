@@ -6,11 +6,12 @@ A package-based platform for independently built and deployed applications.
 
 - `packages/apps/` — independently deployable applications.
 - `packages/capabilities/` — reusable, provider-neutral application capabilities.
+- `packages/integrations/` — cross-application integration libraries such as identity.
 - `packages/providers/` — infrastructure-specific and host-service implementations.
-- `packages/platform/` — operation contracts, build, deployment, testing, migrations and the `cw` CLI.
+- `packages/platform/` — contracts, registry, orchestration, build, testing, deployment, migrations and the `cw` CLI.
 - `packages/runtime/` — request-time composition of application capabilities and host services.
 
-Applications own product behavior, dependencies, builds, tests, deployment declarations and migrations. Platform packages execute declared operations; providers implement infrastructure behavior. GitHub Actions owns source authorization, protected environments, concurrency and credential delivery.
+Applications own product behavior, dependencies, builds, tests, deployment declarations and migrations. Platform packages execute declared operations; providers implement infrastructure behavior. Runtime request composition remains separate from platform operations.
 
 ## Applications
 
@@ -21,18 +22,20 @@ Each application is independently deployed as a Cloudflare Worker with separate 
 
 ## Documentation
 
-- [Agent instructions](AGENTS.md) — repository-wide contributor rules and security boundaries.
-- [Package architecture](docs/CREATOR_WORKSPACE_ARCHITECTURE.md) — package responsibilities, contracts and runtime composition.
-- [Platform operations](docs/PLATFORM_OPERATIONS.md) — CLI, artifacts, operation results and provider execution.
+- [Package architecture](docs/CREATOR_WORKSPACE_ARCHITECTURE.md) — package responsibilities, dependency direction and extraction rules.
+- [CLI reference](docs/CLI.md) — complete commands, options and examples.
+- [Package distribution](docs/PACKAGE_DISTRIBUTION.md) — package structure, public exports and extraction validation.
+- [Platform operations](docs/PLATFORM_OPERATIONS.md) — artifacts, operation results and provider execution.
 - [Application-owned data](docs/DATA.md) — data ownership and migration semantics.
 - [Central identity](docs/IDENTITY.md) — shared authentication and session architecture.
 - [Application AI](docs/AI.md) — AI capability, provider and Idea Garden implementation.
-- [Turnstile](docs/TURNSTILE.md) — shared anti-abuse challenge flow and configuration.
+- [Turnstile](docs/TURNSTILE.md) — anti-abuse challenge flow and configuration.
 - [Consumer setup](governance/CONSUMER_SETUP.md) — create and configure an application package.
-- [GitHub Actions operations](governance/GITHUB_WORKFLOW.md) — workflow triggers, authorization and environment procedures.
-- [Package validation](governance/TESTING.md) — automated and local validation.
+- [GitHub Actions operations](governance/GITHUB_WORKFLOW.md) — manual command invocation and environment selection.
+- [Testing and validation](governance/TESTING.md) — author-selected validation groups and package tests.
+- [Versioning](governance/VERSIONING.md) — package and interface compatibility rules.
 - [Session playbook](governance/SESSION_PLAYBOOK.md) — task execution and documentation practices.
 
-Optional local Git helpers are documented in [tools/local/git](tools/local/git/README.md). They are developer conveniences, not CI or platform dependencies.
+Optional local Git helpers are documented in [tools/local/git](tools/local/git/README.md). They are developer conveniences, not platform dependencies.
 
 All repository changes go through task branches and pull requests.

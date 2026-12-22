@@ -19,15 +19,15 @@ Use a dedicated PostgreSQL migration connection string with schema ownership pri
 Preview/Development:
 
 ```sh
-DATA_DATABASE_URL='postgresql://…' npm run migrate:preview:plan --prefix packages/apps/idea-garden
-DATA_DATABASE_URL='postgresql://…' npm run migrate:preview --prefix packages/apps/idea-garden
+DATA_DATABASE_URL='postgresql://…' cw workflow migrate plan --app idea-garden --profile preview
+DATA_DATABASE_URL='postgresql://…' cw workflow migrate apply --app idea-garden --profile preview
 ```
 
 Production:
 
 ```sh
-DATA_DATABASE_URL='postgresql://…' npm run migrate:production:plan --prefix packages/apps/idea-garden
-DATA_DATABASE_URL='postgresql://…' npm run migrate:production --prefix packages/apps/idea-garden
+DATA_DATABASE_URL='postgresql://…' cw workflow migrate plan --app idea-garden --profile production
+DATA_DATABASE_URL='postgresql://…' cw workflow migrate apply --app idea-garden --profile production
 ```
 
 Plan is read-only. Apply serializes concurrent runs with a PostgreSQL advisory lock, applies each migration transactionally and records SHA-256 checksums. It rejects changed applied migrations and applied migrations missing from source. Never edit a migration after it has been applied; add a new migration instead.

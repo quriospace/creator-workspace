@@ -21,32 +21,6 @@ jobs:
       contents: read
       issues: write
       pull-requests: read
-    env:
-      CW_EXECUTION_PROFILE: ${{ (github.event_name == 'issue_comment' || github.ref != 'refs/heads/main') && 'preview' || 'production' }}
-      APP_BASE_URL: ${{ vars.APP_BASE_URL }}
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-      IDENTITY_PROVIDER_URL: ${{ vars.SUPABASE_URL }}
-      IDENTITY_PROVIDER_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
-      IDENTITY_COOKIE_DOMAIN: ${{ vars.IDENTITY_COOKIE_DOMAIN }}
-      IDENTITY_COOKIE_NAME: ${{ (github.event_name == 'issue_comment' || github.ref != 'refs/heads/main') && 'cw_identity_preview' || 'cw_identity' }}
-      IDENTITY_ALLOWED_APP_ORIGINS: ${{ vars.IDENTITY_ALLOWED_APP_ORIGINS }}
-      IDENTITY_COOKIE_SECRET: ${{ secrets.IDENTITY_COOKIE_SECRET }}
-      TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
-      TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
-      TURNSTILE_SESSION_SECRET: ${{ secrets.TURNSTILE_SESSION_SECRET }}
-      SUPABASE_URL: ${{ vars.SUPABASE_URL }}
-      SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
-      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-      DATA_DATABASE_URL: ${{ secrets.DATA_DATABASE_URL }}
-      IDENTITY_HUB_URL: ${{ vars.IDENTITY_HUB_URL }}
-      IDENTITY_HUB_HOST: ${{ vars.IDENTITY_HUB_HOST }}
-      AI_ENABLED: ${{ vars.AI_ENABLED || 'false' }}
-      AI_MODEL: ${{ vars.AI_MODEL || '@cf/meta/llama-3.1-8b-instruct-fast' }}
-      APP_CONFIG_IDENTITY_PROVIDER_URL: ${{ vars.SUPABASE_URL }}
-      APP_CONFIG_IDENTITY_PROVIDER_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
-      APP_CONFIG_IDENTITY_TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
-      APP_CONFIG_IDENTITY_HUB_URL: ${{ vars.IDENTITY_HUB_URL }}
     steps:
       - name: Resolve the exact PR or dispatched revision
         id: target
@@ -79,29 +53,45 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install platform CLI dependencies
-        run: |
-          npm install --prefix packages/platform/cli --no-audit --no-fund
-          node packages/platform/cli/scripts/install-local-dependencies.mjs packages/platform/cli
+      - name: Install the declared workspace dependency graph
+        run: npm install --ignore-scripts --no-audit --no-fund
       - name: Let the platform CLI parse the command and resolve its application dependencies
         id: prepare
         env:
           CW_COMMAND_TEXT: ${{ steps.target.outputs.command_text }}
+          CW_EXECUTION_PROFILE: ${{ (github.event_name == 'issue_comment' || github.ref != 'refs/heads/main') && 'preview' || 'production' }}
         run: node packages/platform/cli/bin/cw.mjs command prepare --text "$CW_COMMAND_TEXT"
-      - name: Install selected application dependency graphs
-        if: ${{ steps.prepare.outputs.app_paths != '' }}
-        env:
-          APP_PATHS: ${{ steps.prepare.outputs.app_paths }}
-        run: |
-          while IFS= read -r APP_PATH; do
-            [ -z "$APP_PATH" ] || npm install --prefix "$APP_PATH" --no-audit --no-fund
-          done <<< "$APP_PATHS"
       - name: Execute the command through the platform CLI
         id: execute
         env:
           CW_COMMAND_TEXT: ${{ steps.target.outputs.command_text }}
           CW_RESULT_FILE: ${{ runner.temp }}/cw-command-result.json
           SOURCE_COMMIT: ${{ steps.target.outputs.sha }}
+          CW_EXECUTION_PROFILE: ${{ (github.event_name == 'issue_comment' || github.ref != 'refs/heads/main') && 'preview' || 'production' }}
+          APP_BASE_URL: ${{ vars.APP_BASE_URL }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          IDENTITY_PROVIDER_URL: ${{ vars.SUPABASE_URL }}
+          IDENTITY_PROVIDER_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+          IDENTITY_COOKIE_DOMAIN: ${{ vars.IDENTITY_COOKIE_DOMAIN }}
+          IDENTITY_COOKIE_NAME: ${{ (github.event_name == 'issue_comment' || github.ref != 'refs/heads/main') && 'cw_identity_preview' || 'cw_identity' }}
+          IDENTITY_ALLOWED_APP_ORIGINS: ${{ vars.IDENTITY_ALLOWED_APP_ORIGINS }}
+          IDENTITY_COOKIE_SECRET: ${{ secrets.IDENTITY_COOKIE_SECRET }}
+          TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
+          TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
+          TURNSTILE_SESSION_SECRET: ${{ secrets.TURNSTILE_SESSION_SECRET }}
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          DATA_DATABASE_URL: ${{ secrets.DATA_DATABASE_URL }}
+          IDENTITY_HUB_URL: ${{ vars.IDENTITY_HUB_URL }}
+          IDENTITY_HUB_HOST: ${{ vars.IDENTITY_HUB_HOST }}
+          AI_ENABLED: ${{ vars.AI_ENABLED || 'false' }}
+          AI_MODEL: ${{ vars.AI_MODEL || '@cf/meta/llama-3.1-8b-instruct-fast' }}
+          APP_CONFIG_IDENTITY_PROVIDER_URL: ${{ vars.SUPABASE_URL }}
+          APP_CONFIG_IDENTITY_PROVIDER_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+          APP_CONFIG_IDENTITY_TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
+          APP_CONFIG_IDENTITY_HUB_URL: ${{ vars.IDENTITY_HUB_URL }}
         run: node packages/platform/cli/bin/cw.mjs command execute --text "$CW_COMMAND_TEXT"
       - name: Report the CLI result and PR revision change
         if: always()
@@ -112,7 +102,6 @@ jobs:
           PR_NUMBER: ${{ steps.target.outputs.pr_number }}
           RESULT_FILE: ${{ runner.temp }}/cw-command-result.json
           PREPARE_OUTCOME: ${{ steps.prepare.outcome }}
-          INSTALL_OUTCOME: ${{ steps.install.outcome }}
           EXECUTE_OUTCOME: ${{ steps.execute.outcome }}
         with:
           script: |

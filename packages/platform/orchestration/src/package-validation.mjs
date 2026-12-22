@@ -6,8 +6,6 @@ import {
   selectAffectedValidationPackages
 } from "@creator-workspace/platform-registry";
 
-const VARIANTS = new Set(["must", "browser", "all"]);
-
 function fail(message) { throw new Error(message); }
 
 function run(command, args, cwd, environment) {
@@ -19,7 +17,7 @@ function run(command, args, cwd, environment) {
 /** Validate package declarations, select the requested package set and execute its owned checks. */
 export async function validatePackages({
   workspaceRoot = process.cwd(),
-  variant = "all",
+  group = "all",
   base,
   head,
   packageId,
@@ -33,7 +31,7 @@ export async function validatePackages({
   const root = path.resolve(workspaceRoot);
   const packages = await discoverValidationPackages({ workspaceRoot: root });
   if (contractsOnly) return Object.freeze({ contractsOnly: true, packages });
-  if (!VARIANTS.has(variant)) fail("variant must be must, browser or all.");
+  if (typeof group !== "string" || !/^[a-z][a-z0-9-]*$/.test(group)) fail("group must be a valid declared validation group or all.");
   if (!["all", "changed"].includes(scope)) fail("scope must be all or changed.");
   if (runAllPackages && packageId) fail("Package targeting and full validation are mutually exclusive.");
   if (scope === "changed" && (!base || !head || packageId || runAllPackages)) {
@@ -56,14 +54,11 @@ export async function validatePackages({
     runAll: scope === "all" && !packageId, packageId, includeDependents, changedScope: scope === "changed"
   });
   if (scope === "changed" && selected.length === 0) fail("No package-owned changes were found in the selected comparison range.");
-  process.stdout.write("Selected " + selected.length + " package(s) for " + variant + ".\n");
+  process.stdout.write("Selected " + selected.length + " package(s) for " + group + ".\n");
   for (const record of selected) {
-    run(npmCommand, ["install", "--prefix", record.dir, "--no-audit", "--no-fund"], root, environment);
-  }
-  for (const record of selected) {
-    for (const script of getValidationChecks(record, variant)) {
+    for (const script of getValidationChecks(record, group)) {
       run(npmCommand, ["--prefix", record.dir, "run", script], root, environment);
     }
   }
-  return Object.freeze({ contractsOnly: false, variant, scope, includeDependents, packageId: packageId || null, selected });
+  return Object.freeze({ contractsOnly: false, group, scope, includeDependents, packageId: packageId || null, selected });
 }

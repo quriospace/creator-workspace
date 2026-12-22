@@ -11,15 +11,18 @@
     "cw": "./bin/cw.mjs"
   },
   "dependencies": {
-    "@creator-workspace/platform-build": "file:../build",
-    "@creator-workspace/platform-deployment": "file:../deployment",
-    "@creator-workspace/platform-testing": "file:../testing",
-    "@creator-workspace/platform-migrations": "file:../migrations",
-    "@creator-workspace/platform-contracts": "file:../contracts",
-    "@creator-workspace/platform-registry": "file:../registry",
-    "@creator-workspace/platform-orchestration": "file:../orchestration"
+    "@creator-workspace/platform-build": "^0.2.0",
+    "@creator-workspace/platform-deployment": "^0.2.0",
+    "@creator-workspace/platform-testing": "^0.2.0",
+    "@creator-workspace/platform-migrations": "^0.2.0",
+    "@creator-workspace/platform-contracts": "^0.2.0",
+    "@creator-workspace/platform-registry": "^0.2.0",
+    "@creator-workspace/platform-orchestration": "^0.2.0"
   },
   "scripts": {
     "test": "node --test tests/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=22.0.0"
   }
 }

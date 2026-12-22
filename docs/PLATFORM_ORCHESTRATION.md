@@ -3,16 +3,19 @@
 ## Responsibility boundaries
 
 - **Application registry** discovers contract-v2 applications, validates their manifests and resolves IDs or paths. It does not execute operations.
+- **Package registry** discovers package manifests, validates declared validation groups and resolves dependency edges by package name.
 - **Operation packages** implement build, local/live test, deployment or migration behavior.
-- **Workflow orchestration** coordinates named end-to-end workflows and package validation. It owns operation order, stage names, lifecycle events and aggregate results.
+- **Workflow orchestration** coordinates named end-to-end workflows and package validation. It owns operation order, stage names and aggregate results.
 - **CLI** is the public command adapter. It loads the environment, parses commands, resolves applications and dispatches to operation packages or orchestration.
-- **GitHub Actions** selects a revision and a GitHub Environment, exposes that environment's values, then invokes the CLI. It does not duplicate CLI logic.
+- **GitHub Actions** selects a revision and a GitHub Environment, installs the workspace dependency graph and invokes the CLI. It does not duplicate CLI logic.
 
 Git/GitHub is not a platform package. Registry and orchestration do not inspect branches, commits, PRs, actors or GitHub events.
 
 ## Package validation
 
-Package validation is exposed as `cw validate packages`. The registry discovers package manifests, validates owner-declared checks, resolves local `file:` dependency edges and selects affected packages plus dependents. Orchestration installs and executes the selected packages' declared scripts. The `all` tier is derived as the deduplicated union of declared groups.
+Package validation is exposed as `cw validate packages`. The registry discovers package manifests, validates owner-declared named groups and resolves internal dependency edges by package name. Orchestration selects affected packages plus transitive dependents and executes the requested scripts. The package manager installs dependencies before validation; validation does not install packages.
+
+The `must` group is required. `browser` is conventional and optional. Additional names are supported. `all` is derived as a deduplicated union of every declared group and cannot be declared in a manifest.
 
 ## Named end-to-end workflows
 
@@ -40,13 +43,13 @@ cw workflow migrate apply --app idea-garden --profile preview
 
 ## GitHub command adapter
 
-The only workflow entry point for platform commands is `.github/workflows/cw-command.yml`. It supports PR comments and direct workflow dispatches.
+The only workflow entry point for platform commands is `.github/workflows/cw-command.yml`. It supports PR comments and direct workflow dispatches; it has no push or pull-request validation triggers.
 
 - A PR command checks out the exact PR head repository and commit and uses the Development GitHub Environment.
 - A direct dispatch from `main` checks out the dispatched main commit and uses Production.
 - A direct dispatch from any other branch checks out that exact branch commit and uses Development.
 
-The workflow supplies the selected environment's variables and secrets to the CLI. The CLI loads and interprets them and determines which values each operation/provider consumes. Local execution follows the same model through `.env` or `--env-file`, with shell environment values taking precedence.
+The workflow installs workspace dependencies before execution and exposes environment secrets only to the CLI execution step. The CLI selects the operation profile from `CW_EXECUTION_PROFILE` and rejects conflicting explicit profiles.
 
 No PR authorization, validation, freshness or command-specific security rules are implemented in the workflow. Development/Production GitHub Environment separation is the security boundary. Production can only be selected by dispatching from `main`.
 
@@ -54,9 +57,10 @@ A PR head change during execution is informational only. The result reports the 
 
 ## Dependency direction
 
-1. Operation packages depend on contracts and their own providers only.
+1. Operation packages depend on contracts and their declared providers only.
 2. Registry depends on application contracts only.
-3. Orchestration depends on registry and operation packages.
+3. Orchestration coordinates registry and operation packages.
 4. CLI depends on registry, orchestration and operation packages.
 5. GitHub Actions invokes the CLI but is not imported by platform packages.
-6. Browser MCP remains a standalone tool package outside contract-v2 application workflows.
+6. Runtime remains request-time composition and is not used by platform operations.
+7. Browser MCP remains a standalone tool package outside contract-v2 application workflows.

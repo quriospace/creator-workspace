@@ -1,45 +1,58 @@
 # Testing and validation
 
+## Explicit validation only
+
+The repository does not run automatic package validation on pull requests or pushes to `main`. There is no `pull_request` or `push` validation trigger. Authors choose when to run checks and which package group or scope to execute.
+
+The only platform workflow entry point is `.github/workflows/cw-command.yml`. It runs only for a PR comment beginning with `cw ` or `/cw `, or for an explicit manual `workflow_dispatch`. It executes only the command requested by the author; it does not automatically run package validation before other commands.
+
+See the complete [CLI reference](../docs/CLI.md) and [GitHub workflow policy](GITHUB_WORKFLOW.md).
+
 ## Package validation
 
-Package owners declare checks in `creatorWorkspaceValidation` in their `package.json`. The registry validates declarations, discovers local `file:` dependencies and selects changed packages plus transitive dependents. The orchestration package installs selected packages and runs their declared scripts.
+Package owners declare checks in `creatorWorkspaceValidation.groups` in their `package.json`. The registry validates declarations and resolves package dependencies by package name. The package manager installs the workspace dependency graph before operations; validation itself does not install dependencies.
 
-- `must`: required package checks used by Preview/Production gates.
-- `browser`: browser-specific checks where declared.
-- `all`: the deduplicated union of all declared groups.
+- `must`: required package checks.
+- `browser`: conventional browser-specific checks, optional.
+- Additional named groups are allowed and can be selected with `--group <name>`.
+- `all`: derived deduplicated union of every declared group; it must not be declared in a manifest.
 - `--contracts-only`: validate package declarations without executing package scripts.
 
-Run locally:
+Examples:
 
 ```sh
 cw validate packages --contracts-only
-cw validate packages --variant must
-cw validate packages --variant browser
-cw validate packages --variant all
-cw validate packages --package <package-id>
+cw validate packages --group must
+cw validate packages --group browser
+cw validate packages --group all
+cw validate packages --group audit
+cw validate packages --package @creator-workspace/platform-registry
 cw validate packages --scope changed --base <base-sha> --head <head-sha>
+cw validate packages --scope changed --base <base-sha> --head <head-sha> --group must
 ```
 
-Changed-scope validation requires exact base and head revisions. Unknown paths select all packages; an unavailable comparison fails closed rather than silently skipping tests.
+Changed-scope validation requires exact base and head revisions. Unknown paths select all packages; an unavailable comparison fails closed rather than silently skipping tests. Changed packages and transitive dependents are selected by default.
 
-## GitHub Actions
+## Install dependencies
 
-The automatic package-manifest check runs on PRs and pushes to main. The required `must` tier runs automatically on PRs, and the full `all` tier runs on pushes to main. Trusted PR comments and manual dispatch run additional requested tiers or targeted package sets. Preview and Production require the successful required-tier and package-manifest checks for the exact source revision.
+Install the declared npm workspace dependency graph once, from the repository root, before running package tests or platform operations:
 
-See [GitHub Actions operations](GITHUB_WORKFLOW.md) for command syntax, triggers, check names and environment policy.
+```sh
+npm install --ignore-scripts --no-audit --no-fund
+```
+
+Do not install provider dependencies dynamically during deployment, migration or validation operations.
 
 ## Application tests
 
-Applications own their test scripts and fixtures. The platform executes those declarations; it does not duplicate application tests in the platform package. Run an app's tests from its package:
+Applications own their test scripts and fixtures. The platform executes those declarations; it does not duplicate application tests in platform packages.
 
 ```sh
 npm test --prefix packages/apps/idea-garden
 npm test --prefix packages/apps/identity-hub
 ```
 
-## Workflow and platform policy tests
-
-The platform policy suite checks registry/orchestration dependency direction, CLI behavior, package validation selection, exact revision gates, Preview/Production environment separation, workflow stage delegation, operation journals and deployment policy.
+## Package and platform tests
 
 ```sh
 npm test --prefix packages/platform/registry
@@ -48,12 +61,8 @@ npm test --prefix packages/platform/cli
 node --test tests/package-validation.test.mjs tests/package-platform-policy.test.mjs tests/app-deployment-environments.test.mjs
 ```
 
-The GitHub validation workflow also runs actionlint against the package workflow set. A successful local command is not a substitute for checking the exact GitHub Actions run attached to the PR HEAD.
+The registry package's validation tests include package distribution contract checks: package-root imports, public export targets, package metadata, package documentation and packability. A successful local command is not a substitute for checking the exact GitHub Actions run if the author explicitly requested a GitHub run.
 
 ## Live and browser tests
 
 Live tests run against a deployed HTTPS application with `APP_BASE_URL` and without deployment credentials. Browser tests remain application-owned and should run only against isolated test/Preview resources. See [Playwright guidance](PLAYWRIGHT.md).
-
-## Generic GitHub command adapter
-
-The CLI command-text parser is tested for quoting, invalid input and shell-operator rejection. The workflow policy suite verifies trusted PR qualification, main-only Production dispatch, exact starting-revision checkout, profile pinning, structured result reporting and the absence of shell evaluation.

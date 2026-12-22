@@ -4,12 +4,23 @@ The package platform is operated through application packages and the `cw` CLI. 
 
 ## Package boundaries
 
-- **Registry** discovers and validates application/package manifests, resolves application selectors and derives local package dependency relationships.
+- **Registry** discovers and validates application/package manifests, resolves application selectors and derives package dependency relationships by package name.
 - **Operation packages** implement build, test, live-test, deployment and migration behavior.
 - **Orchestration** coordinates named application workflows and package validation. It owns canonical operation order and aggregate results.
 - **CLI** is the public command adapter. It parses commands, loads environment files, resolves applications and dispatches to operation packages.
+- **GitHub Actions** selects the source revision and GitHub Environment, checks out the exact revision, installs the workspace dependency graph and invokes the same CLI used locally.
 
-GitHub Actions is an execution adapter, not a second command or security implementation. It selects the source revision and GitHub Environment, makes that environment's variables and secrets available, and invokes the same CLI used locally.
+GitHub Actions does not implement command-specific logic or a second security model. Runtime request composition remains separate from platform operations.
+
+## Install dependencies
+
+Install dependencies from the repository root before running commands:
+
+```sh
+npm install --ignore-scripts --no-audit --no-fund
+```
+
+The npm workspace graph links internal packages by package name and declared version. Application packages do not run monorepo bootstrap scripts from `postinstall`. Deployment, migration and package validation do not install provider/package dependencies dynamically; they load the dependency graph already installed by the package manager.
 
 ## Local commands and environment
 
@@ -18,10 +29,10 @@ The CLI loads `.env` by default or a selected file with `--env-file`. Shell vari
 ```sh
 cw workflow deploy --app idea-garden --profile preview
 cw workflow migrate plan --app idea-garden --profile preview
-cw validate packages --variant must
+cw validate packages --group must
 ```
 
-All loaded values are available to the CLI. The CLI and operation/provider implementations decide which values each operation consumes; workflows do not maintain a parallel per-operation credential-routing table.
+See [CLI reference](CLI.md) for every supported command combination.
 
 ## GitHub command execution
 
@@ -30,9 +41,9 @@ The single `.github/workflows/cw-command.yml` workflow accepts commands in two w
 - **PR command:** comment on a PR with `cw ...` or `/cw ...`. The workflow checks out the exact PR head repository and SHA and selects the Development GitHub Environment.
 - **Direct run:** dispatch **Run cw command** from any branch with a `cw ...` command. A run dispatched from `main` selects Production and checks out that exact main revision. A run dispatched from any other branch selects Development and checks out that exact branch revision.
 
-There are no workflow-side PR authorization, validation, freshness or command-specific security gates. GitHub Environment separation is the security boundary: Development receives isolated non-production values; Production is available only to a run dispatched from `main` and remains subject to the repository's Production Environment settings.
+There are no automatic validation triggers. The workflow executes only the requested CLI command. Development and Production GitHub Environment separation is the security boundary.
 
-The workflow passes the selected environment's configured values to the CLI and delegates command parsing, application resolution, dependency selection, validation, deployment, migration and result generation to `cw`. It does not reinterpret commands or implement operation stages.
+The workflow passes the selected environment's configured values to the CLI execution step. Dependency installation and command preparation do not receive deployment secrets. The CLI and operation/provider implementations decide which values each operation consumes.
 
 If the PR head advances during a command, the workflow reports that fact alongside the starting SHA. It does not fail, cancel or retry solely because the PR head changed.
 
@@ -66,4 +77,4 @@ No migration is silently included in deployment.
 
 Every operation returns a structured result with operation, application ID, profile where applicable, source revision, status, timestamps, data and normalized diagnostics. Use `--json` for compact output or `--result-file` to write a result. Results must never contain credential values.
 
-The CLI writes append-only lifecycle events to `.creator-workspace/operations.jsonl` within the application package. This is an audit/recovery record, not an automatic retry engine. Inspect the last event and confirm an operation is safe to repeat before retrying.
+The CLI owns append-only lifecycle events at `.creator-workspace/operations.jsonl` within the application package. This is an audit/recovery record, not an automatic retry engine. Inspect the last event and confirm an operation is safe to repeat before retrying.

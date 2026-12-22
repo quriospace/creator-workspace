@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import {
-  appendOperationEvent, createArtifactDescriptor, createOperationContext, createOperationRequest, createOperationResult,
+  createArtifactDescriptor, createOperationContext, createOperationRequest, createOperationResult,
   readApplicationManifest, resolveProfile, resolveWithin, validateApplicationManifest,
   validateArtifactDescriptor, validateDeploymentProvider, validateMigrationProvider,
   validateOperationContext, validateOperationResult
@@ -115,18 +115,6 @@ test("operation requests normalize inputs and require explicit profiles", () => 
   const request = createOperationRequest({ operation: "deploy", applicationDirectory: "/repo/app", artifactDirectory: "/repo/app/dist", profile: "preview" });
   assert.equal(request.profile, "preview");
   assert.throws(() => createOperationRequest({ operation: "deploy", applicationDirectory: "/repo/app", artifactDirectory: "/repo/app/dist" }), /explicit preview or production/);
-});
-
-test("operation journal appends durable lifecycle events without recording environment values", async () => {
-  const root = await mkdtemp(path.join(os.tmpdir(), "cw-operation-journal-"));
-  try {
-    const file = path.join(root, "operations.jsonl");
-    await appendOperationEvent(file, { operationId: "op-1", operation: "deploy", applicationId: "example", status: "started" });
-    await appendOperationEvent(file, { operationId: "op-1", operation: "deploy", applicationId: "example", status: "failure", diagnostic: "provider unavailable" });
-    const events = (await (await import("node:fs/promises")).readFile(file, "utf8")).trim().split("\n").map(JSON.parse);
-    assert.deepEqual(events.map(item => item.status), ["started", "failure"]);
-    assert.ok(events.every(item => item.operationId === "op-1"));
-  } finally { await rm(root, { recursive: true, force: true }); }
 });
 
 test("runtime provider declarations require installed packages and object configuration", () => {

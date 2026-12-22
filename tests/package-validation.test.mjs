@@ -6,7 +6,7 @@ import {
   getValidationChecks,
   matchesValidationPattern,
   selectAffectedValidationPackages
-} from "../packages/platform/registry/src/index.mjs";
+} from "@creator-workspace/platform-registry";
 
 const root = path.resolve(import.meta.dirname, "..");
 const items = await discoverValidationPackages({ workspaceRoot: root });
@@ -22,7 +22,7 @@ test("glob patterns support nested paths", () => {
   assert.equal(matchesValidationPattern("docs/n/a.md", "docs/**/*.md"), true);
 });
 
-test("shared package changes select transitive dependents", () => {
+test("shared package changes select transitive dependents through package-name dependencies", () => {
   const selected = new Set(selectAffectedValidationPackages(items, ["packages/platform/contracts/src/application.mjs"]).map(x => x.relative));
   for (const relative of ["packages/platform/contracts", "packages/platform/build", "packages/platform/cli", "packages/apps/idea-garden", "packages/apps/identity-hub"]) {
     assert.ok(selected.has(relative), relative);
@@ -39,7 +39,9 @@ test("unknown paths select every package and full validation is deterministic", 
   assert.equal(selectAffectedValidationPackages(items, [], { runAll: true }).length, items.length);
 });
 
-test("all validation checks are derived and deduplicated", () => {
+test("all validation checks are derived and deduplicated across arbitrary named groups", () => {
   const record = { validation: { groups: { must: ["test", "build"], browser: ["test:browser"], audit: ["audit", "test"] }, all: ["test", "build", "test:browser", "audit"] } };
   assert.deepEqual(getValidationChecks(record, "all"), ["test", "build", "test:browser", "audit"]);
+  assert.deepEqual(getValidationChecks(record, "audit"), ["audit", "test"]);
+  assert.throws(() => getValidationChecks(record, "missing"), /Unknown validation group/);
 });

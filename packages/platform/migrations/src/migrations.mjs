@@ -3,18 +3,9 @@ import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 import { lstat, readdir, readFile } from "node:fs/promises";
-import { spawnSync } from "node:child_process";
 import { readApplicationManifest, resolveProfile, resolveWithin, validateProviderManifest, validateMigrationProvider, createOperationRequest, createOperationResult } from "@creator-workspace/platform-contracts";
 
 const MIGRATION_PATTERN = /^([0-9]{3,})_[a-z0-9][a-z0-9_-]*\.sql$/;
-
-function installProviderDependencies(providerRoot, runner = spawnSync) {
-  const env = {};
-  for (const key of ["PATH", "HOME", "SystemRoot", "WINDIR", "TEMP", "TMP", "TMPDIR"]) if (process.env[key] !== undefined) env[key] = process.env[key];
-  const result = runner("npm", ["install", "--prefix", providerRoot, "--no-audit", "--no-fund", "--no-package-lock"], { cwd: providerRoot, env, encoding: "utf8", stdio: "inherit" });
-  if (result.error) throw result.error;
-  if (result.status !== 0) throw new Error("Migration provider dependency installation failed with exit code " + result.status + ".");
-}
 
 export async function discoverMigrations(migrationsDirectory) {
   const directoryStat = await lstat(migrationsDirectory);
@@ -74,7 +65,7 @@ export async function executeMigrations({ provider, connectionString, schema, mi
   });
 }
 
-export async function runMigrations({ applicationDirectory = process.cwd(), profile, mode, environment = process.env, installDependencies = installProviderDependencies, operationId } = {}) {
+export async function runMigrations({ applicationDirectory = process.cwd(), profile, mode, environment = process.env, operationId } = {}) {
   if (!["plan", "apply"].includes(mode)) throw new Error("Migration mode must be plan or apply.");
   const request = createOperationRequest({ operation: mode === "plan" ? "migrate:plan" : "migrate:apply", applicationDirectory: path.resolve(applicationDirectory), profile, mode, sourceCommit: environment.SOURCE_COMMIT || null, environment });
   const startedAt = new Date().toISOString(), app = await readApplicationManifest(request.applicationDirectory), selected = resolveProfile(app.contract, profile), migration = app.contract.migrations;
@@ -86,8 +77,6 @@ export async function runMigrations({ applicationDirectory = process.cwd(), prof
   const require = createRequire(app.manifestPath), name = migration.provider;
   const manifestPath = require.resolve(name + "/package.json"), manifest = JSON.parse(await readFile(manifestPath, "utf8"));
   validateProviderManifest(manifest, name);
-  const providerRoot = path.dirname(manifestPath), dependencies = { ...manifest.dependencies, ...manifest.optionalDependencies, ...manifest.devDependencies };
-  if (Object.keys(dependencies).length) installDependencies(providerRoot);
   const module = await import(pathToFileURL(require.resolve(name)).href);
   if (typeof module.createMigrationProvider !== "function") throw new Error("Migration provider must export createMigrationProvider().");
   const provider = validateMigrationProvider(await module.createMigrationProvider());

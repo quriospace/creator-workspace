@@ -6,7 +6,7 @@ import { buildApplication } from "@creator-workspace/platform-build";
 import { deployApplication } from "@creator-workspace/platform-deployment";
 import { runLocalTests, runLiveTests } from "@creator-workspace/platform-testing";
 import { runMigrations } from "@creator-workspace/platform-migrations";
-import { appendOperationEvent } from "@creator-workspace/platform-contracts";
+import { appendOperationEvent } from "../operation-journal.mjs";
 import { output, safeMessage, writeResult } from "../runtime.mjs";
 
 export async function runOperationCommand({ parsed, workspaceRoot, environment, state }) {

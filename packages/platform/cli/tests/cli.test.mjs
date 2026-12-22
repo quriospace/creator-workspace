@@ -44,10 +44,11 @@ test("parses application registry commands and workspace selectors", () => {
   assert.equal(parseArguments(["test", "--app", "idea-garden", "--env-file", ".env.preview"]).options["env-file"], ".env.preview");
 });
 
-test("parses package validation through the public CLI", () => {
-  assert.deepEqual(parseArguments(["validate", "packages", "--variant", "browser", "--scope", "changed", "--base", "abc", "--head", "def"]), {
-    command: "validate", mode: "packages", options: { variant: "browser", scope: "changed", base: "abc", head: "def" }
+test("parses declared package validation groups through the public CLI", () => {
+  assert.deepEqual(parseArguments(["validate", "packages", "--group", "browser", "--scope", "changed", "--base", "abc", "--head", "def"]), {
+    command: "validate", mode: "packages", options: { group: "browser", scope: "changed", base: "abc", head: "def" }
   });
+  assert.deepEqual(parseArguments(["validate", "packages", "--group", "audit"]), { command: "validate", mode: "packages", options: { group: "audit" } });
   assert.deepEqual(parseArguments(["validate", "packages"]), { command: "validate", mode: "packages", options: {} });
   assert.deepEqual(parseArguments(["validate", "packages", "--package", "@creator-workspace/example"]), {
     command: "validate", mode: "packages", options: { package: "@creator-workspace/example" }
@@ -71,9 +72,22 @@ test("parses named workflow commands and security-separated stages", () => {
   assert.equal(parseArguments(["workflow", "migrate", "apply", "--app", "idea-garden"]).mode, "migrate:apply");
 });
 
+test("rejects an explicit profile that conflicts with the selected execution environment", async () => {
+  const previous = process.exitCode;
+  try {
+    await runCli(["command", "prepare", "--text", "cw deploy --app idea-garden --profile production"], {
+      cwd: path.resolve(process.cwd(), "../../.."),
+      environment: { CW_EXECUTION_PROFILE: "preview" }
+    });
+    assert.equal(process.exitCode, 1);
+  } finally {
+    process.exitCode = previous;
+  }
+});
+
 test("rejects unsupported selectors, flags and missing values", () => {
   assert.throws(() => parseArguments(["deploy", "--profile"]), /requires a value/);
-  assert.throws(() => parseArguments(["deploy", "--all"]), /only for build and test/);
+  assert.throws(() => parseArguments(["deploy", "--all"]), /Unsupported option/);
   assert.throws(() => parseArguments(["build", "--all", "--app", "one"]), /either --all or --app/);
   assert.throws(() => parseArguments(["workflow", "deploy", "--unknown", "x"]), /Unsupported option/);
 });

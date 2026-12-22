@@ -199,18 +199,17 @@ export async function discoverValidationPackages({ workspaceRoot = process.cwd()
   return Object.freeze(packages);
 }
 
-/** Resolve local file: dependencies and select packages changed directly or depending on them. */
+/** Resolve declared package dependencies and select changed packages plus transitive dependents. */
 export function selectAffectedValidationPackages(packages, files, { runAll = false, packageId, includeDependents = true, changedScope = false } = {}) {
-  const byDirectory = new Map(packages.map(record => [path.resolve(record.dir), record]));
+  const byName = new Map(packages.map(record => [record.id, record]));
   const dependents = new Map(packages.map(record => [record, new Set()]));
   for (const record of packages) {
     const dependencies = {
       ...record.manifest.dependencies,
       ...record.manifest.devDependencies
     };
-    for (const specifier of Object.values(dependencies)) {
-      if (typeof specifier !== "string" || !specifier.startsWith("file:")) continue;
-      const dependency = byDirectory.get(path.resolve(record.dir, specifier.slice(5)));
+    for (const name of Object.keys(dependencies)) {
+      const dependency = byName.get(name);
       if (dependency) dependents.get(dependency).add(record);
     }
   }
@@ -251,11 +250,11 @@ export function selectAffectedValidationPackages(packages, files, { runAll = fal
   return Object.freeze([...selected].sort((a, b) => a.relative.localeCompare(b.relative)));
 }
 
-/** Return a package's declared tier or the derived deduplicated all-check union. */
-export function getValidationChecks(record, variant = "must") {
-  if (variant === "all") return record.validation.all;
-  const checks = record.validation.groups[variant];
-  if (!checks) throw new Error("Unknown validation tier: " + variant);
+/** Return a package's declared group or the derived deduplicated all-check union. */
+export function getValidationChecks(record, group = "must") {
+  if (group === "all") return record.validation.all;
+  const checks = record.validation.groups[group];
+  if (!checks) throw new Error("Unknown validation group: " + group);
   return checks;
 }
 

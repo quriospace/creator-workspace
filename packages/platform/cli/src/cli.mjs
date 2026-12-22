@@ -33,12 +33,12 @@ export function parseArguments(argv) {
   const allowed = {
     apps: mode === "list" ? ["json"] : mode === "resolve" ? ["app", "json", "require-migrations"] : null,
     validate: mode === "packages"
-      ? ["variant", "base", "head", "package", "all-packages", "contracts-only", "json", "scope", "skip-dependents", "result-file"]
+      ? ["group", "base", "head", "package", "all-packages", "contracts-only", "json", "scope", "skip-dependents", "result-file"]
       : null,
     build: ["app", "all", "json", "result-file", "env-file"],
     test: ["app", "all", "json", "result-file", "env-file"],
     "test:live": ["app", "profile", "json", "result-file", "env-file"],
-    deploy: ["app", "profile", "artifact", "all", "json", "result-file", "env-file"],
+    deploy: ["app", "profile", "artifact", "json", "result-file", "env-file"],
     migrate: ["app", "profile", "json", "result-file", "env-file"],
     workflow: mode === "deploy"
       ? ["app", "profile", "stage", "artifact", "json", "result-file", "env-file"]
@@ -59,9 +59,6 @@ export function parseArguments(argv) {
   }
   if (command === "validate" && mode !== "packages") {
     throw new Error("Validation command must be packages.");
-  }
-  if (command === "validate" && options.variant && !["must", "browser", "all"].includes(options.variant)) {
-    throw new Error("--variant must be must, browser or all.");
   }
   if (command === "validate" && Boolean(options.base) !== Boolean(options.head)) {
     throw new Error("Package validation requires both --base and --head.");

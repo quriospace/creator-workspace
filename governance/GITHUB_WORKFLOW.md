@@ -1,29 +1,36 @@
 # GitHub Actions operations
 
-GitHub Actions is a thin execution adapter for the platform CLI. It chooses the source revision and GitHub Environment, exposes that environment's configured values, and invokes `cw`. Command parsing, application discovery, validation, operation sequencing, deployment, migration and result generation belong to the platform CLI and its packages.
+GitHub Actions is a thin execution adapter for the platform CLI. It chooses the source revision and GitHub Environment, checks out that exact revision, installs the declared npm workspace dependency graph, exposes environment values only to the command execution step, and invokes `cw`. Command parsing, application discovery, validation, operation sequencing, deployment, migration and result generation belong to the CLI and its packages.
 
-## Workflow inventory
+## Workflow inventory and triggers
 
 | Workflow | Trigger | Responsibility |
 | --- | --- | --- |
-| `.github/workflows/cw-command.yml` | PR issue comments and manual workflow dispatch | Check out the exact requested revision, select Development or Production, expose environment values and invoke the platform CLI. |
+| `.github/workflows/cw-command.yml` | PR issue comments beginning with `cw ` or `/cw `; explicit manual `workflow_dispatch` | Check out the exact requested revision, select Development or Production, install workspace dependencies and invoke the requested CLI command. |
 
-No separate deploy, migration or package-validation workflow is maintained. Those operations are CLI commands.
+There are no automatic package-validation workflows and no `pull_request` or `push` validation triggers. A PR commit or push to `main` does not automatically run package checks. Authors choose which command and validation group to run.
 
-## Commands
+No separate deploy, migration or package-validation workflow is maintained. Those operations are invoked as ordinary `cw` commands.
+
+## Command examples
 
 PR comments accept a single-line command beginning with `cw ` or `/cw `:
 
 ```text
+cw validate packages --group must
+cw validate packages --group browser
+cw validate packages --group all
+cw validate packages --scope changed --base <base-sha> --head <head-sha>
 cw test --app idea-garden
 cw build --app idea-garden
-cw deploy --app idea-garden
-cw workflow deploy --app idea-garden
-cw workflow migrate plan --app idea-garden
-cw validate packages --variant must
+cw deploy --app idea-garden --profile preview
+cw workflow deploy --app idea-garden --profile preview
+cw workflow migrate plan --app idea-garden --profile preview
 ```
 
-Manual dispatch accepts the same command text from **Actions → Run cw command → Run workflow**.
+Manual dispatch accepts the same command text from **Actions → Run cw command → Run workflow**. It runs only the requested command; it does not add an implicit validation stage.
+
+See the complete [CLI reference](../docs/CLI.md) for all command combinations and options.
 
 ## Revision and environment selection
 
@@ -39,9 +46,11 @@ There are no workflow-side PR author, repository, target-branch, validation or f
 
 If a PR head changes while a command is running, the workflow reports the starting SHA and whether the current PR head differs. It does not fail, cancel or retry solely because the head changed.
 
-## Environment values
+## Dependency installation and secrets
 
-Development and Production should define corresponding variable/secret names but point to separate resources and use separate least-privilege credentials. The workflow makes configured values available to the CLI; the CLI and operation/provider packages decide which values are needed by each operation. This keeps GitHub execution consistent with local `.env` behavior and avoids a second workflow-owned credential-routing implementation.
+The workflow installs the npm workspace dependency graph once, from the repository root, before preparing or executing the command. It does not run application-specific postinstall bootstraps, recursively install local packages or install provider dependencies during operations.
+
+GitHub Environment variables and secrets are scoped to the CLI execution step, not the dependency installation step. Development and Production should define corresponding variable/secret names but point to separate resources and use separate least-privilege credentials.
 
 | Setting | Purpose |
 | --- | --- |

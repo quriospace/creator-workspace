@@ -1,5 +1,4 @@
 import path from "node:path";
-import { appendFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { discoverApplications, resolveApplication } from "@creator-workspace/platform-registry";
 import { parseArguments } from "./cli.mjs";
@@ -9,7 +8,8 @@ import { runValidationCommand } from "./commands/validation.mjs";
 import { runApplicationsCommand } from "./commands/applications.mjs";
 import { runOperationCommand } from "./commands/operations.mjs";
 import { output, relative, safeMessage, writeResult } from "./runtime.mjs";
-import { appendOperationEvent, createOperationResult } from "@creator-workspace/platform-contracts";
+import { createOperationResult } from "@creator-workspace/platform-contracts";
+import { appendOperationEvent } from "./operation-journal.mjs";
 
 function normalizeCommandArguments(commandText, environment) {
   const args = [...parseCommandText(commandText)];
@@ -22,8 +22,11 @@ function normalizeCommandArguments(commandText, environment) {
   if (profile && !["preview", "production"].includes(profile)) {
     throw new Error("CW_EXECUTION_PROFILE must be preview or production.");
   }
-  if (profile && ["test:live", "deploy", "migrate", "workflow"].includes(parsed.command) && !parsed.options.profile) {
-    args.push("--profile", profile);
+  if (profile && ["test:live", "deploy", "migrate", "workflow"].includes(parsed.command)) {
+    if (parsed.options.profile && parsed.options.profile !== profile) {
+      throw new Error("--profile " + parsed.options.profile + " conflicts with the selected " + profile + " execution environment.");
+    }
+    if (!parsed.options.profile) args.push("--profile", profile);
   }
   parsed = parseArguments(args);
   return { args, parsed };
@@ -40,22 +43,20 @@ async function prepareCommand({ parsed, workspaceRoot }) {
     applications = await discoverApplications({ workspaceRoot });
     if (!applications.length) throw new Error("No applications were discovered for --all.");
   } else if (["build", "test", "test:live", "deploy", "migrate", "workflow"].includes(parsed.command)) {
-    throw new Error("This command requires --app or a supported --all operation.");
+    const application = await resolveApplication({ workspaceRoot });
+    if ((parsed.command === "migrate" || (parsed.command === "workflow" && parsed.mode.startsWith("migrate:"))) &&
+        !application.contract.migrations) throw new Error("Selected application does not declare database migrations.");
+    applications = [application];
   }
-  const paths = applications.map(application => relative(workspaceRoot, application.root));
   const value = {
     command: parsed.command,
     mode: parsed.mode || null,
-    applications: applications.map((application, index) => ({
+    applications: applications.map(application => ({
       id: application.application.id,
       name: application.application.name,
-      path: paths[index]
+      path: relative(workspaceRoot, application.root)
     }))
   };
-  if (process.env.GITHUB_OUTPUT && paths.length) {
-    await appendFile(process.env.GITHUB_OUTPUT, "app_id=" + applications[0].application.id + "\napp_path=" + paths[0] +
-      "\napp_paths<<CW_PATHS\n" + paths.join("\n") + "\nCW_PATHS\n");
-  }
   output(value, true);
 }
 

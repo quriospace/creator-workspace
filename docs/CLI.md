@@ -1,0 +1,208 @@
+# `cw` CLI reference
+
+The `cw` CLI is the public command interface for application discovery, package validation and platform operations. It delegates execution to the registry, orchestration and operation packages.
+
+For GitHub command usage, see [GitHub Actions operations](../governance/GITHUB_WORKFLOW.md). The GitHub workflow checks out the requested revision, selects the GitHub Environment and invokes the same CLI.
+
+## Install dependencies
+
+Install the repository workspace dependency graph from the repository root before running commands:
+
+```sh
+npm install --ignore-scripts --no-audit --no-fund
+```
+
+Do not install providers from inside deployment or migration operations. The package manager resolves and installs declared dependencies before the operation starts.
+
+## Command overview
+
+```text
+cw apps list [--json]
+cw apps resolve --app <id-or-path> [--require-migrations] [--json]
+
+cw validate packages [--group <name|all>] [--package <package-id> | --all-packages]
+  [--scope all | --scope changed --base <revision> --head <revision>]
+  [--skip-dependents] [--contracts-only] [--json] [--result-file <path>]
+
+cw build [--app <id-or-path> | --all] [--json] [--result-file <path>] [--env-file <path>]
+cw test [--app <id-or-path> | --all] [--json] [--result-file <path>] [--env-file <path>]
+cw test:live --profile <preview|production> [--app <id-or-path>] [--json] [--result-file <path>] [--env-file <path>]
+cw deploy --profile <preview|production> [--app <id-or-path>] [--artifact <path>] [--json] [--result-file <path>] [--env-file <path>]
+cw migrate <plan|apply> --profile <preview|production> [--app <id-or-path>] [--json] [--result-file <path>] [--env-file <path>]
+
+cw workflow deploy [--app <id-or-path>] [--profile <preview|production>]
+  [--stage <prepare|deploy|verify|all>] [--artifact <path>]
+  [--json] [--result-file <path>] [--env-file <path>]
+cw workflow migrate <plan|apply> [--app <id-or-path>] [--profile <preview|production>]
+  [--json] [--result-file <path>] [--env-file <path>]
+```
+
+If `--app` is omitted, an operation can resolve the application automatically only when exactly one application is discoverable. Use `--all` only for `build` and `test`; it executes the operation for every discovered application.
+
+## Application discovery
+
+```sh
+cw apps list
+cw apps list --json
+cw apps resolve --app idea-garden
+cw apps resolve --app packages/apps/idea-garden
+cw apps resolve --app idea-garden --require-migrations
+cw apps resolve --app idea-garden --json
+```
+
+The selector can be an application ID or an in-workspace application path. `--require-migrations` fails when the selected application does not declare migrations.
+
+## Package validation
+
+Package owners declare named validation groups in `creatorWorkspaceValidation.groups` in their `package.json`. `must` is required. `browser` is conventional but optional. Additional group names are allowed and are selected by their declared name. `all` is reserved and is derived as the deduplicated union of all declared groups; it must not be declared in a manifest.
+
+```sh
+cw validate packages --contracts-only
+cw validate packages --group must
+cw validate packages --group browser
+cw validate packages --group all
+cw validate packages --group audit
+cw validate packages --package @creator-workspace/platform-registry
+cw validate packages --all-packages
+cw validate packages --scope changed --base <base-sha> --head <head-sha>
+cw validate packages --scope changed --base <base-sha> --head <head-sha> --group must
+cw validate packages --scope changed --base <base-sha> --head <head-sha> --skip-dependents
+cw validate packages --group all --json --result-file ./validation-result.json
+```
+
+Rules:
+
+- Default group is `all`; default scope is `all`.
+- `--contracts-only` validates package declarations without executing package scripts.
+- `--package` selects one package by npm package name or declared package ID.
+- `--all-packages` explicitly selects every package; it cannot be combined with `--package`.
+- Changed scope requires both `--base` and `--head`, and cannot be combined with package targeting.
+- Changed scope selects directly changed packages and their transitive dependents by default.
+- `--skip-dependents` disables dependent selection.
+- Unknown changed paths select all packages rather than silently skipping validation.
+- Validation executes the scripts already declared by selected packages. It does not install packages.
+
+Validation is never automatic on PR commits or pushes to `main`. Authors choose when to run it and which group or scope to request.
+
+## Build and test
+
+```sh
+cw build --app idea-garden
+cw build --all
+cw test --app idea-garden
+cw test --all
+cw test --app identity-hub --env-file .env.development
+```
+
+`build` and `test` accept either `--app` or `--all`, never both. The application owns the build and test scripts.
+
+## Live tests
+
+```sh
+cw test:live --app idea-garden --profile preview
+cw test:live --app idea-garden --profile production
+```
+
+Live tests require an explicit profile and a deployed HTTPS application. The selected application supplies its live test entry point.
+
+## Deployment
+
+```sh
+cw deploy --app idea-garden --profile preview
+cw deploy --app idea-garden --profile production
+cw deploy --app idea-garden --profile preview --artifact packages/apps/idea-garden/dist
+```
+
+Deployment requires an explicit profile. The artifact must already exist at the application's declared artifact directory and pass artifact-manifest verification. Build the application first or use the named deploy workflow.
+
+## Migrations
+
+```sh
+cw migrate plan --app idea-garden --profile preview
+cw migrate apply --app idea-garden --profile preview
+cw migrate plan --app idea-garden --profile production
+cw migrate apply --app idea-garden --profile production
+```
+
+Migration intent is always explicit. Plan reports pending migrations without applying them. Apply executes pending migrations through the provider declared by the application. Both operations require an explicit profile and configured database connection.
+
+## Named workflows
+
+The deploy workflow's default stage is `all`.
+
+```sh
+cw workflow deploy --app idea-garden --profile preview
+cw workflow deploy --app idea-garden --profile preview --stage prepare
+cw workflow deploy --app idea-garden --profile preview --stage deploy
+cw workflow deploy --app idea-garden --profile preview --stage verify
+cw workflow deploy --app idea-garden --profile preview --stage all
+cw workflow deploy --app idea-garden --profile preview --stage deploy --artifact packages/apps/idea-garden/dist
+```
+
+The canonical sequence is:
+
+```text
+prepare: test -> build
+deploy:  deploy
+verify:  test:live
+all:     prepare -> deploy -> verify
+```
+
+Migration workflows accept only explicit `plan` or `apply` operations:
+
+```sh
+cw workflow migrate plan --app idea-garden --profile preview
+cw workflow migrate apply --app idea-garden --profile preview
+```
+
+They do not accept deployment stages.
+
+## Environment and output options
+
+Operation commands load `.env` by default. Select another file with `--env-file`:
+
+```sh
+cw build --app idea-garden --env-file .env.development
+cw migrate plan --app idea-garden --profile preview --env-file .env.preview
+```
+
+Shell environment variables take precedence over values from the file. Environment files must be regular non-symlink files and must not be committed.
+
+In GitHub, the workflow sets `CW_EXECUTION_PROFILE` from the selected GitHub Environment. The CLI uses that profile as the default for profile-sensitive commands and rejects an explicit conflicting `--profile`. Production is therefore not selectable by a PR command or a dispatch from a non-main branch.
+
+`--json` emits compact JSON output. `--result-file <path>` writes the structured result to a file. Both options can be used together where supported. Result files contain operation status and diagnostics, not credential values. The CLI exits non-zero when parsing, validation or an operation fails.
+
+## Option compatibility
+
+| Option | Supported commands |
+| --- | --- |
+| `--app` | `apps resolve`, build, test, test:live, deploy, migrate, workflow |
+| `--all` | build, test only |
+| `--group` | `validate packages` only |
+| `--package`, `--all-packages` | `validate packages` only; mutually exclusive |
+| `--scope`, `--base`, `--head` | `validate packages`; revisions require changed scope |
+| `--skip-dependents`, `--contracts-only` | `validate packages` only |
+| `--profile` | test:live, deploy, migrate, workflow |
+| `--stage` | `workflow deploy` only |
+| `--artifact` | deploy, `workflow deploy` |
+| `--require-migrations` | `apps resolve` only |
+| `--env-file` | build, test, test:live, deploy, migrate, workflow |
+| `--json` | all public commands |
+| `--result-file` | validation and operation commands |
+
+Unknown options, duplicate options, missing values, incompatible targeting and invalid scope/revision combinations are rejected.
+
+## GitHub command adapter
+
+PR comments and manual workflow dispatch accept one command line prefixed by `cw ` or `/cw `:
+
+```text
+cw validate packages --group must
+cw test --app idea-garden
+cw workflow deploy --app idea-garden --profile preview
+cw workflow migrate plan --app idea-garden --profile preview
+```
+
+The workflow checks out the exact PR head revision and uses Development for PR comments. A manual dispatch from `main` uses Production and the exact dispatched main revision; other branches use Development. See [GitHub Actions operations](../governance/GITHUB_WORKFLOW.md).
+
+The internal `cw command prepare|execute --text <command>` adapter is workflow plumbing, not a public application command.
