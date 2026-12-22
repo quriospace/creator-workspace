@@ -48,7 +48,7 @@ permissions: {}
 jobs:
   package-manifest-validation:
     name: Validate package manifests
-    if: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
+    if: ${{ github.event_name == 'pull_request' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.pr_number != '') }}
     runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
     permissions:
       checks: write
@@ -60,7 +60,7 @@ jobs:
         uses: actions/github-script@v7
         with:
           script: |
-            const repo={owner:context.repo.owner,repo:context.repo.repo};const pr=context.payload.pull_request;const sha=pr?.head?.sha||context.sha;const base=pr?.base?.sha||"";
+            const repo={owner:context.repo.owner,repo:context.repo.repo};const number=Number(context.payload.inputs?.pr_number||0);const pr=context.payload.pull_request||(number?(await github.rest.pulls.get({...repo,pull_number:number})).data:null);const sha=pr?.head?.sha||context.sha;const base=pr?.base?.sha||"";
             const summary=pr?"Validated PR base SHA: "+base+".":"Validated main commit: "+sha+".";
             const check=(await github.rest.checks.create({...repo,head_sha:sha,name:"Package manifest validation",status:"in_progress",output:{title:"Package manifest validation started",summary}})).data;
             core.setOutput("sha",sha);core.setOutput("base",base);core.setOutput("check_id",String(check.id));
@@ -123,7 +123,7 @@ jobs:
         with:
           script: |
             const repo={owner:context.repo.owner,repo:context.repo.repo};let conclusion=process.env.SUPPORTED==="true"?([process.env.CONTRACTS,process.env.LINT,process.env.TESTS].every(x=>x==="success")?"success":"failure"):(process.env.BASE?"failure":"neutral");let summary=process.env.SUPPORTED==="true"?"Validated commit: "+process.env.SHA+".":"Package validation CLI is not present on this bootstrap main revision; package manifest validation is deferred until the package platform is merged.";
-            if(process.env.BASE){const pr=(await github.rest.pulls.get({...repo,pull_number:context.payload.pull_request.number})).data;summary="Validated PR base SHA: "+process.env.BASE+".\\nTarget: "+process.env.SHA+".";if(pr.state!=="open"||pr.head.sha!==process.env.SHA||pr.base.sha!==process.env.BASE){conclusion="failure";summary+="\\nPR changed during package manifest validation.";}}
+            if(process.env.BASE){const number=context.payload.pull_request?.number||Number(context.payload.inputs?.pr_number||0);const pr=(await github.rest.pulls.get({...repo,pull_number:number})).data;summary="Validated PR base SHA: "+process.env.BASE+".\\nTarget: "+process.env.SHA+".";if(pr.state!=="open"||pr.head.sha!==process.env.SHA||pr.base.sha!==process.env.BASE){conclusion="failure";summary+="\\nPR changed during package manifest validation.";}}
             else{const main=(await github.rest.git.getRef({...repo,ref:"heads/main"})).data.object.sha;if(main!==process.env.SHA){conclusion="failure";summary+="\\nmain advanced during package manifest validation.";}}
             await github.rest.checks.update({...repo,check_run_id:Number(process.env.CHECK_ID),status:"completed",conclusion,completed_at:new Date().toISOString(),output:{title:"Package manifest validation "+conclusion,summary}});if(conclusion!=="success")core.setFailed("Package manifest validation did not pass for the exact revision.");
   validate:
