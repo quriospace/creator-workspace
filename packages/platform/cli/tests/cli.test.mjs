@@ -1,4 +1,79 @@
-import assert from "node:assert/strict";import test from "node:test";import {parseArguments} from "../src/cli.mjs";
-test("parses operation and profile options",()=>{assert.deepEqual(parseArguments(["deploy","--profile","preview","--artifact","dist"]),{command:"deploy",mode:undefined,options:{profile:"preview",artifact:"dist"}});});
-test("parses migration plan and apply as explicit subcommands",()=>{assert.equal(parseArguments(["migrate","plan","--profile","preview"]).mode,"plan");assert.equal(parseArguments(["migrate","apply","--profile","production"]).mode,"apply");});
-test("rejects missing option values",()=>{assert.throws(()=>parseArguments(["deploy","--profile"]),/requires a value/);});
+import assert from "node:assert/strict";
+import test from "node:test";
+import path from "node:path";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { parseArguments } from "../src/cli.mjs";
+import { runCli } from "../src/main.mjs";
+
+test("thin executable delegates to an importable CLI entrypoint", () => {
+  assert.equal(typeof runCli, "function");
+});
+
+test("application resolution writes GitHub outputs through the command module", async () => {
+  const workspaceRoot = path.resolve(process.cwd(), "../../..");
+  const directory = await mkdtemp(path.join(tmpdir(), "cw-cli-test-"));
+  const outputFile = path.join(directory, "github-output");
+  const previous = process.env.GITHUB_OUTPUT;
+  try {
+    process.env.GITHUB_OUTPUT = outputFile;
+    await runCli(["apps", "resolve", "--app", "idea-garden"], { cwd: workspaceRoot });
+    const output = await readFile(outputFile, "utf8");
+    assert.match(output, /app_id=idea-garden/);
+    assert.match(output, /app_path=packages\/apps\/idea-garden/);
+  } finally {
+    if (previous === undefined) delete process.env.GITHUB_OUTPUT;
+    else process.env.GITHUB_OUTPUT = previous;
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("parses standalone operation commands", () => {
+  assert.deepEqual(parseArguments(["deploy", "--profile", "preview", "--artifact", "dist"]), {
+    command: "deploy", mode: undefined, options: { profile: "preview", artifact: "dist" }
+  });
+  assert.equal(parseArguments(["migrate", "plan", "--profile", "preview"]).mode, "plan");
+});
+
+test("parses application registry commands and workspace selectors", () => {
+  assert.equal(parseArguments(["apps", "list", "--json"]).mode, "list");
+  assert.deepEqual(parseArguments(["apps", "resolve", "--app", "idea-garden", "--require-migrations"]), {
+    command: "apps", mode: "resolve", options: { app: "idea-garden", "require-migrations": true }
+  });
+  assert.equal(parseArguments(["build", "--all"]).options.all, true);
+  assert.equal(parseArguments(["test", "--app", "idea-garden", "--env-file", ".env.preview"]).options["env-file"], ".env.preview");
+});
+
+test("parses package validation through the public CLI", () => {
+  assert.deepEqual(parseArguments(["validate", "packages", "--variant", "browser", "--scope", "changed", "--base", "abc", "--head", "def"]), {
+    command: "validate", mode: "packages", options: { variant: "browser", scope: "changed", base: "abc", head: "def" }
+  });
+  assert.deepEqual(parseArguments(["validate", "packages"]), { command: "validate", mode: "packages", options: {} });
+  assert.deepEqual(parseArguments(["validate", "packages", "--package", "@creator-workspace/example"]), {
+    command: "validate", mode: "packages", options: { package: "@creator-workspace/example" }
+  });
+  assert.deepEqual(parseArguments(["validate", "packages", "--all-packages", "--contracts-only"]), {
+    command: "validate", mode: "packages", options: { "all-packages": true, "contracts-only": true }
+  });
+  assert.throws(() => parseArguments(["validate", "packages", "--base", "abc"]), /both --base and --head/);
+  assert.throws(() => parseArguments(["validate", "packages", "--base", "abc", "--head", "def"]), /only with --scope changed/);
+  assert.throws(() => parseArguments(["validate", "packages", "--package", "x", "--all-packages"]), /either --all-packages or --package/);
+  assert.deepEqual(parseArguments(["validate","packages","--scope","changed","--base","abc","--head","def","--skip-dependents"]).options, {scope:"changed",base:"abc",head:"def","skip-dependents":true});
+  assert.throws(() => parseArguments(["validate","packages","--scope","changed"]), /requires both --base and --head/);
+  assert.throws(() => parseArguments(["validate","packages","--scope","unknown"]), /scope must be all or changed/);
+  assert.throws(() => parseArguments(["validate","packages","--skip-dependents","--skip-dependents"]), /may be specified only once/);
+});
+
+test("parses named workflow commands and security-separated stages", () => {
+  assert.deepEqual(parseArguments(["workflow", "deploy", "--stage", "prepare", "--profile", "preview", "--app", "idea-garden"]), {
+    command: "workflow", mode: "deploy", options: { stage: "prepare", profile: "preview", app: "idea-garden" }
+  });
+  assert.equal(parseArguments(["workflow", "migrate", "apply", "--app", "idea-garden"]).mode, "migrate:apply");
+});
+
+test("rejects unsupported selectors, flags and missing values", () => {
+  assert.throws(() => parseArguments(["deploy", "--profile"]), /requires a value/);
+  assert.throws(() => parseArguments(["deploy", "--all"]), /only for build and test/);
+  assert.throws(() => parseArguments(["build", "--all", "--app", "one"]), /either --all or --app/);
+  assert.throws(() => parseArguments(["workflow", "deploy", "--unknown", "x"]), /Unsupported option/);
+});
