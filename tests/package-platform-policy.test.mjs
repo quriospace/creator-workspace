@@ -400,6 +400,9 @@ test("package validation jobs and check names distinguish automatic manifest che
   assert.match(validation, /validation_mode:/);
   assert.match(validation, /validationMode==="workspace"/);
   assert.match(validation, /SUPPORTED/);
+  assert.match(validation, /workflow_dispatch.*inputs\.pr_number/s);
+  assert.match(validation, /context\.payload\.inputs\?\.pr_number/);
+  assert.match(validation, /variant = "all"/);
   assert.doesNotMatch(validation, /target_sha/);
   assert.match(validation, /SCOPE" = "changed"/);
   assert.match(validation, /name:"Package manifest validation"/);
