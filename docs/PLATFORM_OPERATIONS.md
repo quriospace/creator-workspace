@@ -10,7 +10,7 @@ The package platform is operated through application packages and the `cw` CLI. 
 - **CLI** is the public command adapter. It parses commands, loads environment files, resolves applications and dispatches to operation packages.
 - **GitHub Actions** selects the source revision and GitHub Environment, checks out the exact revision, installs the workspace dependency graph and invokes the same CLI used locally.
 
-GitHub Actions owns the command trigger trust boundary and credential scoping; the CLI and platform packages own command behavior. Runtime request composition remains separate from platform operations.
+GitHub Actions owns the command trigger trust boundary and GitHub Environment selection; the CLI and platform packages own command behavior and credential use. The workflow does not classify commands or decide which provider secrets are needed. It passes the selected Environment's values to the CLI execution step. Operation packages keep secrets out of application-owned build, validation and test subprocesses through explicit environment allowlists. Runtime request composition remains separate from platform operations.
 
 ## Install dependencies
 
@@ -43,7 +43,7 @@ The single `.github/workflows/cw-command.yml` workflow accepts commands in two w
 
 There are no automatic validation triggers. PR comment commands are accepted only from repository owners, members or collaborators and only for same-repository PRs; fork PRs and untrusted commenters are rejected before checkout. Development and Production GitHub Environments remain separate.
 
-Only command-required secrets reach the CLI execution step: deployment secrets for deploy operations/stages, and the database connection only for migration commands. Package validation, local tests and live tests receive no deployment/database secrets. Live-test modules also run with a sanitized process environment. Dependency installation and command preparation receive no secrets.
+The workflow passes configured Environment secrets only to the CLI execution step; dependency installation and command preparation receive none. The workflow does not infer command requirements. The CLI and operation packages decide which providers use credentials and ensure application-owned validation, build and test subprocesses receive only allowlisted environment values. Live-test modules also run with a sanitized process environment.
 
 If the PR head advances during a command, the workflow reports that fact alongside the starting SHA. It does not fail, cancel or retry solely because the PR head changed.
 

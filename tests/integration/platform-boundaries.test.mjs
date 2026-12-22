@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
 import { discoverValidationPackages } from "@creator-workspace/platform-registry";
+import { parseArguments } from "../../packages/platform/cli/src/cli.mjs";
 
 const root = path.resolve(import.meta.dirname, "../..");
 const source = file => readFile(path.join(root, file), "utf8");
@@ -144,4 +145,15 @@ test("application manifests do not duplicate public CLI operation commands", asy
     assert.deepEqual(scripts.filter(name => /^(deploy:|test:live:|migrate:)/.test(name)), [], relative);
     assert.equal(manifest.devDependencies?.["@creator-workspace/platform-cli"], undefined, relative);
   }
+});
+
+
+test("repository-level GitHub and integration tests have an explicit CLI validation command", async () => {
+  assert.deepEqual(parseArguments(["validate", "repository"]).options, {});
+  const root = JSON.parse(await source("package.json"));
+  assert.match(root.scripts["test:repository"], /tests\/github\/command-workflow\.test\.mjs/);
+  assert.match(root.scripts["test:repository"], /tests\/integration\/platform-boundaries\.test\.mjs/);
+  const command = await source("packages/platform/cli/src/commands/repository-validation.mjs");
+  assert.match(command, /spawnSync\(process\.execPath/);
+  assert.match(command, /env: safeEnvironment/);
 });

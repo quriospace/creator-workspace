@@ -13,6 +13,7 @@
     "npm": ">=10.0.0"
   },
   "scripts": {
-    "test:package-contracts": "npm run test --workspace @creator-workspace/platform-registry"
+    "test:package-contracts": "npm run test --workspace @creator-workspace/platform-registry",
+    "test:repository": "node --test tests/github/command-workflow.test.mjs tests/integration/application-deployment-environments.test.mjs tests/integration/platform-boundaries.test.mjs"
   }
 }

@@ -34,7 +34,7 @@ export function parseArguments(argv) {
     apps: mode === "list" ? ["json"] : mode === "resolve" ? ["app", "json", "require-migrations"] : null,
     validate: mode === "packages"
       ? ["group", "base", "head", "package", "all-packages", "contracts-only", "json", "scope", "skip-dependents", "result-file"]
-      : null,
+      : mode === "repository" ? ["json", "result-file"] : null,
     build: ["app", "all", "json", "result-file", "env-file"],
     test: ["app", "all", "json", "result-file", "env-file"],
     "test:live": ["app", "profile", "json", "result-file", "env-file"],
@@ -57,8 +57,8 @@ export function parseArguments(argv) {
   if (command === "migrate" && !["plan", "apply"].includes(mode)) {
     throw new Error("Migration command must be plan or apply.");
   }
-  if (command === "validate" && mode !== "packages") {
-    throw new Error("Validation command must be packages.");
+  if (command === "validate" && !["packages", "repository"].includes(mode)) {
+    throw new Error("Validation command must be packages or repository.");
   }
   if (command === "validate" && Boolean(options.base) !== Boolean(options.head)) {
     throw new Error("Package validation requires both --base and --head.");

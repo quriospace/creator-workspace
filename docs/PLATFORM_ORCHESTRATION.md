@@ -11,6 +11,10 @@
 
 Git/GitHub is not a platform package. Registry and orchestration do not inspect branches, commits, PRs, actors or GitHub events.
 
+## Repository validation
+
+Repository-owned workflow and cross-package integration tests are separate from package validation and are invoked with `cw validate repository`. Package validation remains scoped to packages and their declared validation groups.
+
 ## Package validation
 
 Package validation is exposed as `cw validate packages`. The registry discovers package manifests, validates owner-declared named groups and resolves internal dependency edges by package name. Orchestration selects affected packages plus transitive dependents and executes the requested scripts. The package manager installs dependencies before validation; validation does not install packages.
@@ -49,7 +53,7 @@ The only workflow entry point for platform commands is `.github/workflows/cw-com
 - A direct dispatch from `main` checks out the dispatched main commit and uses Production.
 - A direct dispatch from any other branch checks out that exact branch commit and uses Development.
 
-The workflow installs workspace dependencies before execution and exposes only command-required secrets to the CLI execution step. Validation and live tests receive no deployment/database secrets; live-test modules run with a sanitized process environment. The CLI selects the operation profile from `CW_EXECUTION_PROFILE` and rejects conflicting explicit profiles.
+The workflow installs workspace dependencies before execution and passes the selected GitHub Environment's configured values to the CLI execution step. It does not classify commands or decide provider credential requirements. The CLI and operation packages own credential use and subprocess environment isolation; package validation, repository tests, builds and tests use allowlisted environments. The CLI selects the operation profile from `CW_EXECUTION_PROFILE` and rejects conflicting explicit profiles.
 
 PR comment commands require a repository owner, member or collaborator and a same-repository PR head; fork PRs and untrusted commenters are rejected before checkout. No package validation is implicitly added before a requested command. Development/Production GitHub Environment separation remains the environment boundary, and Production can only be selected by dispatching from `main`.
 

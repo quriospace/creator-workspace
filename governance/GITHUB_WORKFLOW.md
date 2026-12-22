@@ -44,13 +44,13 @@ Production is available only from `main`. Development is used for PR revisions a
 
 PR comment commands are restricted to comments by repository owners, members or collaborators and to PRs whose head branch is in this repository. Fork PRs and untrusted commenters are rejected before checkout or secret exposure. The workflow does not require package validation to pass before invoking a requested command; validation remains author-selected.
 
-If a PR head changes while a command is running, the workflow reports the starting SHA and whether the current PR head differs. It does not fail, cancel or retry solely because the head changed.
+Every PR command must publish its result as a PR conversation comment. Failure to create that comment fails the workflow run; the Actions summary is diagnostic output and is not a substitute for the required PR response. If a PR head changes while a command is running, the workflow reports the starting SHA and whether the current PR head differs. It does not fail, cancel or retry solely because the head changed.
 
 ## Dependency installation and secrets
 
 The workflow installs the npm workspace dependency graph once, from the repository root, before preparing or executing the command. It does not run application-specific postinstall bootstraps, recursively install local packages or install provider dependencies during operations.
 
-GitHub Environment variables are available to the command step, but secrets are passed only when the command needs them: deployment credentials for deploy commands/stages, and `DATA_DATABASE_URL` for migration commands. Validation, local tests and live tests receive no deployment/database secrets. Live-test modules also run with a sanitized process environment. Development and Production should point to separate resources and use separate least-privilege credentials.
+The workflow selects the GitHub Environment and passes its configured variables and secrets to the CLI execution step without parsing command types or deciding which provider credentials a command needs. The CLI and operation packages own credential use and subprocess isolation: package validation, repository tests, application builds and local tests run child processes with allowlisted environments; live-test modules run with a sanitized process environment. Deployment and migration providers receive the credentials required by their declared operations. Development and Production should point to separate resources and use separate least-privilege credentials.
 
 | Setting | Purpose |
 | --- | --- |
