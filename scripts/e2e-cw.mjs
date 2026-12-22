@@ -36,12 +36,29 @@ function runCli(mode, commandText, resultFile, environment) {
   });
 }
 
+function resolveSourceCommit(environment) {
+  if (environment.SOURCE_COMMIT) return environment.SOURCE_COMMIT;
+  const result = spawnSync("git", ["rev-parse", "HEAD"], {
+    cwd: ROOT,
+    encoding: "utf8"
+  });
+  if (result.error) throw result.error;
+  if (result.status !== 0 || !result.stdout.trim()) {
+    throw new Error("Could not resolve the current Git revision for Preview deployment verification.");
+  }
+  return result.stdout.trim();
+}
+
 export function runE2E({ skipInstall = false, environment = process.env } = {}) {
   if (environment.CW_EXECUTION_PROFILE === "production") {
     throw new Error("The cw E2E suite is Preview-only and refuses a Production execution profile.");
   }
 
-  const e2eEnvironment = { ...environment, CW_EXECUTION_PROFILE: "preview" };
+  const e2eEnvironment = {
+    ...environment,
+    CW_EXECUTION_PROFILE: "preview",
+    SOURCE_COMMIT: resolveSourceCommit(environment)
+  };
   const resultDirectory = mkdtempSync(path.join(tmpdir(), "creator-workspace-cw-e2e-"));
   const results = [];
 

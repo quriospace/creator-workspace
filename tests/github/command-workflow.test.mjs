@@ -62,6 +62,8 @@ test("the root cw E2E runner covers repository/package validation and both Previ
   assert.match(runner, /"prepare"/);
   assert.match(runner, /"execute"/);
   assert.match(runner, /CW_EXECUTION_PROFILE: "preview"/);
+  assert.match(runner, /git", \["rev-parse", "HEAD"\]/);
+  assert.match(runner, /SOURCE_COMMIT: resolveSourceCommit/);
   assert.match(runner, /result\?\.status === "failure"/);
   assert.match(runner, /The cw E2E suite is Preview-only/);
   assert.doesNotMatch(DEFAULT_COMMANDS.join("\n"), /migrate apply|production/i);
