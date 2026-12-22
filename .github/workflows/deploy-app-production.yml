@@ -33,7 +33,7 @@ jobs:
             let check=latestCheck("Main validation");
             if(!check||check.status!=="completed"||check.conclusion!=="success"){
               const running=check&&check.status!=="completed"?check:null,started=Date.now();
-              if(!running)await github.rest.actions.createWorkflowDispatch({owner:context.repo.owner,repo:context.repo.repo,workflow_id:"validate-packages.yml",ref:"main",inputs:{variant:"must",target_sha:context.sha}});
+              if(!running)await github.rest.actions.createWorkflowDispatch({owner:context.repo.owner,repo:context.repo.repo,workflow_id:"validate-workspace.yml",ref:"main",inputs:{variant:"all",validation_mode:"workspace"}});
               const deadline=Date.now()+25*60*1000;let ok=false;
               while(Date.now()<deadline){
                 const main=(await github.rest.git.getRef({owner:context.repo.owner,repo:context.repo.repo,ref:"heads/main"})).data.object.sha;
