@@ -42,6 +42,7 @@ test("workspace and package commands share one validation workflow", () => {
   assert.ok(validation.includes("validationMode===\"workspace\""));
   assert.ok(!validation.includes("target_sha"));
   assert.ok(validation.includes("Package validation CLI is not present on this bootstrap main revision"));
+  assert.ok(validation.includes("inputs.pr_number !="));
 });
 
 test("Preview authorization rejects closed issues, untrusted authors and near-match commands", () => {
