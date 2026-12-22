@@ -2,7 +2,7 @@
 
 ## Goal
 
-The package-based application system is the target application model. Each application is independently buildable and declares the operations it supports. Reusable platform packages execute those operations; GitHub automation supplies trusted revision, authorization and environment policy. The legacy project pipeline remains a separate system and is not part of package operation execution.
+The platform is package-based. Each application is independently buildable and declares the operations it supports. Reusable platform packages execute those operations; GitHub automation supplies trusted revision, authorization and environment policy.
 
 ## Responsibility boundaries
 

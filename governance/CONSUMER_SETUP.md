@@ -1,11 +1,42 @@
 # Consumer setup
 
-Create an independent repository with GitHub Use this template, set `kit/manifest.json` to the canonical template, protect main and configure the unique Cloudflare Worker name in `wrangler.jsonc`. Add repository variable `CLOUDFLARE_ACCOUNT_ID` and secret `CLOUDFLARE_API_TOKEN`; disable Cloudflare automatic builds. GitHub Actions is the only deployment controller.
+## Create an application
 
-Projects are independently buildable applications. Run `npm install`, `npm run typecheck` and `npm run build` from the project directory. The build emits a portable `dist/` artifact; the workspace assembler consumes that artifact and does not compile project source. To extract a project later, move the project directory and its Git history to a separate repository without changing its build command or source imports.
+Create a deployable application package under `packages/apps/<application-id>`. Give it its own `package.json`, application contract v2, build script, Worker entrypoint, Wrangler configurations, tests and optional migration declarations.
 
-If a project opts into a client capability, its package dependency uses the capability's published package name/version. Publish the capability package before extracting a project that depends on it. The workspace builder resolves the in-repository package locally while building this template repository.
+The application owns product behavior, dependencies, build output, tests, live-test assertions and SQL migrations. It must not implement GitHub authorization, protected-environment policy or infrastructure-provider mechanics.
 
-If a project needs persistence, configure separate Development and Production Supabase projects and public Vite variables as described in `BACKEND_STANDARD.md`. Add `supabase-data` to the project manifest, declare its package dependency and create a project-owned client adapter. Never put service-role keys or passwords in browser variables.
+## Dependencies
 
-For this repository's workflow, an authorized owner, member or collaborator first comments exactly `/validate-workspace` on an open PR, then requests its isolated Preview with `/deploy-preview` after PR validation succeeds. Preview uses synthetic data and Development values. Production is deployed only through the manual **Deploy production** Actions workflow from `main`, after explicit confirmation and successful Main validation. Post-merge automation handles Preview cleanup and validated release tagging. See [GitHub workflow operations](GITHUB_WORKFLOW.md) for the complete procedure. Ask a trusted adult to review cloud permissions, secrets and production settings.
+Declare reusable capabilities and infrastructure providers as package dependencies. Use local `file:` dependencies while developing packages in this monorepo. Keep application-specific dependencies and build tools inside the application package.
+
+The platform packages are operation executors, not application dependencies for request-time Worker code. The runtime composes the capability and host-service packages declared by the application.
+
+## Local development
+
+Install the application dependency graph and run its package scripts:
+
+```sh
+npm install --prefix packages/apps/<application-id>
+npm test --prefix packages/apps/<application-id>
+npm run build --prefix packages/apps/<application-id>
+```
+
+Use the `cw` CLI for platform operations when the application script does not already invoke it:
+
+```sh
+node packages/platform/cli/bin/cw.mjs test --app packages/apps/<application-id>
+node packages/platform/cli/bin/cw.mjs build --app packages/apps/<application-id>
+```
+
+## Deployment and data
+
+Each application has separate Preview and Production profiles. Preview uses the Development GitHub Environment and resources. Production uses the protected Production environment and requires a manual workflow dispatch from `main` with explicit confirmation.
+
+If an application needs persistence, use its package-owned migrations and the provider-neutral data capability. Configure separate Development and Production backend resources. Never put service-role keys, database passwords or other secrets in browser variables.
+
+Database migrations are explicit plan/apply operations. They are not run by build, deployment or Worker startup. Use the application migration scripts or the corresponding manual GitHub Actions workflow.
+
+## Validation coverage
+
+The package-platform validation workflow runs automatically for relevant changes. When adding an application or reusable package, update its tests and ensure the package is included in the workflow's dependency installation and test steps. See [Package validation](TESTING.md) and [GitHub Actions operations](GITHUB_WORKFLOW.md).

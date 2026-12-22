@@ -1,141 +1,74 @@
-# GitHub workflow operations
+# GitHub Actions operations
 
-This is the single operational reference for repository GitHub Actions. Other governance documents link here rather than repeating workflow triggers, validation rules, runner selection or operating procedures.
+This is the operational reference for the workflows currently maintained in this repository. It documents their triggers, validation requirements, environment boundaries and procedures.
 
 ## Workflow inventory
 
 | File | Display name | Trigger | Responsibility |
 | --- | --- | --- | --- |
-| `.github/workflows/validate-workspace.yml` | Validate workspace | Authorized `/validate-workspace` PR comment; manual `workflow_dispatch` for main validation (or compatibility PR dispatch) | Validate the exact PR HEAD or current `main` commit. |
-| `.github/workflows/deploy-preview.yml` | Deploy preview | Authorized `/deploy-preview` PR comment | Require PR validation for the exact current PR HEAD, build the prospective merge commit, deploy an isolated Preview and run smoke tests. |
-| `.github/workflows/deploy-app-preview.yml` | Deploy app preview | Authorized command `/deploy-app-preview <app>` | Authorize and deploy the exact PR revision through the shared package-app workflow, then post a success/failure summary on the PR. |
-| `.github/workflows/deploy-app.yml` | Deploy package application | Reusable `workflow_call` only | Shared Preview/Production build, Preview deployment using the authorized PR merge's platform/provider code with Development-only credentials, and Production deployment. |
-| `.github/workflows/deploy-production.yml` | Deploy production | Manual `workflow_dispatch` only | Require confirmation and Main validation for the exact current `main` SHA, then deploy through the Production environment. |
-| `.github/workflows/deploy-app-production.yml` | Deploy app production | Manual `workflow_dispatch` only | Confirm and authorize Production deployment, then call the shared package-app deployment workflow. |
-| `.github/workflows/cleanup-preview.yml` | Cleanup Preview | Automatic `pull_request_target` closed event; manual `workflow_dispatch` with a PR number | Check Cloudflare for the PR-specific Preview and delete it if it exists, regardless of PR state or marker labels. |
-| `.github/workflows/create-release-tags.yml` | Create release tags | Automatic `pull_request_target` closed event; manual `workflow_dispatch` with a merged PR number | For merged PRs to `main`, create immutable release tags only after exact-HEAD PR validation succeeds; manual dispatch retries the same checks. |
+| `.github/workflows/validate-package-platform.yml` | Validate package platform | Pull requests changing package/platform, application, test, workflow or documentation paths; pushes to `main` | Install and test platform, provider, runtime, capability and application packages; verify deployment workflow policy; build the reference applications. |
+| `.github/workflows/deploy-app-preview.yml` | Deploy app preview | Authorized `/deploy-app-preview <application-id>` PR comment | Validate the request and exact PR revision, then call the reusable application deployment workflow with the Preview profile. |
+| `.github/workflows/deploy-app-production.yml` | Deploy app production | Manual `workflow_dispatch` from `main` | Require explicit Production confirmation and successful package validation for the exact `main` commit, then call the reusable application deployment workflow. |
+| `.github/workflows/deploy-app.yml` | Deploy package application | Reusable `workflow_call` | Execute Preview or Production application test, build, deployment and live-test operations with profile-specific environment credentials. |
+| `.github/workflows/migrate-app-preview.yml` | Migrate app Preview | Manual `workflow_dispatch` from `main` | Fix the target profile to Preview and pass the selected application and explicit migration operation to the reusable migration workflow. |
+| `.github/workflows/migrate-app-production.yml` | Migrate app Production | Manual `workflow_dispatch` from `main` | Fix the target profile to Production and pass the selected application and explicit migration operation to the reusable migration workflow. |
+| `.github/workflows/migrate-app.yml` | Migrate application database | Reusable `workflow_call` | Validate the application migration contract, check the exact `main` revision and package validation, then execute the requested plan or apply operation. |
 
-Validation and Preview deployment require explicit commands; Production deployment requires manual dispatch. Preview cleanup runs automatically when a PR closes and can also be dispatched manually for any PR number, including merged PRs. Release tagging runs automatically after a validated merge to `main` and can also be manually retried from the default branch with a merged PR number. Neither workflow deploys Preview or Production.
+## Package validation
 
-## Validation check names and merge protection
+The `Validate package platform` workflow runs automatically on relevant pull-request changes and pushes to `main`. Its `package-contracts` job installs and tests the platform, provider, runtime, capability and application packages, checks deployment workflow policy, and builds Identity Hub and Idea Garden.
 
-The validation workflow creates a GitHub Check Run directly on the commit being validated:
+The GitHub check context is **`package-contracts`**. Preview and Production deployment require the latest successful `package-contracts` check for the exact source commit. The workflow is not triggered by a slash command; there is no manual package-validation comment command.
 
-- **`PR validation`** — all selected validation groups passed for the exact PR HEAD, and the PR head and base did not change during validation.
-- **`Main validation`** — all selected validation groups passed for the exact main commit, and `main` did not advance during the run.
+## Preview deployment
 
-The word *required* is not part of either check name. It is a branch-protection setting: GitHub can block merging unless a selected check has succeeded. Configure branch protection/rulesets for `main` to require the check named **`PR validation`** from **GitHub Actions**, and require the branch to be up to date. Do not select `Main validation` as the PR merge check; it is the post-merge Production prerequisite.
+1. On an open same-repository PR targeting `main`, an owner, member or collaborator comments:
 
-Checks are commit-specific. A new PR commit needs a new successful `PR validation` check. Preview and post-merge tagging look up the latest `PR validation` check on the exact PR HEAD; Production looks up `Main validation` on the exact current `main` SHA.
+   ```text
+   /deploy-app-preview <application-id>
+   ```
 
-## Running validation
+   The application selector may be the short application ID (for example, `idea-garden`) or its canonical package path (for example, `packages/apps/idea-garden`).
 
-For PR validation, comment exactly `/validate-workspace` on the open PR as an owner, member or collaborator. The workflow runs from trusted `main`, checks out the PR's exact HEAD, detects the PR diff against its merge base and creates the **PR validation** check on that HEAD. Only the exact command is accepted; extra words do not trigger it.
+2. The authorization job checks the commenter association, PR state and base, selected application contract, successful `package-contracts` check for the exact PR HEAD, and availability of a clean prospective merge commit.
+3. The reusable workflow builds and tests the exact prospective PR merge revision in the Development environment without deployment credentials.
+4. The deployment job checks out that same authorized revision, stages the validated artifact, rechecks PR HEAD/base/merge and package validation, and deploys with Development credentials. The Preview deployment lock serializes deployments.
+5. App-owned live tests run against the deployed application without deployment credentials. The command posts a PR comment with the result, source revision, Preview URL and job outcomes.
 
-For Main validation, open **Actions → Validate workspace → Run workflow**, keep the workflow ref set to `main`, and leave `pr_number` blank. The check is attached to the exact main SHA selected by the dispatch. The optional PR-number dispatch input remains available as a compatibility/manual path, but the supported PR command is `/validate-workspace`.
+The Preview deployment step runs platform/provider/application code from the PR merge revision and receives Development credentials. The deployed application also receives its declared Development runtime bindings. Keep Development credentials and data isolated, least-privilege and safe for PR-controlled code. GitHub environment separation is not a sandbox.
 
-Fork PRs are not currently eligible; the PR branch must be in this repository. Downstream actions use the most recently created matching check for the same commit.
+## Production deployment
 
-## Preview procedure
+1. Open **Actions → Deploy app production → Run workflow** and set the workflow ref to `main`.
+2. Select the application and set `confirm_production` to `true`.
+3. The entry point requires a successful `package-contracts` check for the exact `main` commit.
+4. The reusable workflow enters the protected Production environment, tests and builds that exact commit without deployment credentials, rechecks `main` and package validation, deploys with Production credentials, and runs app-owned live tests without deployment credentials.
 
-1. Comment exactly `/validate-workspace` and wait for **PR validation** to succeed on the current PR HEAD.
-2. Comment exactly `/deploy-preview` on the open PR as an owner, member or collaborator.
-   Requests for the same PR are serialized: an active deployment is not cancelled, and the exact-head freshness checks reject stale work.
-3. The workspace Preview workflow independently verifies the current PR HEAD and deploys with trusted configuration. The package-app Preview workflow uses `/deploy-app-preview <app>` and delegates to the reusable package-app workflow. It builds and tests the exact prospective merge revision without deployment credentials, then installs its application dependencies without credentials and deploys the validated artifact using the platform/provider code from that same PR merge revision. Only the deployment step receives Development credentials. The workflow rechecks the exact PR HEAD, base and merge revisions immediately before deployment. The command posts a success/failure PR comment with the application, source revision, Preview URL (when available), and job outcomes.
-4. Verify the PR-specific Preview URL with synthetic, disposable data. Resource and security details are in [PR Preview environment](PREVIEW_ENVIRONMENT.md). The report job requests both `issues: write` and `pull-requests: write` to publish its result comment on the PR. Because the `issue_comment` workflow is loaded from `main`, a run before this PR merges still uses the default-branch permission set; the updated pull-request permission must be verified by a new Preview command after merge.
-5. When the PR closes, **Cleanup Preview** checks Cloudflare for the PR-specific Preview and deletes it if present. If the automatic close-event run cannot start or complete, dispatch **Cleanup Preview** manually from the default branch and supply the PR number. This also works for already-merged PRs; cleanup does not depend on PR state or marker labels.
+Production deployment is manual. The Production GitHub Environment's required reviewers remain an additional approval boundary.
 
-## Production procedure
+## Database migrations
 
-Production deployment is never automatic.
+Use **Migrate app Preview** or **Migrate app Production** from **Actions**, with the workflow ref set to `main`. Select the application and `plan` or `apply`. Enter `PLAN` for a plan or `MIGRATE` to apply.
 
-1. Merge only after the exact PR HEAD has a successful **PR validation** check and branch protection accepts it.
-2. After merge, dispatch **Validate workspace** from `main` with `pr_number` blank.
-3. Wait for **Main validation** to succeed on the exact current main commit.
-4. Dispatch **Deploy production** from `main` and set `confirm_production` to `true`.
-5. Production independently checks **Main validation**, checks main freshness before changing Worker secrets and again before deployment, then runs the configured smoke test. GitHub Production environment approvals remain in force.
+Each entry point fixes the target profile. The reusable migration workflow verifies the application migration declaration, checks that `main` has not advanced, requires successful exact-commit `package-contracts` validation, and uses the selected environment's `DATA_DATABASE_URL`. Plan is read-only. Apply is explicit and serialized; Production applies remain subject to Production environment approval.
 
-Package-app Production is separate from the workspace Worker Production workflow. Dispatch **Deploy app production** from `main`, select the application, and set `confirm_production` to `true`. The entry point requires successful `package-contracts` validation for the exact main commit, then calls the shared package-app deployment workflow. Build, deploy and live-test run in one protected Production job; credentials are mapped only to the deployment step.
+## Environment configuration
 
-Package-app database migrations have separate **Migrate app Preview** and **Migrate app Production** manual entry points. Each fixes its profile (Development or Production) and calls the same reusable migration executor. Select the application and operation, then enter `PLAN` or `MIGRATE` as confirmation. Production applies remain subject to the Production environment's required reviewers. The shared executor rechecks the exact main commit and successful package validation before accessing the selected environment's `DATA_DATABASE_URL`.
+Populate Development and Production independently. Use separate least-privilege Cloudflare tokens and separate backend resources. Values below are profile-specific; the same variable/secret names are used in both GitHub Environments.
 
-## Package application environment configuration
-
-The package-app Preview and Production workflows use the same unprefixed names in separate GitHub Actions environments:
-
-| Setting | Type | Used by |
-| --- | --- | --- |
-| `CLOUDFLARE_ACCOUNT_ID` | Variable | Both |
-| `CLOUDFLARE_API_TOKEN` | Secret | Both; use separate least-privilege tokens |
-| `SUPABASE_URL` | Variable | Both |
-| `SUPABASE_PUBLISHABLE_KEY` | Variable | Both |
-| `TURNSTILE_SITE_KEY` | Variable | Both |
-| `IDENTITY_HUB_URL` | Variable | Both |
-| `IDENTITY_HUB_HOST` | Variable | Both |
-| `IDENTITY_COOKIE_DOMAIN` | Variable | Both |
-| `IDENTITY_ALLOWED_APP_ORIGINS` | Variable | Both; JSON array |
-| `IDENTITY_COOKIE_SECRET` | Secret | Both |
-| `TURNSTILE_SECRET_KEY` | Secret | Both |
-| `TURNSTILE_SESSION_SECRET` | Secret | Both |
-| `SUPABASE_SERVICE_ROLE_KEY` | Secret | Both |
-
-Populate `Development` and `Production` independently. Restrict both environments to deployments from `main`; keep required reviewers on `Production`. The issue-comment Preview workflow is loaded from the default branch, so its run ref is `main` even though the reusable workflow checks out the authorized PR merge revision. Package-app Preview intentionally runs PR-controlled platform/provider deployment code with Development credentials, but only in the deployment step; build, test and dependency installation run without deployment credentials. Development credentials and backing services must be isolated and safe for PR-controlled code.
-
-Map the previous repository settings as follows, then remove the old prefixed entries after verifying both environments:
-
-- `DEVELOPMENT_VITE_SUPABASE_URL` → Development `SUPABASE_URL`
-- `DEVELOPMENT_VITE_SUPABASE_PUBLISHABLE_KEY` → Development `SUPABASE_PUBLISHABLE_KEY`
-- `DEVELOPMENT_VITE_TURNSTILE_SITE_KEY` → Development `TURNSTILE_SITE_KEY`
-- `DEVELOPMENT_IDENTITY_COOKIE_SECRET` → Development `IDENTITY_COOKIE_SECRET`
-- `DEVELOPMENT_TURNSTILE_SECRET_KEY` → Development `TURNSTILE_SECRET_KEY`
-- `DEVELOPMENT_TURNSTILE_SESSION_SECRET` → Development `TURNSTILE_SESSION_SECRET`
-- `DEVELOPMENT_SUPABASE_SERVICE_ROLE_KEY` → Development `SUPABASE_SERVICE_ROLE_KEY`
-- `PRODUCTION_VITE_SUPABASE_URL` → Production `SUPABASE_URL`
-- `PRODUCTION_VITE_SUPABASE_PUBLISHABLE_KEY` → Production `SUPABASE_PUBLISHABLE_KEY`
-- `PRODUCTION_VITE_TURNSTILE_SITE_KEY` → Production `TURNSTILE_SITE_KEY`
-- `PRODUCTION_IDENTITY_COOKIE_SECRET` → Production `IDENTITY_COOKIE_SECRET`
-- `PRODUCTION_TURNSTILE_SECRET_KEY` → Production `TURNSTILE_SECRET_KEY`
-- `PRODUCTION_TURNSTILE_SESSION_SECRET` → Production `TURNSTILE_SESSION_SECRET`
-- `PRODUCTION_SUPABASE_SERVICE_ROLE_KEY` → Production `SUPABASE_SERVICE_ROLE_KEY`
-
-The former repository-level `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` must be replaced with separate values in each environment. Do not simply duplicate a broad token: scope the Development token to Preview resources and the Production token to Production resources. Set the identity routing values as follows:
-
-| Variable | Development | Production |
+| Setting | Development | Production |
 | --- | --- | --- |
 | `IDENTITY_HUB_URL` | `https://identity-hub-preview.quriospace.workers.dev` | `https://identity-hub.quriospace.workers.dev` |
 | `IDENTITY_HUB_HOST` | `identity-hub-preview.quriospace.workers.dev` | `identity-hub.quriospace.workers.dev` |
 | `IDENTITY_COOKIE_DOMAIN` | `quriospace.workers.dev` | `quriospace.workers.dev` |
 | `IDENTITY_ALLOWED_APP_ORIGINS` | `["https://idea-garden-preview.quriospace.workers.dev"]` | `["https://idea-garden.quriospace.workers.dev"]` |
 
-Keep `PREFERRED_RUNNER` as a repository variable. This PR does not change the workspace-wide Preview, Production, cleanup or migration workflow configuration.
+Configure these as GitHub **variables** in both environments: `CLOUDFLARE_ACCOUNT_ID`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `TURNSTILE_SITE_KEY`, `IDENTITY_HUB_URL`, `IDENTITY_HUB_HOST`, `IDENTITY_COOKIE_DOMAIN` and `IDENTITY_ALLOWED_APP_ORIGINS`.
 
-## Preview cleanup and release tags
+Configure these as GitHub **secrets** in both environments: `CLOUDFLARE_API_TOKEN`, `IDENTITY_COOKIE_SECRET`, `TURNSTILE_SECRET_KEY`, `TURNSTILE_SESSION_SECRET`, `SUPABASE_SERVICE_ROLE_KEY` and `DATA_DATABASE_URL`. Application/backend secrets are consumed only by the application or operation that declares them; `DATA_DATABASE_URL` is used for migrations.
 
-**Cleanup Preview** is a standalone workflow. It runs automatically whenever a PR closes and also supports manual dispatch with a PR number. The workflow checks the actual Cloudflare Preview named `pr-<number>` by attempting an idempotent delete: an existing Preview is removed, while an already-absent Preview is treated as a successful no-op. PR open/merged state and marker labels do not gate cleanup. The workflow removes stale Preview marker labels after the Cloudflare check.
-
-**Create release tags** is a separate workflow. It runs automatically when a PR is closed after being merged into `main`, and can be manually dispatched from the default branch with that merged PR number to retry a missed run. Both paths require the latest successful **PR validation** check for the exact merged PR HEAD and verify that the merge commit is in `main`. The trusted release-tagging script examines only the selected merge commit's release-request changes: if there are no new requests, it exits successfully without creating tags; already-created tags at that same commit are handled idempotently; existing tags are never moved.
-
-Neither workflow deploys Preview or Production. Release tags are immutable; release requests are append-only. See [Versions and releases](VERSIONING.md).
+Keep Production environment approval enabled. Do not pass deployment credentials to application build, test or live-test commands. Only the deployment operation receives the secrets it requires.
 
 ## Runner selection
 
-Every job in the validation, Preview, Production, Preview cleanup and release-tagging workflows uses this expression:
-
-```yaml
-runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
-```
-
-To use a self-hosted runner, add a **repository variable** (not a secret) under **Settings → Secrets and variables → Actions → Variables**:
-
-- Name: `PREFERRED_RUNNER`
-- Value: `self-hosted`
-
-The runner must be registered to this repository (or an accessible organization runner group), online, and have the standard `self-hosted` label. GitHub's default self-hosted labels also identify its OS and architecture, but this workflow currently passes one label string, so the configured value must match a label on an eligible runner. Leave the variable unset or empty to use GitHub-hosted `ubuntu-latest`.
-
-**Security warning:** this is a global runner choice. It routes validation, untrusted PR-controlled builds, Preview deployment, Production deployment and post-merge jobs to the selected runner. Deployment jobs can receive Cloudflare credentials and Production secrets. Do not use a personal workstation or a persistent runner with access to personal files, credentials or sensitive internal networks. Use an isolated, least-privilege, preferably ephemeral runner with restricted network access and clean state between jobs. Restrict who can change the repository variable and who can dispatch deployment workflows.
-
-A single self-hosted runner executes only one job at a time, so the parallel validation groups will queue and take longer. The Playwright install step uses Linux system dependencies on Linux and the standard browser install on macOS. Linux and macOS self-hosted runners are supported; the runner must have a compatible architecture and enough disk space for Node dependencies and browser downloads. A runner that is offline, inaccessible, or lacks the requested label leaves jobs queued. There is deliberately no automatic cross-runner fallback.
-
-## Bootstrap and testing
-
-A workflow using `issue_comment` must exist on the default branch to receive comment events. For a controlled pre-merge Preview test, temporarily add only the required Preview entry point, reusable deployment workflow and helper scripts to `main` in a clearly labelled bootstrap commit. Do not reset or force-push `main`. A bootstrap commit advances the PR base: merge that commit into the feature branch without rewriting shared history, resolve any overlap in favor of the complete feature-branch implementation, and verify that GitHub reports the PR mergeable before requesting Preview. The Preview authorization gate requires successful `package-contracts` validation for the exact current PR HEAD and a clean prospective merge revision. Because the package-platform validation workflow also runs on `main` pushes, a partial bootstrap commit can trigger a full validation run before the platform packages are present; that failure is a bootstrap limitation, not evidence that the complete PR validation passed. If the bootstrap files are also part of the feature PR, do not revert the bootstrap commit after the PR is merged: that would remove the newly merged workflows and scripts. Revert only bootstrap-only changes that are not included in the merged PR. Test Preview only against the intended isolated PR Preview resources. Never test Production deployment or cleanup against live resources without an explicit approved test plan.
+Jobs use the repository variable `PREFERRED_RUNNER` when set, otherwise `ubuntu-latest`. A self-hosted runner must be isolated, least-privilege and clean between jobs. Do not use a personal workstation or a persistent runner with access to personal files, credentials or sensitive internal networks. The selected runner is used for validation and deployment jobs, so its security posture must account for both PR-controlled build/test code and credentialed deployment steps.

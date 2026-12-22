@@ -1,7 +1,0 @@
-{
-  "name": "@creator-workspace/learning-assistant",
-  "version": "0.1.0",
-  "type": "module",
-  "exports": { ".": "./client/index.ts" },
-  "files": ["client"]
-}

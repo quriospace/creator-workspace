@@ -1,5 +1,5 @@
 # UI framework standard
 
-New interactive projects use React 19, TypeScript 5 and Vite 7. Small/static pages may remain HTML/CSS/JS. The default starter has no optional backend SDK. Supabase is added only when a project opts into the versioned `supabase-data` package and supplies its own client adapter.
+Deployable UI applications live under packages/apps and own their UI source, dependencies, build scripts and browser tests. React 19, TypeScript 5 and Vite 7 are the default for new interactive applications. Small/static pages may remain HTML/CSS/JS. Backend SDKs and capabilities are opt-in package dependencies.
 
-Every project owns its build command and dependencies. Its build emits a portable `dist/` artifact containing UI assets, `project.json` and an optional self-contained `server.js`. The workspace assembler combines built artifacts and serves UI at `/projects/<id>/`; it does not compile project source. Browser variables are public. Use Playwright for interactive session-time verification and selected regression tests; do not create a permanent UI test for every change.
+Every app build emits a portable dist artifact. The platform consumes the artifact and declared Worker source; it does not compile app source or assemble a multi-project site. Browser variables are public. Secrets belong in Worker runtime bindings and must never be embedded in the artifact.

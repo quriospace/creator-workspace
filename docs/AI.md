@@ -9,7 +9,7 @@ The package-based runtime remains AI-agnostic.
 - Applications own domain prompts, domain data selection, user-facing workflows and explicit persistence decisions. They call the AI capability from server-side handlers and must not let browsers choose the model or trusted system instructions.
 - The platform runtime only composes declared capabilities and host services; it contains no AI-specific behavior.
 
-The package-based path uses Native Workers AI role-based messages and does not add an AI SDK dependency. The earlier `capabilities/ai-inference` and experimental `capabilities/ai` implementations are historical/legacy workspace code; package-based apps use the new provider and capability packages.
+The maintained inference adapter uses Native Workers AI role-based messages and does not add an AI SDK dependency.
 
 ## Shared response contract
 

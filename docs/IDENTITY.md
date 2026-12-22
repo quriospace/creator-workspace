@@ -42,7 +42,7 @@ Each consumer Worker forwards the cookie to the Hub through a Cloudflare Worker 
 
 The Hub validates every access token through the identity provider before returning a minimal user profile. If the token expires, the consumer app sends the browser to the Hub; the Hub restores or refreshes its own session, renews the cookie and returns the user to the requesting app. Consumer apps re-check identity on page load and when the page regains focus.
 
-All participating applications must be HTTPS subdomains of the configured shared cookie domain. Development uses `quriospace.workers.dev`; Production can use a custom shared domain. The Hub's redirect endpoint permits only exact HTTPS origins in `IDENTITY_ALLOWED_APP_ORIGINS`.
+All participating applications must be HTTPS subdomains of the configured shared cookie domain. Development uses `quriospace.workers.dev`; Production can use a custom shared domain. The Hub's redirect endpoint permits only exact HTTPS origins in `IDENTITY_ALLOWED_APP_ORIGINS`. Preview and Production currently use separate Identity Hub Workers under the same `quriospace.workers.dev` parent domain, so they must not share a cookie name. Preview uses `IDENTITY_COOKIE_NAME=cw_identity_preview` in both Identity Hub and consumer Workers; Production uses the default `cw_identity` name. This prevents one environment from overwriting or attempting to decrypt the other's shared session cookie.
 
 ## Security boundaries
 

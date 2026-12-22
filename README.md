@@ -1,19 +1,38 @@
 # Creator Workspace Kit
 
-Agent-first GitHub template for independent creator applications and reusable capabilities. The target application model is package-based: apps own product code, build scripts, tests and migrations; platform packages execute declared operations; providers implement infrastructure adapters; runtime composes request-time capabilities.
+A package-based platform for independently built and deployed applications.
 
-Read [Creator Workspace package architecture](docs/CREATOR_WORKSPACE_ARCHITECTURE.md), [Platform operations](docs/PLATFORM_OPERATIONS.md), [Application-owned data](docs/DATA.md) and [Package-based applications](docs/PACKAGE_BASED_APPLICATIONS.md).
+## Package layout
 
-## Package-based application system
+- `packages/apps/` — independently deployable applications.
+- `packages/capabilities/` — reusable, provider-neutral application capabilities.
+- `packages/providers/` — infrastructure-specific and host-service implementations.
+- `packages/platform/` — operation contracts, build, deployment, testing, migrations and the `cw` CLI.
+- `packages/runtime/` — request-time composition of application capabilities and host services.
 
-- `packages/apps/` contains independent applications.
-- `packages/platform/` contains contracts, build, deployment, testing, migrations and CLI packages.
-- `packages/runtime/` composes capabilities at request time.
-- `packages/capabilities/` contains reusable application features.
-- `packages/providers/` contains infrastructure and host-service adapters.
+Applications own product behavior, dependencies, builds, tests, deployment declarations and migrations. Platform packages execute declared operations; providers implement infrastructure behavior. GitHub Actions owns source authorization, protected environments, concurrency and credential delivery.
 
-Applications expose `cw` operations through their own npm scripts. Preview maps to Development resources; Production uses a separate protected GitHub Environment. Database migrations are explicit plan/apply operations.
+## Applications
 
-## Legacy workspace project pipeline
+- Identity Hub
+- Idea Garden
 
-The existing `projects/`, `capabilities/`, `platform/`, `scripts/`, `schemas/`, `kit/` and `releases/` pipeline remains separate during migration. Its workflows and operational procedures are documented in the legacy governance files. Package applications do not need to adopt its project registry, portfolio catalogue or shared-Worker conventions.
+Each application is independently deployed as a Cloudflare Worker with separate Preview and Production profiles.
+
+## Documentation
+
+- [Agent instructions](AGENTS.md) — repository-wide contributor rules and security boundaries.
+- [Package architecture](docs/CREATOR_WORKSPACE_ARCHITECTURE.md) — package responsibilities, contracts and runtime composition.
+- [Platform operations](docs/PLATFORM_OPERATIONS.md) — CLI, artifacts, operation results and provider execution.
+- [Application-owned data](docs/DATA.md) — data ownership and migration semantics.
+- [Central identity](docs/IDENTITY.md) — shared authentication and session architecture.
+- [Application AI](docs/AI.md) — AI capability, provider and Idea Garden implementation.
+- [Turnstile](docs/TURNSTILE.md) — shared anti-abuse challenge flow and configuration.
+- [Consumer setup](governance/CONSUMER_SETUP.md) — create and configure an application package.
+- [GitHub Actions operations](governance/GITHUB_WORKFLOW.md) — workflow triggers, authorization and environment procedures.
+- [Package validation](governance/TESTING.md) — automated and local validation.
+- [Session playbook](governance/SESSION_PLAYBOOK.md) — task execution and documentation practices.
+
+Optional local Git helpers are documented in [tools/local/git](tools/local/git/README.md). They are developer conveniences, not CI or platform dependencies.
+
+All repository changes go through task branches and pull requests.
