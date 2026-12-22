@@ -38,6 +38,10 @@ test("workspace and package commands share one validation workflow", () => {
   assert.ok(validation.includes("scope-changed"));
   assert.ok(validation.includes("skip-dependents"));
   assert.ok(!validation.includes("validate-packages.yml"));
+  assert.ok(validation.includes("validation_mode:"));
+  assert.ok(validation.includes("validationMode===\"workspace\""));
+  assert.ok(!validation.includes("target_sha"));
+  assert.ok(validation.includes("Package validation CLI is not present on this bootstrap main revision"));
 });
 
 test("Preview authorization rejects closed issues, untrusted authors and near-match commands", () => {
