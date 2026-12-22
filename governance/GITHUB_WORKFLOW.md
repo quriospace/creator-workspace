@@ -68,6 +68,9 @@ For Main validation, open **Actions → Validate workspace → Run workflow**, k
 
 Fork PRs are not currently eligible; the PR branch must be in this repository. Downstream actions use the most recently created matching check for the same commit.
 
+
+The `cw` executable is a thin entrypoint. Argument parsing, package validation, application discovery, operation execution, and output/error handling are separated into CLI modules under `packages/platform/cli/src/`; the orchestration package exports package validation from its public index rather than from the application-workflow module.
+
 ## Preview procedure
 
 1. Comment exactly `/validate-workspace` and wait for the package-based full-workspace validation check to succeed on the current PR HEAD.
