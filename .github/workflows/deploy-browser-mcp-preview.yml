@@ -37,7 +37,7 @@ jobs:
             let items=await checks(),must=latest(items,"Package validation: required tier");
             if(!must||must.status!=="completed"||must.conclusion!=="success"||baseOf(must)!==pr.base.sha){
               const running=must&&must.status!=="completed"&&baseOf(must)===pr.base.sha?must:null;
-              if(!running)await github.rest.actions.createWorkflowDispatch({...repo,workflow_id:"validate-packages.yml",ref:"main",inputs:{variant:"must",pr_number:String(pr.number)}});
+              if(!running)await github.rest.actions.createWorkflowDispatch({...repo,workflow_id:"validate-workspace.yml",ref:"main",inputs:{variant:"must",validation_mode:"package",pr_number:String(pr.number)}});
               const deadline=Date.now()+25*60*1000;let ok=false;
               while(Date.now()<deadline){
                 const current=(await github.rest.pulls.get({...repo,pull_number:pr.number})).data;
