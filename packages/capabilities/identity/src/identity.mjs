@@ -84,11 +84,13 @@ export function createIdentityClient({ identityHubUrl, fetcher = fetch, sessionP
 export function createIdentitySessionHandler() {
   return async function handleIdentitySession(request, env) {
     if (request.method !== "GET") return Response.json({ error: "Method not allowed." }, { status: 405 });
+    const cookieName = env.IDENTITY_COOKIE_NAME || "cw_identity";
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(cookieName)) return Response.json({ error: "The shared identity cookie name is invalid." }, { status: 503, headers: { "cache-control": "no-store" } });
     const cookieHeader = request.headers.get("cookie") || "";
     let encryptedToken = "";
     for (const part of cookieHeader.split(";")) {
       const separator = part.indexOf("=");
-      if (separator >= 0 && part.slice(0, separator).trim() === "cw_identity") { encryptedToken = part.slice(separator + 1).trim(); break; }
+      if (separator >= 0 && part.slice(0, separator).trim() === cookieName) { encryptedToken = part.slice(separator + 1).trim(); break; }
     }
     const routeHeaders = { "cache-control": "no-store" };
     if (!encryptedToken) return Response.json({ user: null }, { headers: routeHeaders });
@@ -96,7 +98,7 @@ export function createIdentitySessionHandler() {
     const hubHost = String(env.IDENTITY_HUB_HOST || "");
     if (!/^[a-z0-9.-]{1,253}$/i.test(hubHost)) return Response.json({ error: "The shared identity service host is not configured." }, { status: 503, headers: routeHeaders });
     try {
-      const hubRequest = new Request("https://" + hubHost + "/api/session", { headers: { cookie: "cw_identity=" + encryptedToken } });
+      const hubRequest = new Request("https://" + hubHost + "/api/session", { headers: { cookie: cookieName + "=" + encryptedToken } });
       const response = await env.IDENTITY_HUB.fetch(hubRequest);
       return new Response(response.body, { status: response.status, statusText: response.statusText, headers: response.headers });
     } catch {

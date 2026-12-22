@@ -159,3 +159,22 @@ test("consumer Worker session handler does not contact the Hub without a cookie"
   });
   assert.deepEqual(await response.json(), { user: null });
 });
+
+test("consumer Worker forwards the environment-specific Preview identity cookie name", async () => {
+  let forwarded;
+  const handler = (await import("../src/index.mjs")).createIdentitySessionHandler();
+  const response = await handler(new Request("https://app.example.test/api/identity/session", {
+    headers: { cookie: "cw_identity=production-cookie; cw_identity_preview=preview-cookie" }
+  }), {
+    IDENTITY_COOKIE_NAME: "cw_identity_preview",
+    IDENTITY_HUB_HOST: "identity-hub-preview.example.test",
+    IDENTITY_HUB: {
+      fetch: async request => {
+        forwarded = request;
+        return Response.json({ user: null });
+      }
+    }
+  });
+  assert.equal(response.status, 200);
+  assert.equal(forwarded.headers.get("cookie"), "cw_identity_preview=preview-cookie");
+});

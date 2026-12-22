@@ -1,63 +1,98 @@
 # Platform operations
 
-The package platform is operated from an application package. Install the app's declared dependencies, then use its npm scripts or the `cw` CLI.
+The package platform is operated through an application package and the `cw` CLI. Application packages own their build, tests, manifest, deployment declaration and migration declaration. The platform owns reusable operation contracts and execution.
 
-## Local operations
+## Package boundaries
 
-From the repository root, install the selected app and its platform dependencies:
+- **Registry** discovers and validates application/package manifests, resolves application selectors and derives local package dependency relationships.
+- **Operation packages** implement build, test, live-test, deployment and migration behavior. They do not depend on GitHub or the registry.
+- **Orchestration** coordinates named application workflows and package validation. It owns canonical stage order and aggregate operation results, not the underlying operations.
+- **CLI** is the public command adapter. GitHub Actions remains responsible for event authorization, exact revision checks, permissions, environments, approvals, concurrency and artifacts.
+
+See [Platform orchestration](PLATFORM_ORCHESTRATION.md) for dependency direction and public package boundaries.
+
+## Local commands
+
+From an application package after installing its declared dependencies:
 
 ```sh
-npm install --prefix packages/apps/idea-garden
-```
-
-Run application tests and build:
-
-```sh
+npm exec --prefix packages/apps/idea-garden -- cw apps list
 npm exec --prefix packages/apps/idea-garden -- cw test
 APP_CONFIG_IDENTITY_HUB_URL=https://identity-hub-preview.quriospace.workers.dev \
   npm exec --prefix packages/apps/idea-garden -- cw build
 ```
 
-The app owns its build script, test files and Worker source. `cw` writes append-only operation lifecycle events to `.creator-workspace/operations.jsonl` (override with `CW_OPERATION_JOURNAL`, which must remain inside the application package) and writes a structured failure result when `--result-file` is supplied. This is an audit/recovery record, not an automatic retry engine: inspect the last event and rerun only after confirming the operation is safe to repeat.
+The CLI resolves applications from the repository's declared application roots. `cw apps list` displays discovered applications; `cw apps resolve --app <id-or-path>` validates and resolves one. Build and test commands can target one application; `--all` is limited to sequential build and local-test operations.
 
-The platform runs declared commands, filters build environment variables to the app's explicit allowlist and inspects the artifact and every declared deployment source directory for missing entries, symlinks and prohibited secret/config paths. Worker source directories packaged by Wrangler are declared as `creatorWorkspace.deployment.sourceDirectories` and are included alongside `dist/` in Preview artifacts.
+The CLI loads `.env` by default or a selected file with `--env-file`. Shell variables take precedence. Environment files must be regular, non-symlink files and must not be committed. Build commands receive only the app's declared build-environment allowlist.
 
-## Deployments
+## Named workflows
 
-Build first without deployment credentials. Then deploy the artifact with an explicit profile:
+The deploy workflow has one canonical sequence:
 
-```sh
-npm run deploy:preview --prefix packages/apps/idea-garden
-npm run deploy:production --prefix packages/apps/idea-garden
+```text
+prepare: test -> build
+deploy:  deploy the prepared artifact
+verify:  live test
+all:     prepare -> deploy -> verify
 ```
 
-The deploy script builds and then invokes `cw deploy --profile <profile> --artifact dist`. The deployment operation consumes an already-built artifact; it does not run an application build or lifecycle hook while deployment credentials are present.
-
-The Cloudflare deployment provider owns Wrangler configuration/invocation and the Worker publication sequence. When runtime secrets are declared, it stages the Worker without public entry points, installs declared secrets through Wrangler stdin, then deploys the original configuration to activate the intended endpoint. Secret-installation failure prevents activation. Activation failure triggers an unpublished redeploy attempt. If rollback also fails, the operation reports a critical condition and the operator must disable the Worker endpoint and routes immediately. This is not an atomic Cloudflare transaction: inspect the operation result before retrying and do not interpret a failed operation as proof that Cloudflare made no changes.
-
-Profiles are exactly `preview` and `production`. Their GitHub Environment mapping, source-revision checks, authorization, credential delivery and deployment procedures are defined in [GitHub Actions operations](../governance/GITHUB_WORKFLOW.md). The application manifest declares provider config paths, runtime binding allowlists and deployment source directories; credentials are not stored in the manifest.
-
-## Live tests
-
-Set `APP_BASE_URL` to the deployed HTTPS URL and run:
+Run all stages locally:
 
 ```sh
-APP_BASE_URL=https://idea-garden-preview.quriospace.workers.dev \
-  npm run test:live:preview --prefix packages/apps/idea-garden
+cw workflow deploy --app idea-garden --profile preview
 ```
 
-The platform loads the app-owned live-test module for the selected profile. Live tests run without deployment credentials and must return a verified result. They should validate the exact deployed source revision, app health, protected routes and critical application behavior. See [Browser verification and Playwright](../governance/PLAYWRIGHT.md) for browser-test ownership and safety.
+GitHub runs the same stages in separate jobs:
 
-## Database migrations
+```sh
+cw workflow deploy --stage prepare --app idea-garden --profile preview
+cw workflow deploy --stage deploy --app idea-garden --profile preview --artifact packages/apps/idea-garden/dist
+cw workflow deploy --stage verify --app idea-garden --profile preview
+```
 
-Migrations are explicit plan/apply operations, separate from build, deploy and Worker startup. The platform discovers SQL files, validates names and numeric order, rejects symlinks, computes checksums, compares source files with the applied ledger, rejects missing/changed applied files, builds the plan and sequences pending migrations.
+Build/test and live verification run without deployment credentials. Only the deploy stage receives the selected GitHub Environment's credentials. GitHub transfers the prepared artifact and rechecks the exact PR or main revision before deployment.
 
-The Supabase migrations provider supplies PostgreSQL-specific connection handling, schema-scoped advisory locking, ledger reads, schema/ledger creation during apply, and one-migration transactions with atomic checksum recording. The Supabase Data provider remains the runtime Data API adapter; it does not own migration execution.
+Migrations are explicit plan/apply operations and are separate from build, deploy and Worker startup:
 
-The provider exposes `withLock({ connectionString, schema, mode }, callback)`. If connection preflight cannot reach PostgreSQL, the diagnostic explains endpoint reachability and recommends the Supabase Session pooler connection string when direct connectivity is unavailable (for example, on IPv4-only runners). The callback receives only `readApplied()` and `applyMigration(migration)`. Plan mode does not create schemas or ledger tables. Apply is serialized and each migration plus its checksum is committed transactionally. Applied migration files are immutable; add a new migration rather than editing one already applied. Application-owned schema and data-access security are documented in [Application-owned data](DATA.md).
+```sh
+cw workflow migrate plan --app idea-garden --profile preview
+cw workflow migrate apply --app idea-garden --profile preview
+```
 
-## Structured results and contracts
+## Package validation
 
-Every operation emits a JSON result containing operation, application ID, profile where applicable, source revision, status, timestamps, data and normalized diagnostics. The CLI can emit compact JSON with `--json` or write a result file with `--result-file`. Result payloads must never contain credential values.
+Each package may declare `creatorWorkspaceValidation.watch` and named `groups` in its `package.json`. The registry validates declarations, discovers local `file:` dependency edges and selects changed packages plus transitive dependents. The `all` tier is derived as the deduplicated union of declared groups; it is not repeated in manifests.
 
-`@creator-workspace/platform-contracts` is the root contract dependency for platform packages and providers. It exports versioned application/provider manifest validation, the `preview`/`production` profile vocabulary, operation kinds, normalized requests and contexts, artifact descriptors, normalized operation results/diagnostics, typed platform errors, and deployment/migration/runtime provider interface validators. The package root also publishes TypeScript declarations. Operation packages own execution; the contracts package owns stable shapes and validation rules.
+```sh
+cw validate packages --contracts-only
+cw validate packages --variant must
+cw validate packages --variant browser
+cw validate packages --variant all
+cw validate packages --package @creator-workspace/platform-contracts
+cw validate packages --scope changed --base <base-sha> --head <head-sha>
+```
+
+Changed-scope validation requires both exact revisions and fails closed if Git cannot compare them. Unknown changed paths select every package rather than silently skipping validation.
+
+The GitHub workflow supports PR validation checks, trusted `/validate-workspace` and `/validate-package` comments, and manual dispatch. Exact triggers, check names and environment policy are documented in [GitHub Actions operations](../governance/GITHUB_WORKFLOW.md).
+
+## Deployment security
+
+Preview builds and tests the exact prospective PR merge revision without deployment credentials. The deployment job uses that same revision, rechecks PR HEAD/base/merge and successful exact-HEAD validation, then deploys with isolated Development credentials. This deliberately trusts authorized same-repository PR code with Development credentials. Keep Development credentials, Workers and data isolated from Production and least-privilege.
+
+Production runs only from the exact validated `main` revision inside the protected Production environment. It requires explicit dispatch confirmation and the environment's approval boundary. Build, tests and live tests do not receive deployment credentials.
+
+The Cloudflare deployment provider stages Workers without public entry points when runtime secrets are declared, installs secrets through Wrangler stdin, and then activates the original configuration. This is not an atomic Cloudflare transaction; inspect structured results before retrying. A failed rollback requires immediate operator action to disable the Worker endpoint and routes.
+
+## Results and operation journal
+
+Every operation returns a structured result with operation, application ID, profile where applicable, source revision, status, timestamps, data and normalized diagnostics. Use `--json` for compact output or `--result-file` to write a result. Results must never contain credential values.
+
+The CLI writes append-only lifecycle events to `.creator-workspace/operations.jsonl` within the application package. This is an audit/recovery record, not an automatic retry engine. Inspect the last event and confirm an operation is safe to repeat before retrying.
+
+## Generic GitHub command adapter
+
+An authorized contributor can comment on an open same-repository PR with a single-line command beginning `cw ` or `/cw `. The workflow checks out the exact PR HEAD, resolves one application through the CLI, installs that application's dependency graph without credentials, and then executes the command with the Development GitHub Environment. The CLI parses quoting and arguments; the workflow never evaluates the comment as shell code.
+
+Manual dispatch accepts the same command text but is restricted to main, uses the Production GitHub Environment and requires explicit confirmation. Profile-aware commands are pinned by the CLI to `preview` for PR comments or `production` for manual dispatch; a conflicting explicit profile is rejected. The workflow reports the structured result and whether the PR HEAD changed during execution. A changed HEAD is reported, not used as an automatic abort or retry condition.
