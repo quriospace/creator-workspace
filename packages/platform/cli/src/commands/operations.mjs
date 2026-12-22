@@ -1,3 +1,4 @@
+import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { discoverApplications, resolveApplication } from "@creator-workspace/platform-registry";
 import { runApplicationWorkflow } from "@creator-workspace/platform-orchestration";
