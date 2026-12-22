@@ -28,12 +28,25 @@ async function waitForProtectedAsset(request,pathname) {
   throw new Error(pathname+" was not protected by the access gate after waiting for edge readiness. Last response: "+last+".");
 }
 
+async function waitForProtectedApi(request,pathname) {
+  let last="no response";
+  for(let attempt=0;attempt<30;attempt++){
+    try {
+      const response=await request(pathname,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({title:"Community garden",note:"Shared planting tools"})});
+      last="HTTP "+response.status+(response.body?"; "+response.body.slice(0,160):"");
+      if(response.status===403)return response;
+    } catch(error) { last=error.message; }
+    if(attempt<29)await new Promise(resolve=>setTimeout(resolve,1000));
+  }
+  throw new Error(pathname+" was not protected by the access gate after waiting for edge readiness. Last response: "+last+".");
+}
+
 export async function runLiveTests({baseUrl,sourceCommit}) {
   const request=async(pathname,options={})=>{const response=await fetch(new URL(pathname,baseUrl),{...options,redirect:"manual",signal:AbortSignal.timeout(10000)});const body=["/health","/_platform/turnstile/challenge","/api/ideas/tags"].includes(pathname)?await response.text():null;return{pathname,status:response.status,location:response.headers.get("location"),body};};
   const {response:health,health:status}=await waitForHealth(request,sourceCommit);
   const [page,tags,challenge,script,styles]=await Promise.all([
     waitForProtectedAsset(request,"/"),
-    request("/api/ideas/tags",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({title:"Community garden",note:"Shared planting tools"})}),
+    waitForProtectedApi(request,"/api/ideas/tags"),
     request("/_platform/turnstile/challenge"),
     waitForProtectedAsset(request,"/app.js"),
     waitForProtectedAsset(request,"/styles.css")
