@@ -45,5 +45,4 @@ Identity requires independent decisions about the principal model, guest-to-acco
 
 - Authentication, identity, account sessions, authorization, or data ownership.
 - Generic multi-provider CAPTCHA abstraction.
-- Replacing or migrating the legacy shared-Worker gate.
 - Rate limiting, abuse budgets, or AI/cost controls.

@@ -1,5 +1,5 @@
 # Package versioning
 
-Package versions are declared in each package.json and capability/application contracts. Reusable packages should use deliberate semantic versions and document breaking changes in their package README or changelog. Local file: dependencies are used during monorepo development.
+Package versions are declared in each package's `package.json` and package contract. Reusable packages should use deliberate semantic versions and document breaking changes in their package README or changelog.
 
-The former project release-request, immutable project-tag and portfolio-publication pipeline is retired. Package publication is a separate workflow decision; do not recreate project release tags or the root portfolio architecture.
+Local `file:` dependencies are used while packages are developed together in this monorepo. Publishing packages and replacing local dependencies when extracting an application are separate distribution concerns.

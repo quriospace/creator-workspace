@@ -1,6 +1,6 @@
 # Package-based applications
 
-The package-based system is the target model for independent Creator Workspace applications. It is distinct from the legacy workspace project pipeline.
+The platform provides independent Creator Workspace applications through versioned package contracts.
 
 ## Application ownership
 

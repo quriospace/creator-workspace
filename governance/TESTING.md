@@ -1,24 +1,62 @@
 # Package validation
 
-Every package owns a creatorWorkspaceValidation declaration in its package.json:
+The `Validate package platform` GitHub Actions workflow is the authoritative automated package validation for this repository. It runs on pull requests that change package, test, workflow, script, documentation or governance paths, and on pushes to `main`.
 
-- watch: additional repository-relative glob patterns that protect integration files outside the package directory.
-- groups.must: mandatory scripts. This group is required by Preview and Production deployment authorization.
-- groups.browser: optional browser/Playwright scripts.
-- groups.all: the complete suite and must include every command from must and browser.
+The workflow installs and tests:
 
-The package directory is always protected. Local file: dependencies select transitive dependents automatically. Changes to shared package dependencies select their consumers. Unknown or unowned paths fail safe by selecting every package. Invalid declarations fail contract validation.
+- Platform contracts, build, deployment, testing, migrations and CLI packages.
+- Cloudflare and Supabase provider packages.
+- The request-time runtime and reusable capability packages.
+- Identity Hub and Idea Garden application packages.
+- Deployment workflow policy tests.
 
-## Variants
+It then runs the reference applications' platform test operations and builds both applications through the platform CLI. A successful run produces the `package-contracts` check, which is required by the application Preview and Production deployment entry points for the exact source commit.
 
-- must: fast mandatory package tests and builds.
-- browser: package-declared browser suites only.
-- all: mandatory, browser and additional comprehensive tests.
+## Local package tests
 
-Contract validation, workflow syntax and policy tests remain lightweight automatic checks on PR updates and main pushes. Package tests run on demand with /validate-package must|browser|all. /validate-workspace remains an all alias.
+Use Node 22. Install each package's declared dependencies before running its test script:
 
-Validation is bound to the exact PR HEAD and base SHA or exact main commit. A changed revision invalidates the result. Deployment authorization triggers must validation if necessary and waits for an exact-revision success.
+```sh
+npm install --prefix packages/platform/contracts
+npm test --prefix packages/platform/contracts
 
-## Browser testing
+npm install --prefix packages/providers/cloudflare-deployment
+npm test --prefix packages/providers/cloudflare-deployment
 
-Browser suites belong to the package that owns the UI or service. Declare a test:browser script in that package and include it in browser and all. Do not keep a repository-wide test directory or one central list of package paths. The Browser MCP developer service is separately maintained under packages/tools/browser-mcp; its authenticated Browser Run lifecycle is a manual Development-only verification, not an unattended CI test.
+npm install --prefix packages/runtime
+npm test --prefix packages/runtime
+
+npm install --prefix packages/capabilities/identity
+npm test --prefix packages/capabilities/identity
+
+npm install --prefix packages/apps/idea-garden
+npm test --prefix packages/apps/idea-garden
+```
+
+Run the platform test and build operations for an application with:
+
+```sh
+node packages/platform/cli/bin/cw.mjs test --app packages/apps/idea-garden
+node packages/platform/cli/bin/cw.mjs build --app packages/apps/idea-garden
+```
+
+The application package's npm scripts may wrap these operations.
+
+## Live tests and migrations
+
+Live tests run against an explicitly deployed application Preview or Production URL and must not receive deployment credentials:
+
+```sh
+APP_BASE_URL=https://idea-garden-preview.quriospace.workers.dev \
+  npm run test:live:preview --prefix packages/apps/idea-garden
+```
+
+Migrations are separate explicit plan/apply operations. A migration plan is read-only; applying migrations requires an explicit operation and the selected environment's database connection. Migration workflows are documented in [GitHub Actions operations](GITHUB_WORKFLOW.md).
+
+## Browser tests
+
+Browser tests belong to the application package that owns the user journey. Keep browser dependencies, configuration and assertions with that package. See [Browser verification and Playwright](PLAYWRIGHT.md).
+
+## Validation limits
+
+The package validation workflow does not deploy applications, apply database migrations or verify Production resources. Application Preview and Production deployment workflows perform their own exact-revision authorization and app-owned live tests. Manual browser verification and database checks must be recorded separately from automated package test results.

@@ -1,7 +1,9 @@
-# Preview environment
+# Application Preview environment
 
-Consumer application Previews use the Development GitHub environment and Development resources. Never reuse Production credentials, data or service bindings. Build, test and dependency installation do not receive deployment credentials. Deployment authorization requires successful package-contracts and exact-HEAD must validation, and rejects stale PR HEAD/base/merge revisions.
+Application Preview deployments use the Development GitHub Environment and Development resources. Production credentials, data and service bindings must never be reused in Development.
 
-The Browser MCP developer service has its own Preview Worker and Development-only Browser Run binding, OAuth KV namespace, Turnstile configuration and passphrase. Its build is credential-free; only the trusted deployment step receives Cloudflare and OAuth/Turnstile secrets. Each PR receives an isolated Worker and a close event deletes that Worker. It is not deployed to Production.
+The Preview workflow builds and tests the exact prospective PR merge revision without deployment credentials. The deployment job rechecks the PR HEAD, base and merge revision, then deploys the inspected artifact using platform/provider/application code from that same authorized revision. Only the deployment step receives Development credentials. App-owned live tests run without deployment credentials.
 
-Use synthetic, disposable, non-sensitive content only. The OAuth passphrase is separate from Turnstile tokens and OAuth access tokens. Never place secrets in browser-visible configuration or logs.
+The deployed Preview application receives its declared Development runtime bindings. Because PR-controlled application code executes in the Preview Worker with those bindings, Development credentials and backing resources must be isolated, least-privilege and safe for PR-controlled code. Use synthetic, disposable, non-sensitive data only.
+
+Preview deployments are serialized. A newer deployment can replace the shared application Preview, so verify the source revision reported by the deployment before relying on the environment for manual testing. Production uses a separate protected GitHub Environment and separate resources.

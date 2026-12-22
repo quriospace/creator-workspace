@@ -1,11 +1,11 @@
 # Session playbook
 
-1. Read AGENTS.md and the relevant package README and contracts.
-2. Identify the owning package under packages/apps, packages/capabilities, packages/providers, packages/platform, packages/runtime or packages/tools.
-3. Keep product behavior in the owning package and generic lifecycle behavior in platform packages.
-4. Update the package's creatorWorkspaceValidation declaration when its validation scripts or external protected files change.
-5. Run the relevant must, browser or all validation tier through the authorized GitHub workflow. Do not infer success from skipped checks.
+1. Read `AGENTS.md` and the relevant package README and contracts.
+2. Identify the owning package under `packages/apps`, `packages/capabilities`, `packages/providers`, `packages/platform` or `packages/runtime`.
+3. Keep product behavior in the owning application/capability package and generic operation behavior in platform packages.
+4. Update package tests and the package-platform validation workflow when adding packages or changing shared integration behavior.
+5. Run relevant package tests and application operations. Treat GitHub Actions checks as authoritative for workflow and deployment gates; do not infer success from skipped checks.
 6. Update the authoritative architecture or operations documentation when contracts change.
-7. Use one consolidated commit and a PR against main. Never merge without explicit approval.
+7. Use one consolidated commit and a PR against `main`. Never merge without explicit approval.
 
-The former projects/ workspace, root Worker, Home portfolio and project release-tag flow are retired. Do not restore them for compatibility. Each application owns its Worker and deployment lifecycle.
+Applications own their Worker and deployment lifecycle. Platform packages execute declared operations, and providers implement infrastructure-specific behavior.

@@ -1,7 +1,7 @@
 # Browser verification and Playwright
 
-Playwright suites belong to the package that owns the application or service. Add a test:browser script and declare it in creatorWorkspaceValidation.groups.browser and groups.all. The browser validation variant runs only those declared suites; all runs mandatory and browser suites.
+Browser-level tests belong to the application package that owns the user journey. Keep Playwright dependencies, configuration, fixtures and test files inside that application package; do not introduce a repository-wide browser test harness.
 
-Use a deployed Preview or a package-owned local test server. Verify critical user journeys, responsive behavior, console/network errors and isolation. Prefer durable regression tests for important behavior rather than one-off scripts. Browser tests must use synthetic data and must not access Production or personal accounts.
+Use a package-owned local test server for deterministic regression tests and the application's Preview deployment for deployed behavior. Verify critical user journeys, responsive behavior, console/network errors and application isolation. Use synthetic data and disposable accounts only. Never access Production or personal accounts from automated browser tests.
 
-The Cloudflare Playwright MCP developer service is a separate package under packages/tools/browser-mcp. It uses Browser Run in Development and is not a substitute for package-owned CI browser tests.
+Keep test assertions in the application package. Platform deployment workflows invoke the application's declared test and live-test operations; they do not own application-specific UI assertions.

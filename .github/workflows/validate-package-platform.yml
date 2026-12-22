@@ -2,27 +2,14 @@ name: Validate package platform
 on:
   pull_request:
     paths:
-      - "packages/platform/**"
-      - "packages/providers/**"
-      - "packages/runtime/**"
-      - "packages/capabilities/**"
-      - "packages/apps/**"
-      - "docs/CREATOR_WORKSPACE_ARCHITECTURE.md"
-      - "docs/PLATFORM_SYSTEM_REDESIGN.md"
-      - "docs/PLATFORM_OPERATIONS.md"
-      - "docs/DATA.md"
-      - "README.md"
-      - "tests/package-platform-policy.test.mjs"
-      - "tests/app-deployment-environments.test.mjs"
-      - "governance/GITHUB_WORKFLOW.md"
-      - ".github/workflows/validate-package-platform.yml"
-      - ".github/workflows/deploy-app-preview.yml"
-      - ".github/workflows/deploy-app.yml"
-      - ".github/workflows/deploy-app-production.yml"
+      - "packages/**"
+      - "tests/**"
       - ".github/scripts/**"
-      - ".github/workflows/migrate-app.yml"
-      - ".github/workflows/migrate-app-preview.yml"
-      - ".github/workflows/migrate-app-production.yml"
+      - ".github/workflows/**"
+      - "docs/**"
+      - "governance/**"
+      - "README.md"
+      - "AGENTS.md"
   push:
     branches: [main]
 permissions:
