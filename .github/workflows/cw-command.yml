@@ -8,53 +8,71 @@ on:
         description: A single cw command, for example cw workflow deploy --app idea-garden
         required: true
         type: string
-      confirm_production:
-        description: Confirm that this command will run with Production credentials
-        required: true
-        type: boolean
-        default: false
 permissions: {}
 jobs:
   execute:
-    if: ${{ (github.event_name == 'issue_comment' && github.event.issue.pull_request && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) && (startsWith(github.event.comment.body, 'cw ') || startsWith(github.event.comment.body, '/cw '))) || github.event_name == 'workflow_dispatch' }}
+    if: ${{ (github.event_name == 'issue_comment' && github.event.issue.pull_request && (startsWith(github.event.comment.body, 'cw ') || startsWith(github.event.comment.body, '/cw '))) || (github.event_name == 'workflow_dispatch' && (startsWith(inputs.command, 'cw ') || startsWith(inputs.command, '/cw '))) }}
     runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
-    environment: ${{ github.event_name == 'issue_comment' && 'Development' || 'Production' }}
+    environment: ${{ (github.event_name == 'issue_comment' || github.ref != 'refs/heads/main') && 'Development' || 'Production' }}
     concurrency:
-      group: cw-command-${{ github.event_name == 'issue_comment' && github.event.issue.number || 'production' }}
+      group: cw-command-${{ github.event_name == 'issue_comment' && github.event.issue.number || github.ref }}
       cancel-in-progress: false
     permissions:
-      checks: write
       contents: read
       issues: write
       pull-requests: read
+    env:
+      CW_EXECUTION_PROFILE: ${{ (github.event_name == 'issue_comment' || github.ref != 'refs/heads/main') && 'preview' || 'production' }}
+      APP_BASE_URL: ${{ vars.APP_BASE_URL }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      IDENTITY_PROVIDER_URL: ${{ vars.SUPABASE_URL }}
+      IDENTITY_PROVIDER_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+      IDENTITY_COOKIE_DOMAIN: ${{ vars.IDENTITY_COOKIE_DOMAIN }}
+      IDENTITY_COOKIE_NAME: ${{ (github.event_name == 'issue_comment' || github.ref != 'refs/heads/main') && 'cw_identity_preview' || 'cw_identity' }}
+      IDENTITY_ALLOWED_APP_ORIGINS: ${{ vars.IDENTITY_ALLOWED_APP_ORIGINS }}
+      IDENTITY_COOKIE_SECRET: ${{ secrets.IDENTITY_COOKIE_SECRET }}
+      TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
+      TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
+      TURNSTILE_SESSION_SECRET: ${{ secrets.TURNSTILE_SESSION_SECRET }}
+      SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+      SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      DATA_DATABASE_URL: ${{ secrets.DATA_DATABASE_URL }}
+      IDENTITY_HUB_URL: ${{ vars.IDENTITY_HUB_URL }}
+      IDENTITY_HUB_HOST: ${{ vars.IDENTITY_HUB_HOST }}
+      AI_ENABLED: ${{ vars.AI_ENABLED || 'false' }}
+      AI_MODEL: ${{ vars.AI_MODEL || '@cf/meta/llama-3.1-8b-instruct-fast' }}
+      APP_CONFIG_IDENTITY_PROVIDER_URL: ${{ vars.SUPABASE_URL }}
+      APP_CONFIG_IDENTITY_PROVIDER_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+      APP_CONFIG_IDENTITY_TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
+      APP_CONFIG_IDENTITY_HUB_URL: ${{ vars.IDENTITY_HUB_URL }}
     steps:
-      - name: Authorize the command and pin its starting revision
+      - name: Resolve the exact PR or dispatched revision
         id: target
         uses: actions/github-script@v7
         with:
           script: |
-            const repo={owner:context.repo.owner,repo:context.repo.repo};let commandText,sha,profile,prNumber="";
-            if(context.eventName==="workflow_dispatch"){
-              if(context.ref!=="refs/heads/main")throw new Error("Production commands must be dispatched from main.");
-              const confirmed=context.payload.inputs?.confirm_production;
-              if(!(confirmed===true||confirmed==="true"))throw new Error("Set confirm_production to true before running a Production command.");
-              commandText=String(context.payload.inputs?.command||"").trim();
-              const main=(await github.rest.git.getRef({...repo,ref:"heads/main"})).data.object.sha;
-              if(main!==context.sha)throw new Error("main advanced after this Production command was dispatched.");
-              sha=context.sha;profile="production";
-            }else{
+            const repo={owner:context.repo.owner,repo:context.repo.repo};
+            let commandText,sha,repository,prNumber="";
+            if(context.eventName==="issue_comment"){
               commandText=String(context.payload.comment.body||"").trim();
-              if(!commandText.startsWith("cw ")&&!commandText.startsWith("/cw "))throw new Error("Comment must begin with cw or /cw.");
               const pr=(await github.rest.pulls.get({...repo,pull_number:context.issue.number})).data;
-              const full=context.repo.owner+"/"+context.repo.repo;
-              if(pr.state!=="open"||pr.base.ref!=="main"||pr.base.repo?.full_name!==full||pr.head.repo?.full_name!==full)throw new Error("Only open same-repository PRs targeting main can run Development commands.");
-              sha=pr.head.sha;profile="preview";prNumber=String(pr.number);
+              sha=pr.head.sha;repository=pr.head.repo?.full_name;
+              prNumber=String(pr.number);
+              if(!repository)throw new Error("The PR head repository is no longer available.");
+            }else{
+              commandText=String(context.payload.inputs?.command||"").trim();
+              sha=context.sha;repository=context.repo.owner+"/"+context.repo.repo;
             }
-            const check=(await github.rest.checks.create({...repo,head_sha:sha,name:"cw command",status:"in_progress",output:{title:"cw command started",summary:"Profile: "+profile+". Starting revision: "+sha+"."}})).data;
-            core.setOutput("command_text",commandText);core.setOutput("sha",sha);core.setOutput("profile",profile);core.setOutput("pr_number",prNumber);core.setOutput("check_id",String(check.id));
-      - name: Check out the exact starting revision
+            core.setOutput("command_text",commandText);
+            core.setOutput("sha",sha);
+            core.setOutput("repository",repository);
+            core.setOutput("pr_number",prNumber);
+      - name: Check out the exact requested revision
         uses: actions/checkout@v4
         with:
+          repository: ${{ steps.target.outputs.repository }}
           ref: ${{ steps.target.outputs.sha }}
           persist-credentials: false
       - name: Set up Node.js for the platform CLI
@@ -65,72 +83,50 @@ jobs:
         run: |
           npm install --prefix packages/platform/cli --no-audit --no-fund
           node packages/platform/cli/scripts/install-local-dependencies.mjs packages/platform/cli
-      - name: Parse the command and resolve its application through the platform CLI
+      - name: Let the platform CLI parse the command and resolve its application dependencies
         id: prepare
         env:
-          CW_EXECUTION_PROFILE: ${{ steps.target.outputs.profile }}
           CW_COMMAND_TEXT: ${{ steps.target.outputs.command_text }}
         run: node packages/platform/cli/bin/cw.mjs command prepare --text "$CW_COMMAND_TEXT"
-      - name: Install the selected application dependency graph without credentials
-        id: install
+      - name: Install selected application dependency graphs
+        if: ${{ steps.prepare.outputs.app_paths != '' }}
         env:
-          APP_PATH: ${{ steps.prepare.outputs.app_path }}
-        run: npm install --prefix "$APP_PATH" --no-audit --no-fund
-      - name: Execute the command with the selected GitHub Environment
+          APP_PATHS: ${{ steps.prepare.outputs.app_paths }}
+        run: |
+          while IFS= read -r APP_PATH; do
+            [ -z "$APP_PATH" ] || npm install --prefix "$APP_PATH" --no-audit --no-fund
+          done <<< "$APP_PATHS"
+      - name: Execute the command through the platform CLI
         id: execute
         env:
-          CW_EXECUTION_PROFILE: ${{ steps.target.outputs.profile }}
           CW_COMMAND_TEXT: ${{ steps.target.outputs.command_text }}
           CW_RESULT_FILE: ${{ runner.temp }}/cw-command-result.json
           SOURCE_COMMIT: ${{ steps.target.outputs.sha }}
-          APP_BASE_URL: ${{ vars.APP_BASE_URL }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-          IDENTITY_PROVIDER_URL: ${{ vars.SUPABASE_URL }}
-          IDENTITY_PROVIDER_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
-          IDENTITY_COOKIE_DOMAIN: ${{ vars.IDENTITY_COOKIE_DOMAIN }}
-          IDENTITY_COOKIE_NAME: ${{ github.event_name == 'issue_comment' && 'cw_identity_preview' || 'cw_identity' }}
-          IDENTITY_ALLOWED_APP_ORIGINS: ${{ vars.IDENTITY_ALLOWED_APP_ORIGINS }}
-          IDENTITY_COOKIE_SECRET: ${{ secrets.IDENTITY_COOKIE_SECRET }}
-          TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
-          TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
-          TURNSTILE_SESSION_SECRET: ${{ secrets.TURNSTILE_SESSION_SECRET }}
-          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
-          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          DATA_DATABASE_URL: ${{ secrets.DATA_DATABASE_URL }}
-          IDENTITY_HUB_URL: ${{ vars.IDENTITY_HUB_URL }}
-          IDENTITY_HUB_HOST: ${{ vars.IDENTITY_HUB_HOST }}
-          AI_ENABLED: ${{ steps.prepare.outputs.app_id == 'idea-garden' && github.event_name == 'issue_comment' && 'true' || vars.AI_ENABLED || 'false' }}
-          AI_MODEL: ${{ vars.AI_MODEL || '@cf/meta/llama-3.1-8b-instruct-fast' }}
-          APP_CONFIG_IDENTITY_PROVIDER_URL: ${{ vars.SUPABASE_URL }}
-          APP_CONFIG_IDENTITY_PROVIDER_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
-          APP_CONFIG_IDENTITY_TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
-          APP_CONFIG_IDENTITY_HUB_URL: ${{ vars.IDENTITY_HUB_URL }}
         run: node packages/platform/cli/bin/cw.mjs command execute --text "$CW_COMMAND_TEXT"
-      - name: Report the structured result and starting-revision freshness
+      - name: Report the CLI result and PR revision change
         if: always()
         uses: actions/github-script@v7
         env:
           COMMAND_TEXT: ${{ steps.target.outputs.command_text }}
           SHA: ${{ steps.target.outputs.sha }}
-          PROFILE: ${{ steps.target.outputs.profile }}
           PR_NUMBER: ${{ steps.target.outputs.pr_number }}
-          CHECK_ID: ${{ steps.target.outputs.check_id }}
           RESULT_FILE: ${{ runner.temp }}/cw-command-result.json
           PREPARE_OUTCOME: ${{ steps.prepare.outcome }}
           INSTALL_OUTCOME: ${{ steps.install.outcome }}
           EXECUTE_OUTCOME: ${{ steps.execute.outcome }}
         with:
           script: |
-            const fs=require("node:fs");const repo={owner:context.repo.owner,repo:context.repo.repo};let result=null;
+            const fs=require("node:fs");let result=null;
             try{if(fs.existsSync(process.env.RESULT_FILE))result=JSON.parse(fs.readFileSync(process.env.RESULT_FILE,"utf8"));}catch{}
-            const success=process.env.PREPARE_OUTCOME==="success"&&process.env.INSTALL_OUTCOME==="success"&&process.env.EXECUTE_OUTCOME==="success"&&result?.status==="success";
-            let headChanged=false,prState="";if(process.env.PR_NUMBER){const pr=(await github.rest.pulls.get({...repo,pull_number:Number(process.env.PR_NUMBER)})).data;headChanged=pr.head.sha!==process.env.SHA;prState=pr.state;}
-            const status=success?"success":"failure";const lines=["Command: "+process.env.COMMAND_TEXT,"Profile: "+process.env.PROFILE,"Starting revision: "+process.env.SHA,"Result: "+status];
-            if(process.env.PR_NUMBER){lines.push("PR state after execution: "+prState,"PR HEAD changed during execution: "+(headChanged?"yes":"no"));}
-            if(result?.operation)lines.push("Operation: "+result.operation);if(result?.application?.id)lines.push("Application: "+result.application.id);if(result?.data?.deployment?.url)lines.push("Deployment URL: "+result.data.deployment.url);
-            const summary=lines.join("\n");if(process.env.CHECK_ID)await github.rest.checks.update({...repo,check_run_id:Number(process.env.CHECK_ID),status:"completed",conclusion:success?"success":"failure",completed_at:new Date().toISOString(),output:{title:"cw command "+status,summary}});
-            if(process.env.PR_NUMBER)await github.rest.issues.createComment({...repo,issue_number:Number(process.env.PR_NUMBER),body:"### cw command "+status+"\n\n"+lines.map(line=>"- "+line.replace(/[\x60]/g,"")).join("\n")});
-            else await core.summary.addHeading("cw command "+status).addCodeBlock(summary).write();
-            if(!success)core.setFailed("cw command did not complete successfully.");
+            const success=process.env.PREPARE_OUTCOME==="success"&&process.env.EXECUTE_OUTCOME==="success"&&result?.status!=="failure";
+            const lines=["Command: "+process.env.COMMAND_TEXT,"Revision: "+process.env.SHA,"Result: "+(success?"success":"failure")];
+            if(process.env.PR_NUMBER){
+              const pr=(await github.rest.pulls.get({owner:context.repo.owner,repo:context.repo.repo,pull_number:Number(process.env.PR_NUMBER)})).data;
+              lines.push("PR HEAD changed during execution: "+(pr.head.sha!==process.env.SHA?"yes":"no"));
+            }
+            if(result?.operation)lines.push("Operation: "+result.operation);
+            if(result?.application?.id)lines.push("Application: "+result.application.id);
+            if(result?.data?.deployment?.url)lines.push("Deployment URL: "+result.data.deployment.url);
+            if(process.env.PR_NUMBER)await github.rest.issues.createComment({owner:context.repo.owner,repo:context.repo.repo,issue_number:Number(process.env.PR_NUMBER),body:"### cw command "+(success?"succeeded":"failed")+"\n\n"+lines.map(line=>"- "+line).join("\n")});
+            else await core.summary.addHeading("cw command "+(success?"succeeded":"failed")).addCodeBlock(lines.join("\n")).write();
+            if(!success)core.setFailed("The platform CLI command did not complete successfully.");

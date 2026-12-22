@@ -33,7 +33,7 @@ export function parseArguments(argv) {
   const allowed = {
     apps: mode === "list" ? ["json"] : mode === "resolve" ? ["app", "json", "require-migrations"] : null,
     validate: mode === "packages"
-      ? ["variant", "base", "head", "package", "all-packages", "contracts-only", "json", "scope", "skip-dependents"]
+      ? ["variant", "base", "head", "package", "all-packages", "contracts-only", "json", "scope", "skip-dependents", "result-file"]
       : null,
     build: ["app", "all", "json", "result-file", "env-file"],
     test: ["app", "all", "json", "result-file", "env-file"],
