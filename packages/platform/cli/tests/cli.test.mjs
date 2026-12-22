@@ -20,7 +20,7 @@ test("parses application registry commands and workspace selectors", () => {
 
 test("parses package validation through the public CLI", () => {
   assert.deepEqual(parseArguments(["validate", "packages", "--variant", "browser", "--scope", "changed", "--base", "abc", "--head", "def"]), {
-    command: "validate", mode: "packages", options: { variant: "browser", base: "abc", head: "def" }
+    command: "validate", mode: "packages", options: { variant: "browser", scope: "changed", base: "abc", head: "def" }
   });
   assert.deepEqual(parseArguments(["validate", "packages"]), { command: "validate", mode: "packages", options: {} });
   assert.deepEqual(parseArguments(["validate", "packages", "--package", "@creator-workspace/example"]), {
