@@ -28,7 +28,7 @@ async function walkFiles(directory, base = directory) {
 async function hashFiles(root, files) {
   const result = [];
   for (const file of [...files].sort()) {
-    const absolute = resolveWithin(root, file, "Artifact manifest file");
+    const absolute = resolveWithin(root, file, "Artifact manifest file " + JSON.stringify(file));
     const stat = await lstat(absolute);
     if (!stat.isFile() || stat.isSymbolicLink()) throw new Error("Artifact manifest entry must be a regular file: " + file);
     result.push({ path: file, sha256: digest(await readFile(absolute)) });

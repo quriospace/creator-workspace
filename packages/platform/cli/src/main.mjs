@@ -5,7 +5,6 @@ import { parseArguments } from "./cli.mjs";
 import { parseCommandInvocation, parseCommandText } from "./command-text.mjs";
 import { loadEnvironment } from "./environment.mjs";
 import { runValidationCommand } from "./commands/validation.mjs";
-import { runRepositoryValidation } from "./commands/repository-validation.mjs";
 import { runApplicationsCommand } from "./commands/applications.mjs";
 import { runOperationCommand } from "./commands/operations.mjs";
 import { output, relative, safeMessage, writeResult } from "./runtime.mjs";
@@ -92,9 +91,7 @@ export async function runCli(argv = process.argv.slice(2), { cwd = process.cwd()
     }
     parsed = parseArguments(argv);
     if (parsed.command === "validate") {
-      const result = parsed.mode === "repository"
-        ? await runRepositoryValidation({ workspaceRoot: cwd, environment: baseEnvironment })
-        : await runValidationCommand({ options: parsed.options, workspaceRoot: cwd, environment: baseEnvironment });
+      const result = await runValidationCommand({ options: parsed.options, workspaceRoot: cwd, environment: baseEnvironment });
       await writeResult(parsed.options["result-file"], result);
       output(result, parsed.options.json);
       return;

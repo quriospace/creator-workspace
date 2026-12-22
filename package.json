@@ -15,6 +15,6 @@
   "scripts": {
     "test:package-contracts": "npm run test --workspace @creator-workspace/platform-registry",
     "test:repository": "node --test tests/github/command-workflow.test.mjs tests/integration/application-deployment-environments.test.mjs tests/integration/platform-boundaries.test.mjs",
-    "e2e:cw": "node scripts/e2e-cw.mjs"
+    "deploy:preview:verify": "node scripts/verify-preview-deployments.mjs"
   }
 }

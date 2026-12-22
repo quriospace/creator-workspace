@@ -148,12 +148,15 @@ test("application manifests do not duplicate public CLI operation commands", asy
 });
 
 
-test("repository-level GitHub and integration tests have an explicit CLI validation command", async () => {
-  assert.deepEqual(parseArguments(["validate", "repository"]).options, {});
-  const root = JSON.parse(await source("package.json"));
-  assert.match(root.scripts["test:repository"], /tests\/github\/command-workflow\.test\.mjs/);
-  assert.match(root.scripts["test:repository"], /tests\/integration\/platform-boundaries\.test\.mjs/);
-  const command = await source("packages/platform/cli/src/commands/repository-validation.mjs");
-  assert.match(command, /spawnSync\(process\.execPath/);
-  assert.match(command, /env: safeEnvironment/);
+test("repository tests belong to root npm scripts, not the platform CLI", async () => {
+  assert.throws(() => parseArguments(["validate", "repository"]), /Validation command must be packages/);
+  const manifest = JSON.parse(await source("package.json"));
+  assert.match(manifest.scripts["test:repository"], /tests\\/github\\/command-workflow\\.test\\.mjs/);
+  assert.match(manifest.scripts["test:repository"], /tests\\/integration\\/platform-boundaries\\.test\\.mjs/);
+  assert.equal(manifest.scripts["deploy:preview:verify"], "node scripts/verify-preview-deployments.mjs");
+  const runner = await source("scripts/verify-preview-deployments.mjs");
+  assert.match(runner, /test:repository/);
+  assert.match(runner, /cw workflow deploy --app/);
+  assert.match(runner, /--env-file/);
+  assert.doesNotMatch(runner, /migrate/);
 });

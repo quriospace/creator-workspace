@@ -23,7 +23,6 @@ cw apps resolve --app <id-or-path> [--require-migrations] [--json]
 cw validate packages [--group <name|all>] [--package <package-id> | --all-packages]
   [--scope all | --scope changed --base <revision> --head <revision>]
   [--skip-dependents] [--contracts-only] [--json] [--result-file <path>]
-cw validate repository [--json] [--result-file <path>]
 
 cw build [--app <id-or-path> | --all] [--json] [--result-file <path>] [--env-file <path>]
 cw test [--app <id-or-path> | --all] [--json] [--result-file <path>] [--env-file <path>]
@@ -53,15 +52,7 @@ cw apps resolve --app idea-garden --json
 
 The selector can be an application ID or an in-workspace application path. `--require-migrations` fails when the selected application does not declare migrations.
 
-## Repository validation
-
-Run the repository-owned GitHub workflow and cross-package integration tests separately from package validation:
-
-```sh
-cw validate repository
-```
-
-This executes the root `tests/github` and `tests/integration` suites with a sanitized child-process environment. It is also available through the GitHub command adapter.
+Repository-owned tests run from the workspace root with `npm run test:repository`; they are not platform CLI operations.
 
 ## Package validation
 

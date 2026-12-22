@@ -30,6 +30,7 @@ The CLI loads `.env` by default or a selected file with `--env-file`. Shell vari
 cw workflow deploy --app idea-garden --profile preview
 cw workflow migrate plan --app idea-garden --profile preview
 cw validate packages --group must
+npm run test:repository
 ```
 
 See [CLI reference](CLI.md) for every supported command combination.
@@ -78,3 +79,9 @@ No migration is silently included in deployment.
 Every operation returns a structured result with operation, application ID, profile where applicable, source revision, status, timestamps, data and normalized diagnostics. Use `--json` for compact output or `--result-file` to write a result. Results must never contain credential values.
 
 The CLI owns append-only lifecycle events at `.creator-workspace/operations.jsonl` within the application package. This is an audit/recovery record, not an automatic retry engine. Inspect the last event and confirm an operation is safe to repeat before retrying.
+
+## Preview deployment verification
+
+The root workspace runner performs real Preview deployments and live verification for Idea Garden and Identity Hub. It installs the locked workspace graph, runs repository tests, validates packages, then runs each canonical deployment workflow. It never runs migrations and refuses a Production execution profile. The default environment file is the root `.env`; use `--env-file .env.preview` to select another existing, untracked file. The selected file is passed explicitly to both deployment commands, and the source revision is pinned.
+
+Run `npm run deploy:preview:verify`, or `npm run deploy:preview:verify -- --env-file .env.preview`. Use `--skip-install` only when dependencies are already installed.
