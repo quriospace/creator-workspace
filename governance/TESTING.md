@@ -1,62 +1,55 @@
-# Package validation
+# Testing and validation
 
-The `Validate package platform` GitHub Actions workflow is the authoritative automated package validation for this repository. It runs on pull requests that change package, test, workflow, script, documentation or governance paths, and on pushes to `main`.
+## Package validation
 
-The workflow installs and tests:
+Package owners declare checks in `creatorWorkspaceValidation` in their `package.json`. The registry validates declarations, discovers local `file:` dependencies and selects changed packages plus transitive dependents. The orchestration package installs selected packages and runs their declared scripts.
 
-- Platform contracts, build, deployment, testing, migrations and CLI packages.
-- Cloudflare and Supabase provider packages.
-- The request-time runtime and reusable capability packages.
-- Identity Hub and Idea Garden application packages.
-- Deployment workflow policy tests.
+- `must`: required package checks used by Preview/Production gates.
+- `browser`: browser-specific checks where declared.
+- `all`: the deduplicated union of all declared groups.
+- `--contracts-only`: validate package declarations without executing package scripts.
 
-It then runs the reference applications' platform test operations and builds both applications through the platform CLI. A successful run produces the `package-contracts` check. Exact workflow triggers, the check's use as a deployment gate and environment procedures are maintained in [GitHub Actions operations](GITHUB_WORKFLOW.md).
-
-## Local package tests
-
-Use Node 22. Install each package's declared dependencies before running its test script:
+Run locally:
 
 ```sh
-npm install --prefix packages/platform/contracts
-npm test --prefix packages/platform/contracts
+cw validate packages --contracts-only
+cw validate packages --variant must
+cw validate packages --variant browser
+cw validate packages --variant all
+cw validate packages --package <package-id>
+cw validate packages --scope changed --base <base-sha> --head <head-sha>
+```
 
-npm install --prefix packages/providers/cloudflare-deployment
-npm test --prefix packages/providers/cloudflare-deployment
+Changed-scope validation requires exact base and head revisions. Unknown paths select all packages; an unavailable comparison fails closed rather than silently skipping tests.
 
-npm install --prefix packages/runtime
-npm test --prefix packages/runtime
+## GitHub Actions
 
-npm install --prefix packages/capabilities/identity
-npm test --prefix packages/capabilities/identity
+The automatic package-manifest check runs on PRs and pushes to main. Trusted PR comments and manual dispatch run the requested package tier or targeted package set. Preview and Production require the successful required-tier and package-manifest checks for the exact source revision.
 
-npm install --prefix packages/apps/idea-garden
+See [GitHub Actions operations](GITHUB_WORKFLOW.md) for command syntax, triggers, check names and environment policy.
+
+## Application tests
+
+Applications own their test scripts and fixtures. The platform executes those declarations; it does not duplicate application tests in the platform package. Run an app's tests from its package:
+
+```sh
 npm test --prefix packages/apps/idea-garden
+npm test --prefix packages/apps/identity-hub
 ```
 
-Run the platform test and build operations for an application with:
+## Workflow and platform policy tests
+
+The platform policy suite checks registry/orchestration dependency direction, CLI behavior, package validation selection, exact revision gates, Preview/Production environment separation, workflow stage delegation, operation journals and deployment policy.
 
 ```sh
-node packages/platform/cli/bin/cw.mjs test --app packages/apps/idea-garden
-node packages/platform/cli/bin/cw.mjs build --app packages/apps/idea-garden
+npm test --prefix packages/platform/registry
+npm test --prefix packages/platform/orchestration
+npm test --prefix packages/platform/cli
+node --test tests/package-validation.test.mjs tests/package-platform-policy.test.mjs tests/app-deployment-environments.test.mjs
 ```
 
-The application package's npm scripts may wrap these operations.
+The GitHub validation workflow also runs actionlint against the package workflow set. A successful local command is not a substitute for checking the exact GitHub Actions run attached to the PR HEAD.
 
-## Live tests and migrations
+## Live and browser tests
 
-Live tests run against an explicitly deployed application Preview or Production URL and must not receive deployment credentials:
-
-```sh
-APP_BASE_URL=https://idea-garden-preview.quriospace.workers.dev \
-  npm run test:live:preview --prefix packages/apps/idea-garden
-```
-
-Migrations are separate explicit plan/apply operations. A migration plan is read-only; applying migrations requires an explicit operation and the selected environment's database connection. Migration workflows are documented in [GitHub Actions operations](GITHUB_WORKFLOW.md), while migration semantics are in [Application-owned data](../docs/DATA.md).
-
-## Browser tests
-
-Browser tests belong to the application package that owns the user journey. Keep browser dependencies, configuration and assertions with that package. See [Browser verification and Playwright](PLAYWRIGHT.md).
-
-## Validation limits
-
-Package validation does not deploy applications, apply database migrations or verify Production resources. Application Preview and Production deployment workflows perform their own exact-revision authorization and app-owned live tests. Manual browser verification and database checks must be recorded separately from automated package test results.
+Live tests run against a deployed HTTPS application with `APP_BASE_URL` and without deployment credentials. Browser tests remain application-owned and should run only against isolated test/Preview resources. See [Playwright guidance](PLAYWRIGHT.md).
