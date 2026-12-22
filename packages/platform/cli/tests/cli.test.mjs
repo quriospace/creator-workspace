@@ -19,9 +19,10 @@ test("parses application registry commands and workspace selectors", () => {
 });
 
 test("parses package validation through the public CLI", () => {
-  assert.deepEqual(parseArguments(["validate", "packages", "--variant", "browser", "--base", "abc", "--head", "def"]), {
+  assert.deepEqual(parseArguments(["validate", "packages", "--variant", "browser", "--scope", "changed", "--base", "abc", "--head", "def"]), {
     command: "validate", mode: "packages", options: { variant: "browser", base: "abc", head: "def" }
   });
+  assert.deepEqual(parseArguments(["validate", "packages"]), { command: "validate", mode: "packages", options: {} });
   assert.deepEqual(parseArguments(["validate", "packages", "--package", "@creator-workspace/example"]), {
     command: "validate", mode: "packages", options: { package: "@creator-workspace/example" }
   });
@@ -29,6 +30,7 @@ test("parses package validation through the public CLI", () => {
     command: "validate", mode: "packages", options: { "all-packages": true, "contracts-only": true }
   });
   assert.throws(() => parseArguments(["validate", "packages", "--base", "abc"]), /both --base and --head/);
+  assert.throws(() => parseArguments(["validate", "packages", "--base", "abc", "--head", "def"]), /only with --scope changed/);
   assert.throws(() => parseArguments(["validate", "packages", "--package", "x", "--all-packages"]), /either --all-packages or --package/);
   assert.deepEqual(parseArguments(["validate","packages","--scope","changed","--base","abc","--head","def","--skip-dependents"]).options, {scope:"changed",base:"abc",head:"def","skip-dependents":true});
   assert.throws(() => parseArguments(["validate","packages","--scope","changed"]), /requires both --base and --head/);
