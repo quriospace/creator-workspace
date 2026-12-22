@@ -1,6 +1,32 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import path from "node:path";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { parseArguments } from "../src/cli.mjs";
+import { runCli } from "../src/main.mjs";
+
+test("thin executable delegates to an importable CLI entrypoint", () => {
+  assert.equal(typeof runCli, "function");
+});
+
+test("application resolution writes GitHub outputs through the command module", async () => {
+  const workspaceRoot = path.resolve(process.cwd(), "../../..");
+  const directory = await mkdtemp(path.join(tmpdir(), "cw-cli-test-"));
+  const outputFile = path.join(directory, "github-output");
+  const previous = process.env.GITHUB_OUTPUT;
+  try {
+    process.env.GITHUB_OUTPUT = outputFile;
+    await runCli(["apps", "resolve", "--app", "idea-garden"], { cwd: workspaceRoot });
+    const output = await readFile(outputFile, "utf8");
+    assert.match(output, /app_id=idea-garden/);
+    assert.match(output, /app_path=packages\/apps\/idea-garden/);
+  } finally {
+    if (previous === undefined) delete process.env.GITHUB_OUTPUT;
+    else process.env.GITHUB_OUTPUT = previous;
+    await rm(directory, { recursive: true, force: true });
+  }
+});
 
 test("parses standalone operation commands", () => {
   assert.deepEqual(parseArguments(["deploy", "--profile", "preview", "--artifact", "dist"]), {
