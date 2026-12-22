@@ -44,7 +44,7 @@ Production is available only from `main`. Development is used for PR revisions a
 
 PR comment commands are restricted to comments by repository owners, members or collaborators and to PRs whose head branch is in this repository. Fork PRs and untrusted commenters are rejected before checkout or secret exposure. The workflow does not require package validation to pass before invoking a requested command; validation remains author-selected.
 
-Every PR command must publish its result as a PR conversation comment. Failure to create that comment fails the workflow run; the Actions summary is diagnostic output and is not a substitute for the required PR response. If a PR head changes while a command is running, the workflow reports the starting SHA and whether the current PR head differs. It does not fail, cancel or retry solely because the head changed.
+Every PR command must publish its result as a PR conversation comment. The job token declares both `issues: write` and `pull-requests: write`; the latter is required for the PR conversation comment API. Failure to create that comment fails the workflow run; the Actions summary is diagnostic output and is not a substitute for the required PR response. If a PR head changes while a command is running, the workflow reports the starting SHA and whether the current PR head differs. It does not fail, cancel or retry solely because the head changed.
 
 ## Dependency installation and secrets
 

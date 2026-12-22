@@ -21,6 +21,8 @@ test("the single platform workflow is manual and PR-comment triggered, not push 
 test("PR commands require a trusted actor and same-repository head while using the exact revision", () => {
   const command = workflow();
   assert.match(command, /author_association/);
+  assert.match(command, /issues: write/);
+  assert.match(command, /pull-requests: write/);
   assert.match(command, /OWNER","MEMBER","COLLABORATOR/);
   assert.match(command, /repository!==expectedRepository/);
   assert.match(command, /sha=pr\.head\.sha/);
