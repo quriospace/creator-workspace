@@ -12,7 +12,7 @@ test("orchestration validation can validate package declarations without executi
 });
 
 test("orchestration validation rejects unsupported groups and ambiguous full/package targeting", async () => {
-  await assert.rejects(validatePackages({ workspaceRoot, group: "unknown" }), /group must be a valid declared validation group or all/);
+  await assert.rejects(validatePackages({ workspaceRoot, group: "unknown" }), /Unknown validation group: unknown/);
   await assert.rejects(validatePackages({ workspaceRoot, packageId: "@example/package", runAllPackages: true }), /mutually exclusive/);
   await assert.rejects(validatePackages({ workspaceRoot, scope: "changed" }), /requires exact base\/head revisions/);
   await assert.rejects(validatePackages({ workspaceRoot, base: "abc", head: "def" }), /only supported with changed scope/);

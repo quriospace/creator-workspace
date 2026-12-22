@@ -70,7 +70,7 @@ Applications are intentionally different: they own Worker, browser, migration, b
 
 Library conventions:
 
-1. Every reusable library has `src/index.mjs`. The `@creator-workspace/platform-cli` package is an executable-only exception: it exposes the `cw` binary and no supported package-root API.
+1. Every library has `src/index.mjs`.
 2. The package root is the default consumer import.
 3. The root barrel exports only the deliberate public API.
 4. Implementation helpers remain private unless a real consumer needs a documented subpath.
@@ -89,14 +89,14 @@ The repository uses npm workspaces. Internal dependencies use normal package-nam
 Install the workspace dependency graph once from the repository root:
 
 ```sh
-npm ci --ignore-scripts --no-audit --no-fund
+npm install --ignore-scripts --no-audit --no-fund
 ```
 
 Application `postinstall` scripts must not traverse the repository to bootstrap sibling packages. Deployment, migrations and package validation must not install provider/package dependencies while an operation is running. Providers are loaded from the dependency graph installed before the operation.
 
 A package with no internal dependencies can be extracted on its own. A package with internal dependencies is extracted with its compatible dependency group or after its dependencies are published and available from a registry. Package distribution tests verify root imports, export targets and packability. Actual publication and repository splitting are deferred.
 
-The committed root `package-lock.json` is the source of exact workspace dependency resolution. CI uses `npm ci` so an out-of-sync manifest/lockfile fails rather than silently rewriting the lockfile; see [package distribution](PACKAGE_DISTRIBUTION.md).
+A committed root npm lockfile is still required before dependency resolution can be called fully reproducible; see the lockfile note in [package distribution](PACKAGE_DISTRIBUTION.md).
 
 ## Package metadata and compatibility
 
