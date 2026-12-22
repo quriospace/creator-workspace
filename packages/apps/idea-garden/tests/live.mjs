@@ -30,7 +30,7 @@ async function waitForProtectedAsset(request,pathname) {
 
 export async function runLiveTests({baseUrl,sourceCommit}) {
   const request=async(pathname,options={})=>{const response=await fetch(new URL(pathname,baseUrl),{...options,redirect:"manual",signal:AbortSignal.timeout(10000)});const body=["/health","/_platform/turnstile/challenge"].includes(pathname)?await response.text():null;return{pathname,status:response.status,location:response.headers.get("location"),body};};
-  const {response:health,status}=await waitForHealth(request,sourceCommit);
+  const {response:health,health:status}=await waitForHealth(request,sourceCommit);
   const [page,tags,challenge,script,styles]=await Promise.all([
     waitForProtectedAsset(request,"/"),
     request("/api/ideas/tags",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({title:"Community garden",note:"Shared planting tools"})}),
