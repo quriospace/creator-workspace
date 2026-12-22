@@ -29,7 +29,7 @@ async function waitForProtectedAsset(request,pathname) {
 }
 
 export async function runLiveTests({baseUrl,sourceCommit}) {
-  const request=async(pathname,options={})=>{const response=await fetch(new URL(pathname,baseUrl),{...options,redirect:"manual",signal:AbortSignal.timeout(10000)});const body=["/health","/_platform/turnstile/challenge"].includes(pathname)?await response.text():null;return{pathname,status:response.status,location:response.headers.get("location"),body};};
+  const request=async(pathname,options={})=>{const response=await fetch(new URL(pathname,baseUrl),{...options,redirect:"manual",signal:AbortSignal.timeout(10000)});const body=["/health","/_platform/turnstile/challenge","/api/ideas/tags"].includes(pathname)?await response.text():null;return{pathname,status:response.status,location:response.headers.get("location"),body};};
   const {response:health,health:status}=await waitForHealth(request,sourceCommit);
   const [page,tags,challenge,script,styles]=await Promise.all([
     waitForProtectedAsset(request,"/"),
@@ -39,7 +39,7 @@ export async function runLiveTests({baseUrl,sourceCommit}) {
     waitForProtectedAsset(request,"/styles.css")
   ]);
   if(page.status!==302||!page.location?.includes("/_platform/turnstile/challenge"))throw new Error("Unauthenticated page did not redirect to the Turnstile challenge.");
-  if(tags.status!==403)throw new Error("Expected the Turnstile gate to reject an unauthenticated API request with HTTP 403; received HTTP "+tags.status+".");
+  if(tags.status!==403)throw new Error("Expected the Turnstile gate to reject an unauthenticated API request with HTTP 403; received HTTP "+tags.status+" ("+String(tags.body||"no response body").slice(0,240)+").");
 
   if(!["idea-tags","turnstile","data","ai"].every(id=>status.capabilities?.includes(id)))throw new Error("Idea Garden health response did not report the expected capabilities.");
   if(challenge.status!==200||!challenge.body?.includes("cf-turnstile")||!challenge.body.includes("project_access")||!challenge.body.includes("data-sitekey"))throw new Error("Turnstile challenge page did not render the expected widget.");
