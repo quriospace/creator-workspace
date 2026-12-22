@@ -155,7 +155,10 @@ test("operation journal records start and terminal state and CLI writes structur
   const entrypoint = await source("packages/platform/cli/bin/cw.mjs");
   const operations = await source("packages/platform/cli/src/commands/operations.mjs");
   const main = await source("packages/platform/cli/src/main.mjs");
+  const applications = await source("packages/platform/cli/src/commands/applications.mjs");
   assert.match(contracts, /appendOperationEvent/);
+  assert.match(operations, /import path from "node:path"/);
+  assert.match(applications, /import \{ appendFile \} from "node:fs\/promises"/);
   assert.match(operations, /status: "started"/);
   assert.match(operations, /status: "failure"/);
   assert.match(main, /status: "failure",\s+startedAt/);
