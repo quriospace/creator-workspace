@@ -1,3 +1,4 @@
+import { appendFile } from "node:fs/promises";
 import { discoverApplications, resolveApplication } from "@creator-workspace/platform-registry";
 import { output, relative } from "../runtime.mjs";
 
