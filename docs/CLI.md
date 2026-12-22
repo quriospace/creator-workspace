@@ -9,7 +9,7 @@ For GitHub command usage, see [GitHub Actions operations](../governance/GITHUB_W
 Install the repository workspace dependency graph from the repository root before running commands:
 
 ```sh
-npm install --ignore-scripts --no-audit --no-fund
+npm ci --ignore-scripts --no-audit --no-fund
 ```
 
 Do not install providers from inside deployment or migration operations. The package manager resolves and installs declared dependencies before the operation starts.

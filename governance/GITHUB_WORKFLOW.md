@@ -65,6 +65,10 @@ The workflow selects the GitHub Environment and passes its configured variables 
 
 The Preview and Production Identity Hub cookie names remain distinct while sharing the configured parent cookie domain. Application manifests do not contain credentials.
 
+## Local end-to-end command suite
+
+The root `npm run e2e:cw` runner mirrors the four currently required command paths: repository validation, package validation, and deploy-plus-live-verify for each Preview application. It runs the CLI's prepare and execute adapter for each command, stops at the first failure, and refuses Production. It is supplementary: it does not test the GitHub `issue_comment` trigger, actor authorization, Environment selection or PR result-comment API. Those require an actual PR-comment run.
+
 ## Runner
 
 The workflow uses repository variable `PREFERRED_RUNNER` when set, otherwise `ubuntu-latest`. Self-hosted runners must be isolated and clean between jobs.
