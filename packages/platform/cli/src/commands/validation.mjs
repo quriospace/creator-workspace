@@ -13,10 +13,10 @@ export async function runValidationCommand({ options, workspaceRoot }) {
     contractsOnly: Boolean(options["contracts-only"])
   });
   if (result.contractsOnly) {
-    process.stdout.write("Validated " + result.packages.length + " package declarations.\\n");
+    process.stdout.write("Validated " + result.packages.length + " package declarations.\n");
   } else {
     process.stdout.write("Selected " + result.selected.length + " package(s) for " + result.variant +
-      (result.packageId ? " and dependents of " + result.packageId : "") + ".\\n");
+      (result.packageId ? " and dependents of " + result.packageId : "") + ".\n");
   }
   return result;
 }
