@@ -65,6 +65,7 @@
               "IDENTITY_PROVIDER_URL",
               "IDENTITY_PROVIDER_PUBLISHABLE_KEY",
               "IDENTITY_COOKIE_DOMAIN",
+              "IDENTITY_COOKIE_NAME",
               "IDENTITY_ALLOWED_APP_ORIGINS",
               "SOURCE_COMMIT"
             ],
@@ -94,5 +95,15 @@
       ]
     },
     "capabilities": {}
+  },
+  "creatorWorkspaceValidation": {
+    "watch": [],
+    "groups": {
+      "must": [
+        "test",
+        "build"
+      ],
+      "browser": []
+    }
   }
 }

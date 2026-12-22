@@ -75,6 +75,7 @@
               "TURNSTILE_SITE_KEY",
               "SOURCE_COMMIT",
               "IDENTITY_HUB_HOST",
+              "IDENTITY_COOKIE_NAME",
               "SUPABASE_URL",
               "AI_ENABLED",
               "AI_MODEL"
@@ -168,6 +169,16 @@
           }
         }
       }
+    }
+  },
+  "creatorWorkspaceValidation": {
+    "watch": [],
+    "groups": {
+      "must": [
+        "test",
+        "build"
+      ],
+      "browser": []
     }
   }
 }
