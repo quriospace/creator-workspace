@@ -3,7 +3,9 @@ import { mkdtemp, writeFile, symlink, rm, mkdir } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { discoverMigrations, executeMigrations, runMigrations } from "../src/index.mjs";
+import * as migrationApi from "../src/index.mjs";
+import { discoverMigrations, executeMigrations } from "../src/migrations.mjs";
+import { runMigrations } from "../src/index.mjs";
 
 const migration = (name = "001_initial.sql", sql = "SELECT 1;") => ({ name, sql, checksum: "a".repeat(64) });
 
