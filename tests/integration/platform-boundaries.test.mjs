@@ -151,8 +151,8 @@ test("application manifests do not duplicate public CLI operation commands", asy
 test("repository tests belong to root npm scripts, not the platform CLI", async () => {
   assert.throws(() => parseArguments(["validate", "repository"]), /Validation command must be packages/);
   const manifest = JSON.parse(await source("package.json"));
-  assert.match(manifest.scripts["test:repository"], /tests\\/github\\/command-workflow\\.test\\.mjs/);
-  assert.match(manifest.scripts["test:repository"], /tests\\/integration\\/platform-boundaries\\.test\\.mjs/);
+  assert.ok(manifest.scripts["test:repository"].includes("tests/github/command-workflow.test.mjs"));
+  assert.ok(manifest.scripts["test:repository"].includes("tests/integration/platform-boundaries.test.mjs"));
   assert.equal(manifest.scripts["deploy:preview:verify"], "node scripts/verify-preview-deployments.mjs");
   const runner = await source("scripts/verify-preview-deployments.mjs");
   assert.match(runner, /test:repository/);
