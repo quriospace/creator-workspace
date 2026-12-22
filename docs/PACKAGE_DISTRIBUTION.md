@@ -4,7 +4,7 @@ Independent extraction is a design constraint for reusable packages, even while 
 
 ## Package requirements
 
-Every reusable library under `packages/capabilities`, `packages/integrations`, `packages/platform`, `packages/providers` and `packages/runtime` must have:
+Every reusable library under `packages/capabilities`, `packages/integrations`, `packages/platform`, `packages/providers` and `packages/runtime` must have. The `@creator-workspace/platform-cli` executable is the exception: it exposes the `cw` binary, not a reusable package-root API, and is checked for executable packaging separately.
 
 - A `package.json` with a unique package name and semantic version.
 - A deliberate root export targeting `src/index.mjs`.
@@ -52,4 +52,4 @@ The npm package version follows semantic versioning. Capability, provider, ident
 
 ## Lockfile note
 
-A committed root npm lockfile is required before treating CI dependency resolution as fully reproducible. The current repository did not contain a lockfile at the start of this work. The workspace manifests and package boundaries can be validated independently, but a generated and reviewed lockfile remains necessary before claiming exact dependency-graph reproducibility.
+The root `package-lock.json` is committed. GitHub Actions uses `npm ci` to install the exact declared workspace dependency graph and fail if package manifests and the lockfile drift.
