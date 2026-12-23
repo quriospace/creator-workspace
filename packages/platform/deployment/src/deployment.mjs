@@ -2,10 +2,10 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 import { readFile } from "node:fs/promises";
-import { readApplicationManifest, resolveProfile, validateProviderManifest, validateDeploymentProvider, createOperationRequest, createOperationContext, createOperationResult } from "@creator-workspace/platform-contracts";
+import { readApplicationManifest, resolveProfile, validateProviderManifest, validateDeploymentProvider, createOperationRequest, createOperationContext, createOperationResult, publishPlatformEvent } from "@creator-workspace/platform-contracts";
 import { inspectArtifact, inspectSourceDirectory, verifyArtifactManifest } from "@creator-workspace/platform-build";
 
-export async function deployApplication({ applicationDirectory = process.cwd(), profile, artifactDirectory, environment = process.env, sourceCommit = environment.SOURCE_COMMIT || null, operationId } = {}) {
+export async function deployApplication({ applicationDirectory = process.cwd(), profile, artifactDirectory, environment = process.env, sourceCommit = environment.SOURCE_COMMIT || null, operationId, events } = {}) {
   if (typeof artifactDirectory !== "string" || !artifactDirectory) throw new Error("Deployment requires a previously built artifact directory.");
   const request = createOperationRequest({ operation: "deploy", applicationDirectory: path.resolve(applicationDirectory), profile, artifactDirectory: path.resolve(artifactDirectory), sourceCommit, environment });
   const startedAt = new Date().toISOString();
@@ -23,6 +23,9 @@ export async function deployApplication({ applicationDirectory = process.cwd(), 
   if (typeof module.createDeploymentProvider !== "function") throw new Error("Deployment provider must export createDeploymentProvider().");
   const provider = validateDeploymentProvider(await module.createDeploymentProvider({ applicationDirectory: app.root }));
   const context = createOperationContext({ operation: "deploy", application: app.application, profile: selected.name, sourceCommit, applicationRoot: app.root, provider: name, providerConfig: selected.config, environment });
-  const deployment = await provider.deploy({ ...context, applicationDirectory: app.root, artifactDirectory: artifact.directory, profile: selected.name, deploymentConfig: selected.config, environment, application: app.application, sourceCommit, artifact });
-  return createOperationResult({ operationId, operation: "deploy", application: app.application, profile: selected.name, sourceCommit, status: "success", startedAt, data: { artifact, deployment } });
+  await publishPlatformEvent(events, { type: "operation.started", source: "platform-deployment", operationId, data: { operation: "deploy", applicationId: app.application.id, profile: selected.name } });
+  const deployment = await provider.deploy({ ...context, applicationDirectory: app.root, artifactDirectory: artifact.directory, profile: selected.name, deploymentConfig: selected.config, environment, application: app.application, sourceCommit, artifact, events });
+  const operationResult = createOperationResult({ operationId, operation: "deploy", application: app.application, profile: selected.name, sourceCommit, status: "success", startedAt, data: { artifact, deployment } });
+  await publishPlatformEvent(events, { type: "operation.completed", source: "platform-deployment", operationId, data: { operation: "deploy", applicationId: app.application.id, profile: selected.name, status: "success" } });
+  return operationResult;
 }

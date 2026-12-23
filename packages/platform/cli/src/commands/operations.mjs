@@ -53,7 +53,7 @@ async function runJournaledOperation({
   }
 }
 
-export async function runOperationCommand({ parsed, workspaceRoot, environment, state }) {
+export async function runOperationCommand({ parsed, workspaceRoot, environment, state, events }) {
   const sourceCommit = environment.SOURCE_COMMIT || null;
   const profile = parsed.options.profile || null;
   state.sourceCommit = sourceCommit;
@@ -75,6 +75,7 @@ export async function runOperationCommand({ parsed, workspaceRoot, environment, 
       artifactDirectory: parsed.options.artifact ? path.resolve(parsed.options.artifact) : undefined,
       environment,
       sourceCommit,
+      events,
       onEvent: event => recordOperationEvent({
         application: event.application,
         operation: event.operation,
@@ -122,7 +123,8 @@ export async function runOperationCommand({ parsed, workspaceRoot, environment, 
           profile,
           environment,
           sourceCommit,
-          operationId
+          operationId,
+          events
         })
       });
       results.push(result);
@@ -156,7 +158,8 @@ export async function runOperationCommand({ parsed, workspaceRoot, environment, 
     execute: operationId => handlers[parsed.command]({
       ...options,
       operationId,
-      ...(parsed.command === "migrate" ? { mode: parsed.mode } : {})
+      ...(parsed.command === "migrate" ? { mode: parsed.mode } : {}),
+      events
     })
   });
   await writeResult(parsed.options["result-file"], result);

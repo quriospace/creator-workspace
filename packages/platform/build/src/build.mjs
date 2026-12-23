@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { lstat, readdir, readFile, writeFile } from "node:fs/promises";
 import { realpathSync } from "node:fs";
 import { spawnSync } from "node:child_process";
-import { readApplicationManifest, resolveWithin, createOperationRequest, createArtifactDescriptor, createOperationResult } from "@creator-workspace/platform-contracts";
+import { readApplicationManifest, resolveWithin, createOperationRequest, createArtifactDescriptor, createOperationResult, publishPlatformEvent } from "@creator-workspace/platform-contracts";
 
 const MANIFEST_NAME = ".creator-workspace-artifact.json";
 function buildEnv(allowed, sourceCommit, supplied) {
@@ -93,16 +93,19 @@ export async function verifyArtifactManifest(applicationRoot, { application, sou
   }
   return Object.freeze(manifest);
 }
-export async function buildApplication({ applicationDirectory = process.cwd(), environment = process.env, sourceCommit = environment.SOURCE_COMMIT || null, runner = spawnSync, operationId } = {}) {
+export async function buildApplication({ applicationDirectory = process.cwd(), environment = process.env, sourceCommit = environment.SOURCE_COMMIT || null, runner = spawnSync, operationId, events } = {}) {
   const request = createOperationRequest({ operation: "build", applicationDirectory: path.resolve(applicationDirectory), sourceCommit, environment });
   const startedAt = new Date().toISOString(), app = await readApplicationManifest(request.applicationDirectory), command = app.contract.build;
-  const result = runner(command.command, command.args || [], { cwd: app.root, env: buildEnv(command.environment, sourceCommit, environment), encoding: "utf8", stdio: "inherit" });
-  if (result.error) throw result.error;
-  if (result.status !== 0) throw new Error("Application build failed with exit code " + result.status + ".");
+  await publishPlatformEvent(events, { type: "operation.started", source: "platform-build", operationId, data: { operation: "build", applicationId: app.application.id } });
+  const result = runner(command.command, command.args || [], { cwd: app.root, env: buildEnv(command.environment, sourceCommit, environment), encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  for (const [stream, value] of [["stdout", result.stdout], ["stderr", result.stderr]]) if (value && String(value).length) await publishPlatformEvent(events, { type: "operation.output", source: "platform-build", operationId, data: { operation: "build", applicationId: app.application.id, stream, chunk: String(value) } });
+  if (result.error || result.status !== 0) { const error = result.error || new Error("Application build failed with exit code " + result.status + "."); await publishPlatformEvent(events, { type: "operation.failed", source: "platform-build", operationId, data: { operation: "build", applicationId: app.application.id, message: error.message, exitCode: result.status } }); throw error; }
   const baseArtifact = await inspectArtifact(app.artifactDirectory, { applicationRoot: app.root, entry: app.contract.artifact.entry });
   const deploymentSources = [];
   for (const directory of app.contract.deployment.sourceDirectories || []) deploymentSources.push(await inspectSourceDirectory(resolveWithin(app.root, directory, "Deployment source directory"), { applicationRoot: app.root }));
   const artifact = createArtifactDescriptor({ ...baseArtifact, metadata: { deploymentSources } });
   await writeArtifactManifest(app, baseArtifact, deploymentSources, sourceCommit);
-  return createOperationResult({ operationId, operation: "build", application: app.application, sourceCommit, status: "success", startedAt, data: { artifact, artifactManifest: MANIFEST_NAME } });
+  const operationResult = createOperationResult({ operationId, operation: "build", application: app.application, sourceCommit, status: "success", startedAt, data: { artifact, artifactManifest: MANIFEST_NAME } });
+  await publishPlatformEvent(events, { type: "operation.completed", source: "platform-build", operationId, data: { operation: "build", applicationId: app.application.id, status: "success" } });
+  return operationResult;
 }

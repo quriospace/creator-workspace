@@ -7,8 +7,8 @@ import { loadEnvironment } from "./environment.mjs";
 import { runValidationCommand } from "./commands/validation.mjs";
 import { runApplicationsCommand } from "./commands/applications.mjs";
 import { runOperationCommand } from "./commands/operations.mjs";
-import { output, relative, safeMessage, writeResult } from "./runtime.mjs";
-import { createOperationResult } from "@creator-workspace/platform-contracts";
+import { output, relative, safeMessage, writeResult, renderPlatformEvent } from "./runtime.mjs";
+import { createOperationResult, createPlatformEventBus } from "@creator-workspace/platform-contracts";
 import { appendOperationEvent } from "./operation-journal.mjs";
 
 function normalizeCommandArguments(commandText, environment) {
@@ -91,9 +91,12 @@ export async function runCli(argv = process.argv.slice(2), { cwd = process.cwd()
     }
     parsed = parseArguments(argv);
     if (parsed.command === "validate") {
-      const result = await runValidationCommand({ options: parsed.options, workspaceRoot: cwd, environment: baseEnvironment });
-      await writeResult(parsed.options["result-file"], result);
-      output(result, parsed.options.json);
+      const events = createPlatformEventBus(), unsubscribe = events.subscribe(event => renderPlatformEvent(event, parsed.options.json));
+      try {
+        const result = await runValidationCommand({ options: parsed.options, workspaceRoot: cwd, environment: baseEnvironment, events });
+        await writeResult(parsed.options["result-file"], result);
+        output(result, parsed.options.json);
+      } finally { unsubscribe(); events.close(); }
       return;
     }
     if (parsed.command === "apps") {
@@ -105,7 +108,9 @@ export async function runCli(argv = process.argv.slice(2), { cwd = process.cwd()
       cwd,
       baseEnvironment
     });
-    await runOperationCommand({ parsed, workspaceRoot: cwd, environment, state });
+    const events = createPlatformEventBus(), unsubscribe = events.subscribe(event => renderPlatformEvent(event, parsed.options.json));
+    try { await runOperationCommand({ parsed, workspaceRoot: cwd, environment, state, events }); }
+    finally { unsubscribe(); events.close(); }
   } catch (error) {
     const message = safeMessage(error);
     if (state.activeJournalPath && state.activeOperationId) {
