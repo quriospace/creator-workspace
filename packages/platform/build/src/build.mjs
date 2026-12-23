@@ -1,6 +1,7 @@
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { lstat, readdir, readFile, writeFile } from "node:fs/promises";
+import { realpathSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { readApplicationManifest, resolveWithin, createOperationRequest, createArtifactDescriptor, createOperationResult } from "@creator-workspace/platform-contracts";
 
@@ -46,14 +47,17 @@ export async function inspectArtifact(directory, { applicationRoot, entry = "ind
   return createArtifactDescriptor({ directory: root, entry, files });
 }
 export async function inspectSourceDirectory(directory, { applicationRoot } = {}) {
-  const appRoot = path.resolve(applicationRoot);
-  const root = resolveWithin(appRoot, path.relative(appRoot, path.resolve(directory)), "Deployment source directory");
+  const requestedAppRoot = path.resolve(applicationRoot);
+  const appRoot = realpathSync(requestedAppRoot);
+  const relativeDirectory = path.relative(requestedAppRoot, path.resolve(directory));
+  const root = resolveWithin(requestedAppRoot, relativeDirectory, "Deployment source directory");
   const stat = await lstat(root);
   if (stat.isSymbolicLink() || !stat.isDirectory()) throw new Error("Deployment source path must be a real directory.");
   const files = await walkFiles(root, appRoot);
   return Object.freeze({ directory: root, files: Object.freeze(files) });
 }
 export async function writeArtifactManifest(app, artifact, deploymentSources, sourceCommit) {
+  const applicationRoot = realpathSync(path.resolve(app.root));
   const payload = {
     contractVersion: 1,
     application: { id: app.application.id, name: app.application.name, version: app.application.version },
@@ -62,8 +66,8 @@ export async function writeArtifactManifest(app, artifact, deploymentSources, so
     sourceDirectories: []
   };
   for (const source of deploymentSources) {
-    const directory = path.relative(app.root, source.directory).split(path.sep).join("/");
-    payload.sourceDirectories.push({ directory, files: await hashFiles(app.root, source.files) });
+    const directory = path.relative(applicationRoot, source.directory).split(path.sep).join("/");
+    payload.sourceDirectories.push({ directory, files: await hashFiles(applicationRoot, source.files) });
   }
   payload.sourceDirectories.sort((a, b) => a.directory.localeCompare(b.directory));
   const manifest = { ...payload, digest: digest(JSON.stringify(payload)) };
@@ -72,7 +76,7 @@ export async function writeArtifactManifest(app, artifact, deploymentSources, so
   return manifest;
 }
 export async function verifyArtifactManifest(applicationRoot, { application, sourceCommit = null, artifactEntry, sourceDirectories = [], artifactDirectory = "dist" } = {}) {
-  const root = path.resolve(applicationRoot), manifestPath = resolveWithin(root, MANIFEST_NAME, "Artifact manifest");
+  const root = realpathSync(path.resolve(applicationRoot)), manifestPath = resolveWithin(root, MANIFEST_NAME, "Artifact manifest");
   const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
   const { digest: expectedDigest, ...payload } = manifest;
   if (manifest.contractVersion !== 1 || typeof expectedDigest !== "string" || digest(JSON.stringify(payload)) !== expectedDigest) throw new Error("Artifact manifest integrity check failed.");

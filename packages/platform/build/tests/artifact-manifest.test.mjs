@@ -15,9 +15,11 @@ test("build manifest binds application, source revision, artifact and deployment
     const app = { root, application: { id: "example", name: "@example/app", version: "1.0.0" } };
     const artifact = await inspectArtifact(path.join(root, "dist"), { applicationRoot: root, entry: "index.html" });
     const source = await inspectSourceDirectory(path.join(root, "worker"), { applicationRoot: root });
+    assert.deepEqual(source.files, ["worker/index.mjs"]);
     await writeArtifactManifest(app, artifact, [source], "abc123");
     const verified = await verifyArtifactManifest(root, { application: app.application, sourceCommit: "abc123", artifactEntry: "index.html", sourceDirectories: ["worker"] });
     assert.equal(verified.application.id, "example");
+    assert.equal(verified.sourceDirectories[0].directory, "worker");
     await writeFile(path.join(root, "dist/index.html"), "<h1>tampered</h1>");
     await assert.rejects(() => verifyArtifactManifest(root, { application: app.application, sourceCommit: "abc123", artifactEntry: "index.html", sourceDirectories: ["worker"] }), /files or hashes differ/);
   } finally { await rm(root, { recursive: true, force: true }); }
