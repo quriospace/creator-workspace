@@ -3,7 +3,6 @@ import { readFileSync } from "node:fs";
 import { readdir } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
-import { DEFAULT_COMMANDS } from "../../scripts/e2e-cw.mjs";
 
 const root = path.resolve(import.meta.dirname, "../..");
 const source = file => readFileSync(path.join(root, file), "utf8");
@@ -50,21 +49,3 @@ test("the workflow installs once and passes Environment credentials to the CLI w
   assert.match(command, /core\.summary\.addHeading/);
 });
 
-test("the root cw E2E runner covers repository/package validation and both Preview deployment workflows", () => {
-  assert.deepEqual(DEFAULT_COMMANDS, [
-    "cw validate repository",
-    "cw validate packages",
-    "cw workflow deploy --app idea-garden",
-    "cw workflow deploy --app identity-hub"
-  ]);
-  const runner = source("scripts/e2e-cw.mjs");
-  assert.match(runner, /"ci", "--ignore-scripts", "--no-audit", "--no-fund"/);
-  assert.match(runner, /"prepare"/);
-  assert.match(runner, /"execute"/);
-  assert.match(runner, /CW_EXECUTION_PROFILE: "preview"/);
-  assert.match(runner, /git", \["rev-parse", "HEAD"\]/);
-  assert.match(runner, /SOURCE_COMMIT: resolveSourceCommit/);
-  assert.match(runner, /result\?\.status === "failure"/);
-  assert.match(runner, /The cw E2E suite is Preview-only/);
-  assert.doesNotMatch(DEFAULT_COMMANDS.join("\n"), /migrate apply|production/i);
-});

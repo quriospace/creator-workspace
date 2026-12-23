@@ -45,7 +45,7 @@ Do not install provider dependencies dynamically during deployment, migration or
 
 ## Repository integration and GitHub policy tests
 
-Root `tests/github/` contains only assertions about GitHub workflow triggers, revision selection and environment policy. Cross-package behavior and architecture assertions live in `tests/integration/`. Package-owned tests stay under their owning package; registry validation-selection tests live in `packages/platform/registry/tests/`.
+Root `tests/github/` contains only assertions about GitHub workflow triggers, revision selection and environment policy. Cross-package behavior and architecture assertions live in `tests/integration/`. Package-owned tests stay under their owning package; registry validation-selection tests live in `packages/platform/registry/tests/`. The Preview deployment runner's root-level contract is covered by `tests/integration/preview-deployment-runner.test.mjs`; it verifies the runner's command sequence and safety constraints without executing deployments.
 
 ## Application tests
 
