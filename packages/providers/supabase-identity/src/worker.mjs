@@ -25,7 +25,7 @@ function normalizeUser(user) {
   });
 }
 
-function providerError(error, stage, status, hostname, configurationHint = null) {
+function providerError(error, stage, status, hostname, configurationHint = null, logger = console) {
   const diagnostic = Object.freeze({
     stage,
     errorType: diagnosticValue(error?.name) || "UnknownError",
@@ -36,13 +36,13 @@ function providerError(error, stage, status, hostname, configurationHint = null)
     providerHost: hostname || null,
     ...(configurationHint ? { configurationHint } : {})
   });
-  console.error("[supabase-identity-provider] access-token validation failed", diagnostic);
+  logger.error?.("[supabase-identity-provider] access-token validation failed", diagnostic);
   const wrapped = new Error("The identity provider could not validate the session.");
   wrapped.diagnostic = diagnostic;
   return wrapped;
 }
 
-export function createSupabaseIdentityVerifier({ url, publishableKey, fetcher = fetch } = {}) {
+export function createSupabaseIdentityVerifier({ url, publishableKey, fetcher = fetch, logger = console } = {}) {
   let endpoint = null;
   let origin = "";
   let hostname = null;
@@ -71,7 +71,7 @@ export function createSupabaseIdentityVerifier({ url, publishableKey, fetcher = 
 
   async function verifyAccessToken(token) {
     if (configurationError) {
-      throw providerError(configurationError, "configuration", null, hostname, configurationHint);
+      throw providerError(configurationError, "configuration", null, hostname, configurationHint, logger);
     }
     let response;
     try {
@@ -83,19 +83,19 @@ export function createSupabaseIdentityVerifier({ url, publishableKey, fetcher = 
         redirect: "manual"
       });
     } catch (error) {
-      throw providerError(error, "fetch", null, hostname);
+      throw providerError(error, "fetch", null, hostname, null, logger);
     }
     if (response.status >= 300 && response.status < 400) {
-      throw providerError(new Error("Identity provider redirected the validation request."), "redirect", response.status, hostname);
+      throw providerError(new Error("Identity provider redirected the validation request."), "redirect", response.status, hostname, null, logger);
     }
     if (response.status === 401 || response.status === 403) return null;
     if (!response.ok) {
-      throw providerError(new Error("Identity provider returned an unsuccessful validation response."), "response", response.status, hostname);
+      throw providerError(new Error("Identity provider returned an unsuccessful validation response."), "response", response.status, hostname, null, logger);
     }
     try {
       return normalizeUser(await response.json());
     } catch (error) {
-      throw providerError(error, "response", null, hostname);
+      throw providerError(error, "response", null, hostname, null, logger);
     }
   }
 

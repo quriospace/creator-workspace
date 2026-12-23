@@ -63,7 +63,7 @@ test("session creation reports missing cookie encryption configuration before co
 
 test("invalid identity provider URL is identified before attempting the network request", async () => {
   let fetchCalled = false;
-  const app = createWorker({ fetcher: async () => { fetchCalled = true; throw new Error("unexpected"); } });
+  const app = createWorker({ fetcher: async () => { fetchCalled = true; throw new Error("unexpected"); }, logger: { error() {} } });
   const invalidEnv = { ...env, IDENTITY_PROVIDER_URL: "not a valid URL" };
   const response = await app.fetch(new Request("https://identity-hub.quriospace.workers.dev/api/session", {
     method: "POST",

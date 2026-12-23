@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -26,7 +26,7 @@ async function createFixture() {
     name: "@example/fixture", version: "1.0.0",
     creatorWorkspace: { contractVersion: 2, id: "fixture", artifact: { directory: "dist", entry: "index.html" }, deployment: { sourceDirectories: [] } }
   }));
-  return { root, artifactDirectory: path.join(root, "dist") };
+  return { root: realpathSync(root), artifactDirectory: realpathSync(path.join(root, "dist")) };
 }
 function fakeRunner(calls, { failSecret = null, failActivation = false, failRollback = false } = {}) {
   return (_node, args, options) => {

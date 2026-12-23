@@ -8,10 +8,12 @@ import {
 
 function fail(message) { throw new Error(message); }
 
-function run(command, args, cwd, environment) {
-  const result = spawnSync(command, args, { cwd, env: environment, stdio: "inherit" });
-  if (result.error) throw result.error;
-  if (result.status !== 0) fail(command + " exited " + result.status + " in " + cwd);
+function run(command, args, cwd, environment, runner, output, context) {
+  output.write("  [RUN] " + context + "\n");
+  const result = runner(command, args, { cwd, env: environment, stdio: "inherit" });
+  if (result.error) throw new Error(context + ": " + result.error.message, { cause: result.error });
+  if (result.status !== 0) fail(context + " exited " + result.status + " in " + cwd);
+  output.write("  [PASS] " + context + "\n");
 }
 
 /** Validate package declarations, select the requested package set and execute its owned checks. */
@@ -26,7 +28,9 @@ export async function validatePackages({
   includeDependents = true,
   contractsOnly = false,
   environment = process.env,
-  npmCommand = "npm"
+  npmCommand = "npm",
+  runner = spawnSync,
+  output = process.stdout
 } = {}) {
   const root = path.resolve(workspaceRoot);
   const packages = await discoverValidationPackages({ workspaceRoot: root });
@@ -54,11 +58,33 @@ export async function validatePackages({
     runAll: scope === "all" && !packageId, packageId, includeDependents, changedScope: scope === "changed"
   });
   if (scope === "changed" && selected.length === 0) fail("No package-owned changes were found in the selected comparison range.");
-  process.stdout.write("Selected " + selected.length + " package(s) for " + group + ".\n");
-  for (const record of selected) {
-    for (const script of getValidationChecks(record, group)) {
-      run(npmCommand, ["--prefix", record.dir, "run", script], root, environment);
+
+  // Package validation is hermetic: local checks must not inherit deployment or provider credentials.
+  const safeNames = ["PATH", "HOME", "SystemRoot", "TEMP", "TMP", "TMPDIR", "NODE_ENV", "CI", "GITHUB_ACTIONS"];
+  const validationEnvironment = Object.fromEntries(
+    safeNames.filter(name => typeof environment[name] === "string").map(name => [name, environment[name]])
+  );
+  validationEnvironment.NODE_ENV = "test";
+  output.write("Selected " + selected.length + " package(s) for " + group + ".\n");
+
+  for (const [index, record] of selected.entries()) {
+    const checks = getValidationChecks(record, group);
+    output.write("\n========== [" + (index + 1) + "/" + selected.length + "] " + record.id + " (" + record.relative + ") ==========\n");
+    if (!checks.length) {
+      output.write("  No checks declared for group " + group + ".\n");
+      continue;
     }
+    for (const [checkIndex, script] of checks.entries()) {
+      const context = record.id + " :: " + script + " [" + (checkIndex + 1) + "/" + checks.length + "]";
+      try {
+        run(npmCommand, ["--prefix", record.dir, "run", script], root, validationEnvironment, runner, output, context);
+      } catch (error) {
+        output.write("  [FAIL] " + context + "\n");
+        throw error;
+      }
+    }
+    output.write("========== [PASS] " + record.id + " ==========\n");
   }
+  output.write("\nValidated " + selected.length + " package(s) successfully.\n");
   return Object.freeze({ contractsOnly: false, group, scope, includeDependents, packageId: packageId || null, selected });
 }

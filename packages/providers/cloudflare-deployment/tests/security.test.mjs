@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, mkdir, writeFile, symlink, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { realpathSync } from "node:fs";
 import test from "node:test";
 import { createDeploymentProvider } from "../src/deployment-provider.mjs";
 
@@ -18,7 +19,7 @@ async function createFixture(prefix) {
       deployment: { sourceDirectories: [] }
     }
   }));
-  return root;
+  return realpathSync(root);
 }
 const artifact = root => path.join(root, "dist");
 const environment = { CLOUDFLARE_API_TOKEN: "token", CLOUDFLARE_ACCOUNT_ID: "account" };
