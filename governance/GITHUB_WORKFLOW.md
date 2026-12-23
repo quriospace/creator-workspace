@@ -65,9 +65,9 @@ The workflow selects the GitHub Environment and passes its configured variables 
 
 The Preview and Production Identity Hub cookie names remain distinct while sharing the configured parent cookie domain. Application manifests do not contain credentials.
 
-## Local end-to-end command suite
+## Local Preview deployment verification
 
-The root `npm run e2e:cw` runner mirrors the four currently required command paths: repository validation, package validation, and deploy-plus-live-verify for each Preview application. It runs the CLI's prepare and execute adapter for each command, stops at the first failure, and refuses Production. It is supplementary: it does not test the GitHub `issue_comment` trigger, actor authorization, Environment selection or PR result-comment API. Those require an actual PR-comment run.
+The root `npm run deploy:preview:verify` command runs `scripts/verify-preview-deployments.mjs`. It installs the locked workspace graph unless `--skip-install` is supplied, runs repository tests, validates packages, then prepares and executes the Preview deployment workflow separately for Idea Garden and Identity Hub. Every command is printed under its own numbered heading and included in the final summary. The runner requires an untracked local environment file (default `.env`, template `.env.sample`), uses separate app URLs for live verification, pins the source revision, stops at the first failure and refuses Production. It performs real deployments and live verification; it is not a mock E2E test and does not test GitHub comment authorization or result-comment behavior.
 
 ## Runner
 

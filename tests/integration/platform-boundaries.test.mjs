@@ -155,8 +155,30 @@ test("repository tests belong to root npm scripts, not the platform CLI", async 
   assert.ok(manifest.scripts["test:repository"].includes("tests/integration/platform-boundaries.test.mjs"));
   assert.equal(manifest.scripts["deploy:preview:verify"], "node scripts/verify-preview-deployments.mjs");
   const runner = await source("scripts/verify-preview-deployments.mjs");
+  const environmentSample = await source(".env.sample");
   assert.match(runner, /test:repository/);
   assert.match(runner, /cw workflow deploy --app/);
   assert.match(runner, /--env-file/);
+  assert.match(runner, /Prepare .* Preview deployment/);
+  assert.match(runner, /Execute .* Preview deployment and live verification/);
+  assert.match(runner, /Preview verification summary/);
+  assert.match(runner, /IDEA_GARDEN_APP_BASE_URL/);
+  assert.match(runner, /IDENTITY_HUB_APP_BASE_URL/);
   assert.doesNotMatch(runner, /migrate/);
+  for (const name of [
+    "IDENTITY_PROVIDER_URL",
+    "IDENTITY_PROVIDER_PUBLISHABLE_KEY",
+    "SUPABASE_URL",
+    "SUPABASE_PUBLISHABLE_KEY",
+    "APP_CONFIG_IDENTITY_PROVIDER_URL",
+    "APP_CONFIG_IDENTITY_PROVIDER_PUBLISHABLE_KEY",
+    "CLOUDFLARE_API_TOKEN",
+    "IDENTITY_COOKIE_SECRET",
+    "TURNSTILE_SECRET_KEY",
+    "SUPABASE_SERVICE_ROLE_KEY",
+    "DATA_DATABASE_URL"
+  ]) assert.match(environmentSample, new RegExp("^" + name + "=", "m"));
+  assert.doesNotMatch(environmentSample, /^(?:[A-Z0-9_]*(?:SECRET|TOKEN|KEY)[A-Z0-9_]*)=(?!replace-with-)/m);
+  assert.doesNotMatch(await source("governance/GITHUB_WORKFLOW.md"), /npm run e2e:cw|scripts\/e2e-cw\.mjs/);
+  await assert.rejects(source("scripts/e2e-cw.mjs"), { code: "ENOENT" });
 });

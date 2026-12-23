@@ -24,6 +24,8 @@ The npm workspace graph links internal packages by package name and declared ver
 
 ## Local commands and environment
 
+Copy the root `.env.sample` to `.env` and replace every placeholder before running local Preview operations. The sample documents the variable names shared with the GitHub Development Environment; it contains no usable credentials. Set both `SUPABASE_URL` and `IDENTITY_PROVIDER_URL` to the same Supabase project URL: the data provider reads the former, while the Identity Hub Worker reads the latter.
+
 The CLI loads `.env` by default or a selected file with `--env-file`. Shell variables take precedence over file values. Environment files must be regular, non-symlink files and must not be committed.
 
 ```sh
@@ -82,6 +84,6 @@ The CLI owns append-only lifecycle events at `.creator-workspace/operations.json
 
 ## Preview deployment verification
 
-The root workspace runner performs real Preview deployments and live verification for Idea Garden and Identity Hub. It installs the locked workspace graph, runs repository tests, validates packages, then runs each canonical deployment workflow. It never runs migrations and refuses a Production execution profile. The default environment file is the root `.env`; use `--env-file .env.preview` to select another existing, untracked file. The selected file is passed explicitly to both deployment commands, and the source revision is pinned.
+The root `scripts/verify-preview-deployments.mjs` runner performs real Preview deployments and live verification for Idea Garden and Identity Hub. It prints a numbered heading and command before every operation, marks each step as PASS or FAIL, and prints a final step summary. It loads the selected environment file, uses `IDEA_GARDEN_APP_BASE_URL` and `IDENTITY_HUB_APP_BASE_URL` for the respective live checks, installs the locked workspace graph, runs repository tests, validates packages, then runs each canonical deployment workflow. It never runs migrations and refuses a Production execution profile. The default environment file is the root `.env`; use `--env-file .env.preview` to select another existing, untracked file. The selected file is passed explicitly to both deployment commands, and the source revision is pinned.
 
 Run `npm run deploy:preview:verify`, or `npm run deploy:preview:verify -- --env-file .env.preview`. Use `--skip-install` only when dependencies are already installed.

@@ -228,3 +228,26 @@ test("worker verifier refuses redirects without exposing the redirect target", a
     return true;
   });
 });
+
+
+test("worker verifier reports actionable configuration hints for missing or malformed provider URLs", async () => {
+  for (const url of ["", "not a valid URL"]) {
+    let fetchCalled = false;
+    const verifier = createSupabaseIdentityVerifier({
+      url,
+      publishableKey: "publishable-key",
+      fetcher: async () => {
+        fetchCalled = true;
+        throw new Error("unexpected network request");
+      }
+    });
+
+    await assert.rejects(verifier.verifyAccessToken("access-token"), error => {
+      assert.equal(error.diagnostic.stage, "configuration");
+      assert.match(error.diagnostic.configurationHint, /IDENTITY_PROVIDER_URL/);
+      if (url) assert.equal(error.diagnostic.causeCode, "ERR_INVALID_URL");
+      return true;
+    });
+    assert.equal(fetchCalled, false);
+  }
+});

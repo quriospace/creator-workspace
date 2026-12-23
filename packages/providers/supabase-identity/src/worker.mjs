@@ -25,7 +25,7 @@ function normalizeUser(user) {
   });
 }
 
-function providerError(error, stage, status, hostname) {
+function providerError(error, stage, status, hostname, configurationHint = null) {
   const diagnostic = Object.freeze({
     stage,
     errorType: diagnosticValue(error?.name) || "UnknownError",
@@ -33,7 +33,8 @@ function providerError(error, stage, status, hostname) {
     causeCode: diagnosticValue(error?.cause?.code) || diagnosticValue(error?.code),
     failureKind: stage === "fetch" ? failureKind(error) : null,
     httpStatus: Number.isInteger(status) ? status : null,
-    providerHost: hostname || null
+    providerHost: hostname || null,
+    ...(configurationHint ? { configurationHint } : {})
   });
   console.error("[supabase-identity-provider] access-token validation failed", diagnostic);
   const wrapped = new Error("The identity provider could not validate the session.");
@@ -46,21 +47,32 @@ export function createSupabaseIdentityVerifier({ url, publishableKey, fetcher = 
   let origin = "";
   let hostname = null;
   let configurationError = null;
+  let configurationHint = null;
   try {
-    const base = new URL(url);
-    if (base.protocol !== "https:") throw new TypeError("The identity provider URL must use HTTPS.");
-    if (typeof publishableKey !== "string" || !publishableKey.trim()) {
-      throw new TypeError("The identity provider publishable key is missing.");
+    if (typeof url !== "string" || !url.trim()) {
+      throw new TypeError("IDENTITY_PROVIDER_URL is required.");
     }
+
+    const base = new URL(url.trim());
+    if (base.protocol !== "https:") {
+      throw new TypeError("IDENTITY_PROVIDER_URL must use HTTPS.");
+    }
+    if (typeof publishableKey !== "string" || !publishableKey.trim()) {
+      throw new TypeError("IDENTITY_PROVIDER_PUBLISHABLE_KEY is required.");
+    }
+
     origin = base.origin;
     hostname = base.hostname;
     endpoint = new URL("/auth/v1/user", base);
   } catch (error) {
     configurationError = error;
+    configurationHint = "Configure IDENTITY_PROVIDER_URL as the HTTPS Supabase project URL and IDENTITY_PROVIDER_PUBLISHABLE_KEY as its public key on the Identity Hub Worker.";
   }
 
   async function verifyAccessToken(token) {
-    if (configurationError) throw providerError(configurationError, "configuration", null, hostname);
+    if (configurationError) {
+      throw providerError(configurationError, "configuration", null, hostname, configurationHint);
+    }
     let response;
     try {
       response = await fetcher(endpoint, {

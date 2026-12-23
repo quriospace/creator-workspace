@@ -74,6 +74,8 @@ test("invalid identity provider URL is identified before attempting the network 
   const result = await response.json();
   assert.equal(result.diagnostic.stage, "configuration");
   assert.equal(result.diagnostic.errorType, "TypeError");
+  assert.equal(result.diagnostic.causeCode, "ERR_INVALID_URL");
+  assert.match(result.diagnostic.configurationHint, /IDENTITY_PROVIDER_URL/);
   assert.equal(fetchCalled, false);
 });
 
@@ -262,4 +264,26 @@ test("Preview and Production use separate cookie names on their shared parent do
   }), productionEnv);
   assert.deepEqual(await previewRead.json(), { user: null });
   assert.deepEqual(await productionRead.json(), { user: null });
+});
+
+
+test("missing Identity Hub provider URL reports the required Worker variable", async () => {
+  let fetchCalled = false;
+  const app = createWorker({
+    fetcher: async () => {
+      fetchCalled = true;
+      throw new Error("unexpected network request");
+    }
+  });
+  const response = await app.fetch(new Request("https://identity-hub.quriospace.workers.dev/api/session", {
+    method: "POST",
+    headers: { origin: "https://identity-hub.quriospace.workers.dev", "content-type": "application/json" },
+    body: JSON.stringify({ accessToken: validToken })
+  }), { ...env, IDENTITY_PROVIDER_URL: "" });
+
+  assert.equal(response.status, 503);
+  const result = await response.json();
+  assert.equal(result.diagnostic.stage, "configuration");
+  assert.match(result.diagnostic.configurationHint, /IDENTITY_PROVIDER_URL/);
+  assert.equal(fetchCalled, false);
 });
