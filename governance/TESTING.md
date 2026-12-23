@@ -70,4 +70,4 @@ The registry package's validation tests include package distribution contract ch
 
 ## Live and browser tests
 
-Live tests run against a deployed HTTPS application with `APP_BASE_URL` and without deployment credentials. Browser tests remain application-owned and should run only against isolated test/Preview resources. See [Playwright guidance](PLAYWRIGHT.md).
+Live tests run against a deployed HTTPS application without deployment credentials. The platform testing package resolves `<APPLICATION_ID>_APP_BASE_URL` (for example, `IDEA_GARDEN_APP_BASE_URL` or `IDENTITY_HUB_APP_BASE_URL`) and retains `APP_BASE_URL` as a compatibility fallback. Browser tests remain application-owned and should run only against isolated test/Preview resources. See [Playwright guidance](PLAYWRIGHT.md).
