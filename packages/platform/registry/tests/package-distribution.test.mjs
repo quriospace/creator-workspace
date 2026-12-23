@@ -14,6 +14,13 @@ const reusableLibraries = libraries.filter(record => record !== cliPackage);
 const byName = new Map(packages.map(record => [record.id, record]));
 const rootManifest = JSON.parse(await readFile(path.join(root, "package.json"), "utf8"));
 
+function readSinglePackArtifact(stdout, label) {
+  const parsed = JSON.parse(stdout);
+  const artifacts = Array.isArray(parsed) ? parsed : [parsed];
+  assert.equal(artifacts.length, 1, label);
+  return artifacts[0];
+}
+
 test("root npm workspaces include every package category", () => {
   assert.ok(rootManifest.workspaces.includes("packages/*"));
   assert.ok(rootManifest.workspaces.includes("packages/*/*"));
@@ -43,7 +50,7 @@ test("internal dependencies use package names and semver instead of repository-r
         if (!byName.has(name)) continue;
         assert.equal(typeof specifier, "string", record.relative + " -> " + name);
         assert.ok(!specifier.startsWith("file:"), record.relative + " -> " + name + " uses a file dependency.");
-        assert.ok(/^(\^|~|[0-9])/.test(specifier), record.relative + " -> " + name + " must declare a semver range.");
+        assert.ok(/^(\\^|~|[0-9])/.test(specifier), record.relative + " -> " + name + " must declare a semver range.");
       }
     }
   }
@@ -102,12 +109,11 @@ test("public library roots resolve and all library packages can be packed", asyn
     });
     assert.equal(packed.error, undefined, record.id + ": " + packed.error?.message);
     assert.equal(packed.status, 0, record.id + ": " + packed.stderr);
-    const result = JSON.parse(packed.stdout);
-    assert.equal(result.length, 1, record.id);
-    assert.equal(result[0].name, record.id);
-    if (record === cliPackage) assert.ok(result[0].files.some(file => file.path === "bin/cw.mjs"), record.id);
-    else assert.ok(result[0].files.some(file => file.path === "src/index.mjs"), record.id);
-    assert.ok(result[0].files.some(file => file.path === "README.md"), record.id);
+    const artifact = readSinglePackArtifact(packed.stdout, record.id);
+    assert.equal(artifact.name, record.id);
+    if (record === cliPackage) assert.ok(artifact.files.some(file => file.path === "bin/cw.mjs"), record.id);
+    else assert.ok(artifact.files.some(file => file.path === "src/index.mjs"), record.id);
+    assert.ok(artifact.files.some(file => file.path === "README.md"), record.id);
   }
 });
 
@@ -130,7 +136,8 @@ test("dependency-free libraries install from packed artifacts in a clean consume
         cwd: record.dir, encoding: "utf8", timeout: 120000
       });
       assert.equal(packed.status, 0, record.id + ": " + packed.stderr);
-      const artifact = JSON.parse(packed.stdout)[0];
+      const artifact = readSinglePackArtifact(packed.stdout, record.id);
+      assert.equal(typeof artifact.filename, "string", record.id + " pack result must include a filename.");
       const installed = spawnSync("npm", ["install", "--prefix", consumerDirectory, "--offline", "--ignore-scripts", "--no-audit", "--no-fund", path.join(packDirectory, artifact.filename)], {
         cwd: consumerDirectory, encoding: "utf8", timeout: 120000
       });
@@ -152,7 +159,7 @@ test("the package tree contains no TypeScript declaration surfaces", async () =>
       if (entry.name === "node_modules") continue;
       const file = path.join(directory, entry.name);
       if (entry.isDirectory()) found.push(...await declarations(file));
-      else if (/\.d\.(?:ts|mts|cts)$/.test(entry.name)) found.push(file);
+      else if (/\\.d\\.(?:ts|mts|cts)$/.test(entry.name)) found.push(file);
     }
     return found;
   }

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import os from "node:os";
 import path from "node:path";
-import { mkdtemp, mkdir, rm, writeFile, symlink } from "node:fs/promises";
+import { mkdtemp, mkdir, realpath, rm, writeFile, symlink } from "node:fs/promises";
 import { discoverApplications, resolveApplication } from "../src/index.mjs";
 
 const contract = id => ({
@@ -74,11 +74,12 @@ test("resolves by ID or path and does not inspect unrelated broken manifests for
   const root = await mkdtemp(path.join(os.tmpdir(), "cw-registry-select-"));
   try {
     const target = await createApp(root, "packages/apps/target", "target");
-    assert.equal((await resolveApplication({ workspaceRoot: root, selector: "target" })).root, target);
+    const canonicalTarget = await realpath(target);
+    assert.equal((await resolveApplication({ workspaceRoot: root, selector: "target" })).root, canonicalTarget);
     const broken = path.join(root, "packages/apps/unrelated");
     await mkdir(broken, { recursive: true });
     await writeFile(path.join(broken, "package.json"), "{invalid");
-    assert.equal((await resolveApplication({ workspaceRoot: root, selector: "packages/apps/target" })).root, target);
+    assert.equal((await resolveApplication({ workspaceRoot: root, selector: "packages/apps/target" })).root, canonicalTarget);
     await assert.rejects(resolveApplication({ workspaceRoot: root, selector: "../outside" }), /inside the current workspace/);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
