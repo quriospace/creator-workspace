@@ -156,6 +156,7 @@ test("repository tests belong to root npm scripts, not the platform CLI", async 
   assert.equal(manifest.scripts["deploy:preview:verify"], "node scripts/verify-preview-deployments.mjs");
   const runner = await source("scripts/verify-preview-deployments.mjs");
   const environmentSample = await source(".env.sample");
+  assert.match(await source(".gitignore"), /^!\.env\.sample$/m);
   assert.match(runner, /test:repository/);
   assert.match(runner, /cw workflow deploy --app/);
   assert.match(runner, /--env-file/);
