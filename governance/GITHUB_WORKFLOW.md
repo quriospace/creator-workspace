@@ -67,7 +67,7 @@ The Preview and Production Identity Hub cookie names remain distinct while shari
 
 ## Local Preview deployment verification
 
-The root `npm run deploy:preview:verify` command runs `scripts/verify-preview-deployments.mjs`. It installs the locked workspace graph unless `--skip-install` is supplied, runs repository tests, validates packages, then prepares and executes the Preview deployment workflow separately for Idea Garden and Identity Hub. Every command is printed under its own numbered heading and included in the final summary. The runner requires an untracked local environment file (default `.env`, template `.env.sample`), uses separate app URLs for live verification, pins the source revision, stops at the first failure and refuses Production. It performs real deployments and live verification; it is not a mock E2E test and does not test GitHub comment authorization or result-comment behavior.
+The root `npm run deploy:preview:verify` command runs `scripts/verify-preview-deployments.mjs`. It installs the locked workspace graph unless `--skip-install` is supplied, runs repository tests, validates packages, then prepares and executes the Preview deployment workflow separately for Idea Garden and Identity Hub. Every command is printed under its own numbered heading and included in the final summary. The runner requires an untracked local environment file (default `.env`, template `.env.sample`), uses separate app URLs for live verification through the platform testing package, pins the source revision, stops at the first failure and refuses Production. It performs real deployments and live verification; it is not a mock E2E test and does not test GitHub comment authorization or result-comment behavior.
 
 ## Runner
 

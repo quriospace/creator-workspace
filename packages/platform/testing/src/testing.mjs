@@ -12,10 +12,13 @@ export async function runLiveTests({applicationDirectory=process.cwd(),profile,e
   const request=createOperationRequest({operation:"test:live",applicationDirectory:path.resolve(applicationDirectory),profile,environment});
   const startedAt=new Date().toISOString(),app=await readApplicationManifest(request.applicationDirectory),selected=resolveProfile(app.contract,profile),entry=app.contract.tests.live[selected.name];
   if(!entry)throw new Error("Application does not declare live tests for "+profile+".");
-  const baseUrl=environment.APP_BASE_URL;if(typeof baseUrl!=="string"||!/^https:\/\//.test(baseUrl))throw new Error("APP_BASE_URL must be an HTTPS deployment URL.");
+  const appBaseUrlName=app.application.id.toUpperCase().replace(/-/g,"_")+"_APP_BASE_URL";
+  const baseUrl=environment[appBaseUrlName]||environment.APP_BASE_URL;
+  if(typeof baseUrl!=="string"||!/^https:\/\//.test(baseUrl))throw new Error(appBaseUrlName+" (or APP_BASE_URL) must be an HTTPS deployment URL.");
   const modulePath=resolveWithin(app.root,entry,"Live test entry");
   const safeNames=["PATH","HOME","SystemRoot","TEMP","TMP","TMPDIR","NODE_ENV","CI","GITHUB_ACTIONS","APP_BASE_URL","SOURCE_COMMIT","CW_EXECUTION_PROFILE"];
   const safeEnvironment=Object.fromEntries(safeNames.filter(name=>typeof environment[name]==="string").map(name=>[name,environment[name]]));
+  safeEnvironment.APP_BASE_URL=baseUrl;
   const previousEnvironment={...process.env};
   for(const name of Object.keys(process.env))delete process.env[name];
   Object.assign(process.env,safeEnvironment);

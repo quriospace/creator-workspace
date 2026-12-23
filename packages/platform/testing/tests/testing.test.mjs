@@ -36,12 +36,14 @@ test("live test modules cannot read deployment secrets from process.env", async 
       }
     };
     await writeFile(path.join(root, "package.json"), JSON.stringify(manifest));
-    await writeFile(path.join(root, "live.mjs"), 'export async function runLiveTests(){return {verified:true,secret:process.env.CW_TEST_DEPLOYMENT_SECRET??null,sourceCommit:process.env.SOURCE_COMMIT??null};}');
+    await writeFile(path.join(root, "live.mjs"), 'export async function runLiveTests({baseUrl}){return {verified:true,baseUrl,environmentBaseUrl:process.env.APP_BASE_URL??null,secret:process.env.CW_TEST_DEPLOYMENT_SECRET??null,sourceCommit:process.env.SOURCE_COMMIT??null};}');
     const result = await runLiveTests({
       applicationDirectory: root,
       profile: "preview",
-      environment: { ...process.env, APP_BASE_URL: "https://example.test", SOURCE_COMMIT: "abc123", [key]: "must-be-hidden" }
+      environment: { ...process.env, LIVE_APP_APP_BASE_URL: "https://example.test", SOURCE_COMMIT: "abc123", [key]: "must-be-hidden" }
     });
+    assert.equal(result.data.live.baseUrl, "https://example.test");
+    assert.equal(result.data.live.environmentBaseUrl, "https://example.test");
     assert.equal(result.data.live.secret, null);
     assert.equal(result.data.live.sourceCommit, "abc123");
     assert.equal(process.env[key], "must-be-hidden");

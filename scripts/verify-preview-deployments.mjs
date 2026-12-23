@@ -3,7 +3,6 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { loadEnvironment } from "../packages/platform/cli/src/environment.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const CLI = path.join(ROOT, "packages/platform/cli/bin/cw.mjs");
@@ -77,7 +76,7 @@ function summarize(results) {
   process.stdout.write("===================================================\n");
 }
 
-export async function verifyPreviewDeployments({
+export function verifyPreviewDeployments({
   skipInstall = false,
   envFile = ".env",
   environment = process.env
@@ -87,24 +86,18 @@ export async function verifyPreviewDeployments({
     throw new Error("Environment file does not exist: " + selectedEnvFile);
   }
 
-  const configuredEnvironment = await loadEnvironment({
-    envFile: selectedEnvFile,
-    cwd: ROOT,
-    baseEnvironment: environment
-  });
-
-  if (configuredEnvironment.CW_EXECUTION_PROFILE === "production") {
+  if (environment.CW_EXECUTION_PROFILE === "production") {
     throw new Error("Preview verification refuses a Production execution profile.");
   }
 
-  const sourceCommit = resolveSourceCommit(configuredEnvironment);
+  const sourceCommit = resolveSourceCommit(environment);
   const executionEnvironment = {
     ...environment,
     CW_EXECUTION_PROFILE: "preview",
     SOURCE_COMMIT: sourceCommit
   };
   const commandEnvironment = {
-    ...configuredEnvironment,
+    ...environment,
     CW_EXECUTION_PROFILE: "preview",
     SOURCE_COMMIT: sourceCommit
   };
@@ -147,23 +140,13 @@ export async function verifyPreviewDeployments({
     for (const application of APPLICATIONS) {
       const resultFile = path.join(resultDirectory, application + ".json");
       const commandText = deploymentCommand(application, selectedEnvFile);
-      const appBaseUrlName = application === "idea-garden"
-        ? "IDEA_GARDEN_APP_BASE_URL"
-        : "IDENTITY_HUB_APP_BASE_URL";
-      const appBaseUrl = commandEnvironment[appBaseUrlName] || commandEnvironment.APP_BASE_URL;
-
       runStep({
         label: "Prepare " + application + " Preview deployment",
         command: process.execPath,
         args: [CLI, "command", "prepare", "--text", commandText],
         environment: commandEnvironment,
         results,
-        total,
-        verify() {
-          if (!appBaseUrl) {
-            throw new Error("Set " + appBaseUrlName + " in " + envFile + " to the deployed Preview URL.");
-          }
-        }
+        total
       });
 
       runStep({
@@ -172,7 +155,6 @@ export async function verifyPreviewDeployments({
         args: [CLI, "command", "execute", "--text", commandText],
         environment: {
           ...commandEnvironment,
-          APP_BASE_URL: appBaseUrl,
           CW_RESULT_FILE: resultFile
         },
         results,
@@ -228,7 +210,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
     process.exitCode = 2;
   } else {
     try {
-      await verifyPreviewDeployments({ skipInstall, envFile });
+      verifyPreviewDeployments({ skipInstall, envFile });
     } catch (error) {
       process.stderr.write("[preview-verify] " + error.message + "\n");
       process.exitCode = 1;

@@ -162,8 +162,9 @@ test("repository tests belong to root npm scripts, not the platform CLI", async 
   assert.match(runner, /Prepare .* Preview deployment/);
   assert.match(runner, /Execute .* Preview deployment and live verification/);
   assert.match(runner, /Preview verification summary/);
-  assert.match(runner, /IDEA_GARDEN_APP_BASE_URL/);
-  assert.match(runner, /IDENTITY_HUB_APP_BASE_URL/);
+  const testing = await source("packages/platform/testing/src/testing.mjs");
+  assert.match(testing, /app\.application\.id\.toUpperCase\(\)/);
+  assert.match(testing, /APP_BASE_URL/);
   assert.doesNotMatch(runner, /migrate/);
   for (const name of [
     "IDENTITY_PROVIDER_URL",
