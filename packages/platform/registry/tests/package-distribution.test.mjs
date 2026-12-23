@@ -16,10 +16,35 @@ const rootManifest = JSON.parse(await readFile(path.join(root, "package.json"), 
 
 function readSinglePackArtifact(stdout, label) {
   const parsed = JSON.parse(stdout);
-  const artifacts = Array.isArray(parsed) ? parsed : [parsed];
+  let artifacts;
+  if (Array.isArray(parsed)) {
+    artifacts = parsed;
+  } else if (parsed && typeof parsed === "object" && typeof parsed.name === "string") {
+    artifacts = [parsed];
+  } else if (parsed && typeof parsed === "object") {
+    const entries = Object.entries(parsed);
+    assert.equal(entries.length, 1, label);
+    const [[packageName, artifact]] = entries;
+    assert.equal(artifact?.name, packageName, label + ": npm pack result key must match the package name.");
+    artifacts = [artifact];
+  } else {
+    assert.fail(label + ": npm pack --json must return an artifact object or a single-entry package map.");
+  }
   assert.equal(artifacts.length, 1, label);
+  assert.equal(typeof artifacts[0]?.name, "string", label + ": pack result must include a package name.");
   return artifacts[0];
 }
+
+test("npm pack JSON output supports array, direct-object, and npm 12 package-map shapes", () => {
+  const artifact = {
+    name: "@creator-workspace/capability-ai",
+    filename: "creator-workspace-capability-ai-1.0.0.tgz",
+    files: []
+  };
+  assert.deepEqual(readSinglePackArtifact(JSON.stringify([artifact]), "array"), artifact);
+  assert.deepEqual(readSinglePackArtifact(JSON.stringify(artifact), "object"), artifact);
+  assert.deepEqual(readSinglePackArtifact(JSON.stringify({ [artifact.name]: artifact }), "package map"), artifact);
+});
 
 test("root npm workspaces include every package category", () => {
   assert.ok(rootManifest.workspaces.includes("packages/*"));

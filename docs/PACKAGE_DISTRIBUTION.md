@@ -35,7 +35,7 @@ The package distribution contract test runs as part of the platform registry pac
 - Capability and provider metadata are classified consistently.
 - Internal dependencies use package names and semver, not `file:` paths.
 - No TypeScript declaration surface is accidentally introduced.
-- Packages can be packed with `npm pack --dry-run`.
+- Packages can be packed with `npm pack --dry-run`; the JSON parser accepts array, direct-object and npm 12 single-package keyed-object output shapes.
 - Dependency-free leaf packages can be packed, installed offline into a clean consumer fixture and imported by package root.
 
 Packages with internal dependencies are checked for a complete semver dependency graph and workspace-root imports. Their extraction fixture must include the compatible dependency group or published dependencies.
