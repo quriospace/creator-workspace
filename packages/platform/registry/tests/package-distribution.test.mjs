@@ -50,7 +50,7 @@ test("internal dependencies use package names and semver instead of repository-r
         if (!byName.has(name)) continue;
         assert.equal(typeof specifier, "string", record.relative + " -> " + name);
         assert.ok(!specifier.startsWith("file:"), record.relative + " -> " + name + " uses a file dependency.");
-        assert.ok(/^(\\^|~|[0-9])/.test(specifier), record.relative + " -> " + name + " must declare a semver range.");
+        assert.ok(/^(\^|~|[0-9])/.test(specifier), record.relative + " -> " + name + " must declare a semver range.");
       }
     }
   }
@@ -159,7 +159,7 @@ test("the package tree contains no TypeScript declaration surfaces", async () =>
       if (entry.name === "node_modules") continue;
       const file = path.join(directory, entry.name);
       if (entry.isDirectory()) found.push(...await declarations(file));
-      else if (/\\.d\\.(?:ts|mts|cts)$/.test(entry.name)) found.push(file);
+      else if (/\.d\.(?:ts|mts|cts)$/.test(entry.name)) found.push(file);
     }
     return found;
   }
