@@ -117,7 +117,7 @@ jobs:
       - name: Verify command diagnostics before upload
         id: verify-diagnostics
         if: always() && steps.prepare.outcome == 'success'
-        run: node scripts/verify-diagnostics.mjs --directory .output --report "$RUNNER_TEMP/cw-diagnostics.json"
+        run: node .github/scripts/verify-diagnostics.mjs --directory .output --report "$RUNNER_TEMP/cw-diagnostics.json"
       - name: Upload command diagnostics
         id: upload-diagnostics
         if: always() && steps.prepare.outcome == 'success' && steps.verify-diagnostics.outcome == 'success'
@@ -140,7 +140,7 @@ jobs:
         if: always() && steps.download-diagnostics.outcome == 'success'
         env:
           ARTIFACT_DIRECTORY: ${{ runner.temp }}/cw-output-verified
-        run: node scripts/verify-diagnostics.mjs --directory "$ARTIFACT_DIRECTORY" --compare "$RUNNER_TEMP/cw-diagnostics.json"
+        run: node .github/scripts/verify-diagnostics.mjs --directory "$ARTIFACT_DIRECTORY" --compare "$RUNNER_TEMP/cw-diagnostics.json"
       - name: Calculate command result
         id: report
         if: always()
@@ -156,7 +156,7 @@ jobs:
           DOWNLOAD_OUTCOME: ${{ steps.download-diagnostics.outcome }}
           ARTIFACT_VERIFY_OUTCOME: ${{ steps.verify-uploaded-diagnostics.outcome }}
           WORKFLOW_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: node scripts/report-command.mjs
+        run: node .github/scripts/report-command.mjs
       - name: Publish the result and PR revision change
         if: always()
         uses: actions/github-script@v7
