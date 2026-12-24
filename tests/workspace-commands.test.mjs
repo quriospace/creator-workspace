@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { createTestEnvironment, parseShortcutOptions, runSteps } from "../scripts/runner.mjs";
+import { cleanWorkspaceArtifacts } from "../scripts/clean.mjs";
 import { createValidationSteps } from "../scripts/validate.mjs";
 import { createDeploymentStep as createGardenDeploymentStep } from "../scripts/deploy-idea-garden.mjs";
 import { createDeploymentStep as createIdentityDeploymentStep } from "../scripts/deploy-identity-hub.mjs";
@@ -45,11 +46,45 @@ test("root commands use the installed platform CLI package through flat operatio
   }
 });
 
+
+test("root clean command removes generated app and workspace output only", async () => {
+  const workspaceRoot = await mkdtemp(path.join(os.tmpdir(), "cw-clean-"));
+  const appNames = ["idea-garden", "identity-hub"];
+  const generated = ["dist", ".wrangler", ".creator-workspace"];
+  try {
+    for (const app of appNames) {
+      const appRoot = path.join(workspaceRoot, "packages", "apps", app);
+      await mkdir(path.join(appRoot, "src"), { recursive: true });
+      await writeFile(path.join(appRoot, "package.json"), "{}");
+      await writeFile(path.join(appRoot, "src", "index.mjs"), "source");
+      for (const directory of generated) {
+        await mkdir(path.join(appRoot, directory), { recursive: true });
+        await writeFile(path.join(appRoot, directory, "generated.txt"), "generated");
+      }
+    }
+    await mkdir(path.join(workspaceRoot, ".output", "runs", "run-1"), { recursive: true });
+    await writeFile(path.join(workspaceRoot, ".output", "runs", "run-1", "manifest.json"), "{}");
+    await writeFile(path.join(workspaceRoot, "packages", "apps", "README.md"), "keep");
+
+    const removed = await cleanWorkspaceArtifacts(workspaceRoot);
+    assert.equal(removed.length, appNames.length * generated.length + 1);
+    assert.deepEqual(await readdir(path.join(workspaceRoot, "packages", "apps", "idea-garden")), ["package.json", "src"]);
+    assert.deepEqual(await readdir(path.join(workspaceRoot, "packages", "apps", "identity-hub")), ["package.json", "src"]);
+    assert.equal(await readFile(path.join(workspaceRoot, "packages", "apps", "idea-garden", "src", "index.mjs"), "utf8"), "source");
+    assert.equal(await readFile(path.join(workspaceRoot, "packages", "apps", "README.md"), "utf8"), "keep");
+    await assert.rejects(readFile(path.join(workspaceRoot, ".output", "runs", "run-1", "manifest.json")), { code: "ENOENT" });
+    assert.deepEqual(await cleanWorkspaceArtifacts(workspaceRoot), []);
+  } finally {
+    await rm(workspaceRoot, { recursive: true, force: true });
+  }
+});
+
 test("root scripts and root tests remain flat", async () => {
   const scripts = await readdir(path.join(root, "scripts"), { withFileTypes: true });
   assert.deepEqual(scripts.filter(entry => entry.isDirectory()), []);
   assert.deepEqual(scripts.filter(entry => entry.isFile()).map(entry => entry.name).sort(), [
     "deploy-idea-garden.mjs",
+    "clean.mjs",
     "deploy-identity-hub.mjs",
     "runner.mjs",
     "validate.mjs"

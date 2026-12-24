@@ -17,6 +17,7 @@
     "deploy:idea-garden:dry-run": "npm run deploy:idea-garden -- --dry-run",
     "deploy:identity-hub": "node scripts/deploy-identity-hub.mjs --env-file .env.preview --output-dir .output",
     "deploy:identity-hub:dry-run": "npm run deploy:identity-hub -- --dry-run",
+    "clean": "node scripts/clean.mjs",
     "test": "node --test tests/*.test.mjs",
     "test:package-contracts": "npm run test --workspace @creator-workspace/platform-registry",
     "validate": "node scripts/validate.mjs --env-file .env.preview --output-dir .output"

@@ -157,12 +157,14 @@ inspection of only the CLI observability runs created by the current invocation.
 remains responsible for command parsing, operation orchestration, redaction and journaling.
 
 ```sh
+npm run clean
 npm test
 npm run validate
 npm run deploy:idea-garden
 npm run deploy:identity-hub
 ```
 
+- `npm run clean` removes each app's generated `dist/`, `.wrangler/` and `.creator-workspace/` directories, plus the root `.output/` directory. It does not remove dependencies, source files, configuration or other package data.
 - `npm test` runs every root-level test directly under `tests/`.
 - `npm run validate` runs root tests with a sanitized environment, then invokes `cw validate
   packages --all-packages`.

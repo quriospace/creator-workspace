@@ -50,8 +50,11 @@ All root-level tests live directly under `tests/`; there are no category subdire
 Run them with:
 
 ```sh
+npm run clean
 npm test
 ```
+
+The root `clean` command removes generated build/deployment state for every app package (`dist/`, `.wrangler/` and `.creator-workspace/`) and the root `.output/` directory. It leaves source, configuration, dependencies and unrelated files untouched.
 
 The root `validate` command runs these tests first with a sanitized environment, then runs `cw validate packages --all-packages`. The root `package.json` script owns the default `--env-file` and `--output-dir` options for validation and both Preview deployment shortcuts; command-line values after `--` override those defaults. Each deployment shortcut also has a `:dry-run` alias. The root runner records redacted step logs and a summary under `.output/workspace-runs/`, and reports only the manifest, command result, command logs and event stream from new CLI observability runs under `.output/runs/`. Package-owned tests remain under each package's `tests/` directory and are selected through each package's `creatorWorkspaceValidation` declaration.
 
