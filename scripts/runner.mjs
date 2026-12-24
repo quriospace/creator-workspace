@@ -52,6 +52,23 @@ function redact(value, environment) {
     .replace(/(https?:\/\/)[^/@\s]+:[^/@\s]+@/gi, "$1[redacted]@");
 }
 
+
+export function parseShortcutOptions(argv, { allowDryRun = false } = {}) {
+  const options = { outputDirectory: process.env.CW_OUTPUT_DIR || ".output", envFile: undefined, dryRun: false };
+  for (let index = 0; index < argv.length; index += 1) {
+    const argument = argv[index];
+    if (argument === "--dry-run" && allowDryRun) { options.dryRun = true; continue; }
+    if (argument === "--output-dir" || argument === "--env-file") {
+      const value = argv[index + 1];
+      if (!value || value.startsWith("--")) throw new Error(argument + " requires a value.");
+      options[argument === "--output-dir" ? "outputDirectory" : "envFile"] = value;
+      index += 1; continue;
+    }
+    throw new Error("Unknown shortcut option: " + argument);
+  }
+  return options;
+}
+
 export function createTestEnvironment(environment = process.env) {
   const names = ["PATH", "HOME", "USERPROFILE", "SystemRoot", "TEMP", "TMP", "TMPDIR", "CI", "GITHUB_ACTIONS"];
   const safe = Object.fromEntries(names

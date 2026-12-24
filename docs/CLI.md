@@ -68,13 +68,26 @@ Root operational entry points live directly under `scripts/` with no nested help
 npm test
 npm run validate
 npm run deploy:idea-garden
+npm run deploy:idea-garden:dry-run
 npm run deploy:identity-hub
+npm run deploy:identity-hub:dry-run
 ```
 
 - `npm test` runs the root-level test files directly under `tests/`.
-- `npm run validate` runs the root test suite with a sanitized environment, then validates all declared packages through `cw validate packages`.
-- Each deployment command runs the selected app's canonical Preview `prepare -> deploy -> live verify` workflow through `cw`. Both commands use `.env.preview`, specify the Preview profile explicitly, and do not run migrations.
+- `npm run validate` runs the root test suite with a sanitized environment, then validates all declared packages through `cw validate packages`. Its default environment file and output directory are declared in `package.json`.
+- Each deployment command runs the selected app's canonical Preview `prepare -> deploy -> live verify` workflow through `cw`. Both use `.env.preview`, specify the Preview profile explicitly, and do not run migrations. The matching `:dry-run` aliases run preparation and Wrangler dry-run without uploading or writing secrets.
 - The CLI captures operation output under `.output/runs/`. Default operation output is a concise status summary; use `--json` for structured console output. The complete result remains in `command/result.json`.
+
+
+The root scripts declare their default `--env-file` and `--output-dir` options in `package.json`. Override either option after `--`, for example:
+
+```sh
+npm run deploy:idea-garden -- --output-dir .output/idea-garden
+npm run deploy:identity-hub:dry-run -- --env-file .env.development --output-dir .output/checks
+npm run validate -- --output-dir .output/validation
+```
+
+Later command-line values override package-script defaults. Deployment shortcuts accept `--dry-run`; validation does not.
 
 The root commands assume dependencies are installed. Copy `.env.sample` to `.env.preview` and replace its placeholders before running Preview commands.
 

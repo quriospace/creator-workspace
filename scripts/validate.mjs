@@ -1,10 +1,11 @@
-import { createTestEnvironment, isDirectExecution, runSteps } from "./runner.mjs";
+import { createTestEnvironment, isDirectExecution, parseShortcutOptions, runSteps } from "./runner.mjs";
 
-export function createValidationSteps(environment = process.env, outputDirectory = ".output") {
-  const safeEnvironment = {
-    ...createTestEnvironment(environment),
-    CW_OUTPUT_DIR: outputDirectory
-  };
+export function createValidationSteps(environment = process.env, {
+  outputDirectory = process.env.CW_OUTPUT_DIR || ".output",
+  envFile
+} = {}) {
+  if (!envFile) throw new Error("Validation shortcut requires an explicit --env-file option.");
+  const safeEnvironment = { ...createTestEnvironment(environment), CW_OUTPUT_DIR: outputDirectory };
   return [
     {
       label: "Run root workspace integration and architecture tests",
@@ -19,8 +20,7 @@ export function createValidationSteps(environment = process.env, outputDirectory
       args: [
         "node_modules/@creator-workspace/platform-cli/bin/cw.mjs",
         "validate", "packages", "--all-packages",
-        "--env-file", ".env.preview",
-        "--output-dir", outputDirectory
+        "--env-file", envFile, "--output-dir", outputDirectory
       ],
       environment: safeEnvironment,
       observability: true
@@ -29,11 +29,11 @@ export function createValidationSteps(environment = process.env, outputDirectory
 }
 
 if (isDirectExecution(import.meta.url)) {
-  const outputDirectory = process.env.CW_OUTPUT_DIR || ".output";
+  const options = parseShortcutOptions(process.argv.slice(2));
   const result = await runSteps({
     name: "validate-workspace",
-    steps: createValidationSteps(process.env, outputDirectory),
-    outputDirectory
+    steps: createValidationSteps(process.env, options),
+    outputDirectory: options.outputDirectory
   });
   if (!result.success) process.exitCode = 1;
 }
