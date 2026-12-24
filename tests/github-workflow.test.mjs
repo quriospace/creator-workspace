@@ -50,6 +50,26 @@ test("the workflow uploads hidden diagnostics and verifies the downloaded artifa
   assert.match(command, /command\/stdout\.log/);
   assert.match(command, /command\/stderr\.log/);
   assert.match(command, /retention-days: 14/);
+  assert.match(command, /manifest\.storageErrors/);
+  assert.match(command, /manifest\.eventCount/);
+  assert.match(command, /eventLines\.length !== manifest\.eventCount/);
+  assert.match(command, /EXPECTED_DIGEST/);
+  assert.match(command, /Downloaded artifact content differs/);
+  assert.match(command, /id: verify-diagnostics/);
+  assert.match(command, /id: verify-uploaded-diagnostics/);
+});
+
+test("artifact verification, transfer and observability failures are part of command success", () => {
+  const command = workflow();
+  assert.match(command, /steps\.verify-diagnostics\.outcome == 'success'/);
+  assert.match(command, /steps\.upload-diagnostics\.outcome == 'success'/);
+  assert.match(command, /steps\.download-diagnostics\.outcome == 'success'/);
+  assert.match(command, /diagnosticsOutcomes\.every\(outcome => outcome === "success"\)/);
+  assert.match(command, /DIAGNOSTICS_OUTCOME:/);
+  assert.match(command, /UPLOAD_OUTCOME:/);
+  assert.match(command, /DOWNLOAD_OUTCOME:/);
+  assert.match(command, /ARTIFACT_VERIFY_OUTCOME:/);
+  assert.match(command, /if \(!success\)/);
 });
 
 test("the workflow installs once and passes Environment credentials to the CLI without command classification", () => {

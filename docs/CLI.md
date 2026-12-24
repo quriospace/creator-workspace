@@ -42,7 +42,7 @@ If `--app` is omitted, an operation can resolve the application automatically on
 
 Pass `--output-dir <path>` to a supported command, or set `CW_OUTPUT_DIR`, to persist a complete run under `.output/runs/` by default. The output directory must be inside the workspace. Each run includes a manifest, ordered event stream, command result and command logs, plus separate event, stdout, stderr and result files for each operation. Package-validation checks are captured separately. Generated files can be added through the platform observability package artifact API.
 
-The output system is optional and does not change command results or execution when disabled. Local `.output/` data is ignored by Git. The GitHub command workflow enables capture, verifies each run contains its manifest, event stream and command logs, then uploads the hidden `.output/` directory as a downloadable Actions artifact. Captured event payloads, results and stdout/stderr are redacted, but should still be treated as operational data and reviewed before sharing. Explicitly registered artifacts are stored verbatim and must be reviewed separately.
+The output system is optional to enable. When enabled, storage failures are command failures rather than successful execution with incomplete diagnostics. Local `.output/` data is ignored by Git. The GitHub command workflow requires a clean storage-error inventory and a complete event stream before upload, then verifies the downloaded artifact against the pre-upload file digest. Captured event payloads, results and stdout/stderr are redacted, but should still be treated as operational data and reviewed before sharing. Explicitly registered artifacts are stored verbatim and must be reviewed separately.
 
 ## Application discovery
 

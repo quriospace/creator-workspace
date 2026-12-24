@@ -111,9 +111,11 @@ No migration is silently included in deployment.
 Run output is an optional observability layer, separate from the operation journal. Set
 `CW_OUTPUT_DIR=.output` or pass `--output-dir .output` to capture the command and its internal
 operations. The output manager writes a run manifest, ordered events, command-level logs/results,
-per-operation logs/events/results, and explicitly registered artifacts. The GitHub command workflow
-uploads this directory as an Actions artifact. Output is ignored by Git locally and is not required
-for command execution.
+per-operation logs/events/results, and explicitly registered artifacts. When capture is enabled,
+storage errors fail the CLI command. The GitHub command workflow requires an empty manifest
+storage-error list and an event count matching the persisted JSONL stream before upload; it then
+checks the downloaded artifact's file digest against the pre-upload directory. Output is ignored by
+Git locally and is not required when capture is disabled.
 
 ## Application build output
 
@@ -166,8 +168,7 @@ npm run deploy:identity-hub
 
 - `npm run clean` removes each app's generated `dist/`, `.wrangler/` and `.creator-workspace/` directories, plus the root `.output/` directory. This also deletes each app's local append-only operation journal under `.creator-workspace/`; preserve a copy first if that audit history is needed. It does not remove dependencies, source files, configuration or other package data.
 - `npm test` runs every root-level test directly under `tests/`.
-- `npm run validate` runs root tests with a sanitized environment, then invokes `cw validate
-  packages --all-packages`.
+- `npm run validate` runs root tests with a sanitized environment, then invokes `cw validate packages`.
 - The `:dry-run` deployment aliases run prepare tests and build, then Wrangler's local `deploy
   --dry-run` checks. They skip Worker uploads, secret writes, activation and live verification, so
   they should complete substantially faster than a real deployment.

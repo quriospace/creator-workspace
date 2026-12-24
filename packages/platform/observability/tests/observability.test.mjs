@@ -95,24 +95,26 @@ test("redacts environment secrets and sensitive fields before persistence", asyn
   }
 });
 
-test("output persistence failures do not fail event producers", async () => {
+test("storage failures preserve event delivery but fail finalization and the run manifest", async () => {
+  const files = new Map();
+  let failEvents = true;
   const run = await createPlatformObservability({
-    command: "test",
-    runId: "storage-error-123",
-    store: { async writeFile() { throw new Error("disk unavailable"); } }
+    command: "test", runId: "storage-error-123",
+    store: { async writeFile(file, content, { append = false } = {}) {
+      if (failEvents && file.endsWith("events.jsonl")) throw new Error("event stream unavailable");
+      files.set(file, (append ? files.get(file) || "" : "") + content);
+    } }
   });
   try {
-    await assert.doesNotReject(run.events.publish({
-      type: "operation.output",
-      source: "test",
-      operationId: "test-1",
-      data: { stream: "stderr", chunk: "diagnostic" }
-    }));
-    await run.finalize({ status: "success" });
-    assert.ok(run.storageErrors.length > 0);
-  } finally {
-    await run.close();
-  }
+    await assert.doesNotReject(run.events.publish({ type: "operation.output", source: "test", operationId: "test-1", data: { stream: "stderr", chunk: "diagnostic" } }));
+    failEvents = false;
+    assert.equal(await run.finalize({ status: "success" }), false);
+    assert.ok(run.storageErrors.some(error => /event stream unavailable/.test(error)));
+    const manifest = JSON.parse(files.get(run.runPath + "/manifest.json"));
+    assert.equal(manifest.status, "failure");
+    assert.ok(manifest.storageErrors.some(error => /event stream unavailable/.test(error)));
+    assert.ok(manifest.eventCount > 0);
+  } finally { await run.close(); }
 });
 
 

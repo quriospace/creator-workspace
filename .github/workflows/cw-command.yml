@@ -132,31 +132,46 @@ jobs:
           APP_CONFIG_IDENTITY_HUB_URL: ${{ vars.IDENTITY_HUB_URL }}
         run: node packages/platform/cli/bin/cw.mjs command execute --text "$CW_COMMAND_TEXT"
       - name: Verify command diagnostics before upload
+        id: verify-diagnostics
         if: always() && steps.prepare.outcome == 'success'
         uses: actions/github-script@v7
         with:
           script: |
-            const fs = require("node:fs");
-            const path = require("node:path");
-            const runsDirectory = path.join(process.cwd(), ".output", "runs");
-            if (!fs.existsSync(runsDirectory)) {
-              throw new Error("The CLI did not create .output/runs for this command.");
-            }
-            const runs = fs.readdirSync(runsDirectory, { withFileTypes: true })
-              .filter(entry => entry.isDirectory())
-              .map(entry => entry.name);
+            const fs = require("node:fs"), path = require("node:path"), crypto = require("node:crypto");
+            const root = path.join(process.cwd(), ".output"), runsDirectory = path.join(root, "runs");
+            if (!fs.existsSync(runsDirectory)) throw new Error("The CLI did not create .output/runs for this command.");
+            const runs = fs.readdirSync(runsDirectory, { withFileTypes: true }).filter(x => x.isDirectory() && !x.isSymbolicLink()).map(x => x.name).sort();
             if (!runs.length) throw new Error("No CLI observability run was created.");
             for (const name of runs) {
-              const directory = path.join(runsDirectory, name);
-              for (const required of ["manifest.json", "events.jsonl", "command/stdout.log", "command/stderr.log"]) {
-                if (!fs.existsSync(path.join(directory, required)) || !fs.statSync(path.join(directory, required)).isFile()) {
-                  throw new Error("Observability run " + name + " is missing " + required + ".");
-                }
+              const dir = path.join(runsDirectory, name), manifestFile = path.join(dir, "manifest.json"), eventsFile = path.join(dir, "events.jsonl");
+              for (const file of [manifestFile, eventsFile, path.join(dir, "command/stdout.log"), path.join(dir, "command/stderr.log")]) {
+                const stat = fs.lstatSync(file);
+                if (stat.isSymbolicLink() || !stat.isFile()) throw new Error("Observability run " + name + " is missing a regular required file: " + path.relative(dir, file));
               }
+              const manifest = JSON.parse(fs.readFileSync(manifestFile, "utf8"));
+              if (!Array.isArray(manifest.storageErrors) || manifest.storageErrors.length) throw new Error("Observability run " + name + " reports storage errors or has no storageErrors inventory.");
+              if (!Number.isInteger(manifest.eventCount) || manifest.eventCount < 1) throw new Error("Observability run " + name + " has no valid eventCount.");
+              const lines = fs.readFileSync(eventsFile, "utf8").split("\n").filter(Boolean);
+              if (lines.length !== manifest.eventCount) throw new Error("Observability run " + name + " event stream is incomplete.");
+              for (const line of lines) JSON.parse(line);
             }
+            function files(dir, prefix = "") {
+              return fs.readdirSync(dir, { withFileTypes: true }).flatMap(x => {
+                const name = prefix ? prefix + "/" + x.name : x.name, full = path.join(dir, x.name);
+                if (x.isSymbolicLink()) throw new Error("Diagnostics contain a symbolic link: " + name);
+                if (x.isDirectory()) return files(full, name);
+                if (x.isFile()) return [name];
+                throw new Error("Diagnostics contain an unsupported entry: " + name);
+              }).sort();
+            }
+            const hash = crypto.createHash("sha256"), inventory = files(root);
+            for (const name of inventory) { hash.update(name + "\0"); hash.update(fs.readFileSync(path.join(root, name))); }
+            core.setOutput("digest", hash.digest("hex"));
+            core.setOutput("file_count", String(inventory.length));
+            core.setOutput("run_count", String(runs.length));
       - name: Upload command diagnostics
         id: upload-diagnostics
-        if: always() && steps.prepare.outcome == 'success'
+        if: always() && steps.prepare.outcome == 'success' && steps.verify-diagnostics.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: cw-output-${{ github.run_id }}-${{ github.run_attempt }}
@@ -165,37 +180,55 @@ jobs:
           include-hidden-files: true
           retention-days: 14
       - name: Download uploaded diagnostics for verification
-        if: steps.upload-diagnostics.outcome == 'success'
+        id: download-diagnostics
+        if: always() && steps.upload-diagnostics.outcome == 'success'
         uses: actions/download-artifact@v4
         with:
           name: cw-output-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/cw-output-verified
       - name: Verify uploaded artifact contents
-        if: steps.upload-diagnostics.outcome == 'success'
+        id: verify-uploaded-diagnostics
+        if: always() && steps.download-diagnostics.outcome == 'success'
         uses: actions/github-script@v7
         env:
           ARTIFACT_DIRECTORY: ${{ runner.temp }}/cw-output-verified
+          EXPECTED_DIGEST: ${{ steps.verify-diagnostics.outputs.digest }}
+          EXPECTED_FILE_COUNT: ${{ steps.verify-diagnostics.outputs.file_count }}
+          EXPECTED_RUN_COUNT: ${{ steps.verify-diagnostics.outputs.run_count }}
         with:
           script: |
-            const fs = require("node:fs");
-            const path = require("node:path");
-            const runsDirectory = path.join(process.env.ARTIFACT_DIRECTORY, "runs");
-            if (!fs.existsSync(runsDirectory)) {
-              throw new Error("Uploaded artifact is missing its runs directory.");
-            }
-            const runs = fs.readdirSync(runsDirectory, { withFileTypes: true })
-              .filter(entry => entry.isDirectory())
-              .map(entry => entry.name);
-            if (!runs.length) throw new Error("Uploaded artifact contains no observability runs.");
+            const fs = require("node:fs"), path = require("node:path"), crypto = require("node:crypto");
+            const root = process.env.ARTIFACT_DIRECTORY, runsDirectory = path.join(root, "runs");
+            if (!fs.existsSync(runsDirectory)) throw new Error("Uploaded artifact is missing its runs directory.");
+            const runs = fs.readdirSync(runsDirectory, { withFileTypes: true }).filter(x => x.isDirectory() && !x.isSymbolicLink()).map(x => x.name).sort();
+            if (!runs.length || runs.length !== Number(process.env.EXPECTED_RUN_COUNT)) throw new Error("Uploaded artifact run inventory differs from pre-upload diagnostics.");
             for (const name of runs) {
-              const directory = path.join(runsDirectory, name);
-              for (const required of ["manifest.json", "events.jsonl", "command/stdout.log", "command/stderr.log"]) {
-                const file = path.join(directory, required);
-                if (!fs.existsSync(file) || !fs.statSync(file).isFile()) {
-                  throw new Error("Uploaded artifact run " + name + " is missing " + required + ".");
-                }
+              const dir = path.join(runsDirectory, name), manifestFile = path.join(dir, "manifest.json"), eventsFile = path.join(dir, "events.jsonl");
+              for (const file of [manifestFile, eventsFile, path.join(dir, "command/stdout.log"), path.join(dir, "command/stderr.log")]) {
+                const stat = fs.lstatSync(file);
+                if (stat.isSymbolicLink() || !stat.isFile()) throw new Error("Uploaded artifact run " + name + " is missing a regular required file.");
               }
+              const manifest = JSON.parse(fs.readFileSync(manifestFile, "utf8"));
+              if (!Array.isArray(manifest.storageErrors) || manifest.storageErrors.length) throw new Error("Uploaded artifact run " + name + " reports storage errors.");
+              if (!Number.isInteger(manifest.eventCount) || manifest.eventCount < 1) throw new Error("Uploaded artifact run " + name + " has no valid eventCount.");
+              const lines = fs.readFileSync(eventsFile, "utf8").split("\n").filter(Boolean);
+              if (lines.length !== manifest.eventCount) throw new Error("Uploaded artifact run " + name + " event stream is incomplete.");
+              for (const line of lines) JSON.parse(line);
             }
+            function files(dir, prefix = "") {
+              return fs.readdirSync(dir, { withFileTypes: true }).flatMap(x => {
+                const name = prefix ? prefix + "/" + x.name : x.name, full = path.join(dir, x.name);
+                if (x.isSymbolicLink()) throw new Error("Uploaded diagnostics contain a symbolic link: " + name);
+                if (x.isDirectory()) return files(full, name);
+                if (x.isFile()) return [name];
+                throw new Error("Uploaded diagnostics contain an unsupported entry: " + name);
+              }).sort();
+            }
+            const hash = crypto.createHash("sha256"), inventory = files(root);
+            for (const name of inventory) { hash.update(name + "\0"); hash.update(fs.readFileSync(path.join(root, name))); }
+            if (hash.digest("hex") !== process.env.EXPECTED_DIGEST || inventory.length !== Number(process.env.EXPECTED_FILE_COUNT)) throw new Error("Downloaded artifact content differs from verified pre-upload diagnostics.");
+            core.setOutput("verified_files", String(inventory.length));
+            core.setOutput("verified_runs", String(runs.length));
       - name: Report the CLI result and PR revision change
         if: always()
         uses: actions/github-script@v7
@@ -206,6 +239,10 @@ jobs:
           RESULT_FILE: ${{ runner.temp }}/cw-command-result.json
           PREPARE_OUTCOME: ${{ steps.prepare.outcome }}
           EXECUTE_OUTCOME: ${{ steps.execute.outcome }}
+          DIAGNOSTICS_OUTCOME: ${{ steps.verify-diagnostics.outcome }}
+          UPLOAD_OUTCOME: ${{ steps.upload-diagnostics.outcome }}
+          DOWNLOAD_OUTCOME: ${{ steps.download-diagnostics.outcome }}
+          ARTIFACT_VERIFY_OUTCOME: ${{ steps.verify-uploaded-diagnostics.outcome }}
         with:
           script: |
             const fs = require("node:fs");
@@ -215,12 +252,19 @@ jobs:
                 result = JSON.parse(fs.readFileSync(process.env.RESULT_FILE, "utf8"));
               }
             } catch {}
+            const diagnosticsRequired = process.env.PREPARE_OUTCOME === "success";
+            const diagnosticsOutcomes = [process.env.DIAGNOSTICS_OUTCOME, process.env.UPLOAD_OUTCOME, process.env.DOWNLOAD_OUTCOME, process.env.ARTIFACT_VERIFY_OUTCOME];
+            const diagnosticsSuccess = !diagnosticsRequired || diagnosticsOutcomes.every(outcome => outcome === "success");
             const success = process.env.PREPARE_OUTCOME === "success" &&
-              process.env.EXECUTE_OUTCOME === "success" && result?.status !== "failure";
+              process.env.EXECUTE_OUTCOME === "success" && diagnosticsSuccess && result?.status !== "failure";
             const lines = [
               "Command: " + process.env.COMMAND_TEXT,
               "Revision: " + process.env.SHA,
-              "Result: " + (success ? "success" : "failure")
+              "Result: " + (success ? "success" : "failure"),
+              "Diagnostics verification: " + process.env.DIAGNOSTICS_OUTCOME,
+              "Artifact upload: " + process.env.UPLOAD_OUTCOME,
+              "Artifact download: " + process.env.DOWNLOAD_OUTCOME,
+              "Downloaded artifact verification: " + process.env.ARTIFACT_VERIFY_OUTCOME
             ];
             if (process.env.PR_NUMBER) {
               try {

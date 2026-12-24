@@ -93,7 +93,7 @@ async function createCommandEvents(parsed, workspaceRoot, environment) {
       });
       return { events: manager.events, manager };
     } catch (error) {
-      process.stderr.write("[cw] output capture disabled: " + safeMessage(error) + "\n");
+      throw new Error("Required command output capture could not be initialized: " + safeMessage(error));
     }
   }
   return { events: createPlatformEventBus(), manager: null };
@@ -103,8 +103,8 @@ async function closeCommandEvents(context) {
   if (context.manager) {
     await context.manager.close();
     if (context.manager.storageErrors.length) {
-      process.stderr.write("[cw] output capture incomplete: " +
-        context.manager.storageErrors.join("; ") + "\n");
+      throw new Error("Required command diagnostics could not be persisted: " +
+        context.manager.storageErrors.join("; "));
     }
   } else {
     context.events.close();

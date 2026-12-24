@@ -46,12 +46,12 @@ cw workflow migrate apply --app <application-id> --profile preview
 
 ## Validation
 
-Package validation is manual. Authors choose a group and scope:
+Package validation is manual. Every package's `must` group is selected by default; use `--package` to narrow validation or `--group` to select another declared group:
 
 ```sh
 cw validate packages --group must
 cw validate packages --group all
-cw validate packages --scope changed --base <base-sha> --head <head-sha>
+cw validate packages --package @creator-workspace/platform-registry
 ```
 
 Do not maintain manual lists of package installation commands in GitHub workflows. The root npm workspace declares package discovery and dependency linking.

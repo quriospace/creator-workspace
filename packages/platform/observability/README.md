@@ -40,6 +40,6 @@ The default filesystem store writes under `.output/runs/<run-id>/`. A custom sto
 - `checks/<check-id>/`: package-validation check events and output.
 - `artifacts/`: files explicitly written through `run.writeArtifact()`.
 
-Event persistence is isolated from execution: storage errors are collected in the run manager and do not propagate into event producers. Explicit artifact writes return `false` when persistence fails. Persisted event, result and captured output payloads are redacted for sensitive field names, common credential formats and sensitive values supplied through the execution environment. Explicit artifacts are stored verbatim and must be reviewed before sharing.
+Storage errors are isolated from event producers and collected in the run manager. They do not disappear: `finalize()` returns `false`, records a failure status and the storage-error inventory in the manifest when possible, and the CLI exits unsuccessfully when required capture is incomplete. Explicit artifact writes return `false` when persistence fails. Persisted event, result and captured output payloads are redacted for sensitive field names, common credential formats and sensitive values supplied through the execution environment. Explicit artifacts are stored verbatim and must be reviewed before sharing.
 
 The package does not change the existing operation journal, CLI rendering or operation result contract.

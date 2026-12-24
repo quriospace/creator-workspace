@@ -165,6 +165,15 @@ test("package validation loads CW_OUTPUT_DIR from its environment file and recor
   }
 });
 
+test("fails a command when requested observability output cannot be initialized", async () => {
+  const previous = process.exitCode, workspaceRoot = await mkdtemp(path.join(tmpdir(), "cw-output-init-"));
+  try {
+    await writeFile(path.join(workspaceRoot, ".output"), "not a directory");
+    await runCli(["validate", "packages", "--output-dir", ".output"], { cwd: workspaceRoot, environment: {} });
+    assert.equal(process.exitCode, 1);
+  } finally { process.exitCode = previous; await rm(workspaceRoot, { recursive: true, force: true }); }
+});
+
 test("the executable package exposes only the supported cw bin command", async () => {
   const manifest = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
   assert.deepEqual(manifest.bin, { cw: "./bin/cw.mjs" });

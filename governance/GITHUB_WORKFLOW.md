@@ -75,7 +75,7 @@ npm run deploy:idea-garden
 npm run deploy:identity-hub
 ```
 
-The deployment commands run the selected application's Preview `prepare -> deploy -> live verify` workflow. They use `.env.preview` by default, do not run migrations and cannot select Production. Copy `.env.sample` to `.env.preview` and replace the placeholders first. CLI output is captured under `.output/runs/`.
+The deployment commands run the selected application's Preview `prepare -> deploy -> live verify` workflow. They use `.env.preview` by default, do not run migrations and cannot select Production. Copy `.env.sample` to `.env.preview` and replace the placeholders first. CLI output is captured under `.output/runs/`. In GitHub, a command is reported as successful only when execution, diagnostics verification, artifact upload, download and post-download verification all succeed.
 
 ## Runner
 

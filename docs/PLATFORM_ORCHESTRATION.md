@@ -17,7 +17,7 @@ Repository-owned workflow and cross-package integration tests are separate from 
 
 ## Package validation
 
-Package validation is exposed as `cw validate packages`. The registry discovers package manifests, validates owner-declared named groups and resolves internal dependency edges by package name. Orchestration selects affected packages plus transitive dependents and executes the requested scripts. The package manager installs dependencies before validation; validation does not install packages.
+Package validation is exposed as `cw validate packages`. The registry discovers package manifests, validates owner-declared named groups and resolves internal dependency edges by package name. By default, orchestration selects every discovered package. A `--package` target selects that package and its transitive dependents unless `--skip-dependents` is supplied, then executes the requested scripts. The package manager installs dependencies before validation; validation does not install packages.
 
 Every package must explicitly declare its validation metadata; the registry does not infer checks from npm scripts. The `must` group must be non-empty. `browser` is conventional and optional. Additional names are supported. `all` is derived as a deduplicated union of every declared group and cannot be declared in a manifest.
 
