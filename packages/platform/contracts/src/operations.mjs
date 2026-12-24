@@ -1,10 +1,8 @@
 import path from "node:path";
 import { randomUUID } from "node:crypto";
-import { appendFile, mkdir, lstat } from "node:fs/promises";
-import { resolveWithin } from "./application.mjs";
 
 export const PLATFORM_CONTRACT_VERSION = 2;
-export const OPERATION_KINDS = Object.freeze(["build", "test", "test:live", "deploy", "deployment:status", "deployment:rollback", "migrate:plan", "migrate:apply"]);
+export const OPERATION_KINDS = Object.freeze(["build", "test", "test:live", "deploy", "migrate:plan", "migrate:apply"]);
 export const OPERATION_PROFILES = Object.freeze(["preview", "production"]);
 
 function object(value, label) {
@@ -42,7 +40,7 @@ export function validateOperationRequest(value) {
   if (typeof request.applicationDirectory !== "string" || !request.applicationDirectory || !path.isAbsolute(request.applicationDirectory)) throw new TypeError("Operation request requires an absolute applicationDirectory.");
   optionalString(request.sourceCommit, "Operation request sourceCommit");
   if (request.environment !== undefined) object(request.environment, "Operation request environment");
-  if (["test:live", "deploy", "deployment:status", "deployment:rollback", "migrate:plan", "migrate:apply"].includes(request.operation) && !OPERATION_PROFILES.includes(request.profile)) throw new TypeError("Operation request requires an explicit preview or production profile.");
+  if (["test:live", "deploy", "migrate:plan", "migrate:apply"].includes(request.operation) && !OPERATION_PROFILES.includes(request.profile)) throw new TypeError("Operation request requires an explicit preview or production profile.");
   if (request.operation === "deploy" && (typeof request.artifactDirectory !== "string" || !path.isAbsolute(request.artifactDirectory))) throw new TypeError("Deployment request requires an absolute artifactDirectory.");
   if (request.operation === "migrate:plan" && request.mode !== undefined && request.mode !== "plan") throw new TypeError("Migration plan request has an invalid mode.");
   if (request.operation === "migrate:apply" && request.mode !== undefined && request.mode !== "apply") throw new TypeError("Migration apply request has an invalid mode.");
@@ -98,22 +96,6 @@ export function validateOperationResult(value) {
   }
   return result;
 }
-export async function appendOperationEvent(file, event) {
-  if (typeof file !== "string" || !file) throw new TypeError("Operation journal path is required.");
-  if (!event || typeof event.operationId !== "string" || !event.operationId || typeof event.status !== "string") throw new TypeError("Operation journal event is invalid.");
-  const absolute = path.resolve(file), appRoot = path.dirname(path.dirname(absolute)), relative = path.relative(appRoot, absolute);
-  let target = resolveWithin(appRoot, relative, "Operation journal");
-  await mkdir(path.dirname(target), { recursive: true });
-  target = resolveWithin(appRoot, relative, "Operation journal");
-  try {
-    const stat = await lstat(target);
-    if (stat.isSymbolicLink() || !stat.isFile()) throw new Error("Operation journal must be a regular file.");
-  } catch (error) {
-    if (error?.code !== "ENOENT") throw error;
-  }
-  await appendFile(target, JSON.stringify({ timestamp: new Date().toISOString(), ...event }) + "\n", { encoding: "utf8", mode: 0o600 });
-}
-
 export function createOperationResult({ operationId = randomUUID(), operation, application, profile = null, sourceCommit = null, status, startedAt, data = {}, diagnostics = [] }) {
   const result = {
     operationId,

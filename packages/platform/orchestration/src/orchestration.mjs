@@ -1,0 +1,84 @@
+import { randomUUID } from "node:crypto";
+import { resolveApplication } from "@creator-workspace/platform-registry";
+import { buildApplication } from "@creator-workspace/platform-build";
+import { deployApplication } from "@creator-workspace/platform-deployment";
+import { runLocalTests, runLiveTests } from "@creator-workspace/platform-testing";
+import { runMigrations } from "@creator-workspace/platform-migrations";
+import { publishPlatformEvent } from "@creator-workspace/platform-contracts";
+
+const OPERATIONS = Object.freeze({
+  test: runLocalTests, build: buildApplication, deploy: deployApplication, "test:live": runLiveTests,
+  "migrate:plan": options => runMigrations({ ...options, mode: "plan" }),
+  "migrate:apply": options => runMigrations({ ...options, mode: "apply" })
+});
+async function publishFailureEvent(events, input) {
+  try { await publishPlatformEvent(events, input); } catch {}
+}
+
+export function applyDeploymentUrl(environment, application, result) {
+  const deployedUrl = result?.data?.deployment?.url;
+  if (!deployedUrl) return;
+  environment.APP_BASE_URL = deployedUrl;
+  environment[application.application.id.toUpperCase().replace(/-/g, "_") + "_APP_BASE_URL"] = deployedUrl;
+}
+
+const WORKFLOWS = Object.freeze({
+  deploy: Object.freeze({ stages: Object.freeze({ prepare: Object.freeze(["test", "build"]), deploy: Object.freeze(["deploy"]), verify: Object.freeze(["test:live"]) }), order: Object.freeze(["prepare", "deploy", "verify"]) }),
+  migrate: Object.freeze({ stages: Object.freeze({ plan: Object.freeze(["migrate:plan"]), apply: Object.freeze(["migrate:apply"]) }), order: Object.freeze(["plan", "apply"]) })
+});
+
+export function planWorkflowStages({ workflow, stage = "all", operation, dryRun = false } = {}) {
+  const definition = WORKFLOWS[workflow];
+  if (!definition) throw new Error("Unsupported application workflow: " + String(workflow));
+  if (workflow === "migrate") {
+    if (!["plan", "apply"].includes(operation)) throw new Error("Migration workflow requires an explicit plan or apply operation.");
+    if (stage !== "all" && stage !== operation) throw new Error("Migration workflow stage must match the explicit " + operation + " operation.");
+    return definition.stages[operation];
+  }
+  if (dryRun && workflow === "deploy" && stage === "verify") {
+    throw new Error("A dry-run deployment cannot run live verification because no deployment is uploaded.");
+  }
+  if (stage === "all") {
+    const order = dryRun && workflow === "deploy" ? ["prepare", "deploy"] : definition.order;
+    return Object.freeze(order.flatMap(name => definition.stages[name]));
+  }
+  const selected = definition.stages[stage];
+  if (!selected) throw new Error("Unsupported " + workflow + " workflow stage: " + stage);
+  return selected;
+}
+
+/** Coordinate a named workflow while publishing events through the caller-owned platform event bus. */
+export async function runApplicationWorkflow({
+  workflow, stage = "all", operation, dryRun = false, workspaceRoot = process.cwd(), selector, profile, artifactDirectory,
+  environment = process.env, sourceCommit = environment.SOURCE_COMMIT || null, onEvent, events
+} = {}) {
+  const application = await resolveApplication({ workspaceRoot, selector });
+  if (workflow === "migrate" && !application.contract.migrations) throw new Error("Selected application does not declare database migrations.");
+  const plan = planWorkflowStages({ workflow, stage, operation, dryRun }), results = [], operationEnvironment = { ...environment };
+  await publishPlatformEvent(events, { type: "workflow.started", source: "platform-orchestration", data: { workflow, stage, dryRun: Boolean(dryRun), applicationId: application.application.id, operations: plan } });
+  try {
+    for (const name of plan) {
+      const operationId = randomUUID();
+      const options = { applicationDirectory: application.root, profile, artifactDirectory: artifactDirectory || application.artifactDirectory, environment: operationEnvironment, sourceCommit, operationId, events, ...(name === "deploy" ? { dryRun: Boolean(dryRun) } : {}) };
+      await publishPlatformEvent(events, { type: "workflow.operation.started", source: "platform-orchestration", operationId, data: { workflow, stage, operation: name, applicationId: application.application.id } });
+      await onEvent?.({ phase: "started", application, workflow, stage, operation: name, operationId });
+      try {
+        const result = await OPERATIONS[name](options);
+        if (name === "deploy") applyDeploymentUrl(operationEnvironment, application, result);
+        await publishPlatformEvent(events, { type: "workflow.operation.completed", source: "platform-orchestration", operationId, data: { workflow, stage, operation: name, applicationId: application.application.id, status: result.status } });
+        await onEvent?.({ phase: "completed", application, workflow, stage, operation: name, operationId, result });
+        results.push(Object.freeze({ operation: name, operationId, result }));
+      } catch (error) {
+        await publishFailureEvent(events, { type: "workflow.operation.failed", source: "platform-orchestration", operationId, data: { workflow, stage, operation: name, applicationId: application.application.id, message: error?.message || String(error) } });
+        try { await onEvent?.({ phase: "failed", application, workflow, stage, operation: name, operationId, error }); } catch {}
+        throw error;
+      }
+    }
+    const workflowResult = Object.freeze({ workflow, stage, application: application.application, profile: profile || null, sourceCommit, dryRun: Boolean(dryRun), status: "success", results: Object.freeze(results) });
+    await publishPlatformEvent(events, { type: "workflow.completed", source: "platform-orchestration", data: { workflow, stage, applicationId: application.application.id, status: "success" } });
+    return workflowResult;
+  } catch (error) {
+    await publishFailureEvent(events, { type: "workflow.failed", source: "platform-orchestration", data: { workflow, stage, applicationId: application.application.id, message: error?.message || String(error) } });
+    throw error;
+  }
+}

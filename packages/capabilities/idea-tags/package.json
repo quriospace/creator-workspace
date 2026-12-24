@@ -12,9 +12,19 @@
     "id": "idea-tags",
     "entry": "./src/index.mjs",
     "requires": [],
-    "provides": ["ideas.suggestTags"]
+    "provides": [
+      "ideas.suggestTags"
+    ]
   },
   "scripts": {
     "test": "node --test tests/*.test.mjs"
+  },
+  "creatorWorkspaceValidation": {
+    "groups": {
+      "must": [
+        "test"
+      ],
+      "browser": []
+    }
   }
 }

@@ -1,1 +1,1 @@
-export {runLocalTests,runLiveTests} from "./testing.mjs";
+export { runLocalTests, runLiveTests } from "./testing.mjs";

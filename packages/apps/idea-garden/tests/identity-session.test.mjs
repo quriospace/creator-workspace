@@ -93,3 +93,26 @@ test("identity route reports a missing Hub service binding as a configuration er
   assert.equal(response.status, 503);
   assert.deepEqual(await response.json(), { error: "The shared identity service binding is not configured." });
 });
+
+test("Preview forwards only the Preview Identity Hub cookie name", async () => {
+  let identityRequest;
+  const app = createWorker({ fetcher: async () => successfulSiteverify() });
+  const gateCookie = await getGateCookie(app);
+  const identityEnv = {
+    ...env,
+    IDENTITY_COOKIE_NAME: "cw_identity_preview",
+    IDENTITY_HUB_HOST: "identity-hub-preview.quriospace.workers.dev",
+    IDENTITY_HUB: {
+      fetch: async request => {
+        identityRequest = request;
+        return Response.json({ user: { id: "preview-user" } });
+      }
+    }
+  };
+  const response = await app.fetch(new Request("https://example.test/api/identity/session", {
+    headers: { cookie: gateCookie + "; cw_identity=production-cookie; cw_identity_preview=preview-cookie" }
+  }), identityEnv);
+  assert.equal(response.status, 200);
+  assert.equal(identityRequest.url, "https://identity-hub-preview.quriospace.workers.dev/api/session");
+  assert.equal(identityRequest.headers.get("cookie"), "cw_identity_preview=preview-cookie");
+});

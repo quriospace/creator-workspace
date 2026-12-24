@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createIdentityCapability, createIdentityClient } from "../src/index.mjs";
+import { createIdentityCapability, createIdentityClient, createIdentitySessionHandler } from "@creator-workspace/capability-identity";
 
 function createProvider(overrides = {}) {
   const calls = [];
@@ -134,7 +134,7 @@ test("consumer identity client uses its app-local session endpoint and builds ce
 
 test("consumer Worker session handler forwards only the encrypted cookie through the configured Hub host", async () => {
   let forwarded;
-  const handler = (await import("../src/index.mjs")).createIdentitySessionHandler();
+  const handler = createIdentitySessionHandler();
   const response = await handler(new Request("https://app.example.test/api/identity/session", {
     headers: { cookie: "other=ignore; cw_identity=opaque-encrypted-cookie" }
   }), {
@@ -153,9 +153,28 @@ test("consumer Worker session handler forwards only the encrypted cookie through
 });
 
 test("consumer Worker session handler does not contact the Hub without a cookie", async () => {
-  const handler = (await import("../src/index.mjs")).createIdentitySessionHandler();
+  const handler = createIdentitySessionHandler();
   const response = await handler(new Request("https://app.example.test/api/identity/session"), {
     IDENTITY_HUB: { fetch: async () => { throw new Error("must not call the hub"); } }
   });
   assert.deepEqual(await response.json(), { user: null });
+});
+
+test("consumer Worker forwards the environment-specific Preview identity cookie name", async () => {
+  let forwarded;
+  const handler = createIdentitySessionHandler();
+  const response = await handler(new Request("https://app.example.test/api/identity/session", {
+    headers: { cookie: "cw_identity=production-cookie; cw_identity_preview=preview-cookie" }
+  }), {
+    IDENTITY_COOKIE_NAME: "cw_identity_preview",
+    IDENTITY_HUB_HOST: "identity-hub-preview.example.test",
+    IDENTITY_HUB: {
+      fetch: async request => {
+        forwarded = request;
+        return Response.json({ user: null });
+      }
+    }
+  });
+  assert.equal(response.status, 200);
+  assert.equal(forwarded.headers.get("cookie"), "cw_identity_preview=preview-cookie");
 });

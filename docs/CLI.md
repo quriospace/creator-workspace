@@ -1,0 +1,286 @@
+# `cw` CLI reference
+
+The `cw` CLI is the public command interface for application discovery, package validation and platform operations. It delegates execution to the registry, orchestration and operation packages.
+
+For GitHub command usage, see [GitHub Actions operations](../governance/GITHUB_WORKFLOW.md). The GitHub workflow checks out the requested revision, selects the GitHub Environment and invokes the same CLI.
+
+## Install dependencies
+
+Install the repository workspace dependency graph from the repository root before running commands:
+
+```sh
+npm ci --ignore-scripts --no-audit --no-fund
+```
+
+Do not install providers from inside deployment or migration operations. The package manager resolves and installs declared dependencies before the operation starts.
+
+## Command overview
+
+```text
+cw apps list [--json] [--output-dir <path>]
+cw apps resolve --app <id-or-path> [--require-migrations] [--json] [--output-dir <path>]
+
+cw validate packages [--group <name|all>] [--package <package-id>] [--env-file <path>]
+  [--skip-dependents] [--contracts-only] [--json] [--result-file <path>] [--output-dir <path>]
+
+cw build [--app <id-or-path> | --all] [--json] [--result-file <path>] [--env-file <path>] [--output-dir <path>]
+cw test [--app <id-or-path> | --all] [--json] [--result-file <path>] [--env-file <path>] [--output-dir <path>]
+cw test:live --profile <preview|production> [--app <id-or-path>] [--json] [--result-file <path>] [--env-file <path>] [--output-dir <path>]
+cw deploy --profile <preview|production> [--app <id-or-path>] [--artifact <path>] [--dry-run] [--json] [--result-file <path>] [--env-file <path>] [--output-dir <path>]
+cw migrate <plan|apply> --profile <preview|production> [--app <id-or-path>] [--json] [--result-file <path>] [--env-file <path>] [--output-dir <path>]
+
+cw workflow deploy [--app <id-or-path>] [--profile <preview|production>]
+  [--stage <prepare|deploy|verify|all>] [--artifact <path>] [--dry-run]
+  [--json] [--result-file <path>] [--env-file <path>] [--output-dir <path>]
+cw workflow migrate <plan|apply> [--app <id-or-path>] [--profile <preview|production>]
+  [--json] [--result-file <path>] [--env-file <path>] [--output-dir <path>]
+```
+
+If `--app` is omitted, an operation can resolve the application automatically only when exactly one application is discoverable. Use `--all` only for `build` and `test`; it executes the operation for every discovered application.
+
+## Optional run output
+
+Pass `--output-dir <path>` to a supported command, or set `CW_OUTPUT_DIR`, to persist a complete run under `.output/runs/` by default. The output directory must be inside the workspace. Each run includes a manifest, ordered event stream, command result and command logs, plus separate event, stdout, stderr and result files for each operation. Package-validation checks are captured separately. Generated files can be added through the platform observability package artifact API.
+
+The output system is optional to enable. When enabled, storage failures are command failures rather than successful execution with incomplete diagnostics. Local `.output/` data is ignored by Git. The GitHub command workflow requires a clean storage-error inventory and a complete event stream before upload, then verifies the downloaded artifact against the pre-upload file digest. Captured event payloads, results and stdout/stderr are redacted, but should still be treated as operational data and reviewed before sharing. Explicitly registered artifacts are stored verbatim and must be reviewed separately.
+
+## Application discovery
+
+```sh
+cw apps list
+cw apps list --json
+cw apps resolve --app idea-garden
+cw apps resolve --app packages/apps/idea-garden
+cw apps resolve --app idea-garden --require-migrations
+cw apps resolve --app idea-garden --json
+```
+
+The selector can be an application ID or an in-workspace application path. `--require-migrations` fails when the selected application does not declare migrations.
+
+## Project commands
+
+Root operational entry points live directly under `scripts/` with no nested helper directory. GitHub-only diagnostics and command-report adapters live under `.github/scripts/` and are invoked only by the command workflow. The root declares `@creator-workspace/platform-cli` as a workspace dependency. Validation and deployment scripts invoke its installed `bin/cw.mjs` entry point through `process.execPath`, bypassing the platform-specific npm `.bin` shim without duplicating CLI behavior.
+
+```sh
+npm test
+npm run validate
+npm run cw -- apps list
+npm run cw:validate -- --group all
+npm run cw:test -- --app idea-garden
+npm run cw:workflow -- deploy --app idea-garden --profile preview
+npm run deploy:idea-garden
+npm run deploy:idea-garden:dry-run
+npm run deploy:identity-hub
+npm run deploy:identity-hub:dry-run
+```
+
+The root `cw` script forwards every public CLI command to the installed platform CLI. Use `npm run cw -- <complete-cw-command>` for any command or use a family shortcut (`cw:apps`, `cw:validate`, `cw:build`, `cw:test`, `cw:test:live`, `cw:deploy`, `cw:migrate`, `cw:workflow`). Pass CLI arguments after `--`, for example:
+
+```sh
+npm run cw:apps -- list --json
+npm run cw:validate -- --group browser
+npm run cw:test:live -- --app idea-garden --profile preview
+npm run cw:workflow -- deploy --app idea-garden --profile preview
+npm run cw:migrate -- plan --app idea-garden --profile preview
+```
+
+- `npm test` runs the root-level test files directly under `tests/`.
+- `npm run validate` runs the root test suite with a sanitized environment, then validates all declared packages through `cw validate packages`. Its default environment file and output directory are declared in `package.json`.
+- Each deployment command runs the selected app's canonical Preview `prepare -> deploy -> live verify` workflow through the shared `scripts/deploy.mjs`; the root `package.json` passes the app ID explicitly. Both use `.env.preview`, specify the Preview profile explicitly, and do not run migrations. The matching `:dry-run` aliases run preparation and Wrangler dry-run without uploading or writing secrets.
+- The CLI captures operation output under `.output/runs/`. Default operation output is a concise status summary; use `--json` for structured console output. The complete result remains in `command/result.json`.
+
+The root scripts declare their default `--env-file` and `--output-dir` options in `package.json`. Override either option after `--`, for example:
+
+```sh
+npm run deploy:idea-garden -- --output-dir .output/idea-garden
+npm run deploy:identity-hub:dry-run -- --env-file .env.development --output-dir .output/checks
+npm run validate -- --output-dir .output/validation
+```
+
+Later command-line values override package-script defaults. Deployment shortcuts accept `--dry-run`; validation does not.
+
+The root commands assume dependencies are installed. Copy `.env.sample` to `.env.preview` and replace its placeholders before running Preview commands.
+
+## Package validation
+
+Every package manifest declares `creatorWorkspaceValidation.groups`. Each package must declare a non-empty `must` group. `browser` is conventional but optional; additional named groups are allowed. `all` is reserved and derived as the deduplicated union of every declared group.
+
+```sh
+cw validate packages --contracts-only
+cw validate packages
+cw validate packages --group browser
+cw validate packages --group all
+cw validate packages --group audit
+cw validate packages --package @creator-workspace/platform-registry
+cw validate packages --package @creator-workspace/platform-registry --skip-dependents
+cw validate packages --group all --json --result-file ./validation-result.json
+cw validate packages --env-file .env.preview --output-dir .output
+```
+
+Rules:
+
+- Every package is selected by default. `--package` narrows the run to that package and its transitive dependents.
+- The default group is `must`. It contains local package tests and builds only; it must not include browser automation, live tests, deployment, database access or other outbound verification.
+- `--group all` runs the deduplicated union of every declared group, including browser checks.
+- `--contracts-only` validates package declarations without executing package scripts.
+- `--skip-dependents` disables dependent selection for a package-targeted run.
+- Validation executes declared package scripts. It does not install dependencies.
+
+Validation is explicitly invoked by an author through the CLI or GitHub command workflow. It is not automatic on PR commits or pushes to `main`.
+
+## Build and test
+
+```sh
+cw build --app idea-garden
+cw build --all
+cw test --app idea-garden
+cw test --all
+cw test --app identity-hub --env-file .env.development
+```
+
+`build` and `test` accept either `--app` or `--all`, never both. The application owns the build and test scripts.
+
+## Live tests
+
+```sh
+cw test:live --app idea-garden --profile preview
+cw test:live --app idea-garden --profile production
+```
+
+Live tests require an explicit profile and a deployed HTTPS application. A standalone `cw test:live` call must receive the target URL through `<APPLICATION_ID>_APP_BASE_URL` or the compatibility variable `APP_BASE_URL`. For example, `IDEA_GARDEN_APP_BASE_URL` or `APP_BASE_URL` must contain an HTTPS URL. This is for verifying an already-deployed target.
+
+For the normal end-to-end deployment path, use `cw workflow deploy` (or the root `deploy:idea-garden` / `deploy:identity-hub` shortcut). The workflow runs local tests, builds, deploys, captures the URL returned by the deployment provider, and passes that URL directly into live verification. It does not require a separately configured static `APP_BASE_URL`. A low-level `cw deploy` command performs only the deploy operation; it does not implicitly run the live test.
+
+## Deployment
+
+```sh
+cw deploy --app idea-garden --profile preview
+cw deploy --app idea-garden --profile production
+cw deploy --app idea-garden --profile preview --artifact packages/apps/idea-garden/dist
+cw deploy --app idea-garden --profile preview --dry-run
+```
+
+Deployment requires an explicit profile. The artifact must already exist at the application's declared artifact directory and pass artifact-manifest verification. Build the application first or use the named deploy workflow. Add `--dry-run` to run local validation and Wrangler build checks without uploading a Worker or writing secrets.
+
+## Migrations
+
+```sh
+cw migrate plan --app idea-garden --profile preview
+cw migrate apply --app idea-garden --profile preview
+cw migrate plan --app idea-garden --profile production
+cw migrate apply --app idea-garden --profile production
+```
+
+Migration intent is always explicit. Plan reports pending migrations without applying them. Apply executes pending migrations through the provider declared by the application. Both operations require an explicit profile and configured database connection.
+
+## Named workflows
+
+The deploy workflow's default stage is `all`.
+
+```sh
+cw workflow deploy --app idea-garden --profile preview
+cw workflow deploy --app idea-garden --profile preview --stage prepare
+cw workflow deploy --app idea-garden --profile preview --stage deploy
+cw workflow deploy --app idea-garden --profile preview --stage verify
+cw workflow deploy --app idea-garden --profile preview --stage all
+cw workflow deploy --app idea-garden --profile preview --stage deploy --artifact packages/apps/idea-garden/dist
+cw workflow deploy --app idea-garden --profile preview --dry-run
+```
+
+With `--dry-run`, the default workflow runs prepare and Wrangler dry-run, skips the upload and secret writes, and omits live verification because no new deployment exists.
+
+The canonical sequence is:
+
+```text
+prepare: test -> build
+deploy:  deploy
+verify:  test:live
+all:     prepare -> deploy -> verify
+```
+
+Migration workflows accept only explicit `plan` or `apply` operations:
+
+```sh
+cw workflow migrate plan --app idea-garden --profile preview
+cw workflow migrate apply --app idea-garden --profile preview
+```
+
+They do not accept deployment stages.
+
+## Command validation coverage
+
+The command surface is validated in layers so that safe local checks do not accidentally deploy applications or mutate databases.
+
+| Command family | Automated coverage | Safe validation command |
+| --- | --- | --- |
+| `apps list`, `apps resolve` | CLI execution tests and GitHub adapter execution tests | `cw apps list`; `cw apps resolve --app idea-garden` |
+| `validate packages` | Root CLI/workflow integration tests plus each package's declared checks | `npm run validate`; `cw validate packages --group all` |
+| `build`, `test` | Application-owned build and test suites, plus CLI adapter command coverage | `cw build --all`; `cw test --all` |
+| `test:live` | Application-owned live-test suites and platform testing package tests | `cw test:live --app idea-garden --profile preview` |
+| `deploy`, deploy workflow | Deployment/provider tests and orchestration stage tests | `cw workflow deploy --app idea-garden --profile preview --dry-run` |
+| `migrate plan`, `migrate apply` | Migration/provider tests and orchestration plan/apply tests | `cw workflow migrate plan --app idea-garden --profile preview` |
+| Named workflow stages | Orchestration tests cover prepare, deploy, verify, plan and apply sequencing | `cw workflow deploy --app idea-garden --profile preview --stage prepare` |
+
+The root CLI adapter tests prepare every documented command family and execute the application-list commands through the same prepare/execute entry points used by GitHub. Package tests exercise the owning operation implementations. These checks are complementary: parsing a command does not prove its provider works, and a provider unit test does not prove the public CLI routes to it correctly.
+
+Run the broad, non-deploying local checks with:
+
+```sh
+npm test
+npm run validate
+cw validate packages --group all
+cw build --all
+cw test --all
+cw workflow deploy --app idea-garden --profile preview --dry-run
+```
+
+`npm run validate` runs root integration tests followed by every package's required `must` checks. `--group all` additionally selects optional declared groups such as browser checks. Live tests require a deployed HTTPS target. Migration planning requires a configured database connection. Deployment without `--dry-run` and migration apply have external side effects and are intentionally not part of the default local validation sequence; run them explicitly against the intended profile and resources.
+
+## Environment and output options
+
+Validation and operation commands load `.env` by default. Select another file with `--env-file`:
+
+```sh
+cw build --app idea-garden --env-file .env.development
+cw migrate plan --app idea-garden --profile preview --env-file .env.preview
+cw validate packages --env-file .env.preview
+```
+
+Shell environment variables take precedence over values from the file. Environment files must be regular non-symlink files and must not be committed.
+
+When `CW_EXECUTION_PROFILE` is set, the CLI uses it as the default for profile-sensitive commands and rejects an explicit conflicting `--profile`. This applies to direct CLI execution as well as the GitHub command adapter, so a Preview shortcut also rejects a `.env.preview` file or inherited environment that selects Production. In GitHub, the workflow sets this value from the selected GitHub Environment; Production is therefore not selectable by a PR command or a dispatch from a non-main branch.
+
+`--json` emits compact JSON output. `--result-file <path>` writes the structured result to a file. Both options can be used together where supported. Result files contain operation status and diagnostics, not credential values. The CLI exits non-zero when parsing, validation or an operation fails.
+
+## Option compatibility
+
+| Option | Supported commands |
+| --- | --- |
+| `--app` | `apps resolve`, build, test, test:live, deploy, migrate, workflow |
+| `--all` | build, test only |
+| `--group`, `--package`, `--skip-dependents`, `--contracts-only` | `validate packages` only |
+| `--profile` | test:live, deploy, migrate, workflow |
+| `--stage` | `workflow deploy` only |
+| `--artifact` | deploy, `workflow deploy` |
+| `--dry-run` | deploy, `workflow deploy`; no Worker upload or secret writes |
+| `--require-migrations` | `apps resolve` only |
+| `--env-file` | validate packages, build, test, test:live, deploy, migrate, workflow |
+| `--json` | all public commands |
+| `--result-file` | validation and operation commands |
+
+Unknown options, duplicate options, missing values and incompatible targeting are rejected.
+
+## GitHub command adapter
+
+PR comments and manual workflow dispatch accept one command line prefixed by `cw ` or `/cw `:
+
+```text
+cw validate packages --group must
+cw test --app idea-garden
+cw workflow deploy --app idea-garden --profile preview
+cw workflow migrate plan --app idea-garden --profile preview
+```
+
+The workflow checks out the exact PR head revision and uses Development for PR comments. A manual dispatch from `main` uses Production and the exact dispatched main revision; other branches use Development. See [GitHub Actions operations](../governance/GITHUB_WORKFLOW.md).
+
+The internal `cw command prepare|execute --text <command>` adapter is workflow plumbing, not a public application command.

@@ -1,74 +1,86 @@
 # GitHub Actions operations
 
-This is the operational reference for the workflows currently maintained in this repository. It documents their triggers, validation requirements, environment boundaries and procedures.
+GitHub Actions is a thin execution adapter for the platform CLI. It chooses the source revision and GitHub Environment, checks out that exact revision, installs the declared npm workspace dependency graph, exposes environment values only to the command execution step, and invokes `cw`. Command parsing, application discovery, validation, operation sequencing, deployment, migration and result generation belong to the CLI and its packages.
 
-## Workflow inventory
+## Workflow inventory and triggers
 
-| File | Display name | Trigger | Responsibility |
-| --- | --- | --- | --- |
-| `.github/workflows/validate-package-platform.yml` | Validate package platform | Pull requests changing package/platform, application, test, workflow or documentation paths; pushes to `main` | Install and test platform, provider, runtime, capability and application packages; verify deployment workflow policy; build the reference applications. |
-| `.github/workflows/deploy-app-preview.yml` | Deploy app preview | Authorized `/deploy-app-preview <application-id>` PR comment | Validate the request and exact PR revision, then call the reusable application deployment workflow with the Preview profile. |
-| `.github/workflows/deploy-app-production.yml` | Deploy app production | Manual `workflow_dispatch` from `main` | Require explicit Production confirmation and successful package validation for the exact `main` commit, then call the reusable application deployment workflow. |
-| `.github/workflows/deploy-app.yml` | Deploy package application | Reusable `workflow_call` | Execute Preview or Production application test, build, deployment and live-test operations with profile-specific environment credentials. |
-| `.github/workflows/migrate-app-preview.yml` | Migrate app Preview | Manual `workflow_dispatch` from `main` | Fix the target profile to Preview and pass the selected application and explicit migration operation to the reusable migration workflow. |
-| `.github/workflows/migrate-app-production.yml` | Migrate app Production | Manual `workflow_dispatch` from `main` | Fix the target profile to Production and pass the selected application and explicit migration operation to the reusable migration workflow. |
-| `.github/workflows/migrate-app.yml` | Migrate application database | Reusable `workflow_call` | Validate the application migration contract, check the exact `main` revision and package validation, then execute the requested plan or apply operation. |
-
-## Package validation
-
-The `Validate package platform` workflow runs automatically on relevant pull-request changes and pushes to `main`. Its `package-contracts` job installs and tests the platform, provider, runtime, capability and application packages, checks deployment workflow policy, and builds Identity Hub and Idea Garden.
-
-The GitHub check context is **`package-contracts`**. Preview and Production deployment require the latest successful `package-contracts` check for the exact source commit. The workflow is not triggered by a slash command; there is no manual package-validation comment command.
-
-## Preview deployment
-
-1. On an open same-repository PR targeting `main`, an owner, member or collaborator comments:
-
-   ```text
-   /deploy-app-preview <application-id>
-   ```
-
-   The application selector may be the short application ID (for example, `idea-garden`) or its canonical package path (for example, `packages/apps/idea-garden`).
-
-2. The authorization job checks the commenter association, PR state and base, selected application contract, successful `package-contracts` check for the exact PR HEAD, and availability of a clean prospective merge commit.
-3. The reusable workflow builds and tests the exact prospective PR merge revision in the Development environment without deployment credentials.
-4. The deployment job checks out that same authorized revision, stages the validated artifact, rechecks PR HEAD/base/merge and package validation, and deploys with Development credentials. The Preview deployment lock serializes deployments.
-5. App-owned live tests run against the deployed application without deployment credentials. The command posts a PR comment with the result, source revision, Preview URL and job outcomes.
-
-The Preview deployment step runs platform/provider/application code from the PR merge revision and receives Development credentials. The deployed application also receives its declared Development runtime bindings. Keep Development credentials and data isolated, least-privilege and safe for PR-controlled code. GitHub environment separation is not a sandbox.
-
-## Production deployment
-
-1. Open **Actions → Deploy app production → Run workflow** and set the workflow ref to `main`.
-2. Select the application and set `confirm_production` to `true`.
-3. The entry point requires a successful `package-contracts` check for the exact `main` commit.
-4. The reusable workflow enters the protected Production environment, tests and builds that exact commit without deployment credentials, rechecks `main` and package validation, deploys with Production credentials, and runs app-owned live tests without deployment credentials.
-
-Production deployment is manual. The Production GitHub Environment's required reviewers remain an additional approval boundary.
-
-## Database migrations
-
-Use **Migrate app Preview** or **Migrate app Production** from **Actions**, with the workflow ref set to `main`. Select the application and `plan` or `apply`. Enter `PLAN` for a plan or `MIGRATE` to apply.
-
-Each entry point fixes the target profile. The reusable migration workflow verifies the application migration declaration, checks that `main` has not advanced, requires successful exact-commit `package-contracts` validation, and uses the selected environment's `DATA_DATABASE_URL`. Plan is read-only. Apply is explicit and serialized; Production applies remain subject to Production environment approval.
-
-## Environment configuration
-
-Populate Development and Production independently. Use separate least-privilege Cloudflare tokens and separate backend resources. Values below are profile-specific; the same variable/secret names are used in both GitHub Environments.
-
-| Setting | Development | Production |
+| Workflow | Trigger | Responsibility |
 | --- | --- | --- |
-| `IDENTITY_HUB_URL` | `https://identity-hub-preview.quriospace.workers.dev` | `https://identity-hub.quriospace.workers.dev` |
-| `IDENTITY_HUB_HOST` | `identity-hub-preview.quriospace.workers.dev` | `identity-hub.quriospace.workers.dev` |
-| `IDENTITY_COOKIE_DOMAIN` | `quriospace.workers.dev` | `quriospace.workers.dev` |
-| `IDENTITY_ALLOWED_APP_ORIGINS` | `["https://idea-garden-preview.quriospace.workers.dev"]` | `["https://idea-garden.quriospace.workers.dev"]` |
+| `.github/workflows/cw-command.yml` | PR issue comments beginning with `cw ` or `/cw `; explicit manual `workflow_dispatch` | Check out the exact requested revision, select Development or Production, install workspace dependencies and invoke the requested CLI command. |
 
-Configure these as GitHub **variables** in both environments: `CLOUDFLARE_ACCOUNT_ID`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `TURNSTILE_SITE_KEY`, `IDENTITY_HUB_URL`, `IDENTITY_HUB_HOST`, `IDENTITY_COOKIE_DOMAIN` and `IDENTITY_ALLOWED_APP_ORIGINS`.
+There are no automatic package-validation workflows and no `pull_request` or `push` validation triggers. A PR commit or push to `main` does not automatically run package checks. Authors choose which command and validation group to run. An explicit `cw validate packages` command validates package declarations and selected package checks; `--group all` adds every declared group. It does not run root tests. Run `npm test` for root integration tests or `npm run validate` for root tests followed by required package validation. Other `cw` commands execute only the requested operation.
 
-Configure these as GitHub **secrets** in both environments: `CLOUDFLARE_API_TOKEN`, `IDENTITY_COOKIE_SECRET`, `TURNSTILE_SECRET_KEY`, `TURNSTILE_SESSION_SECRET`, `SUPABASE_SERVICE_ROLE_KEY` and `DATA_DATABASE_URL`. Application/backend secrets are consumed only by the application or operation that declares them; `DATA_DATABASE_URL` is used for migrations.
+No separate deploy, migration or package-validation workflow is maintained. Those operations are invoked as ordinary `cw` commands.
 
-Keep Production environment approval enabled. Do not pass deployment credentials to application build, test or live-test commands. Only the deployment operation receives the secrets it requires.
+## Command examples
 
-## Runner selection
+PR comments accept a single-line command beginning with `cw ` or `/cw `:
 
-Jobs use the repository variable `PREFERRED_RUNNER` when set, otherwise `ubuntu-latest`. A self-hosted runner must be isolated, least-privilege and clean between jobs. Do not use a personal workstation or a persistent runner with access to personal files, credentials or sensitive internal networks. The selected runner is used for validation and deployment jobs, so its security posture must account for both PR-controlled build/test code and credentialed deployment steps.
+```text
+cw validate packages
+cw validate packages --group browser
+cw validate packages --group all
+cw test --app idea-garden
+cw build --app idea-garden
+cw deploy --app idea-garden --profile preview
+cw workflow deploy --app idea-garden --profile preview
+cw workflow migrate plan --app idea-garden --profile preview
+```
+
+Manual dispatch accepts the same command text from **Actions → Run cw command → Run workflow**. It runs only the requested command; it does not add an implicit validation stage.
+
+Use `cw workflow deploy` for the complete Preview lifecycle (`test -> build -> deploy -> live verify`). The orchestration passes the deployment provider's returned HTTPS URL directly to the live-test operation. A standalone `cw test:live` command verifies an existing deployment and therefore requires `IDEA_GARDEN_APP_BASE_URL` / `IDENTITY_HUB_APP_BASE_URL` or `APP_BASE_URL` to be configured. A missing standalone target URL does not indicate a deployment failure.
+
+See the complete [CLI reference](../docs/CLI.md) for all command combinations and options.
+
+## Revision and environment selection
+
+| Invocation | Checkout | GitHub Environment |
+| --- | --- | --- |
+| PR comment | Exact PR head repository and SHA | Development |
+| Manual dispatch from a non-main branch | Exact dispatched branch SHA | Development |
+| Manual dispatch from `main` | Exact dispatched main SHA | Production |
+
+Production is available only from `main`. Development is used for PR revisions and direct runs from other branches. The Production GitHub Environment's configured approval/reviewer settings remain effective; no additional workflow-specific confirmation or validation gate is added.
+
+PR comment commands are restricted to comments by repository owners, members or collaborators and to PRs whose head branch is in this repository. Fork PRs and untrusted commenters are rejected before checkout or secret exposure. The workflow does not require package validation to pass before invoking a requested command; validation remains author-selected.
+
+Every PR command must publish its result as a PR conversation comment. The job token declares both `issues: write` and `pull-requests: write`; the latter is required for the PR conversation comment API. Failure to create that comment fails the workflow run; the Actions summary is diagnostic output and is not a substitute for the required PR response. If a PR head changes while a command is running, the workflow reports the starting SHA and whether the current PR head differs. It does not fail, cancel or retry solely because the head changed.
+
+## Dependency installation and secrets
+
+The workflow installs the npm workspace dependency graph once, from the repository root, before preparing or executing the command. Pre-upload diagnostics checks and command reporting are implemented in `.github/scripts/verify-diagnostics.mjs` and `.github/scripts/report-command.mjs`, so the workflow YAML remains focused on GitHub-specific orchestration. It does not run application-specific postinstall bootstraps, recursively install local packages or install provider dependencies during operations.
+
+The workflow selects the GitHub Environment and passes its configured variables and secrets to the CLI execution step without parsing command types or deciding which provider credentials a command needs. The CLI and operation packages own credential use and subprocess isolation: package validation, repository tests, application builds and local tests run child processes with allowlisted environments; live-test modules run with a sanitized process environment. Deployment and migration providers receive the credentials required by their declared operations. Development and Production should point to separate resources and use separate least-privilege credentials.
+
+| Setting | Purpose |
+| --- | --- |
+| `CLOUDFLARE_ACCOUNT_ID` | Cloudflare account identifier (variable). |
+| `CLOUDFLARE_API_TOKEN` | Scoped deployment token (secret). |
+| `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` | App/provider configuration (variables). |
+| `SUPABASE_SERVICE_ROLE_KEY`, `DATA_DATABASE_URL` | Runtime/migration credentials (secrets). |
+| `TURNSTILE_SITE_KEY` | Public Turnstile site key (variable). |
+| `TURNSTILE_SECRET_KEY`, `TURNSTILE_SESSION_SECRET` | Turnstile credentials (secrets). |
+| `IDENTITY_HUB_URL`, `IDENTITY_HUB_HOST`, `IDENTITY_COOKIE_DOMAIN`, `IDENTITY_ALLOWED_APP_ORIGINS` | Identity Hub configuration (variables). |
+| `IDENTITY_COOKIE_SECRET` | Identity cookie signing secret (secret). |
+
+The Preview and Production Identity Hub cookie names remain distinct while sharing the configured parent cookie domain. Application manifests do not contain credentials.
+
+## Local project commands
+
+The root npm scripts call the public `cw` CLI directly. They are local convenience commands; GitHub PR comments and manual dispatch continue to invoke `cw` commands directly.
+
+```sh
+npm test
+npm run validate
+npm run cw -- apps list
+npm run cw:workflow -- deploy --app idea-garden --profile preview
+npm run deploy:idea-garden
+npm run deploy:identity-hub
+```
+
+The deployment commands run the selected application's Preview `prepare -> deploy -> live verify` workflow. They use `.env.preview` by default, do not run migrations and cannot select Production. Copy `.env.sample` to `.env.preview` and replace the placeholders first. CLI output is captured under `.output/runs/`. In GitHub, command success reflects command preparation, execution and (where applicable) the structured operation result. Diagnostics verification and artifact upload are reported separately; failures to retain diagnostics do not misreport a successful operation as failed. The workflow uploads diagnostics once and does not download them again merely to verify its own upload.
+
+## Runner
+
+The workflow uses repository variable `PREFERRED_RUNNER` when set, otherwise `ubuntu-latest`. Its Node-based helper scripts are covered by root tests and do not require a separate workflow edit when their verification rules change. Self-hosted runners must be isolated and clean between jobs.

@@ -1,62 +1,81 @@
-# Package validation
+# Testing and validation
 
-The `Validate package platform` GitHub Actions workflow is the authoritative automated package validation for this repository. It runs on pull requests that change package, test, workflow, script, documentation or governance paths, and on pushes to `main`.
+## Explicit validation only
 
-The workflow installs and tests:
+The repository does not run automatic package validation on pull requests or pushes to `main`. There is no `pull_request` or `push` validation trigger. Authors choose when to run checks and which declared package group or package target to execute.
 
-- Platform contracts, build, deployment, testing, migrations and CLI packages.
-- Cloudflare and Supabase provider packages.
-- The request-time runtime and reusable capability packages.
-- Identity Hub and Idea Garden application packages.
-- Deployment workflow policy tests.
+The only platform workflow entry point is `.github/workflows/cw-command.yml`. It runs only for a PR comment beginning with `cw ` or `/cw `, or for an explicit manual `workflow_dispatch`. It executes only the command requested by the author; it does not inject root tests or package validation. Run `npm test` for root integration tests, `cw validate packages` for package validation, and `npm run validate` when both are wanted. From the repository root, every public CLI command is also available through `npm run cw -- <command> ...` and the `cw:apps`, `cw:validate`, `cw:build`, `cw:test`, `cw:test:live`, `cw:deploy`, `cw:migrate` and `cw:workflow` script shortcuts.
 
-It then runs the reference applications' platform test operations and builds both applications through the platform CLI. A successful run produces the `package-contracts` check. Exact workflow triggers, the check's use as a deployment gate and environment procedures are maintained in [GitHub Actions operations](GITHUB_WORKFLOW.md).
+See the complete [CLI reference](../docs/CLI.md) and [GitHub workflow policy](GITHUB_WORKFLOW.md).
 
-## Local package tests
+## Package validation
 
-Use Node 22. Install each package's declared dependencies before running its test script:
+Every package manifest explicitly declares `creatorWorkspaceValidation.groups`; the registry does not infer checks from npm scripts. Each package must declare a non-empty `must` group.
+
+- Every package is selected by default. Use `--package` to narrow validation.
+- `must`: local package tests and builds only. No browser automation, live tests, deployments, database access or outbound verification.
+- `browser`: optional browser-specific checks.
+- Additional named groups are allowed.
+- `all`: derived deduplicated union of every declared group, including browser checks.
+- `--contracts-only`: validate package declarations without executing package scripts.
+
+Examples:
 
 ```sh
-npm install --prefix packages/platform/contracts
-npm test --prefix packages/platform/contracts
+cw validate packages --contracts-only
+cw validate packages
+cw validate packages --group browser
+cw validate packages --group all
+cw validate packages --group audit
+cw validate packages --package @creator-workspace/platform-registry
+```
 
-npm install --prefix packages/providers/cloudflare-deployment
-npm test --prefix packages/providers/cloudflare-deployment
+Package-targeted validation includes transitive dependents by default; `--skip-dependents` disables that expansion. No Git revision comparison is required.
 
-npm install --prefix packages/runtime
-npm test --prefix packages/runtime
+## Install dependencies
 
-npm install --prefix packages/capabilities/identity
-npm test --prefix packages/capabilities/identity
+Install the declared npm workspace dependency graph once, from the repository root, before running package tests or platform operations:
 
-npm install --prefix packages/apps/idea-garden
+```sh
+npm install --ignore-scripts --no-audit --no-fund
+```
+
+Do not install provider dependencies dynamically during deployment, migration or validation operations.
+
+## Root tests
+
+All root-level tests live directly under `tests/`; there are no category subdirectories. Root tests protect the complete workspace: package dependency direction, application runtime dependency graphs, cross-application Preview/Production isolation, public package integration, root command orchestration and GitHub workflow security. They must not duplicate package-internal tests. Tests for CLI parsing and journaling belong to the CLI package; registry selection and validation declaration tests belong to the registry; validation execution belongs to orchestration; and build, deployment, migration and provider mechanics belong to their owning packages. Root operational scripts likewise live directly under `scripts/` without nested helper directories. They use the `cw` executable supplied by the root workspace dependency on `@creator-workspace/platform-cli`. The validation and deployment shortcuts launch the installed `@creator-workspace/platform-cli/bin/cw.mjs` entry point with `process.execPath`, bypassing the npm `.bin` shim.
+
+Run them with:
+
+```sh
+npm run clean
+npm test
+```
+
+The root `clean` command removes generated build/deployment state for every app package (`dist/`, `.wrangler/` and `.creator-workspace/`) and the root `.output/` directory. It leaves source, configuration, dependencies and unrelated files untouched.
+
+The root GitHub-workflow test drives the real CLI `command prepare` and `command execute` entry points for package-contract validation, checks that application-list commands do not receive unsupported result-file options, and passes command results through the workflow reporter. It verifies the pre-upload diagnostics contract and that diagnostic verification/upload failures are reported separately from command success. The workflow contract test checks artifact upload configuration and confirms there is no redundant download-and-rehash round trip. Actual GitHub Actions behavior must be checked with a branch-scoped workflow run. The root validate command runs the root integration suite explicitly, with a sanitized environment, then runs cw validate packages (all packages, must group). The root `package.json` script owns the default `--env-file` and `--output-dir` options for validation and both Preview deployment shortcuts; command-line values after `--` override those defaults. Each deployment shortcut also has a `:dry-run` alias. The root runner records redacted step logs and a summary under `.output/workspace-runs/`, and reports only the manifest, command result, command logs and event stream from new CLI observability runs under `.output/runs/`. Package-owned tests remain under each package's `tests/` directory and are selected through each package's `creatorWorkspaceValidation` declaration.
+
+## Application tests
+
+Applications own their test scripts and fixtures. The platform executes those declarations; it does not duplicate application tests in platform packages.
+
+```sh
 npm test --prefix packages/apps/idea-garden
+npm test --prefix packages/apps/identity-hub
 ```
 
-Run the platform test and build operations for an application with:
+## Package and platform tests
 
 ```sh
-node packages/platform/cli/bin/cw.mjs test --app packages/apps/idea-garden
-node packages/platform/cli/bin/cw.mjs build --app packages/apps/idea-garden
+npm test --prefix packages/platform/registry
+npm test --prefix packages/platform/orchestration
+npm test --prefix packages/platform/cli
 ```
 
-The application package's npm scripts may wrap these operations.
+The registry package's validation tests include package distribution contract checks: package-root imports, public export targets, package metadata, package documentation and packability. A successful local command is not a substitute for checking the exact GitHub Actions run if the author explicitly requested a GitHub run.
 
-## Live tests and migrations
+## Live and browser tests
 
-Live tests run against an explicitly deployed application Preview or Production URL and must not receive deployment credentials:
-
-```sh
-APP_BASE_URL=https://idea-garden-preview.quriospace.workers.dev \
-  npm run test:live:preview --prefix packages/apps/idea-garden
-```
-
-Migrations are separate explicit plan/apply operations. A migration plan is read-only; applying migrations requires an explicit operation and the selected environment's database connection. Migration workflows are documented in [GitHub Actions operations](GITHUB_WORKFLOW.md), while migration semantics are in [Application-owned data](../docs/DATA.md).
-
-## Browser tests
-
-Browser tests belong to the application package that owns the user journey. Keep browser dependencies, configuration and assertions with that package. See [Browser verification and Playwright](PLAYWRIGHT.md).
-
-## Validation limits
-
-Package validation does not deploy applications, apply database migrations or verify Production resources. Application Preview and Production deployment workflows perform their own exact-revision authorization and app-owned live tests. Manual browser verification and database checks must be recorded separately from automated package test results.
+Live tests run against a deployed HTTPS application without deployment credentials. Standalone `cw test:live` calls require `<APPLICATION_ID>_APP_BASE_URL` (for example, `IDEA_GARDEN_APP_BASE_URL` or `IDENTITY_HUB_APP_BASE_URL`) or the `APP_BASE_URL` compatibility fallback. The canonical `cw workflow deploy` sequence runs local tests, builds, deploys, then passes the URL returned by the deployment provider directly to live verification; it does not require a static URL variable. Root `deploy:idea-garden` and `deploy:identity-hub` scripts use this end-to-end workflow. Browser tests remain application-owned and should run only against isolated test/Preview resources. See [Playwright guidance](PLAYWRIGHT.md).

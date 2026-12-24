@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createCapabilityRuntime, createCapabilityRuntimeFromManifest } from "@creator-workspace/runtime";
+import * as runtimeApi from "@creator-workspace/runtime";
+import { createCapabilityRuntimeFromManifest } from "@creator-workspace/runtime";
+import { createCapabilityRuntime } from "../src/capability-runtime.mjs";
 
+test("low-level runtime composition and provider validation are not package-root exports", () => {
+  assert.equal("createCapabilityRuntime" in runtimeApi, false);
+  assert.equal("validateRuntimeProvider" in runtimeApi, false);
+});
 test("runtime registers capability services behind stable names", async () => {
   const runtime = await createCapabilityRuntime([{
     id: "fixture",

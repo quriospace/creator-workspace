@@ -4,4 +4,4 @@ Browser-level tests belong to the application package that owns the user journey
 
 Use a package-owned local test server for deterministic regression tests and the application's Preview deployment for deployed behavior. Verify critical user journeys, responsive behavior, console/network errors and application isolation. Use synthetic data and disposable accounts only. Never access Production or personal accounts from automated browser tests.
 
-Keep test assertions in the application package. Platform deployment workflows invoke the application's declared test and live-test operations; they do not own application-specific UI assertions.
+Keep test assertions in the application package. The platform CLI invokes the application's declared test and live-test operations; platform packages do not own application-specific UI assertions.

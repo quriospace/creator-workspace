@@ -4,22 +4,16 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "postinstall": "node ../../platform/cli/scripts/install-local-dependencies.mjs .",
     "build": "node scripts/build.mjs",
-    "test": "node --test tests/*.test.mjs",
-    "deploy:preview": "npm run build && cw deploy --profile preview --artifact dist",
-    "deploy:production": "npm run build && cw deploy --profile production --artifact dist",
-    "test:live:preview": "cw test:live --profile preview",
-    "test:live:production": "cw test:live --profile production"
+    "test": "node --test tests/*.test.mjs"
   },
   "devDependencies": {
-    "@creator-workspace/platform-cli": "file:../../platform/cli",
-    "@creator-workspace/provider-cloudflare-deployment": "file:../../providers/cloudflare-deployment",
+    "@creator-workspace/provider-cloudflare-deployment": "^0.2.0",
     "esbuild": "^0.25.10"
   },
   "dependencies": {
-    "@creator-workspace/capability-identity": "file:../../capabilities/identity",
-    "@creator-workspace/provider-supabase-identity": "file:../../providers/supabase-identity"
+    "@creator-workspace/provider-supabase-identity": "^1.0.0",
+    "@creator-workspace/capability-identity": "^1.0.0"
   },
   "creatorWorkspace": {
     "contractVersion": 2,
@@ -65,6 +59,7 @@
               "IDENTITY_PROVIDER_URL",
               "IDENTITY_PROVIDER_PUBLISHABLE_KEY",
               "IDENTITY_COOKIE_DOMAIN",
+              "IDENTITY_COOKIE_NAME",
               "IDENTITY_ALLOWED_APP_ORIGINS",
               "SOURCE_COMMIT"
             ],
@@ -94,5 +89,14 @@
       ]
     },
     "capabilities": {}
+  },
+  "creatorWorkspaceValidation": {
+    "groups": {
+      "must": [
+        "test",
+        "build"
+      ],
+      "browser": []
+    }
   }
 }

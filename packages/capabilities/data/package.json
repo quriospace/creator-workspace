@@ -11,10 +11,25 @@
     "contractVersion": 1,
     "id": "data",
     "entry": "./src/index.mjs",
-    "requires": ["data.store"],
-    "provides": ["data.select", "data.insert", "data.update", "data.delete"]
+    "requires": [
+      "data.store"
+    ],
+    "provides": [
+      "data.select",
+      "data.insert",
+      "data.update",
+      "data.delete"
+    ]
   },
   "scripts": {
     "test": "node --test tests/*.test.mjs"
+  },
+  "creatorWorkspaceValidation": {
+    "groups": {
+      "must": [
+        "test"
+      ],
+      "browser": []
+    }
   }
 }

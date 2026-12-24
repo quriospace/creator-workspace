@@ -1,1 +1,1 @@
-export { createMigrationProvider } from "./migrations.mjs";
+export { createMigrationProvider } from "./supabase-migrations-provider.mjs";

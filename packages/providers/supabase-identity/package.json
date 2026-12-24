@@ -15,10 +15,15 @@
   "scripts": {
     "test": "node --test tests/*.test.mjs"
   },
-  "peerDependencies": {
+  "dependencies": {
     "@supabase/supabase-js": "^2.57.4"
   },
-  "devDependencies": {
-    "@supabase/supabase-js": "^2.57.4"
+  "creatorWorkspaceValidation": {
+    "groups": {
+      "must": [
+        "test"
+      ],
+      "browser": []
+    }
   }
 }

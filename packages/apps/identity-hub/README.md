@@ -6,7 +6,7 @@ The Identity Hub is the central authentication application for package-based app
 
 - `@creator-workspace/capability-identity` defines provider-neutral identity operations, validation, CAPTCHA requirements and guest-upgrade behavior.
 - `@creator-workspace/provider-supabase-identity` owns the Supabase SDK, Auth method mapping, normalized user/session objects and Worker access-token verification.
-- The Hub application wires the capability and provider together. It does not import the Supabase SDK.
+- The Hub browser application composes the identity capability with the provider's browser API. Its Worker imports the provider's explicit `/worker` verifier entry point. The Hub does not import the Supabase SDK directly.
 - Consumer applications use only the identity client and Worker session handler; they do not persist provider refresh tokens.
 
 ## User experience
@@ -39,14 +39,13 @@ All participating app hosts must be HTTPS subdomains of the configured cookie do
 
 ## Build and deployment
 
-Install the app dependencies, then use the app-owned scripts:
+Install the npm workspace dependency graph from the repository root, then use the platform CLI or app-owned scripts:
 
 ```sh
-npm install
-npm test
-npm run build
-npm run deploy:preview
-npm run test:live:preview
+npm install --ignore-scripts --no-audit --no-fund
+cw test --app identity-hub
+cw build --app identity-hub
+cw workflow deploy --app identity-hub --profile preview
 ```
 
 The app declares separate `preview` and `production` profiles. Preview uses `wrangler.preview.jsonc` and the Development GitHub Environment; Production uses `wrangler.jsonc` and the protected Production GitHub Environment. The deployment operation consumes an already-built `dist/` artifact. It does not run app build code while deployment credentials are present.

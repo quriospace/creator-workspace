@@ -1,63 +1,188 @@
 # Platform operations
 
-The package platform is operated from an application package. Install the app's declared dependencies, then use its npm scripts or the `cw` CLI.
+The package platform is operated through application packages and the `cw` CLI. Application packages
+own their build, tests, manifest, deployment declaration and migration declaration. Platform
+packages own reusable operation contracts and execution.
 
-## Local operations
+## Package boundaries
 
-From the repository root, install the selected app and its platform dependencies:
+- **Registry** discovers and validates application/package manifests, resolves application selectors
+  and derives package dependency relationships by package name.
+- **Operation packages** implement build, test, live-test, deployment and migration behavior.
+- **Orchestration** coordinates named application workflows and package validation. It owns
+  canonical operation order and aggregate results.
+- **CLI** is the public command adapter. It parses commands, loads environment files, resolves
+  applications and dispatches to operation packages.
+- **GitHub Actions** selects the source revision and GitHub Environment, checks out the exact
+  revision, installs the workspace dependency graph and invokes the same CLI used locally.
 
-```sh
-npm install --prefix packages/apps/idea-garden
-```
+GitHub Actions owns the command trigger trust boundary and GitHub Environment selection; the CLI and
+platform packages own command behavior and credential use. The workflow does not classify commands
+or decide which provider secrets are needed. It passes the selected Environment's values to the CLI
+execution step. Operation packages keep secrets out of application-owned build, validation and test
+subprocesses through explicit environment allowlists. Runtime request composition remains separate
+from platform operations.
 
-Run application tests and build:
+## Install dependencies
 
-```sh
-npm exec --prefix packages/apps/idea-garden -- cw test
-APP_CONFIG_IDENTITY_HUB_URL=https://identity-hub-preview.quriospace.workers.dev \
-  npm exec --prefix packages/apps/idea-garden -- cw build
-```
-
-The app owns its build script, test files and Worker source. `cw` writes append-only operation lifecycle events to `.creator-workspace/operations.jsonl` (override with `CW_OPERATION_JOURNAL`, which must remain inside the application package) and writes a structured failure result when `--result-file` is supplied. This is an audit/recovery record, not an automatic retry engine: inspect the last event and rerun only after confirming the operation is safe to repeat.
-
-The platform runs declared commands, filters build environment variables to the app's explicit allowlist and inspects the artifact and every declared deployment source directory for missing entries, symlinks and prohibited secret/config paths. Worker source directories packaged by Wrangler are declared as `creatorWorkspace.deployment.sourceDirectories` and are included alongside `dist/` in Preview artifacts.
-
-## Deployments
-
-Build first without deployment credentials. Then deploy the artifact with an explicit profile:
-
-```sh
-npm run deploy:preview --prefix packages/apps/idea-garden
-npm run deploy:production --prefix packages/apps/idea-garden
-```
-
-The deploy script builds and then invokes `cw deploy --profile <profile> --artifact dist`. The deployment operation consumes an already-built artifact; it does not run an application build or lifecycle hook while deployment credentials are present.
-
-The Cloudflare deployment provider owns Wrangler configuration/invocation and the Worker publication sequence. When runtime secrets are declared, it stages the Worker without public entry points, installs declared secrets through Wrangler stdin, then deploys the original configuration to activate the intended endpoint. Secret-installation failure prevents activation. Activation failure triggers an unpublished redeploy attempt. If rollback also fails, the operation reports a critical condition and the operator must disable the Worker endpoint and routes immediately. This is not an atomic Cloudflare transaction: inspect the operation result before retrying and do not interpret a failed operation as proof that Cloudflare made no changes.
-
-Profiles are exactly `preview` and `production`. Their GitHub Environment mapping, source-revision checks, authorization, credential delivery and deployment procedures are defined in [GitHub Actions operations](../governance/GITHUB_WORKFLOW.md). The application manifest declares provider config paths, runtime binding allowlists and deployment source directories; credentials are not stored in the manifest.
-
-## Live tests
-
-Set `APP_BASE_URL` to the deployed HTTPS URL and run:
+Install dependencies from the repository root before running commands:
 
 ```sh
-APP_BASE_URL=https://idea-garden-preview.quriospace.workers.dev \
-  npm run test:live:preview --prefix packages/apps/idea-garden
+npm install --ignore-scripts --no-audit --no-fund
 ```
 
-The platform loads the app-owned live-test module for the selected profile. Live tests run without deployment credentials and must return a verified result. They should validate the exact deployed source revision, app health, protected routes and critical application behavior. See [Browser verification and Playwright](../governance/PLAYWRIGHT.md) for browser-test ownership and safety.
+The npm workspace graph links internal packages by package name and declared version. Application
+packages do not run monorepo bootstrap scripts from `postinstall`. Deployment, migration and package
+validation do not install provider/package dependencies dynamically; they load the dependency graph
+already installed by the package manager.
 
-## Database migrations
+## Local commands and environment
 
-Migrations are explicit plan/apply operations, separate from build, deploy and Worker startup. The platform discovers SQL files, validates names and numeric order, rejects symlinks, computes checksums, compares source files with the applied ledger, rejects missing/changed applied files, builds the plan and sequences pending migrations.
+Copy the root `.env.sample` to `.env.preview` and replace every placeholder before running local
+Preview operations. The sample documents the variable names shared with the GitHub Development
+Environment; it contains no usable credentials. Set both `SUPABASE_URL` and `IDENTITY_PROVIDER_URL`
+to the same Supabase project URL: the data provider reads the former, while the Identity Hub Worker
+reads the latter.
 
-The Supabase migrations provider supplies PostgreSQL-specific connection handling, schema-scoped advisory locking, ledger reads, schema/ledger creation during apply, and one-migration transactions with atomic checksum recording. The Supabase Data provider remains the runtime Data API adapter; it does not own migration execution.
+The CLI loads `.env` by default or a selected file with `--env-file`. The root npm commands
+explicitly select `.env.preview`. Shell variables take precedence over file values. Environment
+files must be regular, non-symlink files and must not be committed.
 
-The provider exposes `withLock({ connectionString, schema, mode }, callback)`. If connection preflight cannot reach PostgreSQL, the diagnostic explains endpoint reachability and recommends the Supabase Session pooler connection string when direct connectivity is unavailable (for example, on IPv4-only runners). The callback receives only `readApplied()` and `applyMigration(migration)`. Plan mode does not create schemas or ledger tables. Apply is serialized and each migration plus its checksum is committed transactionally. Applied migration files are immutable; add a new migration rather than editing one already applied. Application-owned schema and data-access security are documented in [Application-owned data](DATA.md).
+```sh
+cw workflow deploy --app idea-garden --profile preview
+cw workflow migrate plan --app idea-garden --profile preview
+cw validate packages --group must
+npm test
+```
 
-## Structured results and contracts
+See [CLI reference](CLI.md) for every supported command combination.
 
-Every operation emits a JSON result containing operation, application ID, profile where applicable, source revision, status, timestamps, data and normalized diagnostics. The CLI can emit compact JSON with `--json` or write a result file with `--result-file`. Result payloads must never contain credential values.
+## GitHub command execution
 
-`@creator-workspace/platform-contracts` is the root contract dependency for platform packages and providers. It exports versioned application/provider manifest validation, the `preview`/`production` profile vocabulary, operation kinds, normalized requests and contexts, artifact descriptors, normalized operation results/diagnostics, typed platform errors, and deployment/migration/runtime provider interface validators. The package root also publishes TypeScript declarations. Operation packages own execution; the contracts package owns stable shapes and validation rules.
+The single `.github/workflows/cw-command.yml` workflow accepts commands in two ways:
+
+- **PR command:** comment on a PR with `cw ...` or `/cw ...`. The workflow checks out the exact PR
+  head repository and SHA and selects the Development GitHub Environment.
+- **Direct run:** dispatch **Run cw command** from any branch with a `cw ...` command. A run
+  dispatched from `main` selects Production and checks out that exact main revision. A run
+  dispatched from any other branch selects Development and checks out that exact branch revision.
+
+There are no automatic validation triggers. PR comment commands are accepted only from repository
+owners, members or collaborators and only for same-repository PRs; fork PRs and untrusted commenters
+are rejected before checkout. Development and Production GitHub Environments remain separate.
+
+The workflow passes configured Environment secrets only to the CLI execution step; dependency
+installation and command preparation receive none. The workflow does not infer command requirements.
+The CLI and operation packages decide which providers use credentials and ensure application-owned
+validation, build and test subprocesses receive only allowlisted environment values. Live-test
+modules also run with a sanitized process environment.
+
+If the PR head advances during a command, the workflow reports that fact alongside the starting SHA.
+It does not fail, cancel or retry solely because the PR head changed.
+
+## Named workflows
+
+The deploy workflow's canonical sequence remains:
+
+```text
+prepare: test -> build
+deploy:  deploy
+verify:  live test
+all:     prepare -> deploy -> verify
+```
+
+Run the full workflow locally or through GitHub with the same command:
+
+```sh
+cw workflow deploy --app idea-garden --profile preview
+```
+
+Migrations remain explicit plan/apply operations:
+
+```sh
+cw workflow migrate plan --app idea-garden --profile preview
+cw workflow migrate apply --app idea-garden --profile preview
+```
+
+No migration is silently included in deployment.
+
+## Run output and operation journal
+
+Run output is an optional observability layer, separate from the operation journal. Set
+`CW_OUTPUT_DIR=.output` or pass `--output-dir .output` to capture the command and its internal
+operations. The output manager writes a run manifest, ordered events, command-level logs/results,
+per-operation logs/events/results, and explicitly registered artifacts. When capture is enabled,
+storage errors fail the CLI command. The GitHub command workflow requires an empty manifest
+storage-error list and an event count matching the persisted JSONL stream before upload; it then
+checks the downloaded artifact's file digest against the pre-upload directory. Output is ignored by
+Git locally and is not required when capture is disabled.
+
+## Application build output
+
+Application builds keep the deployable files in the declared `dist/` directory. The build integrity
+manifest is generated at `.creator-workspace/artifact.json`, alongside the application operation
+journal at `.creator-workspace/operations.jsonl`. Both are generated application metadata and are
+ignored by Git.
+
+Wrangler owns its `.wrangler/` working directory and creates `.wrangler/tmp/` for per-process
+temporary files. Wrangler removes its own temporary entries on process exit; the deployment provider
+also removes the now-empty `tmp/` parent after the command. It leaves a non-empty directory
+untouched so concurrent Wrangler sessions are not disrupted. The `.wrangler/` ignore rule covers the
+whole directory tree. Keep `.wrangler` separate from the deployable `dist/` artifact.
+
+## Results and operation journal
+
+Every operation returns a structured result with operation, application ID, profile where
+applicable, source revision, status, timestamps, data and normalized diagnostics. Use `--json` for
+compact output or `--result-file` to write a result. Results must never contain credential values.
+
+The CLI appends one JSON object per lifecycle event to `.creator-workspace/operations.jsonl` within
+the application package. The file is append-only and persists across command runs; each line records
+an operation ID, operation, application, profile, source revision, status and (on failure) a safe
+diagnostic. The current CLI writes this journal but does not read it to reconstruct state or trigger
+retries, so it is an audit trail for manual inspection rather than an automatic recovery engine. It
+is not rotated or pruned automatically.
+
+The sibling `.creator-workspace/artifact.json` is different: each successful build replaces it with
+a manifest containing hashes for the built `dist/` files and declared deployment source files.
+Deployment verifies those hashes and the source revision against this manifest before invoking the
+provider.
+
+## Root project commands
+
+Root operational scripts are kept directly under `scripts/` without nested helper directories. The
+root declares `@creator-workspace/platform-cli` as a workspace dependency; npm exposes the package's
+`cw` bin command on the root script PATH. The small root scripts sequence root tests or pin Preview
+deployment arguments. The flat `scripts/runner.mjs` retains the useful outer runner
+responsibilities: redacted step logs, stop-on-first-failure behavior, a structured summary, and
+inspection of only the CLI observability runs created by the current invocation. The platform CLI
+remains responsible for command parsing, operation orchestration, redaction and journaling.
+
+```sh
+npm run clean
+npm test
+npm run validate
+npm run deploy:idea-garden
+npm run deploy:identity-hub
+```
+
+- `npm run clean` removes each app's generated `dist/`, `.wrangler/` and `.creator-workspace/` directories, plus the root `.output/` directory. This also deletes each app's local append-only operation journal under `.creator-workspace/`; preserve a copy first if that audit history is needed. It does not remove dependencies, source files, configuration or other package data.
+- `npm test` runs every root-level test directly under `tests/`.
+- `npm run validate` runs root tests with a sanitized environment, then invokes `cw validate packages`.
+- The `:dry-run` deployment aliases run prepare tests and build, then Wrangler's local `deploy
+  --dry-run` checks. They skip Worker uploads, secret writes, activation and live verification, so
+  they should complete substantially faster than a real deployment.
+- Each deployment command invokes `cw workflow deploy` for only the selected app's Preview `prepare
+  -> deploy -> live verify` workflow. The Preview profile and `.env.preview` file are explicit in
+  the corresponding script; `SOURCE_COMMIT` is pinned before execution.
+- The Cloudflare provider validates declared runtime secrets before deployment, writes them to a
+  short-lived owner-only JSON file, and passes it to the same `wrangler deploy` command through
+  `--secrets-file`. Wrangler uploads the Worker version and its secrets together, producing one
+  deployment entry. The temporary file is removed after the command, including on failure.
+- Deployments do not run migrations. Dependencies must already be installed.
+- The runner writes step logs and `summary.json` under `.output/workspace-runs/`, stops after the
+  first failed step, and reports actionable references to the CLI's newly created run artifacts
+  under `.output/runs/`. CLI observability remains the source of redacted command and operation
+  logs.
+
+Copy `.env.sample` to `.env.preview` and replace the placeholders before running these commands.

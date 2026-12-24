@@ -4,34 +4,24 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "postinstall": "node ../../platform/cli/scripts/install-local-dependencies.mjs .",
     "build": "node scripts/build.mjs",
-    "test": "node --test tests/*.test.mjs",
-    "deploy:preview": "npm run build && cw deploy --profile preview --artifact dist",
-    "deploy:production": "npm run build && cw deploy --profile production --artifact dist",
-    "test:live:preview": "cw test:live --profile preview",
-    "test:live:production": "cw test:live --profile production",
-    "migrate:preview:plan": "cw migrate plan --profile preview",
-    "migrate:preview": "cw migrate apply --profile preview",
-    "migrate:production:plan": "cw migrate plan --profile production",
-    "migrate:production": "cw migrate apply --profile production"
+    "test": "node --test tests/*.test.mjs"
   },
   "devDependencies": {
-    "@creator-workspace/platform-cli": "file:../../platform/cli",
-    "@creator-workspace/provider-supabase-migrations": "file:../../providers/supabase-migrations",
-    "@creator-workspace/provider-cloudflare-deployment": "file:../../providers/cloudflare-deployment",
+    "@creator-workspace/provider-supabase-migrations": "^0.1.0",
+    "@creator-workspace/provider-cloudflare-deployment": "^0.2.0",
     "esbuild": "^0.25.10"
   },
   "dependencies": {
-    "@creator-workspace/capability-identity": "file:../../capabilities/identity",
-    "@creator-workspace/capability-idea-tags": "file:../../capabilities/idea-tags",
-    "@creator-workspace/capability-turnstile": "file:../../capabilities/turnstile",
-    "@creator-workspace/capability-data": "file:../../capabilities/data",
-    "@creator-workspace/capability-ai": "file:../../capabilities/ai",
-    "@creator-workspace/provider-cloudflare-turnstile": "file:../../providers/cloudflare-turnstile",
-    "@creator-workspace/provider-cloudflare-ai": "file:../../providers/cloudflare-ai",
-    "@creator-workspace/provider-supabase-data": "file:../../providers/supabase-data",
-    "@creator-workspace/runtime": "file:../../runtime"
+    "@creator-workspace/capability-idea-tags": "^1.0.0",
+    "@creator-workspace/capability-turnstile": "^1.0.0",
+    "@creator-workspace/capability-data": "^1.0.0",
+    "@creator-workspace/capability-ai": "^1.0.0",
+    "@creator-workspace/provider-cloudflare-turnstile": "^1.0.0",
+    "@creator-workspace/provider-cloudflare-ai": "^1.0.0",
+    "@creator-workspace/provider-supabase-data": "^1.0.0",
+    "@creator-workspace/runtime": "^0.1.0",
+    "@creator-workspace/capability-identity": "^1.0.0"
   },
   "creatorWorkspace": {
     "contractVersion": 2,
@@ -75,6 +65,7 @@
               "TURNSTILE_SITE_KEY",
               "SOURCE_COMMIT",
               "IDENTITY_HUB_HOST",
+              "IDENTITY_COOKIE_NAME",
               "SUPABASE_URL",
               "AI_ENABLED",
               "AI_MODEL"
@@ -168,6 +159,15 @@
           }
         }
       }
+    }
+  },
+  "creatorWorkspaceValidation": {
+    "groups": {
+      "must": [
+        "test",
+        "build"
+      ],
+      "browser": []
     }
   }
 }

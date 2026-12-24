@@ -1,0 +1,185 @@
+import path from "node:path";
+import { randomUUID } from "node:crypto";
+import { discoverApplications, resolveApplication } from "@creator-workspace/platform-registry";
+import { runApplicationWorkflow } from "@creator-workspace/platform-orchestration";
+import { buildApplication } from "@creator-workspace/platform-build";
+import { deployApplication } from "@creator-workspace/platform-deployment";
+import { runLocalTests, runLiveTests } from "@creator-workspace/platform-testing";
+import { runMigrations } from "@creator-workspace/platform-migrations";
+import { appendOperationEvent } from "../operation-journal.mjs";
+import { output, outputOperationSummary, safeMessage, writeResult } from "../runtime.mjs";
+
+async function recordOperationEvent({
+  application, operation, operationId, phase, result, error,
+  profile, sourceCommit, environment, state
+}) {
+  const journalPath = environment.CW_OPERATION_JOURNAL ||
+    path.join(application.root, ".creator-workspace", "operations.jsonl");
+  state.applicationDirectory = application.root;
+  state.activeJournalPath = journalPath;
+  state.activeOperationId = operationId;
+  state.activeApplicationId = application.application.id;
+  const status = phase === "completed" ? result.status :
+    phase === "failed" ? "failure" : "started";
+  await appendOperationEvent(journalPath, {
+    operationId,
+    operation,
+    applicationId: application.application.id,
+    profile,
+    sourceCommit,
+    status,
+    ...(phase === "completed" && result.completedAt ? { completedAt: result.completedAt } : {}),
+    ...(error ? { diagnostic: safeMessage(error) } : {})
+  });
+  if (phase === "completed" || phase === "failed") state.activeOperationId = null;
+}
+
+async function runJournaledOperation({
+  application, operation, profile, sourceCommit, environment, state, execute, outputManager
+}) {
+  const operationId = randomUUID();
+  const event = (phase, result, error) => recordOperationEvent({
+    application, operation, operationId, phase, result, error,
+    profile, sourceCommit, environment, state
+  });
+  await event("started");
+  try {
+    const result = await execute(operationId);
+    await outputManager?.writeOperationResult(operationId, result);
+    await event("completed", result);
+    return result;
+  } catch (error) {
+    try {
+      await outputManager?.writeOperationResult(operationId, {
+        operation,
+        status: "failure",
+        diagnostic: safeMessage(error)
+      });
+    } catch {}
+    try { await event("failed", undefined, error); } catch {}
+    throw error;
+  }
+}
+
+export async function runOperationCommand({ parsed, workspaceRoot, environment, state, events, outputManager }) {
+  const sourceCommit = environment.SOURCE_COMMIT || null;
+  const profile = parsed.options.profile || null;
+  state.sourceCommit = sourceCommit;
+  state.profile = profile;
+
+  if (parsed.command === "workflow") {
+    const workflow = parsed.mode.startsWith("migrate:") ? "migrate" : parsed.mode;
+    const migrationOperation = parsed.mode.startsWith("migrate:") ?
+      parsed.mode.slice("migrate:".length) : undefined;
+    state.operation = workflow === "deploy" ? "deploy" : "migrate:" + migrationOperation;
+    const stage = parsed.options.stage || "all";
+    const result = await runApplicationWorkflow({
+      workflow,
+      operation: migrationOperation,
+      stage,
+      dryRun: Boolean(parsed.options["dry-run"]),
+      workspaceRoot,
+      selector: parsed.options.app,
+      profile,
+      artifactDirectory: parsed.options.artifact ? path.resolve(parsed.options.artifact) : undefined,
+      environment,
+      sourceCommit,
+      events,
+      onEvent: async event => {
+        await recordOperationEvent({
+          application: event.application,
+          operation: event.operation,
+          operationId: event.operationId,
+          phase: event.phase,
+          result: event.result,
+          error: event.error,
+          profile,
+          sourceCommit,
+          environment,
+          state
+        });
+        if (event.phase === "completed") {
+          await outputManager?.writeOperationResult(event.operationId, event.result);
+        }
+      }
+    });
+    const last = result.results[result.results.length - 1];
+    const resultValue = workflow === "deploy" && stage === "deploy" && last ? last.result : result;
+    await writeResult(parsed.options["result-file"], resultValue);
+    outputOperationSummary(result, parsed.options.json);
+    return result;
+  }
+
+  const handlers = {
+    build: buildApplication,
+    test: runLocalTests,
+    "test:live": runLiveTests,
+    deploy: deployApplication,
+    migrate: runMigrations
+  };
+  state.operation = parsed.command === "migrate" ? "migrate:" + parsed.mode : parsed.command;
+
+  if (parsed.options.all) {
+    const applications = await discoverApplications({ workspaceRoot });
+    if (!applications.length) throw new Error("No applications were discovered for --all.");
+    const results = [];
+    for (const app of applications) {
+      const result = await runJournaledOperation({
+        application: app,
+        operation: state.operation,
+        profile,
+        sourceCommit,
+        environment,
+        state,
+        outputManager,
+        execute: operationId => handlers[parsed.command]({
+          applicationDirectory: app.root,
+          artifactDirectory: app.artifactDirectory,
+          profile,
+          environment,
+          sourceCommit,
+          operationId,
+          events
+        })
+      });
+      results.push(result);
+    }
+    const aggregate = {
+      operation: state.operation,
+      status: "success",
+      applications: results.map(result => result.application),
+      results
+    };
+    await writeResult(parsed.options["result-file"], aggregate);
+    output(aggregate, parsed.options.json);
+    return aggregate;
+  }
+
+  const app = await resolveApplication({ workspaceRoot, selector: parsed.options.app });
+  const options = {
+    applicationDirectory: app.root,
+    profile,
+    artifactDirectory: parsed.options.artifact ? path.resolve(parsed.options.artifact) : app.artifactDirectory,
+    environment,
+    sourceCommit
+  };
+  const result = await runJournaledOperation({
+    application: app,
+    operation: state.operation,
+    profile,
+    sourceCommit,
+    environment,
+    state,
+    outputManager,
+    execute: operationId => handlers[parsed.command]({
+      ...options,
+      operationId,
+      ...(parsed.command === "migrate" ? { mode: parsed.mode } : {}),
+      ...(parsed.command === "deploy" ? { dryRun: Boolean(parsed.options["dry-run"]) } : {}),
+      events
+    })
+  });
+  await writeResult(parsed.options["result-file"], result);
+  outputOperationSummary(result, parsed.options.json);
+  return result;
+}

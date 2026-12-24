@@ -1,21 +1,69 @@
 export function parseArguments(argv) {
-  const values=[...argv],command=values.shift(),options={};
+  const values = [...argv];
+  const command = values.shift();
   let mode;
-  if(command==="migrate"&&values[0]&&!values[0].startsWith("--"))mode=values.shift();
-  for(let index=0;index<values.length;index+=1){
-    const item=values[index];if(!item.startsWith("--"))throw new Error("Unexpected argument: "+item);
-    const key=item.slice(2);if(key==="json"){options.json=true;continue;}
-    if(!values[index+1]||values[index+1].startsWith("--"))throw new Error("Option --"+key+" requires a value.");
-    options[key]=values[index+1];index+=1;
+  if (["apps", "migrate", "validate"].includes(command)) {
+    mode = values[0] && !values[0].startsWith("--") ? values.shift() : undefined;
   }
-  const allowed={
-    build:["app","json","result-file"],test:["app","json","result-file"],
-    "test:live":["app","profile","json","result-file"],
-    deploy:["app","trusted-app","profile","artifact","json","result-file"],
-    migrate:["app","profile","json","result-file"]
+  if (command === "workflow") {
+    mode = values.shift();
+    if (mode === "migrate") {
+      const operation = values.shift();
+      mode = "migrate:" + (operation || "");
+    }
+  }
+
+  const options = {};
+  for (let index = 0; index < values.length; index += 1) {
+    const item = values[index];
+    if (!item.startsWith("--")) throw new Error("Unexpected argument: " + item);
+    const key = item.slice(2);
+    if (Object.hasOwn(options, key)) throw new Error("Option --" + key + " may be specified only once.");
+    if (["json", "all", "require-migrations", "contracts-only", "skip-dependents", "dry-run"].includes(key)) {
+      options[key] = true;
+      continue;
+    }
+    if (!values[index + 1] || values[index + 1].startsWith("--")) {
+      throw new Error("Option --" + key + " requires a value.");
+    }
+    options[key] = values[index + 1];
+    index += 1;
+  }
+
+  const allowed = {
+    apps: mode === "list" ? ["json", "output-dir"] : mode === "resolve" ? ["app", "json", "require-migrations", "output-dir"] : null,
+    validate: ["group", "package", "contracts-only", "json", "skip-dependents", "result-file", "env-file", "output-dir"],
+    build: ["app", "all", "json", "result-file", "env-file", "output-dir"],
+    test: ["app", "all", "json", "result-file", "env-file", "output-dir"],
+    "test:live": ["app", "profile", "json", "result-file", "env-file", "output-dir"],
+    deploy: ["app", "profile", "artifact", "dry-run", "json", "result-file", "env-file", "output-dir"],
+    migrate: ["app", "profile", "json", "result-file", "env-file", "output-dir"],
+    workflow: mode === "deploy"
+      ? ["app", "profile", "stage", "artifact", "dry-run", "json", "result-file", "env-file", "output-dir"]
+      : mode?.startsWith("migrate:")
+        ? ["app", "profile", "json", "result-file", "env-file", "output-dir"]
+        : null
   }[command];
-  if(!allowed)throw new Error("Unsupported operation: "+String(command));
-  for(const key of Object.keys(options))if(!allowed.includes(key))throw new Error("Unsupported option for "+command+": --"+key);
-  if(command==="migrate"&&!["plan","apply"].includes(mode))throw new Error("Migration command must be plan or apply.");
-  return {command,mode,options};
+
+  if (!allowed) {
+    throw new Error("Unsupported command: " + String(command) +
+      (command === "apps" ? " (use list or resolve)" : ""));
+  }
+  for (const key of Object.keys(options)) {
+    if (!allowed.includes(key)) throw new Error("Unsupported option for " + command + ": --" + key);
+  }
+  if (command === "migrate" && !["plan", "apply"].includes(mode)) {
+    throw new Error("Migration command must be plan or apply.");
+  }
+  if (command === "validate" && mode !== "packages") {
+    throw new Error("Validation command must be packages.");
+  }
+  if (command === "apps" && mode === "resolve" && !options.app) {
+    throw new Error("Application resolution requires --app.");
+  }
+  if (options.all && !["build", "test"].includes(command)) {
+    throw new Error("--all is supported only for build and test.");
+  }
+  if (options.all && options.app) throw new Error("Use either --all or --app, not both.");
+  return { command, mode, options };
 }

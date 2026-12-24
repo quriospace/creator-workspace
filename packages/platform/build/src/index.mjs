@@ -1,1 +1,1 @@
-export { buildApplication, inspectArtifact, inspectSourceDirectory, writeArtifactManifest, verifyArtifactManifest } from "./build.mjs";
+export { buildApplication, inspectArtifact, inspectSourceDirectory, verifyArtifactManifest } from "./build.mjs";

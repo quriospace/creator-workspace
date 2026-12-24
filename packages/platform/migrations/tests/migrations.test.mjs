@@ -3,10 +3,16 @@ import { mkdtemp, writeFile, symlink, rm, mkdir } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { discoverMigrations, executeMigrations, runMigrations } from "../src/index.mjs";
+import * as migrationApi from "../src/index.mjs";
+import { discoverMigrations, executeMigrations } from "../src/migrations.mjs";
+import { runMigrations } from "../src/index.mjs";
 
 const migration = (name = "001_initial.sql", sql = "SELECT 1;") => ({ name, sql, checksum: "a".repeat(64) });
 
+test("migration discovery and execution helpers are not public package exports", () => {
+  assert.equal("discoverMigrations" in migrationApi, false);
+  assert.equal("executeMigrations" in migrationApi, false);
+});
 test("migration mode is explicit", async () => {
   await assert.rejects(() => runMigrations({ mode: "run", profile: "preview" }), /mode must be plan or apply/);
 });
@@ -50,6 +56,27 @@ test("plan mode reports pending checksums without applying migrations", async ()
   const provider = { async withLock(_context, operation) { return operation({ async readApplied() { return []; }, async applyMigration() { applied = true; } }); } };
   const result = await executeMigrations({ provider, connectionString: "postgresql://localhost/db", schema: "fixture", migrations, mode: "plan" });
   assert.deepEqual(result.pending.map(item => item.name), ["001_initial.sql"]);
+  assert.equal(applied, false);
+});
+test("rejects an applied later migration when an earlier source migration is pending", async () => {
+  const migrations = [migration("001_initial.sql"), migration("002_next.sql")];
+  let applied = false;
+  const provider = {
+    async withLock(_context, operation) {
+      return operation({
+        async readApplied() { return [{ name: "002_next.sql", checksum: "a".repeat(64) }]; },
+        async applyMigration() { applied = true; }
+      });
+    }
+  };
+  await assert.rejects(
+    () => executeMigrations({ provider, connectionString: "postgresql://localhost/db", schema: "fixture", migrations, mode: "plan" }),
+    /out of order: 002_next\.sql/
+  );
+  await assert.rejects(
+    () => executeMigrations({ provider, connectionString: "postgresql://localhost/db", schema: "fixture", migrations, mode: "apply" }),
+    /out of order: 002_next\.sql/
+  );
   assert.equal(applied, false);
 });
 test("apply mode delegates each pending migration to the provider session", async () => {

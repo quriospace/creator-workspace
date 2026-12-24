@@ -63,7 +63,7 @@ test("session creation reports missing cookie encryption configuration before co
 
 test("invalid identity provider URL is identified before attempting the network request", async () => {
   let fetchCalled = false;
-  const app = createWorker({ fetcher: async () => { fetchCalled = true; throw new Error("unexpected"); } });
+  const app = createWorker({ fetcher: async () => { fetchCalled = true; throw new Error("unexpected"); }, logger: { error() {} } });
   const invalidEnv = { ...env, IDENTITY_PROVIDER_URL: "not a valid URL" };
   const response = await app.fetch(new Request("https://identity-hub.quriospace.workers.dev/api/session", {
     method: "POST",
@@ -74,6 +74,8 @@ test("invalid identity provider URL is identified before attempting the network 
   const result = await response.json();
   assert.equal(result.diagnostic.stage, "configuration");
   assert.equal(result.diagnostic.errorType, "TypeError");
+  assert.equal(result.diagnostic.causeCode, "ERR_INVALID_URL");
+  assert.match(result.diagnostic.configurationHint, /IDENTITY_PROVIDER_URL/);
   assert.equal(fetchCalled, false);
 });
 
@@ -237,4 +239,51 @@ test("identity provider DNS failures are classified without exposing the underly
   assert.equal(result.diagnostic.failureKind, "dns");
   assert.equal(result.diagnostic.causeCode, "ENOTFOUND");
   assert.equal(result.error.includes("secret-project"), false);
+});
+
+test("Preview and Production use separate cookie names on their shared parent domain", async () => {
+  const app = createWorker({ fetcher: createFetch().fetcher });
+  const previewEnv = { ...env, IDENTITY_COOKIE_NAME: "cw_identity_preview" };
+  const productionEnv = { ...env };
+  const createSession = async (host, environment) => app.fetch(new Request("https://" + host + "/api/session", {
+    method: "POST",
+    headers: { origin: "https://" + host, "content-type": "application/json" },
+    body: JSON.stringify({ accessToken: validToken })
+  }), environment);
+  const preview = await createSession("identity-hub-preview.quriospace.workers.dev", previewEnv);
+  const production = await createSession("identity-hub.quriospace.workers.dev", productionEnv);
+  const previewCookie = preview.headers.get("set-cookie").split(";")[0];
+  const productionCookie = production.headers.get("set-cookie").split(";")[0];
+  assert.match(previewCookie, /^cw_identity_preview=/);
+  assert.match(productionCookie, /^cw_identity=/);
+  const previewRead = await app.fetch(new Request("https://identity-hub-preview.quriospace.workers.dev/api/session", {
+    headers: { cookie: productionCookie }
+  }), previewEnv);
+  const productionRead = await app.fetch(new Request("https://identity-hub.quriospace.workers.dev/api/session", {
+    headers: { cookie: previewCookie }
+  }), productionEnv);
+  assert.deepEqual(await previewRead.json(), { user: null });
+  assert.deepEqual(await productionRead.json(), { user: null });
+});
+
+
+test("missing Identity Hub provider URL reports the required Worker variable", async () => {
+  let fetchCalled = false;
+  const app = createWorker({
+    fetcher: async () => {
+      fetchCalled = true;
+      throw new Error("unexpected network request");
+    }
+  });
+  const response = await app.fetch(new Request("https://identity-hub.quriospace.workers.dev/api/session", {
+    method: "POST",
+    headers: { origin: "https://identity-hub.quriospace.workers.dev", "content-type": "application/json" },
+    body: JSON.stringify({ accessToken: validToken })
+  }), { ...env, IDENTITY_PROVIDER_URL: "" });
+
+  assert.equal(response.status, 503);
+  const result = await response.json();
+  assert.equal(result.diagnostic.stage, "configuration");
+  assert.match(result.diagnostic.configurationHint, /IDENTITY_PROVIDER_URL/);
+  assert.equal(fetchCalled, false);
 });

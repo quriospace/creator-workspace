@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createMigrationProvider } from "../src/migrations.mjs";
+import { createMigrationProvider } from "@creator-workspace/provider-supabase-migrations";
 
 function fixtureClient({ relation = null } = {}) {
   const calls = [];

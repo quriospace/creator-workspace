@@ -3,18 +3,9 @@ import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 import { lstat, readdir, readFile } from "node:fs/promises";
-import { spawnSync } from "node:child_process";
-import { readApplicationManifest, resolveProfile, resolveWithin, validateProviderManifest, validateMigrationProvider, createOperationRequest, createOperationResult } from "@creator-workspace/platform-contracts";
+import { readApplicationManifest, resolveProfile, resolveWithin, validateProviderManifest, validateMigrationProvider, createOperationRequest, createOperationResult, publishPlatformEvent } from "@creator-workspace/platform-contracts";
 
 const MIGRATION_PATTERN = /^([0-9]{3,})_[a-z0-9][a-z0-9_-]*\.sql$/;
-
-function installProviderDependencies(providerRoot, runner = spawnSync) {
-  const env = {};
-  for (const key of ["PATH", "HOME", "SystemRoot", "WINDIR", "TEMP", "TMP", "TMPDIR"]) if (process.env[key] !== undefined) env[key] = process.env[key];
-  const result = runner("npm", ["install", "--prefix", providerRoot, "--no-audit", "--no-fund", "--no-package-lock"], { cwd: providerRoot, env, encoding: "utf8", stdio: "inherit" });
-  if (result.error) throw result.error;
-  if (result.status !== 0) throw new Error("Migration provider dependency installation failed with exit code " + result.status + ".");
-}
 
 export async function discoverMigrations(migrationsDirectory) {
   const directoryStat = await lstat(migrationsDirectory);
@@ -40,7 +31,7 @@ export async function discoverMigrations(migrationsDirectory) {
   return Object.freeze(migrations);
 }
 
-export async function executeMigrations({ provider, connectionString, schema, migrations, mode }) {
+export async function executeMigrations({ provider, connectionString, schema, migrations, mode, events, operationId, applicationId }) {
   if (!["plan", "apply"].includes(mode)) throw new Error("Migration mode must be plan or apply.");
   if (typeof connectionString !== "string" || !(connectionString.startsWith("postgres://") || connectionString.startsWith("postgresql://"))) throw new Error("A PostgreSQL connection string is required. Set DATA_DATABASE_URL to a reachable endpoint; for Supabase, use the Session pooler connection string when direct connectivity is unavailable.");
   if (typeof schema !== "string" || !/^[a-z][a-z0-9_]{0,62}$/.test(schema)) throw new Error("Invalid migration schema.");
@@ -59,22 +50,30 @@ export async function executeMigrations({ provider, connectionString, schema, mi
     const sourceNames = new Set(migrations.map(item => item.name));
     for (const name of applied.keys()) if (!sourceNames.has(name)) throw new Error("Applied migration is missing from source: " + name);
     const pending = [];
+    let earlierMigrationPending = false;
     for (const item of migrations) {
       const checksum = applied.get(item.name);
       if (checksum !== undefined && checksum !== item.checksum) throw new Error("Applied migration checksum changed: " + item.name);
-      if (checksum === undefined) pending.push(item);
+      if (checksum === undefined) {
+        earlierMigrationPending = true;
+        pending.push(item);
+      } else if (earlierMigrationPending) {
+        throw new Error("Applied migration is out of order: " + item.name + " has an earlier source migration that is still pending.");
+      }
     }
     if (mode === "plan") return Object.freeze({ schema, pending: Object.freeze(pending.map(({ name, checksum }) => Object.freeze({ name, checksum }))), alreadyApplied: applied.size, applied: Object.freeze([]), mode });
     const completed = [];
     for (const item of pending) {
+      await publishPlatformEvent(events, { type: "migration.started", source: "platform-migrations", operationId, data: { applicationId, migration: item.name, mode } });
       await session.applyMigration(item);
       completed.push(item.name);
+      await publishPlatformEvent(events, { type: "migration.completed", source: "platform-migrations", operationId, data: { applicationId, migration: item.name, mode } });
     }
     return Object.freeze({ schema, pending: Object.freeze([]), alreadyApplied: applied.size, applied: Object.freeze(completed), mode });
   });
 }
 
-export async function runMigrations({ applicationDirectory = process.cwd(), profile, mode, environment = process.env, installDependencies = installProviderDependencies, operationId } = {}) {
+async function runMigrationsInternal({ applicationDirectory = process.cwd(), profile, mode, environment = process.env, operationId, events } = {}) {
   if (!["plan", "apply"].includes(mode)) throw new Error("Migration mode must be plan or apply.");
   const request = createOperationRequest({ operation: mode === "plan" ? "migrate:plan" : "migrate:apply", applicationDirectory: path.resolve(applicationDirectory), profile, mode, sourceCommit: environment.SOURCE_COMMIT || null, environment });
   const startedAt = new Date().toISOString(), app = await readApplicationManifest(request.applicationDirectory), selected = resolveProfile(app.contract, profile), migration = app.contract.migrations;
@@ -86,11 +85,33 @@ export async function runMigrations({ applicationDirectory = process.cwd(), prof
   const require = createRequire(app.manifestPath), name = migration.provider;
   const manifestPath = require.resolve(name + "/package.json"), manifest = JSON.parse(await readFile(manifestPath, "utf8"));
   validateProviderManifest(manifest, name);
-  const providerRoot = path.dirname(manifestPath), dependencies = { ...manifest.dependencies, ...manifest.optionalDependencies, ...manifest.devDependencies };
-  if (Object.keys(dependencies).length) installDependencies(providerRoot);
   const module = await import(pathToFileURL(require.resolve(name)).href);
   if (typeof module.createMigrationProvider !== "function") throw new Error("Migration provider must export createMigrationProvider().");
   const provider = validateMigrationProvider(await module.createMigrationProvider());
-  const data = await executeMigrations({ provider, connectionString, schema: migration.schema, migrations, mode });
-  return createOperationResult({ operationId, operation: mode === "plan" ? "migrate:plan" : "migrate:apply", application: app.application, profile: selected.name, sourceCommit: environment.SOURCE_COMMIT || null, status: "success", startedAt, data });
+  const operation = mode === "plan" ? "migrate:plan" : "migrate:apply";
+  await publishPlatformEvent(events, { type: "operation.started", source: "platform-migrations", operationId, data: { operation, applicationId: app.application.id, profile: selected.name } });
+  const data = await executeMigrations({ provider, connectionString, schema: migration.schema, migrations, mode, events, operationId, applicationId: app.application.id });
+  const operationResult = createOperationResult({ operationId, operation, application: app.application, profile: selected.name, sourceCommit: environment.SOURCE_COMMIT || null, status: "success", startedAt, data });
+  await publishPlatformEvent(events, { type: "operation.completed", source: "platform-migrations", operationId, data: { operation, applicationId: app.application.id, profile: selected.name, status: "success" } });
+  return operationResult;
+}
+
+/** A failed observer must never replace the original migration exception. */
+export async function runMigrations(options = {}) {
+  try {
+    return await runMigrationsInternal(options);
+  } catch (error) {
+    try {
+      await publishPlatformEvent(options.events, {
+        type: "operation.failed",
+        source: "platform-migrations",
+        operationId: options.operationId,
+        data: {
+          operation: options.mode === "plan" ? "migrate:plan" : "migrate:apply",
+          message: error?.message || String(error)
+        }
+      });
+    } catch {}
+    throw error;
+  }
 }

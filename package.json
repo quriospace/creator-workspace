@@ -1,6 +1,37 @@
 {
-  "name": "creator-workspace-kit",
+  "name": "creator-workspace",
   "private": true,
   "version": "2.0.0",
-  "type": "module"
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "packages/*/*"
+  ],
+  "packageManager": "npm@10.9.2",
+  "engines": {
+    "node": ">=22.0.0",
+    "npm": ">=10.0.0"
+  },
+  "scripts": {
+    "clean": "node scripts/clean.mjs",
+    "cw": "node node_modules/@creator-workspace/platform-cli/bin/cw.mjs",
+    "cw:apps": "npm run cw -- apps",
+    "cw:validate": "npm run cw -- validate packages",
+    "cw:build": "npm run cw -- build",
+    "cw:test": "npm run cw -- test",
+    "cw:test:live": "npm run cw -- test:live",
+    "cw:deploy": "npm run cw -- deploy",
+    "cw:migrate": "npm run cw -- migrate",
+    "cw:workflow": "npm run cw -- workflow",
+    "deploy:idea-garden": "node scripts/deploy.mjs --app idea-garden --env-file .env.preview --output-dir .output",
+    "deploy:idea-garden:dry-run": "npm run deploy:idea-garden -- --dry-run",
+    "deploy:identity-hub": "node scripts/deploy.mjs --app identity-hub --env-file .env.preview --output-dir .output",
+    "deploy:identity-hub:dry-run": "npm run deploy:identity-hub -- --dry-run",
+    "test": "node --test tests/*.test.mjs",
+    "test:package-contracts": "npm run test --workspace @creator-workspace/platform-registry",
+    "validate": "node scripts/validate.mjs --env-file .env.preview --output-dir .output"
+  },
+  "devDependencies": {
+    "@creator-workspace/platform-cli": "^0.2.0"
+  }
 }
