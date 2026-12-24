@@ -68,8 +68,8 @@ test("root clean command removes generated app and workspace output only", async
 
     const removed = await cleanWorkspaceArtifacts(workspaceRoot);
     assert.equal(removed.length, appNames.length * generated.length + 1);
-    assert.deepEqual(await readdir(path.join(workspaceRoot, "packages", "apps", "idea-garden")), ["package.json", "src"]);
-    assert.deepEqual(await readdir(path.join(workspaceRoot, "packages", "apps", "identity-hub")), ["package.json", "src"]);
+    assert.deepEqual((await readdir(path.join(workspaceRoot, "packages", "apps", "idea-garden"))).sort(), ["package.json", "src"]);
+    assert.deepEqual((await readdir(path.join(workspaceRoot, "packages", "apps", "identity-hub"))).sort(), ["package.json", "src"]);
     assert.equal(await readFile(path.join(workspaceRoot, "packages", "apps", "idea-garden", "src", "index.mjs"), "utf8"), "source");
     assert.equal(await readFile(path.join(workspaceRoot, "packages", "apps", "README.md"), "utf8"), "keep");
     await assert.rejects(readFile(path.join(workspaceRoot, ".output", "runs", "run-1", "manifest.json")), { code: "ENOENT" });
