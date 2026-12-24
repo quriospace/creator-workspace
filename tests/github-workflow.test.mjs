@@ -75,7 +75,7 @@ test("only command execution receives deployment and database credentials", () =
   assert.ok(execute.includes("BROWSER_MCP_OAUTH_PASSPHRASE: ${{ secrets.MCP_OAUTH_PASSPHRASE }}"));
   assert.ok(execute.includes("BROWSER_MCP_TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}"));
   assert.ok(execute.includes("BROWSER_MCP_TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}"));
-  assert.doesNotMatch(execute, /^\\s+MCP_(?:ALLOWED_DOMAINS|TURNSTILE_SITE_KEY|TURNSTILE_SECRET_KEY|OAUTH_PASSPHRASE):/m);
+  assert.doesNotMatch(execute, /^ *MCP_(?:ALLOWED_DOMAINS|TURNSTILE_SITE_KEY|TURNSTILE_SECRET_KEY|OAUTH_PASSPHRASE):/m);
   assert.doesNotMatch(execute, /DEVELOPMENT_|PRODUCTION_/);
   assert.match(command, /Could not post the required PR result comment/);
 });

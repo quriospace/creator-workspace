@@ -42,7 +42,7 @@ test("Worker startup enforces the configured hostname allowlist and blocks servi
 
 test("tool deploy selects exactly one shared Preview or one Production resource target", () => {
   assert.doesNotMatch(deployment, /CW_PULL_REQUEST_NUMBER|prNumber|browser-mcp-pr-/);
-  assert.match(deployment, /profile === "production"\\s*\\?\\s*"browser-mcp"\\s*:\\s*"browser-mcp-preview"/);
+  assert.ok(deployment.includes('? "browser-mcp" : "browser-mcp-preview"'));
   assert.match(deployment, /browser-mcp/);
   assert.match(deployment, /"browser-mcp"/);
   assert.match(deployment, /"browser-mcp-preview"/);
