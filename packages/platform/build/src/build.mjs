@@ -3,12 +3,21 @@ import { createHash } from "node:crypto";
 import { lstat, readdir, readFile, writeFile } from "node:fs/promises";
 import { realpathSync } from "node:fs";
 import { spawnSync } from "node:child_process";
-import { readApplicationManifest, resolveWithin, createOperationRequest, createArtifactDescriptor, createOperationResult, publishPlatformEvent } from "@creator-workspace/platform-contracts";
+import {
+  readApplicationManifest,
+  resolveWithin,
+  createOperationRequest,
+  createArtifactDescriptor,
+  createOperationResult,
+  publishPlatformEvent
+} from "@creator-workspace/platform-contracts";
 
 const MANIFEST_NAME = ".creator-workspace-artifact.json";
 function buildEnv(allowed, sourceCommit, supplied) {
   const result = {};
-  for (const key of ["PATH", "HOME", "SystemRoot", "TEMP", "TMP", "TMPDIR", "NODE_ENV"]) if (supplied[key] !== undefined) result[key] = supplied[key];
+  for (const key of ["PATH", "HOME", "SystemRoot", "TEMP", "TMP", "TMPDIR", "NODE_ENV"]) {
+    if (supplied[key] !== undefined) result[key] = supplied[key];
+  }
   for (const key of allowed || []) if (typeof supplied[key] === "string") result[key] = supplied[key];
   if (sourceCommit) result.SOURCE_COMMIT = sourceCommit;
   return result;
@@ -17,7 +26,16 @@ const digest = value => createHash("sha256").update(value).digest("hex");
 async function walkFiles(directory, base = directory) {
   const files = [];
   for (const name of await readdir(directory)) {
-    if ([".git", "node_modules", ".wrangler", ".dev.vars"].includes(name) || name === ".env" || name.startsWith(".env.")) throw new Error("Artifact contains prohibited path: " + path.relative(base, path.join(directory, name)));
+    if (
+      [".git", "node_modules", ".wrangler", ".dev.vars"].includes(name) ||
+      name === ".env" ||
+      name.startsWith(".env.")
+    ) {
+      throw new Error(
+        "Artifact contains prohibited path: " +
+        path.relative(base, path.join(directory, name))
+      );
+    }
     const target = path.join(directory, name), stat = await lstat(target);
     if (stat.isSymbolicLink()) throw new Error("Artifact must not contain symbolic links.");
     if (stat.isDirectory()) files.push(...await walkFiles(target, base));
@@ -75,30 +93,83 @@ export async function writeArtifactManifest(app, artifact, deploymentSources, so
   await writeFile(manifestPath, JSON.stringify(manifest, null, 2) + "\n", { encoding: "utf8", mode: 0o600 });
   return manifest;
 }
-export async function verifyArtifactManifest(applicationRoot, { application, sourceCommit = null, artifactEntry, sourceDirectories = [], artifactDirectory = "dist" } = {}) {
-  const root = realpathSync(path.resolve(applicationRoot)), manifestPath = resolveWithin(root, MANIFEST_NAME, "Artifact manifest");
+export async function verifyArtifactManifest(applicationRoot, {
+  application,
+  sourceCommit = null,
+  artifactEntry,
+  sourceDirectories = [],
+  artifactDirectory = "dist"
+} = {}) {
+  const root = realpathSync(path.resolve(applicationRoot));
+  const manifestPath = resolveWithin(root, MANIFEST_NAME, "Artifact manifest");
   const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
   const { digest: expectedDigest, ...payload } = manifest;
-  if (manifest.contractVersion !== 1 || typeof expectedDigest !== "string" || digest(JSON.stringify(payload)) !== expectedDigest) throw new Error("Artifact manifest integrity check failed.");
-  if (JSON.stringify(manifest.application) !== JSON.stringify({ id: application.id, name: application.name, version: application.version }) || manifest.sourceCommit !== (sourceCommit || null)) throw new Error("Artifact manifest application identity or source revision does not match the deployment request.");
-  if (manifest.artifact?.entry !== artifactEntry || !Array.isArray(manifest.artifact.files)) throw new Error("Artifact manifest does not match the declared artifact entry.");
+  if (
+    manifest.contractVersion !== 1 ||
+    typeof expectedDigest !== "string" ||
+    digest(JSON.stringify(payload)) !== expectedDigest
+  ) {
+    throw new Error("Artifact manifest integrity check failed.");
+  }
+  const expectedApplication = {
+    id: application.id,
+    name: application.name,
+    version: application.version
+  };
+  if (
+    JSON.stringify(manifest.application) !== JSON.stringify(expectedApplication) ||
+    manifest.sourceCommit !== (sourceCommit || null)
+  ) {
+    throw new Error(
+      "Artifact manifest application identity or source revision does not match the deployment request."
+    );
+  }
+  if (manifest.artifact?.entry !== artifactEntry || !Array.isArray(manifest.artifact.files)) {
+    throw new Error("Artifact manifest does not match the declared artifact entry.");
+  }
   const artifactRoot = resolveWithin(root, artifactDirectory, "Artifact directory");
   const actualArtifact = await hashFiles(artifactRoot, await walkFiles(artifactRoot));
-  if (JSON.stringify(actualArtifact) !== JSON.stringify(manifest.artifact.files)) throw new Error("Artifact files or hashes differ from the build manifest.");
-  const declared = [...sourceDirectories].sort(), recorded = (manifest.sourceDirectories || []).map(item => item.directory).sort();
-  if (JSON.stringify(declared) !== JSON.stringify(recorded)) throw new Error("Artifact manifest source directories differ from the trusted application contract.");
+  if (JSON.stringify(actualArtifact) !== JSON.stringify(manifest.artifact.files)) {
+    throw new Error("Artifact files or hashes differ from the build manifest.");
+  }
+  const declared = [...sourceDirectories].sort();
+  const recorded = (manifest.sourceDirectories || []).map(item => item.directory).sort();
+  if (JSON.stringify(declared) !== JSON.stringify(recorded)) {
+    throw new Error("Artifact manifest source directories differ from the trusted application contract.");
+  }
   for (const item of manifest.sourceDirectories || []) {
     const actual = await hashFiles(root, await walkFiles(resolveWithin(root, item.directory, "Deployment source directory"), root));
-    if (JSON.stringify(actual) !== JSON.stringify(item.files)) throw new Error("Deployment source files or hashes differ from the build manifest: " + item.directory);
+    if (JSON.stringify(actual) !== JSON.stringify(item.files)) {
+      throw new Error(
+        "Deployment source files or hashes differ from the build manifest: " + item.directory
+      );
+    }
   }
   return Object.freeze(manifest);
 }
-export async function buildApplication({ applicationDirectory = process.cwd(), environment = process.env, sourceCommit = environment.SOURCE_COMMIT || null, runner = spawnSync, operationId, events } = {}) {
-  const request = createOperationRequest({ operation: "build", applicationDirectory: path.resolve(applicationDirectory), sourceCommit, environment });
+export async function buildApplication({
+  applicationDirectory = process.cwd(),
+  environment = process.env,
+  sourceCommit = environment.SOURCE_COMMIT || null,
+  runner = spawnSync,
+  operationId,
+  events
+} = {}) {
+  const request = createOperationRequest({
+    operation: "build",
+    applicationDirectory: path.resolve(applicationDirectory),
+    sourceCommit,
+    environment
+  });
   const startedAt = new Date().toISOString();
   const app = await readApplicationManifest(request.applicationDirectory);
   const command = app.contract.build;
-  await publishPlatformEvent(events, { type: "operation.started", source: "platform-build", operationId, data: { operation: "build", applicationId: app.application.id } });
+  await publishPlatformEvent(events, {
+    type: "operation.started",
+    source: "platform-build",
+    operationId,
+    data: { operation: "build", applicationId: app.application.id }
+  });
   const result = runner(command.command, command.args || [], {
     cwd: app.root,
     env: buildEnv(command.environment, sourceCommit, environment),
@@ -137,10 +208,28 @@ export async function buildApplication({ applicationDirectory = process.cwd(), e
   }
   const baseArtifact = await inspectArtifact(app.artifactDirectory, { applicationRoot: app.root, entry: app.contract.artifact.entry });
   const deploymentSources = [];
-  for (const directory of app.contract.deployment.sourceDirectories || []) deploymentSources.push(await inspectSourceDirectory(resolveWithin(app.root, directory, "Deployment source directory"), { applicationRoot: app.root }));
+  for (const directory of app.contract.deployment.sourceDirectories || []) {
+    const sourcePath = resolveWithin(app.root, directory, "Deployment source directory");
+    deploymentSources.push(
+      await inspectSourceDirectory(sourcePath, { applicationRoot: app.root })
+    );
+  }
   const artifact = createArtifactDescriptor({ ...baseArtifact, metadata: { deploymentSources } });
   await writeArtifactManifest(app, baseArtifact, deploymentSources, sourceCommit);
-  const operationResult = createOperationResult({ operationId, operation: "build", application: app.application, sourceCommit, status: "success", startedAt, data: { artifact, artifactManifest: MANIFEST_NAME } });
-  await publishPlatformEvent(events, { type: "operation.completed", source: "platform-build", operationId, data: { operation: "build", applicationId: app.application.id, status: "success" } });
+  const operationResult = createOperationResult({
+    operationId,
+    operation: "build",
+    application: app.application,
+    sourceCommit,
+    status: "success",
+    startedAt,
+    data: { artifact, artifactManifest: MANIFEST_NAME }
+  });
+  await publishPlatformEvent(events, {
+    type: "operation.completed",
+    source: "platform-build",
+    operationId,
+    data: { operation: "build", applicationId: app.application.id, status: "success" }
+  });
   return operationResult;
 }
