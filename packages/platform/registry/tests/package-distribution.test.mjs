@@ -8,7 +8,8 @@ import { discoverValidationPackages } from "../src/index.mjs";
 
 const root = path.resolve(import.meta.dirname, "../../../..");
 const packages = await discoverValidationPackages({ workspaceRoot: root });
-const libraries = packages.filter(record => !record.relative.startsWith("packages/apps/"));
+const toolPackages = packages.filter(record => Boolean(record.manifest.creatorWorkspaceTool));
+const libraries = packages.filter(record => !record.relative.startsWith("packages/apps/") && !record.manifest.creatorWorkspaceTool);
 const cliPackage = libraries.find(record => record.id === "@creator-workspace/platform-cli");
 const reusableLibraries = libraries.filter(record => record !== cliPackage);
 const byName = new Map(packages.map(record => [record.id, record]));
@@ -49,7 +50,17 @@ test("npm pack JSON output supports array, direct-object, and npm 12 package-map
 test("root npm workspaces include every package category", () => {
   assert.ok(rootManifest.workspaces.includes("packages/*"));
   assert.ok(rootManifest.workspaces.includes("packages/*/*"));
+  assert.ok(rootManifest.workspaces.includes("!packages/tools/browser-mcp"));
+  assert.ok(toolPackages.some(record => record.manifest.creatorWorkspaceTool.id === "browser-mcp"));
   assert.ok(libraries.length >= 18);
+});
+
+test("registered developer tools are separate from reusable library package exports", () => {
+  assert.ok(toolPackages.length > 0);
+  for (const record of toolPackages) {
+    assert.equal(record.manifest.creatorWorkspaceTool.contractVersion, 1, record.relative);
+    assert.equal(record.manifest.exports?.["."], undefined, record.relative);
+  }
 });
 
 test("every reusable library has the standard public entry point and package documentation", async () => {
