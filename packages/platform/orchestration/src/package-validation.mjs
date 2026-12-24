@@ -1,13 +1,12 @@
-import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { discoverValidationPackages, getValidationChecks, selectValidationPackages } from "@creator-workspace/platform-registry";
-import { publishPlatformEvent } from "@creator-workspace/platform-contracts";
+import { publishPlatformEvent, runPlatformCommand } from "@creator-workspace/platform-contracts";
 
 function fail(message) { throw new Error(message); }
 
-async function run(command, args, cwd, environment, runner, context, events, metadata) {
+async function run(command, args, cwd, environment, runner, platform, context, events, metadata) {
   await publishPlatformEvent(events, { type: "validation.check.started", source: "platform-orchestration", data: { ...metadata, check: context } });
-  const result = runner(command, args, { cwd, env: environment, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  const result = runPlatformCommand(command, args, { cwd, env: environment, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }, runner, platform);
   for (const [stream, value] of [["stdout", result.stdout], ["stderr", result.stderr]]) if (value && String(value).length) {
     await publishPlatformEvent(events, { type: "validation.check.output", source: "platform-orchestration", data: { ...metadata, check: context, stream, chunk: String(value) } });
   }
@@ -22,7 +21,7 @@ async function run(command, args, cwd, environment, runner, context, events, met
 /** Validate package declarations, select the requested package set and execute its owned checks. */
 export async function validatePackages({
   workspaceRoot = process.cwd(), group = "must", packageId, includeDependents = true, contractsOnly = false, environment = process.env,
-  npmCommand = "npm", runner = spawnSync, events
+  npmCommand = "npm", runner, platform = process.platform, events
 } = {}) {
   const root = path.resolve(workspaceRoot);
   const packages = await discoverValidationPackages({ workspaceRoot: root });
@@ -80,7 +79,7 @@ export async function validatePackages({
     }
     for (const [checkIndex, script] of checks.entries()) {
       const context = record.id + " :: " + script + " [" + (checkIndex + 1) + "/" + checks.length + "]";
-      try { await run(npmCommand, ["--prefix", record.dir, "run", script], root, validationEnvironment, runner, context, events, { ...packageData, checkIndex: checkIndex + 1, checkTotal: checks.length, script }); }
+      try { await run(npmCommand, ["--prefix", record.dir, "run", script], root, validationEnvironment, runner, platform, context, events, { ...packageData, checkIndex: checkIndex + 1, checkTotal: checks.length, script }); }
       catch (error) {
         await publishPlatformEvent(events, { type: "validation.package.failed", source: "platform-orchestration", data: { ...packageData, message: error.message } });
         await publishPlatformEvent(events, { type: "validation.failed", source: "platform-orchestration", data: { ...metadata, packageId: record.id, message: error.message } });

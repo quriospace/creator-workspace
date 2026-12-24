@@ -69,3 +69,33 @@ test("contracts-only validation emits package lifecycle events without executing
   assert.equal(received.at(-1).type, "validation.completed");
   events.close();
 });
+
+
+test("package validation uses the shared Windows command-shim runner", async () => {
+  const calls = [];
+  await validatePackages({
+    workspaceRoot,
+    platform: "win32",
+    runner: (command, args, options) => {
+      calls.push({ command, args, options });
+      return { status: 0, stdout: "", stderr: "" };
+    }
+  });
+  assert.ok(calls.length > 0);
+  assert.ok(calls.every(call => call.options.shell === true));
+  assert.ok(calls.every(call => call.command === "npm"));
+});
+
+test("package validation disables command shims on non-Windows platforms", async () => {
+  const calls = [];
+  await validatePackages({
+    workspaceRoot,
+    platform: "linux",
+    runner: (command, args, options) => {
+      calls.push(options);
+      return { status: 0, stdout: "", stderr: "" };
+    }
+  });
+  assert.ok(calls.length > 0);
+  assert.ok(calls.every(options => options.shell === false));
+});

@@ -144,3 +144,37 @@ test("uses concise readable package identifiers in observability paths", async (
 
 
 test("finalization publishes exactly one terminal command event", async () => { const files = new Map(); const run = await createPlatformObservability({ command: "test", runId: "one-terminal-123", store: { async writeFile(file, content, { append = false } = {}) { files.set(file, (append ? files.get(file) || "" : "") + content); } } }); try { await run.finalize({ status: "success" }); const events = files.get(run.runPath + "/events.jsonl").trim().split("\n").map(line => JSON.parse(line)); assert.equal(events.filter(event => event.type === "command.completed" || event.type === "command.failed").length, 1); const manifest = JSON.parse(files.get(run.runPath + "/manifest.json")); assert.equal(manifest.eventCount, events.length); } finally { await run.close(); } });
+
+
+test("final manifest persistence failure publishes one failed terminal event", async () => {
+  const files = new Map();
+  let manifestWrites = 0;
+  const run = await createPlatformObservability({
+    command: "test",
+    runId: "manifest-error-123",
+    store: {
+      async writeFile(file, content, { append = false } = {}) {
+        if (file.endsWith("/manifest.json") && ++manifestWrites === 2) {
+          throw new Error("manifest unavailable");
+        }
+        files.set(file, (append ? files.get(file) || "" : "") + content);
+      }
+    }
+  });
+  try {
+    assert.equal(await run.finalize({ status: "success" }), false);
+    const events = files.get(run.runPath + "/events.jsonl")
+      .trim().split("\\n").map(line => JSON.parse(line));
+    const terminal = events.filter(event =>
+      event.type === "command.completed" || event.type === "command.failed"
+    );
+    assert.equal(terminal.length, 1);
+    assert.equal(terminal[0].type, "command.failed");
+    assert.equal(terminal[0].data.status, "failure");
+    const manifest = JSON.parse(files.get(run.runPath + "/manifest.json"));
+    assert.equal(manifest.status, "failure");
+    assert.match(manifest.storageErrors.join(" "), /manifest unavailable/);
+  } finally {
+    await run.close();
+  }
+});
