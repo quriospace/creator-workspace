@@ -8,9 +8,10 @@ export async function runToolsCommand({ parsed, workspaceRoot, environment, stat
   if (parsed.mode === "list") {
     const tools = await discoverTools({ workspaceRoot });
     const rows = tools.map(record => ({ id: record.tool.id, name: record.tool.name, package: record.id, path: record.relative }));
-    await writeResult(parsed.options["result-file"], rows);
+    const result = { operation: "tools:list", status: "success", tools: rows };
+    await writeResult(parsed.options["result-file"], result);
     output(rows, parsed.options.json);
-    return rows;
+    return result;
   }
   if (parsed.mode === "cleanup") {
     if (environment.CW_EXECUTION_PROFILE === "production") {
