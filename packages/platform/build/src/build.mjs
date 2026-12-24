@@ -179,7 +179,7 @@ async function buildApplicationInternal(options = {}, lifecycle = {}) {
     env: buildEnv(command.environment, sourceCommit, environment),
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"]
-  });
+  }, runner);
   for (const [stream, value] of [["stdout", result.stdout], ["stderr", result.stderr]]) {
     if (!value || !String(value).length) continue;
     await publishPlatformEvent(events, {
@@ -197,17 +197,6 @@ async function buildApplicationInternal(options = {}, lifecycle = {}) {
   if (result.error || result.status !== 0) {
     const error = result.error ||
       new Error("Application build failed with exit code " + result.status + ".");
-    await publishPlatformEvent(events, {
-      type: "operation.failed",
-      source: "platform-build",
-      operationId,
-      data: {
-        operation: "build",
-        applicationId: app.application.id,
-        message: error.message,
-        exitCode: result.status
-      }
-    });
     throw error;
   }
   const baseArtifact = await inspectArtifact(app.artifactDirectory, { applicationRoot: app.root, entry: app.contract.artifact.entry });

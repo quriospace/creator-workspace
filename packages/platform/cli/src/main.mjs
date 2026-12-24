@@ -157,7 +157,7 @@ export async function runCli(argv = process.argv.slice(2), { cwd = process.cwd()
         await writeResult(parsed.options["result-file"], result);
         outputValidationSummary(result, parsed.options.json);
       } catch (error) {
-        await context.manager?.finalize({ status: "failure", error });
+        try { await context.manager?.finalize({ status: "failure", error }); } catch {}
         throw error;
       } finally {
         unsubscribe();

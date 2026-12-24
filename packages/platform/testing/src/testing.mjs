@@ -10,7 +10,7 @@ async function runLocalTestsInternal({ applicationDirectory = process.cwd(), env
   lifecycle.started = true;
   for (const item of app.contract.tests.local) {
     await publishPlatformEvent(events, { type: "test.group.started", source: "platform-testing", operationId, data: { applicationId: app.application.id, group: item.name } });
-    const result = runPlatformCommand(item.command, item.args || [], { cwd: app.root, env: { PATH: environment.PATH || "", HOME: environment.HOME || "", NODE_ENV: "test" }, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+    const result = runPlatformCommand(item.command, item.args || [], { cwd: app.root, env: { PATH: environment.PATH || "", HOME: environment.HOME || "", NODE_ENV: "test" }, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }, runner);
     for (const [stream, value] of [["stdout", result.stdout], ["stderr", result.stderr]]) if (value && String(value).length) await publishPlatformEvent(events, { type: "operation.output", source: "platform-testing", operationId, data: { operation: "test", applicationId: app.application.id, group: item.name, stream, chunk: String(value) } });
     if (result.error || result.status !== 0) {
       const error = result.error || new Error("Local test group " + item.name + " failed with exit code " + result.status + ".");
