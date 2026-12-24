@@ -155,3 +155,8 @@ cw validate packages --package @creator-workspace/platform-registry
 ```
 
 Every package explicitly declares `creatorWorkspaceValidation` with a non-empty `must` group; the registry does not infer checks from npm scripts. Every package's `must` group is selected by default; `--package` narrows the selection to that package and its transitive dependents unless `--skip-dependents` is supplied. Additional named groups are package-owned and `all` is derived as the deduplicated union of their declared groups. No package validation runs automatically on every commit; see [testing governance](../governance/TESTING.md).
+
+
+## Platform observability
+
+The platform observability package owns run lifecycle capture, persisted event/output artifacts and provider-neutral diagnostics integrity verification. Its public API validates run manifests, required command logs, storage-error inventories, event JSONL completeness and deterministic file digests. CI-specific adapters remain outside the package: root scripts translate command-line arguments and publish GitHub Actions outputs, while workflow YAML owns artifact transfer and job sequencing. Presentation and local browsing are separate concerns and must not be added to the observability data/storage core.

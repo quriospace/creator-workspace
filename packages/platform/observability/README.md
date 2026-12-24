@@ -1,13 +1,17 @@
 # Platform observability
 
-Optional run lifecycle, event persistence and output artifact management for Creator Workspace platform commands.
+Optional run lifecycle, event persistence, output artifact management and diagnostics integrity verification for Creator Workspace platform commands.
 
 The package consumes the existing platform event contract. Producers continue publishing events through the caller-owned event bus and do not acquire filesystem, CI or presentation dependencies.
 
 ## Usage
 
 ```js
-import { createPlatformObservability } from "@creator-workspace/platform-observability";
+import {
+  createPlatformObservability,
+  verifyDiagnostics,
+  assertDiagnosticsMatch
+} from "@creator-workspace/platform-observability";
 
 const run = await createPlatformObservability({
   workspaceRoot: process.cwd(),
@@ -27,9 +31,19 @@ try {
 } finally {
   await run.close();
 }
+
+// Used by local consumers and CI adapters to validate captured run files.
+const inventory = await verifyDiagnostics(".output");
+assertDiagnosticsMatch(inventory, expectedPreUploadInventory);
 ```
 
 The default filesystem store writes under `.output/runs/<run-id>/`. A custom store can be supplied with a single `writeFile(relativePath, content, { append })` method, allowing remote or in-memory storage without changing producers.
+
+## Diagnostics verification
+
+`verifyDiagnostics(directory)` validates the regular directory tree, every run manifest, required command logs, storage-error inventory, event JSONL syntax and event count. It rejects symbolic links and unsupported filesystem entries. It returns a deterministic SHA-256 digest, file inventory, file count and run count.
+
+`assertDiagnosticsMatch(actual, expected)` compares the digest and inventory counts for post-download artifact verification. These functions are provider- and CI-neutral. The GitHub Actions adapter remains in root `scripts/verify-diagnostics.mjs`; it handles command-line arguments, report files and `GITHUB_OUTPUT`.
 
 ## Run contents
 
