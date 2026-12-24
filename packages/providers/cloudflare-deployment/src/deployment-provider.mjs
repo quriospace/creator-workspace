@@ -261,7 +261,7 @@ export async function createDeploymentProvider({ wranglerEntry, run = spawnSync 
           applicationId: application.id,
           stream: "stdout",
           chunk: "[cloudflare-provider] Deploying " + application.name +
-            " (" + (profile || "selected profile") + ") with Wrangler.\\n"
+            " (" + (profile || "selected profile") + ") with Wrangler.\n"
         }
       });
 
@@ -289,7 +289,7 @@ export async function createDeploymentProvider({ wranglerEntry, run = spawnSync 
               process.execPath,
               wranglerEntry,
               ["secret", "put", name, "--config", stagedConfigPath],
-              { ...options, input: value + "\\n" },
+              { ...options, input: value + "\n" },
               { quiet: true, events, operationId, applicationId: application.id }
             );
           }
