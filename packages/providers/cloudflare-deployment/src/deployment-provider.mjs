@@ -73,7 +73,13 @@ function parseJsonc(source) {
       }
       continue;
     }
-    if (inString) { output += char; if (escaped) escaped = false; else if (char === "\\") escaped = true; else if (char === '"') inString = false; continue; }
+    if (inString) {
+      output += char;
+      if (escaped) escaped = false;
+      else if (char === "\\") escaped = true;
+      else if (char === '"') inString = false;
+      continue;
+    }
     if (char === '"') { inString = true; output += char; continue; }
     if (char === "/" && next === "/") { lineComment = true; output += "  "; i += 1; continue; }
     if (char === "/" && next === "*") { blockComment = true; output += "  "; i += 1; continue; }
@@ -83,7 +89,13 @@ function parseJsonc(source) {
   let normalized = "", quoted = false, escapedValue = false;
   for (let i = 0; i < output.length; i += 1) {
     const char = output[i];
-    if (quoted) { normalized += char; if (escapedValue) escapedValue = false; else if (char.charCodeAt(0) === 92) escapedValue = true; else if (char === '"') quoted = false; continue; }
+    if (quoted) {
+      normalized += char;
+      if (escapedValue) escapedValue = false;
+      else if (char.charCodeAt(0) === 92) escapedValue = true;
+      else if (char === '"') quoted = false;
+      continue;
+    }
     if (char === '"') { quoted = true; normalized += char; continue; }
     if (char === ",") {
       let next = i + 1;
@@ -240,7 +252,18 @@ export async function createDeploymentProvider({ wranglerEntry, run = spawnSync 
         config,
         ...resolvedVariables.flatMap(([name, value]) => ["--var", name + ":" + value])
       ];
-      await publishPlatformEvent(events, { type: "operation.output", source: "cloudflare-deployment-provider", operationId, data: { operation: "deploy", applicationId: application.id, stream: "stdout", chunk: "[cloudflare-provider] Deploying " + application.name + " (" + (profile || "selected profile") + ") with Wrangler.\n" } });
+      await publishPlatformEvent(events, {
+        type: "operation.output",
+        source: "cloudflare-deployment-provider",
+        operationId,
+        data: {
+          operation: "deploy",
+          applicationId: application.id,
+          stream: "stdout",
+          chunk: "[cloudflare-provider] Deploying " + application.name +
+            " (" + (profile || "selected profile") + ") with Wrangler.\\n"
+        }
+      });
 
       let url = null;
       if (resolvedSecrets.length) {
@@ -260,7 +283,16 @@ export async function createDeploymentProvider({ wranglerEntry, run = spawnSync 
             options,
             { events, operationId, applicationId: application.id }
           );
-          for (const [name, value] of resolvedSecrets) await runWrangler(run, process.execPath, wranglerEntry, ["secret", "put", name, "--config", stagedConfigPath], { ...options, input: value + "\n" }, { quiet: true, events, operationId, applicationId: application.id });
+          for (const [name, value] of resolvedSecrets) {
+            await runWrangler(
+              run,
+              process.execPath,
+              wranglerEntry,
+              ["secret", "put", name, "--config", stagedConfigPath],
+              { ...options, input: value + "\\n" },
+              { quiet: true, events, operationId, applicationId: application.id }
+            );
+          }
           try {
             const output = await runWrangler(
               run,

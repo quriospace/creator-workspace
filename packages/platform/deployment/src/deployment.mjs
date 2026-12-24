@@ -23,7 +23,9 @@ export async function deployApplication({
   operationId,
   events
 } = {}) {
-  if (typeof artifactDirectory !== "string" || !artifactDirectory) throw new Error("Deployment requires a previously built artifact directory.");
+  if (typeof artifactDirectory !== "string" || !artifactDirectory) {
+    throw new Error("Deployment requires a previously built artifact directory.");
+  }
   const request = createOperationRequest({
     operation: "deploy",
     applicationDirectory: path.resolve(applicationDirectory),
@@ -37,9 +39,15 @@ export async function deployApplication({
   const selected = resolveProfile(app.contract, profile);
   const artifactRoot = request.artifactDirectory;
   const expectedArtifact = path.resolve(app.root, app.contract.artifact.directory);
-  if (artifactRoot !== expectedArtifact) throw new Error("Deployment artifact must be staged at the trusted application's declared artifact directory.");
+  if (artifactRoot !== expectedArtifact) {
+    throw new Error("Deployment artifact must be staged at the trusted application's declared artifact directory.");
+  }
   const artifact = await inspectArtifact(artifactRoot, { applicationRoot: app.root, entry: app.contract.artifact.entry });
-  for (const directory of app.contract.deployment.sourceDirectories || []) await inspectSourceDirectory(path.resolve(app.root, directory), { applicationRoot: app.root });
+  for (const directory of app.contract.deployment.sourceDirectories || []) {
+    await inspectSourceDirectory(path.resolve(app.root, directory), {
+      applicationRoot: app.root
+    });
+  }
   await verifyArtifactManifest(app.root, {
     application: app.application,
     sourceCommit,
@@ -64,7 +72,16 @@ export async function deployApplication({
     providerConfig: selected.config,
     environment
   });
-  await publishPlatformEvent(events, { type: "operation.started", source: "platform-deployment", operationId, data: { operation: "deploy", applicationId: app.application.id, profile: selected.name } });
+  await publishPlatformEvent(events, {
+    type: "operation.started",
+    source: "platform-deployment",
+    operationId,
+    data: {
+      operation: "deploy",
+      applicationId: app.application.id,
+      profile: selected.name
+    }
+  });
   const deployment = await provider.deploy({
     ...context,
     applicationDirectory: app.root,
@@ -78,7 +95,26 @@ export async function deployApplication({
     operationId,
     events
   });
-  const operationResult = createOperationResult({ operationId, operation: "deploy", application: app.application, profile: selected.name, sourceCommit, status: "success", startedAt, data: { artifact, deployment } });
-  await publishPlatformEvent(events, { type: "operation.completed", source: "platform-deployment", operationId, data: { operation: "deploy", applicationId: app.application.id, profile: selected.name, status: "success" } });
+  const operationResult = createOperationResult({
+    operationId,
+    operation: "deploy",
+    application: app.application,
+    profile: selected.name,
+    sourceCommit,
+    status: "success",
+    startedAt,
+    data: { artifact, deployment }
+  });
+  await publishPlatformEvent(events, {
+    type: "operation.completed",
+    source: "platform-deployment",
+    operationId,
+    data: {
+      operation: "deploy",
+      applicationId: app.application.id,
+      profile: selected.name,
+      status: "success"
+    }
+  });
   return operationResult;
 }

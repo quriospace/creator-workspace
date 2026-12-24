@@ -100,7 +100,9 @@ jobs:
           CW_COMMAND_TEXT: ${{ steps.target.outputs.command_text }}
           CW_RESULT_FILE: ${{ runner.temp }}/cw-command-result.json
           SOURCE_COMMIT: ${{ steps.target.outputs.sha }}
-          CW_EXECUTION_PROFILE: ${{ (github.event_name == 'issue_comment' || github.ref != 'refs/heads/main') && 'preview' || 'production' }}
+          CW_EXECUTION_PROFILE: >-
+            ${{ (github.event_name == 'issue_comment' ||
+                github.ref != 'refs/heads/main') && 'preview' || 'production' }}
           APP_BASE_URL: ${{ vars.APP_BASE_URL }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
@@ -156,7 +158,11 @@ jobs:
             ];
             if(process.env.PR_NUMBER){
               try{
-                const pr=(await github.rest.pulls.get({owner:context.repo.owner,repo:context.repo.repo,pull_number:Number(process.env.PR_NUMBER)})).data;
+                const pr = (await github.rest.pulls.get({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  pull_number: Number(process.env.PR_NUMBER)
+                })).data;
                 lines.push("PR HEAD changed during execution: "+(pr.head.sha!==process.env.SHA?"yes":"no"));
               }catch(error){core.warning("Could not read the latest PR head: "+error.message);}
             }
@@ -166,7 +172,14 @@ jobs:
             await core.summary.addHeading("cw command "+(success?"succeeded":"failed")).addCodeBlock(lines.join("\n")).write();
             if(process.env.PR_NUMBER){
               try{
-                await github.rest.issues.createComment({owner:context.repo.owner,repo:context.repo.repo,issue_number:Number(process.env.PR_NUMBER),body:"### cw command "+(success?"succeeded":"failed")+"\n\n"+lines.map(line=>"- "+line).join("\n")});
+                await github.rest.issues.createComment({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: Number(process.env.PR_NUMBER),
+                  body:
+                    "### cw command " + (success ? "succeeded" : "failed") +
+                    "\\n\\n" + lines.map(line => "- " + line).join("\\n")
+                });
               }catch(error){core.setFailed("Could not post the required PR result comment: "+error.message);}
             }
             if(!success)core.setFailed("The platform CLI command did not complete successfully.");
