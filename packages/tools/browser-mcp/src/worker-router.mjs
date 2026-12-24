@@ -59,7 +59,7 @@ export function createBrowserMcpWorker({ worker, oauthProviderFactory, logger = 
     const url = new URL(request.url);
     if (url.pathname === "/mcp/health") {
       if (request.method !== "GET") return new Response("Method Not Allowed", { status: 405, headers: { Allow: "GET" } });
-      if (workerEnv.MCP_ENABLED !== "true" || !workerEnv.BROWSER) return json({ status: "unavailable" }, 503);
+      if (workerEnv.BROWSER_MCP_ENABLED !== "true" || !workerEnv.BROWSER) return json({ status: "unavailable" }, 503);
       return json({ status: "ready", transport: "streamable-http", provider: "cloudflare-browser-run" });
     }
     const mcpPath = url.pathname === "/mcp" || url.pathname.startsWith("/mcp/") ||
@@ -67,7 +67,7 @@ export function createBrowserMcpWorker({ worker, oauthProviderFactory, logger = 
       url.pathname.startsWith("/_oauth/") ||
       url.pathname.startsWith("/.well-known/oauth-");
     if (!mcpPath) return worker.fetch(request, workerEnv, ctx);
-    if (workerEnv.MCP_ENABLED !== "true" || !workerEnv.BROWSER) {
+    if (workerEnv.BROWSER_MCP_ENABLED !== "true" || !workerEnv.BROWSER) {
       return new Response("Browser MCP is unavailable.", { status: 503, headers: { "cache-control": "no-store" } });
     }
     if (typeof oauthProviderFactory !== "function") {

@@ -11,7 +11,7 @@ function fixture({ enabled = true, browser = true } = {}) {
   return {
     calls,
     app: createBrowserMcpWorker({ worker, oauthProviderFactory, logger: { log() {}, error() {} } }),
-    env: { MCP_ENABLED: enabled ? "true" : "false", BROWSER: browser ? {} : undefined }
+    env: { BROWSER_MCP_ENABLED: enabled ? "true" : "false", BROWSER: browser ? {} : undefined }
   };
 }
 
@@ -34,7 +34,7 @@ test("the minimal health endpoint remains public and does not invoke OAuth", asy
 });
 
 test("MCP and OAuth routes fail closed when Browser MCP is disabled or Browser Run is unavailable", async () => {
-  for (const env of [{ MCP_ENABLED: "false", BROWSER: {} }, { MCP_ENABLED: "true" }]) {
+  for (const env of [{ BROWSER_MCP_ENABLED: "false", BROWSER: {} }, { BROWSER_MCP_ENABLED: "true" }]) {
     const { app } = fixture();
     for (const path of ["/mcp", "/sse", "/_oauth/token", "/.well-known/oauth-authorization-server"]) {
       const response = await app.fetch(new Request("https://preview.example" + path), env, {});

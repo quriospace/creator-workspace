@@ -56,7 +56,7 @@ test("tool deployment supports Production as the second persistent target", asyn
     const result = await deployTool({
       workspaceRoot: root, selector: "browser-mcp", profile: "production",
       environment: { PATH: "/bin", CW_EXECUTION_PROFILE: "production" },
-      runner: (command, args) => ({ status: 0, stdout: args.at(-1) === "deploy" ? "MCP_ENDPOINT=https://browser-mcp-production.example.workers.dev\n" : "", stderr: "" })
+      runner: (command, args) => ({ status: 0, stdout: args.at(-1) === "deploy" ? "MCP_ENDPOINT=https://browser-mcp.example.workers.dev\n" : "", stderr: "" })
     });
     assert.equal(result.deployment.target, "production");
   } finally { await rm(root, { recursive: true, force: true }); }

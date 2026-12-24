@@ -32,7 +32,7 @@
     }
   ],
   "vars": {
-    "MCP_ENABLED": "true"
+    "BROWSER_MCP_ENABLED": "true"
   },
   "assets": {
     "directory": "./dist",

@@ -4,7 +4,7 @@ import { createMcpOAuthProvider } from "../src/mcp-oauth.ts";
 import { createBrowserMcpWorker } from "../src/worker-router.mjs";
 import { parseAllowedDomains } from "../src/domain-policy.mjs";
 
-const allowedDomains = parseAllowedDomains(env.MCP_ALLOWED_DOMAINS);
+const allowedDomains = parseAllowedDomains(env.BROWSER_MCP_ALLOWED_DOMAINS);
 const browserOptions = {
   capabilities: ["core", "tabs", "wait", "testing"],
   vision: true,

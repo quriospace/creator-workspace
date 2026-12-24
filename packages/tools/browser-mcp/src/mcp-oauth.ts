@@ -13,9 +13,9 @@ const encoder = new TextEncoder();
 type BrowserMcpOAuthEnv = {
   OAUTH_KV: KVNamespace;
   OAUTH_PROVIDER: OAuthHelpers;
-  MCP_OAUTH_PASSPHRASE?: string;
-  TURNSTILE_SITE_KEY?: string;
-  TURNSTILE_SECRET_KEY?: string;
+  BROWSER_MCP_OAUTH_PASSPHRASE?: string;
+  BROWSER_MCP_TURNSTILE_SITE_KEY?: string;
+  BROWSER_MCP_TURNSTILE_SECRET_KEY?: string;
   [key: string]: unknown;
 };
 type McpHandler = { fetch(request: Request, env: BrowserMcpOAuthEnv, ctx: ExecutionContext): Response | Promise<Response> };
@@ -74,9 +74,9 @@ async function constantTimePassphraseMatch(candidate: string, expected: string) 
 async function authorize(request: Request, env: BrowserMcpOAuthEnv, logger: Logger = console) {
   const url = new URL(request.url);
   const oauth = env.OAUTH_PROVIDER;
-  const passphrase = typeof env.MCP_OAUTH_PASSPHRASE === "string" ? env.MCP_OAUTH_PASSPHRASE : "";
-  const siteKey = typeof env.TURNSTILE_SITE_KEY === "string" ? env.TURNSTILE_SITE_KEY : "";
-  const siteSecret = typeof env.TURNSTILE_SECRET_KEY === "string" ? env.TURNSTILE_SECRET_KEY : "";
+  const passphrase = typeof env.BROWSER_MCP_OAUTH_PASSPHRASE === "string" ? env.BROWSER_MCP_OAUTH_PASSPHRASE : "";
+  const siteKey = typeof env.BROWSER_MCP_TURNSTILE_SITE_KEY === "string" ? env.BROWSER_MCP_TURNSTILE_SITE_KEY : "";
+  const siteSecret = typeof env.BROWSER_MCP_TURNSTILE_SECRET_KEY === "string" ? env.BROWSER_MCP_TURNSTILE_SECRET_KEY : "";
   if (!env.OAUTH_KV || passphrase.length < 32 || !siteKey || !siteSecret) {
     return errorResponse("MCP OAuth is not configured. Contact the workspace administrator.", 503);
   }

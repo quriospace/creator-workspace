@@ -13,15 +13,15 @@ if (!["preview", "production"].includes(profile)) throw new Error("CW_EXECUTION_
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const token = required("CLOUDFLARE_API_TOKEN");
 const accountId = required("CLOUDFLARE_ACCOUNT_ID");
-const siteKey = required("MCP_TURNSTILE_SITE_KEY");
-const turnstileSecret = required("MCP_TURNSTILE_SECRET_KEY");
-const passphrase = required("MCP_OAUTH_PASSPHRASE");
-const domains = parseAllowedDomains(required("MCP_ALLOWED_DOMAINS"));
-if (passphrase.length < 32) throw new Error("MCP_OAUTH_PASSPHRASE must contain at least 32 characters.");
+const siteKey = required("BROWSER_MCP_TURNSTILE_SITE_KEY");
+const turnstileSecret = required("BROWSER_MCP_TURNSTILE_SECRET_KEY");
+const passphrase = required("BROWSER_MCP_OAUTH_PASSPHRASE");
+const domains = parseAllowedDomains(required("BROWSER_MCP_ALLOWED_DOMAINS"));
+if (passphrase.length < 32) throw new Error("BROWSER_MCP_OAUTH_PASSPHRASE must contain at least 32 characters.");
 
 const workerName = profile === "production"
-  ? "browser-mcp-production"
-  : "browser-mcp";
+  ? "browser-mcp"
+  : "browser-mcp-preview";
 const namespaceTitle = workerName + "-oauth";
 const namespace = await ensureKvNamespace({ token, accountId, title: namespaceTitle });
 const config = JSON.parse(await readFile(path.join(root, "wrangler.base.jsonc"), "utf8"));
@@ -29,8 +29,8 @@ config.name = workerName;
 config.kv_namespaces = [{ binding: "OAUTH_KV", id: namespace.id }];
 config.vars = {
   ...config.vars,
-  TURNSTILE_SITE_KEY: siteKey,
-  MCP_ALLOWED_DOMAINS: domains.join(",")
+  BROWSER_MCP_TURNSTILE_SITE_KEY: siteKey,
+  BROWSER_MCP_ALLOWED_DOMAINS: domains.join(",")
 };
 
 const temporary = await mkdtemp(path.join(os.tmpdir(), "cw-browser-mcp-"));
@@ -52,8 +52,8 @@ const wranglerEnvironment = {
 try {
   await writeFile(configPath, JSON.stringify(config, null, 2) + "\n", { flag: "wx" });
   await writeFile(secretsPath, JSON.stringify({
-    TURNSTILE_SECRET_KEY: turnstileSecret,
-    MCP_OAUTH_PASSPHRASE: passphrase
+    BROWSER_MCP_TURNSTILE_SECRET_KEY: turnstileSecret,
+    BROWSER_MCP_OAUTH_PASSPHRASE: passphrase
   }), { flag: "wx", mode: 0o600 });
   runWrangler(["secret", "bulk", secretsPath, "--config", configPath]);
   const output = runWrangler(["deploy", "--config", configPath]);

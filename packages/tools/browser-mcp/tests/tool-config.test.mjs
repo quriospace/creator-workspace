@@ -19,8 +19,8 @@ test("Browser MCP declares a standalone tool lifecycle, not an application contr
   assert.equal(manifest.creatorWorkspaceTool.deployment.verifyScript, "verify");
   assert.equal(manifest.creatorWorkspaceTool.cleanup, undefined);
   assert.deepEqual(manifest.creatorWorkspaceTool.deployment.environment, [
-    "CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID", "MCP_ALLOWED_DOMAINS",
-    "MCP_TURNSTILE_SITE_KEY", "MCP_TURNSTILE_SECRET_KEY", "MCP_OAUTH_PASSPHRASE"
+    "CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID", "BROWSER_BROWSER_MCP_ALLOWED_DOMAINS",
+    "BROWSER_BROWSER_MCP_TURNSTILE_SITE_KEY", "BROWSER_BROWSER_MCP_TURNSTILE_SECRET_KEY", "BROWSER_BROWSER_MCP_OAUTH_PASSPHRASE"
   ]);
 });
 
@@ -30,12 +30,12 @@ test("base Worker config declares Browser Run, Durable Object, OAuth KV and stat
   assert.equal(config.browser.binding, "BROWSER");
   assert.deepEqual(config.durable_objects.bindings, [{ name: "MCP_OBJECT", class_name: "WorkspaceMCP" }]);
   assert.equal(config.kv_namespaces[0].binding, "OAUTH_KV");
-  assert.equal(config.vars.MCP_ENABLED, "true");
+  assert.equal(config.vars.BROWSER_MCP_ENABLED, "true");
   assert.equal(config.assets.directory, "./dist");
 });
 
 test("Worker startup enforces the configured hostname allowlist and blocks service workers", () => {
-  assert.match(worker, /env\.MCP_ALLOWED_DOMAINS/);
+  assert.match(worker, /env\.BROWSER_MCP_ALLOWED_DOMAINS/);
   assert.match(worker, /network: \{ allowedOrigins: allowedDomains \}/);
   assert.match(worker, /serviceWorkers: "block"/);
 });
@@ -44,13 +44,13 @@ test("tool deploy selects exactly one shared Preview or one Production resource 
   assert.doesNotMatch(deployment, /CW_PULL_REQUEST_NUMBER|prNumber|browser-mcp-pr-/);
   assert.match(deployment, /profile === "production"/);
   assert.match(deployment, /browser-mcp/);
-  assert.match(deployment, /"browser-mcp-production"/);
   assert.match(deployment, /"browser-mcp"/);
+  assert.match(deployment, /"browser-mcp-preview"/);
   assert.match(deployment, /ensureKvNamespace/);
-  assert.match(deployment, /MCP_ALLOWED_DOMAINS/);
-  assert.match(deployment, /MCP_TURNSTILE_SITE_KEY/);
-  assert.match(deployment, /MCP_TURNSTILE_SECRET_KEY/);
-  assert.match(deployment, /MCP_OAUTH_PASSPHRASE/);
+  assert.match(deployment, /BROWSER_MCP_ALLOWED_DOMAINS/);
+  assert.match(deployment, /BROWSER_MCP_TURNSTILE_SITE_KEY/);
+  assert.match(deployment, /BROWSER_MCP_TURNSTILE_SECRET_KEY/);
+  assert.match(deployment, /BROWSER_MCP_OAUTH_PASSPHRASE/);
   assert.match(deployment, /secret", "bulk"/);
   assert.match(deployment, /deploy", "--config"/);
 });

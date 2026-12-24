@@ -21,9 +21,9 @@ There are exactly two persistent Worker/KV pairs:
 
 | Invocation | Profile | Worker | Credentials |
 | --- | --- | --- | --- |
-| PR comment on the latest PR head | Preview | `browser-mcp` | Development |
-| Manual dispatch from a non-main branch | Preview | `browser-mcp` | Development |
-| Manual dispatch from `main` | Production | `browser-mcp-production` | Production |
+| PR comment on the latest PR head | Preview | `browser-mcp-preview` | Development |
+| Manual dispatch from a non-main branch | Preview | `browser-mcp-preview` | Development |
+| Manual dispatch from `main` | Production | `browser-mcp` | Production |
 
 PR comments and non-main dispatches share the Preview Worker and OAuth KV namespace. A PR comment checks out the exact latest PR head SHA, but the PR number does not affect resource naming or deployment selection. A main dispatch uses the exact dispatched main revision and the separate Production resources.
 
@@ -46,11 +46,11 @@ OAuth uses authorization code flow with PKCE S256, required `mcp:access` scope, 
 Configure these existing settings independently in both GitHub Environments:
 
 - `CLOUDFLARE_API_TOKEN` (secret) and `CLOUDFLARE_ACCOUNT_ID` (variable).
-- `MCP_ALLOWED_DOMAINS` (package environment variable, mapped from GitHub `BROWSER_MCP_ALLOWED_DOMAINS`).
-- `MCP_TURNSTILE_SITE_KEY` (package environment variable mapped from GitHub `TURNSTILE_SITE_KEY`) and `MCP_TURNSTILE_SECRET_KEY` (package environment secret mapped from GitHub `TURNSTILE_SECRET_KEY`).
-- `MCP_OAUTH_PASSPHRASE` (secret, at least 32 characters).
+- `BROWSER_MCP_ALLOWED_DOMAINS` (variable).
+- `BROWSER_MCP_TURNSTILE_SITE_KEY` (package environment variable supplied from GitHub `TURNSTILE_SITE_KEY`) and `BROWSER_MCP_TURNSTILE_SECRET_KEY` (package environment secret supplied from GitHub `TURNSTILE_SECRET_KEY`).
+- `BROWSER_MCP_OAUTH_PASSPHRASE` (package environment secret supplied from GitHub `MCP_OAUTH_PASSPHRASE`, at least 32 characters).
 
-The generic workflow maps `MCP_TURNSTILE_SITE_KEY` from `TURNSTILE_SITE_KEY` and `MCP_TURNSTILE_SECRET_KEY` from `TURNSTILE_SECRET_KEY`, following the same package-scoped alias pattern as `APP_CONFIG_*`. `MCP_OAUTH_PASSPHRASE` reuses the existing same-named secret. The package environment uses `MCP_ALLOWED_DOMAINS` for the browser hostname allowlist; the existing GitHub variable remains `BROWSER_MCP_ALLOWED_DOMAINS`. All package-facing MCP settings use the `MCP_` prefix. Platform orchestration forwards the package-declared values only to the deploy subprocess, never to tests or builds.
+The generic workflow exposes those existing GitHub Environment values to the package under a consistent `BROWSER_MCP_*` contract. This is separate from `APP_CONFIG_*`, which is an application build-time configuration convention and does not apply to this server-side developer tool. Platform orchestration forwards the package-declared values only to the deploy subprocess, never to tests or builds.
 
 Use synthetic, disposable, non-sensitive browser content only. Do not connect personal accounts or enter real credentials.
 
