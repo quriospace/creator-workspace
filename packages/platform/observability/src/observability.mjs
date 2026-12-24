@@ -110,11 +110,14 @@ export async function createPlatformObservability({
       };
       operations.set(key, record);
     }
-    if (event.type.endsWith(".failed")) {
+    if (event.type?.endsWith(".failed")) {
       record.status = "failure";
       record.completedAt = event.timestamp;
-    } else if (event.type.endsWith(".completed")) {
+    } else if (event.type?.endsWith(".completed")) {
       record.status = "success";
+      record.completedAt = event.timestamp;
+    } else if (event.type?.endsWith(".skipped")) {
+      record.status = "skipped";
       record.completedAt = event.timestamp;
     }
     return record;

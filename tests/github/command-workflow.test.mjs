@@ -33,6 +33,15 @@ test("PR commands require a trusted actor and same-repository head while using t
   assert.match(command, /PR HEAD changed during execution/);
 });
 
+test("the workflow enables command output capture and uploads diagnostics", () => {
+  const command = workflow();
+  assert.match(command, /CW_OUTPUT_DIR: \.output/);
+  assert.match(command, /uses: actions\/upload-artifact@v4/);
+  assert.match(command, /path: \.output\//);
+  assert.match(command, /if-no-files-found: ignore/);
+  assert.match(command, /retention-days: 14/);
+});
+
 test("the workflow installs once and passes Environment credentials to the CLI without command classification", () => {
   const command = workflow();
   assert.match(command, /npm ci --ignore-scripts --no-audit --no-fund/);
