@@ -1,4 +1,4 @@
-# Creator Workspace Kit
+# Creator Workspace
 
 A package-based platform for independently built and deployed applications.
 
