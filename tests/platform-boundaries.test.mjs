@@ -3,9 +3,9 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
 import { discoverValidationPackages } from "@creator-workspace/platform-registry";
-import { parseArguments } from "../../packages/platform/cli/src/cli.mjs";
+import { parseArguments } from "../packages/platform/cli/src/cli.mjs";
 
-const root = path.resolve(import.meta.dirname, "../..");
+const root = path.resolve(import.meta.dirname, "..");
 const source = file => readFile(path.join(root, file), "utf8");
 
 async function runtimeClosure(relative) {

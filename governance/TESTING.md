@@ -43,9 +43,17 @@ npm install --ignore-scripts --no-audit --no-fund
 
 Do not install provider dependencies dynamically during deployment, migration or validation operations.
 
-## Repository integration and GitHub policy tests
+## Root tests
 
-Root `tests/github/` contains only assertions about GitHub workflow triggers, revision selection and environment policy. Cross-package behavior, architecture assertions and local repository-command contracts live in `tests/integration/`. Package-owned tests stay under their owning package; registry validation-selection tests live in `packages/platform/registry/tests/`. The local repository commands' root-level contracts are covered by `tests/integration/repository-commands.test.mjs`; it verifies independent script ownership, Preview-only deployment, output inspection and safety constraints without executing deployments.
+All root-level tests live directly under `tests/`; there are no category subdirectories. File names describe the behavior under test, regardless of whether it covers GitHub policy, package boundaries, deployment configuration or root commands.
+
+Run them with:
+
+```sh
+npm test
+```
+
+The root `validate` command runs these tests first, then runs `cw validate packages --all-packages`. Package-owned tests remain under each package's `tests/` directory and are selected through each package's `creatorWorkspaceValidation` declaration.
 
 ## Application tests
 
@@ -62,7 +70,7 @@ npm test --prefix packages/apps/identity-hub
 npm test --prefix packages/platform/registry
 npm test --prefix packages/platform/orchestration
 npm test --prefix packages/platform/cli
-node --test tests/github/*.test.mjs tests/integration/*.test.mjs
+npm test
 npm test --workspace @creator-workspace/platform-registry
 ```
 

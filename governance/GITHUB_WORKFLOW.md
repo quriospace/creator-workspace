@@ -65,21 +65,18 @@ The workflow selects the GitHub Environment and passes its configured variables 
 
 The Preview and Production Identity Hub cookie names remain distinct while sharing the configured parent cookie domain. Application manifests do not contain credentials.
 
-## Local workspace shortcuts
+## Local project commands
 
-The root shortcuts are local developer conveniences, not GitHub workflow or platform responsibilities:
+The root npm scripts call the public `cw` CLI directly. They are local convenience commands; GitHub PR comments and manual dispatch continue to invoke `cw` commands directly.
 
 ```sh
-npm run validate:workspace
-npm run deploy:idea-garden -- --env-file .env.preview
-npm run deploy:identity-hub -- --env-file .env.preview
+npm test
+npm run validate
+npm run deploy:idea-garden
+npm run deploy:identity-hub
 ```
 
-`validate:workspace` runs the root `test:workspace` suite and then validates every package. Each application shortcut runs only that app's canonical Preview `prepare -> deploy -> live verify` workflow. They assume dependencies are already installed, never run migrations, and refuse Production.
-
-Each script writes its own summary and stdout/stderr logs under `<CW_OUTPUT_DIR>/workspace-runs/`. It inspects the observability run folders created during that invocation and prints exact references to each run manifest, event stream, command result and per-operation logs/results. On failure it stops and points to the summary and logs to share for diagnosis. `CW_OUTPUT_DIR` defaults to `.output` and is included in `.env.sample`.
-
-These scripts perform real Preview deployments; they are not mock tests and do not test GitHub comment authorization or result-comment behavior.
+The deployment commands run the selected application's Preview `prepare -> deploy -> live verify` workflow. They use `.env.preview` by default, do not run migrations and cannot select Production. Copy `.env.sample` to `.env.preview` and replace the placeholders first. CLI output is captured under `.output/runs/`.
 
 ## Runner
 

@@ -13,10 +13,10 @@
     "npm": ">=10.0.0"
   },
   "scripts": {
-    "deploy:idea-garden": "node scripts/deploy-idea-garden.mjs --env-file .env",
-    "deploy:identity-hub": "node scripts/deploy-identity-hub.mjs --env-file .env",
+    "deploy:idea-garden": "node packages/platform/cli/bin/cw.mjs workflow deploy --app idea-garden --profile preview --env-file .env.preview --output-dir .output",
+    "deploy:identity-hub": "node packages/platform/cli/bin/cw.mjs workflow deploy --app identity-hub --profile preview --env-file .env.preview --output-dir .output",
+    "test": "node --test tests/*.test.mjs",
     "test:package-contracts": "npm run test --workspace @creator-workspace/platform-registry",
-    "test:repo": "node --test tests/github/command-workflow.test.mjs tests/integration/application-deployment-environments.test.mjs tests/integration/platform-boundaries.test.mjs tests/integration/repository-commands.test.mjs",
-    "validate:repo": "node scripts/validate-repository.mjs --env-file .env"
+    "validate": "npm test && node packages/platform/cli/bin/cw.mjs validate packages --all-packages --env-file .env.preview --output-dir .output"
   }
 }

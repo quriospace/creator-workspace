@@ -24,15 +24,15 @@ The npm workspace graph links internal packages by package name and declared ver
 
 ## Local commands and environment
 
-Copy the root `.env.sample` to `.env` and replace every placeholder before running local Preview operations. The sample documents the variable names shared with the GitHub Development Environment; it contains no usable credentials. Set both `SUPABASE_URL` and `IDENTITY_PROVIDER_URL` to the same Supabase project URL: the data provider reads the former, while the Identity Hub Worker reads the latter.
+Copy the root `.env.sample` to `.env.preview` and replace every placeholder before running local Preview operations. The sample documents the variable names shared with the GitHub Development Environment; it contains no usable credentials. Set both `SUPABASE_URL` and `IDENTITY_PROVIDER_URL` to the same Supabase project URL: the data provider reads the former, while the Identity Hub Worker reads the latter.
 
-The CLI loads `.env` by default or a selected file with `--env-file`. Shell variables take precedence over file values. Environment files must be regular, non-symlink files and must not be committed.
+The CLI loads `.env` by default or a selected file with `--env-file`. The root npm commands explicitly select `.env.preview`. Shell variables take precedence over file values. Environment files must be regular, non-symlink files and must not be committed.
 
 ```sh
 cw workflow deploy --app idea-garden --profile preview
 cw workflow migrate plan --app idea-garden --profile preview
 cw validate packages --group must
-npm run test:repo
+npm test
 ```
 
 See [CLI reference](CLI.md) for every supported command combination.
@@ -92,18 +92,21 @@ Every operation returns a structured result with operation, application ID, prof
 
 The CLI owns append-only lifecycle events at `.creator-workspace/operations.jsonl` within the application package. This is an audit/recovery record, not an automatic retry engine. Inspect the last event and confirm an operation is safe to repeat before retrying.
 
-## Repository-level commands
+## Root project commands
 
-The root scripts in `scripts/` are local feedback-loop conveniences. They are not platform packages and do not add behavior to the `cw` CLI.
+The root scripts call the public CLI directly. There is no separate runner or shared helper layer.
 
 ```sh
-npm run validate:repo
+npm test
+npm run validate
 npm run deploy:idea-garden
 npm run deploy:identity-hub
 ```
 
-`validate:repo` runs `npm run test:repo` followed by `cw validate packages --all-packages`. The per-app deployment scripts each run only the selected application's canonical Preview `prepare -> deploy -> live verify` workflow. They do not install dependencies, run the other app, or run migrations. They pin the current source revision and refuse a Production execution profile.
+- `npm test` runs every root-level test directly under `tests/`.
+- `npm run validate` runs root tests followed by `cw validate packages --all-packages`.
+- Each deployment command runs only the selected app's Preview `prepare -> deploy -> live verify` workflow. The profile and `.env.preview` file are explicit in `package.json`; no extra flags are needed.
+- Deployments do not run migrations. Dependencies must already be installed.
+- CLI run artifacts are written under `.output/runs/`.
 
-Each invocation writes a wrapper summary and its own stdout/stderr logs under `<CW_OUTPUT_DIR>/repository-runs/`. It snapshots the observability run directory before each CLI command, then reports only newly created run folders. The report links the manifest (overall status and operation inventory), `events.jsonl` (chronological events), `command/result.json` (aggregate result), and operation result/event/stdout/stderr files. On failure it stops at the first failed step and records the diagnostic and exact log paths for sharing with a ChatGPT session.
-
-The root commands read `.env` by default; the npm scripts pin that file in `package.json`, so no `--env-file` argument is needed for normal use. To select another file, pass it through npm, for example `npm run deploy:idea-garden -- --env-file .env.preview`. The default output directory is `.output`; set `CW_OUTPUT_DIR` in `.env` or pass `--output-dir`. Dependencies must already be installed. Use `npm ci --ignore-scripts --no-audit --no-fund` separately when the workspace dependency graph needs refreshing.
+Copy `.env.sample` to `.env.preview` and replace the placeholders before running these commands.
