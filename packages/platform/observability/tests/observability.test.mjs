@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { createPlatformObservability } from "../src/index.mjs";
 import * as observabilityApi from "../src/index.mjs";
+import { verifyDiagnostics } from "../src/diagnostics.mjs";
 
 test("filesystem store remains an internal implementation detail", () => {
   assert.equal("createFilesystemOutputStore" in observabilityApi, false);
@@ -119,6 +120,57 @@ test("storage failures preserve event delivery but fail finalization and the run
   } finally { await run.close(); }
 });
 
+
+
+test("duplicate terminal event-stream write failure produces a failed manifest and fails verification", async () => {
+  const workspaceRoot = await mkdtemp(path.join(os.tmpdir(), "cw-terminal-stream-error-"));
+  const outputRoot = path.join(workspaceRoot, ".output");
+  let failedDuplicateWrite = false;
+  const run = await createPlatformObservability({
+    workspaceRoot,
+    outputDirectory: ".output",
+    command: "test",
+    runId: "terminal-duplicate-error-123",
+    store: {
+      root: outputRoot,
+      async writeFile(relativePath, content, { append = false } = {}) {
+        if (!failedDuplicateWrite &&
+            relativePath.endsWith("/command/events.jsonl") &&
+            append && content.includes('"type":"command.completed"')) {
+          failedDuplicateWrite = true;
+          throw new Error("duplicate event stream unavailable");
+        }
+        const target = path.join(outputRoot, relativePath);
+        await mkdir(path.dirname(target), { recursive: true });
+        const previous = append ? await readFile(target, "utf8").catch(() => "") : "";
+        await writeFile(target, previous + content);
+      }
+    }
+  });
+
+  try {
+    assert.equal(await run.finalize({ status: "success" }), false);
+    assert.equal(failedDuplicateWrite, true);
+    const manifest = JSON.parse(await readFile(path.join(run.directory, "manifest.json"), "utf8"));
+    assert.equal(manifest.status, "failure");
+    assert.ok(manifest.storageErrors.some(message => /duplicate event stream unavailable/.test(message)));
+
+    for (const file of ["events.jsonl", "command/events.jsonl"]) {
+      const events = (await readFile(path.join(run.directory, file), "utf8"))
+        .trim().split("\n").map(line => JSON.parse(line));
+      const terminal = events.filter(event =>
+        event.type === "command.completed" || event.type === "command.failed"
+      );
+      assert.equal(terminal.length, 1);
+      assert.equal(terminal[0].type, "command.failed");
+      assert.equal(terminal[0].data.status, "failure");
+    }
+    await assert.rejects(verifyDiagnostics(outputRoot), /reports storage errors/);
+  } finally {
+    await run.close();
+    await rm(workspaceRoot, { recursive: true, force: true });
+  }
+});
 
 test("uses concise readable package identifiers in observability paths", async () => {
   const files = new Map();

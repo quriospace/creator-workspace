@@ -69,12 +69,25 @@ export async function verifyDiagnostics(directory) {
     if (lines.length !== manifest.eventCount) {
       throw new Error("Observability run " + name + " event stream is incomplete.");
     }
+    const events = [];
     for (const [index, line] of lines.entries()) {
       try {
-        JSON.parse(line);
+        events.push(JSON.parse(line));
       } catch {
         throw new Error("Observability run " + name + " has invalid event JSON on line " + (index + 1) + ".");
       }
+    }
+    if (!["success", "failure", "cancelled"].includes(manifest.status)) {
+      throw new Error("Observability run " + name + " has no valid final status.");
+    }
+    const terminalEvents = events.filter(event =>
+      event.type === "command.completed" || event.type === "command.failed"
+    );
+    const expectedTerminalType = manifest.status === "success" ? "command.completed" : "command.failed";
+    if (terminalEvents.length !== 1 ||
+        terminalEvents[0].type !== expectedTerminalType ||
+        terminalEvents[0].data?.status !== manifest.status) {
+      throw new Error("Observability run " + name + " terminal event does not match its final manifest.");
     }
   }
 

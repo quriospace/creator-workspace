@@ -9,8 +9,8 @@ async function createDiagnostics() {
   const root = await mkdtemp(path.join(os.tmpdir(), "cw-diagnostics-"));
   const run = path.join(root, "runs", "run-1");
   await mkdir(path.join(run, "command"), { recursive: true });
-  await writeFile(path.join(run, "manifest.json"), JSON.stringify({ storageErrors: [], eventCount: 1 }));
-  await writeFile(path.join(run, "events.jsonl"), JSON.stringify({ type: "command.started" }) + "\n");
+  await writeFile(path.join(run, "manifest.json"), JSON.stringify({ status: "success", storageErrors: [], eventCount: 1 }));
+  await writeFile(path.join(run, "events.jsonl"), JSON.stringify({ type: "command.completed", data: { status: "success" } }) + "\n");
   await writeFile(path.join(run, "command/stdout.log"), "");
   await writeFile(path.join(run, "command/stderr.log"), "");
   return { root, run };
@@ -56,6 +56,25 @@ test("rejects storage errors in a run manifest", async () => {
   try {
     await writeFile(path.join(run, "manifest.json"), JSON.stringify({ storageErrors: ["write failed"], eventCount: 1 }));
     await assert.rejects(verifyDiagnostics(root), /reports storage errors/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+
+test("rejects a terminal event that conflicts with the final manifest", async () => {
+  const { root, run } = await createDiagnostics();
+  try {
+    await writeFile(path.join(run, "manifest.json"), JSON.stringify({
+      status: "success",
+      storageErrors: [],
+      eventCount: 1
+    }));
+    await writeFile(path.join(run, "events.jsonl"), JSON.stringify({
+      type: "command.failed",
+      data: { status: "failure" }
+    }) + "\n");
+    await assert.rejects(verifyDiagnostics(root), /terminal event does not match its final manifest/);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

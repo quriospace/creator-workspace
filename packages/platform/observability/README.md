@@ -43,7 +43,7 @@ The default filesystem store writes under `.output/runs/<run-id>/`. A custom sto
 
 `verifyDiagnostics(directory)` validates the regular directory tree, every run manifest, required command logs, storage-error inventory, event JSONL syntax and event count. It rejects symbolic links and unsupported filesystem entries. It returns a deterministic SHA-256 digest, file inventory, file count and run count.
 
-`assertDiagnosticsMatch(actual, expected)` compares the digest and inventory counts for post-download artifact verification. These functions are provider- and CI-neutral. The GitHub Actions adapter remains in root `scripts/verify-diagnostics.mjs`; it handles command-line arguments, report files and `GITHUB_OUTPUT`.
+`assertDiagnosticsMatch(actual, expected)` compares the digest and inventory counts for post-download artifact verification. These functions are provider- and CI-neutral. The GitHub Actions adapter remains in `.github/scripts/verify-diagnostics.mjs`; it handles command-line arguments, report files and `GITHUB_OUTPUT`.
 
 ## Run contents
 
@@ -55,5 +55,7 @@ The default filesystem store writes under `.output/runs/<run-id>/`. A custom sto
 - `artifacts/`: files explicitly written through `run.writeArtifact()`.
 
 Storage errors are isolated from event producers and collected in the run manager. They do not disappear: `finalize()` returns `false`, records a failure status and the storage-error inventory in the manifest when possible, and the CLI exits unsuccessfully when required capture is incomplete. Explicit artifact writes return `false` when persistence fails. Persisted event, result and captured output payloads are redacted for sensitive field names, common credential formats and sensitive values supplied through the execution environment. Explicit artifacts are stored verbatim and must be reviewed before sharing.
+
+Terminal event persistence is part of finalization: if either event-stream write fails while publishing `command.completed`, the run emits `command.failed` instead and repairs both streams where possible. The final manifest records the persistence error and failure status. `verifyDiagnostics()` also checks that the single terminal event agrees with the manifest status, so a stale or contradictory final record cannot pass artifact verification.
 
 The package does not change the existing operation journal, CLI rendering or operation result contract.
