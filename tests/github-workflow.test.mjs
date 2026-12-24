@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { spawnSync } from "node:child_process";
 import test from "node:test";
 import { createCommandReport } from "../.github/scripts/report-command.mjs";
+import { runVerification } from "../.github/scripts/verify-diagnostics.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
 const source = file => readFileSync(path.join(root, file), "utf8");
@@ -89,5 +92,81 @@ test("command reporting accepts validation results without operation status but 
     assert.equal(failedOperation.resultError, null);
   } finally {
     await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("the real CLI prepare/execute path produces diagnostics accepted by the GitHub report and artifact verifier", async () => {
+  const outputRoot = path.join(root, ".output");
+  await mkdir(outputRoot, { recursive: true });
+  const id = randomUUID();
+  const outputDirectory = await mkdtemp(path.join(outputRoot, "github-workflow-e2e-"));
+  const downloadedDirectory = path.join(outputRoot, "github-workflow-e2e-download-" + id);
+  const resultFile = path.join(outputRoot, "github-workflow-e2e-result-" + id + ".json");
+  const diagnosticsReport = path.join(outputRoot, "github-workflow-e2e-diagnostics-" + id + ".json");
+  const cli = path.join(root, "packages/platform/cli/bin/cw.mjs");
+  const commandText = "cw validate packages --contracts-only --output-dir " +
+    path.relative(root, outputDirectory).split(path.sep).join("/");
+  const environment = {
+    PATH: process.env.PATH || "",
+    ...(process.env.HOME ? { HOME: process.env.HOME } : {}),
+    ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
+    ...(process.env.TEMP ? { TEMP: process.env.TEMP } : {}),
+    ...(process.env.TMP ? { TMP: process.env.TMP } : {}),
+    ...(process.env.TMPDIR ? { TMPDIR: process.env.TMPDIR } : {}),
+    CI: "true",
+    GITHUB_ACTIONS: "true",
+    SOURCE_COMMIT: "workflow-e2e-test",
+    CW_RESULT_FILE: resultFile
+  };
+  const invoke = args => {
+    const result = spawnSync(process.execPath, [cli, ...args], {
+      cwd: root,
+      env: environment,
+      encoding: "utf8",
+      timeout: 120000
+    });
+    assert.equal(result.error, undefined, result.error?.message);
+    assert.equal(result.status, 0, [result.stdout, result.stderr].filter(Boolean).join("\\n"));
+    return result;
+  };
+
+  try {
+    invoke(["command", "prepare", "--text", commandText]);
+    invoke(["command", "execute", "--text", commandText]);
+
+    const operationResult = JSON.parse(await readFile(resultFile, "utf8"));
+    assert.equal(operationResult.contractsOnly, true);
+    assert.ok(Array.isArray(operationResult.packages));
+    const beforeUpload = await runVerification({
+      directory: outputDirectory,
+      report: diagnosticsReport
+    });
+    assert.ok(beforeUpload.runCount > 0);
+
+    await cp(outputDirectory, downloadedDirectory, { recursive: true });
+    const afterDownload = await runVerification({
+      directory: downloadedDirectory,
+      compare: diagnosticsReport
+    });
+    assert.equal(afterDownload.digest, beforeUpload.digest);
+
+    const report = await createCommandReport({
+      COMMAND_TEXT: commandText,
+      SHA: "workflow-e2e-test",
+      RESULT_FILE: resultFile,
+      PREPARE_OUTCOME: "success",
+      EXECUTE_OUTCOME: "success",
+      DIAGNOSTICS_OUTCOME: "success",
+      UPLOAD_OUTCOME: "success",
+      DOWNLOAD_OUTCOME: "success",
+      ARTIFACT_VERIFY_OUTCOME: "success"
+    });
+    assert.equal(report.success, true);
+    assert.equal(report.resultError, null);
+  } finally {
+    await rm(outputDirectory, { recursive: true, force: true });
+    await rm(downloadedDirectory, { recursive: true, force: true });
+    await rm(resultFile, { force: true });
+    await rm(diagnosticsReport, { force: true });
   }
 });
