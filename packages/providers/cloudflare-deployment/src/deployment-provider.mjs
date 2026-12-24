@@ -3,19 +3,28 @@ import { randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
 import { spawnSync } from "node:child_process";
 import { access, lstat, readFile, writeFile, unlink } from "node:fs/promises";
-import { resolveWithin } from "@creator-workspace/platform-contracts";
+import { resolveWithin, publishPlatformEvent } from "@creator-workspace/platform-contracts";
 
 function bindingNames(value, label) {
   if (value === undefined) return [];
   if (!Array.isArray(value) || !value.every(name => typeof name === "string" && /^[A-Z][A-Z0-9_]*$/.test(name)) || new Set(value).size !== value.length) throw new Error("Cloudflare runtimeBindings." + label + " must contain unique environment binding names.");
   return value;
 }
-function runWrangler(run, nodePath, entry, args, options, { quiet = false } = {}) {
+async function runWrangler(run, nodePath, entry, args, options, { quiet = false, events, operationId, applicationId } = {}) {
   const result = run(nodePath, [entry, ...args], options);
-  if (!quiet && result.stdout) process.stdout.write(result.stdout);
-  if (!quiet && result.stderr) process.stderr.write(result.stderr);
   if (result.error) throw result.error;
   if (result.status !== 0) throw new Error("Cloudflare Wrangler " + args[0] + " failed with exit code " + result.status + ".");
+  if (!quiet) {
+    for (const [stream, value] of [["stdout", result.stdout], ["stderr", result.stderr]]) {
+      if (!value) continue;
+      await publishPlatformEvent(events, {
+        type: "operation.output",
+        source: "cloudflare-deployment-provider",
+        operationId,
+        data: { operation: "deploy", applicationId, stream, chunk: String(value) }
+      });
+    }
+  }
   return quiet ? "" : (result.stdout || "") + "\n" + (result.stderr || "");
 }
 function workerUrl(output) {
@@ -85,7 +94,7 @@ function createUnpublishedConfig(config) {
 export async function createDeploymentProvider({ wranglerEntry, run = spawnSync } = {}) {
   if (!wranglerEntry) wranglerEntry = createRequire(import.meta.url).resolve("wrangler");
   return Object.freeze({
-    async deploy({ applicationDirectory: appRoot, artifactDirectory, deploymentConfig, environment, application, profile, sourceCommit } = {}) {
+    async deploy({ applicationDirectory: appRoot, artifactDirectory, deploymentConfig, environment, application, profile, sourceCommit, operationId, events } = {}) {
       const configFile = deploymentConfig?.configFile;
       if (typeof artifactDirectory !== "string" || !artifactDirectory) throw new Error("Cloudflare provider requires the inspected application artifact directory.");
       if (typeof configFile !== "string") throw new Error("Cloudflare provider requires a relative profile configFile.");
@@ -119,7 +128,7 @@ export async function createDeploymentProvider({ wranglerEntry, run = spawnSync 
       const deployEnvironment = { PATH: environment.PATH || process.env.PATH || "", HOME: environment.HOME || process.env.HOME || "", ...(environment.SystemRoot ? { SystemRoot: environment.SystemRoot } : {}), CLOUDFLARE_API_TOKEN: token, CLOUDFLARE_ACCOUNT_ID: accountId, WRANGLER_SEND_METRICS: "false" };
       const options = { cwd: appRoot, env: deployEnvironment, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] };
       const deployArgs = config => ["deploy", "--config", config, ...resolvedVariables.flatMap(([name, value]) => ["--var", name + ":" + value])];
-      process.stdout.write("[cloudflare-provider] Deploying " + application.name + " (" + (profile || "selected profile") + ") with Wrangler.\n");
+      await publishPlatformEvent(events, { type: "operation.output", source: "cloudflare-deployment-provider", operationId, data: { operation: "deploy", applicationId: application.id, stream: "stdout", chunk: "[cloudflare-provider] Deploying " + application.name + " (" + (profile || "selected profile") + ") with Wrangler.\n" } });
 
       let url = null;
       if (resolvedSecrets.length) {
@@ -127,10 +136,10 @@ export async function createDeploymentProvider({ wranglerEntry, run = spawnSync 
         await writeFile(stagedConfigPath, JSON.stringify(createUnpublishedConfig(parseJsonc(await readFile(configPath, "utf8"))), null, 2) + "\n", { flag: "wx" });
         try {
           // Publish the script without public entry points before installing secrets.
-          runWrangler(run, process.execPath, wranglerEntry, deployArgs(stagedConfigPath), options);
-          for (const [name, value] of resolvedSecrets) runWrangler(run, process.execPath, wranglerEntry, ["secret", "put", name, "--config", stagedConfigPath], { ...options, input: value + "\n" }, { quiet: true });
+          await runWrangler(run, process.execPath, wranglerEntry, deployArgs(stagedConfigPath), options, { events, operationId, applicationId: application.id });
+          for (const [name, value] of resolvedSecrets) await runWrangler(run, process.execPath, wranglerEntry, ["secret", "put", name, "--config", stagedConfigPath], { ...options, input: value + "\n" }, { quiet: true, events, operationId, applicationId: application.id });
           try {
-            url = workerUrl(runWrangler(run, process.execPath, wranglerEntry, deployArgs(configPath), options));
+            url = workerUrl(await runWrangler(run, process.execPath, wranglerEntry, deployArgs(configPath), options, { events, operationId, applicationId: application.id }));
           } catch (activationError) {
             try {
               runWrangler(run, process.execPath, wranglerEntry, deployArgs(stagedConfigPath), options, { quiet: true });
@@ -143,7 +152,7 @@ export async function createDeploymentProvider({ wranglerEntry, run = spawnSync 
           await unlink(stagedConfigPath).catch(() => {});
         }
       } else {
-        url = workerUrl(runWrangler(run, process.execPath, wranglerEntry, deployArgs(configPath), options));
+        url = workerUrl(await runWrangler(run, process.execPath, wranglerEntry, deployArgs(configPath), options, { events, operationId, applicationId: application.id }));
       }
       return Object.freeze({ provider: "@creator-workspace/provider-cloudflare-deployment", application: application.id, profile: profile || null, config: configPath, sourceCommit: sourceCommit || environment.SOURCE_COMMIT || null, url });
     }

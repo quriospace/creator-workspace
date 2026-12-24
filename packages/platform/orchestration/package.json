@@ -18,6 +18,16 @@
   "scripts": {
     "test": "node --test tests/*.test.mjs"
   },
-  "engines": { "node": ">=22.0.0" },
-  "creatorWorkspaceValidation": { "watch": [], "groups": { "must": ["test"], "browser": [] } }
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "creatorWorkspaceValidation": {
+    "watch": [],
+    "groups": {
+      "must": [
+        "test"
+      ],
+      "browser": []
+    }
+  }
 }

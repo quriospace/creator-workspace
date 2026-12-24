@@ -27,8 +27,11 @@ jobs:
         uses: actions/github-script@v7
         with:
           script: |
-            const repo={owner:context.repo.owner,repo:context.repo.repo};
-            let commandText,sha,repository,prNumber="";
+            const repo = { owner: context.repo.owner, repo: context.repo.repo };
+            let commandText;
+            let sha;
+            let repository;
+            let prNumber = "";
             if(context.eventName==="issue_comment"){
               const association=String(context.payload.comment.author_association||"");
               if(!["OWNER","MEMBER","COLLABORATOR"].includes(association))throw new Error("Only repository owners, members and collaborators may run PR commands.");
@@ -43,11 +46,11 @@ jobs:
               commandText=String(context.payload.inputs?.command||"").trim();
               sha=context.sha;repository=context.repo.owner+"/"+context.repo.repo;
             }
-            const normalized=commandText.startsWith("/cw ")?"cw "+commandText.slice(4):commandText;
-            core.setOutput("command_text",commandText);
-            core.setOutput("sha",sha);
-            core.setOutput("repository",repository);
-            core.setOutput("pr_number",prNumber);
+            const normalized = commandText.startsWith("/cw ") ? "cw " + commandText.slice(4) : commandText;
+            core.setOutput("command_text", normalized);
+            core.setOutput("sha", sha);
+            core.setOutput("repository", repository);
+            core.setOutput("pr_number", prNumber);
       - name: Check out the exact requested revision
         uses: actions/checkout@v4
         with:
@@ -110,10 +113,20 @@ jobs:
           EXECUTE_OUTCOME: ${{ steps.execute.outcome }}
         with:
           script: |
-            const fs=require("node:fs");let result=null;
-            try{if(fs.existsSync(process.env.RESULT_FILE))result=JSON.parse(fs.readFileSync(process.env.RESULT_FILE,"utf8"));}catch{}
-            const success=process.env.PREPARE_OUTCOME==="success"&&process.env.EXECUTE_OUTCOME==="success"&&result?.status!=="failure";
-            const lines=["Command: "+process.env.COMMAND_TEXT,"Revision: "+process.env.SHA,"Result: "+(success?"success":"failure")];
+            const fs = require("node:fs");
+            let result = null;
+            try {
+              if (fs.existsSync(process.env.RESULT_FILE)) {
+                result = JSON.parse(fs.readFileSync(process.env.RESULT_FILE, "utf8"));
+              }
+            } catch {}
+            const success = process.env.PREPARE_OUTCOME === "success" &&
+              process.env.EXECUTE_OUTCOME === "success" && result?.status !== "failure";
+            const lines = [
+              "Command: " + process.env.COMMAND_TEXT,
+              "Revision: " + process.env.SHA,
+              "Result: " + (success ? "success" : "failure")
+            ];
             if(process.env.PR_NUMBER){
               try{
                 const pr=(await github.rest.pulls.get({owner:context.repo.owner,repo:context.repo.repo,pull_number:Number(process.env.PR_NUMBER)})).data;

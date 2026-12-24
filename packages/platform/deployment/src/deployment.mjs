@@ -24,7 +24,7 @@ export async function deployApplication({ applicationDirectory = process.cwd(), 
   const provider = validateDeploymentProvider(await module.createDeploymentProvider({ applicationDirectory: app.root }));
   const context = createOperationContext({ operation: "deploy", application: app.application, profile: selected.name, sourceCommit, applicationRoot: app.root, provider: name, providerConfig: selected.config, environment });
   await publishPlatformEvent(events, { type: "operation.started", source: "platform-deployment", operationId, data: { operation: "deploy", applicationId: app.application.id, profile: selected.name } });
-  const deployment = await provider.deploy({ ...context, applicationDirectory: app.root, artifactDirectory: artifact.directory, profile: selected.name, deploymentConfig: selected.config, environment, application: app.application, sourceCommit, artifact, events });
+  const deployment = await provider.deploy({ ...context, applicationDirectory: app.root, artifactDirectory: artifact.directory, profile: selected.name, deploymentConfig: selected.config, environment, application: app.application, sourceCommit, artifact, operationId, events });
   const operationResult = createOperationResult({ operationId, operation: "deploy", application: app.application, profile: selected.name, sourceCommit, status: "success", startedAt, data: { artifact, deployment } });
   await publishPlatformEvent(events, { type: "operation.completed", source: "platform-deployment", operationId, data: { operation: "deploy", applicationId: app.application.id, profile: selected.name, status: "success" } });
   return operationResult;
