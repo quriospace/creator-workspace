@@ -157,7 +157,7 @@ export async function runCli(argv = process.argv.slice(2), { cwd = process.cwd()
         await writeResult(parsed.options["result-file"], result);
         outputValidationSummary(result, parsed.options.json);
       } catch (error) {
-        try { await context.manager?.finalize({ status: "failure", error }); } catch {}
+        try { try { await context.manager?.finalize({ status: "failure", error }); } catch {} } catch {}
         throw error;
       } finally {
         unsubscribe();
@@ -174,7 +174,7 @@ export async function runCli(argv = process.argv.slice(2), { cwd = process.cwd()
           result
         });
       } catch (error) {
-        await context.manager?.finalize({ status: "failure", error });
+        try { await context.manager?.finalize({ status: "failure", error }); } catch {}
         throw error;
       } finally {
         await closeCommandEvents(context);
@@ -200,7 +200,7 @@ export async function runCli(argv = process.argv.slice(2), { cwd = process.cwd()
       });
       await context.manager?.finalize({ status: "success", result });
     } catch (error) {
-      await context.manager?.finalize({ status: "failure", error });
+      try { await context.manager?.finalize({ status: "failure", error }); } catch {}
       throw error;
     } finally {
       unsubscribe();
