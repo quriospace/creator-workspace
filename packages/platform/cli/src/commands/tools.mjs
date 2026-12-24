@@ -24,7 +24,8 @@ export async function runToolsCommand({ parsed, workspaceRoot, environment, stat
   }
   const operation = parsed.mode === "deploy" ? "tools:deploy" : "tools:cleanup";
   state.operation = parsed.mode === "deploy" ? "deploy" : "cleanup";
-  state.profile = parsed.options.profile || "preview";
+  const profile = parsed.options.profile || environment.CW_EXECUTION_PROFILE || "preview";
+  state.profile = profile;
   state.sourceCommit = environment.SOURCE_COMMIT || null;
   const onEvent = async event => {
     const journalPath = path.join(workspaceRoot, ".creator-workspace", "tools", event.tool.tool.id, "operations.jsonl");
@@ -50,7 +51,7 @@ export async function runToolsCommand({ parsed, workspaceRoot, environment, stat
   };
   const result = parsed.mode === "deploy"
     ? await deployTool({
-      workspaceRoot, selector: parsed.options.tool, profile: parsed.options.profile,
+      workspaceRoot, selector: parsed.options.tool, profile,
       environment, events, onEvent
     })
     : await cleanupTool({

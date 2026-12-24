@@ -16,7 +16,7 @@ async function workspace() {
     scripts: { setup: "true", test: "true", build: "true", deploy: "true", verify: "true", cleanup: "true" },
     creatorWorkspaceTool: {
       contractVersion: 1, id: "browser-mcp", name: "Browser MCP", setupScript: "setup",
-      deployment: { profiles: ["preview"], prepareScripts: ["test", "build"], deployScript: "deploy", verifyScript: "verify", environment: ["CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID"] },
+      deployment: { profiles: ["preview", "production"], prepareScripts: ["test", "build"], deployScript: "deploy", verifyScript: "verify", environment: ["CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID"] },
       cleanup: { script: "cleanup", environment: ["CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID"] }
     },
     creatorWorkspaceValidation: { groups: { must: ["test", "build"] } }
@@ -51,10 +51,15 @@ test("tool deployment runs declared setup, prepare, deploy and verify scripts wi
   } finally { events.close(); await rm(root, { recursive: true, force: true }); }
 });
 
-test("tool deployment rejects unsupported production profiles before running scripts", async () => {
+test("tool deployment supports Production and reports the selected resource target", async () => {
   const { root } = await workspace();
   try {
-    await assert.rejects(deployTool({ workspaceRoot: root, selector: "browser-mcp", profile: "production" }), /does not support deployment profile/);
+    const result = await deployTool({
+      workspaceRoot: root, selector: "browser-mcp", profile: "production",
+      environment: { PATH: "/bin", CW_EXECUTION_PROFILE: "production" },
+      runner: (command, args) => ({ status: 0, stdout: args.at(-1) === "deploy" ? "MCP_ENDPOINT=https://browser-mcp-production.example.workers.dev\\n" : "", stderr: "" })
+    });
+    assert.equal(result.deployment.target, "production");
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 

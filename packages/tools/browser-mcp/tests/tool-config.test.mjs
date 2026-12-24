@@ -14,7 +14,7 @@ test("Browser MCP declares a standalone tool lifecycle, not an application contr
   assert.equal(manifest.creatorWorkspace, undefined);
   assert.equal(manifest.creatorWorkspaceTool.contractVersion, 1);
   assert.equal(manifest.creatorWorkspaceTool.id, "browser-mcp");
-  assert.deepEqual(manifest.creatorWorkspaceTool.deployment.profiles, ["preview"]);
+  assert.deepEqual(manifest.creatorWorkspaceTool.deployment.profiles, ["preview", "production"]);
   assert.deepEqual(manifest.creatorWorkspaceTool.deployment.prepareScripts, ["test", "build"]);
   assert.equal(manifest.creatorWorkspaceTool.deployment.deployScript, "deploy");
   assert.equal(manifest.creatorWorkspaceTool.deployment.verifyScript, "verify");
@@ -35,11 +35,13 @@ test("Worker startup enforces the configured hostname allowlist and blocks servi
   assert.match(worker, /serviceWorkers: "block"/);
 });
 
-test("one tool deploy command creates a shared Development Worker or isolated PR Preview Worker", () => {
+test("tool deploy selects isolated PR Preview, shared Development or separate Production resources", () => {
   assert.match(deployment, /CW_PULL_REQUEST_NUMBER/);
-  assert.match(deployment, /CW_EXECUTION_PROFILE === "production"/);
+  assert.match(deployment, /profile === "production"/);
+  assert.match(deployment, /PR-scoped Browser MCP deployments require the preview profile/);
   assert.match(deployment, /creator-workspace-browser-mcp-pr-/);
   assert.match(deployment, /creator-workspace-browser-mcp/);
+  assert.match(deployment, /creator-workspace-browser-mcp-production/);
   assert.match(deployment, /ensureKvNamespace/);
   assert.match(deployment, /BROWSER_MCP_ALLOWED_DOMAINS/);
   assert.match(deployment, /TURNSTILE_SECRET_KEY/);

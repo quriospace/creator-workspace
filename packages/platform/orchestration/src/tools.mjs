@@ -85,7 +85,7 @@ export async function deployTool({
       operation, status: "success", tool: tool.tool, profile, sourceCommit,
       deployment: Object.freeze({
         endpoint,
-        target: environment.CW_PULL_REQUEST_NUMBER ? "pull-request-preview" : "shared-development",
+        target: environment.CW_PULL_REQUEST_NUMBER ? "pull-request-preview" : profile === "production" ? "production" : "shared-development",
         pullRequestNumber: environment.CW_PULL_REQUEST_NUMBER || null
       })
     });

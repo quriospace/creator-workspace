@@ -34,7 +34,7 @@ cw tools deploy --tool browser-mcp --profile preview
 cw tools cleanup --tool browser-mcp --pull-request 42
 ```
 
-Browser MCP's deploy command runs dependency setup, tests, build, deploy and smoke verification. A PR number in `CW_PULL_REQUEST_NUMBER` selects an isolated PR Worker and OAuth KV namespace; without one, the command targets the shared Development service. Production is not a supported tool profile. Cleanup is restricted to a PR-scoped Worker and namespace and is invoked from the generic `cw-command` workflow on same-repository PR closure.
+Browser MCP's deploy command runs dependency setup, tests, build, deploy and smoke verification. A PR number in `CW_PULL_REQUEST_NUMBER` selects an isolated PR Worker and OAuth KV namespace under the Preview profile. Without a PR number, Preview targets the shared Development service and Production targets a separate Production Worker/KV namespace. The generic command workflow supplies `CW_PULL_REQUEST_NUMBER` for PR comments and selects `CW_EXECUTION_PROFILE` from the GitHub Environment. PR cleanup is explicit through `cw tools cleanup`; no PR-close event or tool-specific workflow logic is used.
 
 ## Named end-to-end workflows
 

@@ -27,7 +27,8 @@
     "setupScript": "setup:dependencies",
     "deployment": {
       "profiles": [
-        "preview"
+        "preview",
+        "production"
       ],
       "prepareScripts": [
         "test",

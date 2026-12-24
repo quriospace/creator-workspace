@@ -13,24 +13,23 @@ const root = path.resolve(import.meta.dirname, "..");
 const source = file => readFileSync(path.join(root, file), "utf8");
 const workflow = () => source(".github/workflows/cw-command.yml");
 
-test("the single platform workflow is manual and PR-comment triggered, with trusted PR-close cleanup only", async () => {
+test("the single platform workflow is manual and PR-comment triggered, with no tool-specific lifecycle trigger", async () => {
   const files = (await readdir(path.join(root, ".github/workflows"))).filter(file => /\.ya?ml$/.test(file)).sort();
   assert.deepEqual(files, ["cw-command.yml"]);
   assert.match(workflow(), /issue_comment:/);
   assert.match(workflow(), /workflow_dispatch:/);
-  assert.ok(workflow().includes("pull_request:"));
-  assert.ok(workflow().includes("types: [closed]"));
-  assert.ok(workflow().includes("cw tools cleanup --tool browser-mcp --pull-request"));
+  assert.doesNotMatch(workflow(), /pull_request:\s*\n\s*types: \[closed\]|cw tools cleanup --tool browser-mcp/);
   assert.doesNotMatch(workflow(), /^  push:/m);
 });
 
 test("GitHub workflow retains authorization, exact checkout, permissions and environment selection", () => {
   const command = workflow();
   for (const pattern of [/author_association/, /OWNER.*MEMBER.*COLLABORATOR/s, /repository !== context\.repo\.owner/, /sha = pr\.head\.sha/, /sha = context\.sha/, /contents: read/, /issues: write/, /pull-requests: write/, /actions\/checkout@v4/, /persist-credentials: false/, /PREFERRED_RUNNER/, /Development/, /Production/]) assert.match(command, pattern);
-  assert.ok(command.includes("sha = pr.base.sha"));
-  assert.ok(command.includes("cw tools cleanup --tool browser-mcp"));
-  assert.match(command, /github.event_name == 'workflow_dispatch' && github.ref == 'refs\/heads\/main'/);
-  assert.ok(command.includes("github.event.issue.number || github.event.pull_request.number || github.ref"));
+  assert.ok(command.includes("sha = pr.head.sha"));
+  assert.ok(command.includes("sha = context.sha"));
+  assert.doesNotMatch(command, /pr\.base\.sha|pull_request\.number|types:\s*\[closed\]/);
+  assert.ok(command.includes("github.event_name == 'issue_comment'"));
+  assert.ok(command.includes("github.ref != 'refs/heads/main'"));
 });
 
 test("GitHub workflow executes the requested command and retains diagnostics without a redundant download", () => {
@@ -72,7 +71,10 @@ test("only command execution receives deployment and database credentials", () =
   assert.match(execute, /DATA_DATABASE_URL: \$\{\{ secrets\.DATA_DATABASE_URL \}\}/);
   assert.ok(execute.includes("CW_PULL_REQUEST_NUMBER: ${{ steps.target.outputs.pr_number }}"));
   assert.ok(execute.includes("BROWSER_MCP_ALLOWED_DOMAINS: ${{ vars.BROWSER_MCP_ALLOWED_DOMAINS }}"));
-  assert.ok(execute.includes("BROWSER_MCP_OAUTH_PASSPHRASE: ${{ secrets.DEVELOPMENT_MCP_OAUTH_PASSPHRASE }}"));
+  assert.ok(execute.includes("BROWSER_MCP_TURNSTILE_SITE_KEY: ${{ vars.BROWSER_MCP_TURNSTILE_SITE_KEY }}"));
+  assert.ok(execute.includes("BROWSER_MCP_TURNSTILE_SECRET_KEY: ${{ secrets.BROWSER_MCP_TURNSTILE_SECRET_KEY }}"));
+  assert.ok(execute.includes("BROWSER_MCP_OAUTH_PASSPHRASE: ${{ secrets.BROWSER_MCP_OAUTH_PASSPHRASE }}"));
+  assert.doesNotMatch(execute, /DEVELOPMENT_|PRODUCTION_/);
   assert.match(command, /Could not post the required PR result comment/);
 });
 

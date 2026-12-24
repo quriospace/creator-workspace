@@ -23,7 +23,7 @@ cw apps list [--json] [--output-dir <path>]
 cw apps resolve --app <id-or-path> [--require-migrations] [--json] [--output-dir <path>]
 
 cw tools list [--json]
-cw tools deploy --tool <id> --profile <preview>
+cw tools deploy --tool <id> [--profile <preview|production>]
 cw tools cleanup --tool <id> --pull-request <number>
 
 cw validate packages [--group <name|all>] [--package <package-id>] [--env-file <path>]
@@ -146,9 +146,9 @@ cw tools deploy --tool browser-mcp --profile preview
 cw tools cleanup --tool browser-mcp --pull-request 42
 ```
 
-Browser MCP supports only the `preview` profile. PR comments supply `CW_PULL_REQUEST_NUMBER` and deploy an isolated Worker/KV namespace. A manual dispatch from a non-main branch uses the Development environment and updates the shared Development Worker. A main-branch dispatch selects Production and is rejected by the tool contract. PR-close cleanup runs through the same generic `cw-command` workflow from the trusted base SHA.
+Browser MCP supports `preview` and `production`. PR comments supply `CW_PULL_REQUEST_NUMBER` and deploy an isolated Worker/KV namespace with Development credentials. A manual dispatch from a non-main branch uses the Development environment and updates the shared Development Worker. A main-branch dispatch uses Production credentials and deploys a separate Production Worker/KV namespace. The workflow selects the environment and profile; the package owns resource naming and lifecycle. PR cleanup is an explicit `cw tools cleanup --tool browser-mcp --pull-request <number>` command, not an automatic workflow trigger.
 
-The tool deploy command runs the package-declared isolated dependency setup, tests, build, deploy and post-deploy smoke verification. The package setup script is also run before its declared package-validation checks. Tests/builds receive no deployment credentials; the deploy/cleanup scripts receive only their manifest-declared environment allowlist.
+The tool deploy command runs the package-declared isolated dependency setup, tests, build, deploy and post-deploy smoke verification. The profile defaults from `CW_EXECUTION_PROFILE`; an explicit `--profile` must match the selected GitHub Environment. The package setup script is also run before its declared package-validation checks. Tests/builds receive no deployment credentials; the deploy/cleanup scripts receive only their manifest-declared environment allowlist.
 
 ## Build and test
 

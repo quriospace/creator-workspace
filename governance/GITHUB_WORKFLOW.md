@@ -6,11 +6,11 @@ GitHub Actions is a thin execution adapter for the platform CLI. It chooses the 
 
 | Workflow | Trigger | Responsibility |
 | --- | --- | --- |
-| `.github/workflows/cw-command.yml` | PR issue comments beginning with `cw ` or `/cw `; explicit manual `workflow_dispatch`; same-repository PR close cleanup | Check out the requested PR/base/dispatch revision, select Development or Production, install workspace dependencies and invoke the requested CLI command. |
+| `.github/workflows/cw-command.yml` | PR issue comments beginning with `cw ` or `/cw `; explicit manual `workflow_dispatch` | Check out the requested PR-head or dispatch revision, select Development or Production, install workspace dependencies and invoke the requested CLI command. |
 
-There are no automatic package-validation workflows and no push validation trigger. The `pull_request.closed` trigger is limited to trusted cleanup of PR-scoped developer-tool resources; it does not validate or deploy applications. A PR commit or push to `main` does not automatically run package checks. Authors choose which command and validation group to run. An explicit `cw validate packages` command validates package declarations and selected package checks; `--group all` adds every declared group. It does not run root tests. Run `npm test` for root integration tests or `npm run validate` for root tests followed by required package validation. Other `cw` commands execute only the requested operation.
+There are no automatic package-validation workflows, push validation triggers or PR-close cleanup triggers. A PR commit or push to `main` does not automatically run package checks. Authors choose which command and validation group to run. An explicit `cw validate packages` command validates package declarations and selected package checks; `--group all` adds every declared group. It does not run root tests. Run `npm test` for root integration tests or `npm run validate` for root tests followed by required package validation. Other `cw` commands execute only the requested operation.
 
-No separate deploy, migration, package-validation or Browser MCP workflow is maintained. Those operations are invoked as ordinary `cw` commands. Browser MCP cleanup is also routed through this same command adapter.
+No separate deploy, migration, package-validation or Browser MCP workflow is maintained. Those operations, including Browser MCP cleanup, are invoked as ordinary `cw` commands.
 
 ## Command examples
 
@@ -52,7 +52,7 @@ Every PR command must publish its result as a PR conversation comment. The job t
 
 The workflow installs the npm workspace dependency graph once, from the repository root, before preparing or executing the command. Pre-upload diagnostics checks and command reporting are implemented in `.github/scripts/verify-diagnostics.mjs` and `.github/scripts/report-command.mjs`, so the workflow YAML remains focused on GitHub-specific orchestration. It does not run application-specific postinstall bootstraps, recursively install local packages or install provider dependencies during operations.
 
-The workflow selects the GitHub Environment and passes its configured variables and secrets to the CLI execution step without parsing command types or deciding which provider credentials a command needs. The CLI and operation packages own credential use and subprocess isolation: package validation, repository tests, application builds and local tests run child processes with allowlisted environments; live-test modules run with a sanitized process environment. Deployment and migration providers receive the credentials required by their declared operations. Development and Production should point to separate resources and use separate least-privilege credentials.
+The workflow selects the GitHub Environment and passes its configured variables and secrets to the CLI execution step without parsing command types or deciding which provider credentials a command needs. Browser MCP receives its package-level settings (`BROWSER_MCP_ALLOWED_DOMAINS`, `BROWSER_MCP_TURNSTILE_SITE_KEY`, `BROWSER_MCP_TURNSTILE_SECRET_KEY`, `BROWSER_MCP_OAUTH_PASSPHRASE`) from identically named values configured separately in each GitHub Environment. The CLI and operation packages own credential use and subprocess isolation: package validation, repository tests, application builds and local tests run child processes with allowlisted environments; live-test modules run with a sanitized process environment. Deployment and migration providers receive the credentials required by their declared operations. Development and Production should point to separate resources and use separate least-privilege credentials.
 
 | Setting | Purpose |
 | --- | --- |
@@ -64,6 +64,8 @@ The workflow selects the GitHub Environment and passes its configured variables 
 | `TURNSTILE_SECRET_KEY`, `TURNSTILE_SESSION_SECRET` | Turnstile credentials (secrets). |
 | `IDENTITY_HUB_URL`, `IDENTITY_HUB_HOST`, `IDENTITY_COOKIE_DOMAIN`, `IDENTITY_ALLOWED_APP_ORIGINS` | Identity Hub configuration (variables). |
 | `IDENTITY_COOKIE_SECRET` | Identity cookie signing secret (secret). |
+| `BROWSER_MCP_ALLOWED_DOMAINS`, `BROWSER_MCP_TURNSTILE_SITE_KEY` | Browser MCP exact-host allowlist and public Turnstile site key (variables). |
+| `BROWSER_MCP_TURNSTILE_SECRET_KEY`, `BROWSER_MCP_OAUTH_PASSPHRASE` | Browser MCP Turnstile and OAuth credentials (secrets). |
 
 The Preview and Production Identity Hub cookie names remain distinct while sharing the configured parent cookie domain. Application manifests do not contain credentials.
 
@@ -88,4 +90,4 @@ The workflow uses repository variable `PREFERRED_RUNNER` when set, otherwise `ub
 
 ## Browser MCP developer service
 
-Browser MCP has a separate, deliberately narrow deployment lifecycle because it deploys an independently usable developer tool rather than an application. The shared Development service is manually dispatched from `main` with explicit confirmation. PR Preview deployment is initiated by an authorized `/deploy-browser-mcp-preview` comment on a same-repository PR targeting `main`; it builds and tests the exact merge revision without credentials, then deploys with trusted `main` configuration and Development credentials. Each PR receives isolated Worker and OAuth KV resources, which are removed when the PR closes. There is no Production Browser MCP deployment path. See [Browser MCP service direction](BROWSER_EXECUTION_DIRECTION.md).
+Browser MCP is an ordinary registered `cw` developer tool. PR comments execute the exact latest PR head with Development credentials and a PR-scoped Worker/KV namespace. Dispatch from a non-main branch uses Development credentials and the shared Development service. Dispatch from `main` uses Production credentials and a separate Production service. The generic workflow supplies the PR number and the selected GitHub Environment; the tool package owns resource naming, deployment and explicit PR cleanup. There is no PR-close trigger or Browser MCP-specific workflow logic. See [Browser MCP service direction](BROWSER_EXECUTION_DIRECTION.md).
