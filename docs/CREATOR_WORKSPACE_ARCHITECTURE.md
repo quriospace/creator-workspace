@@ -151,7 +151,7 @@ cw validate packages --contracts-only
 cw validate packages --group must
 cw validate packages --group browser
 cw validate packages --group all
-cw validate packages --scope changed --base <base-sha> --head <head-sha>
+cw validate packages --package @creator-workspace/platform-registry
 ```
 
-Every package explicitly declares `creatorWorkspaceValidation` with a non-empty `must` group; the registry does not infer checks from npm scripts. Additional named groups are package-owned and `all` is derived from their declared groups. No package validation runs automatically on every commit; see [testing governance](../governance/TESTING.md).
+Every package explicitly declares `creatorWorkspaceValidation` with a non-empty `must` group; the registry does not infer checks from npm scripts. Every package's `must` group is selected by default; `--package` narrows the selection to that package and its transitive dependents unless `--skip-dependents` is supplied. Additional named groups are package-owned and `all` is derived as the deduplicated union of their declared groups. No package validation runs automatically on every commit; see [testing governance](../governance/TESTING.md).
