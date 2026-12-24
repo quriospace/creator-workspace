@@ -37,6 +37,7 @@ test("Worker startup enforces the configured hostname allowlist and blocks servi
 
 test("one tool deploy command creates a shared Development Worker or isolated PR Preview Worker", () => {
   assert.match(deployment, /CW_PULL_REQUEST_NUMBER/);
+  assert.match(deployment, /CW_EXECUTION_PROFILE === "production"/);
   assert.match(deployment, /creator-workspace-browser-mcp-pr-/);
   assert.match(deployment, /creator-workspace-browser-mcp/);
   assert.match(deployment, /ensureKvNamespace/);
@@ -48,6 +49,7 @@ test("one tool deploy command creates a shared Development Worker or isolated PR
 });
 
 test("cleanup is idempotent and scoped to the supplied PR resources", () => {
+  assert.match(cleanup, /CW_EXECUTION_PROFILE === "production"/);
   assert.match(cleanup, /creator-workspace-browser-mcp-pr-/);
   assert.match(cleanup, /deleteWorkerScript/);
   assert.match(cleanup, /deleteKvNamespace/);

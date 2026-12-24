@@ -35,9 +35,9 @@ export function parseArguments(argv) {
   }
 
   const allowed = {
-    apps: mode === "list" ? ["json", "output-dir"] : mode === "resolve" ? ["app", "json", "require-migrations", "output-dir"] : null,
+    apps: mode === "list" ? ["json", "result-file", "output-dir"] : mode === "resolve" ? ["app", "json", "require-migrations", "result-file", "output-dir"] : null,
     inspect: ["output-dir", "port"],
-    tools: mode === "list" ? ["json", "output-dir"] : mode === "deploy"
+    tools: mode === "list" ? ["json", "result-file", "output-dir"] : mode === "deploy"
       ? ["tool", "profile", "json", "result-file", "env-file", "output-dir"]
       : mode === "cleanup"
         ? ["tool", "pull-request", "json", "result-file", "env-file", "output-dir"]

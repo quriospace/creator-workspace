@@ -29,6 +29,8 @@ test("GitHub workflow retains authorization, exact checkout, permissions and env
   for (const pattern of [/author_association/, /OWNER.*MEMBER.*COLLABORATOR/s, /repository !== context\.repo\.owner/, /sha = pr\.head\.sha/, /sha = context\.sha/, /contents: read/, /issues: write/, /pull-requests: write/, /actions\/checkout@v4/, /persist-credentials: false/, /PREFERRED_RUNNER/, /Development/, /Production/]) assert.match(command, pattern);
   assert.ok(command.includes("sha = pr.base.sha"));
   assert.ok(command.includes("cw tools cleanup --tool browser-mcp"));
+  assert.match(command, /github.event_name == 'workflow_dispatch' && github.ref == 'refs\/heads\/main'/);
+  assert.ok(command.includes("github.event.issue.number || github.event.pull_request.number || github.ref"));
 });
 
 test("GitHub workflow executes the requested command and retains diagnostics without a redundant download", () => {

@@ -8,6 +8,7 @@ export async function runToolsCommand({ parsed, workspaceRoot, environment, stat
   if (parsed.mode === "list") {
     const tools = await discoverTools({ workspaceRoot });
     const rows = tools.map(record => ({ id: record.tool.id, name: record.tool.name, package: record.id, path: record.relative }));
+    await writeResult(parsed.options["result-file"], rows);
     output(rows, parsed.options.json);
     return rows;
   }

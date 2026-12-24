@@ -7,6 +7,8 @@ import { spawnSync } from "node:child_process";
 import { ensureKvNamespace } from "./cloudflare-resources.mjs";
 import { parseAllowedDomains } from "../src/domain-policy.mjs";
 
+if (process.env.CW_EXECUTION_PROFILE === "production") throw new Error("Browser MCP has no Production deployment profile.");
+
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const token = required("CLOUDFLARE_API_TOKEN");
 const accountId = required("CLOUDFLARE_ACCOUNT_ID");

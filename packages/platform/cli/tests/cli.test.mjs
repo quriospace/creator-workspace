@@ -211,6 +211,7 @@ test("direct profile-sensitive commands reject a profile that conflicts with the
 
 test("parses registered tool lifecycle commands and rejects invalid cleanup targets", () => {
   assert.deepEqual(parseArguments(["tools", "list"]), { command: "tools", mode: "list", options: {} });
+  assert.deepEqual(parseArguments(["tools", "list", "--result-file", ".output/tools.json"]), { command: "tools", mode: "list", options: { "result-file": ".output/tools.json" } });
   assert.deepEqual(parseArguments(["tools", "deploy", "--tool", "browser-mcp", "--profile", "preview"]), {
     command: "tools", mode: "deploy", options: { tool: "browser-mcp", profile: "preview" }
   });

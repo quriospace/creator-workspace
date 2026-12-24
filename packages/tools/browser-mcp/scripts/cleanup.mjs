@@ -1,5 +1,7 @@
 import { deleteKvNamespace, deleteWorkerScript } from "./cloudflare-resources.mjs";
 
+if (process.env.CW_EXECUTION_PROFILE === "production") throw new Error("Browser MCP Preview cleanup cannot use Production credentials.");
+
 const token = required("CLOUDFLARE_API_TOKEN");
 const accountId = required("CLOUDFLARE_ACCOUNT_ID");
 const prNumber = Number(required("CW_PULL_REQUEST_NUMBER"));
