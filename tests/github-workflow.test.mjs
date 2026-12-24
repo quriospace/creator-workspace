@@ -32,12 +32,14 @@ test("GitHub workflow delegates diagnostics verification and reporting to GitHub
   assert.match(command, /node \.github\/scripts\/verify-diagnostics\.mjs --directory \.output/);
   assert.match(command, /node \.github\/scripts\/verify-diagnostics\.mjs --directory "\$ARTIFACT_DIRECTORY" --compare/);
   assert.match(command, /node \.github\/scripts\/report-command\.mjs/);
+  assert.ok(command.includes('run: node scripts/run-root-tests.mjs --command "$CW_COMMAND_TEXT"'));
+  assert.ok(!command.includes("startsWith(steps.target.outputs.command_text, 'cw validate packages')"));
   assert.doesNotMatch(command, /createHash|manifest\.storageErrors|manifest\.eventCount|function files\(/);
   assert.match(command, /actions\/upload-artifact@v4/);
   assert.match(command, /actions\/download-artifact@v4/);
   const download = command.slice(command.indexOf("      - name: Download uploaded diagnostics"), command.indexOf("      - name: Verify uploaded artifact contents"));
-  assert.match(download, /artifact-ids:.*steps\\.upload-diagnostics\\.outputs\\.artifact-id/);
-  assert.doesNotMatch(download, /^\\s+name:/m);
+  assert.ok(download.includes("artifact-ids: ${{ steps.upload-diagnostics.outputs.artifact-id }}"));
+  assert.doesNotMatch(download, /^\s+name:/m);
   assert.match(command, /include-hidden-files: true/);
   assert.match(command, /if-no-files-found: error/);
 });
@@ -50,6 +52,11 @@ test("root integration suite selection is shared, exact and cross-platform", () 
     execute: (...args) => { invocation = args; return { status: 0, stdout: "", stderr: "" }; }
   });
   assert.equal(run.outcome, "success");
+  const failed = runRootTests({
+    commandText: "cw validate packages",
+    execute: () => ({ status: 1, stdout: "", stderr: "failed" })
+  });
+  assert.equal(failed.outcome, "failure");
   assert.equal(invocation[0], "npm");
   assert.deepEqual(invocation[1], ["test"]);
   assert.equal(invocation[2].shell, false);

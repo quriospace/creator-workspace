@@ -82,7 +82,7 @@ jobs:
         run: node scripts/run-root-tests.mjs --command "$CW_COMMAND_TEXT"
       - name: Let the platform CLI parse the command and resolve its application dependencies
         id: prepare
-        if: always() && steps.root-tests.outputs.outcome != 'failure'
+        if: always() && steps.root-tests.outcome == 'success' && steps.root-tests.outputs.outcome != 'failure'
         env:
           CW_COMMAND_TEXT: ${{ steps.target.outputs.command_text }}
           CW_EXECUTION_PROFILE: ${{ (github.event_name == 'issue_comment' || github.ref != 'refs/heads/main') && 'preview' || 'production' }}

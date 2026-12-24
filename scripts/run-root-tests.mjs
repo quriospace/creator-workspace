@@ -6,15 +6,28 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 export function requiresRootTests(commandText = "") {
-  const normalized = String(commandText).trim().replace(/^\\/cw(?=\\s)/, "cw");
-  const tokens = normalized.split(/\\s+/);
+  const tokens = String(commandText).trim().split(/\s+/);
+  if (tokens[0] === "/cw") tokens[0] = "cw";
   return tokens[0] === "cw" && tokens[1] === "validate" && tokens[2] === "packages";
 }
 
-export function runRootTests({ commandText = "", always = false, environment = process.env, platform = process.platform, execute = spawnSync, workspaceRoot = ROOT } = {}) {
+export function runRootTests({
+  commandText = "",
+  always = false,
+  environment = process.env,
+  platform = process.platform,
+  execute = spawnSync,
+  workspaceRoot = ROOT
+} = {}) {
   if (!always && !requiresRootTests(commandText)) return { outcome: "skipped", result: null };
   const windows = platform === "win32";
-  const result = execute(windows ? "npm.cmd" : "npm", ["test"], { cwd: workspaceRoot, env: environment, encoding: "utf8", maxBuffer: 32 * 1024 * 1024, shell: windows });
+  const result = execute(windows ? "npm.cmd" : "npm", ["test"], {
+    cwd: workspaceRoot,
+    env: environment,
+    encoding: "utf8",
+    maxBuffer: 32 * 1024 * 1024,
+    shell: windows
+  });
   const outcome = result.error || result.signal || result.status !== 0 ? "failure" : "success";
   return { outcome, result };
 }
@@ -39,18 +52,21 @@ function parseArguments(argv) {
 async function main() {
   const options = parseArguments(process.argv.slice(2));
   const { outcome, result } = runRootTests(options);
-  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, "outcome=" + outcome + "\\n");
-  if (outcome === "skipped") { process.stdout.write("Root workspace tests skipped for this command.\\n"); return; }
+  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, "outcome=" + outcome + "\n");
+  if (outcome === "skipped") {
+    process.stdout.write("Root workspace tests skipped for this command.\n");
+    return;
+  }
   if (result.stdout) process.stdout.write(result.stdout);
   if (result.stderr) process.stderr.write(result.stderr);
   if (outcome === "failure") {
-    process.stderr.write(result.error?.message || (result.signal ? "Root tests terminated by " + result.signal : "Root tests exited with status " + result.status) + "\\n");
+    process.stderr.write(result.error?.message || (result.signal ? "Root tests terminated by " + result.signal : "Root tests exited with status " + result.status) + "\n");
     process.exitCode = 1;
     return;
   }
-  process.stdout.write("Root workspace tests passed.\\n");
+  process.stdout.write("Root workspace tests passed.\n");
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  main().catch(error => { process.stderr.write("[cw] " + error.message + "\\n"); process.exitCode = 1; });
+  main().catch(error => { process.stderr.write("[cw] " + error.message + "\n"); process.exitCode = 1; });
 }
