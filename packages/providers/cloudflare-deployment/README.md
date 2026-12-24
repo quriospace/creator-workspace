@@ -16,10 +16,10 @@ required runtime values but does not upload a Worker, write secrets, or activate
 dry runs still run prepare tests and the application build, but skip live verification because no
 deployment was published.
 
-## Deployment entries when secrets are configured
+## Runtime secrets
 
-A real deployment with runtime secrets intentionally invokes Wrangler deploy twice. First, it
-uploads an unpublished Worker with `workers_dev`, routes and custom domains disabled. It then
-installs the declared secrets and performs a second deploy using the public configuration.
-Cloudflare therefore shows two deployment entries a few seconds apart. This sequencing ensures the
-Worker is not publicly reachable before its required secrets are present.
+The provider validates every declared runtime secret before invoking Wrangler, writes only those
+values to a short-lived JSON file with owner-only permissions, and passes that file to the same
+`wrangler deploy` command through `--secrets-file`. Wrangler uploads the Worker version and its
+secrets together, so a deployment with runtime secrets still produces only one deployment entry.
+The temporary file is removed after Wrangler exits, including when deployment fails.

@@ -172,10 +172,10 @@ npm run deploy:identity-hub
 - Each deployment command invokes `cw workflow deploy` for only the selected app's Preview `prepare
   -> deploy -> live verify` workflow. The Preview profile and `.env.preview` file are explicit in
   the corresponding script; `SOURCE_COMMIT` is pinned before execution.
-- Deployments with runtime secrets intentionally produce two Cloudflare deployment entries: the
-  first uploads an unpublished Worker with public entry points disabled; the provider installs
-  secrets; the second deploy activates the configured public entry points. This prevents a Worker
-  from becoming reachable before its required secrets are installed.
+- The Cloudflare provider validates declared runtime secrets before deployment, writes them to a
+  short-lived owner-only JSON file, and passes it to the same `wrangler deploy` command through
+  `--secrets-file`. Wrangler uploads the Worker version and its secrets together, producing one
+  deployment entry. The temporary file is removed after the command, including on failure.
 - Deployments do not run migrations. Dependencies must already be installed.
 - The runner writes step logs and `summary.json` under `.output/workspace-runs/`, stops after the
   first failed step, and reports actionable references to the CLI's newly created run artifacts

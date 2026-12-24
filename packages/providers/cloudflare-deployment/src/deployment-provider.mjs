@@ -1,8 +1,8 @@
 import path from "node:path";
-import { randomUUID } from "node:crypto";
+import os from "node:os";
 import { createRequire } from "node:module";
 import { spawnSync } from "node:child_process";
-import { access, lstat, readFile, writeFile, unlink, rmdir } from "node:fs/promises";
+import { access, lstat, readFile, writeFile, mkdtemp, rm, rmdir } from "node:fs/promises";
 import { resolveWithin, publishPlatformEvent } from "@creator-workspace/platform-contracts";
 
 function bindingNames(value, label) {
@@ -179,14 +179,6 @@ async function validateWranglerPaths(appRoot, configPath, manifest) {
   }
   if (config.build?.cwd !== undefined) resolveWithin(appRoot, config.build.cwd, "Wrangler build cwd");
 }
-function createUnpublishedConfig(config) {
-  const staged = { ...config, workers_dev: false };
-  delete staged.routes;
-  delete staged.route;
-  delete staged.custom_domains;
-  return staged;
-}
-
 export async function createDeploymentProvider({ wranglerEntry, run = spawnSync } = {}) {
   if (!wranglerEntry) wranglerEntry = createRequire(import.meta.url).resolve("wrangler");
   return Object.freeze({
@@ -310,79 +302,39 @@ export async function createDeploymentProvider({ wranglerEntry, run = spawnSync 
             options,
             { events, operationId, applicationId: application.id }
           );
-        } else if (resolvedSecrets.length) {
-          const stagedConfigPath = path.join(
-            path.dirname(configPath),
-            "." + path.basename(configPath) + ".unpublished-" + randomUUID() + ".json"
-          );
-          const stagedConfig = createUnpublishedConfig(parseJsonc(await readFile(configPath, "utf8")));
-          await writeFile(stagedConfigPath, JSON.stringify(stagedConfig, null, 2) + "\n", { flag: "wx" });
+        } else {
+          let secretsDirectory = null;
+          let secretsFilePath = null;
           try {
-            // Publish the script without public entry points before installing secrets.
-            await runWrangler(
+            if (resolvedSecrets.length) {
+              secretsDirectory = await mkdtemp(
+                path.join(os.tmpdir(), "cw-cloudflare-secrets-")
+              );
+              secretsFilePath = path.join(secretsDirectory, "secrets.json");
+              await writeFile(
+                secretsFilePath,
+                JSON.stringify(Object.fromEntries(resolvedSecrets)),
+                { flag: "wx", mode: 0o600 }
+              );
+            }
+            const args = [
+              ...deployArgs(configPath),
+              ...(secretsFilePath ? ["--secrets-file", secretsFilePath] : [])
+            ];
+            const output = await runWrangler(
               run,
               process.execPath,
               wranglerEntry,
-              deployArgs(stagedConfigPath),
+              args,
               options,
               { events, operationId, applicationId: application.id }
             );
-            for (const [name, value] of resolvedSecrets) {
-              await runWrangler(
-                run,
-                process.execPath,
-                wranglerEntry,
-                ["secret", "put", name, "--config", stagedConfigPath],
-                { ...options, input: value + "\n" },
-                { quiet: true, events, operationId, applicationId: application.id }
-              );
-            }
-            try {
-              const output = await runWrangler(
-                run,
-                process.execPath,
-                wranglerEntry,
-                deployArgs(configPath),
-                options,
-                { events, operationId, applicationId: application.id }
-              );
-              url = workerUrl(output);
-            } catch (activationError) {
-              try {
-                await runWrangler(run, process.execPath, wranglerEntry, deployArgs(stagedConfigPath), options, {
-                  quiet: true,
-                  events,
-                  operationId,
-                  applicationId: application.id
-                });
-              } catch (rollbackError) {
-                throw new Error(
-                  "Cloudflare Worker activation failed (" + activationError.message +
-                  ") and exposure rollback also failed (" + rollbackError.message +
-                  "). The Worker may remain exposed; disable its workers.dev endpoint and routes immediately.",
-                  { cause: activationError }
-                );
-              }
-              throw new Error(
-                "Cloudflare Worker activation failed after secrets were installed; " +
-                "the Worker was redeployed with workers_dev and routes disabled. " +
-                activationError.message,
-                { cause: activationError }
-              );
-            }
+            url = workerUrl(output);
           } finally {
-            await unlink(stagedConfigPath).catch(() => {});
+            if (secretsDirectory) {
+              await rm(secretsDirectory, { recursive: true, force: true });
+            }
           }
-        } else {
-          const output = await runWrangler(
-            run,
-            process.execPath,
-            wranglerEntry,
-            deployArgs(configPath),
-            options,
-            { events, operationId, applicationId: application.id }
-          );
-          url = workerUrl(output);
         }
         return Object.freeze({
           provider: "@creator-workspace/provider-cloudflare-deployment",
