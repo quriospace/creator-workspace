@@ -73,7 +73,7 @@ export async function executeMigrations({ provider, connectionString, schema, mi
   });
 }
 
-export async function runMigrations({ applicationDirectory = process.cwd(), profile, mode, environment = process.env, operationId, events } = {}) {
+async function runMigrationsInternal({ applicationDirectory = process.cwd(), profile, mode, environment = process.env, operationId, events } = {}) {
   if (!["plan", "apply"].includes(mode)) throw new Error("Migration mode must be plan or apply.");
   const request = createOperationRequest({ operation: mode === "plan" ? "migrate:plan" : "migrate:apply", applicationDirectory: path.resolve(applicationDirectory), profile, mode, sourceCommit: environment.SOURCE_COMMIT || null, environment });
   const startedAt = new Date().toISOString(), app = await readApplicationManifest(request.applicationDirectory), selected = resolveProfile(app.contract, profile), migration = app.contract.migrations;
@@ -94,4 +94,24 @@ export async function runMigrations({ applicationDirectory = process.cwd(), prof
   const operationResult = createOperationResult({ operationId, operation, application: app.application, profile: selected.name, sourceCommit: environment.SOURCE_COMMIT || null, status: "success", startedAt, data });
   await publishPlatformEvent(events, { type: "operation.completed", source: "platform-migrations", operationId, data: { operation, applicationId: app.application.id, profile: selected.name, status: "success" } });
   return operationResult;
+}
+
+/** A failed observer must never replace the original migration exception. */
+export async function runMigrations(options = {}) {
+  try {
+    return await runMigrationsInternal(options);
+  } catch (error) {
+    try {
+      await publishPlatformEvent(options.events, {
+        type: "operation.failed",
+        source: "platform-migrations",
+        operationId: options.operationId,
+        data: {
+          operation: options.mode === "plan" ? "migrate:plan" : "migrate:apply",
+          message: error?.message || String(error)
+        }
+      });
+    } catch {}
+    throw error;
+  }
 }

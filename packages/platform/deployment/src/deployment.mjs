@@ -14,7 +14,7 @@ import {
 } from "@creator-workspace/platform-contracts";
 import { inspectArtifact, inspectSourceDirectory, verifyArtifactManifest } from "@creator-workspace/platform-build";
 
-export async function deployApplication({
+async function deployApplicationInternal({
   applicationDirectory = process.cwd(),
   profile,
   artifactDirectory,
@@ -119,4 +119,21 @@ export async function deployApplication({
     }
   });
   return operationResult;
+}
+
+/** Preserve the operation exception even if failure-event consumers also fail. */
+export async function deployApplication(options = {}) {
+  try {
+    return await deployApplicationInternal(options);
+  } catch (error) {
+    try {
+      await publishPlatformEvent(options.events, {
+        type: "operation.failed",
+        source: "platform-deployment",
+        operationId: options.operationId,
+        data: { operation: "deploy", message: error?.message || String(error) }
+      });
+    } catch {}
+    throw error;
+  }
 }

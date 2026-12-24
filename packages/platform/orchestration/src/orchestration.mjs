@@ -11,6 +11,10 @@ const OPERATIONS = Object.freeze({
   "migrate:plan": options => runMigrations({ ...options, mode: "plan" }),
   "migrate:apply": options => runMigrations({ ...options, mode: "apply" })
 });
+async function publishFailureEvent(events, input) {
+  try { await publishPlatformEvent(events, input); } catch {}
+}
+
 const WORKFLOWS = Object.freeze({
   deploy: Object.freeze({ stages: Object.freeze({ prepare: Object.freeze(["test", "build"]), deploy: Object.freeze(["deploy"]), verify: Object.freeze(["test:live"]) }), order: Object.freeze(["prepare", "deploy", "verify"]) }),
   migrate: Object.freeze({ stages: Object.freeze({ plan: Object.freeze(["migrate:plan"]), apply: Object.freeze(["migrate:apply"]) }), order: Object.freeze(["plan", "apply"]) })
@@ -58,8 +62,8 @@ export async function runApplicationWorkflow({
         await onEvent?.({ phase: "completed", application, workflow, stage, operation: name, operationId, result });
         results.push(Object.freeze({ operation: name, operationId, result }));
       } catch (error) {
-        await publishPlatformEvent(events, { type: "workflow.operation.failed", source: "platform-orchestration", operationId, data: { workflow, stage, operation: name, applicationId: application.application.id, message: error.message } });
-        await onEvent?.({ phase: "failed", application, workflow, stage, operation: name, operationId, error });
+        await publishFailureEvent(events, { type: "workflow.operation.failed", source: "platform-orchestration", operationId, data: { workflow, stage, operation: name, applicationId: application.application.id, message: error?.message || String(error) } });
+        try { await onEvent?.({ phase: "failed", application, workflow, stage, operation: name, operationId, error }); } catch {}
         throw error;
       }
     }
@@ -67,7 +71,7 @@ export async function runApplicationWorkflow({
     await publishPlatformEvent(events, { type: "workflow.completed", source: "platform-orchestration", data: { workflow, stage, applicationId: application.application.id, status: "success" } });
     return workflowResult;
   } catch (error) {
-    await publishPlatformEvent(events, { type: "workflow.failed", source: "platform-orchestration", data: { workflow, stage, applicationId: application.application.id, message: error.message } });
+    await publishFailureEvent(events, { type: "workflow.failed", source: "platform-orchestration", data: { workflow, stage, applicationId: application.application.id, message: error?.message || String(error) } });
     throw error;
   }
 }

@@ -17,7 +17,7 @@ Every event has:
 - `timestamp`: ISO-8601 timestamp.
 - `data`: immutable domain payload.
 
-Subscribers are invoked in registration order and awaited. This gives deterministic delivery and backpressure. Subscriber errors propagate to the publisher; consumers that must not affect operation success should isolate their own errors. A subscriber can unsubscribe, and the owner closes the bus after the operation completes.
+Event creation clones caller-owned payload data before recursively freezing the event copy; publishing never freezes or mutates the caller's objects. Subscribers are invoked in registration order and awaited. This gives deterministic delivery and backpressure. Subscriber errors propagate to the publisher; consumers that must not affect operation success should isolate their own errors. A subscriber can unsubscribe, and the owner closes the bus after the operation completes.
 
 ## Ownership
 

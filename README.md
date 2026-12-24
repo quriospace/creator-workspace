@@ -26,6 +26,8 @@ Each application is independently deployed as a Cloudflare Worker with separate 
 - [CLI reference](docs/CLI.md) — complete commands, options and examples.
 - [Package distribution](docs/PACKAGE_DISTRIBUTION.md) — package structure, public exports and extraction validation.
 - [Platform operations](docs/PLATFORM_OPERATIONS.md) — artifacts, operation results and provider execution.
+- [Platform events](docs/PLATFORM_EVENTS.md) — event envelope, lifecycle names, producer/consumer ownership and observability.
+- [Workflow orchestration](docs/PLATFORM_ORCHESTRATION.md) — application registry, operation sequencing, validation and GitHub command boundaries.
 - [Application-owned data](docs/DATA.md) — data ownership and migration semantics.
 - [Central identity](docs/IDENTITY.md) — shared authentication and session architecture.
 - [Application AI](docs/AI.md) — AI capability, provider and Idea Garden implementation.
@@ -36,7 +38,7 @@ Each application is independently deployed as a Cloudflare Worker with separate 
 - [Versioning](governance/VERSIONING.md) — package and interface compatibility rules.
 - [Session playbook](governance/SESSION_PLAYBOOK.md) — task execution and documentation practices.
 
-Run `npm run clean` to remove generated build, Wrangler, application metadata and root observability output for both apps. Run `npm test` for root-level checks or `npm run validate` for root tests followed by validation of all packages. Deploy and live-verify an individual Preview app with `npm run deploy:idea-garden` or `npm run deploy:identity-hub`. These commands use `.env.preview`. Root operational entry points live directly under `scripts/` and invoke the installed `@creator-workspace/platform-cli` `cw` executable. The flat `scripts/runner.mjs` retains the useful outer runner flow: redacted step logs, stop-on-failure summaries, and inspection of the CLI's new observability runs. Run summaries are written under `.output/workspace-runs/`; CLI operation artifacts remain under `.output/runs/`. See [Platform operations](docs/PLATFORM_OPERATIONS.md).
+Run `npm run clean` to remove generated build, Wrangler, application metadata and root observability output for both apps. Run `npm test` for root-level checks or `npm run validate` for root tests followed by validation of all packages. Deploy and live-verify an individual Preview app with `npm run deploy:idea-garden` or `npm run deploy:identity-hub`. These commands use `.env.preview`. Root operational entry points live directly under `scripts/` and invoke the installed `@creator-workspace/platform-cli` `cw` executable. The flat `scripts/runner.mjs` retains the useful outer runner flow: redacted step logs, stop-on-failure summaries, and inspection of the CLI's new observability runs. Run summaries are written under `.output/workspace-runs/`; CLI operation artifacts remain under `.output/runs/`. See [Platform operations](docs/PLATFORM_OPERATIONS.md). Open [inspect-output.html](inspect-output.html) locally and select `.output/` to browse run manifests, event timelines and captured logs.
 
 Optional local Git helpers are documented in [tools/local/git](tools/local/git/README.md). They are developer conveniences, not platform dependencies.
 

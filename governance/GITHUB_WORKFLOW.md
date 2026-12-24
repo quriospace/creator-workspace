@@ -47,7 +47,7 @@ Every PR command must publish its result as a PR conversation comment. The job t
 
 ## Dependency installation and secrets
 
-The workflow installs the npm workspace dependency graph once, from the repository root, before preparing or executing the command. It does not run application-specific postinstall bootstraps, recursively install local packages or install provider dependencies during operations.
+The workflow installs the npm workspace dependency graph once, from the repository root, before preparing or executing the command. Diagnostics integrity checks and command-success calculation are implemented in `scripts/verify-diagnostics.mjs` and `scripts/report-command.mjs`, so the workflow YAML remains focused on GitHub-specific orchestration. It does not run application-specific postinstall bootstraps, recursively install local packages or install provider dependencies during operations.
 
 The workflow selects the GitHub Environment and passes its configured variables and secrets to the CLI execution step without parsing command types or deciding which provider credentials a command needs. The CLI and operation packages own credential use and subprocess isolation: package validation, repository tests, application builds and local tests run child processes with allowlisted environments; live-test modules run with a sanitized process environment. Deployment and migration providers receive the credentials required by their declared operations. Development and Production should point to separate resources and use separate least-privilege credentials.
 
@@ -79,4 +79,4 @@ The deployment commands run the selected application's Preview `prepare -> deplo
 
 ## Runner
 
-The workflow uses repository variable `PREFERRED_RUNNER` when set, otherwise `ubuntu-latest`. Self-hosted runners must be isolated and clean between jobs.
+The workflow uses repository variable `PREFERRED_RUNNER` when set, otherwise `ubuntu-latest`. Its Node-based helper scripts are covered by root tests and do not require a separate workflow edit when their verification rules change. Self-hosted runners must be isolated and clean between jobs.

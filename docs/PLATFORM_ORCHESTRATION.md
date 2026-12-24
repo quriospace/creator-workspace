@@ -4,7 +4,7 @@
 
 - **Application registry** discovers contract-v2 applications, validates their manifests and resolves IDs or paths. It does not execute operations.
 - **Package registry** discovers package manifests, validates declared validation groups and resolves dependency edges by package name.
-- **Operation packages** implement build, local/live test, deployment or migration behavior.
+- **Operation packages** implement build, local/live test, deployment or migration behavior and publish `operation.started`, `operation.completed` or `operation.failed` lifecycle events. Failure-event delivery is best-effort and never replaces the original operation exception.
 - **Workflow orchestration** coordinates named end-to-end workflows and package validation. It owns operation order, stage names and aggregate results.
 - **CLI** is the public command adapter. It loads the environment, parses commands, resolves applications and dispatches to operation packages or orchestration.
 - **GitHub Actions** selects a revision and a GitHub Environment, installs the workspace dependency graph and invokes the CLI. It does not duplicate CLI logic.

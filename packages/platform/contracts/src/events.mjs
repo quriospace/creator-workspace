@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 
-function freezeValue(value) {
-  if (!value || typeof value !== "object" || Object.isFrozen(value)) return value;
-  for (const child of Object.values(value)) freezeValue(child);
+function freezeValue(value, seen = new WeakSet()) {
+  if (!value || typeof value !== "object" || seen.has(value)) return value;
+  seen.add(value);
+  for (const child of Object.values(value)) freezeValue(child, seen);
   return Object.freeze(value);
 }
 
@@ -13,7 +14,7 @@ export function createPlatformEvent({ type, source, operationId = null, correlat
   if (correlationId !== null && (typeof correlationId !== "string" || !correlationId)) throw new TypeError("Platform event correlationId must be a non-empty string or null.");
   if (typeof timestamp !== "string" || Number.isNaN(Date.parse(timestamp))) throw new TypeError("Platform event timestamp must be a valid date string.");
   if (!data || typeof data !== "object" || Array.isArray(data)) throw new TypeError("Platform event data must be an object.");
-  return Object.freeze({ eventId: randomUUID(), type, source, operationId, correlationId, timestamp, data: freezeValue({ ...data }) });
+  return Object.freeze({ eventId: randomUUID(), type, source, operationId, correlationId, timestamp, data: freezeValue(structuredClone(data)) });
 }
 
 /** A scoped event channel with ordered, awaited delivery and explicit lifecycle. */

@@ -39,28 +39,17 @@ jobs:
         with:
           script: |
             const repo = { owner: context.repo.owner, repo: context.repo.repo };
-            let commandText;
-            let sha;
-            let repository;
-            let prNumber = "";
+            let commandText, sha, repository, prNumber = "";
             if (context.eventName === "issue_comment") {
               const association = String(context.payload.comment.author_association || "");
               if (!["OWNER", "MEMBER", "COLLABORATOR"].includes(association)) {
-                throw new Error(
-                  "Only repository owners, members and collaborators may run PR commands."
-                );
+                throw new Error("Only repository owners, members and collaborators may run PR commands.");
               }
               commandText = String(context.payload.comment.body || "").trim();
-              const pr = (await github.rest.pulls.get({
-                ...repo,
-                pull_number: context.issue.number
-              })).data;
+              const pr = (await github.rest.pulls.get({ ...repo, pull_number: context.issue.number })).data;
               repository = pr.head.repo?.full_name;
-              const expectedRepository = context.repo.owner + "/" + context.repo.repo;
-              if (repository !== expectedRepository) {
-                throw new Error(
-                  "PR commands are limited to pull requests whose head branch is in this repository."
-                );
+              if (repository !== context.repo.owner + "/" + context.repo.repo) {
+                throw new Error("PR commands are limited to pull requests whose head branch is in this repository.");
               }
               sha = pr.head.sha;
               prNumber = String(pr.number);
@@ -90,9 +79,7 @@ jobs:
         id: prepare
         env:
           CW_COMMAND_TEXT: ${{ steps.target.outputs.command_text }}
-          CW_EXECUTION_PROFILE: >-
-            ${{ (github.event_name == 'issue_comment' ||
-                github.ref != 'refs/heads/main') && 'preview' || 'production' }}
+          CW_EXECUTION_PROFILE: ${{ (github.event_name == 'issue_comment' || github.ref != 'refs/heads/main') && 'preview' || 'production' }}
         run: node packages/platform/cli/bin/cw.mjs command prepare --text "$CW_COMMAND_TEXT"
       - name: Execute the command through the platform CLI
         id: execute
@@ -101,18 +88,14 @@ jobs:
           CW_RESULT_FILE: ${{ runner.temp }}/cw-command-result.json
           CW_OUTPUT_DIR: .output
           SOURCE_COMMIT: ${{ steps.target.outputs.sha }}
-          CW_EXECUTION_PROFILE: >-
-            ${{ (github.event_name == 'issue_comment' ||
-                github.ref != 'refs/heads/main') && 'preview' || 'production' }}
+          CW_EXECUTION_PROFILE: ${{ (github.event_name == 'issue_comment' || github.ref != 'refs/heads/main') && 'preview' || 'production' }}
           APP_BASE_URL: ${{ vars.APP_BASE_URL }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           IDENTITY_PROVIDER_URL: ${{ vars.SUPABASE_URL }}
           IDENTITY_PROVIDER_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
           IDENTITY_COOKIE_DOMAIN: ${{ vars.IDENTITY_COOKIE_DOMAIN }}
-          IDENTITY_COOKIE_NAME: >-
-            ${{ (github.event_name == 'issue_comment' ||
-                github.ref != 'refs/heads/main') && 'cw_identity_preview' || 'cw_identity' }}
+          IDENTITY_COOKIE_NAME: ${{ (github.event_name == 'issue_comment' || github.ref != 'refs/heads/main') && 'cw_identity_preview' || 'cw_identity' }}
           IDENTITY_ALLOWED_APP_ORIGINS: ${{ vars.IDENTITY_ALLOWED_APP_ORIGINS }}
           IDENTITY_COOKIE_SECRET: ${{ secrets.IDENTITY_COOKIE_SECRET }}
           TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
@@ -134,41 +117,7 @@ jobs:
       - name: Verify command diagnostics before upload
         id: verify-diagnostics
         if: always() && steps.prepare.outcome == 'success'
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const fs = require("node:fs"), path = require("node:path"), crypto = require("node:crypto");
-            const root = path.join(process.cwd(), ".output"), runsDirectory = path.join(root, "runs");
-            if (!fs.existsSync(runsDirectory)) throw new Error("The CLI did not create .output/runs for this command.");
-            const runs = fs.readdirSync(runsDirectory, { withFileTypes: true }).filter(x => x.isDirectory() && !x.isSymbolicLink()).map(x => x.name).sort();
-            if (!runs.length) throw new Error("No CLI observability run was created.");
-            for (const name of runs) {
-              const dir = path.join(runsDirectory, name), manifestFile = path.join(dir, "manifest.json"), eventsFile = path.join(dir, "events.jsonl");
-              for (const file of [manifestFile, eventsFile, path.join(dir, "command/stdout.log"), path.join(dir, "command/stderr.log")]) {
-                const stat = fs.lstatSync(file);
-                if (stat.isSymbolicLink() || !stat.isFile()) throw new Error("Observability run " + name + " is missing a regular required file: " + path.relative(dir, file));
-              }
-              const manifest = JSON.parse(fs.readFileSync(manifestFile, "utf8"));
-              if (!Array.isArray(manifest.storageErrors) || manifest.storageErrors.length) throw new Error("Observability run " + name + " reports storage errors or has no storageErrors inventory.");
-              if (!Number.isInteger(manifest.eventCount) || manifest.eventCount < 1) throw new Error("Observability run " + name + " has no valid eventCount.");
-              const lines = fs.readFileSync(eventsFile, "utf8").split("\n").filter(Boolean);
-              if (lines.length !== manifest.eventCount) throw new Error("Observability run " + name + " event stream is incomplete.");
-              for (const line of lines) JSON.parse(line);
-            }
-            function files(dir, prefix = "") {
-              return fs.readdirSync(dir, { withFileTypes: true }).flatMap(x => {
-                const name = prefix ? prefix + "/" + x.name : x.name, full = path.join(dir, x.name);
-                if (x.isSymbolicLink()) throw new Error("Diagnostics contain a symbolic link: " + name);
-                if (x.isDirectory()) return files(full, name);
-                if (x.isFile()) return [name];
-                throw new Error("Diagnostics contain an unsupported entry: " + name);
-              }).sort();
-            }
-            const hash = crypto.createHash("sha256"), inventory = files(root);
-            for (const name of inventory) { hash.update(name + "\0"); hash.update(fs.readFileSync(path.join(root, name))); }
-            core.setOutput("digest", hash.digest("hex"));
-            core.setOutput("file_count", String(inventory.length));
-            core.setOutput("run_count", String(runs.length));
+        run: node scripts/verify-diagnostics.mjs --directory .output --report "$RUNNER_TEMP/cw-diagnostics.json"
       - name: Upload command diagnostics
         id: upload-diagnostics
         if: always() && steps.prepare.outcome == 'success' && steps.verify-diagnostics.outcome == 'success'
@@ -189,131 +138,62 @@ jobs:
       - name: Verify uploaded artifact contents
         id: verify-uploaded-diagnostics
         if: always() && steps.download-diagnostics.outcome == 'success'
-        uses: actions/github-script@v7
         env:
           ARTIFACT_DIRECTORY: ${{ runner.temp }}/cw-output-verified
-          EXPECTED_DIGEST: ${{ steps.verify-diagnostics.outputs.digest }}
-          EXPECTED_FILE_COUNT: ${{ steps.verify-diagnostics.outputs.file_count }}
-          EXPECTED_RUN_COUNT: ${{ steps.verify-diagnostics.outputs.run_count }}
-        with:
-          script: |
-            const fs = require("node:fs"), path = require("node:path"), crypto = require("node:crypto");
-            const root = process.env.ARTIFACT_DIRECTORY, runsDirectory = path.join(root, "runs");
-            if (!fs.existsSync(runsDirectory)) throw new Error("Uploaded artifact is missing its runs directory.");
-            const runs = fs.readdirSync(runsDirectory, { withFileTypes: true }).filter(x => x.isDirectory() && !x.isSymbolicLink()).map(x => x.name).sort();
-            if (!runs.length || runs.length !== Number(process.env.EXPECTED_RUN_COUNT)) throw new Error("Uploaded artifact run inventory differs from pre-upload diagnostics.");
-            for (const name of runs) {
-              const dir = path.join(runsDirectory, name), manifestFile = path.join(dir, "manifest.json"), eventsFile = path.join(dir, "events.jsonl");
-              for (const file of [manifestFile, eventsFile, path.join(dir, "command/stdout.log"), path.join(dir, "command/stderr.log")]) {
-                const stat = fs.lstatSync(file);
-                if (stat.isSymbolicLink() || !stat.isFile()) throw new Error("Uploaded artifact run " + name + " is missing a regular required file.");
-              }
-              const manifest = JSON.parse(fs.readFileSync(manifestFile, "utf8"));
-              if (!Array.isArray(manifest.storageErrors) || manifest.storageErrors.length) throw new Error("Uploaded artifact run " + name + " reports storage errors.");
-              if (!Number.isInteger(manifest.eventCount) || manifest.eventCount < 1) throw new Error("Uploaded artifact run " + name + " has no valid eventCount.");
-              const lines = fs.readFileSync(eventsFile, "utf8").split("\n").filter(Boolean);
-              if (lines.length !== manifest.eventCount) throw new Error("Uploaded artifact run " + name + " event stream is incomplete.");
-              for (const line of lines) JSON.parse(line);
-            }
-            function files(dir, prefix = "") {
-              return fs.readdirSync(dir, { withFileTypes: true }).flatMap(x => {
-                const name = prefix ? prefix + "/" + x.name : x.name, full = path.join(dir, x.name);
-                if (x.isSymbolicLink()) throw new Error("Uploaded diagnostics contain a symbolic link: " + name);
-                if (x.isDirectory()) return files(full, name);
-                if (x.isFile()) return [name];
-                throw new Error("Uploaded diagnostics contain an unsupported entry: " + name);
-              }).sort();
-            }
-            const hash = crypto.createHash("sha256"), inventory = files(root);
-            for (const name of inventory) { hash.update(name + "\0"); hash.update(fs.readFileSync(path.join(root, name))); }
-            if (hash.digest("hex") !== process.env.EXPECTED_DIGEST || inventory.length !== Number(process.env.EXPECTED_FILE_COUNT)) throw new Error("Downloaded artifact content differs from verified pre-upload diagnostics.");
-            core.setOutput("verified_files", String(inventory.length));
-            core.setOutput("verified_runs", String(runs.length));
-      - name: Report the CLI result and PR revision change
+        run: node scripts/verify-diagnostics.mjs --directory "$ARTIFACT_DIRECTORY" --compare "$RUNNER_TEMP/cw-diagnostics.json"
+      - name: Calculate command result
+        id: report
         if: always()
-        uses: actions/github-script@v7
         env:
           COMMAND_TEXT: ${{ steps.target.outputs.command_text }}
           SHA: ${{ steps.target.outputs.sha }}
-          PR_NUMBER: ${{ steps.target.outputs.pr_number }}
           RESULT_FILE: ${{ runner.temp }}/cw-command-result.json
+          REPORT_FILE: ${{ runner.temp }}/cw-command-report.json
           PREPARE_OUTCOME: ${{ steps.prepare.outcome }}
           EXECUTE_OUTCOME: ${{ steps.execute.outcome }}
           DIAGNOSTICS_OUTCOME: ${{ steps.verify-diagnostics.outcome }}
           UPLOAD_OUTCOME: ${{ steps.upload-diagnostics.outcome }}
           DOWNLOAD_OUTCOME: ${{ steps.download-diagnostics.outcome }}
           ARTIFACT_VERIFY_OUTCOME: ${{ steps.verify-uploaded-diagnostics.outcome }}
+          WORKFLOW_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/report-command.mjs
+      - name: Publish the result and PR revision change
+        if: always()
+        uses: actions/github-script@v7
+        env:
+          REPORT_FILE: ${{ runner.temp }}/cw-command-report.json
+          PR_NUMBER: ${{ steps.target.outputs.pr_number }}
+          SHA: ${{ steps.target.outputs.sha }}
         with:
           script: |
             const fs = require("node:fs");
-            let result = null;
-            try {
-              if (fs.existsSync(process.env.RESULT_FILE)) {
-                result = JSON.parse(fs.readFileSync(process.env.RESULT_FILE, "utf8"));
-              }
-            } catch {}
-            const diagnosticsRequired = process.env.PREPARE_OUTCOME === "success";
-            const diagnosticsOutcomes = [process.env.DIAGNOSTICS_OUTCOME, process.env.UPLOAD_OUTCOME, process.env.DOWNLOAD_OUTCOME, process.env.ARTIFACT_VERIFY_OUTCOME];
-            const diagnosticsSuccess = !diagnosticsRequired || diagnosticsOutcomes.every(outcome => outcome === "success");
-            const success = process.env.PREPARE_OUTCOME === "success" &&
-              process.env.EXECUTE_OUTCOME === "success" && diagnosticsSuccess && result?.status !== "failure";
-            const lines = [
-              "Command: " + process.env.COMMAND_TEXT,
-              "Revision: " + process.env.SHA,
-              "Result: " + (success ? "success" : "failure"),
-              "Diagnostics verification: " + process.env.DIAGNOSTICS_OUTCOME,
-              "Artifact upload: " + process.env.UPLOAD_OUTCOME,
-              "Artifact download: " + process.env.DOWNLOAD_OUTCOME,
-              "Downloaded artifact verification: " + process.env.ARTIFACT_VERIFY_OUTCOME
-            ];
+            let report;
+            try { report = JSON.parse(fs.readFileSync(process.env.REPORT_FILE, "utf8")); }
+            catch (error) {
+              core.setFailed("Could not read the command report: " + error.message);
+              return;
+            }
+            const lines = [...report.lines];
             if (process.env.PR_NUMBER) {
               try {
                 const pr = (await github.rest.pulls.get({
-                  owner: context.repo.owner,
-                  repo: context.repo.repo,
+                  owner: context.repo.owner, repo: context.repo.repo,
                   pull_number: Number(process.env.PR_NUMBER)
                 })).data;
-                const changed = pr.head.sha !== process.env.SHA;
-                lines.push("PR HEAD changed during execution: " + (changed ? "yes" : "no"));
-              } catch (error) {
-                core.warning("Could not read the latest PR head: " + error.message);
-              }
+                lines.push("PR HEAD changed during execution: " + (pr.head.sha !== process.env.SHA ? "yes" : "no"));
+              } catch (error) { core.warning("Could not read the latest PR head: " + error.message); }
             }
-            if (result?.operation) {
-              lines.push("Operation: " + result.operation);
-            }
-            if (result?.application?.id) {
-              lines.push("Application: " + result.application.id);
-            }
-            if (result?.data?.deployment?.url) {
-              lines.push("Deployment URL: " + result.data.deployment.url);
-            }
-            const runUrl = context.serverUrl + "/" + context.repo.owner + "/" +
-              context.repo.repo + "/actions/runs/" + context.runId;
-            lines.push("Workflow run: " + runUrl);
-            await core.summary
-              .addHeading("cw command " + (success ? "succeeded" : "failed"))
-              .addCodeBlock(lines.join("\n"))
-              .write();
+            const heading = "cw command " + (report.success ? "succeeded" : "failed");
+            await core.summary.addHeading(heading).addCodeBlock(lines.join("\n")).write();
             if (process.env.PR_NUMBER) {
               try {
-                const comment = [
-                  "### cw command " + (success ? "succeeded" : "failed"),
-                  "",
-                  ...lines.map(line => "- " + line)
-                ].join("\n");
                 await github.rest.issues.createComment({
-                  owner: context.repo.owner,
-                  repo: context.repo.repo,
+                  owner: context.repo.owner, repo: context.repo.repo,
                   issue_number: Number(process.env.PR_NUMBER),
-                  body: comment
+                  body: ["### " + heading, "", ...lines.map(line => "- " + line)].join("\n")
                 });
               } catch (error) {
-                core.setFailed(
-                  "Could not post the required PR result comment: " + error.message
-                );
+                core.setFailed("Could not post the required PR result comment: " + error.message);
               }
             }
-            if (!success) {
-              core.setFailed("The platform CLI command did not complete successfully.");
-            }
+            if (!report.success) core.setFailed("The platform CLI command did not complete successfully.");

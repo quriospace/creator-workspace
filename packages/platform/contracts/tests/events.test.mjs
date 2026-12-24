@@ -31,3 +31,18 @@ test("listener failures propagate to the publisher", async () => {
   bus.subscribe(() => { throw new Error("consumer failed"); });
   await assert.rejects(bus.publish({ type: "operation.failed", source: "test" }), /consumer failed/);
 });
+
+test("event creation freezes a clone without freezing caller-owned nested data", () => {
+  const input = { nested: { value: 1 }, list: [{ enabled: true }] };
+  const event = createPlatformEvent({ type: "operation.started", source: "test", data: input });
+  assert.equal(Object.isFrozen(event.data), true);
+  assert.equal(Object.isFrozen(event.data.nested), true);
+  assert.equal(Object.isFrozen(event.data.list[0]), true);
+  assert.equal(Object.isFrozen(input), false);
+  assert.equal(Object.isFrozen(input.nested), false);
+  assert.equal(Object.isFrozen(input.list[0]), false);
+  input.nested.value = 2;
+  input.list[0].enabled = false;
+  assert.equal(event.data.nested.value, 1);
+  assert.equal(event.data.list[0].enabled, true);
+});

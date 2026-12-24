@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Creator Workspace Output Inspector</title>
+<style>
+:root{color-scheme:light dark;font:14px/1.5 system-ui,sans-serif}body{max-width:1100px;margin:32px auto;padding:0 18px}h1{font-size:22px;margin:0 0 8px}p{color:GrayText;margin:4px 0 18px}.toolbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:18px 0}button,select,input{font:inherit}button,select{padding:6px 10px}#runs{display:grid;gap:12px}.run{border:1px solid color-mix(in srgb,CanvasText 22%,transparent);border-radius:8px;padding:14px}.run h2{font-size:16px;margin:0}.meta{color:GrayText;font-size:12px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin:10px 0}.stat{padding:8px;background:color-mix(in srgb,CanvasText 6%,Canvas);border-radius:5px}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:color-mix(in srgb,CanvasText 7%,Canvas);padding:10px;border-radius:5px;max-height:340px;overflow:auto}details{margin-top:10px}summary{cursor:pointer;font-weight:600}.event{padding:6px 0;border-top:1px solid color-mix(in srgb,CanvasText 15%,transparent)}.error{color:#d44}small{color:GrayText}
+</style>
+</head>
+<body>
+<h1>Creator Workspace Output Inspector</h1>
+<p>Choose the local <code>.output</code> folder. Files are read in this browser only; nothing is uploaded.</p>
+<div class="toolbar"><input id="folder" type="file" webkitdirectory multiple><select id="run" disabled><option value="">Select a run</option></select><button id="refresh" disabled>Refresh view</button></div>
+<div id="status" role="status">No output folder selected.</div>
+<div id="runs"></div>
+<script>
+(() => {
+  const folder=document.querySelector("#folder"),select=document.querySelector("#run"),refresh=document.querySelector("#refresh"),status=document.querySelector("#status"),root=document.querySelector("#runs");
+  let files=new Map(),runs=[];
+  const esc=s=>String(s??"");
+  const file=(prefix,suffix)=>[...files].find(([name])=>name.includes(prefix)&&name.endsWith(suffix))?.[1];
+  const read=async f=>f?await f.text():"";
+  const pretty=value=>JSON.stringify(value,null,2);
+  function node(tag,cls,text){const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el}
+  folder.addEventListener("change",()=>{
+    files=new Map([...folder.files].map(f=>[f.webkitRelativePath.replace(/^.*?\.output\//,""),f]));
+    runs=[...new Set([...files.keys()].map(p=>p.match(/^runs\/([^/]+)\//)?.[1]).filter(Boolean))].sort().reverse();
+    select.replaceChildren(new Option("Select a run",""),...runs.map(id=>new Option(id,id)));
+    select.disabled=!runs.length;refresh.disabled=!runs.length;
+    status.textContent=runs.length+" run(s) found. Select one to inspect.";
+    root.replaceChildren();
+    if(!runs.length)status.textContent="No runs/runs are visible. Select the .output folder itself.";
+  });
+  refresh.addEventListener("click",()=>render(select.value));
+  select.addEventListener("change",()=>render(select.value));
+  async function render(id){
+    root.replaceChildren();if(!id)return;
+    const prefix="runs/"+id+"/",manifestFile=file(prefix,"manifest.json"),eventsFile=file(prefix,"events.jsonl");
+    let manifest={},events=[];
+    try{manifest=JSON.parse(await read(manifestFile))}catch(e){status.textContent="Manifest could not be read: "+e.message;return}
+    try{events=(await read(eventsFile)).split(/\r?\n/).filter(Boolean).map(line=>JSON.parse(line))}catch(e){events=[{type:"parse.error",message:e.message}]}
+    status.textContent=(manifest.status||"unknown").toUpperCase()+" · "+events.length+" events · "+(manifest.storageErrors?.length||0)+" storage errors";
+    const card=node("section","run");card.append(node("h2","",manifest.command||id));card.append(node("div","meta",id+" · "+(manifest.startedAt||"start unknown")+" → "+(manifest.completedAt||"in progress")));
+    const stats=node("div","grid");
+    [["Status",manifest.status],["Duration",manifest.durationMs!=null?manifest.durationMs+" ms":"—"],["Events",manifest.eventCount??events.length],["Storage errors",manifest.storageErrors?.length??"missing"]].forEach(([k,v])=>{const s=node("div","stat");s.append(node("small","",k),node("div","",esc(v)));stats.append(s)});
+    card.append(stats);
+    if(manifest.storageErrors?.length){const e=node("pre","error",pretty(manifest.storageErrors));card.append(node("h3","","Storage errors"),e)}
+    const eventDetails=node("details");eventDetails.append(node("summary","","Event timeline ("+events.length+")"));
+    events.forEach(event=>{const item=node("div","event");item.append(node("strong","",event.type||"unknown"),node("div","meta",(event.timestamp||"")+" · "+(event.source||"")+" · "+(event.operationId||"")));if(event.data)item.append(node("pre","",pretty(event.data)));eventDetails.append(item)});card.append(eventDetails);
+    for(const [label,suffix] of [["Command stdout","command/stdout.log"],["Command stderr","command/stderr.log"],["Command result","command/result.json"]]){
+      const f=files.get(prefix+suffix);if(!f)continue;const d=node("details");d.append(node("summary","",label));const content=await read(f);d.append(node("pre","",suffix.endsWith(".json")?(()=>{try{return pretty(JSON.parse(content))}catch{return content}})():content));card.append(d)
+    }
+    const operationDirs=[...new Set([...files.keys()].filter(p=>p.startsWith(prefix+"operations/")).map(p=>p.slice((prefix+"operations/").length).split("/")[0]))];
+    if(operationDirs.length){const d=node("details");d.append(node("summary","","Operation logs/results ("+operationDirs.length+")"));for(const op of operationDirs){const sub=node("details");sub.append(node("summary","",op));for(const [label,suffix] of [["stdout","stdout.log"],["stderr","stderr.log"],["result","result.json"]]){const f=files.get(prefix+"operations/"+op+"/"+suffix);if(f){sub.append(node("h4","",label),node("pre","",await read(f)))}}d.append(sub)}card.append(d)}
+    root.append(card)
+  }
+})();
+</script>
+</body>
+</html>

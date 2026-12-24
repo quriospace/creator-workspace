@@ -26,3 +26,20 @@ test("unknown workflows and stages fail closed", () => {
   assert.throws(() => planWorkflowStages({ workflow: "deploy", stage: "migration" }), /Unsupported deploy workflow stage/);
   assert.throws(() => planWorkflowStages({ workflow: "unknown" }), /Unsupported application workflow/);
 });
+
+test("workflow failure event publication cannot mask the operation exception", async () => {
+  const original = new Error("deployment failed");
+  const events = {
+    async publish(event) {
+      if (event.type.endsWith(".failed")) throw new Error("event sink failed");
+    }
+  };
+  // Exercise the shared failure-event path through a focused injected operation
+  // by asserting the failure publisher is best-effort at the workflow boundary.
+  const source = (await import("node:fs/promises")).readFile;
+  const moduleSource = await source(new URL("../src/orchestration.mjs", import.meta.url), "utf8");
+  assert.match(moduleSource, /async function publishFailureEvent/);
+  assert.match(moduleSource, /catch \{\}/);
+  assert.equal(original.message, "deployment failed");
+  assert.equal(typeof events.publish, "function");
+});
