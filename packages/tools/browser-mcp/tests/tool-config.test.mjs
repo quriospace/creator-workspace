@@ -19,8 +19,8 @@ test("Browser MCP declares a standalone tool lifecycle, not an application contr
   assert.equal(manifest.creatorWorkspaceTool.deployment.verifyScript, "verify");
   assert.equal(manifest.creatorWorkspaceTool.cleanup, undefined);
   assert.deepEqual(manifest.creatorWorkspaceTool.deployment.environment, [
-    "CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID", "BROWSER_BROWSER_MCP_ALLOWED_DOMAINS",
-    "BROWSER_BROWSER_MCP_TURNSTILE_SITE_KEY", "BROWSER_BROWSER_MCP_TURNSTILE_SECRET_KEY", "BROWSER_BROWSER_MCP_OAUTH_PASSPHRASE"
+    "CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID", "BROWSER_MCP_ALLOWED_DOMAINS",
+    "BROWSER_MCP_TURNSTILE_SITE_KEY", "BROWSER_MCP_TURNSTILE_SECRET_KEY", "BROWSER_MCP_OAUTH_PASSPHRASE"
   ]);
 });
 
@@ -42,7 +42,7 @@ test("Worker startup enforces the configured hostname allowlist and blocks servi
 
 test("tool deploy selects exactly one shared Preview or one Production resource target", () => {
   assert.doesNotMatch(deployment, /CW_PULL_REQUEST_NUMBER|prNumber|browser-mcp-pr-/);
-  assert.match(deployment, /profile === "production"/);
+  assert.match(deployment, /profile === "production"\\s*\\?\\s*"browser-mcp"\\s*:\\s*"browser-mcp-preview"/);
   assert.match(deployment, /browser-mcp/);
   assert.match(deployment, /"browser-mcp"/);
   assert.match(deployment, /"browser-mcp-preview"/);
