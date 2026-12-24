@@ -55,16 +55,6 @@ function validateToolContract(manifest, relative) {
   const deployScript = scriptName(deployment.deployScript, manifest, relative + " deployment.deployScript");
   const verifyScript = scriptName(deployment.verifyScript, manifest, relative + " deployment.verifyScript", true);
   const deployEnvironment = environmentNames(deployment.environment || [], relative + " deployment.environment");
-  let cleanup;
-  if (contract.cleanup !== undefined) {
-    if (!contract.cleanup || typeof contract.cleanup !== "object" || Array.isArray(contract.cleanup)) {
-      throw new Error(relative + ": creatorWorkspaceTool.cleanup must be an object.");
-    }
-    cleanup = {
-      script: scriptName(contract.cleanup.script, manifest, relative + " cleanup.script"),
-      environment: environmentNames(contract.cleanup.environment || [], relative + " cleanup.environment")
-    };
-  }
   return Object.freeze({
     contractVersion: 1,
     id: contract.id,
@@ -76,8 +66,7 @@ function validateToolContract(manifest, relative) {
       deployScript,
       verifyScript,
       environment: Object.freeze(deployEnvironment)
-    }),
-    cleanup: cleanup ? Object.freeze(cleanup) : null
+    })
   });
 }
 

@@ -69,11 +69,11 @@ test("only command execution receives deployment and database credentials", () =
   assert.match(execute, /CLOUDFLARE_API_TOKEN: \$\{\{ secrets\.CLOUDFLARE_API_TOKEN \}\}/);
   assert.match(execute, /SUPABASE_SERVICE_ROLE_KEY: \$\{\{ secrets\.SUPABASE_SERVICE_ROLE_KEY \}\}/);
   assert.match(execute, /DATA_DATABASE_URL: \$\{\{ secrets\.DATA_DATABASE_URL \}\}/);
-  assert.ok(execute.includes("CW_PULL_REQUEST_NUMBER: ${{ steps.target.outputs.pr_number }}"));
   assert.ok(execute.includes("BROWSER_MCP_ALLOWED_DOMAINS: ${{ vars.BROWSER_MCP_ALLOWED_DOMAINS }}"));
-  assert.ok(execute.includes("BROWSER_MCP_TURNSTILE_SITE_KEY: ${{ vars.BROWSER_MCP_TURNSTILE_SITE_KEY }}"));
-  assert.ok(execute.includes("BROWSER_MCP_TURNSTILE_SECRET_KEY: ${{ secrets.BROWSER_MCP_TURNSTILE_SECRET_KEY }}"));
-  assert.ok(execute.includes("BROWSER_MCP_OAUTH_PASSPHRASE: ${{ secrets.BROWSER_MCP_OAUTH_PASSPHRASE }}"));
+  assert.ok(execute.includes("TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}"));
+  assert.ok(execute.includes("TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}"));
+  assert.ok(execute.includes("MCP_OAUTH_PASSPHRASE: ${{ secrets.MCP_OAUTH_PASSPHRASE }}"));
+  assert.doesNotMatch(execute, /CW_PULL_REQUEST_NUMBER|BROWSER_MCP_TURNSTILE|BROWSER_MCP_OAUTH/);
   assert.doesNotMatch(execute, /DEVELOPMENT_|PRODUCTION_/);
   assert.match(command, /Could not post the required PR result comment/);
 });

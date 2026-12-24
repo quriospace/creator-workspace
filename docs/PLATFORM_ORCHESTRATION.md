@@ -24,17 +24,16 @@ Every package must explicitly declare its validation metadata; the registry does
 
 ## Developer tool lifecycle
 
-A developer tool remains an independently owned package, outside contract-v2 application discovery and application deployment workflows. Its `creatorWorkspaceTool` declaration identifies its stable ID, optional dependency setup script, supported deployment profiles, preparation scripts, deployment/verification scripts and cleanup script. The tool registry validates the declaration; orchestration invokes the declared scripts through the shared cross-platform command runner with an explicit environment allowlist. Cloudflare API calls, OAuth/KV resource handling, Worker configuration and browser security policy remain inside `packages/tools/browser-mcp`.
+A developer tool remains an independently owned package, outside contract-v2 application discovery and application deployment workflows. Its `creatorWorkspaceTool` declaration identifies its stable ID, optional dependency setup script, supported deployment profiles, preparation scripts and deployment/verification scripts. The tool registry validates the declaration; orchestration invokes the declared scripts through the shared cross-platform command runner with an explicit environment allowlist. Cloudflare API calls, OAuth/KV resource handling, Worker configuration and browser security policy remain inside `packages/tools/browser-mcp`.
 
 The public command surface is:
 
 ```sh
 cw tools list
 cw tools deploy --tool browser-mcp --profile preview
-cw tools cleanup --tool browser-mcp --pull-request 42
 ```
 
-Browser MCP's deploy command runs dependency setup, tests, build, deploy and smoke verification. A PR number in `CW_PULL_REQUEST_NUMBER` selects an isolated PR Worker and OAuth KV namespace under the Preview profile. Without a PR number, Preview targets the shared Development service and Production targets a separate Production Worker/KV namespace. The generic command workflow supplies `CW_PULL_REQUEST_NUMBER` for PR comments and selects `CW_EXECUTION_PROFILE` from the GitHub Environment. PR cleanup is explicit through `cw tools cleanup`; no PR-close event or tool-specific workflow logic is used.
+Browser MCP's deploy command runs dependency setup, tests, build, deploy and smoke verification. There are exactly two persistent targets: Preview uses the shared Development Worker/KV namespace for both PR comments and non-main dispatches; Production uses a separate Worker/KV namespace for main dispatches. PR numbers do not affect resource naming or deployment selection. The generic command workflow selects `CW_EXECUTION_PROFILE` from the GitHub Environment. No per-PR resources or cleanup lifecycle exists.
 
 ## Named end-to-end workflows
 

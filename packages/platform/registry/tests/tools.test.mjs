@@ -12,7 +12,6 @@ const manifest = (id = "browser-mcp") => ({
   creatorWorkspaceTool: {
     contractVersion: 1, id, name: "Browser MCP", setupScript: "setup:dependencies",
     deployment: { profiles: ["preview"], prepareScripts: ["test", "build"], deployScript: "deploy", verifyScript: "verify", environment: ["CLOUDFLARE_API_TOKEN"] },
-    cleanup: { script: "cleanup", environment: ["CLOUDFLARE_API_TOKEN"] }
   },
   creatorWorkspaceValidation: { groups: { must: ["test", "build"] } }
 });

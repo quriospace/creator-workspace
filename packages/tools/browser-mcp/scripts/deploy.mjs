@@ -13,17 +13,15 @@ if (!["preview", "production"].includes(profile)) throw new Error("CW_EXECUTION_
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const token = required("CLOUDFLARE_API_TOKEN");
 const accountId = required("CLOUDFLARE_ACCOUNT_ID");
-const siteKey = required("BROWSER_MCP_TURNSTILE_SITE_KEY");
-const turnstileSecret = required("BROWSER_MCP_TURNSTILE_SECRET_KEY");
-const passphrase = required("BROWSER_MCP_OAUTH_PASSPHRASE");
+const siteKey = required("TURNSTILE_SITE_KEY");
+const turnstileSecret = required("TURNSTILE_SECRET_KEY");
+const passphrase = required("MCP_OAUTH_PASSPHRASE");
 const domains = parseAllowedDomains(required("BROWSER_MCP_ALLOWED_DOMAINS"));
-const prNumber = process.env.CW_PULL_REQUEST_NUMBER ? Number(process.env.CW_PULL_REQUEST_NUMBER) : null;
-if (prNumber !== null && profile !== "preview") throw new Error("PR-scoped Browser MCP deployments require the preview profile.");
-if (prNumber !== null && (!Number.isSafeInteger(prNumber) || prNumber < 1)) throw new Error("CW_PULL_REQUEST_NUMBER must be a positive integer.");
-if (passphrase.length < 32) throw new Error("BROWSER_MCP_OAUTH_PASSPHRASE must contain at least 32 characters.");
+if (passphrase.length < 32) throw new Error("MCP_OAUTH_PASSPHRASE must contain at least 32 characters.");
 
-const workerName = prNumber ? "creator-workspace-browser-mcp-pr-" + prNumber :
-  profile === "production" ? "creator-workspace-browser-mcp-production" : "creator-workspace-browser-mcp";
+const workerName = profile === "production"
+  ? "creator-workspace-browser-mcp-production"
+  : "creator-workspace-browser-mcp";
 const namespaceTitle = workerName + "-oauth";
 const namespace = await ensureKvNamespace({ token, accountId, title: namespaceTitle });
 const config = JSON.parse(await readFile(path.join(root, "wrangler.base.jsonc"), "utf8"));

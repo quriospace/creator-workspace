@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { resolveTool } from "@creator-workspace/platform-registry";
 import { publishPlatformEvent, runPlatformCommand } from "@creator-workspace/platform-contracts";
 
-const SAFE_ENVIRONMENT = ["PATH", "HOME", "SystemRoot", "TEMP", "TMP", "TMPDIR", "CI", "GITHUB_ACTIONS", "NODE_ENV", "RUNNER_TEMP", "SOURCE_COMMIT", "CW_EXECUTION_PROFILE", "CW_PULL_REQUEST_NUMBER"];
+const SAFE_ENVIRONMENT = ["PATH", "HOME", "SystemRoot", "TEMP", "TMP", "TMPDIR", "CI", "GITHUB_ACTIONS", "NODE_ENV", "RUNNER_TEMP", "SOURCE_COMMIT", "CW_EXECUTION_PROFILE"];
 
 function selectEnvironment(source, names, { test = false } = {}) {
   const selected = Object.fromEntries([...new Set([...SAFE_ENVIRONMENT, ...names])].filter(name =>
@@ -85,8 +85,7 @@ export async function deployTool({
       operation, status: "success", tool: tool.tool, profile, sourceCommit,
       deployment: Object.freeze({
         endpoint,
-        target: environment.CW_PULL_REQUEST_NUMBER ? "pull-request-preview" : profile === "production" ? "production" : "shared-development",
-        pullRequestNumber: environment.CW_PULL_REQUEST_NUMBER || null
+        target: profile === "production" ? "production" : "shared-preview"
       })
     });
     await publish(events, "operation.completed", operationId, { ...baseData, status: "success", endpoint });
@@ -95,47 +94,6 @@ export async function deployTool({
   } catch (error) {
     await publish(events, "operation.failed", operationId, { ...baseData, status: "failure", message: error?.message || String(error) });
     try { await onEvent?.({ phase: "failed", tool, operation, operationId, profile, error }); } catch {}
-    throw error;
-  }
-}
-
-/** Remove only the PR-scoped resources named by the selected tool's cleanup contract. */
-export async function cleanupTool({
-  workspaceRoot = process.cwd(), selector, pullRequestNumber,
-  environment = process.env, runner, platform = process.platform, events, onEvent
-} = {}) {
-  const tool = await resolveTool({ workspaceRoot, selector });
-  const cleanup = tool.contract.cleanup;
-  if (!cleanup) throw new Error("Tool " + tool.tool.id + " does not declare a cleanup operation.");
-  const number = Number(pullRequestNumber);
-  if (!Number.isSafeInteger(number) || number < 1) throw new Error("Tool cleanup requires a positive --pull-request number.");
-  const operation = "tools:cleanup";
-  const operationId = randomUUID();
-  const baseData = { operation, toolId: tool.tool.id, pullRequestNumber: number };
-  await publish(events, "operation.started", operationId, baseData);
-  await onEvent?.({ phase: "started", tool, operation, operationId, profile: "preview" });
-  try {
-    const result = runPlatformCommand("npm", ["--prefix", tool.root, "run", cleanup.script], {
-      cwd: workspaceRoot,
-      env: selectEnvironment({ ...environment, CW_PULL_REQUEST_NUMBER: String(number) }, cleanup.environment),
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"]
-    }, runner, platform);
-    for (const [stream, value] of [["stdout", result.stdout], ["stderr", result.stderr]]) {
-      if (value && String(value).length) await publish(events, "operation.output", operationId, {
-        operation, toolId: tool.tool.id, step: "cleanup", stream, chunk: String(value)
-      });
-    }
-    if (result.error || result.status !== 0) {
-      throw new Error(result.error?.message || "Tool cleanup exited " + result.status + ".", result.error ? { cause: result.error } : undefined);
-    }
-    const value = Object.freeze({ operation, status: "success", tool: tool.tool, pullRequestNumber: number });
-    await publish(events, "operation.completed", operationId, { ...baseData, status: "success" });
-    await onEvent?.({ phase: "completed", tool, operation, operationId, profile: "preview", result: value });
-    return value;
-  } catch (error) {
-    await publish(events, "operation.failed", operationId, { ...baseData, status: "failure", message: error?.message || String(error) });
-    try { await onEvent?.({ phase: "failed", tool, operation, operationId, profile: "preview", error }); } catch {}
     throw error;
   }
 }

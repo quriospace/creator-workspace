@@ -24,7 +24,6 @@ cw apps resolve --app <id-or-path> [--require-migrations] [--json] [--output-dir
 
 cw tools list [--json]
 cw tools deploy --tool <id> [--profile <preview|production>]
-cw tools cleanup --tool <id> --pull-request <number>
 
 cw validate packages [--group <name|all>] [--package <package-id>] [--env-file <path>]
   [--skip-dependents] [--contracts-only] [--json] [--result-file <path>] [--output-dir <path>]
@@ -138,17 +137,16 @@ Validation is explicitly invoked by an author through the CLI or GitHub command 
 
 ## Developer tools
 
-A tool package is registered through `creatorWorkspaceTool`, not the contract-v2 application manifest. The tool registry validates its lifecycle declaration; platform orchestration runs the declared setup, prepare, deploy, verify and cleanup scripts through the shared command runner.
+A tool package is registered through `creatorWorkspaceTool`, not the contract-v2 application manifest. The tool registry validates its lifecycle declaration; platform orchestration runs the declared setup, prepare, deploy and verify scripts through the shared command runner.
 
 ```sh
 cw tools list
 cw tools deploy --tool browser-mcp --profile preview
-cw tools cleanup --tool browser-mcp --pull-request 42
 ```
 
-Browser MCP supports `preview` and `production`. PR comments supply `CW_PULL_REQUEST_NUMBER` and deploy an isolated Worker/KV namespace with Development credentials. A manual dispatch from a non-main branch uses the Development environment and updates the shared Development Worker. A main-branch dispatch uses Production credentials and deploys a separate Production Worker/KV namespace. The workflow selects the environment and profile; the package owns resource naming and lifecycle. PR cleanup is an explicit `cw tools cleanup --tool browser-mcp --pull-request <number>` command, not an automatic workflow trigger.
+Browser MCP supports `preview` and `production` and has exactly two persistent Worker/KV targets. PR comments and manual dispatches from non-main branches use the shared Preview target with Development credentials; a main-branch dispatch uses the separate Production target with Production credentials. PR comments check out the exact latest PR head, but PR identity does not affect resource naming. There is no per-PR resource or cleanup lifecycle. The workflow selects the environment and profile; the package owns resource naming and deployment.
 
-The tool deploy command runs the package-declared isolated dependency setup, tests, build, deploy and post-deploy smoke verification. The profile defaults from `CW_EXECUTION_PROFILE`; an explicit `--profile` must match the selected GitHub Environment. The package setup script is also run before its declared package-validation checks. Tests/builds receive no deployment credentials; the deploy/cleanup scripts receive only their manifest-declared environment allowlist.
+The tool deploy command runs the package-declared isolated dependency setup, tests, build, deploy and post-deploy smoke verification. The profile defaults from `CW_EXECUTION_PROFILE`; an explicit `--profile` must match the selected GitHub Environment. The package setup script is also run before its declared package-validation checks. Tests/builds receive no deployment credentials; the deploy script receives only its manifest-declared environment allowlist.
 
 ## Build and test
 

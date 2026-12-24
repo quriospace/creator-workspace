@@ -30,8 +30,8 @@ export function parseArguments(argv) {
     index += 1;
   }
 
-  if (command === "tools" && !["list", "deploy", "cleanup"].includes(mode)) {
-    throw new Error("Tool command must be list, deploy or cleanup.");
+  if (command === "tools" && !["list", "deploy"].includes(mode)) {
+    throw new Error("Tool command must be list or deploy.");
   }
 
   const allowed = {
@@ -39,9 +39,7 @@ export function parseArguments(argv) {
     inspect: ["output-dir", "port"],
     tools: mode === "list" ? ["json", "result-file", "output-dir"] : mode === "deploy"
       ? ["tool", "profile", "json", "result-file", "env-file", "output-dir"]
-      : mode === "cleanup"
-        ? ["tool", "pull-request", "json", "result-file", "env-file", "output-dir"]
-        : null,
+      : null,
     validate: ["group", "package", "contracts-only", "json", "skip-dependents", "result-file", "env-file", "output-dir"],
     build: ["app", "all", "json", "result-file", "env-file", "output-dir"],
     test: ["app", "all", "json", "result-file", "env-file", "output-dir"],
@@ -64,9 +62,6 @@ export function parseArguments(argv) {
   }
   if (command === "tools" && mode !== "list" && !options.tool) {
     throw new Error("Tool commands require --tool <id>.");
-  }
-  if (command === "tools" && mode === "cleanup" && (!options["pull-request"] || !/^[1-9][0-9]*$/.test(options["pull-request"]))) {
-    throw new Error("Tool cleanup requires a positive --pull-request number.");
   }
   if (command === "tools" && mode === "list" && Object.keys(options).some(key => key !== "json" && key !== "result-file" && key !== "output-dir")) {
     throw new Error("tools list does not accept targeting options.");

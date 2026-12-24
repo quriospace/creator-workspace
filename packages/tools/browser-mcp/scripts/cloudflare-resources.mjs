@@ -30,13 +30,3 @@ export async function ensureKvNamespace({ token, accountId, title, fetcher = fet
   if (!created.result?.id) throw new Error("Cloudflare did not return an ID for the new KV namespace.");
   return created.result;
 }
-export async function deleteWorkerScript({ token, accountId, name, fetcher = fetch }) {
-  const result = await cloudflareRequest({ token, accountId, path: "/workers/scripts/" + encodeURIComponent(name), method: "DELETE", fetcher });
-  return !result.notFound;
-}
-export async function deleteKvNamespace({ token, accountId, title, fetcher = fetch }) {
-  const namespace = await findKvNamespace({ token, accountId, title, fetcher });
-  if (!namespace) return false;
-  const result = await cloudflareRequest({ token, accountId, path: "/storage/kv/namespaces/" + encodeURIComponent(namespace.id), method: "DELETE", fetcher });
-  return !result.notFound;
-}

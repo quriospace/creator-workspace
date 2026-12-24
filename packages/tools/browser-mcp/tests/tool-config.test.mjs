@@ -8,7 +8,6 @@ const manifest = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"
 const config = JSON.parse(readFileSync(path.join(root, "wrangler.base.jsonc"), "utf8"));
 const worker = readFileSync(path.join(root, "worker/index.mjs"), "utf8");
 const deployment = readFileSync(path.join(root, "scripts/deploy.mjs"), "utf8");
-const cleanup = readFileSync(path.join(root, "scripts/cleanup.mjs"), "utf8");
 
 test("Browser MCP declares a standalone tool lifecycle, not an application contract", () => {
   assert.equal(manifest.creatorWorkspace, undefined);
@@ -18,7 +17,11 @@ test("Browser MCP declares a standalone tool lifecycle, not an application contr
   assert.deepEqual(manifest.creatorWorkspaceTool.deployment.prepareScripts, ["test", "build"]);
   assert.equal(manifest.creatorWorkspaceTool.deployment.deployScript, "deploy");
   assert.equal(manifest.creatorWorkspaceTool.deployment.verifyScript, "verify");
-  assert.equal(manifest.creatorWorkspaceTool.cleanup.script, "cleanup");
+  assert.equal(manifest.creatorWorkspaceTool.cleanup, undefined);
+  assert.deepEqual(manifest.creatorWorkspaceTool.deployment.environment, [
+    "CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID", "BROWSER_MCP_ALLOWED_DOMAINS",
+    "TURNSTILE_SITE_KEY", "TURNSTILE_SECRET_KEY", "MCP_OAUTH_PASSPHRASE"
+  ]);
 });
 
 test("base Worker config declares Browser Run, Durable Object, OAuth KV and static assets", () => {
@@ -35,11 +38,9 @@ test("Worker startup enforces the configured hostname allowlist and blocks servi
   assert.match(worker, /serviceWorkers: "block"/);
 });
 
-test("tool deploy selects isolated PR Preview, shared Development or separate Production resources", () => {
-  assert.match(deployment, /CW_PULL_REQUEST_NUMBER/);
+test("tool deploy selects exactly one shared Preview or one Production resource target", () => {
+  assert.doesNotMatch(deployment, /CW_PULL_REQUEST_NUMBER|prNumber|browser-mcp-pr-/);
   assert.match(deployment, /profile === "production"/);
-  assert.match(deployment, /PR-scoped Browser MCP deployments require the preview profile/);
-  assert.match(deployment, /creator-workspace-browser-mcp-pr-/);
   assert.match(deployment, /creator-workspace-browser-mcp/);
   assert.match(deployment, /creator-workspace-browser-mcp-production/);
   assert.match(deployment, /ensureKvNamespace/);
@@ -50,9 +51,3 @@ test("tool deploy selects isolated PR Preview, shared Development or separate Pr
   assert.match(deployment, /deploy", "--config"/);
 });
 
-test("cleanup is idempotent and scoped to the supplied PR resources", () => {
-  assert.match(cleanup, /CW_EXECUTION_PROFILE === "production"/);
-  assert.match(cleanup, /creator-workspace-browser-mcp-pr-/);
-  assert.match(cleanup, /deleteWorkerScript/);
-  assert.match(cleanup, /deleteKvNamespace/);
-});

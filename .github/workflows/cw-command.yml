@@ -88,11 +88,8 @@ jobs:
           CW_RESULT_FILE: ${{ runner.temp }}/cw-command-result.json
           CW_OUTPUT_DIR: .output
           SOURCE_COMMIT: ${{ steps.target.outputs.sha }}
-          CW_PULL_REQUEST_NUMBER: ${{ steps.target.outputs.pr_number }}
           BROWSER_MCP_ALLOWED_DOMAINS: ${{ vars.BROWSER_MCP_ALLOWED_DOMAINS }}
-          BROWSER_MCP_TURNSTILE_SITE_KEY: ${{ vars.BROWSER_MCP_TURNSTILE_SITE_KEY }}
-          BROWSER_MCP_TURNSTILE_SECRET_KEY: ${{ secrets.BROWSER_MCP_TURNSTILE_SECRET_KEY }}
-          BROWSER_MCP_OAUTH_PASSPHRASE: ${{ secrets.BROWSER_MCP_OAUTH_PASSPHRASE }}
+          MCP_OAUTH_PASSPHRASE: ${{ secrets.MCP_OAUTH_PASSPHRASE }}
           CW_EXECUTION_PROFILE: ${{ (github.event_name == 'issue_comment' || github.ref != 'refs/heads/main') && 'preview' || 'production' }}
           APP_BASE_URL: ${{ vars.APP_BASE_URL }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

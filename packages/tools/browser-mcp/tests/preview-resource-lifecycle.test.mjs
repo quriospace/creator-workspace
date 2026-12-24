@@ -1,7 +1,40 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ensureKvNamespace, deleteKvNamespace, deleteWorkerScript } from "../scripts/cloudflare-resources.mjs";
-const response=(result,status=200)=>({status,ok:status>=200&&status<300,async json(){return{success:true,result};}});
-test("reuses a KV namespace already allocated to the PR",async()=>{const calls=[];const fetcher=async(url,options)=>{calls.push({url,options});return response([{id:"kv-existing",title:"browser-mcp-pr-12-oauth"}]);};const ns=await ensureKvNamespace({token:"t",accountId:"a",title:"browser-mcp-pr-12-oauth",fetcher});assert.equal(ns.id,"kv-existing");assert.equal(calls.length,1);});
-test("creates a dedicated KV namespace when the PR has none",async()=>{const calls=[];const fetcher=async(url,options)=>{calls.push({url,options});return options.method==="POST"?response({id:"kv-new",title:"browser-mcp-pr-13-oauth"}):response([]);};const ns=await ensureKvNamespace({token:"t",accountId:"a",title:"browser-mcp-pr-13-oauth",fetcher});assert.equal(ns.id,"kv-new");assert.equal(calls.length,2);assert.equal(calls[1].options.method,"POST");});
-test("deletes the PR Worker and its isolated KV namespace",async()=>{const calls=[];const fetcher=async(url,options)=>{calls.push({url,options});return url.includes("/storage/kv/namespaces?")?response([{id:"kv-delete",title:"browser-mcp-pr-14-oauth"}]):response({id:"deleted"});};assert.equal(await deleteWorkerScript({token:"t",accountId:"a",name:"browser-mcp-pr-14",fetcher}),true);assert.equal(await deleteKvNamespace({token:"t",accountId:"a",title:"browser-mcp-pr-14-oauth",fetcher}),true);assert.equal(calls[0].options.method,"DELETE");assert.equal(calls[1].options.method,"GET");assert.equal(calls[2].options.method,"DELETE");});
+import { ensureKvNamespace } from "../scripts/cloudflare-resources.mjs";
+
+const response = (result, status = 200) => ({
+  status, ok: status >= 200 && status < 300,
+  async json() { return { success: true, result }; }
+});
+
+test("reuses the persistent OAuth KV namespace for a deployment target", async () => {
+  const calls = [];
+  const fetcher = async (url, options) => {
+    calls.push({ url, options });
+    return response([{ id: "kv-preview", title: "creator-workspace-browser-mcp-oauth" }]);
+  };
+  const namespace = await ensureKvNamespace({
+    token: "token", accountId: "account",
+    title: "creator-workspace-browser-mcp-oauth", fetcher
+  });
+  assert.equal(namespace.id, "kv-preview");
+  assert.equal(calls.length, 1);
+  assert.match(calls[0].url, /storage\/kv\/namespaces/);
+});
+
+test("creates the persistent OAuth KV namespace when it does not exist", async () => {
+  const calls = [];
+  const fetcher = async (url, options) => {
+    calls.push({ url, options });
+    return options.method === "POST"
+      ? response({ id: "kv-production", title: "creator-workspace-browser-mcp-production-oauth" })
+      : response([]);
+  };
+  const namespace = await ensureKvNamespace({
+    token: "token", accountId: "account",
+    title: "creator-workspace-browser-mcp-production-oauth", fetcher
+  });
+  assert.equal(namespace.id, "kv-production");
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].options.method, "POST");
+});

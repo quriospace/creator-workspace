@@ -1,6 +1,6 @@
 import path from "node:path";
 import { discoverTools } from "@creator-workspace/platform-registry";
-import { deployTool, cleanupTool } from "@creator-workspace/platform-orchestration";
+import { deployTool } from "@creator-workspace/platform-orchestration";
 import { appendOperationEvent } from "../operation-journal.mjs";
 import { output, outputToolSummary, writeResult } from "../runtime.mjs";
 
@@ -13,17 +13,8 @@ export async function runToolsCommand({ parsed, workspaceRoot, environment, stat
     output(rows, parsed.options.json);
     return result;
   }
-  if (parsed.mode === "cleanup") {
-    if (environment.CW_EXECUTION_PROFILE === "production") {
-      throw new Error("Tool Preview cleanup cannot use the Production execution environment.");
-    }
-    const activePullRequest = environment.CW_PULL_REQUEST_NUMBER;
-    if (activePullRequest && Number(activePullRequest) !== Number(parsed.options["pull-request"])) {
-      throw new Error("A PR comment may clean up only its own Browser MCP Preview.");
-    }
-  }
-  const operation = parsed.mode === "deploy" ? "tools:deploy" : "tools:cleanup";
-  state.operation = parsed.mode === "deploy" ? "deploy" : "cleanup";
+  const operation = "tools:deploy";
+  state.operation = "deploy";
   const profile = parsed.options.profile || environment.CW_EXECUTION_PROFILE || "preview";
   state.profile = profile;
   state.sourceCommit = environment.SOURCE_COMMIT || null;
@@ -49,15 +40,10 @@ export async function runToolsCommand({ parsed, workspaceRoot, environment, stat
     }
     if (event.phase === "failed") state.activeOperationId = null;
   };
-  const result = parsed.mode === "deploy"
-    ? await deployTool({
-      workspaceRoot, selector: parsed.options.tool, profile,
-      environment, events, onEvent
-    })
-    : await cleanupTool({
-      workspaceRoot, selector: parsed.options.tool,
-      pullRequestNumber: parsed.options["pull-request"], environment, events, onEvent
-    });
+  const result = await deployTool({
+    workspaceRoot, selector: parsed.options.tool, profile,
+    environment, events, onEvent
+  });
   await writeResult(parsed.options["result-file"], result);
   outputToolSummary(result, parsed.options.json);
   return result;
