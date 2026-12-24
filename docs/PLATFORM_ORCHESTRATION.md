@@ -11,9 +11,9 @@
 
 Git/GitHub is not a platform package. Registry and orchestration do not inspect branches, commits, PRs, actors or GitHub events.
 
-## Repository validation
+## Repository-level tests
 
-Repository-owned workflow and cross-package integration tests are separate from package validation and are invoked with `cw validate repository`. Package validation remains scoped to packages and their declared validation groups.
+Repository-owned integration and workflow contract tests are run by the root `npm test` script. The platform CLI validates package declarations and package-owned checks through `cw validate packages`; there is no separate repository-validation CLI command.
 
 ## Package validation
 

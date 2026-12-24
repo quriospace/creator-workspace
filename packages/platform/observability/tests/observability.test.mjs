@@ -48,6 +48,8 @@ test("persists command and operation events, output, results and a finalized man
     const operationDirectory = (await readdir(path.join(run.directory, "operations")))[0];
     const operationResult = JSON.parse(await readFile(path.join(run.directory, "operations", operationDirectory, "result.json"), "utf8"));
     assert.equal(manifest.status, "success");
+    assert.deepEqual(manifest.storageErrors, []);
+    assert.equal(manifest.eventCount, 5);
     assert.equal(manifest.operations[0].status, "success");
     assert.equal(manifest.artifacts.length, 1);
     assert.deepEqual(commandResult, { status: "success" });
