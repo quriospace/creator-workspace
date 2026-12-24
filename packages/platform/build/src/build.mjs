@@ -2,14 +2,15 @@ import path from "node:path";
 import { createHash } from "node:crypto";
 import { lstat, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { realpathSync } from "node:fs";
-import { spawnSync } from "node:child_process";
+
 import {
   readApplicationManifest,
   resolveWithin,
   createOperationRequest,
   createArtifactDescriptor,
   createOperationResult,
-  publishPlatformEvent
+  publishPlatformEvent,
+  runPlatformCommand
 } from "@creator-workspace/platform-contracts";
 
 const MANIFEST_NAME = ".creator-workspace/artifact.json";
@@ -148,14 +149,15 @@ export async function verifyArtifactManifest(applicationRoot, {
   }
   return Object.freeze(manifest);
 }
-export async function buildApplication({
+async function buildApplicationInternal(options = {}, lifecycle = {}) {
+  const {
   applicationDirectory = process.cwd(),
   environment = process.env,
   sourceCommit = environment.SOURCE_COMMIT || null,
-  runner = spawnSync,
+  runner,
   operationId,
   events
-} = {}) {
+  } = options;
   const request = createOperationRequest({
     operation: "build",
     applicationDirectory: path.resolve(applicationDirectory),
@@ -171,7 +173,8 @@ export async function buildApplication({
     operationId,
     data: { operation: "build", applicationId: app.application.id }
   });
-  const result = runner(command.command, command.args || [], {
+  lifecycle.started = true;
+  const result = runPlatformCommand(command.command, command.args || [], {
     cwd: app.root,
     env: buildEnv(command.environment, sourceCommit, environment),
     encoding: "utf8",
@@ -233,4 +236,15 @@ export async function buildApplication({
     data: { operation: "build", applicationId: app.application.id, status: "success" }
   });
   return operationResult;
+}
+
+
+export async function buildApplication(options = {}) {
+  let started = false;
+  const lifecycle = { get started() { return started; }, set started(value) { started = value; } };
+  try { return await buildApplicationInternal(options, lifecycle); }
+  catch (error) {
+    if (started) { try { await publishPlatformEvent(options.events, { type: "operation.failed", source: "platform-build", operationId: options.operationId, data: { operation: "build", message: error?.message || String(error) } }); } catch {} }
+    throw error;
+  }
 }

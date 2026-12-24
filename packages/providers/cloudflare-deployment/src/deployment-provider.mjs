@@ -1,9 +1,9 @@
 import path from "node:path";
 import os from "node:os";
 import { createRequire } from "node:module";
-import { spawnSync } from "node:child_process";
+
 import { access, lstat, readFile, writeFile, mkdtemp, rm, rmdir } from "node:fs/promises";
-import { resolveWithin, publishPlatformEvent } from "@creator-workspace/platform-contracts";
+import { resolveWithin, publishPlatformEvent, runPlatformCommand } from "@creator-workspace/platform-contracts";
 
 function bindingNames(value, label) {
   if (value === undefined) return [];
@@ -24,7 +24,7 @@ async function runWrangler(run, nodePath, entry, args, options, {
   operationId,
   applicationId
 } = {}) {
-  const result = run(nodePath, [entry, ...args], options);
+  const result = runPlatformCommand(nodePath, [entry, ...args], options, run);
   if (result.error) throw result.error;
   if (!quiet) {
     for (const [stream, value] of [["stdout", result.stdout], ["stderr", result.stderr]]) {
@@ -179,7 +179,7 @@ async function validateWranglerPaths(appRoot, configPath, manifest) {
   }
   if (config.build?.cwd !== undefined) resolveWithin(appRoot, config.build.cwd, "Wrangler build cwd");
 }
-export async function createDeploymentProvider({ wranglerEntry, run = spawnSync } = {}) {
+export async function createDeploymentProvider({ wranglerEntry, run } = {}) {
   if (!wranglerEntry) wranglerEntry = createRequire(import.meta.url).resolve("wrangler");
   return Object.freeze({
     async deploy({

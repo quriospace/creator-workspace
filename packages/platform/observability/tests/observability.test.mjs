@@ -141,3 +141,6 @@ test("uses concise readable package identifiers in observability paths", async (
     assert.ok(paths.every(file => !file.includes("_creator-workspace_")));
   } finally { await run.close(); }
 });
+
+
+test("finalization publishes exactly one terminal command event", async () => { const files = new Map(); const run = await createPlatformObservability({ command: "test", runId: "one-terminal-123", store: { async writeFile(file, content, { append = false } = {}) { files.set(file, (append ? files.get(file) || "" : "") + content); } } }); try { await run.finalize({ status: "success" }); const events = files.get(run.runPath + "/events.jsonl").trim().split("\n").map(line => JSON.parse(line)); assert.equal(events.filter(event => event.type === "command.completed" || event.type === "command.failed").length, 1); const manifest = JSON.parse(files.get(run.runPath + "/manifest.json")); assert.equal(manifest.eventCount, events.length); } finally { await run.close(); } });

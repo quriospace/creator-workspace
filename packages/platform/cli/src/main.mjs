@@ -100,15 +100,12 @@ async function createCommandEvents(parsed, workspaceRoot, environment) {
 }
 
 async function closeCommandEvents(context) {
-  if (context.manager) {
-    await context.manager.close();
-    if (context.manager.storageErrors.length) {
-      throw new Error("Required command diagnostics could not be persisted: " +
-        context.manager.storageErrors.join("; "));
-    }
-  } else {
-    context.events.close();
-  }
+  try {
+    if (context.manager) {
+      await context.manager.close();
+      if (context.manager.storageErrors.length) { process.stderr.write("[cw] Required command diagnostics could not be persisted: " + context.manager.storageErrors.join("; ") + "\n"); process.exitCode = 1; }
+    } else context.events.close();
+  } catch (error) { process.stderr.write("[cw] Command diagnostics cleanup failed: " + safeMessage(error) + "\n"); process.exitCode = 1; }
 }
 
 export async function runCli(argv = process.argv.slice(2), { cwd = process.cwd(), environment: baseEnvironment = process.env } = {}) {

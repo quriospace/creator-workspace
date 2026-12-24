@@ -57,7 +57,7 @@ export async function runApplicationWorkflow({
       await onEvent?.({ phase: "started", application, workflow, stage, operation: name, operationId });
       try {
         const result = await OPERATIONS[name](options);
-        if (name === "deploy" && result?.data?.deployment?.url) operationEnvironment.APP_BASE_URL = result.data.deployment.url;
+        if (name === "deploy" && result?.data?.deployment?.url) { const deployedUrl = result.data.deployment.url; operationEnvironment.APP_BASE_URL = deployedUrl; operationEnvironment[application.application.id.toUpperCase().replace(/-/g, "_") + "_APP_BASE_URL"] = deployedUrl; }
         await publishPlatformEvent(events, { type: "workflow.operation.completed", source: "platform-orchestration", operationId, data: { workflow, stage, operation: name, applicationId: application.application.id, status: result.status } });
         await onEvent?.({ phase: "completed", application, workflow, stage, operation: name, operationId, result });
         results.push(Object.freeze({ operation: name, operationId, result }));

@@ -126,9 +126,9 @@ export async function createPlatformObservability({
 
   const unsubscribe = bus.subscribe(async event => {
     const safeEvent = sanitize(event, redact);
-    eventCount += 1;
-    await persist("events.jsonl", JSON.stringify(safeEvent) + "\n", { append: true });
-    await persist("command/events.jsonl", JSON.stringify(safeEvent) + "\n", { append: true });
+    const eventWritten = await persist("events.jsonl", JSON.stringify(safeEvent) + "\n", { append: true });
+    const commandEventWritten = await persist("command/events.jsonl", JSON.stringify(safeEvent) + "\n", { append: true });
+    if (eventWritten && commandEventWritten) eventCount += 1;
 
     const key = operationKey(event);
     if (key) {
@@ -231,32 +231,13 @@ export async function createPlatformObservability({
     async finalize({ status = "success", result, error } = {}) {
       if (finalized) return false;
       if (!["success", "failure", "cancelled"].includes(status)) throw new TypeError("Run status must be success, failure or cancelled.");
-      const completedAt = new Date().toISOString();
-      await bus.publish({
-        type: status === "success" ? "command.completed" : "command.failed",
-        source: "platform-observability", correlationId: runId,
-        data: { command: command.trim(), runId, status, ...(error ? { message: redact(error?.message || error) } : {}) }
-      });
       if (result !== undefined) await writeResult("command/result.json", result);
-      let finalStatus = storageErrors.length ? "failure" : status;
-      if (finalStatus === "failure" && status === "success") {
-        await bus.publish({ type: "command.failed", source: "platform-observability", correlationId: runId,
-          data: { command: command.trim(), runId, status: "failure", message: "Required command diagnostics could not be persisted." } });
-      }
-      const manifest = () => ({
-        schemaVersion: 1, runId, command: command.trim(), metadata: sanitize(metadata, redact),
-        startedAt, completedAt, durationMs: Date.parse(completedAt) - Date.parse(startedAt),
-        status: finalStatus, eventCount,
-        operations: [...operations.values()].map(record => sanitize(record, redact)),
-        artifacts: sanitize(artifacts, redact), storageErrors: [...storageErrors]
-      });
-      let manifestWritten = await persist("manifest.json", serialize(manifest(), redact));
-      if (!manifestWritten) {
-        finalStatus = "failure";
-        await bus.publish({ type: "command.failed", source: "platform-observability", correlationId: runId,
-          data: { command: command.trim(), runId, status: "failure", message: "The final command manifest could not be persisted." } });
-        manifestWritten = await persist("manifest.json", serialize(manifest(), redact));
-      }
+      const finalStatus = storageErrors.length ? "failure" : status;
+      const completedAt = new Date().toISOString();
+      await bus.publish({ type: finalStatus === "success" ? "command.completed" : "command.failed", source: "platform-observability", correlationId: runId,
+        data: { command: command.trim(), runId, status: finalStatus, ...(error ? { message: redact(error?.message || error) } : storageErrors.length ? { message: "Required command diagnostics could not be persisted." } : {}) } });
+      const manifest = { schemaVersion: 1, runId, command: command.trim(), metadata: sanitize(metadata, redact), startedAt, completedAt, durationMs: Date.parse(completedAt) - Date.parse(startedAt), status: storageErrors.length ? "failure" : finalStatus, eventCount, operations: [...operations.values()].map(record => sanitize(record, redact)), artifacts: sanitize(artifacts, redact), storageErrors: [...storageErrors] };
+      const manifestWritten = await persist("manifest.json", serialize(manifest, redact));
       finalized = true;
       return finalStatus === "success" && manifestWritten && storageErrors.length === 0;
     },
