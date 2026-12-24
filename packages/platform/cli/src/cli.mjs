@@ -32,6 +32,7 @@ export function parseArguments(argv) {
 
   const allowed = {
     apps: mode === "list" ? ["json", "output-dir"] : mode === "resolve" ? ["app", "json", "require-migrations", "output-dir"] : null,
+    inspect: ["output-dir", "port"],
     validate: ["group", "package", "contracts-only", "json", "skip-dependents", "result-file", "env-file", "output-dir"],
     build: ["app", "all", "json", "result-file", "env-file", "output-dir"],
     test: ["app", "all", "json", "result-file", "env-file", "output-dir"],

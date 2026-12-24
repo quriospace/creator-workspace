@@ -1,0 +1,51 @@
+name: Deploy browser MCP preview
+on:
+  issue_comment:
+    types: [created]
+permissions:
+  contents: read
+  pull-requests: read
+jobs:
+  authorize:
+    if: ${{ github.event.issue.pull_request && github.event.comment.body == '/deploy-browser-mcp-preview' && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) }}
+    runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      pr_number: ${{ steps.target.outputs.pr_number }}
+      head_sha: ${{ steps.target.outputs.head_sha }}
+      base_sha: ${{ steps.target.outputs.base_sha }}
+      merge_sha: ${{ steps.target.outputs.merge_sha }}
+    steps:
+      - id: target
+        name: Authorize same-repository PR and capture exact revision tuple
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const repo={owner:context.repo.owner,repo:context.repo.repo};
+            const {data:pr}=await github.rest.pulls.get({...repo,pull_number:context.issue.number});
+            const full=context.repo.owner+"/"+context.repo.repo;
+            if(pr.state!=="open"||pr.merged||pr.base.ref!=="main"||pr.base.repo?.full_name!==full||pr.head.repo?.full_name!==full)throw new Error("Browser MCP Preview requires an open same-repository PR targeting main.");
+            if(!pr.merge_commit_sha||pr.mergeable!==true)throw new Error("Browser MCP Preview requires a current mergeable PR revision.");
+            const fresh=(await github.rest.pulls.get({...repo,pull_number:pr.number})).data;
+            if(fresh.head.sha!==pr.head.sha||fresh.base.sha!==pr.base.sha||fresh.merge_commit_sha!==pr.merge_commit_sha)throw new Error("PR revision changed during authorization.");
+            core.setOutput("pr_number",String(pr.number));
+            core.setOutput("head_sha",pr.head.sha);
+            core.setOutput("base_sha",pr.base.sha);
+            core.setOutput("merge_sha",pr.merge_commit_sha);
+  deploy:
+    needs: authorize
+    uses: ./.github/workflows/run-deploy-browser-mcp.yml
+    permissions:
+      checks: read
+      contents: read
+      pull-requests: read
+    with:
+      profile: preview
+      source_ref: ${{ needs.authorize.outputs.merge_sha }}
+      deployment_ref: main
+      pull_request_number: ${{ fromJSON(needs.authorize.outputs.pr_number) }}
+      expected_head: ${{ needs.authorize.outputs.head_sha }}
+      expected_base: ${{ needs.authorize.outputs.base_sha }}
+      expected_merge: ${{ needs.authorize.outputs.merge_sha }}

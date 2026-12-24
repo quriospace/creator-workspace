@@ -117,6 +117,14 @@ test("parses named workflow commands and security-separated stages", () => {
   assert.equal(parseArguments(["workflow", "migrate", "apply", "--app", "idea-garden"]).mode, "migrate:apply");
 });
 
+test("parses the local observability inspector command", () => {
+  assert.deepEqual(parseArguments(["inspect"]), { command: "inspect", mode: undefined, options: {} });
+  assert.deepEqual(parseArguments(["inspect", "--output-dir", ".output", "--port", "4321"]), {
+    command: "inspect", mode: undefined, options: { "output-dir": ".output", port: "4321" }
+  });
+  assert.throws(() => parseArguments(["inspect", "--dry-run"]), /Unsupported option/);
+});
+
 test("rejects an explicit profile that conflicts with the selected execution environment", async () => {
   const previous = process.exitCode;
   try {

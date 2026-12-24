@@ -75,6 +75,9 @@ jobs:
           node-version: 22
       - name: Install the declared workspace dependency graph
         run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Install isolated Browser MCP dependencies for package validation
+        if: ${{ contains(steps.target.outputs.command_text, 'validate packages') }}
+        run: npm install --prefix packages/tools/browser-mcp --no-audit --no-fund
       - name: Let the platform CLI parse the command and resolve its application dependencies
         id: prepare
         env:

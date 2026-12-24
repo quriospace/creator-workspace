@@ -84,3 +84,7 @@ The deployment commands run the selected application's Preview `prepare -> deplo
 ## Runner
 
 The workflow uses repository variable `PREFERRED_RUNNER` when set, otherwise `ubuntu-latest`. Its Node-based helper scripts are covered by root tests and do not require a separate workflow edit when their verification rules change. Self-hosted runners must be isolated and clean between jobs.
+
+## Browser MCP developer service
+
+Browser MCP has a separate, deliberately narrow deployment lifecycle because it deploys an independently usable developer tool rather than an application. The shared Development service is manually dispatched from `main` with explicit confirmation. PR Preview deployment is initiated by an authorized `/deploy-browser-mcp-preview` comment on a same-repository PR targeting `main`; it builds and tests the exact merge revision without credentials, then deploys with trusted `main` configuration and Development credentials. Each PR receives isolated Worker and OAuth KV resources, which are removed when the PR closes. There is no Production Browser MCP deployment path. See [Browser MCP service direction](BROWSER_EXECUTION_DIRECTION.md).

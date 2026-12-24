@@ -140,6 +140,25 @@ export async function runCli(argv = process.argv.slice(2), { cwd = process.cwd()
       }
     }
     parsed = parseArguments(argv);
+    if (parsed.command === "inspect") {
+      const outputDirectory = parsed.options["output-dir"] || baseEnvironment.CW_OUTPUT_DIR || ".output";
+      const port = parsed.options.port === undefined ? 4173 : Number(parsed.options.port);
+      const viewer = await startObservabilityViewer({ workspaceRoot: cwd, outputDirectory, port });
+      process.stdout.write("Observability inspector: " + viewer.url + "\nPress Ctrl+C to stop.\n");
+      await new Promise(resolve => {
+        let stopping = false;
+        const stop = async () => {
+          if (stopping) return;
+          stopping = true;
+          process.off("SIGINT", stop);
+          process.off("SIGTERM", stop);
+          try { await viewer.close(); } finally { resolve(); }
+        };
+        process.once("SIGINT", stop);
+        process.once("SIGTERM", stop);
+      });
+      return;
+    }
     if (parsed.command === "validate") {
       const environment = await loadEnvironment({
         envFile: parsed.options["env-file"],

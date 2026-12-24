@@ -1,0 +1,23 @@
+name: Deploy browser MCP development
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_development:
+        description: Confirm deployment of the shared Development Browser MCP service
+        required: true
+        type: boolean
+        default: false
+permissions: {}
+jobs:
+  deploy:
+    if: ${{ github.ref == 'refs/heads/main' }}
+    uses: ./.github/workflows/run-deploy-browser-mcp.yml
+    permissions:
+      checks: read
+      contents: read
+      pull-requests: read
+    with:
+      profile: development
+      source_ref: ${{ github.sha }}
+      deployment_ref: ${{ github.sha }}
+      confirm_development: ${{ inputs.confirm_development }}

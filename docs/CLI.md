@@ -10,7 +10,10 @@ Install the repository workspace dependency graph from the repository root befor
 
 ```sh
 npm ci --ignore-scripts --no-audit --no-fund
+npm install --prefix packages/tools/browser-mcp --no-audit --no-fund
 ```
+
+Browser MCP is an independently installed developer tool and is excluded from the root npm workspace install to keep its Cloudflare/Playwright toolchain isolated. Install its dependencies before running full package validation locally.
 
 Do not install providers from inside deployment or migration operations. The package manager resolves and installs declared dependencies before the operation starts.
 

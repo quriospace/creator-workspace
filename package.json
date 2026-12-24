@@ -5,7 +5,8 @@
   "type": "module",
   "workspaces": [
     "packages/*",
-    "packages/*/*"
+    "packages/*/*",
+    "!packages/tools/browser-mcp"
   ],
   "packageManager": "npm@10.9.2",
   "engines": {
