@@ -64,10 +64,24 @@ Root operational entry points live directly under `scripts/` with no nested help
 ```sh
 npm test
 npm run validate
+npm run cw -- apps list
+npm run cw:validate -- --group all
+npm run cw:test -- --app idea-garden
+npm run cw:workflow -- deploy --app idea-garden --profile preview
 npm run deploy:idea-garden
 npm run deploy:idea-garden:dry-run
 npm run deploy:identity-hub
 npm run deploy:identity-hub:dry-run
+```
+
+The root `cw` script forwards every public CLI command to the installed platform CLI. Use `npm run cw -- <complete-cw-command>` for any command or use a family shortcut (`cw:apps`, `cw:validate`, `cw:build`, `cw:test`, `cw:test:live`, `cw:deploy`, `cw:migrate`, `cw:workflow`). Pass CLI arguments after `--`, for example:
+
+```sh
+npm run cw:apps -- list --json
+npm run cw:validate -- --group browser
+npm run cw:test:live -- --app idea-garden --profile preview
+npm run cw:workflow -- deploy --app idea-garden --profile preview
+npm run cw:migrate -- plan --app idea-garden --profile preview
 ```
 
 - `npm test` runs the root-level test files directly under `tests/`.
@@ -133,7 +147,9 @@ cw test:live --app idea-garden --profile preview
 cw test:live --app idea-garden --profile production
 ```
 
-Live tests require an explicit profile and a deployed HTTPS application. The selected application supplies its live test entry point.
+Live tests require an explicit profile and a deployed HTTPS application. A standalone `cw test:live` call must receive the target URL through `<APPLICATION_ID>_APP_BASE_URL` or the compatibility variable `APP_BASE_URL`. For example, `IDEA_GARDEN_APP_BASE_URL` or `APP_BASE_URL` must contain an HTTPS URL. This is for verifying an already-deployed target.
+
+For the normal end-to-end deployment path, use `cw workflow deploy` (or the root `deploy:idea-garden` / `deploy:identity-hub` shortcut). The workflow runs local tests, builds, deploys, captures the URL returned by the deployment provider, and passes that URL directly into live verification. It does not require a separately configured static `APP_BASE_URL`. A low-level `cw deploy` command performs only the deploy operation; it does not implicitly run the live test.
 
 ## Deployment
 

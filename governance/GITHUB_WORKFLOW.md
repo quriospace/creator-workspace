@@ -8,7 +8,7 @@ GitHub Actions is a thin execution adapter for the platform CLI. It chooses the 
 | --- | --- | --- |
 | `.github/workflows/cw-command.yml` | PR issue comments beginning with `cw ` or `/cw `; explicit manual `workflow_dispatch` | Check out the exact requested revision, select Development or Production, install workspace dependencies and invoke the requested CLI command. |
 
-There are no automatic package-validation workflows and no `pull_request` or `push` validation triggers. A PR commit or push to `main` does not automatically run package checks. Authors choose which command and validation group to run. An explicit `cw validate packages` command first invokes the shared root-test runner (scripts/run-root-tests.mjs), then checks every package's `must` group; `--group all` explicitly adds every declared group. The runner uses exact command-token matching and is shared with the local npm run validate sequence. Other commands skip root tests.
+There are no automatic package-validation workflows and no `pull_request` or `push` validation triggers. A PR commit or push to `main` does not automatically run package checks. Authors choose which command and validation group to run. An explicit `cw validate packages` command validates package declarations and selected package checks; `--group all` adds every declared group. It does not run root tests. Run `npm test` for root integration tests or `npm run validate` for root tests followed by required package validation. Other `cw` commands execute only the requested operation.
 
 No separate deploy, migration or package-validation workflow is maintained. Those operations are invoked as ordinary `cw` commands.
 
@@ -28,6 +28,8 @@ cw workflow migrate plan --app idea-garden --profile preview
 ```
 
 Manual dispatch accepts the same command text from **Actions → Run cw command → Run workflow**. It runs only the requested command; it does not add an implicit validation stage.
+
+Use `cw workflow deploy` for the complete Preview lifecycle (`test -> build -> deploy -> live verify`). The orchestration passes the deployment provider's returned HTTPS URL directly to the live-test operation. A standalone `cw test:live` command verifies an existing deployment and therefore requires `IDEA_GARDEN_APP_BASE_URL` / `IDENTITY_HUB_APP_BASE_URL` or `APP_BASE_URL` to be configured. A missing standalone target URL does not indicate a deployment failure.
 
 See the complete [CLI reference](../docs/CLI.md) for all command combinations and options.
 
@@ -71,6 +73,8 @@ The root npm scripts call the public `cw` CLI directly. They are local convenien
 ```sh
 npm test
 npm run validate
+npm run cw -- apps list
+npm run cw:workflow -- deploy --app idea-garden --profile preview
 npm run deploy:idea-garden
 npm run deploy:identity-hub
 ```

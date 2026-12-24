@@ -30,7 +30,7 @@ async function runLiveTestsInternal({ applicationDirectory = process.cwd(), prof
   const startedAt = new Date().toISOString(), app = await readApplicationManifest(request.applicationDirectory), selected = resolveProfile(app.contract, profile), entry = app.contract.tests.live[selected.name];
   if (!entry) throw new Error("Application does not declare live tests for " + profile + ".");
   const appBaseUrlName = app.application.id.toUpperCase().replace(/-/g, "_") + "_APP_BASE_URL", baseUrl = environment.APP_BASE_URL || environment[appBaseUrlName];
-  if (typeof baseUrl !== "string" || !/^https:\/\//.test(baseUrl)) throw new Error(appBaseUrlName + " (or APP_BASE_URL) must be an HTTPS deployment URL.");
+  if (typeof baseUrl !== "string" || !/^https:\/\//.test(baseUrl)) throw new Error(appBaseUrlName + " (or APP_BASE_URL) must be an HTTPS deployment URL. For deploy-and-verify, run cw workflow deploy --app " + app.application.id + " --profile " + profile + " so the URL returned by deployment is passed automatically.");
   const modulePath = resolveWithin(app.root, entry, "Live test entry");
   const safeNames = ["PATH", "HOME", "SystemRoot", "TEMP", "TMP", "TMPDIR", "NODE_ENV", "CI", "GITHUB_ACTIONS", "APP_BASE_URL", "SOURCE_COMMIT", "CW_EXECUTION_PROFILE"];
   const safeEnvironment = Object.fromEntries(safeNames.filter(name => typeof environment[name] === "string").map(name => [name, environment[name]]));

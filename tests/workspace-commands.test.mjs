@@ -14,6 +14,17 @@ const read = file => readFile(path.join(root, file), "utf8");
 test("root commands use the installed platform CLI package through flat operational scripts", async () => {
   const manifest = JSON.parse(await read("package.json"));
   assert.equal(manifest.devDependencies["@creator-workspace/platform-cli"], "^0.2.0");
+  assert.equal(manifest.scripts.cw, "node node_modules/@creator-workspace/platform-cli/bin/cw.mjs");
+  for (const [name, command] of Object.entries({
+    "cw:apps": "npm run cw -- apps",
+    "cw:validate": "npm run cw -- validate packages",
+    "cw:build": "npm run cw -- build",
+    "cw:test": "npm run cw -- test",
+    "cw:test:live": "npm run cw -- test:live",
+    "cw:deploy": "npm run cw -- deploy",
+    "cw:migrate": "npm run cw -- migrate",
+    "cw:workflow": "npm run cw -- workflow"
+  })) assert.equal(manifest.scripts[name], command, name);
   assert.equal(manifest.scripts.validate, "node scripts/validate.mjs --env-file .env.preview --output-dir .output");
   assert.equal(
     manifest.scripts["deploy:idea-garden"],

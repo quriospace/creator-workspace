@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as orchestrationApi from "../src/index.mjs";
-import { planWorkflowStages } from "../src/orchestration.mjs";
+import { applyDeploymentUrl, planWorkflowStages } from "../src/orchestration.mjs";
 
 test("workflow stage planning remains an internal orchestration helper", () => {
   assert.equal("planWorkflowStages" in orchestrationApi, false);
@@ -42,4 +42,21 @@ test("workflow failure event publication cannot mask the operation exception", a
   assert.match(moduleSource, /catch \{\}/);
   assert.equal(original.message, "deployment failed");
   assert.equal(typeof events.publish, "function");
+});
+
+test("deploy workflow forwards the provider-returned URL to live verification", () => {
+  const environment = { APP_BASE_URL: "https://stale.example" };
+  const application = { application: { id: "idea-garden" } };
+  applyDeploymentUrl(environment, application, {
+    data: { deployment: { url: "https://idea-garden-preview.example.workers.dev" } }
+  });
+  assert.equal(environment.APP_BASE_URL, "https://idea-garden-preview.example.workers.dev");
+  assert.equal(environment.IDEA_GARDEN_APP_BASE_URL, "https://idea-garden-preview.example.workers.dev");
+});
+
+test("deploy workflow leaves standalone live-test configuration unchanged without a deployment URL", () => {
+  const environment = { APP_BASE_URL: "https://configured.example" };
+  applyDeploymentUrl(environment, { application: { id: "idea-garden" } }, { data: {} });
+  assert.equal(environment.APP_BASE_URL, "https://configured.example");
+  assert.equal(environment.IDEA_GARDEN_APP_BASE_URL, undefined);
 });

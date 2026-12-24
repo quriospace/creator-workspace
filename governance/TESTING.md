@@ -4,7 +4,7 @@
 
 The repository does not run automatic package validation on pull requests or pushes to `main`. There is no `pull_request` or `push` validation trigger. Authors choose when to run checks and which declared package group or package target to execute.
 
-The only platform workflow entry point is `.github/workflows/cw-command.yml`. It runs only for a PR comment beginning with `cw ` or `/cw `, or for an explicit manual `workflow_dispatch`. It executes only the command requested by the author; it does not inject root tests or package validation. Run `npm test` for root integration tests, `cw validate packages` for package validation, and `npm run validate` when both are wanted.
+The only platform workflow entry point is `.github/workflows/cw-command.yml`. It runs only for a PR comment beginning with `cw ` or `/cw `, or for an explicit manual `workflow_dispatch`. It executes only the command requested by the author; it does not inject root tests or package validation. Run `npm test` for root integration tests, `cw validate packages` for package validation, and `npm run validate` when both are wanted. From the repository root, every public CLI command is also available through `npm run cw -- <command> ...` and the `cw:apps`, `cw:validate`, `cw:build`, `cw:test`, `cw:test:live`, `cw:deploy`, `cw:migrate` and `cw:workflow` script shortcuts.
 
 See the complete [CLI reference](../docs/CLI.md) and [GitHub workflow policy](GITHUB_WORKFLOW.md).
 
@@ -78,4 +78,4 @@ The registry package's validation tests include package distribution contract ch
 
 ## Live and browser tests
 
-Live tests run against a deployed HTTPS application without deployment credentials. The platform testing package resolves `<APPLICATION_ID>_APP_BASE_URL` (for example, `IDEA_GARDEN_APP_BASE_URL` or `IDENTITY_HUB_APP_BASE_URL`) and retains `APP_BASE_URL` as a compatibility fallback. Browser tests remain application-owned and should run only against isolated test/Preview resources. See [Playwright guidance](PLAYWRIGHT.md).
+Live tests run against a deployed HTTPS application without deployment credentials. Standalone `cw test:live` calls require `<APPLICATION_ID>_APP_BASE_URL` (for example, `IDEA_GARDEN_APP_BASE_URL` or `IDENTITY_HUB_APP_BASE_URL`) or the `APP_BASE_URL` compatibility fallback. The canonical `cw workflow deploy` sequence runs local tests, builds, deploys, then passes the URL returned by the deployment provider directly to live verification; it does not require a static URL variable. Root `deploy:idea-garden` and `deploy:identity-hub` scripts use this end-to-end workflow. Browser tests remain application-owned and should run only against isolated test/Preview resources. See [Playwright guidance](PLAYWRIGHT.md).

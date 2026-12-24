@@ -15,6 +15,13 @@ async function publishFailureEvent(events, input) {
   try { await publishPlatformEvent(events, input); } catch {}
 }
 
+export function applyDeploymentUrl(environment, application, result) {
+  const deployedUrl = result?.data?.deployment?.url;
+  if (!deployedUrl) return;
+  environment.APP_BASE_URL = deployedUrl;
+  environment[application.application.id.toUpperCase().replace(/-/g, "_") + "_APP_BASE_URL"] = deployedUrl;
+}
+
 const WORKFLOWS = Object.freeze({
   deploy: Object.freeze({ stages: Object.freeze({ prepare: Object.freeze(["test", "build"]), deploy: Object.freeze(["deploy"]), verify: Object.freeze(["test:live"]) }), order: Object.freeze(["prepare", "deploy", "verify"]) }),
   migrate: Object.freeze({ stages: Object.freeze({ plan: Object.freeze(["migrate:plan"]), apply: Object.freeze(["migrate:apply"]) }), order: Object.freeze(["plan", "apply"]) })
@@ -57,7 +64,7 @@ export async function runApplicationWorkflow({
       await onEvent?.({ phase: "started", application, workflow, stage, operation: name, operationId });
       try {
         const result = await OPERATIONS[name](options);
-        if (name === "deploy" && result?.data?.deployment?.url) { const deployedUrl = result.data.deployment.url; operationEnvironment.APP_BASE_URL = deployedUrl; operationEnvironment[application.application.id.toUpperCase().replace(/-/g, "_") + "_APP_BASE_URL"] = deployedUrl; }
+        if (name === "deploy") applyDeploymentUrl(operationEnvironment, application, result);
         await publishPlatformEvent(events, { type: "workflow.operation.completed", source: "platform-orchestration", operationId, data: { workflow, stage, operation: name, applicationId: application.application.id, status: result.status } });
         await onEvent?.({ phase: "completed", application, workflow, stage, operation: name, operationId, result });
         results.push(Object.freeze({ operation: name, operationId, result }));

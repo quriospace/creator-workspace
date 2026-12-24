@@ -10,6 +10,39 @@ test("live testing rejects unsupported target profiles", () => {
   assert.throws(() => resolveProfile({ deployment: { profiles: {} } }, "development"), /explicit preview or production/);
 });
 
+test("standalone live tests explain how to use deploy-and-verify when no target URL is configured", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "cw-live-url-"));
+  try {
+    const manifest = {
+      name: "@example/live-app",
+      version: "1.0.0",
+      devDependencies: { "@example/provider": "1.0.0" },
+      creatorWorkspace: {
+        contractVersion: 2,
+        id: "live-app",
+        artifact: { directory: "dist", entry: "index.html" },
+        build: { command: "node", args: [] },
+        tests: { local: [], live: { preview: "./live.mjs", production: "./live.mjs" } },
+        deployment: {
+          provider: "@example/provider",
+          profiles: {
+            preview: { configFile: "./wrangler.preview.jsonc" },
+            production: { configFile: "./wrangler.jsonc" }
+          }
+        }
+      }
+    };
+    await writeFile(path.join(root, "package.json"), JSON.stringify(manifest));
+    await writeFile(path.join(root, "live.mjs"), "export async function runLiveTests(){return {verified:true};}");
+    await assert.rejects(
+      runLiveTests({ applicationDirectory: root, profile: "preview", environment: {} }),
+      /run cw workflow deploy --app live-app --profile preview/
+    );
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test("live test modules cannot read deployment secrets from process.env", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "cw-live-env-"));
   const key = "CW_TEST_DEPLOYMENT_SECRET";
