@@ -61,7 +61,7 @@ test("prints concise package validation summaries without exposing package manif
   process.stdout.write = value => { printed += String(value); return true; };
   try {
     outputValidationSummary(result);
-    assert.match(printed, /Package contracts validated: 1 packages/);
+    assert.match(printed, /Package contracts validated: 1 package\./);
     assert.doesNotMatch(printed, /manifest|scripts|\{/);
 
     printed = "";

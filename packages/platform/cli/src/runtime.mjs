@@ -23,7 +23,7 @@ export function outputValidationSummary(result, json = false) {
   };
   if (json) return output(summary, true);
   process.stdout.write((result.contractsOnly ? "Package contracts validated" : "Package validation passed") +
-    ": " + records.length + " packages.\\n");
+    ": " + records.length + " package" + (records.length === 1 ? "" : "s") + ".\n");
 }
 
 export function outputOperationSummary(result, json = false) {
