@@ -1,4 +1,5 @@
 name: Run cw command
+
 on:
   issue_comment:
     types: [created]
@@ -8,31 +9,59 @@ on:
         description: A single cw command, for example cw workflow deploy --app idea-garden
         required: true
         type: string
+  workflow_call:
+    inputs:
+      source_mode:
+        description: "monorepo for this repository; external for an independent app repository"
+        required: false
+        type: string
+        default: monorepo
+      platform_ref:
+        description: Full Creator Workspace commit SHA used by the external app workspace
+        required: false
+        type: string
+
 permissions: {}
+
 jobs:
   execute:
     if: >-
-      ${{ github.event_name == 'issue_comment' &&
+      ${{ (github.event_name == 'issue_comment' &&
           github.event.issue.pull_request &&
           (startsWith(github.event.comment.body, 'cw ') ||
-          startsWith(github.event.comment.body, '/cw ')) ||
+           startsWith(github.event.comment.body, '/cw '))) ||
           (github.event_name == 'workflow_dispatch' &&
-          (startsWith(inputs.command, 'cw ') ||
-          startsWith(inputs.command, '/cw '))) }}
+          (startsWith(github.event.inputs.command, 'cw ') ||
+           startsWith(github.event.inputs.command, '/cw '))) }}
     runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
-    environment: >-
-      ${{ (github.event_name == 'issue_comment' ||
-          github.ref != 'refs/heads/main') && 'Development' || 'Production' }}
+    environment: ${{ (github.event_name == 'issue_comment' || github.ref != 'refs/heads/main') && 'Development' || 'Production' }}
     concurrency:
-      group: >-
-        cw-command-${{ github.event_name == 'issue_comment' &&
-        github.event.issue.number || github.ref }}
+      group: cw-command-${{ github.event_name == 'issue_comment' && github.event.issue.number || github.ref }}
       cancel-in-progress: false
     permissions:
       contents: read
       issues: write
       pull-requests: write
     steps:
+      - name: Validate execution mode
+        env:
+          CW_SOURCE_MODE: ${{ inputs.source_mode || 'monorepo' }}
+          CW_PLATFORM_REF: ${{ inputs.platform_ref }}
+        run: |
+          case "$CW_SOURCE_MODE" in
+            monorepo) ;;
+            external)
+              if ! printf '%s' "$CW_PLATFORM_REF" | grep -Eq '^[0-9a-fA-F]{40}$'; then
+                echo "External app execution requires a full platform commit SHA." >&2
+                exit 1
+              fi
+              ;;
+            *)
+              echo "Unsupported source mode: $CW_SOURCE_MODE" >&2
+              exit 1
+              ;;
+          esac
+
       - name: Resolve the exact PR or dispatched revision
         id: target
         uses: actions/github-script@v7
@@ -59,30 +88,92 @@ jobs:
               repository = context.repo.owner + "/" + context.repo.repo;
             }
             const normalized = commandText.startsWith("/cw ") ? "cw " + commandText.slice(4) : commandText;
+            if (!normalized.startsWith("cw ")) throw new Error("Commands must start with cw.");
             core.setOutput("command_text", normalized);
             core.setOutput("sha", sha);
             core.setOutput("repository", repository);
             core.setOutput("pr_number", prNumber);
-      - name: Check out the exact requested revision
+
+      - name: Check out exact monorepo revision
+        if: ${{ (inputs.source_mode || 'monorepo') == 'monorepo' }}
         uses: actions/checkout@v4
         with:
           repository: ${{ steps.target.outputs.repository }}
           ref: ${{ steps.target.outputs.sha }}
           persist-credentials: false
-      - name: Set up Node.js for the platform CLI
-        uses: actions/setup-node@v4
+
+      - name: Check out exact independent application revision
+        if: ${{ inputs.source_mode == 'external' }}
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ steps.target.outputs.repository }}
+          ref: ${{ steps.target.outputs.sha }}
+          path: app-source
+          persist-credentials: false
+
+      - name: Check out pinned Creator Workspace platform
+        if: ${{ inputs.source_mode == 'external' }}
+        uses: actions/checkout@v4
+        with:
+          repository: quriospace/creator-workspace
+          ref: ${{ inputs.platform_ref }}
+          path: .platform
+          persist-credentials: false
+
+      - name: Validate independent application contract and platform pin
+        id: config
+        if: ${{ inputs.source_mode == 'external' }}
+        working-directory: .platform
+        env:
+          PLATFORM_REF: ${{ inputs.platform_ref }}
+        run: node .github/scripts/prepare-independent-app.mjs --directory ../app-source --platform-ref "$PLATFORM_REF"
+
+      - name: Add independent application to the platform workspace
+        if: ${{ inputs.source_mode == 'external' }}
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ steps.target.outputs.repository }}
+          ref: ${{ steps.target.outputs.sha }}
+          path: .platform/packages/apps/${{ steps.config.outputs.app_id }}
+          persist-credentials: false
+
+      - name: Select platform workspace directory
+        id: workspace
+        env:
+          CW_SOURCE_MODE: ${{ inputs.source_mode || 'monorepo' }}
+        run: |
+          if [ "$CW_SOURCE_MODE" = "external" ]; then
+            echo "directory=.platform" >> "$GITHUB_OUTPUT"
+            echo "artifact_path=.platform/.output/" >> "$GITHUB_OUTPUT"
+          else
+            echo "directory=." >> "$GITHUB_OUTPUT"
+            echo "artifact_path=.output/" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install the declared workspace dependency graph
+
+      - name: Install monorepo workspace dependencies
+        if: ${{ (inputs.source_mode || 'monorepo') == 'monorepo' }}
         run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Let the platform CLI parse the command and resolve its application dependencies
+
+      - name: Install combined platform and independent app dependencies
+        if: ${{ inputs.source_mode == 'external' }}
+        working-directory: .platform
+        run: npm install --ignore-scripts --no-audit --no-fund --package-lock=false
+
+      - name: Let the platform CLI parse the command and resolve application dependencies
         id: prepare
+        working-directory: ${{ steps.workspace.outputs.directory }}
         env:
           CW_COMMAND_TEXT: ${{ steps.target.outputs.command_text }}
           CW_EXECUTION_PROFILE: ${{ (github.event_name == 'issue_comment' || github.ref != 'refs/heads/main') && 'preview' || 'production' }}
         run: node packages/platform/cli/bin/cw.mjs command prepare --text "$CW_COMMAND_TEXT"
+
       - name: Execute the command through the platform CLI
         id: execute
+        working-directory: ${{ steps.workspace.outputs.directory }}
         env:
           CW_COMMAND_TEXT: ${{ steps.target.outputs.command_text }}
           CW_RESULT_FILE: ${{ runner.temp }}/cw-command-result.json
@@ -114,11 +205,14 @@ jobs:
           APP_CONFIG_IDENTITY_TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
           APP_CONFIG_IDENTITY_HUB_URL: ${{ vars.IDENTITY_HUB_URL }}
         run: node packages/platform/cli/bin/cw.mjs command execute --text "$CW_COMMAND_TEXT"
+
       - name: Verify command diagnostics before upload
         id: verify-diagnostics
         if: always() && steps.prepare.outcome == 'success'
         continue-on-error: true
+        working-directory: ${{ steps.workspace.outputs.directory }}
         run: node .github/scripts/verify-diagnostics.mjs --directory .output
+
       - name: Upload command diagnostics
         id: upload-diagnostics
         if: always() && steps.prepare.outcome == 'success'
@@ -126,13 +220,15 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: cw-output-${{ github.run_id }}-${{ github.run_attempt }}
-          path: .output/
+          path: ${{ steps.workspace.outputs.artifact_path }}
           if-no-files-found: error
           include-hidden-files: true
           retention-days: 14
+
       - name: Calculate command result
         id: report
         if: always()
+        working-directory: ${{ steps.workspace.outputs.directory }}
         env:
           COMMAND_TEXT: ${{ steps.target.outputs.command_text }}
           SHA: ${{ steps.target.outputs.sha }}
@@ -144,6 +240,7 @@ jobs:
           UPLOAD_OUTCOME: ${{ steps.upload-diagnostics.outcome }}
           WORKFLOW_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: node .github/scripts/report-command.mjs
+
       - name: Publish the result and PR revision change
         if: always()
         uses: actions/github-script@v7

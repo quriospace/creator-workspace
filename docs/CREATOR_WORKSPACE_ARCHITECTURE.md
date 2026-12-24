@@ -18,7 +18,7 @@ The monorepo remains the development and integration environment. Package extrac
 - **Operation packages** implement build, testing, deployment and migration behavior.
 - **Orchestration** coordinates named workflows and package validation; it owns sequencing, not provider installation.
 - **CLI** parses commands, loads environment files, resolves applications and delegates to registry/orchestration/operation packages.
-- **GitHub Actions** selects the exact source revision and GitHub Environment, installs workspace dependencies and invokes the CLI.
+- **GitHub Actions** selects the exact source revision and GitHub Environment, stages the app source, installs workspace dependencies and invokes the CLI.
 
 Runtime does not depend on platform operation executors. Platform operations do not import runtime. Git/GitHub behavior remains in `.github`, not in generic platform packages.
 
@@ -166,7 +166,7 @@ The identity capability uses the ordinary `creatorWorkspaceCapability` metadata 
 
 Platform contracts own stable shapes and validation for application/provider manifests, operation requests/contexts/results and artifact descriptors. They are not a general-purpose utility library.
 
-Operation journaling, workflow sequencing, package discovery, provider loading and dependency installation belong to their owning platform/CLI layers. Keep contracts small and versioned.
+Operation journaling, workflow sequencing, package discovery, provider loading and dependency installation belong to their owning packages. Keep contracts small and versioned.
 
 ## Application ownership
 
@@ -174,16 +174,15 @@ Application-specific routing, business rules, UI, browser code, Worker bindings,
 
 ## GitHub command workflow
 
-The single `.github/workflows/cw-command.yml` entry point supports PR comments and manual dispatch. There are no automatic package-validation triggers on PR pushes or pushes to `main`.
+The single `.github/workflows/cw-command.yml` entry point supports direct monorepo PR comments/manual dispatch and reusable calls from independent application repositories. There are no automatic package-validation triggers on PR pushes or pushes to `main`.
 
-- PR comments check out the exact PR head repository/SHA and use Development.
-- Manual dispatch from `main` checks out the exact dispatched main SHA and uses Production.
-- Manual dispatch from any other branch checks out that exact branch SHA and uses Development.
-- The workflow installs workspace dependencies once before the command and exposes only command-required secrets to the CLI execution step. Validation and live tests receive no deployment/database secrets; live-test modules run with a sanitized process environment.
-- The CLI is authoritative for command parsing, profile selection, application resolution and operation execution.
-- A PR head change during execution is reported but does not independently fail, cancel or retry the operation.
+- Monorepo execution checks out the exact PR head or dispatched revision at the repository root and uses the existing lockfile installation.
+- Independent execution checks out the exact app revision, validates its app contract and platform SHA pin, checks out the pinned platform source, and stages the app under `packages/apps/<app-id>`.
+- Both modes use the same platform CLI, command preparation/execution, diagnostics verification, artifact upload and PR reporting steps.
+- PR comments and non-main dispatch use Development; manual dispatch from `main` uses Production.
+- Only the command execution step receives deployment/database secrets. Validation and live tests retain their existing sanitized process environments.
 
-The Development and Production GitHub Environments are the security boundary. Production can only be selected from `main`. The author chooses which CLI command and validation group to run.
+The Development and Production GitHub Environments are configured in the repository that invokes the workflow. The app repository passes its own environment secrets to the reusable workflow with `secrets: inherit`; no platform-repository credentials are shared with the app.
 
 ## Validation
 
@@ -198,7 +197,6 @@ cw validate packages --package @creator-workspace/platform-registry
 ```
 
 Every package explicitly declares `creatorWorkspaceValidation` with a non-empty `must` group; the registry does not infer checks from npm scripts. Every package's `must` group is selected by default; `--package` narrows the selection to that package and its transitive dependents unless `--skip-dependents` is supplied. Additional named groups are package-owned and `all` is derived as the deduplicated union of their declared groups. No package validation runs automatically on every commit; see [testing governance](../governance/TESTING.md).
-
 
 ## Platform observability
 

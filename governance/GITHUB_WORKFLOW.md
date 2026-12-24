@@ -6,7 +6,7 @@ GitHub Actions is a thin execution adapter for the platform CLI. It chooses the 
 
 | Workflow | Trigger | Responsibility |
 | --- | --- | --- |
-| `.github/workflows/cw-command.yml` | PR issue comments beginning with `cw ` or `/cw `; explicit manual `workflow_dispatch` | Check out the exact requested revision, select Development or Production, install workspace dependencies and invoke the requested CLI command. |
+| `.github/workflows/cw-command.yml` | PR issue comments beginning with `cw ` or `/cw `; explicit manual `workflow_dispatch`; reusable `workflow_call` | Run an explicitly requested command in either the monorepo or an independent application repository. |
 
 There are no automatic package-validation workflows and no `pull_request` or `push` validation triggers. A PR commit or push to `main` does not automatically run package checks. Authors choose which command and validation group to run. An explicit `cw validate packages` command validates package declarations and selected package checks; `--group all` adds every declared group. It does not run root tests. Run `npm test` for root integration tests or `npm run validate` for root tests followed by required package validation. Other `cw` commands execute only the requested operation.
 
@@ -29,9 +29,47 @@ cw workflow migrate plan --app idea-garden --profile preview
 
 Manual dispatch accepts the same command text from **Actions → Run cw command → Run workflow**. It runs only the requested command; it does not add an implicit validation stage.
 
-Use `cw workflow deploy` for the complete Preview lifecycle (`test -> build -> deploy -> live verify`). The orchestration passes the deployment provider's returned HTTPS URL directly to the live-test operation. A standalone `cw test:live` command verifies an existing deployment and therefore requires `IDEA_GARDEN_APP_BASE_URL` / `IDENTITY_HUB_APP_BASE_URL` or `APP_BASE_URL` to be configured. A missing standalone target URL does not indicate a deployment failure.
+## Independent application repositories
 
-See the complete [CLI reference](../docs/CLI.md) for all command combinations and options.
+The same workflow is callable from an independent app repository through `workflow_call`. The app repository keeps only a trigger/caller file; command resolution, authorization, source checkout, workspace integration, dependency installation, execution, diagnostics and reporting remain here.
+
+A minimal caller looks like this (replace the workflow SHA with the reviewed Creator Workspace commit that contains this reusable workflow, and keep `platform_ref` equal to the app's `.creator-platform.json` `ref`):
+
+```yaml
+name: Run cw command
+on:
+  issue_comment:
+    types: [created]
+  workflow_dispatch:
+    inputs:
+      command:
+        description: A single cw command
+        required: true
+        type: string
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+jobs:
+  execute:
+    uses: quriospace/creator-workspace/.github/workflows/cw-command.yml@<REUSABLE_WORKFLOW_SHA>
+    with:
+      source_mode: external
+      platform_ref: <APP_PLATFORM_SHA>
+    secrets: inherit
+```
+
+The reusable workflow uses the caller repository's event, GitHub token, variables, secrets and Development/Production environments. Configure those environments in the app repository. PR comments are limited to owners, members and collaborators and to same-repository PR heads. Fork PRs are rejected before checkout or secret exposure.
+
+For external execution it:
+1. Checks out the exact app PR head or dispatched branch SHA.
+2. Validates `.creator-platform.json`, contract-v2 app ID and full platform source SHA.
+3. Checks out the pinned Creator Workspace source and stages the app at `packages/apps/<app-id>`.
+4. Installs the combined npm workspace dependency graph once, then invokes the same platform CLI and diagnostics/reporting helpers used by monorepo execution.
+
+Pin the reusable workflow reference and `platform_ref` to the same full commit SHA. That single SHA versions both the GitHub adapter and the platform CLI/packages, avoiding a workflow/runtime version mismatch. Keep it synchronized with `.creator-platform.json`; never use a moving branch or tag.
+
+The platform repository's direct PR-comment and manual-dispatch entry points default to `source_mode: monorepo`; no existing monorepo command changes are required.
 
 ## Revision and environment selection
 
@@ -43,15 +81,15 @@ See the complete [CLI reference](../docs/CLI.md) for all command combinations an
 
 Production is available only from `main`. Development is used for PR revisions and direct runs from other branches. The Production GitHub Environment's configured approval/reviewer settings remain effective; no additional workflow-specific confirmation or validation gate is added.
 
-PR comment commands are restricted to comments by repository owners, members or collaborators and to PRs whose head branch is in this repository. Fork PRs and untrusted commenters are rejected before checkout or secret exposure. The workflow does not require package validation to pass before invoking a requested command; validation remains author-selected.
-
 Every PR command must publish its result as a PR conversation comment. The job token declares both `issues: write` and `pull-requests: write`; the latter is required for the PR conversation comment API. Failure to create that comment fails the workflow run; the Actions summary is diagnostic output and is not a substitute for the required PR response. If a PR head changes while a command is running, the workflow reports the starting SHA and whether the current PR head differs. It does not fail, cancel or retry solely because the head changed.
 
 ## Dependency installation and secrets
 
-The workflow installs the npm workspace dependency graph once, from the repository root, before preparing or executing the command. Pre-upload diagnostics checks and command reporting are implemented in `.github/scripts/verify-diagnostics.mjs` and `.github/scripts/report-command.mjs`, so the workflow YAML remains focused on GitHub-specific orchestration. It does not run application-specific postinstall bootstraps, recursively install local packages or install provider dependencies during operations.
+The workflow installs the npm workspace dependency graph once before preparing or executing the command. Monorepo execution uses the committed lockfile with `npm ci`. Independent app execution stages the app under the platform's existing `packages/apps/*` workspace and installs the combined dependency graph with lockfile writes disabled. Neither mode runs package lifecycle scripts during installation.
 
 The workflow selects the GitHub Environment and passes its configured variables and secrets to the CLI execution step without parsing command types or deciding which provider credentials a command needs. The CLI and operation packages own credential use and subprocess isolation: package validation, repository tests, application builds and local tests run child processes with allowlisted environments; live-test modules run with a sanitized process environment. Deployment and migration providers receive the credentials required by their declared operations. Development and Production should point to separate resources and use separate least-privilege credentials.
+
+For independent app repositories, configure the same variables and secrets in that app repository's Development and Production environments. The reusable workflow does not read secrets from the Creator Workspace repository.
 
 | Setting | Purpose |
 | --- | --- |
