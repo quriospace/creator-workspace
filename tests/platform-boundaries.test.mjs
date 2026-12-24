@@ -157,7 +157,7 @@ test("Identity Hub and consumer applications use public capability and provider 
   const gardenWorker = await source("packages/apps/idea-garden/worker/index.mjs");
   const capability = JSON.parse(await source("packages/capabilities/identity/package.json"));
   const capabilityIndex = await source("packages/capabilities/identity/src/index.mjs");
-  assert.match(identityWorker, /@creator-workspace\\/provider-supabase-identity\\/worker/);
+  assert.ok(identityWorker.includes("@creator-workspace/provider-supabase-identity/worker"));
   assert.ok(gardenWorker.includes("@creator-workspace/capability-identity"));
   assert.ok(!gardenWorker.includes("@creator-workspace/capability-identity/worker"));
   assert.equal(capability.exports["."], "./src/index.mjs");
