@@ -64,9 +64,30 @@ test("Cloudflare adapter rejects provider config paths outside the application",
 test("Cloudflare adapter installs secrets before activating Worker routes", async () => {
   const fixture = await createFixture();
   try {
-    const calls = [], provider = await createDeploymentProvider({ wranglerEntry: "/fake/wrangler.mjs", run: fakeRunner(calls) });
-    const result = await provider.deploy({ applicationDirectory: fixture.root, artifactDirectory: fixture.artifactDirectory, deploymentConfig: config, environment, application });
+    const calls = [];
+    const events = [];
+    const provider = await createDeploymentProvider({
+      wranglerEntry: "/fake/wrangler.mjs",
+      run: fakeRunner(calls)
+    });
+    const result = await provider.deploy({
+      applicationDirectory: fixture.root,
+      artifactDirectory: fixture.artifactDirectory,
+      deploymentConfig: config,
+      environment,
+      application,
+      operationId: "operation-1",
+      events: { publish: event => events.push(event) }
+    });
     assert.equal(result.url, "https://fixture.workers.dev");
+    assert.ok(events.some(event =>
+      event.type === "operation.output" &&
+      event.data.chunk.includes("Deploying fixture")
+    ));
+    assert.ok(events.some(event =>
+      event.type === "operation.output" &&
+      event.data.chunk.includes("https://fixture.workers.dev")
+    ));
     assert.equal(calls.length, 4);
     assert.equal(calls[0].args[1], "deploy");
     assert.equal(calls[0].stagedConfig.workers_dev, false);

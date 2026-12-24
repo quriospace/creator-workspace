@@ -7,13 +7,31 @@ import { resolveWithin, publishPlatformEvent } from "@creator-workspace/platform
 
 function bindingNames(value, label) {
   if (value === undefined) return [];
-  if (!Array.isArray(value) || !value.every(name => typeof name === "string" && /^[A-Z][A-Z0-9_]*$/.test(name)) || new Set(value).size !== value.length) throw new Error("Cloudflare runtimeBindings." + label + " must contain unique environment binding names.");
+  const validNames = Array.isArray(value) && value.every(name =>
+    typeof name === "string" && /^[A-Z][A-Z0-9_]*$/.test(name)
+  );
+  if (!validNames || new Set(value).size !== value.length) {
+    throw new Error(
+      "Cloudflare runtimeBindings." + label +
+      " must contain unique environment binding names."
+    );
+  }
   return value;
 }
-async function runWrangler(run, nodePath, entry, args, options, { quiet = false, events, operationId, applicationId } = {}) {
+async function runWrangler(run, nodePath, entry, args, options, {
+  quiet = false,
+  events,
+  operationId,
+  applicationId
+} = {}) {
   const result = run(nodePath, [entry, ...args], options);
   if (result.error) throw result.error;
-  if (result.status !== 0) throw new Error("Cloudflare Wrangler " + args[0] + " failed with exit code " + result.status + ".");
+  if (result.status !== 0) {
+    throw new Error(
+      "Cloudflare Wrangler " + args[0] +
+      " failed with exit code " + result.status + "."
+    );
+  }
   if (!quiet) {
     for (const [stream, value] of [["stdout", result.stdout], ["stderr", result.stderr]]) {
       if (!value) continue;
@@ -36,8 +54,25 @@ function parseJsonc(source) {
   let output = "", inString = false, escaped = false, lineComment = false, blockComment = false;
   for (let i = 0; i < source.length; i += 1) {
     const char = source[i], next = source[i + 1];
-    if (lineComment) { if (char === "\n") { lineComment = false; output += "\n"; } else output += " "; continue; }
-    if (blockComment) { if (char === "*" && next === "/") { blockComment = false; output += "  "; i += 1; } else output += char === "\n" ? "\n" : " "; continue; }
+    if (lineComment) {
+      if (char === "\n") {
+        lineComment = false;
+        output += "\n";
+      } else {
+        output += " ";
+      }
+      continue;
+    }
+    if (blockComment) {
+      if (char === "*" && next === "/") {
+        blockComment = false;
+        output += "  ";
+        i += 1;
+      } else {
+        output += char === "\n" ? "\n" : " ";
+      }
+      continue;
+    }
     if (inString) { output += char; if (escaped) escaped = false; else if (char === "\\") escaped = true; else if (char === '"') inString = false; continue; }
     if (char === '"') { inString = true; output += char; continue; }
     if (char === "/" && next === "/") { lineComment = true; output += "  "; i += 1; continue; }
@@ -96,17 +131,33 @@ export async function createDeploymentProvider({ wranglerEntry, run = spawnSync 
   return Object.freeze({
     async deploy({ applicationDirectory: appRoot, artifactDirectory, deploymentConfig, environment, application, profile, sourceCommit, operationId, events } = {}) {
       const configFile = deploymentConfig?.configFile;
-      if (typeof artifactDirectory !== "string" || !artifactDirectory) throw new Error("Cloudflare provider requires the inspected application artifact directory.");
-      if (typeof configFile !== "string") throw new Error("Cloudflare provider requires a relative profile configFile.");
+      if (typeof artifactDirectory !== "string" || !artifactDirectory) {
+        throw new Error("Cloudflare provider requires the inspected application artifact directory.");
+      }
+      if (typeof configFile !== "string") {
+        throw new Error("Cloudflare provider requires a relative profile configFile.");
+      }
       const configPath = resolveWithin(appRoot, configFile, "Cloudflare config");
-      const token = environment.CLOUDFLARE_API_TOKEN, accountId = environment.CLOUDFLARE_ACCOUNT_ID;
+      const token = environment.CLOUDFLARE_API_TOKEN;
+      const accountId = environment.CLOUDFLARE_ACCOUNT_ID;
       if (!token) throw new Error("CLOUDFLARE_API_TOKEN is required for Cloudflare deployment.");
       if (!accountId) throw new Error("CLOUDFLARE_ACCOUNT_ID is required for Cloudflare deployment.");
       const bindings = deploymentConfig.runtimeBindings || {};
-      if (!bindings || typeof bindings !== "object" || Array.isArray(bindings) || Object.keys(bindings).some(key => !["variables", "secrets"].includes(key))) throw new Error("Cloudflare runtimeBindings must contain only variables and secrets arrays.");
+      if (
+        !bindings ||
+        typeof bindings !== "object" ||
+        Array.isArray(bindings) ||
+        Object.keys(bindings).some(key => !["variables", "secrets"].includes(key))
+      ) {
+        throw new Error("Cloudflare runtimeBindings must contain only variables and secrets arrays.");
+      }
       const variables = bindingNames(bindings.variables, "variables"), secrets = bindingNames(bindings.secrets, "secrets");
-      if ([...variables, ...secrets].some(name => FORBIDDEN_BINDINGS.has(name))) throw new Error("Platform and provider credentials cannot be installed as Worker runtime bindings.");
-      if (new Set([...variables, ...secrets]).size !== variables.length + secrets.length) throw new Error("Cloudflare runtime binding names must be unique.");
+      if ([...variables, ...secrets].some(name => FORBIDDEN_BINDINGS.has(name))) {
+        throw new Error("Platform and provider credentials cannot be installed as Worker runtime bindings.");
+      }
+      if (new Set([...variables, ...secrets]).size !== variables.length + secrets.length) {
+        throw new Error("Cloudflare runtime binding names must be unique.");
+      }
       const resolvedVariables = variables.map(name => {
         const value = name === "SOURCE_COMMIT" ? (sourceCommit || environment.SOURCE_COMMIT) : environment[name];
         if (typeof value !== "string" || !value) throw new Error("Cloudflare deployment requires runtime variable " + name + ".");
@@ -119,15 +170,37 @@ export async function createDeploymentProvider({ wranglerEntry, run = spawnSync 
       });
       await access(configPath);
       const applicationManifest = JSON.parse(await readFile(path.join(appRoot, "package.json"), "utf8"));
-      if (applicationManifest.creatorWorkspace?.contractVersion !== 2 || applicationManifest.creatorWorkspace?.id !== application.id) throw new Error("Cloudflare provider application manifest identity or contract version mismatch.");
-      if (applicationManifest.creatorWorkspace.deployment?.sourceDirectories !== undefined && !Array.isArray(applicationManifest.creatorWorkspace.deployment.sourceDirectories)) throw new Error("Application deployment sourceDirectories must be an array.");
+      if (
+        applicationManifest.creatorWorkspace?.contractVersion !== 2 ||
+        applicationManifest.creatorWorkspace?.id !== application.id
+      ) {
+        throw new Error("Cloudflare provider application manifest identity or contract version mismatch.");
+      }
+      if (
+        applicationManifest.creatorWorkspace.deployment?.sourceDirectories !== undefined &&
+        !Array.isArray(applicationManifest.creatorWorkspace.deployment.sourceDirectories)
+      ) {
+        throw new Error("Application deployment sourceDirectories must be an array.");
+      }
       await validateWranglerPaths(appRoot, configPath, applicationManifest);
       const expectedArtifact = resolveWithin(appRoot, applicationManifest.creatorWorkspace.artifact.directory, "Artifact directory");
       if (expectedArtifact !== path.resolve(artifactDirectory)) throw new Error("Cloudflare assets artifact does not match the application contract.");
       if (!(await lstat(expectedArtifact)).isDirectory()) throw new Error("Cloudflare deployment artifact must be a real directory.");
-      const deployEnvironment = { PATH: environment.PATH || process.env.PATH || "", HOME: environment.HOME || process.env.HOME || "", ...(environment.SystemRoot ? { SystemRoot: environment.SystemRoot } : {}), CLOUDFLARE_API_TOKEN: token, CLOUDFLARE_ACCOUNT_ID: accountId, WRANGLER_SEND_METRICS: "false" };
+      const deployEnvironment = {
+        PATH: environment.PATH || process.env.PATH || "",
+        HOME: environment.HOME || process.env.HOME || "",
+        ...(environment.SystemRoot ? { SystemRoot: environment.SystemRoot } : {}),
+        CLOUDFLARE_API_TOKEN: token,
+        CLOUDFLARE_ACCOUNT_ID: accountId,
+        WRANGLER_SEND_METRICS: "false"
+      };
       const options = { cwd: appRoot, env: deployEnvironment, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] };
-      const deployArgs = config => ["deploy", "--config", config, ...resolvedVariables.flatMap(([name, value]) => ["--var", name + ":" + value])];
+      const deployArgs = config => [
+        "deploy",
+        "--config",
+        config,
+        ...resolvedVariables.flatMap(([name, value]) => ["--var", name + ":" + value])
+      ];
       await publishPlatformEvent(events, { type: "operation.output", source: "cloudflare-deployment-provider", operationId, data: { operation: "deploy", applicationId: application.id, stream: "stdout", chunk: "[cloudflare-provider] Deploying " + application.name + " (" + (profile || "selected profile") + ") with Wrangler.\n" } });
 
       let url = null;
@@ -142,7 +215,12 @@ export async function createDeploymentProvider({ wranglerEntry, run = spawnSync 
             url = workerUrl(await runWrangler(run, process.execPath, wranglerEntry, deployArgs(configPath), options, { events, operationId, applicationId: application.id }));
           } catch (activationError) {
             try {
-              runWrangler(run, process.execPath, wranglerEntry, deployArgs(stagedConfigPath), options, { quiet: true });
+              await runWrangler(run, process.execPath, wranglerEntry, deployArgs(stagedConfigPath), options, {
+                quiet: true,
+                events,
+                operationId,
+                applicationId: application.id
+              });
             } catch (rollbackError) {
               throw new Error("Cloudflare Worker activation failed (" + activationError.message + ") and exposure rollback also failed (" + rollbackError.message + "). The Worker may remain exposed; disable its workers.dev endpoint and routes immediately.", { cause: activationError });
             }

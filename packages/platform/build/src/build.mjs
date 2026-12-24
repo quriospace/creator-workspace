@@ -95,11 +95,46 @@ export async function verifyArtifactManifest(applicationRoot, { application, sou
 }
 export async function buildApplication({ applicationDirectory = process.cwd(), environment = process.env, sourceCommit = environment.SOURCE_COMMIT || null, runner = spawnSync, operationId, events } = {}) {
   const request = createOperationRequest({ operation: "build", applicationDirectory: path.resolve(applicationDirectory), sourceCommit, environment });
-  const startedAt = new Date().toISOString(), app = await readApplicationManifest(request.applicationDirectory), command = app.contract.build;
+  const startedAt = new Date().toISOString();
+  const app = await readApplicationManifest(request.applicationDirectory);
+  const command = app.contract.build;
   await publishPlatformEvent(events, { type: "operation.started", source: "platform-build", operationId, data: { operation: "build", applicationId: app.application.id } });
-  const result = runner(command.command, command.args || [], { cwd: app.root, env: buildEnv(command.environment, sourceCommit, environment), encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
-  for (const [stream, value] of [["stdout", result.stdout], ["stderr", result.stderr]]) if (value && String(value).length) await publishPlatformEvent(events, { type: "operation.output", source: "platform-build", operationId, data: { operation: "build", applicationId: app.application.id, stream, chunk: String(value) } });
-  if (result.error || result.status !== 0) { const error = result.error || new Error("Application build failed with exit code " + result.status + "."); await publishPlatformEvent(events, { type: "operation.failed", source: "platform-build", operationId, data: { operation: "build", applicationId: app.application.id, message: error.message, exitCode: result.status } }); throw error; }
+  const result = runner(command.command, command.args || [], {
+    cwd: app.root,
+    env: buildEnv(command.environment, sourceCommit, environment),
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"]
+  });
+  for (const [stream, value] of [["stdout", result.stdout], ["stderr", result.stderr]]) {
+    if (!value || !String(value).length) continue;
+    await publishPlatformEvent(events, {
+      type: "operation.output",
+      source: "platform-build",
+      operationId,
+      data: {
+        operation: "build",
+        applicationId: app.application.id,
+        stream,
+        chunk: String(value)
+      }
+    });
+  }
+  if (result.error || result.status !== 0) {
+    const error = result.error ||
+      new Error("Application build failed with exit code " + result.status + ".");
+    await publishPlatformEvent(events, {
+      type: "operation.failed",
+      source: "platform-build",
+      operationId,
+      data: {
+        operation: "build",
+        applicationId: app.application.id,
+        message: error.message,
+        exitCode: result.status
+      }
+    });
+    throw error;
+  }
   const baseArtifact = await inspectArtifact(app.artifactDirectory, { applicationRoot: app.root, entry: app.contract.artifact.entry });
   const deploymentSources = [];
   for (const directory of app.contract.deployment.sourceDirectories || []) deploymentSources.push(await inspectSourceDirectory(resolveWithin(app.root, directory, "Deployment source directory"), { applicationRoot: app.root }));
