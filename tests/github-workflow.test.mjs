@@ -52,7 +52,7 @@ test("the workflow uploads hidden diagnostics and verifies the downloaded artifa
   assert.match(command, /retention-days: 14/);
   assert.match(command, /manifest\.storageErrors/);
   assert.match(command, /manifest\.eventCount/);
-  assert.match(command, /eventLines\.length !== manifest\.eventCount/);
+  assert.match(command, /lines\.length !== manifest\.eventCount/);
   assert.match(command, /EXPECTED_DIGEST/);
   assert.match(command, /Downloaded artifact content differs/);
   assert.match(command, /id: verify-diagnostics/);
