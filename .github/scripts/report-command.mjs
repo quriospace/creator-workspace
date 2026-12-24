@@ -15,13 +15,18 @@ export async function createCommandReport(environment = process.env) {
   let result = null, resultError = null;
   if (environment.RESULT_FILE) {
     try { result = JSON.parse(await readFile(environment.RESULT_FILE, "utf8")); }
-    catch (error) { resultError = error?.code === "ENOENT" ? "required result file is missing" : "result file is not valid JSON"; }
+    catch (error) {
+      if (requiresResult) resultError = error?.code === "ENOENT" ? "required result file is missing" : "result file is not valid JSON";
+    }
   } else if (requiresResult) resultError = "result file path was not provided";
   if (requiresResult && !result && !resultError) resultError = "required operation result is missing";
-  if (result && (typeof result !== "object" || Array.isArray(result) || !["success", "failure"].includes(result.status))) resultError = "operation result has no valid status";
+  if (requiresResult && result &&
+      (typeof result !== "object" || Array.isArray(result) || !["success", "failure"].includes(result.status))) {
+    resultError = "operation result has no valid status";
+  }
   const diagnosticsRequired = prepare === "success";
   const diagnosticsSuccess = !diagnosticsRequired || [diagnostics, upload, download, artifact].every(value => value === "success");
-  const resultSuccess = !resultError && (!result || result.status === "success");
+  const resultSuccess = !resultError && (!requiresResult || result?.status === "success");
   const success = prepare === "success" && execute === "success" && diagnosticsSuccess && resultSuccess;
   const lines = [
     "Command: " + (commandText || "(missing)"), "Revision: " + (environment.SHA || "(unknown)"),
