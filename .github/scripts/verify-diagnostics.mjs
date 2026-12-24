@@ -1,13 +1,13 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { assertDiagnosticsMatch, verifyDiagnostics } from "@creator-workspace/platform-observability";
+import { verifyDiagnostics } from "@creator-workspace/platform-observability";
 
 function parseArgs(argv) {
   const options = {};
   for (let i = 0; i < argv.length; i += 1) {
     const key = argv[i];
-    if (!["--directory", "--report", "--compare"].includes(key)) throw new Error("Unknown option: " + key);
+    if (![ "--directory", "--report" ].includes(key)) throw new Error("Unknown option: " + key);
     const value = argv[++i];
     if (!value || value.startsWith("--")) throw new Error(key + " requires a value.");
     options[key.slice(2)] = value;
@@ -16,13 +16,9 @@ function parseArgs(argv) {
   return options;
 }
 
-/** GitHub Actions adapter; verification and integrity rules live in observability. */
+/** Check that the command produced a complete, internally consistent diagnostics run. */
 export async function runVerification(options) {
   const current = await verifyDiagnostics(options.directory);
-  if (options.compare) {
-    const expected = JSON.parse(await readFile(options.compare, "utf8"));
-    assertDiagnosticsMatch(current, expected);
-  }
   if (options.report) {
     await mkdir(path.dirname(path.resolve(options.report)), { recursive: true });
     await writeFile(options.report, JSON.stringify(current, null, 2) + "\n");

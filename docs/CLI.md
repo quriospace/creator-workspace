@@ -191,6 +191,35 @@ cw workflow migrate apply --app idea-garden --profile preview
 
 They do not accept deployment stages.
 
+## Command validation coverage
+
+The command surface is validated in layers so that safe local checks do not accidentally deploy applications or mutate databases.
+
+| Command family | Automated coverage | Safe validation command |
+| --- | --- | --- |
+| `apps list`, `apps resolve` | CLI execution tests and GitHub adapter execution tests | `cw apps list`; `cw apps resolve --app idea-garden` |
+| `validate packages` | Root CLI/workflow integration tests plus each package's declared checks | `npm run validate`; `cw validate packages --group all` |
+| `build`, `test` | Application-owned build and test suites, plus CLI adapter command coverage | `cw build --all`; `cw test --all` |
+| `test:live` | Application-owned live-test suites and platform testing package tests | `cw test:live --app idea-garden --profile preview` |
+| `deploy`, deploy workflow | Deployment/provider tests and orchestration stage tests | `cw workflow deploy --app idea-garden --profile preview --dry-run` |
+| `migrate plan`, `migrate apply` | Migration/provider tests and orchestration plan/apply tests | `cw workflow migrate plan --app idea-garden --profile preview` |
+| Named workflow stages | Orchestration tests cover prepare, deploy, verify, plan and apply sequencing | `cw workflow deploy --app idea-garden --profile preview --stage prepare` |
+
+The root CLI adapter tests prepare every documented command family and execute the application-list commands through the same prepare/execute entry points used by GitHub. Package tests exercise the owning operation implementations. These checks are complementary: parsing a command does not prove its provider works, and a provider unit test does not prove the public CLI routes to it correctly.
+
+Run the broad, non-deploying local checks with:
+
+```sh
+npm test
+npm run validate
+cw validate packages --group all
+cw build --all
+cw test --all
+cw workflow deploy --app idea-garden --profile preview --dry-run
+```
+
+`npm run validate` runs root integration tests followed by every package's required `must` checks. `--group all` additionally selects optional declared groups such as browser checks. Live tests require a deployed HTTPS target. Migration planning requires a configured database connection. Deployment without `--dry-run` and migration apply have external side effects and are intentionally not part of the default local validation sequence; run them explicitly against the intended profile and resources.
+
 ## Environment and output options
 
 Validation and operation commands load `.env` by default. Select another file with `--env-file`:

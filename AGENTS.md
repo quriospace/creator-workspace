@@ -29,7 +29,7 @@ For a new task or ChatGPT session:
 6. Record the exact commit SHA and validation evidence in the PR. Distinguish checks run locally from GitHub workflow checks and never infer a pass from an older commit.
 7. Prepare one consolidated task commit and update the PR description/checklist. Do not merge or perform Production operations without explicit approval.
 
-Use npm test for the root integration and architecture suite. Use npm run validate for the canonical local validation sequence: root tests followed by cw validate packages for every package's required must group. The GitHub command workflow applies the same root-test selection contract to an explicit cw validate packages request. A direct local cw validate packages invocation remains the package validator itself.
+Use npm test for the root integration and architecture suite. Use npm run validate for the canonical local validation sequence: root tests followed by cw validate packages for every package's required must group. A direct cw validate packages invocation runs package validation only; the GitHub command workflow runs the requested cw command without adding an unrelated root-test prerequisite.
 
 ## Validation and operations
 

@@ -2,16 +2,18 @@ import { createTestEnvironment, isDirectExecution, parseShortcutOptions, runStep
 
 export function createValidationSteps(environment = process.env, {
   outputDirectory = process.env.CW_OUTPUT_DIR || ".output",
-  envFile
+  envFile,
+  platform = process.platform
 } = {}) {
   if (!envFile) throw new Error("Validation shortcut requires an explicit --env-file option.");
   const safeEnvironment = { ...createTestEnvironment(environment), CW_OUTPUT_DIR: outputDirectory };
   return [
     {
       label: "Run root workspace integration and architecture tests",
-      command: process.execPath,
-      args: ["scripts/run-root-tests.mjs", "--always"],
-      environment: safeEnvironment
+      command: platform === "win32" ? "npm.cmd" : "npm",
+      args: ["test"],
+      environment: safeEnvironment,
+      shell: platform === "win32"
     },
     {
       label: "Validate every declared workspace package",

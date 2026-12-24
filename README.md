@@ -17,7 +17,7 @@ Applications own product behavior, dependencies, builds, tests, deployment decla
 
 Start with AGENTS.md, then inspect the owning package, its README, public exports and declared validation groups. Use one task branch and one consolidated commit per task. Keep implementation, tests and documentation together. The session playbook (governance/SESSION_PLAYBOOK.md) describes the expected task flow and approval boundaries.
 
-The canonical local validation command is npm run validate: it runs the root integration/architecture suite, then validates every package's required must group. The GitHub command workflow applies the same root-test selection contract when explicitly asked to run cw validate packages. A direct cw validate packages command runs package validation only. GitHub workflow changes are covered by root integration tests; those tests verify the workflow contract and exercise shared root scripts, while actual Actions behavior must still be verified with a branch-scoped workflow run.
+The canonical local validation command is npm run validate: it runs the root integration/architecture suite, then validates every package's required must group. A direct cw validate packages command validates packages only. The GitHub command workflow executes the requested cw command without silently adding root tests. Root integration tests cover the command adapter and workflow contract; actual Actions behavior must still be verified with a branch-scoped workflow run.
 
 ## Applications
 

@@ -3,13 +3,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 export async function createCommandReport(environment = process.env) {
-  const rootTests = environment.ROOT_TEST_OUTCOME || "skipped";
   const prepare = environment.PREPARE_OUTCOME || "unknown";
   const execute = environment.EXECUTE_OUTCOME || "unknown";
   const diagnostics = environment.DIAGNOSTICS_OUTCOME || "skipped";
   const upload = environment.UPLOAD_OUTCOME || "skipped";
-  const download = environment.DOWNLOAD_OUTCOME || "skipped";
-  const artifact = environment.ARTIFACT_VERIFY_OUTCOME || "skipped";
   const commandText = environment.COMMAND_TEXT || "";
   const command = commandText.replace(/^\/cw\s+/, "cw ").trim().split(/\s+/)[1] || "";
   const requiresResult = !["validate", "apps"].includes(command);
@@ -25,23 +22,40 @@ export async function createCommandReport(environment = process.env) {
       (typeof result !== "object" || Array.isArray(result) || !["success", "failure"].includes(result.status))) {
     resultError = "operation result has no valid status";
   }
-  const diagnosticsRequired = prepare === "success";
-  const diagnosticsSuccess = !diagnosticsRequired || [diagnostics, upload, download, artifact].every(value => value === "success");
+
   const resultSuccess = !resultError && (!requiresResult || result?.status === "success");
-  const rootTestsSuccess = rootTests !== "failure";
-  const success = rootTestsSuccess && prepare === "success" && execute === "success" && diagnosticsSuccess && resultSuccess;
+  const success = prepare === "success" && execute === "success" && resultSuccess;
+  const diagnosticsRequired = prepare === "success";
+  const diagnosticsVerified = diagnosticsRequired && diagnostics === "success";
+  const artifactUploaded = diagnosticsRequired && upload === "success";
+  const diagnosticsStatus = diagnosticsRequired ? (diagnosticsVerified ? "success" : diagnostics) : "skipped";
+  const uploadStatus = diagnosticsRequired ? (artifactUploaded ? "success" : upload) : "skipped";
   const lines = [
-    "Command: " + (commandText || "(missing)"), "Revision: " + (environment.SHA || "(unknown)"),
-    "Result: " + (success ? "success" : "failure"), "Root workspace tests: " + rootTests, "Preparation: " + prepare, "Execution: " + execute,
-    "Diagnostics verification: " + diagnostics, "Artifact upload: " + upload,
-    "Artifact download: " + download, "Downloaded artifact verification: " + artifact
+    "Command: " + (commandText || "(missing)"),
+    "Revision: " + (environment.SHA || "(unknown)"),
+    "Command result: " + (success ? "success" : "failure"),
+    "Preparation: " + prepare,
+    "Execution: " + execute,
+    "Diagnostics verification: " + diagnosticsStatus,
+    "Diagnostics artifact upload: " + uploadStatus
   ];
   if (resultError) lines.push("Operation result: " + resultError);
   if (result?.operation) lines.push("Operation: " + result.operation);
   if (result?.application?.id) lines.push("Application: " + result.application.id);
   if (result?.data?.deployment?.url) lines.push("Deployment URL: " + result.data.deployment.url);
   if (environment.WORKFLOW_RUN_URL) lines.push("Workflow run: " + environment.WORKFLOW_RUN_URL);
-  return { success, lines, result, resultError };
+  return {
+    success,
+    diagnostics: {
+      verified: diagnosticsVerified,
+      artifactUploaded,
+      verificationOutcome: diagnosticsStatus,
+      uploadOutcome: uploadStatus
+    },
+    lines,
+    result,
+    resultError
+  };
 }
 
 async function main() {

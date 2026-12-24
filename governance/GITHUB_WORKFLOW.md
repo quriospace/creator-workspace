@@ -47,7 +47,7 @@ Every PR command must publish its result as a PR conversation comment. The job t
 
 ## Dependency installation and secrets
 
-The workflow installs the npm workspace dependency graph once, from the repository root, before preparing or executing the command. Diagnostics integrity checks and command-success calculation are implemented in `.github/scripts/verify-diagnostics.mjs` and `.github/scripts/report-command.mjs`, so the workflow YAML remains focused on GitHub-specific orchestration. It does not run application-specific postinstall bootstraps, recursively install local packages or install provider dependencies during operations.
+The workflow installs the npm workspace dependency graph once, from the repository root, before preparing or executing the command. Pre-upload diagnostics checks and command reporting are implemented in `.github/scripts/verify-diagnostics.mjs` and `.github/scripts/report-command.mjs`, so the workflow YAML remains focused on GitHub-specific orchestration. It does not run application-specific postinstall bootstraps, recursively install local packages or install provider dependencies during operations.
 
 The workflow selects the GitHub Environment and passes its configured variables and secrets to the CLI execution step without parsing command types or deciding which provider credentials a command needs. The CLI and operation packages own credential use and subprocess isolation: package validation, repository tests, application builds and local tests run child processes with allowlisted environments; live-test modules run with a sanitized process environment. Deployment and migration providers receive the credentials required by their declared operations. Development and Production should point to separate resources and use separate least-privilege credentials.
 
@@ -75,7 +75,7 @@ npm run deploy:idea-garden
 npm run deploy:identity-hub
 ```
 
-The deployment commands run the selected application's Preview `prepare -> deploy -> live verify` workflow. They use `.env.preview` by default, do not run migrations and cannot select Production. Copy `.env.sample` to `.env.preview` and replace the placeholders first. CLI output is captured under `.output/runs/`. In GitHub, a command is reported as successful only when required root tests, execution, diagnostics verification, artifact upload, download and post-download verification all succeed. Diagnostics are downloaded by the upload action's artifact ID, not by a name lookup.
+The deployment commands run the selected application's Preview `prepare -> deploy -> live verify` workflow. They use `.env.preview` by default, do not run migrations and cannot select Production. Copy `.env.sample` to `.env.preview` and replace the placeholders first. CLI output is captured under `.output/runs/`. In GitHub, command success reflects command preparation, execution and (where applicable) the structured operation result. Diagnostics verification and artifact upload are reported separately; failures to retain diagnostics do not misreport a successful operation as failed. The workflow uploads diagnostics once and does not download them again merely to verify its own upload.
 
 ## Runner
 

@@ -112,6 +112,15 @@ test("workspace validation runs sanitized root tests before package validation",
   ]);
   assert.equal(steps[1].observability, true);
   assert.equal(steps[1].environment.CLOUDFLARE_API_TOKEN, undefined);
+
+  const windows = createValidationSteps({}, {
+    envFile: ".env.preview",
+    outputDirectory: ".output",
+    platform: "win32"
+  });
+  assert.equal(windows[0].command, "npm.cmd");
+  assert.equal(windows[0].shell, true);
+  assert.deepEqual(windows[0].args, ["test"]);
 });
 
 test("shared deployment shortcut configures each application through --app", () => {

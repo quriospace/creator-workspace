@@ -135,7 +135,9 @@ export async function runCli(argv = process.argv.slice(2), { cwd = process.cwd()
         return;
       }
       argv = normalized.args;
-      if (baseEnvironment.CW_RESULT_FILE) argv.push("--result-file", baseEnvironment.CW_RESULT_FILE);
+      if (baseEnvironment.CW_RESULT_FILE && normalized.parsed.command !== "apps") {
+        argv.push("--result-file", baseEnvironment.CW_RESULT_FILE);
+      }
     }
     parsed = parseArguments(argv);
     if (parsed.command === "validate") {

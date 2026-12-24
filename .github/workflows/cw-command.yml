@@ -75,14 +75,8 @@ jobs:
           node-version: 22
       - name: Install the declared workspace dependency graph
         run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Run root integration tests when required by the validation contract
-        id: root-tests
-        env:
-          CW_COMMAND_TEXT: ${{ steps.target.outputs.command_text }}
-        run: node scripts/run-root-tests.mjs --command "$CW_COMMAND_TEXT"
       - name: Let the platform CLI parse the command and resolve its application dependencies
         id: prepare
-        if: always() && steps.root-tests.outcome == 'success' && steps.root-tests.outputs.outcome != 'failure'
         env:
           CW_COMMAND_TEXT: ${{ steps.target.outputs.command_text }}
           CW_EXECUTION_PROFILE: ${{ (github.event_name == 'issue_comment' || github.ref != 'refs/heads/main') && 'preview' || 'production' }}
@@ -123,10 +117,12 @@ jobs:
       - name: Verify command diagnostics before upload
         id: verify-diagnostics
         if: always() && steps.prepare.outcome == 'success'
-        run: node .github/scripts/verify-diagnostics.mjs --directory .output --report "$RUNNER_TEMP/cw-diagnostics.json"
+        continue-on-error: true
+        run: node .github/scripts/verify-diagnostics.mjs --directory .output
       - name: Upload command diagnostics
         id: upload-diagnostics
-        if: always() && steps.prepare.outcome == 'success' && steps.verify-diagnostics.outcome == 'success'
+        if: always() && steps.prepare.outcome == 'success'
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: cw-output-${{ github.run_id }}-${{ github.run_attempt }}
@@ -134,19 +130,6 @@ jobs:
           if-no-files-found: error
           include-hidden-files: true
           retention-days: 14
-      - name: Download uploaded diagnostics for verification
-        id: download-diagnostics
-        if: always() && steps.upload-diagnostics.outcome == 'success'
-        uses: actions/download-artifact@v4
-        with:
-          artifact-ids: ${{ steps.upload-diagnostics.outputs.artifact-id }}
-          path: ${{ runner.temp }}/cw-output-verified
-      - name: Verify uploaded artifact contents
-        id: verify-uploaded-diagnostics
-        if: always() && steps.download-diagnostics.outcome == 'success'
-        env:
-          ARTIFACT_DIRECTORY: ${{ runner.temp }}/cw-output-verified
-        run: node .github/scripts/verify-diagnostics.mjs --directory "$ARTIFACT_DIRECTORY" --compare "$RUNNER_TEMP/cw-diagnostics.json"
       - name: Calculate command result
         id: report
         if: always()
@@ -155,13 +138,10 @@ jobs:
           SHA: ${{ steps.target.outputs.sha }}
           RESULT_FILE: ${{ runner.temp }}/cw-command-result.json
           REPORT_FILE: ${{ runner.temp }}/cw-command-report.json
-          ROOT_TEST_OUTCOME: ${{ steps.root-tests.outputs.outcome }}
           PREPARE_OUTCOME: ${{ steps.prepare.outcome }}
           EXECUTE_OUTCOME: ${{ steps.execute.outcome }}
           DIAGNOSTICS_OUTCOME: ${{ steps.verify-diagnostics.outcome }}
           UPLOAD_OUTCOME: ${{ steps.upload-diagnostics.outcome }}
-          DOWNLOAD_OUTCOME: ${{ steps.download-diagnostics.outcome }}
-          ARTIFACT_VERIFY_OUTCOME: ${{ steps.verify-uploaded-diagnostics.outcome }}
           WORKFLOW_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: node .github/scripts/report-command.mjs
       - name: Publish the result and PR revision change

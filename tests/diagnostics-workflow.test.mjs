@@ -23,7 +23,12 @@ async function fixture() {
 
 test("diagnostics verifier accepts complete runs and returns a stable inventory", async () => {
   const { root } = await fixture();
-  try { const result = await verifyDiagnostics(root); assert.equal(result.runCount, 1); assert.equal(result.fileCount, 4); assert.match(result.digest, /^[a-f0-9]{64}$/); }
+  try {
+    const result = await runVerification({ directory: root });
+    assert.equal(result.runCount, 1);
+    assert.equal(result.fileCount, 4);
+    assert.match(result.digest, /^[a-f0-9]{64}$/);
+  }
   finally { await rm(root, { recursive: true, force: true }); }
 });
 
@@ -42,23 +47,16 @@ test("diagnostics verifier rejects storage errors, incomplete events, malformed 
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
-test("post-download verification rejects changed artifacts", async () => {
-  const { root } = await fixture(), report = path.join(root, "pre-upload.json");
-  try {
-    const before = await verifyDiagnostics(root);
-    await writeFile(report, JSON.stringify(before));
-    await writeFile(path.join(root, "runs/run-1/command/stdout.log"), "changed\n");
-    await assert.rejects(() => runVerification({ directory: root, compare: report }), /differs from/);
-  } finally { await rm(root, { recursive: true, force: true }); }
-});
-
-test("command report requires successful diagnostics and a valid operation result", async () => {
+test("command success is independent of diagnostic verification and artifact retention", async () => {
   const resultFile = path.join(os.tmpdir(), "cw-report-" + process.pid + ".json");
   try {
     await writeFile(resultFile, JSON.stringify({ status: "success", operation: "deploy" }));
-    const base = { COMMAND_TEXT: "cw deploy --app idea-garden", PREPARE_OUTCOME: "success", EXECUTE_OUTCOME: "success", DIAGNOSTICS_OUTCOME: "success", UPLOAD_OUTCOME: "success", DOWNLOAD_OUTCOME: "success", ARTIFACT_VERIFY_OUTCOME: "success", RESULT_FILE: resultFile };
+    const base = { COMMAND_TEXT: "cw deploy --app idea-garden", PREPARE_OUTCOME: "success", EXECUTE_OUTCOME: "success", DIAGNOSTICS_OUTCOME: "success", UPLOAD_OUTCOME: "success", RESULT_FILE: resultFile };
     assert.equal((await createCommandReport(base)).success, true);
-    assert.equal((await createCommandReport({ ...base, UPLOAD_OUTCOME: "failure" })).success, false);
+    const retentionFailure = await createCommandReport({ ...base, DIAGNOSTICS_OUTCOME: "failure", UPLOAD_OUTCOME: "failure" });
+    assert.equal(retentionFailure.success, true);
+    assert.equal(retentionFailure.diagnostics.verified, false);
+    assert.equal(retentionFailure.diagnostics.artifactUploaded, false);
     assert.equal((await createCommandReport({ ...base, RESULT_FILE: resultFile + ".missing" })).success, false);
   } finally { await rm(resultFile, { force: true }); }
 });
