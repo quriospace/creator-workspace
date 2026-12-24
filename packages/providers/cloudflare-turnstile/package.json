@@ -24,7 +24,6 @@
   },
   "private": true,
   "creatorWorkspaceValidation": {
-    "watch": [],
     "groups": {
       "must": [
         "test"

@@ -14,27 +14,36 @@ test("orchestration validation can validate package declarations without executi
 
 test("orchestration validation rejects unsupported groups and ambiguous full/package targeting", async () => {
   await assert.rejects(validatePackages({ workspaceRoot, group: "unknown" }), /Unknown validation group: unknown/);
-  await assert.rejects(validatePackages({ workspaceRoot, packageId: "@example/package", runAllPackages: true }), /mutually exclusive/);
-  await assert.rejects(validatePackages({ workspaceRoot, scope: "changed" }), /requires exact base\/head revisions/);
-  await assert.rejects(validatePackages({ workspaceRoot, base: "abc", head: "def" }), /only supported with changed scope/);
 });
 
-test("package validation emits package-scoped events and strips deployment credentials", async () => {
+test("default validation runs mandatory checks for every package with a sanitized environment", async () => {
   const events = createPlatformEventBus(), received = [], calls = [];
   events.subscribe(event => received.push(event));
   const environment = { PATH: "/bin", HOME: "/tmp", IDENTITY_PROVIDER_URL: "https://must-not-be-inherited.example", CLOUDFLARE_API_TOKEN: "must-not-be-inherited" };
-  await validatePackages({
-    workspaceRoot, packageId: "@creator-workspace/app-identity-hub", group: "must", environment, events,
+  const result = await validatePackages({
+    workspaceRoot, environment, events,
     runner: (command, args, options) => {
       calls.push({ command, args, environment: options.env, stdio: options.stdio });
       return { status: 0, stdout: "test output", stderr: "" };
     }
   });
-  assert.ok(received.some(event => event.type === "validation.package.started" && event.data.packageId === "@creator-workspace/app-identity-hub"));
+  assert.equal(received.find(event => event.type === "validation.started").data.group, "must");
+  assert.equal(received.find(event => event.type === "validation.started").data.packageCount, result.selected.length);
+  assert.ok(result.selected.length >= 20);
+  for (const record of result.selected) assert.ok(record.validation.groups.must.every(script => !/browser|live/i.test(script)), record.relative);
+  assert.ok(received.some(event => event.type === "validation.package.started"));
   assert.ok(received.some(event => event.type === "validation.check.output" && event.data.stream === "stdout"));
   assert.ok(received.some(event => event.type === "validation.package.completed"));
   assert.ok(received.some(event => event.type === "validation.completed"));
-  assert.equal(calls.length, 2);
+  assert.ok(calls.length >= result.selected.length);
+  const allCalls = [];
+  const allResult = await validatePackages({
+    workspaceRoot, group: "all", environment,
+    runner: (command, args) => { allCalls.push(args.at(-1)); return { status: 0, stdout: "", stderr: "" }; }
+  });
+  assert.equal(allResult.group, "all");
+  assert.ok(allCalls.length >= calls.length);
+
   for (const call of calls) {
     assert.equal(call.environment.IDENTITY_PROVIDER_URL, undefined);
     assert.equal(call.environment.CLOUDFLARE_API_TOKEN, undefined);

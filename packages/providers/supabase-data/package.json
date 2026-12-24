@@ -27,7 +27,6 @@
     "@supabase/supabase-js": "^2.57.4"
   },
   "creatorWorkspaceValidation": {
-    "watch": [],
     "groups": {
       "must": [
         "test"

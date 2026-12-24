@@ -8,7 +8,7 @@ GitHub Actions is a thin execution adapter for the platform CLI. It chooses the 
 | --- | --- | --- |
 | `.github/workflows/cw-command.yml` | PR issue comments beginning with `cw ` or `/cw `; explicit manual `workflow_dispatch` | Check out the exact requested revision, select Development or Production, install workspace dependencies and invoke the requested CLI command. |
 
-There are no automatic package-validation workflows and no `pull_request` or `push` validation triggers. A PR commit or push to `main` does not automatically run package checks. Authors choose which command and validation group to run.
+There are no automatic package-validation workflows and no `pull_request` or `push` validation triggers. A PR commit or push to `main` does not automatically run package checks. Authors choose which command and validation group to run. A plain `cw validate packages` checks every package's `must` group; `--group all` explicitly adds every declared group.
 
 No separate deploy, migration or package-validation workflow is maintained. Those operations are invoked as ordinary `cw` commands.
 
@@ -17,10 +17,9 @@ No separate deploy, migration or package-validation workflow is maintained. Thos
 PR comments accept a single-line command beginning with `cw ` or `/cw `:
 
 ```text
-cw validate packages --group must
+cw validate packages
 cw validate packages --group browser
 cw validate packages --group all
-cw validate packages --scope changed --base <base-sha> --head <head-sha>
 cw test --app idea-garden
 cw build --app idea-garden
 cw deploy --app idea-garden --profile preview

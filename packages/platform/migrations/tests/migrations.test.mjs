@@ -58,6 +58,27 @@ test("plan mode reports pending checksums without applying migrations", async ()
   assert.deepEqual(result.pending.map(item => item.name), ["001_initial.sql"]);
   assert.equal(applied, false);
 });
+test("rejects an applied later migration when an earlier source migration is pending", async () => {
+  const migrations = [migration("001_initial.sql"), migration("002_next.sql")];
+  let applied = false;
+  const provider = {
+    async withLock(_context, operation) {
+      return operation({
+        async readApplied() { return [{ name: "002_next.sql", checksum: "a".repeat(64) }]; },
+        async applyMigration() { applied = true; }
+      });
+    }
+  };
+  await assert.rejects(
+    () => executeMigrations({ provider, connectionString: "postgresql://localhost/db", schema: "fixture", migrations, mode: "plan" }),
+    /out of order: 002_next\.sql/
+  );
+  await assert.rejects(
+    () => executeMigrations({ provider, connectionString: "postgresql://localhost/db", schema: "fixture", migrations, mode: "apply" }),
+    /out of order: 002_next\.sql/
+  );
+  assert.equal(applied, false);
+});
 test("apply mode delegates each pending migration to the provider session", async () => {
   const migrations = [migration("001_initial.sql"), migration("002_next.sql")], applied = [];
   const provider = { async withLock(_context, operation) { return operation({ async readApplied() { return [{ name: "001_initial.sql", checksum: "a".repeat(64) }]; }, async applyMigration(item) { applied.push(item.name); } }); } };

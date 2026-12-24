@@ -17,7 +17,6 @@
     "node": ">=22.0.0"
   },
   "creatorWorkspaceValidation": {
-    "watch": [],
     "groups": {
       "must": [
         "test"

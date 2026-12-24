@@ -50,10 +50,16 @@ export async function executeMigrations({ provider, connectionString, schema, mi
     const sourceNames = new Set(migrations.map(item => item.name));
     for (const name of applied.keys()) if (!sourceNames.has(name)) throw new Error("Applied migration is missing from source: " + name);
     const pending = [];
+    let earlierMigrationPending = false;
     for (const item of migrations) {
       const checksum = applied.get(item.name);
       if (checksum !== undefined && checksum !== item.checksum) throw new Error("Applied migration checksum changed: " + item.name);
-      if (checksum === undefined) pending.push(item);
+      if (checksum === undefined) {
+        earlierMigrationPending = true;
+        pending.push(item);
+      } else if (earlierMigrationPending) {
+        throw new Error("Applied migration is out of order: " + item.name + " has an earlier source migration that is still pending.");
+      }
     }
     if (mode === "plan") return Object.freeze({ schema, pending: Object.freeze(pending.map(({ name, checksum }) => Object.freeze({ name, checksum }))), alreadyApplied: applied.size, applied: Object.freeze([]), mode });
     const completed = [];

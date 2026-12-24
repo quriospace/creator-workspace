@@ -153,6 +153,8 @@ export async function createPlatformObservability({
     status: "running"
   };
   await persist("manifest.json", serialize(initialManifest, redact));
+  await persist("command/stdout.log", "");
+  await persist("command/stderr.log", "");
   await bus.publish({
     type: "command.started",
     source: "platform-observability",

@@ -1,6 +1,6 @@
-import { execFileSync, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import path from "node:path";
-import { discoverValidationPackages, getValidationChecks, selectAffectedValidationPackages } from "@creator-workspace/platform-registry";
+import { discoverValidationPackages, getValidationChecks, selectValidationPackages } from "@creator-workspace/platform-registry";
 import { publishPlatformEvent } from "@creator-workspace/platform-contracts";
 
 function fail(message) { throw new Error(message); }
@@ -21,14 +21,13 @@ async function run(command, args, cwd, environment, runner, context, events, met
 
 /** Validate package declarations, select the requested package set and execute its owned checks. */
 export async function validatePackages({
-  workspaceRoot = process.cwd(), group = "all", base, head, packageId, runAllPackages = false,
-  scope = "all", includeDependents = true, contractsOnly = false, environment = process.env,
+  workspaceRoot = process.cwd(), group = "must", packageId, includeDependents = true, contractsOnly = false, environment = process.env,
   npmCommand = "npm", runner = spawnSync, events
 } = {}) {
   const root = path.resolve(workspaceRoot);
   const packages = await discoverValidationPackages({ workspaceRoot: root });
   if (contractsOnly) {
-    const metadata = { group, scope, packageCount: packages.length, contractsOnly: true };
+    const metadata = { group, packageCount: packages.length, contractsOnly: true };
     await publishPlatformEvent(events, {
       type: "validation.started",
       source: "platform-orchestration",
@@ -65,21 +64,11 @@ export async function validatePackages({
     return Object.freeze({ contractsOnly: true, packages });
   }
   if (typeof group !== "string" || !/^[a-z][a-z0-9-]*$/.test(group)) fail("group must be a valid declared validation group or all.");
-  if (!["all", "changed"].includes(scope)) fail("scope must be all or changed.");
-  if (runAllPackages && packageId) fail("Package targeting and full validation are mutually exclusive.");
-  if (scope === "changed" && (!base || !head || packageId || runAllPackages)) fail("Changed scope requires exact base/head revisions and cannot target a package or all packages.");
-  if (scope === "all" && (base || head)) fail("Base/head revisions are only supported with changed scope.");
-  let files = null;
-  if (base && head) {
-    try { files = execFileSync("git", ["-C", root, "diff", "--no-renames", "--name-only", base + "..." + head], { encoding: "utf8" }).split("\n").filter(Boolean); }
-    catch { fail("Cannot compare exact revisions; refusing to skip tests."); }
-  }
-  const selected = selectAffectedValidationPackages(packages, files || [], { runAll: scope === "all" && !packageId, packageId, includeDependents, changedScope: scope === "changed" });
-  if (scope === "changed" && selected.length === 0) fail("No package-owned changes were found in the selected comparison range.");
+  const selected = selectValidationPackages(packages, { packageId, includeDependents });
   const safeNames = ["PATH", "HOME", "SystemRoot", "TEMP", "TMP", "TMPDIR", "NODE_ENV", "CI", "GITHUB_ACTIONS"];
   const validationEnvironment = Object.fromEntries(safeNames.filter(name => typeof environment[name] === "string").map(name => [name, environment[name]]));
   validationEnvironment.NODE_ENV = "test";
-  const metadata = { group, scope, packageCount: selected.length };
+  const metadata = { group, packageCount: selected.length };
   await publishPlatformEvent(events, { type: "validation.started", source: "platform-orchestration", data: metadata });
   for (const [index, record] of selected.entries()) {
     const checks = getValidationChecks(record, group);
@@ -100,7 +89,7 @@ export async function validatePackages({
     }
     await publishPlatformEvent(events, { type: "validation.package.completed", source: "platform-orchestration", data: packageData });
   }
-  const result = Object.freeze({ contractsOnly: false, group, scope, includeDependents, packageId: packageId || null, selected });
+  const result = Object.freeze({ contractsOnly: false, group, packageId: packageId || null, selected });
   await publishPlatformEvent(events, { type: "validation.completed", source: "platform-orchestration", data: { ...metadata, status: "success", selectedPackageIds: selected.map(item => item.id) } });
   return result;
 }

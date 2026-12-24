@@ -4,6 +4,11 @@ import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { createPlatformObservability } from "../src/index.mjs";
+import * as observabilityApi from "../src/index.mjs";
+
+test("filesystem store remains an internal implementation detail", () => {
+  assert.equal("createFilesystemOutputStore" in observabilityApi, false);
+});
 
 test("persists command and operation events, output, results and a finalized manifest", async () => {
   const workspaceRoot = await mkdtemp(path.join(os.tmpdir(), "cw-observability-"));
@@ -48,6 +53,7 @@ test("persists command and operation events, output, results and a finalized man
     assert.deepEqual(commandResult, { status: "success" });
     assert.deepEqual(operationResult, { operation: "build", status: "success" });
     assert.match(await readFile(path.join(run.directory, "command/stdout.log"), "utf8"), /build complete/);
+    assert.equal(await readFile(path.join(run.directory, "command/stderr.log"), "utf8"), "");
     assert.equal((await readFile(path.join(run.directory, "events.jsonl"), "utf8")).trim().split("\n").length, 5);
   } finally {
     await run.close();

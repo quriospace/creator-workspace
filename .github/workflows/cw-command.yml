@@ -131,14 +131,71 @@ jobs:
           APP_CONFIG_IDENTITY_TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
           APP_CONFIG_IDENTITY_HUB_URL: ${{ vars.IDENTITY_HUB_URL }}
         run: node packages/platform/cli/bin/cw.mjs command execute --text "$CW_COMMAND_TEXT"
+      - name: Verify command diagnostics before upload
+        if: always() && steps.prepare.outcome == 'success'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require("node:fs");
+            const path = require("node:path");
+            const runsDirectory = path.join(process.cwd(), ".output", "runs");
+            if (!fs.existsSync(runsDirectory)) {
+              throw new Error("The CLI did not create .output/runs for this command.");
+            }
+            const runs = fs.readdirSync(runsDirectory, { withFileTypes: true })
+              .filter(entry => entry.isDirectory())
+              .map(entry => entry.name);
+            if (!runs.length) throw new Error("No CLI observability run was created.");
+            for (const name of runs) {
+              const directory = path.join(runsDirectory, name);
+              for (const required of ["manifest.json", "events.jsonl", "command/stdout.log", "command/stderr.log"]) {
+                if (!fs.existsSync(path.join(directory, required)) || !fs.statSync(path.join(directory, required)).isFile()) {
+                  throw new Error("Observability run " + name + " is missing " + required + ".");
+                }
+              }
+            }
       - name: Upload command diagnostics
-        if: always()
+        id: upload-diagnostics
+        if: always() && steps.prepare.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: cw-output-${{ github.run_id }}-${{ github.run_attempt }}
           path: .output/
-          if-no-files-found: ignore
+          if-no-files-found: error
+          include-hidden-files: true
           retention-days: 14
+      - name: Download uploaded diagnostics for verification
+        if: steps.upload-diagnostics.outcome == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: cw-output-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/cw-output-verified
+      - name: Verify uploaded artifact contents
+        if: steps.upload-diagnostics.outcome == 'success'
+        uses: actions/github-script@v7
+        env:
+          ARTIFACT_DIRECTORY: ${{ runner.temp }}/cw-output-verified
+        with:
+          script: |
+            const fs = require("node:fs");
+            const path = require("node:path");
+            const runsDirectory = path.join(process.env.ARTIFACT_DIRECTORY, "runs");
+            if (!fs.existsSync(runsDirectory)) {
+              throw new Error("Uploaded artifact is missing its runs directory.");
+            }
+            const runs = fs.readdirSync(runsDirectory, { withFileTypes: true })
+              .filter(entry => entry.isDirectory())
+              .map(entry => entry.name);
+            if (!runs.length) throw new Error("Uploaded artifact contains no observability runs.");
+            for (const name of runs) {
+              const directory = path.join(runsDirectory, name);
+              for (const required of ["manifest.json", "events.jsonl", "command/stdout.log", "command/stderr.log"]) {
+                const file = path.join(directory, required);
+                if (!fs.existsSync(file) || !fs.statSync(file).isFile()) {
+                  throw new Error("Uploaded artifact run " + name + " is missing " + required + ".");
+                }
+              }
+            }
       - name: Report the CLI result and PR revision change
         if: always()
         uses: actions/github-script@v7

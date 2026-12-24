@@ -19,7 +19,7 @@ export function createValidationSteps(environment = process.env, {
       command: process.execPath,
       args: [
         "node_modules/@creator-workspace/platform-cli/bin/cw.mjs",
-        "validate", "packages", "--all-packages",
+        "validate", "packages",
         "--env-file", envFile, "--output-dir", outputDirectory
       ],
       environment: safeEnvironment,

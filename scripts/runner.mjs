@@ -53,19 +53,20 @@ function redact(value, environment) {
 }
 
 
-export function parseShortcutOptions(argv, { allowDryRun = false } = {}) {
-  const options = { outputDirectory: process.env.CW_OUTPUT_DIR || ".output", envFile: undefined, dryRun: false };
+export function parseShortcutOptions(argv, { allowDryRun = false, requireApp = false } = {}) {
+  const options = { outputDirectory: process.env.CW_OUTPUT_DIR || ".output", envFile: undefined, app: undefined, dryRun: false };
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index];
     if (argument === "--dry-run" && allowDryRun) { options.dryRun = true; continue; }
-    if (argument === "--output-dir" || argument === "--env-file") {
+    if (argument === "--output-dir" || argument === "--env-file" || argument === "--app") {
       const value = argv[index + 1];
       if (!value || value.startsWith("--")) throw new Error(argument + " requires a value.");
-      options[argument === "--output-dir" ? "outputDirectory" : "envFile"] = value;
+      options[argument === "--output-dir" ? "outputDirectory" : argument === "--env-file" ? "envFile" : "app"] = value;
       index += 1; continue;
     }
     throw new Error("Unknown shortcut option: " + argument);
   }
+  if (requireApp && !options.app) throw new Error("Deployment shortcut requires an explicit --app option.");
   return options;
 }
 

@@ -20,8 +20,7 @@ Do not install providers from inside deployment or migration operations. The pac
 cw apps list [--json] [--output-dir <path>]
 cw apps resolve --app <id-or-path> [--require-migrations] [--json] [--output-dir <path>]
 
-cw validate packages [--group <name|all>] [--package <package-id> | --all-packages] [--env-file <path>]
-  [--scope all | --scope changed --base <revision> --head <revision>]
+cw validate packages [--group <name|all>] [--package <package-id>] [--env-file <path>]
   [--skip-dependents] [--contracts-only] [--json] [--result-file <path>] [--output-dir <path>]
 
 cw build [--app <id-or-path> | --all] [--json] [--result-file <path>] [--env-file <path>] [--output-dir <path>]
@@ -43,7 +42,7 @@ If `--app` is omitted, an operation can resolve the application automatically on
 
 Pass `--output-dir <path>` to a supported command, or set `CW_OUTPUT_DIR`, to persist a complete run under `.output/runs/` by default. The output directory must be inside the workspace. Each run includes a manifest, ordered event stream, command result and command logs, plus separate event, stdout, stderr and result files for each operation. Package-validation checks are captured separately. Generated files can be added through the platform observability package artifact API.
 
-The output system is optional and does not change command results or execution when disabled. Local `.output/` data is ignored by Git. The GitHub command workflow enables capture and uploads the run directory as a downloadable Actions artifact. Captured event payloads, results and stdout/stderr are redacted, but should still be treated as operational data and reviewed before sharing. Explicitly registered artifacts are stored verbatim and must be reviewed separately.
+The output system is optional and does not change command results or execution when disabled. Local `.output/` data is ignored by Git. The GitHub command workflow enables capture, verifies each run contains its manifest, event stream and command logs, then uploads the hidden `.output/` directory as a downloadable Actions artifact. Captured event payloads, results and stdout/stderr are redacted, but should still be treated as operational data and reviewed before sharing. Explicitly registered artifacts are stored verbatim and must be reviewed separately.
 
 ## Application discovery
 
@@ -75,7 +74,7 @@ npm run deploy:identity-hub:dry-run
 
 - `npm test` runs the root-level test files directly under `tests/`.
 - `npm run validate` runs the root test suite with a sanitized environment, then validates all declared packages through `cw validate packages`. Its default environment file and output directory are declared in `package.json`.
-- Each deployment command runs the selected app's canonical Preview `prepare -> deploy -> live verify` workflow through `cw`. Both use `.env.preview`, specify the Preview profile explicitly, and do not run migrations. The matching `:dry-run` aliases run preparation and Wrangler dry-run without uploading or writing secrets.
+- Each deployment command runs the selected app's canonical Preview `prepare -> deploy -> live verify` workflow through the shared `scripts/deploy.mjs`; the root `package.json` passes the app ID explicitly. Both use `.env.preview`, specify the Preview profile explicitly, and do not run migrations. The matching `:dry-run` aliases run preparation and Wrangler dry-run without uploading or writing secrets.
 - The CLI captures operation output under `.output/runs/`. Default operation output is a concise status summary; use `--json` for structured console output. The complete result remains in `command/result.json`.
 
 
@@ -93,36 +92,30 @@ The root commands assume dependencies are installed. Copy `.env.sample` to `.env
 
 ## Package validation
 
-Every package manifest must explicitly declare `creatorWorkspaceValidation`, including its `watch` array and named `groups`. The registry does not infer validation checks from available npm scripts. Each package must declare a non-empty `must` group. `browser` is conventional but optional; additional group names are allowed and selected by their declared name. `all` is reserved and is derived as the deduplicated union of declared groups; it must not be declared in a manifest.
+Every package manifest declares `creatorWorkspaceValidation.groups`. Each package must declare a non-empty `must` group. `browser` is conventional but optional; additional named groups are allowed. `all` is reserved and derived as the deduplicated union of every declared group.
 
 ```sh
 cw validate packages --contracts-only
-cw validate packages --group must
+cw validate packages
 cw validate packages --group browser
 cw validate packages --group all
 cw validate packages --group audit
 cw validate packages --package @creator-workspace/platform-registry
-cw validate packages --all-packages
-cw validate packages --scope changed --base <base-sha> --head <head-sha>
-cw validate packages --scope changed --base <base-sha> --head <head-sha> --group must
-cw validate packages --scope changed --base <base-sha> --head <head-sha> --skip-dependents
+cw validate packages --package @creator-workspace/platform-registry --skip-dependents
 cw validate packages --group all --json --result-file ./validation-result.json
-cw validate packages --all-packages --env-file .env.preview --output-dir .output
+cw validate packages --env-file .env.preview --output-dir .output
 ```
 
 Rules:
 
-- Default group is `all`; default scope is `all`.
+- Every package is selected by default. `--package` narrows the run to that package and its transitive dependents.
+- The default group is `must`. It contains local package tests and builds only; it must not include browser automation, live tests, deployment, database access or other outbound verification.
+- `--group all` runs the deduplicated union of every declared group, including browser checks.
 - `--contracts-only` validates package declarations without executing package scripts.
-- `--package` selects one package by npm package name or declared package ID.
-- `--all-packages` explicitly selects every package; it cannot be combined with `--package`.
-- Changed scope requires both `--base` and `--head`, and cannot be combined with package targeting.
-- Changed scope selects directly changed packages and their transitive dependents by default.
-- `--skip-dependents` disables dependent selection.
-- Unknown changed paths select all packages rather than silently skipping validation.
-- Validation executes the scripts already declared by selected packages. It does not install packages.
+- `--skip-dependents` disables dependent selection for a package-targeted run.
+- Validation executes declared package scripts. It does not install dependencies.
 
-Validation is never automatic on PR commits or pushes to `main`. Authors choose when to run it and which group or scope to request.
+Validation is explicitly invoked by an author through the CLI or GitHub command workflow. It is not automatic on PR commits or pushes to `main`.
 
 ## Build and test
 
@@ -208,7 +201,7 @@ Validation and operation commands load `.env` by default. Select another file wi
 ```sh
 cw build --app idea-garden --env-file .env.development
 cw migrate plan --app idea-garden --profile preview --env-file .env.preview
-cw validate packages --all-packages --env-file .env.preview
+cw validate packages --env-file .env.preview
 ```
 
 Shell environment variables take precedence over values from the file. Environment files must be regular non-symlink files and must not be committed.
@@ -223,10 +216,7 @@ When `CW_EXECUTION_PROFILE` is set, the CLI uses it as the default for profile-s
 | --- | --- |
 | `--app` | `apps resolve`, build, test, test:live, deploy, migrate, workflow |
 | `--all` | build, test only |
-| `--group` | `validate packages` only |
-| `--package`, `--all-packages` | `validate packages` only; mutually exclusive |
-| `--scope`, `--base`, `--head` | `validate packages`; revisions require changed scope |
-| `--skip-dependents`, `--contracts-only` | `validate packages` only |
+| `--group`, `--package`, `--skip-dependents`, `--contracts-only` | `validate packages` only |
 | `--profile` | test:live, deploy, migrate, workflow |
 | `--stage` | `workflow deploy` only |
 | `--artifact` | deploy, `workflow deploy` |
@@ -236,7 +226,7 @@ When `CW_EXECUTION_PROFILE` is set, the CLI uses it as the default for profile-s
 | `--json` | all public commands |
 | `--result-file` | validation and operation commands |
 
-Unknown options, duplicate options, missing values, incompatible targeting and invalid scope/revision combinations are rejected.
+Unknown options, duplicate options, missing values and incompatible targeting are rejected.
 
 ## GitHub command adapter
 

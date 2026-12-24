@@ -6,8 +6,7 @@ import test from "node:test";
 import { createTestEnvironment, parseShortcutOptions, runSteps } from "../scripts/runner.mjs";
 import { cleanWorkspaceArtifacts } from "../scripts/clean.mjs";
 import { createValidationSteps } from "../scripts/validate.mjs";
-import { createDeploymentStep as createGardenDeploymentStep } from "../scripts/deploy-idea-garden.mjs";
-import { createDeploymentStep as createIdentityDeploymentStep } from "../scripts/deploy-identity-hub.mjs";
+import { createDeploymentStep } from "../scripts/deploy.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
 const read = file => readFile(path.join(root, file), "utf8");
@@ -18,12 +17,12 @@ test("root commands use the installed platform CLI package through flat operatio
   assert.equal(manifest.scripts.validate, "node scripts/validate.mjs --env-file .env.preview --output-dir .output");
   assert.equal(
     manifest.scripts["deploy:idea-garden"],
-    "node scripts/deploy-idea-garden.mjs --env-file .env.preview --output-dir .output"
+    "node scripts/deploy.mjs --app idea-garden --env-file .env.preview --output-dir .output"
   );
   assert.equal(manifest.scripts["deploy:idea-garden:dry-run"], "npm run deploy:idea-garden -- --dry-run");
   assert.equal(
     manifest.scripts["deploy:identity-hub"],
-    "node scripts/deploy-identity-hub.mjs --env-file .env.preview --output-dir .output"
+    "node scripts/deploy.mjs --app identity-hub --env-file .env.preview --output-dir .output"
   );
   assert.equal(manifest.scripts["deploy:identity-hub:dry-run"], "npm run deploy:identity-hub -- --dry-run");
   for (const obsolete of ["test:repo", "test:workspace", "validate:repo", "validate:workspace"]) {
@@ -31,8 +30,7 @@ test("root commands use the installed platform CLI package through flat operatio
   }
   for (const file of [
     "scripts/validate.mjs",
-    "scripts/deploy-idea-garden.mjs",
-    "scripts/deploy-identity-hub.mjs"
+    "scripts/deploy.mjs"
   ]) {
     const source = await read(file);
     if (file === "scripts/validate.mjs") {
@@ -84,8 +82,7 @@ test("root scripts and root tests remain flat", async () => {
   assert.deepEqual(scripts.filter(entry => entry.isDirectory()), []);
   assert.deepEqual(scripts.filter(entry => entry.isFile()).map(entry => entry.name).sort(), [
     "clean.mjs",
-    "deploy-idea-garden.mjs",
-    "deploy-identity-hub.mjs",
+    "deploy.mjs",
     "runner.mjs",
     "validate.mjs"
   ]);
@@ -109,7 +106,7 @@ test("workspace validation runs sanitized root tests before package validation",
   assert.equal(steps[1].command, process.execPath);
   assert.deepEqual(steps[1].args, [
     "node_modules/@creator-workspace/platform-cli/bin/cw.mjs",
-    "validate", "packages", "--all-packages",
+    "validate", "packages",
     "--env-file", ".env.preview",
     "--output-dir", ".output"
   ]);
@@ -117,31 +114,19 @@ test("workspace validation runs sanitized root tests before package validation",
   assert.equal(steps[1].environment.CLOUDFLARE_API_TOKEN, undefined);
 });
 
-test("application shortcuts pin Preview, environment file and source revision through cw", () => {
+test("shared deployment shortcut configures each application through --app", () => {
   const environment = { SOURCE_COMMIT: "abc123", CLOUDFLARE_API_TOKEN: "deployment-secret" };
   const options = { envFile: ".env.preview", outputDirectory: ".output" };
-  for (const [step, app] of [
-    [createGardenDeploymentStep(environment, options), "idea-garden"],
-    [createIdentityDeploymentStep(environment, options), "identity-hub"]
-  ]) {
+  for (const app of ["idea-garden", "identity-hub"]) {
+    const step = createDeploymentStep(environment, { ...options, app });
     assert.equal(step.command, process.execPath);
-    assert.deepEqual(step.args, [
-      "node_modules/@creator-workspace/platform-cli/bin/cw.mjs",
-      "workflow", "deploy",
-      "--app", app,
-      "--profile", "preview",
-      "--env-file", ".env.preview",
-      "--output-dir", ".output"
-    ]);
+    assert.deepEqual(step.args, ["node_modules/@creator-workspace/platform-cli/bin/cw.mjs", "workflow", "deploy", "--app", app, "--profile", "preview", "--env-file", ".env.preview", "--output-dir", ".output"]);
     assert.equal(step.environment.SOURCE_COMMIT, "abc123");
     assert.equal(step.environment.CW_OUTPUT_DIR, ".output");
     assert.equal(step.observability, true);
-    const dryRunOptions = { ...options, dryRun: true };
-    const dryRun = app === "idea-garden"
-      ? createGardenDeploymentStep(environment, dryRunOptions)
-      : createIdentityDeploymentStep(environment, dryRunOptions);
-    assert.ok(dryRun.args.includes("--dry-run"));
+    assert.ok(createDeploymentStep(environment, { ...options, app, dryRun: true }).args.includes("--dry-run"));
   }
+  assert.throws(() => createDeploymentStep(environment, options), /supported --app/);
 });
 
 test("shortcut options support package defaults and command-line overrides", () => {
@@ -153,6 +138,7 @@ test("shortcut options support package defaults and command-line overrides", () 
     {
       outputDirectory: ".output",
       envFile: ".env.preview",
+      app: undefined,
       dryRun: true
     }
   );
@@ -165,11 +151,13 @@ test("shortcut options support package defaults and command-line overrides", () 
     {
       outputDirectory: ".output/custom",
       envFile: ".env.preview",
+      app: undefined,
       dryRun: false
     }
   );
   assert.throws(() => parseShortcutOptions(["--dry-run"]), /Unknown shortcut option/);
   assert.throws(() => parseShortcutOptions(["--output-dir"]), /requires a value/);
+  assert.deepEqual(parseShortcutOptions(["--app", "idea-garden", "--env-file", ".env.preview"], { requireApp: true }), { outputDirectory: ".output", envFile: ".env.preview", app: "idea-garden", dryRun: false });
 });
 
 test("test subprocess environments are allowlisted", () => {

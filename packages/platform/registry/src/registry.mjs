@@ -119,10 +119,6 @@ function validationDeclaration(manifest, relative) {
     throw new Error(relative + ": creatorWorkspaceValidation declaration is required.");
   }
   if (!declared || typeof declared !== "object" || Array.isArray(declared) ||
-      !Array.isArray(declared.watch) ||
-      !declared.watch.every(pattern => typeof pattern === "string" && pattern.length &&
-        !path.isAbsolute(pattern) && !path.win32.isAbsolute(pattern) &&
-        !pattern.includes("\\") && !pattern.split("/").includes("..")) ||
       !declared.groups || typeof declared.groups !== "object" || Array.isArray(declared.groups)) {
     throw new Error(relative + ": invalid creatorWorkspaceValidation declaration.");
   }
@@ -145,7 +141,7 @@ function validationDeclaration(manifest, relative) {
   if (!Array.isArray(groups.must) || !groups.must.length) {
     throw new Error(relative + ": must validation group is empty.");
   }
-  return { watch: [...declared.watch], groups, all: [...new Set(Object.values(groups).flat())] };
+  return { groups, all: [...new Set(Object.values(groups).flat())] };
 }
 
 async function packageManifestFiles(directory) {
@@ -195,50 +191,25 @@ export async function discoverValidationPackages({ workspaceRoot = process.cwd()
   return Object.freeze(packages);
 }
 
-/** Resolve declared package dependencies and select changed packages plus transitive dependents. */
-export function selectAffectedValidationPackages(packages, files, { runAll = false, packageId, includeDependents = true, changedScope = false } = {}) {
-  const byName = new Map(packages.map(record => [record.id, record]));
-  const dependents = new Map(packages.map(record => [record, new Set()]));
-  for (const record of packages) {
-    const dependencies = {
-      ...record.manifest.dependencies,
-      ...record.manifest.devDependencies
-    };
-    for (const name of Object.keys(dependencies)) {
-      const dependency = byName.get(name);
-      if (dependency) dependents.get(dependency).add(record);
-    }
-  }
-  const selected = new Set();
-  if (packageId) {
-    const target = packages.find(record =>
-      record.id === packageId || record.manifest.creatorWorkspace?.id === packageId
-    );
-    if (!target) throw new Error("Unknown package ID: " + packageId);
-    selected.add(target);
-  } else if (runAll || (!changedScope && !files?.length)) {
-    for (const record of packages) selected.add(record);
-  } else {
-    let unknown = false;
-    for (const raw of files) {
-      const file = raw.replaceAll("\\", "/").replace(/^\.\//, "");
-      let matched = false;
-      for (const record of packages) {
-        if (file === record.relative || file.startsWith(record.relative + "/") ||
-            record.validation.watch.some(pattern => matchesValidationPattern(file, pattern))) {
-          selected.add(record);
-          matched = true;
-        }
-      }
-      if (!matched) unknown = true;
-    }
-    if (unknown) for (const record of packages) selected.add(record);
-  }
+/** Select every package, or one package and its declared transitive dependents. */
+export function selectValidationPackages(packages, { packageId, includeDependents = true } = {}) {
+  if (!packageId) return Object.freeze([...packages].sort((a, b) => a.relative.localeCompare(b.relative)));
+  const target = packages.find(record => record.id === packageId || record.manifest.creatorWorkspace?.id === packageId);
+  if (!target) throw new Error("Unknown package ID: " + packageId);
+  const selected = new Set([target]);
   if (includeDependents) {
-    const pending = [...selected];
+    const byName = new Map(packages.map(record => [record.id, record]));
+    const dependents = new Map(packages.map(record => [record, new Set()]));
+    for (const record of packages) {
+      const dependencies = { ...record.manifest.dependencies, ...record.manifest.devDependencies };
+      for (const name of Object.keys(dependencies)) {
+        const dependency = byName.get(name);
+        if (dependency) dependents.get(dependency).add(record);
+      }
+    }
+    const pending = [target];
     while (pending.length) {
-      const record = pending.pop();
-      for (const dependent of dependents.get(record) || []) {
+      for (const dependent of dependents.get(pending.pop()) || []) {
         if (!selected.has(dependent)) { selected.add(dependent); pending.push(dependent); }
       }
     }
@@ -254,19 +225,3 @@ export function getValidationChecks(record, group = "must") {
   return checks;
 }
 
-/** Match repository-relative watch patterns using the package validation glob rules. */
-export function matchesValidationPattern(file, pattern) {
-  let source = "^";
-  const special = new Set([".", "^", "$", "+", "?", "(", ")", "[", "]", "{", "}", "|", "\\"]);
-  for (let index = 0; index < pattern.length; index += 1) {
-    const character = pattern[index], next = pattern[index + 1];
-    if (character === "*" && next === "*") {
-      index += 1;
-      if (pattern[index + 1] === "/") { index += 1; source += "(?:.*/)?"; }
-      else source += ".*";
-    } else if (character === "*") source += "[^/]*";
-    else if (character === "?") source += "[^/]";
-    else source += special.has(character) ? "\\" + character : character;
-  }
-  return new RegExp(source + "$").test(file.replaceAll("\\", "/").replace(/^\.\//, ""));
-}

@@ -91,7 +91,6 @@
     "capabilities": {}
   },
   "creatorWorkspaceValidation": {
-    "watch": [],
     "groups": {
       "must": [
         "test",

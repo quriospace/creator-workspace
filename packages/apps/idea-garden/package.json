@@ -162,7 +162,6 @@
     }
   },
   "creatorWorkspaceValidation": {
-    "watch": [],
     "groups": {
       "must": [
         "test",

@@ -10,28 +10,27 @@ See the complete [CLI reference](../docs/CLI.md) and [GitHub workflow policy](GI
 
 ## Package validation
 
-Every package manifest must explicitly declare `creatorWorkspaceValidation` with a `watch` array and named `groups`; the registry does not infer checks from npm scripts. Each package must declare a non-empty `must` group. The registry validates declarations and resolves package dependencies by package name. The package manager installs the workspace dependency graph before operations; validation itself does not install dependencies.
+Every package manifest explicitly declares `creatorWorkspaceValidation.groups`; the registry does not infer checks from npm scripts. Each package must declare a non-empty `must` group.
 
-- `must`: required package checks.
-- `browser`: conventional browser-specific checks, optional.
-- Additional named groups are allowed and can be selected with `--group <name>`.
-- `all`: derived deduplicated union of every declared group; it must not be declared in a manifest.
+- Every package is selected by default. Use `--package` to narrow validation.
+- `must`: local package tests and builds only. No browser automation, live tests, deployments, database access or outbound verification.
+- `browser`: optional browser-specific checks.
+- Additional named groups are allowed.
+- `all`: derived deduplicated union of every declared group, including browser checks.
 - `--contracts-only`: validate package declarations without executing package scripts.
 
 Examples:
 
 ```sh
 cw validate packages --contracts-only
-cw validate packages --group must
+cw validate packages
 cw validate packages --group browser
 cw validate packages --group all
 cw validate packages --group audit
 cw validate packages --package @creator-workspace/platform-registry
-cw validate packages --scope changed --base <base-sha> --head <head-sha>
-cw validate packages --scope changed --base <base-sha> --head <head-sha> --group must
 ```
 
-Changed-scope validation requires exact base and head revisions. Unknown paths select all packages; an unavailable comparison fails closed rather than silently skipping tests. Changed packages and transitive dependents are selected by default.
+Package-targeted validation includes transitive dependents by default; `--skip-dependents` disables that expansion. No Git revision comparison is required.
 
 ## Install dependencies
 
@@ -56,7 +55,7 @@ npm test
 
 The root `clean` command removes generated build/deployment state for every app package (`dist/`, `.wrangler/` and `.creator-workspace/`) and the root `.output/` directory. It leaves source, configuration, dependencies and unrelated files untouched.
 
-The root `validate` command runs these tests first with a sanitized environment, then runs `cw validate packages --all-packages`. The root `package.json` script owns the default `--env-file` and `--output-dir` options for validation and both Preview deployment shortcuts; command-line values after `--` override those defaults. Each deployment shortcut also has a `:dry-run` alias. The root runner records redacted step logs and a summary under `.output/workspace-runs/`, and reports only the manifest, command result, command logs and event stream from new CLI observability runs under `.output/runs/`. Package-owned tests remain under each package's `tests/` directory and are selected through each package's `creatorWorkspaceValidation` declaration.
+The root `validate` command runs these tests first with a sanitized environment, then runs `cw validate packages` (all packages, `must` group). The root `package.json` script owns the default `--env-file` and `--output-dir` options for validation and both Preview deployment shortcuts; command-line values after `--` override those defaults. Each deployment shortcut also has a `:dry-run` alias. The root runner records redacted step logs and a summary under `.output/workspace-runs/`, and reports only the manifest, command result, command logs and event stream from new CLI observability runs under `.output/runs/`. Package-owned tests remain under each package's `tests/` directory and are selected through each package's `creatorWorkspaceValidation` declaration.
 
 ## Application tests
 

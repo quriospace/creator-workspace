@@ -33,12 +33,22 @@ test("PR commands require a trusted actor and same-repository head while using t
   assert.match(command, /PR HEAD changed during execution/);
 });
 
-test("the workflow enables command output capture and uploads diagnostics", () => {
+test("the workflow uploads hidden diagnostics and verifies the downloaded artifact contents", () => {
   const command = workflow();
   assert.match(command, /CW_OUTPUT_DIR: \.output/);
   assert.match(command, /uses: actions\/upload-artifact@v4/);
   assert.match(command, /path: \.output\//);
-  assert.match(command, /if-no-files-found: ignore/);
+  assert.match(command, /if-no-files-found: error/);
+  assert.match(command, /include-hidden-files: true/);
+  assert.match(command, /id: upload-diagnostics/);
+  assert.match(command, /Verify command diagnostics before upload/);
+  assert.match(command, /uses: actions\/download-artifact@v4/);
+  assert.match(command, /Verify uploaded artifact contents/);
+  assert.match(command, /ARTIFACT_DIRECTORY/);
+  assert.match(command, /manifest\.json/);
+  assert.match(command, /events\.jsonl/);
+  assert.match(command, /command\/stdout\.log/);
+  assert.match(command, /command\/stderr\.log/);
   assert.match(command, /retention-days: 14/);
 });
 
