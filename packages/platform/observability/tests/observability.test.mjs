@@ -164,7 +164,7 @@ test("final manifest persistence failure publishes one failed terminal event", a
   try {
     assert.equal(await run.finalize({ status: "success" }), false);
     const events = files.get(run.runPath + "/events.jsonl")
-      .trim().split("\\n").map(line => JSON.parse(line));
+      .trim().split("\n").map(line => JSON.parse(line));
     const terminal = events.filter(event =>
       event.type === "command.completed" || event.type === "command.failed"
     );
