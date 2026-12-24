@@ -30,6 +30,8 @@ Each application is independently deployed as a Cloudflare Worker with separate 
 
 ## Documentation
 
+Start with the [documentation index](docs/README.md) for the recommended reading order and authoritative guide by topic. The [package architecture guide](docs/CREATOR_WORKSPACE_ARCHITECTURE.md) is the source of truth for package ownership, platform separation and change placement.
+
 - [Package architecture](docs/CREATOR_WORKSPACE_ARCHITECTURE.md) — package responsibilities, dependency direction and extraction rules.
 - [CLI reference](docs/CLI.md) — complete commands, options and examples.
 - [Package distribution](docs/PACKAGE_DISTRIBUTION.md) — package structure, public exports and extraction validation.

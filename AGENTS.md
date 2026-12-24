@@ -2,6 +2,17 @@
 
 GitHub is the source of truth. Work on task branches and pull requests. Never commit to main, force-push, rewrite shared history or merge without explicit approval.
 
+## Package architecture and change placement
+
+For every new ChatGPT/agent session, read these in order before proposing package changes:
+
+1. `AGENTS.md` (this file) for repository rules.
+2. [Documentation index](docs/README.md) to locate the authoritative guides.
+3. [Package architecture and responsibility boundaries](docs/CREATOR_WORKSPACE_ARCHITECTURE.md), especially **Where a change belongs** and **Boundary rules**.
+4. The owning package's `README.md`, `package.json`, `src/index.mjs` and relevant tests.
+
+Use the architecture decision table to choose the owning layer. Do not infer ownership from the caller or from the current location of similar code. In particular: applications own product behavior and declarations; capabilities own provider-neutral application services; providers own vendor/host implementations; runtime owns request-time composition only; platform packages own generic operation contracts, discovery, execution, orchestration, CLI and observability; GitHub-specific workflow behavior stays under `.github`.
+
 ## Package architecture
 
 - Deployable applications live under `packages/apps`.

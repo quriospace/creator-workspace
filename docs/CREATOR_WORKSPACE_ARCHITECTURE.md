@@ -22,6 +22,49 @@ The monorepo remains the development and integration environment. Package extrac
 
 Runtime does not depend on platform operation executors. Platform operations do not import runtime. Git/GitHub behavior remains in `.github`, not in generic platform packages.
 
+## Where a change belongs
+
+Use this decision guide before creating a package or moving code. The owning layer is determined by the responsibility being implemented, not by which application currently calls it.
+
+| If the change is about... | Put it in... | It must not become... |
+| --- | --- | --- |
+| Product routes, UI, business rules, Worker entry points, app-specific validation, live-test assertions, migrations or deployment declarations | `packages/apps/<app>` | A generic platform feature or provider implementation |
+| A reusable application service with provider-neutral behavior and domain semantics | `packages/capabilities/<name>` | An infrastructure SDK wrapper or workflow executor |
+| A cross-application SDK/client or adapter that composes external services but is not a provider-neutral domain capability | `packages/integrations/<name>` | A catch-all home for business logic or infrastructure provider implementations |
+| A concrete implementation of an infrastructure or host-service contract (Cloudflare, Supabase, etc.) | `packages/providers/<name>` | Application policy, product behavior or workflow sequencing |
+| Request-time assembly of an app's declared capabilities and host-service providers for Worker requests | `packages/runtime` | Build/deploy/migration orchestration or a general CLI |
+| Stable manifest, provider, operation, result or artifact shapes shared across packages | `packages/platform/contracts` | Discovery, persistence, provider loading or workflow execution |
+| Discovering applications/packages, resolving declarations/dependencies, selecting validation targets | `packages/platform/registry` | Running GitHub-specific policy or implementing product behavior |
+| Generic build, test, deploy or migration execution | The matching `packages/platform/<operation>` package | App-specific business rules or provider-specific SDK mechanics |
+| Sequencing operations into named workflows and forwarding shared execution context/events | `packages/platform/orchestration` | Installing dependencies, choosing GitHub permissions or owning provider implementations |
+| Public command parsing, environment-file loading and delegation to platform services | `packages/platform/cli` | Reimplementing operation logic in root scripts |
+| Run event/output capture, manifests, artifacts and diagnostics integrity | `packages/platform/observability` | GitHub Actions job sequencing, artifact transport or UI presentation |
+| Checkout revision, GitHub Environment selection, permissions, secrets exposure, Actions outputs and artifact transfer | `.github/workflows` and `.github/scripts` | A generic platform package |
+
+### Boundary rules
+
+1. **Applications declare; platform executes.** An application owns its product and app-specific lifecycle inputs. Generic platform operations interpret those declarations and perform the requested operation.
+2. **Capabilities define behavior; providers implement infrastructure.** Keep domain semantics and provider-neutral contracts out of Cloudflare/Supabase-specific packages. Keep vendor SDK details behind provider APIs.
+3. **Runtime is request-time only.** It composes capabilities and request-time providers for Worker execution. It must not import platform operation executors. Platform operations must not import runtime.
+4. **Orchestration sequences; it does not implement operations.** It calls operation packages and passes context through. It must not install packages or contain GitHub-specific behavior.
+5. **Contracts stay small and stable.** Contracts define validated shapes and public interfaces. Registry discovery, event persistence, operation journaling and command parsing belong to their owning packages.
+6. **GitHub is an adapter boundary.** GitHub-specific checkout, permissions, environment selection, job outputs and artifact transfer stay under `.github`. Workflows invoke `cw`; generic packages must not depend on GitHub Actions.
+7. **Root scripts are entry points, not a second platform.** Keep root scripts thin: delegate to the installed `cw` CLI or provide narrowly scoped repository integration conveniences. Do not duplicate CLI parsing or operation execution there.
+8. **Dependencies point through public APIs.** Import package roots or explicitly documented subpaths. Never reach into another package's `src/` tree, use repository-relative `file:` dependencies, or install providers during an operation.
+9. **Do not create a package for file organization alone.** Create or split a package only when it establishes a real ownership, dependency, public API or independent validation boundary.
+
+### Agent change-placement checklist
+
+Before editing, answer these questions in the task plan:
+
+- Which responsibility in the table owns the behavior?
+- Is the behavior application-specific, provider-neutral, infrastructure-specific, request-time, or an operational concern?
+- Which package's public API and manifest should change?
+- Which layer must remain independent (especially runtime vs platform operations and generic platform vs GitHub)?
+- Which package README, architecture section and validation group are authoritative for the change?
+
+If a change appears to cross boundaries, keep each responsibility in its owning layer and connect them through the existing public contract. Do not move code across layers merely to reduce file size or avoid a small adapter.
+
 ## Dependency direction
 
 ```text
