@@ -14,8 +14,9 @@ export function createValidationSteps(environment = process.env, outputDirectory
     },
     {
       label: "Validate every declared workspace package",
-      command: "cw",
+      command: process.platform === "win32" ? "npm.cmd" : "npm",
       args: [
+        "exec", "--", "cw",
         "validate", "packages", "--all-packages",
         "--env-file", ".env.preview",
         "--output-dir", outputDirectory

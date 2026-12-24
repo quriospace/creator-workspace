@@ -178,16 +178,22 @@ jobs:
             if(result?.operation)lines.push("Operation: "+result.operation);
             if(result?.application?.id)lines.push("Application: "+result.application.id);
             if(result?.data?.deployment?.url)lines.push("Deployment URL: "+result.data.deployment.url);
+            const runUrl = context.serverUrl + "/" + context.repo.owner + "/" +
+              context.repo.repo + "/actions/runs/" + context.runId;
+            lines.push("Workflow run: " + runUrl);
             await core.summary.addHeading("cw command "+(success?"succeeded":"failed")).addCodeBlock(lines.join("\n")).write();
             if(process.env.PR_NUMBER){
               try{
+                const comment = [
+                  "### cw command " + (success ? "succeeded" : "failed"),
+                  "",
+                  ...lines.map(line => "- " + line)
+                ].join("\n");
                 await github.rest.issues.createComment({
                   owner: context.repo.owner,
                   repo: context.repo.repo,
                   issue_number: Number(process.env.PR_NUMBER),
-                  body:
-                    "### cw command " + (success ? "succeeded" : "failed") +
-                    "\\n\\n" + lines.map(line => "- " + line).join("\\n")
+                  body: comment
                 });
               }catch(error){core.setFailed("Could not post the required PR result comment: "+error.message);}
             }

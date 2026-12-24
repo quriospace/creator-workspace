@@ -56,5 +56,10 @@ test("the workflow installs once and passes Environment credentials to the CLI w
   assert.match(command, /Could not post the required PR result comment/);
   assert.match(command, /core\.setFailed/);
   assert.match(command, /core\.summary\.addHeading/);
+  assert.ok(command.includes('const comment = ['));
+  assert.ok(command.includes('.join("\\n")'));
+  assert.ok(!command.includes('.join("\\\\n")'));
+  assert.match(command, /body: comment/);
+  assert.match(command, /Workflow run:/);
 });
 

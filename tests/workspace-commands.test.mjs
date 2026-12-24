@@ -26,7 +26,12 @@ test("root commands use the installed platform CLI package through flat operatio
     "scripts/deploy-identity-hub.mjs"
   ]) {
     const source = await read(file);
-    assert.match(source, /command: "cw"/);
+    if (file === "scripts/validate.mjs") {
+      assert.match(source, /command: process\.platform === "win32" \? "npm\.cmd" : "npm"/);
+      assert.match(source, /"exec", "--", "cw"/);
+    } else {
+      assert.match(source, /command: "cw"/);
+    }
     assert.doesNotMatch(source, /packages\/platform\/cli\/bin\/cw\.mjs/);
   }
 });
@@ -57,8 +62,9 @@ test("workspace validation runs sanitized root tests before package validation",
   assert.equal(steps[0].environment.NODE_ENV, "test");
   assert.equal(steps[0].environment.CLOUDFLARE_API_TOKEN, undefined);
   assert.equal(steps[0].environment.CW_EXECUTION_PROFILE, undefined);
-  assert.equal(steps[1].command, "cw");
+  assert.equal(steps[1].command, process.platform === "win32" ? "npm.cmd" : "npm");
   assert.deepEqual(steps[1].args, [
+    "exec", "--", "cw",
     "validate", "packages", "--all-packages",
     "--env-file", ".env.preview",
     "--output-dir", ".output"
