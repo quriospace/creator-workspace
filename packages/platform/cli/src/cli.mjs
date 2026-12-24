@@ -30,6 +30,10 @@ export function parseArguments(argv) {
     index += 1;
   }
 
+  if (command === "tools" && !["list", "deploy", "cleanup"].includes(mode)) {
+    throw new Error("Tool command must be list, deploy or cleanup.");
+  }
+
   const allowed = {
     apps: mode === "list" ? ["json", "output-dir"] : mode === "resolve" ? ["app", "json", "require-migrations", "output-dir"] : null,
     inspect: ["output-dir", "port"],
@@ -57,9 +61,6 @@ export function parseArguments(argv) {
   }
   for (const key of Object.keys(options)) {
     if (!allowed.includes(key)) throw new Error("Unsupported option for " + command + ": --" + key);
-  }
-  if (command === "tools" && !["list", "deploy", "cleanup"].includes(mode)) {
-    throw new Error("Tool command must be list, deploy or cleanup.");
   }
   if (command === "tools" && mode !== "list" && !options.tool) {
     throw new Error("Tool commands require --tool <id>.");
