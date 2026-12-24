@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, writeFile, rm, access } from "node:fs/promises";
+import { mkdtemp, mkdir, writeFile, rm, access, realpath } from "node:fs/promises";
 import { mkdirSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -33,7 +33,7 @@ async function createFixture() {
       deployment: { sourceDirectories: [] }
     }
   }));
-  return root;
+  return realpath(root);
 }
 
 async function runDryRun(root, run) {

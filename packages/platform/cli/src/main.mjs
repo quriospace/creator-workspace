@@ -7,7 +7,7 @@ import { loadEnvironment } from "./environment.mjs";
 import { runValidationCommand } from "./commands/validation.mjs";
 import { runApplicationsCommand } from "./commands/applications.mjs";
 import { runOperationCommand } from "./commands/operations.mjs";
-import { output, relative, safeMessage, writeResult, renderPlatformEvent } from "./runtime.mjs";
+import { output, outputValidationSummary, relative, safeMessage, writeResult, renderPlatformEvent } from "./runtime.mjs";
 import { createOperationResult, createPlatformEventBus } from "@creator-workspace/platform-contracts";
 import { createPlatformObservability } from "@creator-workspace/platform-observability";
 import { appendOperationEvent } from "./operation-journal.mjs";
@@ -158,7 +158,7 @@ export async function runCli(argv = process.argv.slice(2), { cwd = process.cwd()
         });
         await context.manager?.finalize({ status: "success", result });
         await writeResult(parsed.options["result-file"], result);
-        output(result, parsed.options.json);
+        outputValidationSummary(result, parsed.options.json);
       } catch (error) {
         await context.manager?.finalize({ status: "failure", error });
         throw error;

@@ -5,7 +5,7 @@ import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { parseArguments } from "../src/cli.mjs";
 import { runCli } from "../src/main.mjs";
-import { outputOperationSummary } from "../src/runtime.mjs";
+import { outputOperationSummary, outputValidationSummary } from "../src/runtime.mjs";
 
 test("thin executable delegates to an importable CLI entrypoint", () => {
   assert.equal(typeof runCli, "function");
@@ -45,6 +45,34 @@ test("prints concise operation summaries while preserving JSON output on request
   assert.match(printed, /DRY RUN deploy: Idea Garden \(preview\) — success/);
   assert.match(printed, /No Worker upload or secret writes were performed/);
   assert.doesNotMatch(printed, /"data"|\{/);
+});
+
+test("prints concise package validation summaries without exposing package manifests", () => {
+  const original = process.stdout.write;
+  let printed = "";
+  const result = {
+    contractsOnly: true,
+    packages: [{
+      id: "@creator-workspace/example",
+      relative: "packages/example",
+      manifest: { name: "@creator-workspace/example", scripts: { test: "node --test" } }
+    }]
+  };
+  process.stdout.write = value => { printed += String(value); return true; };
+  try {
+    outputValidationSummary(result);
+    assert.match(printed, /Package contracts validated: 1 packages/);
+    assert.doesNotMatch(printed, /manifest|scripts|\{/);
+
+    printed = "";
+    outputValidationSummary(result, true);
+    const json = JSON.parse(printed);
+    assert.equal(json.packageCount, 1);
+    assert.deepEqual(json.packages, [{ id: "@creator-workspace/example", path: "packages/example" }]);
+    assert.equal(json.packages[0].manifest, undefined);
+  } finally {
+    process.stdout.write = original;
+  }
 });
 
 test("parses standalone operation commands", () => {

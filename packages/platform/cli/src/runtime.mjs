@@ -11,6 +11,21 @@ export function output(value, json = false) {
   process.stdout.write(JSON.stringify(value, null, json ? 0 : 2) + "\n");
 }
 
+export function outputValidationSummary(result, json = false) {
+  const records = result.contractsOnly ? result.packages : result.selected;
+  const summary = {
+    status: "success",
+    contractsOnly: Boolean(result.contractsOnly),
+    ...(result.group ? { group: result.group } : {}),
+    ...(result.scope ? { scope: result.scope } : {}),
+    packageCount: records.length,
+    packages: records.map(record => ({ id: record.id, path: record.relative }))
+  };
+  if (json) return output(summary, true);
+  process.stdout.write((result.contractsOnly ? "Package contracts validated" : "Package validation passed") +
+    ": " + records.length + " packages.\\n");
+}
+
 export function outputOperationSummary(result, json = false) {
   if (json) return output(result, true);
   const profile = result.profile ? " (" + result.profile + ")" : "";
