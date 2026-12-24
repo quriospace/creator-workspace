@@ -12,18 +12,18 @@ The deploy command runs package dependency setup, tests, build, Cloudflare deplo
 
 There are exactly two persistent deployment targets:
 
-- **Preview:** `creator-workspace-browser-mcp` Worker and its OAuth KV namespace. PR comments and manual dispatches from non-main branches both deploy the exact checked-out revision here, using Development credentials.
-- **Production:** `creator-workspace-browser-mcp-production` Worker and its OAuth KV namespace. Manual dispatch from `main` deploys here, using Production credentials.
+- **Preview:** `browser-mcp` Worker and its OAuth KV namespace. PR comments and manual dispatches from non-main branches both deploy the exact checked-out revision here, using Development credentials.
+- **Production:** `browser-mcp-production` Worker and its OAuth KV namespace. Manual dispatch from `main` deploys here, using Production credentials.
 
 A PR comment does not create a per-PR Worker or KV namespace. There is no PR-specific cleanup lifecycle. The selected GitHub Environment supplies the credentials and settings for the target; the profile selects only Preview or Production.
 
 Configure these values independently in both the Development and Production GitHub Environments:
 
-- `BROWSER_MCP_ALLOWED_DOMAINS` (variable): comma-separated exact DNS hostnames.
-- `TURNSTILE_SITE_KEY` (variable) and `TURNSTILE_SECRET_KEY` (secret): reuse the existing shared Turnstile settings.
+- `MCP_ALLOWED_DOMAINS` (package environment variable), mapped from the existing `BROWSER_MCP_ALLOWED_DOMAINS` GitHub variable: comma-separated exact DNS hostnames.
+- `MCP_TURNSTILE_SITE_KEY` (variable) and `MCP_TURNSTILE_SECRET_KEY` (secret): package-scoped names mapped from the existing `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` GitHub settings.
 - `MCP_OAUTH_PASSPHRASE` (secret): reuse the existing MCP OAuth passphrase; it must contain at least 32 characters.
 - `CLOUDFLARE_API_TOKEN` (secret) and `CLOUDFLARE_ACCOUNT_ID` (variable): existing Cloudflare deployment credentials.
 
-Only the Browser-specific domain policy uses the `BROWSER_MCP_` prefix. Turnstile and OAuth settings retain their established shared names. The workflow maps those existing GitHub settings into the package execution environment; do not create duplicate Browser-prefixed GitHub settings.
+Browser MCP uses an `MCP_`-prefixed package environment contract, like the `APP_CONFIG_` aliases used by app_config. `MCP_ALLOWED_DOMAINS` maps from the existing `BROWSER_MCP_ALLOWED_DOMAINS` GitHub variable. The generic workflow maps `MCP_TURNSTILE_SITE_KEY` from `TURNSTILE_SITE_KEY` and `MCP_TURNSTILE_SECRET_KEY` from `TURNSTILE_SECRET_KEY`; `MCP_OAUTH_PASSPHRASE` reuses the existing same-named secret. Do not create duplicate GitHub settings.
 
 Do not use wildcards, IP addresses, schemes, ports or paths in the domain allowlist. Use synthetic, disposable, non-sensitive browser content only. Never connect personal accounts or enter real credentials. Browser MCP is not a replacement for application-owned Playwright CI suites.

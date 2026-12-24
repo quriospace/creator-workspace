@@ -11,11 +11,11 @@ test("reuses the persistent OAuth KV namespace for a deployment target", async (
   const calls = [];
   const fetcher = async (url, options) => {
     calls.push({ url, options });
-    return response([{ id: "kv-preview", title: "creator-workspace-browser-mcp-oauth" }]);
+    return response([{ id: "kv-preview", title: "browser-mcp-oauth" }]);
   };
   const namespace = await ensureKvNamespace({
     token: "token", accountId: "account",
-    title: "creator-workspace-browser-mcp-oauth", fetcher
+    title: "browser-mcp-oauth", fetcher
   });
   assert.equal(namespace.id, "kv-preview");
   assert.equal(calls.length, 1);
@@ -27,12 +27,12 @@ test("creates the persistent OAuth KV namespace when it does not exist", async (
   const fetcher = async (url, options) => {
     calls.push({ url, options });
     return options.method === "POST"
-      ? response({ id: "kv-production", title: "creator-workspace-browser-mcp-production-oauth" })
+      ? response({ id: "kv-production", title: "browser-mcp-production-oauth" })
       : response([]);
   };
   const namespace = await ensureKvNamespace({
     token: "token", accountId: "account",
-    title: "creator-workspace-browser-mcp-production-oauth", fetcher
+    title: "browser-mcp-production-oauth", fetcher
   });
   assert.equal(namespace.id, "kv-production");
   assert.equal(calls.length, 2);

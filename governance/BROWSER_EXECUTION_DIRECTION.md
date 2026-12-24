@@ -21,9 +21,9 @@ There are exactly two persistent Worker/KV pairs:
 
 | Invocation | Profile | Worker | Credentials |
 | --- | --- | --- | --- |
-| PR comment on the latest PR head | Preview | `creator-workspace-browser-mcp` | Development |
-| Manual dispatch from a non-main branch | Preview | `creator-workspace-browser-mcp` | Development |
-| Manual dispatch from `main` | Production | `creator-workspace-browser-mcp-production` | Production |
+| PR comment on the latest PR head | Preview | `browser-mcp` | Development |
+| Manual dispatch from a non-main branch | Preview | `browser-mcp` | Development |
+| Manual dispatch from `main` | Production | `browser-mcp-production` | Production |
 
 PR comments and non-main dispatches share the Preview Worker and OAuth KV namespace. A PR comment checks out the exact latest PR head SHA, but the PR number does not affect resource naming or deployment selection. A main dispatch uses the exact dispatched main revision and the separate Production resources.
 
@@ -31,7 +31,7 @@ The generic workflow selects `CW_EXECUTION_PROFILE` from the GitHub Environment.
 
 ## Browser network boundary
 
-Configure `BROWSER_MCP_ALLOWED_DOMAINS` separately in the Development and Production GitHub Environments as a comma-separated list of exact DNS hostnames, for example `staging.example.com,app.example.test`. Do not include a scheme, port, path, wildcard, IP address or single-label hostname.
+Configure the existing `BROWSER_MCP_ALLOWED_DOMAINS` GitHub variable separately in the Development and Production Environments as a comma-separated list of exact DNS hostnames, for example `staging.example.com,app.example.test`. Do not include a scheme, port, path, wildcard, IP address or single-label hostname.
 
 The Worker passes the allowlist to the official Playwright MCP agent as `network.allowedOrigins`. Browser requests are blocked by default and continued only for configured hostnames. Service workers are blocked to prevent bypassing request interception. Missing or invalid values fail closed during Worker initialization. Subdomains must be listed separately.
 
@@ -46,11 +46,11 @@ OAuth uses authorization code flow with PKCE S256, required `mcp:access` scope, 
 Configure these existing settings independently in both GitHub Environments:
 
 - `CLOUDFLARE_API_TOKEN` (secret) and `CLOUDFLARE_ACCOUNT_ID` (variable).
-- `BROWSER_MCP_ALLOWED_DOMAINS` (variable).
-- `TURNSTILE_SITE_KEY` (variable) and `TURNSTILE_SECRET_KEY` (secret).
+- `MCP_ALLOWED_DOMAINS` (package environment variable, mapped from GitHub `BROWSER_MCP_ALLOWED_DOMAINS`).
+- `MCP_TURNSTILE_SITE_KEY` (package environment variable mapped from GitHub `TURNSTILE_SITE_KEY`) and `MCP_TURNSTILE_SECRET_KEY` (package environment secret mapped from GitHub `TURNSTILE_SECRET_KEY`).
 - `MCP_OAUTH_PASSPHRASE` (secret, at least 32 characters).
 
-The generic workflow maps the existing Turnstile and MCP OAuth settings into the Browser MCP package environment. Only the browser domain allowlist retains the `BROWSER_MCP_` prefix. Platform orchestration forwards the package-declared values only to the deploy subprocess, never to tests or builds.
+The generic workflow maps `MCP_TURNSTILE_SITE_KEY` from `TURNSTILE_SITE_KEY` and `MCP_TURNSTILE_SECRET_KEY` from `TURNSTILE_SECRET_KEY`, following the same package-scoped alias pattern as `APP_CONFIG_*`. `MCP_OAUTH_PASSPHRASE` reuses the existing same-named secret. The package environment uses `MCP_ALLOWED_DOMAINS` for the browser hostname allowlist; the existing GitHub variable remains `BROWSER_MCP_ALLOWED_DOMAINS`. All package-facing MCP settings use the `MCP_` prefix. Platform orchestration forwards the package-declared values only to the deploy subprocess, never to tests or builds.
 
 Use synthetic, disposable, non-sensitive browser content only. Do not connect personal accounts or enter real credentials.
 

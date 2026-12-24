@@ -13,15 +13,15 @@ if (!["preview", "production"].includes(profile)) throw new Error("CW_EXECUTION_
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const token = required("CLOUDFLARE_API_TOKEN");
 const accountId = required("CLOUDFLARE_ACCOUNT_ID");
-const siteKey = required("TURNSTILE_SITE_KEY");
-const turnstileSecret = required("TURNSTILE_SECRET_KEY");
+const siteKey = required("MCP_TURNSTILE_SITE_KEY");
+const turnstileSecret = required("MCP_TURNSTILE_SECRET_KEY");
 const passphrase = required("MCP_OAUTH_PASSPHRASE");
-const domains = parseAllowedDomains(required("BROWSER_MCP_ALLOWED_DOMAINS"));
+const domains = parseAllowedDomains(required("MCP_ALLOWED_DOMAINS"));
 if (passphrase.length < 32) throw new Error("MCP_OAUTH_PASSPHRASE must contain at least 32 characters.");
 
 const workerName = profile === "production"
-  ? "creator-workspace-browser-mcp-production"
-  : "creator-workspace-browser-mcp";
+  ? "browser-mcp-production"
+  : "browser-mcp";
 const namespaceTitle = workerName + "-oauth";
 const namespace = await ensureKvNamespace({ token, accountId, title: namespaceTitle });
 const config = JSON.parse(await readFile(path.join(root, "wrangler.base.jsonc"), "utf8"));
@@ -30,7 +30,7 @@ config.kv_namespaces = [{ binding: "OAUTH_KV", id: namespace.id }];
 config.vars = {
   ...config.vars,
   TURNSTILE_SITE_KEY: siteKey,
-  BROWSER_MCP_ALLOWED_DOMAINS: domains.join(",")
+  MCP_ALLOWED_DOMAINS: domains.join(",")
 };
 
 const temporary = await mkdtemp(path.join(os.tmpdir(), "cw-browser-mcp-"));
