@@ -68,7 +68,7 @@ export function parseArguments(argv) {
   if (command === "tools" && mode === "cleanup" && (!options["pull-request"] || !/^[1-9][0-9]*$/.test(options["pull-request"]))) {
     throw new Error("Tool cleanup requires a positive --pull-request number.");
   }
-  if (command === "tools" && mode === "list" && Object.keys(options).some(key => key !== "json" && key !== "output-dir")) {
+  if (command === "tools" && mode === "list" && Object.keys(options).some(key => key !== "json" && key !== "result-file" && key !== "output-dir")) {
     throw new Error("tools list does not accept targeting options.");
   }
   if (command === "migrate" && !["plan", "apply"].includes(mode)) {
