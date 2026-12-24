@@ -174,15 +174,15 @@ Application-specific routing, business rules, UI, browser code, Worker bindings,
 
 ## GitHub command workflow
 
-The single `.github/workflows/cw-command.yml` entry point supports direct monorepo PR comments/manual dispatch and reusable calls from independent application repositories. There are no automatic package-validation triggers on PR pushes or pushes to `main`.
+The single `.github/workflows/cw-command.yml` entry point supports direct monorepo commands and reusable calls from independent application repositories. There are no automatic package-validation triggers on PR pushes or pushes to `main`.
 
-- Monorepo execution checks out the exact PR head or dispatched revision at the repository root and uses the existing lockfile installation.
-- Independent execution checks out the exact app revision, validates its app contract and platform SHA pin, checks out the pinned platform source, and stages the app under `packages/apps/<app-id>`.
-- Both modes use the same platform CLI, command preparation/execution, diagnostics verification, artifact upload and PR reporting steps.
-- PR comments and non-main dispatch use Development; manual dispatch from `main` uses Production.
-- Only the command execution step receives deployment/database secrets. Validation and live tests retain their existing sanitized process environments.
+- Direct commands check out the exact PR head or dispatched revision at the repository root and use the committed lockfile.
+- Reusable calls check out the pinned Creator Workspace revision at the root, check out the exact caller app revision into a temporary directory, and move that app into `packages/apps/<app-id>`.
+- Both entry points then use the same npm workspace, platform CLI, command preparation/execution, diagnostics, artifact upload and PR reporting path.
+- Independent apps declare their ID in `package.json` under `creatorWorkspace.id`; `.creator-platform.json` pins the platform repository and full commit SHA.
+- Only command execution receives deployment/database secrets. Validation and live tests retain their sanitized environments.
 
-The Development and Production GitHub Environments are configured in the repository that invokes the workflow. The app repository passes its own environment secrets to the reusable workflow with `secrets: inherit`; no platform-repository credentials are shared with the app.
+The Development and Production GitHub Environments are configured in the repository invoking the workflow. The reusable workflow receives that repository's variables and secrets; it does not use platform-repository credentials.
 
 ## Validation
 

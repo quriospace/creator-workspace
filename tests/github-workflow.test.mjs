@@ -8,7 +8,6 @@ import { spawnSync } from "node:child_process";
 import test from "node:test";
 import { createCommandReport } from "../.github/scripts/report-command.mjs";
 import { runVerification } from "../.github/scripts/verify-diagnostics.mjs";
-import { prepareIndependentApp } from "../.github/scripts/prepare-independent-app.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
 const source = file => readFileSync(path.join(root, file), "utf8");
@@ -28,20 +27,10 @@ test("GitHub workflow retains authorization, exact checkout, permissions and env
   for (const pattern of [/author_association/, /OWNER.*MEMBER.*COLLABORATOR/s, /repository !== context\.repo\.owner/, /sha = pr\.head\.sha/, /sha = context\.sha/, /contents: read/, /issues: write/, /pull-requests: write/, /actions\/checkout@v4/, /persist-credentials: false/, /PREFERRED_RUNNER/, /Development/, /Production/]) assert.match(command, pattern);
 });
 
-test("the reusable workflow stages external apps into the pinned platform workspace", () => {
+test("the reusable workflow stages the caller app into the existing npm workspace", () => {
   const command = workflow();
-  for (const pattern of [
-    /source_mode:/,
-    /platform_ref:/,
-    /path: app-source/,
-    /prepare-independent-app\.mjs/,
-    /repository: quriospace\/creator-workspace/,
-    /path: \.platform/,
-    /path: \.platform\/packages\/apps\/\$\{\{ steps\.config\.outputs\.app_id \}\}/,
-    /npm install --ignore-scripts --no-audit --no-fund --package-lock=false/,
-    /npm ci --ignore-scripts --no-audit --no-fund/,
-    /steps\.workspace\.outputs\.directory/
-  ]) assert.match(command, pattern);
+  for (const pattern of [/platform_ref:/, /github\.event_name == 'workflow_call'/, /path: app-source/, /packages\/apps\//, /await rename\('app-source', target\)/, /npm install --ignore-scripts --no-audit --no-fund --package-lock=false/, /npm ci --ignore-scripts --no-audit --no-fund/]) assert.match(command, pattern);
+  assert.doesNotMatch(command, /source_mode|prepare-independent-app|\.platform\/|steps\.workspace/);
 });
 
 test("GitHub workflow executes the requested command and retains diagnostics without a redundant download", () => {
@@ -57,35 +46,6 @@ test("GitHub workflow executes the requested command and retains diagnostics wit
   assert.match(command, /retention-days: 14/);
 });
 
-test("independent app validation requires a matching contract ID and pinned platform revision", async () => {
-  const directory = await mkdtemp(path.join(os.tmpdir(), "cw-independent-app-"));
-  const platformRef = "7de174cb9d86a2031d724176f8adaf74fe24117d";
-  try {
-    await writeFile(path.join(directory, ".creator-platform.json"), JSON.stringify({
-      repository: "quriospace/creator-workspace",
-      ref: platformRef,
-      appId: "starter-app"
-    }));
-    await writeFile(path.join(directory, "package.json"), JSON.stringify({
-      name: "@example/starter-app",
-      creatorWorkspace: { contractVersion: 2, id: "starter-app" }
-    }));
-    assert.deepEqual(await prepareIndependentApp({ directory, platformRef }), {
-      appId: "starter-app",
-      platformRef
-    });
-    await assert.rejects(
-      prepareIndependentApp({ directory, platformRef: "0000000000000000000000000000000000000000" }),
-      /must match/
-    );
-    await writeFile(path.join(directory, "package.json"), JSON.stringify({
-      creatorWorkspace: { contractVersion: 2, id: "different-app" }
-    }));
-    await assert.rejects(prepareIndependentApp({ directory, platformRef }), /ID must match/);
-  } finally {
-    await rm(directory, { recursive: true, force: true });
-  }
-});
 
 test("command report separates operation success from diagnostics retention", async () => {
   const report = await createCommandReport({
@@ -104,7 +64,7 @@ test("command report separates operation success from diagnostics retention", as
 
 test("only command execution receives deployment and database credentials", () => {
   const command = workflow();
-  const install = command.slice(command.indexOf("      - name: Install monorepo workspace dependencies"), command.indexOf("      - name: Let the platform CLI"));
+  const install = command.slice(command.indexOf("      - name: Install workspace dependencies"), command.indexOf("      - name: Let the platform CLI"));
   const prepare = command.slice(command.indexOf("      - name: Let the platform CLI"), command.indexOf("      - name: Execute the command"));
   assert.doesNotMatch(install + prepare, /secrets\./);
   const execute = command.slice(command.indexOf("      - name: Execute the command"), command.indexOf("      - name: Verify command diagnostics"));

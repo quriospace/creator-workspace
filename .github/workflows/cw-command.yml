@@ -11,14 +11,9 @@ on:
         type: string
   workflow_call:
     inputs:
-      source_mode:
-        description: "monorepo for this repository; external for an independent app repository"
-        required: false
-        type: string
-        default: monorepo
       platform_ref:
         description: Full Creator Workspace commit SHA used by the external app workspace
-        required: false
+        required: true
         type: string
 
 permissions: {}
@@ -43,25 +38,6 @@ jobs:
       issues: write
       pull-requests: write
     steps:
-      - name: Validate execution mode
-        env:
-          CW_SOURCE_MODE: ${{ inputs.source_mode || 'monorepo' }}
-          CW_PLATFORM_REF: ${{ inputs.platform_ref }}
-        run: |
-          case "$CW_SOURCE_MODE" in
-            monorepo) ;;
-            external)
-              if ! printf '%s' "$CW_PLATFORM_REF" | grep -Eq '^[0-9a-fA-F]{40}$'; then
-                echo "External app execution requires a full platform commit SHA." >&2
-                exit 1
-              fi
-              ;;
-            *)
-              echo "Unsupported source mode: $CW_SOURCE_MODE" >&2
-              exit 1
-              ;;
-          esac
-
       - name: Resolve the exact PR or dispatched revision
         id: target
         uses: actions/github-script@v7
@@ -94,16 +70,16 @@ jobs:
             core.setOutput("repository", repository);
             core.setOutput("pr_number", prNumber);
 
-      - name: Check out exact monorepo revision
-        if: ${{ (inputs.source_mode || 'monorepo') == 'monorepo' }}
+      - name: Check out pinned Creator Workspace source
+        if: ${{ github.event_name == 'workflow_call' }}
         uses: actions/checkout@v4
         with:
-          repository: ${{ steps.target.outputs.repository }}
-          ref: ${{ steps.target.outputs.sha }}
+          repository: quriospace/creator-workspace
+          ref: ${{ inputs.platform_ref }}
           persist-credentials: false
 
-      - name: Check out exact independent application revision
-        if: ${{ inputs.source_mode == 'external' }}
+      - name: Check out exact application revision
+        if: ${{ github.event_name == 'workflow_call' }}
         uses: actions/checkout@v4
         with:
           repository: ${{ steps.target.outputs.repository }}
@@ -111,61 +87,39 @@ jobs:
           path: app-source
           persist-credentials: false
 
-      - name: Check out pinned Creator Workspace platform
-        if: ${{ inputs.source_mode == 'external' }}
-        uses: actions/checkout@v4
-        with:
-          repository: quriospace/creator-workspace
-          ref: ${{ inputs.platform_ref }}
-          path: .platform
-          persist-credentials: false
-
-      - name: Validate independent application contract and platform pin
-        id: config
-        if: ${{ inputs.source_mode == 'external' }}
-        working-directory: .platform
+      - name: Stage application in the platform workspace
+        if: ${{ github.event_name == 'workflow_call' }}
         env:
           PLATFORM_REF: ${{ inputs.platform_ref }}
-        run: node .github/scripts/prepare-independent-app.mjs --directory ../app-source --platform-ref "$PLATFORM_REF"
-
-      - name: Add independent application to the platform workspace
-        if: ${{ inputs.source_mode == 'external' }}
-        uses: actions/checkout@v4
-        with:
-          repository: ${{ steps.target.outputs.repository }}
-          ref: ${{ steps.target.outputs.sha }}
-          path: .platform/packages/apps/${{ steps.config.outputs.app_id }}
-          persist-credentials: false
-
-      - name: Select platform workspace directory
-        id: workspace
-        env:
-          CW_SOURCE_MODE: ${{ inputs.source_mode || 'monorepo' }}
         run: |
-          if [ "$CW_SOURCE_MODE" = "external" ]; then
-            echo "directory=.platform" >> "$GITHUB_OUTPUT"
-            echo "artifact_path=.platform/.output/" >> "$GITHUB_OUTPUT"
-          else
-            echo "directory=." >> "$GITHUB_OUTPUT"
-            echo "artifact_path=.output/" >> "$GITHUB_OUTPUT"
-          fi
+          node --input-type=module <<'NODE'
+          import { readFile, lstat } from 'node:fs/promises';
+          import { mkdir, rename } from 'node:fs/promises';
+          const app = JSON.parse(await readFile('app-source/package.json', 'utf8'));
+          const config = JSON.parse(await readFile('app-source/.creator-platform.json', 'utf8'));
+          const id = config.appId;
+          if (config.repository !== 'quriospace/creator-workspace' || config.ref !== process.env.PLATFORM_REF || !/^[0-9a-f]{40}$/i.test(config.ref || '')) throw new Error('App platform pin must match the reusable workflow platform_ref.');
+          if (!/^[a-z][a-z0-9-]{1,48}$/.test(id || '') || app.creatorWorkspace?.contractVersion !== 2 || app.creatorWorkspace?.id !== id) throw new Error('App package metadata must declare contract v2 and matching app ID.');
+          const target = 'packages/apps/' + id;
+          try { await lstat(target); throw new Error('App workspace already exists: ' + target); } catch (error) { if (error.code !== 'ENOENT') throw error; }
+          await mkdir('packages/apps', { recursive: true });
+          await rename('app-source', target);
+          NODE
 
       - uses: actions/setup-node@v4
         with:
           node-version: 22
 
-      - name: Install monorepo workspace dependencies
-        if: ${{ (inputs.source_mode || 'monorepo') == 'monorepo' }}
+      - name: Install workspace dependencies
+        if: ${{ github.event_name != 'workflow_call' }}
         run: npm ci --ignore-scripts --no-audit --no-fund
 
-      - name: Install combined platform and independent app dependencies
-        if: ${{ inputs.source_mode == 'external' }}
-        working-directory: .platform
+      - name: Install combined workspace dependencies
+        if: ${{ github.event_name == 'workflow_call' }}
         run: npm install --ignore-scripts --no-audit --no-fund --package-lock=false
 
       - name: Let the platform CLI parse the command and resolve application dependencies
         id: prepare
-        working-directory: ${{ steps.workspace.outputs.directory }}
         env:
           CW_COMMAND_TEXT: ${{ steps.target.outputs.command_text }}
           CW_EXECUTION_PROFILE: ${{ (github.event_name == 'issue_comment' || github.ref != 'refs/heads/main') && 'preview' || 'production' }}
@@ -173,7 +127,6 @@ jobs:
 
       - name: Execute the command through the platform CLI
         id: execute
-        working-directory: ${{ steps.workspace.outputs.directory }}
         env:
           CW_COMMAND_TEXT: ${{ steps.target.outputs.command_text }}
           CW_RESULT_FILE: ${{ runner.temp }}/cw-command-result.json
@@ -210,7 +163,6 @@ jobs:
         id: verify-diagnostics
         if: always() && steps.prepare.outcome == 'success'
         continue-on-error: true
-        working-directory: ${{ steps.workspace.outputs.directory }}
         run: node .github/scripts/verify-diagnostics.mjs --directory .output
 
       - name: Upload command diagnostics
@@ -220,7 +172,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: cw-output-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ steps.workspace.outputs.artifact_path }}
+          path: .output/
           if-no-files-found: error
           include-hidden-files: true
           retention-days: 14
@@ -228,7 +180,6 @@ jobs:
       - name: Calculate command result
         id: report
         if: always()
-        working-directory: ${{ steps.workspace.outputs.directory }}
         env:
           COMMAND_TEXT: ${{ steps.target.outputs.command_text }}
           SHA: ${{ steps.target.outputs.sha }}

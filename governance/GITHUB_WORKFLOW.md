@@ -6,7 +6,7 @@ GitHub Actions is a thin execution adapter for the platform CLI. It chooses the 
 
 | Workflow | Trigger | Responsibility |
 | --- | --- | --- |
-| `.github/workflows/cw-command.yml` | PR issue comments beginning with `cw ` or `/cw `; explicit manual `workflow_dispatch`; reusable `workflow_call` | Run an explicitly requested command in either the monorepo or an independent application repository. |
+| `.github/workflows/cw-command.yml` | PR issue comments beginning with `cw ` or `/cw `; explicit manual `workflow_dispatch`; reusable `workflow_call` | Run an explicitly requested command from the monorepo or a caller app repository using the same workspace and CLI path. |
 
 There are no automatic package-validation workflows and no `pull_request` or `push` validation triggers. A PR commit or push to `main` does not automatically run package checks. Authors choose which command and validation group to run. An explicit `cw validate packages` command validates package declarations and selected package checks; `--group all` adds every declared group. It does not run root tests. Run `npm test` for root integration tests or `npm run validate` for root tests followed by required package validation. Other `cw` commands execute only the requested operation.
 
@@ -31,45 +31,22 @@ Manual dispatch accepts the same command text from **Actions → Run cw command 
 
 ## Independent application repositories
 
-The same workflow is callable from an independent app repository through `workflow_call`. The app repository keeps only a trigger/caller file; command resolution, authorization, source checkout, workspace integration, dependency installation, execution, diagnostics and reporting remain here.
-
-A minimal caller looks like this (replace the workflow SHA with the reviewed Creator Workspace commit that contains this reusable workflow, and keep `platform_ref` equal to the app's `.creator-platform.json` `ref`):
+An app repository calls this workflow through `workflow_call`. Its caller workflow only defines triggers and pins the reviewed platform commit:
 
 ```yaml
-name: Run cw command
-on:
-  issue_comment:
-    types: [created]
-  workflow_dispatch:
-    inputs:
-      command:
-        description: A single cw command
-        required: true
-        type: string
-permissions:
-  contents: read
-  issues: write
-  pull-requests: write
 jobs:
   execute:
-    uses: quriospace/creator-workspace/.github/workflows/cw-command.yml@<REUSABLE_WORKFLOW_SHA>
+    uses: quriospace/creator-workspace/.github/workflows/cw-command.yml@<PLATFORM_SHA>
     with:
-      source_mode: external
-      platform_ref: <APP_PLATFORM_SHA>
+      platform_ref: <PLATFORM_SHA>
     secrets: inherit
 ```
 
-The reusable workflow uses the caller repository's event, GitHub token, variables, secrets and Development/Production environments. Configure those environments in the app repository. PR comments are limited to owners, members and collaborators and to same-repository PR heads. Fork PRs are rejected before checkout or secret exposure.
+The caller repository configures its own Development and Production environments, variables and secrets. PR comments are restricted to owners, members and collaborators and same-repository PR heads; fork PRs are rejected before checkout or secret exposure.
 
-For external execution it:
-1. Checks out the exact app PR head or dispatched branch SHA.
-2. Validates `.creator-platform.json`, contract-v2 app ID and full platform source SHA.
-3. Checks out the pinned Creator Workspace source and stages the app at `packages/apps/<app-id>`.
-4. Installs the combined npm workspace dependency graph once, then invokes the same platform CLI and diagnostics/reporting helpers used by monorepo execution.
+The reusable workflow checks out the pinned Creator Workspace source at the workspace root, checks out the exact caller PR head or dispatched revision into `app-source`, validates the app metadata and platform pin, then moves the app into `packages/apps/<app-id>`. The app ID comes from `package.json` at `creatorWorkspace.id` and must match `.creator-platform.json`'s `appId`. Both repositories must use the same full platform commit SHA.
 
-Pin the reusable workflow reference and `platform_ref` to the same full commit SHA. That single SHA versions both the GitHub adapter and the platform CLI/packages, avoiding a workflow/runtime version mismatch. Keep it synchronized with `.creator-platform.json`; never use a moving branch or tag.
-
-The platform repository's direct PR-comment and manual-dispatch entry points default to `source_mode: monorepo`; no existing monorepo command changes are required.
+From there, the workflow installs the combined npm workspace dependency graph and runs the ordinary platform CLI path from the root. There is no separate execution mode, helper checkout, or second CLI path.
 
 ## Revision and environment selection
 
@@ -85,11 +62,11 @@ Every PR command must publish its result as a PR conversation comment. The job t
 
 ## Dependency installation and secrets
 
-The workflow installs the npm workspace dependency graph once before preparing or executing the command. Monorepo execution uses the committed lockfile with `npm ci`. Independent app execution stages the app under the platform's existing `packages/apps/*` workspace and installs the combined dependency graph with lockfile writes disabled. Neither mode runs package lifecycle scripts during installation.
+The workflow installs the npm workspace dependency graph once before preparing or executing the command. Direct monorepo commands use the committed lockfile with `npm ci`. Reusable app calls stage the app under `packages/apps/*` and install the combined dependency graph with lockfile writes disabled. Neither path runs package lifecycle scripts during installation.
 
 The workflow selects the GitHub Environment and passes its configured variables and secrets to the CLI execution step without parsing command types or deciding which provider credentials a command needs. The CLI and operation packages own credential use and subprocess isolation: package validation, repository tests, application builds and local tests run child processes with allowlisted environments; live-test modules run with a sanitized process environment. Deployment and migration providers receive the credentials required by their declared operations. Development and Production should point to separate resources and use separate least-privilege credentials.
 
-For independent app repositories, configure the same variables and secrets in that app repository's Development and Production environments. The reusable workflow does not read secrets from the Creator Workspace repository.
+For app repositories, configure required variables and secrets in that repository's Development and Production environments. The reusable workflow does not read secrets from the Creator Workspace repository.
 
 | Setting | Purpose |
 | --- | --- |
