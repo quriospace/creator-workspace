@@ -106,7 +106,7 @@ test("parses declared package validation groups through the public CLI", () => {
   });
   assert.equal(parseArguments(["validate", "packages", "--env-file", ".env.preview"]).options["env-file"], ".env.preview");
   assert.throws(() => parseArguments(["validate", "packages", "--scope", "changed"]), /Unsupported option/);
-  assert.throws(() => parseArguments(["validate", "packages", "--all-packages"]), /Unsupported option/);
+  assert.throws(() => parseArguments(["validate", "packages", "--all-packages", "true"]), /Unsupported option/);
   assert.throws(() => parseArguments(["validate","packages","--skip-dependents","--skip-dependents"]), /may be specified only once/);
 });
 
