@@ -36,6 +36,7 @@ test("Preview environment template and ignore rules agree", async () => {
   const sample = await read(".env.sample");
   const ignore = (await read(".gitignore")).split(/\r?\n/).filter(Boolean);
   assert.match(sample, /^# Copy this file to \.env\.preview/m);
+  assert.match(sample, /^# Keep \.env\.preview untracked\./m);
   assert.match(sample, /^CW_OUTPUT_DIR=\.output$/m);
   for (const required of ["node_modules/", "dist/", ".wrangler/", ".dev.vars", ".env", ".env.*", "!.env.sample", ".creator-workspace/", ".output/"]) {
     assert.ok(ignore.includes(required), "missing ignore rule: " + required);

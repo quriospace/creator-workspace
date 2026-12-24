@@ -82,9 +82,9 @@ Run output is an optional observability layer, separate from the operation journ
 
 ## Application build output
 
-Application builds keep the deployable files in the declared `dist/` directory. The build integrity manifest is generated at `.creator-workspace/artifact.json`, alongside the application operation journal at `.creator-workspace/operations.jsonl`. Both are generated workspace metadata and are ignored by Git; the former root-level `.creator-workspace-artifact.json` name is retained in `.gitignore` only to ignore stale files from older builds.
+Application builds keep the deployable files in the declared `dist/` directory. The build integrity manifest is generated at `.creator-workspace/artifact.json`, alongside the application operation journal at `.creator-workspace/operations.jsonl`. Both are generated application metadata and are ignored by Git.
 
-Wrangler owns its `.wrangler/` working directory, including transient `.wrangler/tmp/` files. The existing `**/.wrangler/` ignore rule covers the whole directory tree, so a second rule for `tmp` would be redundant. Keep `.wrangler` separate from the deployable `dist/` artifact.
+Wrangler owns its `.wrangler/` working directory, including transient `.wrangler/tmp/` files. The `.wrangler/` ignore rule covers the whole directory tree, so a second rule for `tmp` would be redundant. Keep `.wrangler` separate from the deployable `dist/` artifact.
 
 ## Results and operation journal
 

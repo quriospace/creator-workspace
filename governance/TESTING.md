@@ -70,7 +70,6 @@ npm test --prefix packages/apps/identity-hub
 npm test --prefix packages/platform/registry
 npm test --prefix packages/platform/orchestration
 npm test --prefix packages/platform/cli
-npm test
 npm test --workspace @creator-workspace/platform-registry
 ```
 
