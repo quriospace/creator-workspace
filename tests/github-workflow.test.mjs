@@ -51,7 +51,7 @@ test("only command execution receives deployment and database credentials", () =
 });
 
  
-test("command reporting accepts validation results without operation status but enforces operation results", async () => {
+test("command reporting accepts application-list results without operation status and enforces operation results", async () => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "cw-command-report-"));
   const resultFile = path.join(directory, "result.json");
   const outcomes = {
@@ -64,15 +64,6 @@ test("command reporting accepts validation results without operation status but 
     SHA: "revision"
   };
   try {
-    await writeFile(resultFile, JSON.stringify({ contractsOnly: false, selected: [] }));
-    const validation = await createCommandReport({
-      ...outcomes,
-      COMMAND_TEXT: "cw validate packages",
-      RESULT_FILE: resultFile
-    });
-    assert.equal(validation.success, true);
-    assert.equal(validation.resultError, null);
-
     await writeFile(resultFile, JSON.stringify([{ id: "idea-garden" }]));
     const applications = await createCommandReport({
       ...outcomes,

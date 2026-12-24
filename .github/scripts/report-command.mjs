@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 export async function createCommandReport(environment = process.env) {
+  const rootTests = environment.ROOT_TEST_OUTCOME || "skipped";
   const prepare = environment.PREPARE_OUTCOME || "unknown";
   const execute = environment.EXECUTE_OUTCOME || "unknown";
   const diagnostics = environment.DIAGNOSTICS_OUTCOME || "skipped";
@@ -27,10 +28,11 @@ export async function createCommandReport(environment = process.env) {
   const diagnosticsRequired = prepare === "success";
   const diagnosticsSuccess = !diagnosticsRequired || [diagnostics, upload, download, artifact].every(value => value === "success");
   const resultSuccess = !resultError && (!requiresResult || result?.status === "success");
-  const success = prepare === "success" && execute === "success" && diagnosticsSuccess && resultSuccess;
+  const rootTestsSuccess = rootTests !== "failure";
+  const success = rootTestsSuccess && prepare === "success" && execute === "success" && diagnosticsSuccess && resultSuccess;
   const lines = [
     "Command: " + (commandText || "(missing)"), "Revision: " + (environment.SHA || "(unknown)"),
-    "Result: " + (success ? "success" : "failure"), "Preparation: " + prepare, "Execution: " + execute,
+    "Result: " + (success ? "success" : "failure"), "Root workspace tests: " + rootTests, "Preparation: " + prepare, "Execution: " + execute,
     "Diagnostics verification: " + diagnostics, "Artifact upload: " + upload,
     "Artifact download: " + download, "Downloaded artifact verification: " + artifact
   ];

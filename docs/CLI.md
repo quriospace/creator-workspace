@@ -57,8 +57,6 @@ cw apps resolve --app idea-garden --json
 
 The selector can be an application ID or an in-workspace application path. `--require-migrations` fails when the selected application does not declare migrations.
 
-Root-level tests run with `npm test`. They are kept directly under `tests/`; package-owned tests remain with their packages.
-
 ## Project commands
 
 Root operational entry points live directly under `scripts/` with no nested helper directory. GitHub-only diagnostics and command-report adapters live under `.github/scripts/` and are invoked only by the command workflow. The root declares `@creator-workspace/platform-cli` as a workspace dependency. Validation and deployment scripts invoke its installed `bin/cw.mjs` entry point through `process.execPath`, bypassing the platform-specific npm `.bin` shim without duplicating CLI behavior.
@@ -76,7 +74,6 @@ npm run deploy:identity-hub:dry-run
 - `npm run validate` runs the root test suite with a sanitized environment, then validates all declared packages through `cw validate packages`. Its default environment file and output directory are declared in `package.json`.
 - Each deployment command runs the selected app's canonical Preview `prepare -> deploy -> live verify` workflow through the shared `scripts/deploy.mjs`; the root `package.json` passes the app ID explicitly. Both use `.env.preview`, specify the Preview profile explicitly, and do not run migrations. The matching `:dry-run` aliases run preparation and Wrangler dry-run without uploading or writing secrets.
 - The CLI captures operation output under `.output/runs/`. Default operation output is a concise status summary; use `--json` for structured console output. The complete result remains in `command/result.json`.
-
 
 The root scripts declare their default `--env-file` and `--output-dir` options in `package.json`. Override either option after `--`, for example:
 

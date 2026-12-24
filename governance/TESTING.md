@@ -4,7 +4,7 @@
 
 The repository does not run automatic package validation on pull requests or pushes to `main`. There is no `pull_request` or `push` validation trigger. Authors choose when to run checks and which declared package group or package target to execute.
 
-The only platform workflow entry point is `.github/workflows/cw-command.yml`. It runs only for a PR comment beginning with `cw ` or `/cw `, or for an explicit manual `workflow_dispatch`. It executes only the command requested by the author; it does not automatically run package validation before other commands.
+The only platform workflow entry point is `.github/workflows/cw-command.yml`. It runs only for a PR comment beginning with `cw ` or `/cw `, or for an explicit manual `workflow_dispatch`. It executes only the command requested by the author; it does not automatically run package validation before other commands. An explicit `cw validate packages` request also runs the root integration suite before package validation, matching the local `npm run validate` sequence.
 
 See the complete [CLI reference](../docs/CLI.md) and [GitHub workflow policy](GITHUB_WORKFLOW.md).
 
@@ -55,7 +55,7 @@ npm test
 
 The root `clean` command removes generated build/deployment state for every app package (`dist/`, `.wrangler/` and `.creator-workspace/`) and the root `.output/` directory. It leaves source, configuration, dependencies and unrelated files untouched.
 
-The GitHub workflow root test drives the real CLI `command prepare` and `command execute` entry points for package-contract validation, then passes the produced result through the command reporter and performs a local artifact copy plus post-copy diagnostics digest comparison. This covers the CLI-to-GitHub adapter contract without requiring deployment credentials or triggering a workflow. The root `validate` command runs these tests first with a sanitized environment, then runs `cw validate packages` (all packages, `must` group). The root `package.json` script owns the default `--env-file` and `--output-dir` options for validation and both Preview deployment shortcuts; command-line values after `--` override those defaults. Each deployment shortcut also has a `:dry-run` alias. The root runner records redacted step logs and a summary under `.output/workspace-runs/`, and reports only the manifest, command result, command logs and event stream from new CLI observability runs under `.output/runs/`. Package-owned tests remain under each package's `tests/` directory and are selected through each package's `creatorWorkspaceValidation` declaration.
+The root GitHub-workflow test drives the real CLI `command prepare` and `command execute` entry points for package-contract validation, then passes the result through the command reporter and performs a local artifact copy plus post-copy diagnostics digest comparison. The GitHub command workflow runs this root suite for an explicit `cw validate packages` request before package validation. The root `validate` command runs these tests first with a sanitized environment, then runs `cw validate packages` (all packages, `must` group). The root `package.json` script owns the default `--env-file` and `--output-dir` options for validation and both Preview deployment shortcuts; command-line values after `--` override those defaults. Each deployment shortcut also has a `:dry-run` alias. The root runner records redacted step logs and a summary under `.output/workspace-runs/`, and reports only the manifest, command result, command logs and event stream from new CLI observability runs under `.output/runs/`. Package-owned tests remain under each package's `tests/` directory and are selected through each package's `creatorWorkspaceValidation` declaration.
 
 ## Application tests
 
@@ -72,7 +72,6 @@ npm test --prefix packages/apps/identity-hub
 npm test --prefix packages/platform/registry
 npm test --prefix packages/platform/orchestration
 npm test --prefix packages/platform/cli
-npm test --workspace @creator-workspace/platform-registry
 ```
 
 The registry package's validation tests include package distribution contract checks: package-root imports, public export targets, package metadata, package documentation and packability. A successful local command is not a substitute for checking the exact GitHub Actions run if the author explicitly requested a GitHub run.
