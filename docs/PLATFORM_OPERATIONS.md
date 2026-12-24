@@ -7,13 +7,14 @@ packages own reusable operation contracts and execution.
 ## Package boundaries
 
 - **Registry** discovers and validates application/package manifests, resolves application selectors
-  and derives package dependency relationships by package name. - **Operation packages** implement
-  build, test, live-test, deployment and migration behavior. - **Orchestration** coordinates named
-  application workflows and package validation. It owns canonical operation order and aggregate
-  results. - **CLI** is the public command adapter. It parses commands, loads environment files,
-  resolves applications and dispatches to operation packages. - **GitHub Actions** selects the
-  source revision and GitHub Environment, checks out the exact revision, installs the workspace
-  dependency graph and invokes the same CLI used locally.
+  and derives package dependency relationships by package name.
+- **Operation packages** implement build, test, live-test, deployment and migration behavior.
+- **Orchestration** coordinates named application workflows and package validation. It owns
+  canonical operation order and aggregate results.
+- **CLI** is the public command adapter. It parses commands, loads environment files, resolves
+  applications and dispatches to operation packages.
+- **GitHub Actions** selects the source revision and GitHub Environment, checks out the exact
+  revision, installs the workspace dependency graph and invokes the same CLI used locally.
 
 GitHub Actions owns the command trigger trust boundary and GitHub Environment selection; the CLI and
 platform packages own command behavior and credential use. The workflow does not classify commands
@@ -61,10 +62,10 @@ See [CLI reference](CLI.md) for every supported command combination.
 The single `.github/workflows/cw-command.yml` workflow accepts commands in two ways:
 
 - **PR command:** comment on a PR with `cw ...` or `/cw ...`. The workflow checks out the exact PR
-  head repository and SHA and selects the Development GitHub Environment. - **Direct run:** dispatch
-  **Run cw command** from any branch with a `cw ...` command. A run dispatched from `main` selects
-  Production and checks out that exact main revision. A run dispatched from any other branch selects
-  Development and checks out that exact branch revision.
+  head repository and SHA and selects the Development GitHub Environment.
+- **Direct run:** dispatch **Run cw command** from any branch with a `cw ...` command. A run
+  dispatched from `main` selects Production and checks out that exact main revision. A run
+  dispatched from any other branch selects Development and checks out that exact branch revision.
 
 There are no automatic validation triggers. PR comment commands are accepted only from repository
 owners, members or collaborators and only for same-repository PRs; fork PRs and untrusted commenters
@@ -162,21 +163,23 @@ npm run deploy:idea-garden
 npm run deploy:identity-hub
 ```
 
-- `npm test` runs every root-level test directly under `tests/`. - `npm run validate` runs root
-  tests with a sanitized environment, then invokes `cw validate packages --all-packages`. - The
-  `:dry-run` deployment aliases run prepare tests and build, then Wrangler's local `deploy
+- `npm test` runs every root-level test directly under `tests/`.
+- `npm run validate` runs root tests with a sanitized environment, then invokes `cw validate
+  packages --all-packages`.
+- The `:dry-run` deployment aliases run prepare tests and build, then Wrangler's local `deploy
   --dry-run` checks. They skip Worker uploads, secret writes, activation and live verification, so
-  they should complete substantially faster than a real deployment. - Each deployment command
-  invokes `cw workflow deploy` for only the selected app's Preview `prepare -> deploy -> live
-  verify` workflow. The Preview profile and `.env.preview` file are explicit in the corresponding
-  script; `SOURCE_COMMIT` is pinned before execution. - Deployments with runtime secrets
-  intentionally produce two Cloudflare deployment entries: the first uploads an unpublished Worker
-  with public entry points disabled; the provider installs secrets; the second deploy activates the
-  configured public entry points. This prevents a Worker from becoming reachable before its required
-  secrets are installed. - Deployments do not run migrations. Dependencies must already be
-  installed. - The runner writes step logs and `summary.json` under `.output/workspace-runs/`, stops
-  after the first failed step, and reports actionable references to the CLI's newly created run
-  artifacts under `.output/runs/`. CLI observability remains the source of redacted command and
-  operation logs.
+  they should complete substantially faster than a real deployment.
+- Each deployment command invokes `cw workflow deploy` for only the selected app's Preview `prepare
+  -> deploy -> live verify` workflow. The Preview profile and `.env.preview` file are explicit in
+  the corresponding script; `SOURCE_COMMIT` is pinned before execution.
+- Deployments with runtime secrets intentionally produce two Cloudflare deployment entries: the
+  first uploads an unpublished Worker with public entry points disabled; the provider installs
+  secrets; the second deploy activates the configured public entry points. This prevents a Worker
+  from becoming reachable before its required secrets are installed.
+- Deployments do not run migrations. Dependencies must already be installed.
+- The runner writes step logs and `summary.json` under `.output/workspace-runs/`, stops after the
+  first failed step, and reports actionable references to the CLI's newly created run artifacts
+  under `.output/runs/`. CLI observability remains the source of redacted command and operation
+  logs.
 
 Copy `.env.sample` to `.env.preview` and replace the placeholders before running these commands.
