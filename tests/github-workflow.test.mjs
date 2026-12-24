@@ -23,9 +23,9 @@ test("GitHub workflow retains authorization, exact checkout, permissions and env
 
 test("GitHub workflow delegates diagnostics verification and reporting to GitHub-only scripts", () => {
   const command = workflow();
-  assert.match(command, /node scripts\/verify-diagnostics\.mjs --directory \.output/);
-  assert.match(command, /node scripts\/verify-diagnostics\.mjs --directory "\$ARTIFACT_DIRECTORY" --compare/);
-  assert.match(command, /node scripts\/report-command\.mjs/);
+  assert.match(command, /node \.github\/scripts\/verify-diagnostics\.mjs --directory \.output/);
+  assert.match(command, /node \.github\/scripts\/verify-diagnostics\.mjs --directory "\$ARTIFACT_DIRECTORY" --compare/);
+  assert.match(command, /node \.github\/scripts\/report-command\.mjs/);
   assert.doesNotMatch(command, /createHash|manifest\.storageErrors|manifest\.eventCount|function files\(/);
   assert.match(command, /actions\/upload-artifact@v4/);
   assert.match(command, /actions\/download-artifact@v4/);
