@@ -164,7 +164,7 @@ npm run deploy:idea-garden
 npm run deploy:identity-hub
 ```
 
-- `npm run clean` removes each app's generated `dist/`, `.wrangler/` and `.creator-workspace/` directories, plus the root `.output/` directory. It does not remove dependencies, source files, configuration or other package data.
+- `npm run clean` removes each app's generated `dist/`, `.wrangler/` and `.creator-workspace/` directories, plus the root `.output/` directory. This also deletes each app's local append-only operation journal under `.creator-workspace/`; preserve a copy first if that audit history is needed. It does not remove dependencies, source files, configuration or other package data.
 - `npm test` runs every root-level test directly under `tests/`.
 - `npm run validate` runs root tests with a sanitized environment, then invokes `cw validate
   packages --all-packages`.

@@ -83,8 +83,8 @@ test("root scripts and root tests remain flat", async () => {
   const scripts = await readdir(path.join(root, "scripts"), { withFileTypes: true });
   assert.deepEqual(scripts.filter(entry => entry.isDirectory()), []);
   assert.deepEqual(scripts.filter(entry => entry.isFile()).map(entry => entry.name).sort(), [
-    "deploy-idea-garden.mjs",
     "clean.mjs",
+    "deploy-idea-garden.mjs",
     "deploy-identity-hub.mjs",
     "runner.mjs",
     "validate.mjs"
