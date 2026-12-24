@@ -116,7 +116,9 @@ test("storage failures preserve event delivery but fail finalization and the run
     const manifest = JSON.parse(files.get(run.runPath + "/manifest.json"));
     assert.equal(manifest.status, "failure");
     assert.ok(manifest.storageErrors.some(error => /event stream unavailable/.test(error)));
-    assert.ok(manifest.eventCount > 0);
+    const persistedEvents = (files.get(run.runPath + "/events.jsonl") || "").trim().split("\n").filter(Boolean);
+    assert.equal(manifest.eventCount, persistedEvents.length);
+    assert.equal(manifest.eventCount, 1);
   } finally { await run.close(); }
 });
 
