@@ -62,7 +62,7 @@ Root-level tests run with `npm test`. They are kept directly under `tests/`; pac
 
 ## Project commands
 
-Root operational entry points live directly under `scripts/` with no nested helper directory. The root declares `@creator-workspace/platform-cli` as a workspace dependency, so its `bin` entry exposes `cw` on the npm script PATH. The scripts invoke that package command; they do not depend on the CLI package's internal file path or duplicate its command implementation. The validation runner uses `npm exec -- cw ...` so npm resolves the installed workspace binary reliably instead of asking the process runner to execute the `.bin` shim directly.
+Root operational entry points live directly under `scripts/` with no nested helper directory. The root declares `@creator-workspace/platform-cli` as a workspace dependency, so its `bin` entry exposes `cw` on the npm script PATH. The scripts invoke that package command; they do not depend on the CLI package's internal file path or duplicate its command implementation. The validation runner invokes the installed package entry point with `process.execPath`, bypassing the platform-specific npm `.bin` shim while still using the installed workspace package.
 
 ```sh
 npm test

@@ -62,9 +62,9 @@ test("workspace validation runs sanitized root tests before package validation",
   assert.equal(steps[0].environment.NODE_ENV, "test");
   assert.equal(steps[0].environment.CLOUDFLARE_API_TOKEN, undefined);
   assert.equal(steps[0].environment.CW_EXECUTION_PROFILE, undefined);
-  assert.equal(steps[1].command, process.platform === "win32" ? "npm.cmd" : "npm");
+  assert.equal(steps[1].command, process.execPath);
   assert.deepEqual(steps[1].args, [
-    "exec", "--", "cw",
+    "node_modules/@creator-workspace/platform-cli/bin/cw.mjs",
     "validate", "packages", "--all-packages",
     "--env-file", ".env.preview",
     "--output-dir", ".output"

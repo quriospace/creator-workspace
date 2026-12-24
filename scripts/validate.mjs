@@ -14,9 +14,9 @@ export function createValidationSteps(environment = process.env, outputDirectory
     },
     {
       label: "Validate every declared workspace package",
-      command: process.platform === "win32" ? "npm.cmd" : "npm",
+      command: process.execPath,
       args: [
-        "exec", "--", "cw",
+        "node_modules/@creator-workspace/platform-cli/bin/cw.mjs",
         "validate", "packages", "--all-packages",
         "--env-file", ".env.preview",
         "--output-dir", outputDirectory
