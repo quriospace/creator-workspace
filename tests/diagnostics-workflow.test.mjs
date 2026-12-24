@@ -3,7 +3,8 @@ import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { verifyDiagnostics, runVerification } from "../scripts/verify-diagnostics.mjs";
+import { verifyDiagnostics } from "@creator-workspace/platform-observability";
+import { runVerification } from "../scripts/verify-diagnostics.mjs";
 import { createCommandReport } from "../scripts/report-command.mjs";
 
 async function fixture() {
