@@ -1,7 +1,7 @@
-import { deployApplicationPreview, parseShortcutArguments } from "./lib/workspace-shortcut.mjs";
+import { deployApplicationPreview, parseProjectCommandArguments } from "./lib/repository-commands.mjs";
 
 try {
-  const options = parseShortcutArguments(process.argv.slice(2), { allowEnvironmentFile: true });
+  const options = parseProjectCommandArguments(process.argv.slice(2), { allowEnvironmentFile: true });
   const result = await deployApplicationPreview({ application: "identity-hub", ...options });
   if (!result.success) process.exitCode = 1;
 } catch (error) {

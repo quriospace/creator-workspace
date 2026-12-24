@@ -3,7 +3,7 @@ import { lstat, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { loadEnvironment } from "../../packages/platform/cli/src/environment.mjs";
+import { parseEnv } from "node:util";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const CLI = path.join(ROOT, "packages/platform/cli/bin/cw.mjs");
@@ -15,7 +15,7 @@ function relative(value) {
 
 function outputPath(value) {
   if (typeof value !== "string" || !value.trim() || path.isAbsolute(value) || path.win32.isAbsolute(value)) {
-    throw new Error("Output directory must be a non-empty workspace-relative path.");
+    throw new Error("Output directory must be a non-empty repository-relative path.");
   }
   const segments = value.replaceAll("\\", "/").split("/");
   if (segments.some(segment => !segment || segment === "." || segment === "..")) {
@@ -24,12 +24,12 @@ function outputPath(value) {
   const resolved = path.resolve(ROOT, ...segments);
   const relativePath = path.relative(ROOT, resolved);
   if (!relativePath || relativePath === ".." || relativePath.startsWith(".." + path.sep)) {
-    throw new Error("Output directory must be inside the workspace.");
+    throw new Error("Output directory must be inside the repository.");
   }
   return relativePath.split(path.sep).join("/");
 }
 
-async function ensureWorkspaceDirectory(relativePath) {
+async function ensureRepositoryDirectory(relativePath) {
   let current = ROOT;
   for (const segment of relativePath.replaceAll("\\", "/").split("/")) {
     current = path.join(current, segment);
@@ -40,7 +40,7 @@ async function ensureWorkspaceDirectory(relativePath) {
     }
     const stat = await lstat(current);
     if (stat.isSymbolicLink() || !stat.isDirectory()) {
-      throw new Error("Workspace output directories must not contain symbolic links or non-directory entries.");
+      throw new Error("Repository output directories must not contain symbolic links or non-directory entries.");
     }
   }
   return current;
@@ -96,6 +96,7 @@ async function executeStep({
   command,
   args,
   environment,
+  redactionEnvironment = environment,
   outputRoot,
   wrapperDirectory,
   index
@@ -110,11 +111,11 @@ async function executeStep({
     encoding: "utf8",
     maxBuffer: 32 * 1024 * 1024
   });
-  const stdout = redact(result.stdout || "", environment);
-  const stderr = redact(result.stderr || "", environment);
+  const stdout = redact(result.stdout || "", redactionEnvironment);
+  const stderr = redact(result.stderr || "", redactionEnvironment);
   const stdoutFile = path.join(wrapperDirectory, "steps", index + ".stdout.log");
   const stderrFile = path.join(wrapperDirectory, "steps", index + ".stderr.log");
-  await ensureWorkspaceDirectory(relative(path.dirname(stdoutFile)));
+  await ensureRepositoryDirectory(relative(path.dirname(stdoutFile)));
   await writeFile(stdoutFile, stdout, { mode: 0o600 });
   await writeFile(stderrFile, stderr, { mode: 0o600 });
 
@@ -177,12 +178,12 @@ async function reportObservabilityRun(runDirectory) {
   return { manifest, files: shown };
 }
 
-async function runShortcut({ name, steps, outputDirectory = ".output", environment = process.env }) {
+async function runProjectCommand({ name, steps, outputDirectory = ".output", environment = process.env }) {
   const selectedOutput = outputPath(outputDirectory);
   const outputRoot = path.resolve(ROOT, selectedOutput);
   const runId = new Date().toISOString().replace(/[:.]/g, "-") + "-" + randomUUID().slice(0, 8);
-  const wrapperDirectory = await ensureWorkspaceDirectory(
-    path.join(selectedOutput, "workspace-runs", name + "-" + runId)
+  const wrapperDirectory = await ensureRepositoryDirectory(
+    path.join(selectedOutput, "repository-runs", name + "-" + runId)
   );
   const records = [];
   let failure = null;
@@ -247,10 +248,10 @@ async function runShortcut({ name, steps, outputDirectory = ".output", environme
   return { success: true, summary };
 }
 
-export function parseShortcutArguments(argv, { allowEnvironmentFile = false } = {}) {
+export function parseProjectCommandArguments(argv, { allowEnvironmentFile = false } = {}) {
   const options = {
     envFile: undefined,
-    outputDirectory: process.env.CW_OUTPUT_DIR || ".output"
+    outputDirectory: process.env.CW_OUTPUT_DIR
   };
   const seen = new Set();
   for (let index = 0; index < argv.length; index += 1) {
@@ -258,7 +259,7 @@ export function parseShortcutArguments(argv, { allowEnvironmentFile = false } = 
     if (!["--env-file", "--output-dir"].includes(option) || (option === "--env-file" && !allowEnvironmentFile)) {
       throw new Error("Unsupported option: " + option);
     }
-    if (seen.has(option)) throw new Error("Option may be specified only once: " + option);
+    if (seen.has(option) && option !== "--env-file") throw new Error("Option may be specified only once: " + option);
     seen.add(option);
     const value = argv[index + 1];
     if (!value || value.startsWith("--")) throw new Error("Option requires a value: " + option);
@@ -269,18 +270,20 @@ export function parseShortcutArguments(argv, { allowEnvironmentFile = false } = 
   return options;
 }
 
-export async function validateWorkspace({ envFile, outputDirectory = ".output", environment = process.env } = {}) {
+export async function validateRepository({ envFile = ".env", outputDirectory, environment = process.env } = {}) {
+  const loadedEnvironment = await loadProjectEnvironment(envFile, environment);
+  const selectedOutput = outputDirectory || loadedEnvironment.CW_OUTPUT_DIR || ".output";
   const safeEnvironment = testEnvironment(environment);
   const npm = process.platform === "win32" ? "npm.cmd" : "npm";
   const steps = [
     {
-      label: "Run workspace-owned GitHub and integration tests",
+      label: "Run repository-owned GitHub and integration tests",
       command: npm,
-      args: ["run", "test:workspace"],
+      args: ["run", "test:repo"],
       environment: safeEnvironment
     },
     {
-      label: "Validate all declared workspace packages",
+      label: "Validate all declared packages",
       command: process.execPath,
       args: [
         CLI,
@@ -289,25 +292,38 @@ export async function validateWorkspace({ envFile, outputDirectory = ".output", 
         "--all-packages",
         ...(envFile ? ["--env-file", envFile] : []),
         "--output-dir",
-        outputDirectory
+        selectedOutput
       ],
-      environment: safeEnvironment
+      environment: safeEnvironment,
+      redactionEnvironment: loadedEnvironment
     }
   ];
-  return runShortcut({ name: "validate-workspace", steps, outputDirectory, environment });
+  return runProjectCommand({ name: "validate-repository", steps, outputDirectory: selectedOutput, environment: loadedEnvironment });
+}
+
+async function loadProjectEnvironment(envFile, environment) {
+  const selectedFile = path.resolve(ROOT, envFile);
+  const stat = await lstat(selectedFile).catch(error => {
+    if (error?.code === "ENOENT") return null;
+    throw error;
+  });
+  if (!stat || stat.isSymbolicLink() || !stat.isFile()) {
+    throw new Error("Environment file must exist as a regular, non-symlink file: " + selectedFile);
+  }
+  return Object.freeze({ ...parseEnv(await readFile(selectedFile, "utf8")), ...environment });
 }
 
 export async function deployApplicationPreview({
   application,
   envFile = ".env",
-  outputDirectory = ".output",
+  outputDirectory,
   environment = process.env
 } = {}) {
   if (!["idea-garden", "identity-hub"].includes(application)) {
-    throw new Error("Unsupported application shortcut: " + application);
+    throw new Error("Unsupported application command: " + application);
   }
   if (environment.CW_EXECUTION_PROFILE === "production") {
-    throw new Error("Application shortcuts are Preview-only and refuse a Production execution profile.");
+    throw new Error("Application commands are Preview-only and refuse a Production execution profile.");
   }
   const selectedEnvironmentFile = path.resolve(ROOT, envFile);
   const environmentStat = await lstat(selectedEnvironmentFile).catch(error => {
@@ -317,13 +333,10 @@ export async function deployApplicationPreview({
   if (!environmentStat || environmentStat.isSymbolicLink() || !environmentStat.isFile()) {
     throw new Error("Environment file must exist as a regular, non-symlink file: " + selectedEnvironmentFile);
   }
-  const loadedEnvironment = await loadEnvironment({
-    envFile,
-    cwd: ROOT,
-    baseEnvironment: environment
-  });
+  const loadedEnvironment = await loadProjectEnvironment(envFile, environment);
+  const selectedOutput = outputDirectory || loadedEnvironment.CW_OUTPUT_DIR || ".output";
   if (loadedEnvironment.CW_EXECUTION_PROFILE === "production") {
-    throw new Error("Application shortcuts are Preview-only and refuse a Production execution profile.");
+    throw new Error("Application commands are Preview-only and refuse a Production execution profile.");
   }
 
   let sourceCommit = loadedEnvironment.SOURCE_COMMIT;
@@ -339,7 +352,7 @@ export async function deployApplicationPreview({
     ...loadedEnvironment,
     CW_EXECUTION_PROFILE: "preview",
     SOURCE_COMMIT: sourceCommit,
-    CW_OUTPUT_DIR: outputDirectory
+    CW_OUTPUT_DIR: selectedOutput
   };
   const steps = [{
     label: "Deploy and live-verify " + application + " Preview",
@@ -355,9 +368,9 @@ export async function deployApplicationPreview({
       "--env-file",
       envFile,
       "--output-dir",
-      outputDirectory
+      selectedOutput
     ],
     environment: commandEnvironment
   }];
-  return runShortcut({ name: "deploy-" + application, steps, outputDirectory, environment: commandEnvironment });
+  return runProjectCommand({ name: "deploy-" + application, steps, outputDirectory: selectedOutput, environment: commandEnvironment });
 }

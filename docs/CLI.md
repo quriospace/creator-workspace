@@ -58,21 +58,21 @@ cw apps resolve --app idea-garden --json
 
 The selector can be an application ID or an in-workspace application path. `--require-migrations` fails when the selected application does not declare migrations.
 
-Repository-owned tests run from the workspace root with `npm run test:workspace`; they are not platform CLI operations.
+Repository-owned tests run from the repository root with `npm run test:repo`; they are not platform CLI operations.
 
-## Workspace shortcuts
+## Repository-level commands
 
-These root scripts are developer conveniences, not platform operations. They assume workspace dependencies are already installed and never run migrations.
+These root scripts are developer conveniences, not platform operations. They assume repository dependencies are already installed and never run migrations.
 
 ```sh
-npm run validate:workspace
-npm run deploy:idea-garden -- --env-file .env.preview
-npm run deploy:identity-hub -- --env-file .env.preview
+npm run validate:repo
+npm run deploy:idea-garden
+npm run deploy:identity-hub
 ```
 
-- `validate:workspace` runs root GitHub/integration tests, then all package-owned validation checks.
-- Each app deployment shortcut runs only that application's canonical Preview `prepare -> deploy -> live verify` workflow. They refuse a Production execution profile.
-- Each shortcut creates a summary under `<CW_OUTPUT_DIR>/workspace-runs/`, saves its own stdout/stderr logs, and discovers only the observability runs created during that invocation.
+- `validate:repo` runs root GitHub/integration tests, then all package-owned validation checks.
+- Each app deployment command runs only that application's canonical Preview `prepare -> deploy -> live verify` workflow. They refuse a Production execution profile.
+- Each command creates a summary under `<CW_OUTPUT_DIR>/repository-runs/`, saves its own stdout/stderr logs, and discovers only the observability runs created during that invocation.
 - The summary prints exact references to the new run manifest, event stream, command result and per-operation logs/results, with a short description of what each contains. On failure it stops, records the failing step and points to the files to share for diagnosis.
 
 `CW_OUTPUT_DIR` defaults to `.output` and is set in `.env.sample`. The CLI loads `.env` for package validation as well as operation commands, so `cw validate packages` also captures output when the variable is configured. You can override it per command with `--output-dir`.
