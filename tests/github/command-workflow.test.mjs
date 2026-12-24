@@ -22,10 +22,10 @@ test("PR commands require a trusted actor and same-repository head while using t
   assert.match(command, /author_association/);
   assert.match(command, /issues: write/);
   assert.match(command, /pull-requests: write/);
-  assert.match(command, /OWNER","MEMBER","COLLABORATOR/);
-  assert.match(command, /repository!==expectedRepository/);
-  assert.match(command, /sha=pr\.head\.sha/);
-  assert.match(command, /sha=context\.sha/);
+  assert.match(command, /!\s*\[\s*"OWNER"\s*,\s*"MEMBER"\s*,\s*"COLLABORATOR"\s*\]\.includes\(association\)/);
+  assert.match(command, /repository\s*!==\s*expectedRepository/);
+  assert.match(command, /sha\s*=\s*pr\.head\.sha/);
+  assert.match(command, /sha\s*=\s*context\.sha/);
   assert.match(command, /github.ref != 'refs\/heads\/main'/);
   assert.match(command, /'Development' \|\| 'Production'/);
   assert.match(command, /repository: \$\{\{ steps\.target\.outputs\.repository \}\}/);
