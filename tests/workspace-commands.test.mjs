@@ -1,0 +1,216 @@
+import assert from "node:assert/strict";
+import { mkdtemp, mkdir, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { createTestEnvironment, runSteps } from "../scripts/runner.mjs";
+import { createValidationSteps } from "../scripts/validate.mjs";
+import { createDeploymentStep as createGardenDeploymentStep } from "../scripts/deploy-idea-garden.mjs";
+import { createDeploymentStep as createIdentityDeploymentStep } from "../scripts/deploy-identity-hub.mjs";
+
+const root = path.resolve(import.meta.dirname, "..");
+const read = file => readFile(path.join(root, file), "utf8");
+
+test("root commands use the installed platform CLI package through flat operational scripts", async () => {
+  const manifest = JSON.parse(await read("package.json"));
+  assert.equal(manifest.devDependencies["@creator-workspace/platform-cli"], "^0.2.0");
+  assert.equal(manifest.scripts.validate, "node scripts/validate.mjs");
+  assert.equal(manifest.scripts["deploy:idea-garden"], "node scripts/deploy-idea-garden.mjs");
+  assert.equal(manifest.scripts["deploy:identity-hub"], "node scripts/deploy-identity-hub.mjs");
+  for (const obsolete of ["test:repo", "test:workspace", "validate:repo", "validate:workspace"]) {
+    assert.equal(manifest.scripts[obsolete], undefined, obsolete);
+  }
+  for (const file of [
+    "scripts/validate.mjs",
+    "scripts/deploy-idea-garden.mjs",
+    "scripts/deploy-identity-hub.mjs"
+  ]) {
+    const source = await read(file);
+    assert.match(source, /command: "cw"/);
+    assert.doesNotMatch(source, /packages\/platform\/cli\/bin\/cw\.mjs/);
+  }
+});
+
+test("root scripts and root tests remain flat", async () => {
+  const scripts = await readdir(path.join(root, "scripts"), { withFileTypes: true });
+  assert.deepEqual(scripts.filter(entry => entry.isDirectory()), []);
+  assert.deepEqual(scripts.filter(entry => entry.isFile()).map(entry => entry.name).sort(), [
+    "deploy-idea-garden.mjs",
+    "deploy-identity-hub.mjs",
+    "runner.mjs",
+    "validate.mjs"
+  ]);
+  const tests = await readdir(path.join(root, "tests"), { withFileTypes: true });
+  assert.ok(tests.length > 0);
+  assert.ok(tests.every(entry => entry.isFile() && entry.name.endsWith(".test.mjs")));
+});
+
+test("workspace validation runs sanitized root tests before package validation", () => {
+  const steps = createValidationSteps({
+    PATH: "/bin",
+    HOME: "/home/test",
+    CLOUDFLARE_API_TOKEN: "should-not-reach-tests",
+    CW_EXECUTION_PROFILE: "production"
+  });
+  assert.equal(steps.length, 2);
+  assert.deepEqual(steps[0].args, ["test"]);
+  assert.equal(steps[0].environment.NODE_ENV, "test");
+  assert.equal(steps[0].environment.CLOUDFLARE_API_TOKEN, undefined);
+  assert.equal(steps[0].environment.CW_EXECUTION_PROFILE, undefined);
+  assert.equal(steps[1].command, "cw");
+  assert.deepEqual(steps[1].args, [
+    "validate", "packages", "--all-packages",
+    "--env-file", ".env.preview",
+    "--output-dir", ".output"
+  ]);
+  assert.equal(steps[1].observability, true);
+  assert.equal(steps[1].environment.CLOUDFLARE_API_TOKEN, undefined);
+});
+
+test("application shortcuts pin Preview, environment file and source revision through cw", () => {
+  const environment = { SOURCE_COMMIT: "abc123", CLOUDFLARE_API_TOKEN: "deployment-secret" };
+  for (const [step, app] of [
+    [createGardenDeploymentStep(environment), "idea-garden"],
+    [createIdentityDeploymentStep(environment), "identity-hub"]
+  ]) {
+    assert.equal(step.command, "cw");
+    assert.deepEqual(step.args, [
+      "workflow", "deploy",
+      "--app", app,
+      "--profile", "preview",
+      "--env-file", ".env.preview",
+      "--output-dir", ".output"
+    ]);
+    assert.equal(step.environment.SOURCE_COMMIT, "abc123");
+    assert.equal(step.environment.CW_OUTPUT_DIR, ".output");
+    assert.equal(step.observability, true);
+  }
+});
+
+test("test subprocess environments are allowlisted", () => {
+  const safe = createTestEnvironment({
+    PATH: "/bin",
+    HOME: "/home/test",
+    NODE_ENV: "production",
+    SUPABASE_SERVICE_ROLE_KEY: "secret",
+    DATABASE_URL: "postgresql://user:password@host/db"
+  });
+  assert.equal(safe.PATH, "/bin");
+  assert.equal(safe.NODE_ENV, "test");
+  assert.equal(safe.SUPABASE_SERVICE_ROLE_KEY, undefined);
+  assert.equal(safe.DATABASE_URL, undefined);
+});
+
+test("runner records redacted step output and inspects only new CLI observability runs", async () => {
+  const workspaceRoot = await mkdtemp(path.join(os.tmpdir(), "cw-runner-success-"));
+  const printed = [];
+  try {
+    const outputRoot = path.join(workspaceRoot, ".output");
+    const previousRun = path.join(outputRoot, "runs", "old-run");
+    await mkdir(previousRun, { recursive: true });
+    const result = await runSteps({
+      name: "test-runner",
+      workspaceRoot,
+      outputDirectory: ".output",
+      environment: { API_TOKEN: "sensitive-value" },
+      steps: [
+        { label: "Root test", command: "npm", args: ["test"], environment: { API_TOKEN: "sensitive-value" } },
+        { label: "CLI validation", command: "cw", args: ["validate", "packages"], observability: true }
+      ],
+      execute: async command => {
+        if (command === "npm") return { status: 0, stdout: "API_TOKEN=sensitive-value\nroot tests passed\n", stderr: "" };
+        const run = path.join(outputRoot, "runs", "new-run");
+        await mkdir(path.join(run, "command"), { recursive: true });
+        await mkdir(path.join(run, "operations", "op-1"), { recursive: true });
+        await writeFile(path.join(run, "manifest.json"), JSON.stringify({ status: "success", command: "validate packages" }));
+        await writeFile(path.join(run, "command", "result.json"), "{}");
+        await writeFile(path.join(run, "command", "stdout.log"), "redacted CLI output\n");
+        await writeFile(path.join(run, "command", "stderr.log"), "");
+        await writeFile(path.join(run, "events.jsonl"), "{}\n");
+        await writeFile(path.join(run, "operations", "op-1", "result.json"), "{}");
+        return { status: 0, stdout: "raw CLI secret should not be persisted", stderr: "" };
+      },
+      write: (_stream, value) => printed.push(value)
+    });
+    assert.equal(result.success, true);
+    assert.deepEqual(result.summary.observabilityRuns, [".output/runs/new-run"]);
+    const summaryPath = path.join(workspaceRoot, ".output", "workspace-runs");
+    const runFolder = (await readdir(summaryPath))[0];
+    const summaryFile = path.join(summaryPath, runFolder, "summary.json");
+    const summaryText = await readFile(summaryFile, "utf8");
+    assert.ok(!summaryText.includes("sensitive-value"));
+    assert.ok(!summaryText.includes("raw CLI secret"));
+    assert.ok(summaryText.includes(".output/runs/new-run/command/result.json"));
+    const rootLog = await readFile(path.join(summaryPath, runFolder, "steps", "01.stdout.log"), "utf8");
+    assert.ok(!rootLog.includes("sensitive-value"));
+    assert.ok(rootLog.includes("[redacted]"));
+    assert.ok(printed.join("").includes("Observability run: .output/runs/new-run"));
+    assert.ok(printed.join("").includes("events.jsonl"));
+  } finally {
+    await rm(workspaceRoot, { recursive: true, force: true });
+  }
+});
+
+test("runner stops after the first failed step and preserves a useful output tail", async () => {
+  const workspaceRoot = await mkdtemp(path.join(os.tmpdir(), "cw-runner-failure-"));
+  const printed = [];
+  let calls = 0;
+  try {
+    const result = await runSteps({
+      name: "test-failure",
+      workspaceRoot,
+      outputDirectory: ".output",
+      steps: [
+        { label: "First step", command: "npm", args: ["test"] },
+        { label: "Must not run", command: "cw", args: ["validate", "packages"] }
+      ],
+      execute: async () => {
+        calls += 1;
+        return { status: 2, stdout: "last useful line\n", stderr: "check failed\n" };
+      },
+      write: (_stream, value) => printed.push(value)
+    });
+    assert.equal(result.success, false);
+    assert.equal(calls, 1);
+    assert.equal(result.summary.steps.length, 1);
+    assert.equal(result.summary.steps[0].status, "failed");
+    assert.match(result.summary.steps[0].failureTail, /check failed/);
+    assert.ok(printed.join("").includes("stopped after the first failed step"));
+  } finally {
+    await rm(workspaceRoot, { recursive: true, force: true });
+  }
+});
+
+test("runner rejects unsafe output paths and symlinked output roots", async () => {
+  const workspaceRoot = await mkdtemp(path.join(os.tmpdir(), "cw-runner-path-"));
+  const outside = await mkdtemp(path.join(os.tmpdir(), "cw-runner-outside-"));
+  try {
+    await assert.rejects(runSteps({
+      name: "unsafe",
+      workspaceRoot,
+      outputDirectory: "../outside",
+      steps: []
+    }), /unsafe path segment/);
+    await symlink(outside, path.join(workspaceRoot, ".output"), "dir");
+    await assert.rejects(runSteps({
+      name: "symlink",
+      workspaceRoot,
+      outputDirectory: ".output",
+      steps: []
+    }), /symbolic links/);
+  } finally {
+    await rm(workspaceRoot, { recursive: true, force: true });
+    await rm(outside, { recursive: true, force: true });
+  }
+});
+
+test("Preview environment template and ignore rules agree", async () => {
+  const sample = await read(".env.sample");
+  const ignore = (await read(".gitignore")).split(/\r?\n/).filter(Boolean);
+  assert.match(sample, /^# Copy this file to \.env\.preview/m);
+  assert.match(sample, /^# Keep \.env\.preview untracked\./m);
+  assert.match(sample, /^CW_OUTPUT_DIR=\.output$/m);
+  for (const required of ["node_modules/", "dist/", ".wrangler/", ".dev.vars", ".env", ".env.*", "!.env.sample", ".creator-workspace/", ".output/"]) {
+    assert.ok(ignore.includes(required), "missing ignore rule: " + required);
+  }
+});

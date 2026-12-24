@@ -94,7 +94,7 @@ The CLI owns append-only lifecycle events at `.creator-workspace/operations.json
 
 ## Root project commands
 
-Root operational scripts are kept directly under `scripts/` without nested helper directories. The root declares `@creator-workspace/platform-cli` as a workspace dependency; npm exposes the package's `cw` bin command on the root script PATH. The small root scripts sequence root tests or pin Preview deployment arguments, while the platform CLI retains command parsing, operation orchestration, output capture and journaling.
+Root operational scripts are kept directly under `scripts/` without nested helper directories. The root declares `@creator-workspace/platform-cli` as a workspace dependency; npm exposes the package's `cw` bin command on the root script PATH. The small root scripts sequence root tests or pin Preview deployment arguments. The flat `scripts/runner.mjs` retains the useful outer runner responsibilities: redacted step logs, stop-on-first-failure behavior, a structured summary, and inspection of only the CLI observability runs created by the current invocation. The platform CLI remains responsible for command parsing, operation orchestration, redaction and journaling.
 
 ```sh
 npm test
@@ -105,8 +105,8 @@ npm run deploy:identity-hub
 
 - `npm test` runs every root-level test directly under `tests/`.
 - `npm run validate` runs root tests with a sanitized environment, then invokes `cw validate packages --all-packages`.
-- Each deployment command invokes `cw workflow deploy` for only the selected app's Preview `prepare -> deploy -> live verify` workflow. The Preview profile and `.env.preview` file are explicit in the corresponding script; no extra flags are needed.
+- Each deployment command invokes `cw workflow deploy` for only the selected app's Preview `prepare -> deploy -> live verify` workflow. The Preview profile and `.env.preview` file are explicit in the corresponding script; `SOURCE_COMMIT` is pinned before execution.
 - Deployments do not run migrations. Dependencies must already be installed.
-- CLI run artifacts are written under `.output/runs/`.
+- The runner writes step logs and `summary.json` under `.output/workspace-runs/`, stops after the first failed step, and reports actionable references to the CLI's newly created run artifacts under `.output/runs/`. CLI observability remains the source of redacted command and operation logs.
 
 Copy `.env.sample` to `.env.preview` and replace the placeholders before running these commands.

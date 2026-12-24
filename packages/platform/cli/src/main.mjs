@@ -33,6 +33,21 @@ function normalizeCommandArguments(commandText, environment) {
   return { args, parsed };
 }
 
+function applyExecutionProfile(parsed, environment) {
+  if (!["test:live", "deploy", "migrate", "workflow"].includes(parsed.command)) return parsed;
+  const selected = environment.CW_EXECUTION_PROFILE;
+  if (!selected) return parsed;
+  if (!["preview", "production"].includes(selected)) {
+    throw new Error("CW_EXECUTION_PROFILE must be preview or production.");
+  }
+  if (parsed.options.profile && parsed.options.profile !== selected) {
+    throw new Error("--profile " + parsed.options.profile + " conflicts with the selected " + selected + " execution environment.");
+  }
+  return parsed.options.profile
+    ? parsed
+    : { ...parsed, options: { ...parsed.options, profile: selected } };
+}
+
 async function prepareCommand({ parsed, workspaceRoot }) {
   let applications = [];
   if (parsed.options.app) {
@@ -174,6 +189,7 @@ export async function runCli(argv = process.argv.slice(2), { cwd = process.cwd()
       cwd,
       baseEnvironment
     });
+    parsed = applyExecutionProfile(parsed, environment);
     const context = await createCommandEvents(parsed, cwd, environment);
     const unsubscribe = context.events.subscribe(event => renderPlatformEvent(event, parsed.options.json));
     try {

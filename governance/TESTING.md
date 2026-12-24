@@ -45,7 +45,7 @@ Do not install provider dependencies dynamically during deployment, migration or
 
 ## Root tests
 
-All root-level tests live directly under `tests/`; there are no category subdirectories. File names describe the behavior under test, regardless of whether it covers GitHub policy, package boundaries, deployment configuration or root commands. Root operational scripts likewise live directly under `scripts/` without nested helper directories. They use the `cw` executable supplied by the root workspace dependency on `@creator-workspace/platform-cli`.
+All root-level tests live directly under `tests/`; there are no category subdirectories. Root tests protect the complete workspace: package dependency direction, application runtime dependency graphs, cross-application Preview/Production isolation, public package integration, root command orchestration and GitHub workflow security. They must not duplicate package-internal tests. Tests for CLI parsing and journaling belong to the CLI package; registry selection and validation declaration tests belong to the registry; validation execution belongs to orchestration; and build, deployment, migration and provider mechanics belong to their owning packages. Root operational scripts likewise live directly under `scripts/` without nested helper directories. They use the `cw` executable supplied by the root workspace dependency on `@creator-workspace/platform-cli`.
 
 Run them with:
 
@@ -53,7 +53,7 @@ Run them with:
 npm test
 ```
 
-The root `validate` command runs these tests first, then runs `cw validate packages --all-packages`. Package-owned tests remain under each package's `tests/` directory and are selected through each package's `creatorWorkspaceValidation` declaration.
+The root `validate` command runs these tests first with a sanitized environment, then runs `cw validate packages --all-packages`. The root runner records redacted step logs and a summary under `.output/workspace-runs/`, and reports the new CLI observability artifacts under `.output/runs/`. Package-owned tests remain under each package's `tests/` directory and are selected through each package's `creatorWorkspaceValidation` declaration.
 
 ## Application tests
 

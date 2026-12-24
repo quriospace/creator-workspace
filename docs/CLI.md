@@ -196,7 +196,7 @@ cw validate packages --all-packages --env-file .env.preview
 
 Shell environment variables take precedence over values from the file. Environment files must be regular non-symlink files and must not be committed.
 
-In GitHub, the workflow sets `CW_EXECUTION_PROFILE` from the selected GitHub Environment. The CLI uses that profile as the default for profile-sensitive commands and rejects an explicit conflicting `--profile`. Production is therefore not selectable by a PR command or a dispatch from a non-main branch.
+When `CW_EXECUTION_PROFILE` is set, the CLI uses it as the default for profile-sensitive commands and rejects an explicit conflicting `--profile`. This applies to direct CLI execution as well as the GitHub command adapter, so a Preview shortcut also rejects a `.env.preview` file or inherited environment that selects Production. In GitHub, the workflow sets this value from the selected GitHub Environment; Production is therefore not selectable by a PR command or a dispatch from a non-main branch.
 
 `--json` emits compact JSON output. `--result-file <path>` writes the structured result to a file. Both options can be used together where supported. Result files contain operation status and diagnostics, not credential values. The CLI exits non-zero when parsing, validation or an operation fails.
 
