@@ -21,7 +21,7 @@ test("GitHub workflow retains authorization, exact checkout, permissions and env
   for (const pattern of [/author_association/, /OWNER.*MEMBER.*COLLABORATOR/s, /repository !== context\.repo\.owner/, /sha = pr\.head\.sha/, /sha = context\.sha/, /contents: read/, /issues: write/, /pull-requests: write/, /actions\/checkout@v4/, /persist-credentials: false/, /PREFERRED_RUNNER/, /Development/, /Production/]) assert.match(command, pattern);
 });
 
-test("GitHub workflow delegates diagnostics verification and reporting to root scripts", () => {
+test("GitHub workflow delegates diagnostics verification and reporting to GitHub-only scripts", () => {
   const command = workflow();
   assert.match(command, /node scripts\/verify-diagnostics\.mjs --directory \.output/);
   assert.match(command, /node scripts\/verify-diagnostics\.mjs --directory "\$ARTIFACT_DIRECTORY" --compare/);
