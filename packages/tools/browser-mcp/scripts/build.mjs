@@ -18,4 +18,4 @@ await build({
   outfile: path.join(output, "_worker.js")
 });
 await writeFile(path.join(output, ".assetsignore"), "_worker.js\n.assetsignore\n");
-process.stdout.write("Built Preview Browser MCP Worker into " + output + "\n");
+process.stdout.write("Built Browser MCP Worker into " + output + "\n");

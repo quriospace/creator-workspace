@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import testCase from "node:test";
 import { readFileSync } from "node:fs";
-import { renderConsentScopes, withRequiredMcpScope } from "../src/preview-mcp-oauth-scopes.mjs";
+import { renderConsentScopes, withRequiredMcpScope } from "../src/mcp-oauth-scopes.mjs";
 
 testCase("authorization always requests mcp:access when the client omits scopes", () => {
   const request = { clientId: "test-client", scope: [] };
@@ -31,15 +31,15 @@ testCase("consent scope rendering escapes client-controlled scope labels and val
 });
 
 testCase("consent scope controls are explicitly associated with the authorization form", () => {
-  const source = readFileSync(new URL("../src/preview-mcp-oauth.ts", import.meta.url), "utf8");
+  const source = readFileSync(new URL("../src/mcp-oauth.ts", import.meta.url), "utf8");
   assert.ok(source.includes('<form id="mcp-oauth-authorization" method="post"'));
-  const helper = readFileSync(new URL("../src/preview-mcp-oauth-scopes.mjs", import.meta.url), "utf8");
+  const helper = readFileSync(new URL("../src/mcp-oauth-scopes.mjs", import.meta.url), "utf8");
   assert.match(helper, /type="hidden" form="mcp-oauth-authorization" name="scope" value=/);
   assert.match(helper, /type="checkbox" form="mcp-oauth-authorization" name="scope" value=/);
 });
 
 testCase("OAuth authorization returns callback URLs as same-origin JSON for scripted form submission", () => {
-  const source = readFileSync(new URL("../src/preview-mcp-oauth.ts", import.meta.url), "utf8");
+  const source = readFileSync(new URL("../src/mcp-oauth.ts", import.meta.url), "utf8");
   assert.match(source, /request\.headers\.get\("accept"\)\?\.includes\("application\/json"\)/);
   assert.match(source, /JSON\.stringify\(\{ redirectTo \}\)/);
   assert.match(source, /authorizationRedirect\(request, redirectTo, approved\.headers\)/);

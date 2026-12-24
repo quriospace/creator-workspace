@@ -1,12 +1,13 @@
 import path from "node:path";
 import { randomUUID } from "node:crypto";
-import { discoverApplications, resolveApplication } from "@creator-workspace/platform-registry";
+import { discoverApplications, resolveApplication, resolveTool } from "@creator-workspace/platform-registry";
 import { parseArguments } from "./cli.mjs";
 import { parseCommandInvocation, parseCommandText } from "./command-text.mjs";
 import { loadEnvironment } from "./environment.mjs";
 import { runValidationCommand } from "./commands/validation.mjs";
 import { runApplicationsCommand } from "./commands/applications.mjs";
 import { runOperationCommand } from "./commands/operations.mjs";
+import { runToolsCommand } from "./commands/tools.mjs";
 import { output, outputValidationSummary, relative, safeMessage, writeResult, renderPlatformEvent } from "./runtime.mjs";
 import { createOperationResult, createPlatformEventBus } from "@creator-workspace/platform-contracts";
 import { createPlatformObservability } from "@creator-workspace/platform-observability";
@@ -15,7 +16,7 @@ import { appendOperationEvent } from "./operation-journal.mjs";
 function normalizeCommandArguments(commandText, environment) {
   const args = [...parseCommandText(commandText)];
   let parsed = parseArguments(args);
-  if (!["build", "test", "test:live", "deploy", "migrate", "workflow", "validate", "apps"].includes(parsed.command)) {
+  if (!["build", "test", "test:live", "deploy", "migrate", "workflow", "validate", "apps", "tools"].includes(parsed.command)) {
     throw new Error("Unsupported command for the GitHub command adapter.");
   }
   if (parsed.options["result-file"]) throw new Error("--result-file is managed by the GitHub command adapter.");
@@ -23,7 +24,7 @@ function normalizeCommandArguments(commandText, environment) {
   if (profile && !["preview", "production"].includes(profile)) {
     throw new Error("CW_EXECUTION_PROFILE must be preview or production.");
   }
-  if (profile && ["test:live", "deploy", "migrate", "workflow"].includes(parsed.command)) {
+  if (profile && (["test:live", "deploy", "migrate", "workflow"].includes(parsed.command) || (parsed.command === "tools" && parsed.mode === "deploy"))) {
     if (parsed.options.profile && parsed.options.profile !== profile) {
       throw new Error("--profile " + parsed.options.profile + " conflicts with the selected " + profile + " execution environment.");
     }
@@ -34,7 +35,7 @@ function normalizeCommandArguments(commandText, environment) {
 }
 
 function applyExecutionProfile(parsed, environment) {
-  if (!["test:live", "deploy", "migrate", "workflow"].includes(parsed.command)) return parsed;
+  if (!(["test:live", "deploy", "migrate", "workflow"].includes(parsed.command) || (parsed.command === "tools" && parsed.mode === "deploy"))) return parsed;
   const selected = environment.CW_EXECUTION_PROFILE;
   if (!selected) return parsed;
   if (!["preview", "production"].includes(selected)) {
@@ -49,6 +50,11 @@ function applyExecutionProfile(parsed, environment) {
 }
 
 async function prepareCommand({ parsed, workspaceRoot }) {
+  if (parsed.command === "tools") {
+    if (parsed.mode !== "list") await resolveTool({ workspaceRoot, selector: parsed.options.tool });
+    output({ command: "tools", mode: parsed.mode, tool: parsed.options.tool || null }, true);
+    return;
+  }
   let applications = [];
   if (parsed.options.app) {
     const application = await resolveApplication({ workspaceRoot, selector: parsed.options.app });
@@ -86,6 +92,7 @@ async function createCommandEvents(parsed, workspaceRoot, environment) {
         command: [parsed.command, parsed.mode].filter(Boolean).join(" "),
         metadata: {
           applicationId: parsed.options.app || null,
+          toolId: parsed.options.tool || null,
           profile: parsed.options.profile || null,
           sourceCommit: environment.SOURCE_COMMIT || null
         },
@@ -157,6 +164,30 @@ export async function runCli(argv = process.argv.slice(2), { cwd = process.cwd()
         process.once("SIGINT", stop);
         process.once("SIGTERM", stop);
       });
+      return;
+    }
+    if (parsed.command === "tools") {
+      const environment = await loadEnvironment({
+        envFile: parsed.options["env-file"],
+        cwd,
+        baseEnvironment
+      });
+      parsed = applyExecutionProfile(parsed, environment);
+      const context = await createCommandEvents(parsed, cwd, environment);
+      const unsubscribe = context.events.subscribe(event => renderPlatformEvent(event, parsed.options.json));
+      try {
+        const result = await runToolsCommand({
+          parsed, workspaceRoot: cwd, environment, state,
+          events: context.events, outputManager: context.manager
+        });
+        await context.manager?.finalize({ status: "success", result });
+      } catch (error) {
+        try { await context.manager?.finalize({ status: "failure", error }); } catch {}
+        throw error;
+      } finally {
+        unsubscribe();
+        await closeCommandEvents(context);
+      }
       return;
     }
     if (parsed.command === "validate") {

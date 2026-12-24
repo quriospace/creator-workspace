@@ -14,10 +14,10 @@ The monorepo remains the development and integration environment. Package extrac
 - **Providers** implement concrete infrastructure or host-service interfaces.
 - **Runtime** composes declared capabilities and request-time providers for Worker requests only.
 - **Platform contracts** define small, stable application/provider declarations and operation request/context/result shapes.
-- **Registry** discovers and validates applications and packages, resolves selectors and package dependencies, and selects affected validation packages.
+- **Registry** discovers and validates applications, tools and package manifests; resolves selectors and package dependencies; and selects affected validation packages.
 - **Operation packages** implement build, testing, deployment and migration behavior.
-- **Orchestration** coordinates named workflows and package validation; it owns sequencing, not provider installation.
-- **CLI** parses commands, loads environment files, resolves applications and delegates to registry/orchestration/operation packages.
+- **Orchestration** coordinates named application workflows, developer-tool lifecycle scripts and package validation; it owns sequencing, not provider installation or tool-specific infrastructure behavior.
+- **CLI** parses commands, loads environment files, resolves applications and tools, and delegates to registry/orchestration/operation packages.
 - **GitHub Actions** selects the exact source revision and GitHub Environment, installs workspace dependencies and invokes the CLI.
 
 Runtime does not depend on platform operation executors. Platform operations do not import runtime. Git/GitHub behavior remains in `.github`, not in generic platform packages.

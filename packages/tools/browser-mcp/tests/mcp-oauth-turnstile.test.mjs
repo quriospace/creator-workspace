@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import testCase from "node:test";
-import { renderTurnstileWidget, verifyTurnstile } from "../src/preview-mcp-oauth-turnstile.mjs";
-import { toSameOriginFormAction } from "../src/preview-mcp-oauth-scopes.mjs";
+import { renderTurnstileWidget, verifyTurnstile } from "../src/mcp-oauth-turnstile.mjs";
+import { toSameOriginFormAction } from "../src/mcp-oauth-scopes.mjs";
 
 testCase("authorization widget explicitly submits the Turnstile token with the form", () => {
   const widget = renderTurnstileWidget("site-key", "mcp_oauth_authorize");

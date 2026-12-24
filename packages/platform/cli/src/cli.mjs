@@ -2,7 +2,7 @@ export function parseArguments(argv) {
   const values = [...argv];
   const command = values.shift();
   let mode;
-  if (["apps", "migrate", "validate"].includes(command)) {
+  if (["apps", "migrate", "validate", "tools"].includes(command)) {
     mode = values[0] && !values[0].startsWith("--") ? values.shift() : undefined;
   }
   if (command === "workflow") {
@@ -33,6 +33,11 @@ export function parseArguments(argv) {
   const allowed = {
     apps: mode === "list" ? ["json", "output-dir"] : mode === "resolve" ? ["app", "json", "require-migrations", "output-dir"] : null,
     inspect: ["output-dir", "port"],
+    tools: mode === "list" ? ["json", "output-dir"] : mode === "deploy"
+      ? ["tool", "profile", "json", "result-file", "env-file", "output-dir"]
+      : mode === "cleanup"
+        ? ["tool", "pull-request", "json", "result-file", "env-file", "output-dir"]
+        : null,
     validate: ["group", "package", "contracts-only", "json", "skip-dependents", "result-file", "env-file", "output-dir"],
     build: ["app", "all", "json", "result-file", "env-file", "output-dir"],
     test: ["app", "all", "json", "result-file", "env-file", "output-dir"],
@@ -52,6 +57,18 @@ export function parseArguments(argv) {
   }
   for (const key of Object.keys(options)) {
     if (!allowed.includes(key)) throw new Error("Unsupported option for " + command + ": --" + key);
+  }
+  if (command === "tools" && !["list", "deploy", "cleanup"].includes(mode)) {
+    throw new Error("Tool command must be list, deploy or cleanup.");
+  }
+  if (command === "tools" && mode !== "list" && !options.tool) {
+    throw new Error("Tool commands require --tool <id>.");
+  }
+  if (command === "tools" && mode === "cleanup" && (!options["pull-request"] || !/^[1-9][0-9]*$/.test(options["pull-request"]))) {
+    throw new Error("Tool cleanup requires a positive --pull-request number.");
+  }
+  if (command === "tools" && mode === "list" && Object.keys(options).some(key => key !== "json" && key !== "output-dir")) {
+    throw new Error("tools list does not accept targeting options.");
   }
   if (command === "migrate" && !["plan", "apply"].includes(mode)) {
     throw new Error("Migration command must be plan or apply.");

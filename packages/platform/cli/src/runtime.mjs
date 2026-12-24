@@ -68,3 +68,13 @@ export function renderPlatformEvent(event, json = false) {
   const details = event.data.packageId || event.data.applicationId || event.data.operation || event.data.workflow || "";
   process.stdout.write("[cw] " + event.type + (details ? " " + details : "") + "\n");
 }
+
+export function outputToolSummary(result, json = false) {
+  if (json) return output(result, true);
+  const name = result.tool?.name || result.tool?.id || "tool";
+  const profile = result.profile ? " (" + result.profile + ")" : "";
+  process.stdout.write((result.operation || "tools") + ": " + name + profile + " — " + result.status + "\n");
+  if (result.deployment?.target) process.stdout.write("  Target: " + result.deployment.target + "\n");
+  if (result.deployment?.endpoint) process.stdout.write("  URL: " + result.deployment.endpoint + "\n");
+  if (result.pullRequestNumber) process.stdout.write("  Cleaned PR Preview: #" + result.pullRequestNumber + "\n");
+}

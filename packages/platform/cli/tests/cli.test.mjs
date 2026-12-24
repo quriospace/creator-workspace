@@ -208,3 +208,18 @@ test("direct profile-sensitive commands reject a profile that conflicts with the
     await rm(workspaceRoot, { recursive: true, force: true });
   }
 });
+
+test("parses registered tool lifecycle commands and rejects invalid cleanup targets", () => {
+  assert.deepEqual(parseArguments(["tools", "list"]), { command: "tools", mode: "list", options: {} });
+  assert.deepEqual(parseArguments(["tools", "deploy", "--tool", "browser-mcp", "--profile", "preview"]), {
+    command: "tools", mode: "deploy", options: { tool: "browser-mcp", profile: "preview" }
+  });
+  assert.deepEqual(parseArguments(["tools", "cleanup", "--tool", "browser-mcp", "--pull-request", "42"]), {
+    command: "tools", mode: "cleanup", options: { tool: "browser-mcp", "pull-request": "42" }
+  });
+  assert.deepEqual(parseArguments(["tools", "deploy", "--tool", "browser-mcp"]), {
+    command: "tools", mode: "deploy", options: { tool: "browser-mcp" }
+  });
+  assert.throws(() => parseArguments(["tools", "cleanup", "--tool", "browser-mcp", "--pull-request", "0"]), /positive --pull-request/);
+  assert.throws(() => parseArguments(["tools", "unknown"]), /must be list, deploy or cleanup/);
+});

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createPreviewWorker, handleMcpRequest } from "../src/preview-worker-router.mjs";
+import { createBrowserMcpWorker, handleMcpRequest } from "../src/worker-router.mjs";
 
 function fixture({ enabled = true, browser = true } = {}) {
   const calls = [];
@@ -10,7 +10,7 @@ function fixture({ enabled = true, browser = true } = {}) {
   });
   return {
     calls,
-    app: createPreviewWorker({ worker, oauthProviderFactory, logger: { log() {}, error() {} } }),
+    app: createBrowserMcpWorker({ worker, oauthProviderFactory, logger: { log() {}, error() {} } }),
     env: { MCP_ENABLED: enabled ? "true" : "false", BROWSER: browser ? {} : undefined }
   };
 }
@@ -33,7 +33,7 @@ test("the minimal health endpoint remains public and does not invoke OAuth", asy
   assert.deepEqual(calls, []);
 });
 
-test("MCP and OAuth routes fail closed when Preview MCP is disabled or Browser Run is unavailable", async () => {
+test("MCP and OAuth routes fail closed when Browser MCP is disabled or Browser Run is unavailable", async () => {
   for (const env of [{ MCP_ENABLED: "false", BROWSER: {} }, { MCP_ENABLED: "true" }]) {
     const { app } = fixture();
     for (const path of ["/mcp", "/sse", "/_oauth/token", "/.well-known/oauth-authorization-server"]) {
@@ -60,11 +60,11 @@ test("MCP exceptions log a redacted message and stack with the Cloudflare Ray ID
   const error = new TypeError("Request failed: passphrase=private-value access_token=access-secret Bearer bearer-secret ?state=oauth-state-secret");
   await assert.rejects(handleMcpRequest(async () => { throw error; }, request, logger), error);
   assert.equal(entries.length, 1);
-  assert.equal(entries[0].event, "preview-mcp-handler-exception");
+  assert.equal(entries[0].event, "browser-mcp-handler-exception");
   assert.equal(entries[0].details.rayId, "ray-example");
   assert.match(entries[0].details.message, /Request failed/);
   assert.ok(entries[0].details.message.includes("[REDACTED]"));
-  assert.ok(entries[0].details.stack.includes("preview-worker-router.test.mjs"));
+  assert.ok(entries[0].details.stack.includes("worker-router.test.mjs"));
   const serialized = JSON.stringify(entries);
   for (const secret of ["private-value", "access-secret", "oauth-state-secret", "access-token-secret", "bearer-secret"]) {
     assert.equal(serialized.includes(secret), false, secret);

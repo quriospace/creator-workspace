@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import { createMcpAgent } from "@cloudflare/playwright-mcp";
-import { createPreviewMcpOAuthProvider } from "../src/preview-mcp-oauth.ts";
-import { createPreviewWorker } from "../src/preview-worker-router.mjs";
+import { createMcpOAuthProvider } from "../src/mcp-oauth.ts";
+import { createBrowserMcpWorker } from "../src/worker-router.mjs";
 import { parseAllowedDomains } from "../src/domain-policy.mjs";
 
 const allowedDomains = parseAllowedDomains(env.BROWSER_MCP_ALLOWED_DOMAINS);
@@ -24,7 +24,7 @@ const worker = {
   }
 };
 
-export default createPreviewWorker({
+export default createBrowserMcpWorker({
   worker,
-  oauthProviderFactory: origin => createPreviewMcpOAuthProvider(origin, { worker, mcpHandler, mcpSseHandler })
+  oauthProviderFactory: origin => createMcpOAuthProvider(origin, { worker, mcpHandler, mcpSseHandler })
 });

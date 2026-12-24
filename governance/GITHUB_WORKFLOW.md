@@ -6,11 +6,11 @@ GitHub Actions is a thin execution adapter for the platform CLI. It chooses the 
 
 | Workflow | Trigger | Responsibility |
 | --- | --- | --- |
-| `.github/workflows/cw-command.yml` | PR issue comments beginning with `cw ` or `/cw `; explicit manual `workflow_dispatch` | Check out the exact requested revision, select Development or Production, install workspace dependencies and invoke the requested CLI command. |
+| `.github/workflows/cw-command.yml` | PR issue comments beginning with `cw ` or `/cw `; explicit manual `workflow_dispatch`; same-repository PR close cleanup | Check out the requested PR/base/dispatch revision, select Development or Production, install workspace dependencies and invoke the requested CLI command. |
 
-There are no automatic package-validation workflows and no `pull_request` or `push` validation triggers. A PR commit or push to `main` does not automatically run package checks. Authors choose which command and validation group to run. An explicit `cw validate packages` command validates package declarations and selected package checks; `--group all` adds every declared group. It does not run root tests. Run `npm test` for root integration tests or `npm run validate` for root tests followed by required package validation. Other `cw` commands execute only the requested operation.
+There are no automatic package-validation workflows and no push validation trigger. The `pull_request.closed` trigger is limited to trusted cleanup of PR-scoped developer-tool resources; it does not validate or deploy applications. A PR commit or push to `main` does not automatically run package checks. Authors choose which command and validation group to run. An explicit `cw validate packages` command validates package declarations and selected package checks; `--group all` adds every declared group. It does not run root tests. Run `npm test` for root integration tests or `npm run validate` for root tests followed by required package validation. Other `cw` commands execute only the requested operation.
 
-No separate deploy, migration or package-validation workflow is maintained. Those operations are invoked as ordinary `cw` commands.
+No separate deploy, migration, package-validation or Browser MCP workflow is maintained. Those operations are invoked as ordinary `cw` commands. Browser MCP cleanup is also routed through this same command adapter.
 
 ## Command examples
 
@@ -25,6 +25,7 @@ cw build --app idea-garden
 cw deploy --app idea-garden --profile preview
 cw workflow deploy --app idea-garden --profile preview
 cw workflow migrate plan --app idea-garden --profile preview
+cw tools deploy --tool browser-mcp --profile preview
 ```
 
 Manual dispatch accepts the same command text from **Actions → Run cw command → Run workflow**. It runs only the requested command; it does not add an implicit validation stage.

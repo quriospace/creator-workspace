@@ -3,10 +3,11 @@
 ## Responsibility boundaries
 
 - **Application registry** discovers contract-v2 applications, validates their manifests and resolves IDs or paths. It does not execute operations.
+- **Tool registry** discovers explicitly registered developer tools under `packages/tools`, validates `creatorWorkspaceTool` lifecycle declarations and resolves stable tool IDs. Tools are not applications and do not implement the application contract.
 - **Package registry** discovers package manifests, validates declared validation groups and resolves dependency edges by package name.
 - **Operation packages** implement build, local/live test, deployment or migration behavior and publish `operation.started`, `operation.completed` or `operation.failed` lifecycle events. Failure-event delivery is best-effort and never replaces the original operation exception.
-- **Workflow orchestration** coordinates named end-to-end workflows and package validation. It owns operation order, stage names and aggregate results.
-- **CLI** is the public command adapter. It loads the environment, parses commands, resolves applications and dispatches to operation packages or orchestration.
+- **Workflow orchestration** coordinates named application workflows, developer-tool lifecycle scripts and package validation. It owns execution order, lifecycle events and aggregate results; tool-specific behavior remains in the owning tool package.
+- **CLI** is the public command adapter. It loads the environment, parses commands, resolves applications or tools and dispatches to operation packages or orchestration.
 - **GitHub Actions** selects a revision and a GitHub Environment, installs the workspace dependency graph and invokes the CLI. It does not duplicate CLI logic.
 
 Git/GitHub is not a platform package. Registry and orchestration do not inspect branches, commits, PRs, actors or GitHub events.
@@ -17,9 +18,23 @@ Repository-owned integration and workflow contract tests are run by the root `np
 
 ## Package validation
 
-Package validation is exposed as `cw validate packages`. The registry discovers package manifests, validates owner-declared named groups and resolves internal dependency edges by package name. By default, orchestration selects every discovered package. A `--package` target selects that package and its transitive dependents unless `--skip-dependents` is supplied, then executes the requested scripts. The package manager installs dependencies before validation; validation does not install packages.
+Package validation is exposed as `cw validate packages`. The registry discovers package manifests, validates owner-declared named groups and resolves internal dependency edges by package name. By default, orchestration selects every discovered package. A `--package` target selects that package and its transitive dependents unless `--skip-dependents` is supplied, then executes the requested scripts. The root package manager installs the workspace dependency graph before validation. A package may explicitly declare `creatorWorkspaceTool.setupScript` for isolated tool dependencies; validation runs that package-owned setup script with a sanitized environment before its declared checks. No other package dependencies are installed recursively.
 
 Every package must explicitly declare its validation metadata; the registry does not infer checks from npm scripts. The `must` group must be non-empty. `browser` is conventional and optional. Additional names are supported. `all` is derived as a deduplicated union of every declared group and cannot be declared in a manifest.
+
+## Developer tool lifecycle
+
+A developer tool remains an independently owned package, outside contract-v2 application discovery and application deployment workflows. Its `creatorWorkspaceTool` declaration identifies its stable ID, optional dependency setup script, supported deployment profiles, preparation scripts, deployment/verification scripts and cleanup script. The tool registry validates the declaration; orchestration invokes the declared scripts through the shared cross-platform command runner with an explicit environment allowlist. Cloudflare API calls, OAuth/KV resource handling, Worker configuration and browser security policy remain inside `packages/tools/browser-mcp`.
+
+The public command surface is:
+
+```sh
+cw tools list
+cw tools deploy --tool browser-mcp --profile preview
+cw tools cleanup --tool browser-mcp --pull-request 42
+```
+
+Browser MCP's deploy command runs dependency setup, tests, build, deploy and smoke verification. A PR number in `CW_PULL_REQUEST_NUMBER` selects an isolated PR Worker and OAuth KV namespace; without one, the command targets the shared Development service. Production is not a supported tool profile. Cleanup is restricted to a PR-scoped Worker and namespace and is invoked from the generic `cw-command` workflow on same-repository PR closure.
 
 ## Named end-to-end workflows
 
@@ -67,4 +82,4 @@ A PR head change during execution is informational only. The result reports the 
 4. CLI depends on registry, orchestration and operation packages.
 5. GitHub Actions invokes the CLI but is not imported by platform packages.
 6. Runtime remains request-time composition and is not used by platform operations.
-7. Browser MCP remains a standalone tool package outside contract-v2 application workflows.
+7. Developer tools remain standalone packages outside contract-v2 application workflows; their lifecycle is resolved through the tool registry and executed by platform orchestration.

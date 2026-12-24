@@ -24,11 +24,11 @@ export async function handleMcpRequest(fetchMcp, request, logger = console) {
   try {
     const response = await fetchMcp();
     const responseSessionFingerprint = await fingerprint(response.headers.get("mcp-session-id"));
-    if (requestSessionFingerprint || responseSessionFingerprint) logger.log("preview-mcp-session-request", {
+    if (requestSessionFingerprint || responseSessionFingerprint) logger.log("browser-mcp-session-request", {
       method: request.method, path, status: response.status, rayId,
       durationMs: Date.now() - startedAt, requestSessionFingerprint, responseSessionFingerprint,
     });
-    if (response.status >= 500) logger.error("preview-mcp-handler-response-error", {
+    if (response.status >= 500) logger.error("browser-mcp-handler-response-error", {
       method: request.method, path, status: response.status,
       contentType: response.headers.get("content-type"), rayId,
       requestSessionFingerprint, responseSessionFingerprint,
@@ -37,7 +37,7 @@ export async function handleMcpRequest(fetchMcp, request, logger = console) {
     return response;
   } catch (error) {
     const exception = error instanceof Error ? error : new Error(String(error));
-    logger.error("preview-mcp-handler-exception", {
+    logger.error("browser-mcp-handler-exception", {
       method: request.method, path, rayId, requestSessionFingerprint,
       durationMs: Date.now() - startedAt,
       errorClass: diagnosticText(exception.name, 100),
@@ -54,7 +54,7 @@ export async function handleMcpRequest(fetchMcp, request, logger = console) {
  * logger?: { log: (...args: unknown[]) => void, error: (...args: unknown[]) => void }
  * }} dependencies
  */
-export function createPreviewWorker({ worker, oauthProviderFactory, logger = console }) {
+export function createBrowserMcpWorker({ worker, oauthProviderFactory, logger = console }) {
   return { async fetch(request, workerEnv, ctx) {
     const url = new URL(request.url);
     if (url.pathname === "/mcp/health") {
@@ -68,10 +68,10 @@ export function createPreviewWorker({ worker, oauthProviderFactory, logger = con
       url.pathname.startsWith("/.well-known/oauth-");
     if (!mcpPath) return worker.fetch(request, workerEnv, ctx);
     if (workerEnv.MCP_ENABLED !== "true" || !workerEnv.BROWSER) {
-      return new Response("Preview browser MCP is unavailable.", { status: 503, headers: { "cache-control": "no-store" } });
+      return new Response("Browser MCP is unavailable.", { status: 503, headers: { "cache-control": "no-store" } });
     }
     if (typeof oauthProviderFactory !== "function") {
-      return new Response("Preview MCP authorization is unavailable.", { status: 503 });
+      return new Response("Browser MCP authorization is unavailable.", { status: 503 });
     }
     return oauthProviderFactory(url.origin).fetch(request, workerEnv, ctx);
   }};

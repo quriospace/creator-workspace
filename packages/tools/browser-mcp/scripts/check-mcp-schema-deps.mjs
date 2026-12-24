@@ -11,12 +11,12 @@ const schema = zodToJsonSchema(z.object({ value: z.string() }));
 assert.equal(
   schema.type,
   "object",
-  "Preview MCP schemas must retain their root object type",
+  "Browser MCP schemas must retain their root object type",
 );
 assert.equal(
   schema.properties?.value?.type,
   "string",
-  "Preview MCP schemas must retain their property definitions",
+  "Browser MCP schemas must retain their property definitions",
 );
 
-console.log("Preview MCP schema dependencies are Zod v3 compatible.");
+console.log("Browser MCP schema dependencies are Zod v3 compatible.");

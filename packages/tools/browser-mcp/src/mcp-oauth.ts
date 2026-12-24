@@ -1,7 +1,7 @@
 import { AuthorizationError, CimdFetchError, OAuthProvider, type ConsentDescription, type OAuthHelpers } from "@cloudflare/workers-oauth-provider";
-import { handleMcpRequest } from "./preview-worker-router.mjs";
-import { renderConsentScopes, toSameOriginFormAction, withRequiredMcpScope } from "./preview-mcp-oauth-scopes.mjs";
-import { renderTurnstileWidget, verifyTurnstile } from "./preview-mcp-oauth-turnstile.mjs";
+import { handleMcpRequest } from "./worker-router.mjs";
+import { renderConsentScopes, toSameOriginFormAction, withRequiredMcpScope } from "./mcp-oauth-scopes.mjs";
+import { renderTurnstileWidget, verifyTurnstile } from "./mcp-oauth-turnstile.mjs";
 
 const AUTHORIZE_PATH = "/_oauth/authorize";
 const TOKEN_PATH = "/_oauth/token";
@@ -10,7 +10,7 @@ const SCOPES = ["mcp:access", "offline_access"];
 const TURNSTILE_ACTION = "mcp_oauth_authorize";
 const encoder = new TextEncoder();
 
-type PreviewOAuthEnv = {
+type BrowserMcpOAuthEnv = {
   OAUTH_KV: KVNamespace;
   OAUTH_PROVIDER: OAuthHelpers;
   MCP_OAUTH_PASSPHRASE?: string;
@@ -18,7 +18,7 @@ type PreviewOAuthEnv = {
   TURNSTILE_SECRET_KEY?: string;
   [key: string]: unknown;
 };
-type McpHandler = { fetch(request: Request, env: PreviewOAuthEnv, ctx: ExecutionContext): Response | Promise<Response> };
+type McpHandler = { fetch(request: Request, env: BrowserMcpOAuthEnv, ctx: ExecutionContext): Response | Promise<Response> };
 type WorkerHandler = { fetch(request: Request, env: unknown, ctx: ExecutionContext): Response | Promise<Response> };
 type Logger = { log(...args: unknown[]): void; error(...args: unknown[]): void };
 
@@ -71,7 +71,7 @@ async function constantTimePassphraseMatch(candidate: string, expected: string) 
   for (let i = 0; i < a.length; i++) difference |= a[i] ^ b[i];
   return difference === 0;
 }
-async function authorize(request: Request, env: PreviewOAuthEnv, logger: Logger = console) {
+async function authorize(request: Request, env: BrowserMcpOAuthEnv, logger: Logger = console) {
   const url = new URL(request.url);
   const oauth = env.OAUTH_PROVIDER;
   const passphrase = typeof env.MCP_OAUTH_PASSPHRASE === "string" ? env.MCP_OAUTH_PASSPHRASE : "";
@@ -103,7 +103,7 @@ async function authorize(request: Request, env: PreviewOAuthEnv, logger: Logger 
     const captcha = String(form.get("cf-turnstile-response") ?? "");
     const verification = await verifyTurnstile(captcha, request, siteSecret, TURNSTILE_ACTION);
     if (!verification.ok) {
-      logger.error("[preview-mcp-oauth] Turnstile verification failed", {
+      logger.error("[browser-mcp-oauth] Turnstile verification failed", {
         reason: verification.reason,
         errorCodes: verification.errorCodes ?? []
       });
@@ -143,7 +143,7 @@ async function authorize(request: Request, env: PreviewOAuthEnv, logger: Logger 
   }
 }
 
-export function createPreviewMcpOAuthProvider(
+export function createMcpOAuthProvider(
   origin: string,
   dependencies: {
     worker: WorkerHandler;
@@ -153,7 +153,7 @@ export function createPreviewMcpOAuthProvider(
   }
 ) {
   const { worker, mcpHandler, mcpSseHandler, logger = console } = dependencies;
-  return new OAuthProvider<PreviewOAuthEnv>({
+  return new OAuthProvider<BrowserMcpOAuthEnv>({
     apiRoute: ["/mcp", "/sse"],
     apiHandler: {
       async fetch(request, env, ctx) {

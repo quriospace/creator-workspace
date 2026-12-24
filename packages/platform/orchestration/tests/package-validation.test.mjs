@@ -35,7 +35,10 @@ test("default validation runs mandatory checks for every package with a sanitize
   assert.ok(received.some(event => event.type === "validation.check.output" && event.data.stream === "stdout"));
   assert.ok(received.some(event => event.type === "validation.package.completed"));
   assert.ok(received.some(event => event.type === "validation.completed"));
-  assert.ok(calls.length >= result.selected.length);
+  assert.ok(calls.length > result.selected.length);
+  const isolatedSetup = calls.find(call => call.args.includes("setup:dependencies"));
+  assert.ok(isolatedSetup, "declared isolated tool dependency setup runs before package checks");
+  assert.equal(isolatedSetup.environment.CLOUDFLARE_API_TOKEN, undefined);
   const allCalls = [];
   const allResult = await validatePackages({
     workspaceRoot, group: "all", environment,

@@ -10,10 +10,9 @@ Install the repository workspace dependency graph from the repository root befor
 
 ```sh
 npm ci --ignore-scripts --no-audit --no-fund
-npm install --prefix packages/tools/browser-mcp --no-audit --no-fund
 ```
 
-Browser MCP is an independently installed developer tool and is excluded from the root npm workspace install to keep its Cloudflare/Playwright toolchain isolated. Install its dependencies before running full package validation locally.
+Browser MCP remains isolated from the root npm workspace dependency graph. Its package manifest declares a setup script that the `cw` package validator and tool lifecycle invoke automatically with a sanitized environment.
 
 Do not install providers from inside deployment or migration operations. The package manager resolves and installs declared dependencies before the operation starts.
 
@@ -22,6 +21,10 @@ Do not install providers from inside deployment or migration operations. The pac
 ```text
 cw apps list [--json] [--output-dir <path>]
 cw apps resolve --app <id-or-path> [--require-migrations] [--json] [--output-dir <path>]
+
+cw tools list [--json]
+cw tools deploy --tool <id> --profile <preview>
+cw tools cleanup --tool <id> --pull-request <number>
 
 cw validate packages [--group <name|all>] [--package <package-id>] [--env-file <path>]
   [--skip-dependents] [--contracts-only] [--json] [--result-file <path>] [--output-dir <path>]
@@ -71,6 +74,8 @@ npm run cw -- apps list
 npm run cw:validate -- --group all
 npm run cw:test -- --app idea-garden
 npm run cw:workflow -- deploy --app idea-garden --profile preview
+npm run cw:tools -- list
+npm run cw:tools -- deploy --tool browser-mcp --profile preview
 npm run deploy:idea-garden
 npm run deploy:idea-garden:dry-run
 npm run deploy:identity-hub
@@ -130,6 +135,20 @@ Rules:
 - Validation executes declared package scripts. It does not install dependencies.
 
 Validation is explicitly invoked by an author through the CLI or GitHub command workflow. It is not automatic on PR commits or pushes to `main`.
+
+## Developer tools
+
+A tool package is registered through `creatorWorkspaceTool`, not the contract-v2 application manifest. The tool registry validates its lifecycle declaration; platform orchestration runs the declared setup, prepare, deploy, verify and cleanup scripts through the shared command runner.
+
+```sh
+cw tools list
+cw tools deploy --tool browser-mcp --profile preview
+cw tools cleanup --tool browser-mcp --pull-request 42
+```
+
+Browser MCP supports only the `preview` profile. PR comments supply `CW_PULL_REQUEST_NUMBER` and deploy an isolated Worker/KV namespace. A manual dispatch from a non-main branch uses the Development environment and updates the shared Development Worker. A main-branch dispatch selects Production and is rejected by the tool contract. PR-close cleanup runs through the same generic `cw-command` workflow from the trusted base SHA.
+
+The tool deploy command runs the package-declared isolated dependency setup, tests, build, deploy and post-deploy smoke verification. The package setup script is also run before its declared package-validation checks. Tests/builds receive no deployment credentials; the deploy/cleanup scripts receive only their manifest-declared environment allowlist.
 
 ## Build and test
 

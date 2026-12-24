@@ -2,6 +2,8 @@ name: Run cw command
 on:
   issue_comment:
     types: [created]
+  pull_request:
+    types: [closed]
   workflow_dispatch:
     inputs:
       command:
@@ -16,6 +18,9 @@ jobs:
           github.event.issue.pull_request &&
           (startsWith(github.event.comment.body, 'cw ') ||
           startsWith(github.event.comment.body, '/cw ')) ||
+          (github.event_name == 'pull_request' && github.event.action == 'closed' &&
+          github.event.pull_request.base.ref == 'main' &&
+          github.event.pull_request.head.repo.full_name == github.repository) ||
           (github.event_name == 'workflow_dispatch' &&
           (startsWith(inputs.command, 'cw ') ||
           startsWith(inputs.command, '/cw '))) }}
@@ -53,6 +58,15 @@ jobs:
               }
               sha = pr.head.sha;
               prNumber = String(pr.number);
+            } else if (context.eventName === "pull_request") {
+              const pr = context.payload.pull_request;
+              const full = context.repo.owner + "/" + context.repo.repo;
+              if (context.payload.action !== "closed" || pr.base.ref !== "main" || pr.head.repo?.full_name !== full) {
+                throw new Error("Tool Preview cleanup is limited to closed same-repository PRs targeting main.");
+              }
+              commandText = "cw tools cleanup --tool browser-mcp --pull-request " + pr.number;
+              sha = pr.base.sha;
+              repository = full;
             } else {
               commandText = String(context.payload.inputs?.command || "").trim();
               sha = context.sha;
@@ -75,10 +89,7 @@ jobs:
           node-version: 22
       - name: Install the declared workspace dependency graph
         run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Install isolated Browser MCP dependencies for package validation
-        if: ${{ contains(steps.target.outputs.command_text, 'validate packages') }}
-        run: npm install --prefix packages/tools/browser-mcp --no-audit --no-fund
-      - name: Let the platform CLI parse the command and resolve its application dependencies
+      - name: Let the platform CLI parse the command and resolve its targets
         id: prepare
         env:
           CW_COMMAND_TEXT: ${{ steps.target.outputs.command_text }}
@@ -91,6 +102,11 @@ jobs:
           CW_RESULT_FILE: ${{ runner.temp }}/cw-command-result.json
           CW_OUTPUT_DIR: .output
           SOURCE_COMMIT: ${{ steps.target.outputs.sha }}
+          CW_PULL_REQUEST_NUMBER: ${{ steps.target.outputs.pr_number }}
+          BROWSER_MCP_ALLOWED_DOMAINS: ${{ vars.BROWSER_MCP_ALLOWED_DOMAINS }}
+          BROWSER_MCP_TURNSTILE_SITE_KEY: ${{ vars.DEVELOPMENT_VITE_TURNSTILE_SITE_KEY }}
+          BROWSER_MCP_TURNSTILE_SECRET_KEY: ${{ secrets.DEVELOPMENT_TURNSTILE_SECRET_KEY }}
+          BROWSER_MCP_OAUTH_PASSPHRASE: ${{ secrets.DEVELOPMENT_MCP_OAUTH_PASSPHRASE }}
           CW_EXECUTION_PROFILE: ${{ (github.event_name == 'issue_comment' || github.ref != 'refs/heads/main') && 'preview' || 'production' }}
           APP_BASE_URL: ${{ vars.APP_BASE_URL }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

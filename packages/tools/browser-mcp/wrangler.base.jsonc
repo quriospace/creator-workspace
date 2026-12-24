@@ -1,5 +1,5 @@
 {
-  "name": "creator-workspace-browser-mcp-preview",
+  "name": "creator-workspace-browser-mcp",
   "main": "./dist/_worker.js",
   "compatibility_date": "2026-11-29",
   "compatibility_flags": [

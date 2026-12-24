@@ -179,6 +179,10 @@ export async function discoverValidationPackages({ workspaceRoot = process.cwd()
       throw new Error(relative + ": package.json must declare a package name.");
     }
     const validation = validationDeclaration(manifest, relative);
+    const setupScript = manifest.creatorWorkspaceTool?.setupScript;
+    if (setupScript !== undefined && (typeof setupScript !== "string" || !manifest.scripts?.[setupScript])) {
+      throw new Error(relative + ": creatorWorkspaceTool.setupScript must name an existing package script.");
+    }
     const record = Object.freeze({ dir: directory, relative, manifest, id: manifest.name, validation });
     for (const id of [manifest.name, manifest.creatorWorkspace?.id].filter(value => typeof value === "string" && value)) {
       const previous = ids.get(id);
