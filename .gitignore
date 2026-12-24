@@ -8,6 +8,7 @@ node_modules/
 !.env.example
 !.env.sample
 .creator-workspace/
+.output/
 coverage/
 playwright-report/
 test-results/

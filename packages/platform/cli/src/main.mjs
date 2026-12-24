@@ -9,6 +9,7 @@ import { runApplicationsCommand } from "./commands/applications.mjs";
 import { runOperationCommand } from "./commands/operations.mjs";
 import { output, relative, safeMessage, writeResult, renderPlatformEvent } from "./runtime.mjs";
 import { createOperationResult, createPlatformEventBus } from "@creator-workspace/platform-contracts";
+import { createPlatformObservability } from "@creator-workspace/platform-observability";
 import { appendOperationEvent } from "./operation-journal.mjs";
 
 function normalizeCommandArguments(commandText, environment) {
@@ -60,6 +61,41 @@ async function prepareCommand({ parsed, workspaceRoot }) {
   output(value, true);
 }
 
+async function createCommandEvents(parsed, workspaceRoot, environment) {
+  const outputDirectory = parsed.options["output-dir"] || environment.CW_OUTPUT_DIR;
+  if (outputDirectory) {
+    try {
+      const manager = await createPlatformObservability({
+        workspaceRoot,
+        outputDirectory,
+        command: [parsed.command, parsed.mode].filter(Boolean).join(" "),
+        metadata: {
+          applicationId: parsed.options.app || null,
+          profile: parsed.options.profile || null,
+          sourceCommit: environment.SOURCE_COMMIT || null
+        },
+        environment
+      });
+      return { events: manager.events, manager };
+    } catch (error) {
+      process.stderr.write("[cw] output capture disabled: " + safeMessage(error) + "\n");
+    }
+  }
+  return { events: createPlatformEventBus(), manager: null };
+}
+
+async function closeCommandEvents(context) {
+  if (context.manager) {
+    await context.manager.close();
+    if (context.manager.storageErrors.length) {
+      process.stderr.write("[cw] output capture incomplete: " +
+        context.manager.storageErrors.join("; ") + "\n");
+    }
+  } else {
+    context.events.close();
+  }
+}
+
 export async function runCli(argv = process.argv.slice(2), { cwd = process.cwd(), environment: baseEnvironment = process.env } = {}) {
   const startedAt = new Date().toISOString();
   const state = {
@@ -91,16 +127,41 @@ export async function runCli(argv = process.argv.slice(2), { cwd = process.cwd()
     }
     parsed = parseArguments(argv);
     if (parsed.command === "validate") {
-      const events = createPlatformEventBus(), unsubscribe = events.subscribe(event => renderPlatformEvent(event, parsed.options.json));
+      const context = await createCommandEvents(parsed, cwd, baseEnvironment);
+      const unsubscribe = context.events.subscribe(event => renderPlatformEvent(event, parsed.options.json));
       try {
-        const result = await runValidationCommand({ options: parsed.options, workspaceRoot: cwd, environment: baseEnvironment, events });
+        const result = await runValidationCommand({
+          options: parsed.options,
+          workspaceRoot: cwd,
+          environment: baseEnvironment,
+          events: context.events
+        });
+        await context.manager?.finalize({ status: "success", result });
         await writeResult(parsed.options["result-file"], result);
         output(result, parsed.options.json);
-      } finally { unsubscribe(); events.close(); }
+      } catch (error) {
+        await context.manager?.finalize({ status: "failure", error });
+        throw error;
+      } finally {
+        unsubscribe();
+        await closeCommandEvents(context);
+      }
       return;
     }
     if (parsed.command === "apps") {
-      await runApplicationsCommand({ parsed, workspaceRoot: cwd });
+      const context = await createCommandEvents(parsed, cwd, baseEnvironment);
+      try {
+        const result = await runApplicationsCommand({ parsed, workspaceRoot: cwd });
+        await context.manager?.finalize({
+          status: Array.isArray(result) && result.length === 0 ? "failure" : "success",
+          result
+        });
+      } catch (error) {
+        await context.manager?.finalize({ status: "failure", error });
+        throw error;
+      } finally {
+        await closeCommandEvents(context);
+      }
       return;
     }
     const environment = await loadEnvironment({
@@ -108,9 +169,25 @@ export async function runCli(argv = process.argv.slice(2), { cwd = process.cwd()
       cwd,
       baseEnvironment
     });
-    const events = createPlatformEventBus(), unsubscribe = events.subscribe(event => renderPlatformEvent(event, parsed.options.json));
-    try { await runOperationCommand({ parsed, workspaceRoot: cwd, environment, state, events }); }
-    finally { unsubscribe(); events.close(); }
+    const context = await createCommandEvents(parsed, cwd, environment);
+    const unsubscribe = context.events.subscribe(event => renderPlatformEvent(event, parsed.options.json));
+    try {
+      const result = await runOperationCommand({
+        parsed,
+        workspaceRoot: cwd,
+        environment,
+        state,
+        events: context.events,
+        outputManager: context.manager
+      });
+      await context.manager?.finalize({ status: "success", result });
+    } catch (error) {
+      await context.manager?.finalize({ status: "failure", error });
+      throw error;
+    } finally {
+      unsubscribe();
+      await closeCommandEvents(context);
+    }
   } catch (error) {
     const message = safeMessage(error);
     if (state.activeJournalPath && state.activeOperationId) {

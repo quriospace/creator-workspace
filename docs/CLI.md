@@ -17,27 +17,33 @@ Do not install providers from inside deployment or migration operations. The pac
 ## Command overview
 
 ```text
-cw apps list [--json]
-cw apps resolve --app <id-or-path> [--require-migrations] [--json]
+cw apps list [--json] [--output-dir <path>]
+cw apps resolve --app <id-or-path> [--require-migrations] [--json] [--output-dir <path>]
 
 cw validate packages [--group <name|all>] [--package <package-id> | --all-packages]
   [--scope all | --scope changed --base <revision> --head <revision>]
-  [--skip-dependents] [--contracts-only] [--json] [--result-file <path>]
+  [--skip-dependents] [--contracts-only] [--json] [--result-file <path>] [--output-dir <path>]
 
-cw build [--app <id-or-path> | --all] [--json] [--result-file <path>] [--env-file <path>]
-cw test [--app <id-or-path> | --all] [--json] [--result-file <path>] [--env-file <path>]
-cw test:live --profile <preview|production> [--app <id-or-path>] [--json] [--result-file <path>] [--env-file <path>]
-cw deploy --profile <preview|production> [--app <id-or-path>] [--artifact <path>] [--json] [--result-file <path>] [--env-file <path>]
-cw migrate <plan|apply> --profile <preview|production> [--app <id-or-path>] [--json] [--result-file <path>] [--env-file <path>]
+cw build [--app <id-or-path> | --all] [--json] [--result-file <path>] [--env-file <path>] [--output-dir <path>]
+cw test [--app <id-or-path> | --all] [--json] [--result-file <path>] [--env-file <path>] [--output-dir <path>]
+cw test:live --profile <preview|production> [--app <id-or-path>] [--json] [--result-file <path>] [--env-file <path>] [--output-dir <path>]
+cw deploy --profile <preview|production> [--app <id-or-path>] [--artifact <path>] [--json] [--result-file <path>] [--env-file <path>] [--output-dir <path>]
+cw migrate <plan|apply> --profile <preview|production> [--app <id-or-path>] [--json] [--result-file <path>] [--env-file <path>] [--output-dir <path>]
 
 cw workflow deploy [--app <id-or-path>] [--profile <preview|production>]
   [--stage <prepare|deploy|verify|all>] [--artifact <path>]
-  [--json] [--result-file <path>] [--env-file <path>]
+  [--json] [--result-file <path>] [--env-file <path>] [--output-dir <path>]
 cw workflow migrate <plan|apply> [--app <id-or-path>] [--profile <preview|production>]
-  [--json] [--result-file <path>] [--env-file <path>]
+  [--json] [--result-file <path>] [--env-file <path>] [--output-dir <path>]
 ```
 
 If `--app` is omitted, an operation can resolve the application automatically only when exactly one application is discoverable. Use `--all` only for `build` and `test`; it executes the operation for every discovered application.
+
+## Optional run output
+
+Pass `--output-dir <path>` to a supported command, or set `CW_OUTPUT_DIR`, to persist a complete run under `.output/runs/` by default. The output directory must be inside the workspace. Each run includes a manifest, ordered event stream, command result and command logs, plus separate event, stdout, stderr and result files for each operation. Package-validation checks are captured separately. Generated files can be added through the platform observability package artifact API.
+
+The output system is optional and does not change command results or execution when disabled. Local `.output/` data is ignored by Git. The GitHub command workflow enables capture and uploads the run directory as a downloadable Actions artifact. Persisted output is redacted, but should still be treated as operational data and reviewed before sharing.
 
 ## Application discovery
 

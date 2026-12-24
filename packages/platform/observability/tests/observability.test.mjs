@@ -1,0 +1,110 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { createPlatformObservability } from "../src/index.mjs";
+
+test("persists command and operation events, output, results and a finalized manifest", async () => {
+  const workspaceRoot = await mkdtemp(path.join(os.tmpdir(), "cw-observability-"));
+  const run = await createPlatformObservability({
+    workspaceRoot,
+    outputDirectory: ".output",
+    command: "workflow deploy",
+    runId: "run-123",
+    metadata: { applicationId: "idea-garden" }
+  });
+
+  try {
+    await run.events.publish({
+      type: "operation.started",
+      source: "platform-build",
+      operationId: "operation-123",
+      data: { operation: "build", applicationId: "idea-garden" }
+    });
+    await run.events.publish({
+      type: "operation.output",
+      source: "platform-build",
+      operationId: "operation-123",
+      data: { operation: "build", stream: "stdout", chunk: "build complete\n" }
+    });
+    await run.events.publish({
+      type: "operation.completed",
+      source: "platform-build",
+      operationId: "operation-123",
+      data: { operation: "build", status: "success" }
+    });
+    await run.writeOperationResult("operation-123", { operation: "build", status: "success" });
+    await run.writeArtifact({ path: "bundle/report.json", content: "{\"ok\":true}", operationId: "operation-123" });
+    await run.finalize({ status: "success", result: { status: "success" } });
+
+    const manifest = JSON.parse(await readFile(path.join(run.directory, "manifest.json"), "utf8"));
+    const commandResult = JSON.parse(await readFile(path.join(run.directory, "command/result.json"), "utf8"));
+    const operationDirectory = (await readdir(path.join(run.directory, "operations")))[0];
+    const operationResult = JSON.parse(await readFile(path.join(run.directory, "operations", operationDirectory, "result.json"), "utf8"));
+    assert.equal(manifest.status, "success");
+    assert.equal(manifest.operations[0].status, "success");
+    assert.equal(manifest.artifacts.length, 1);
+    assert.deepEqual(commandResult, { status: "success" });
+    assert.deepEqual(operationResult, { operation: "build", status: "success" });
+    assert.match(await readFile(path.join(run.directory, "command/stdout.log"), "utf8"), /build complete/);
+    assert.equal((await readFile(path.join(run.directory, "events.jsonl"), "utf8")).trim().split("\n").length, 5);
+  } finally {
+    await run.close();
+    await rm(workspaceRoot, { recursive: true, force: true });
+  }
+});
+
+test("redacts environment secrets and sensitive fields before persistence", async () => {
+  const files = new Map();
+  const run = await createPlatformObservability({
+    command: "deploy",
+    runId: "redact-123",
+    environment: { CLOUDFLARE_API_TOKEN: "top-secret-token-value" },
+    store: {
+      async writeFile(file, content, { append = false } = {}) {
+        files.set(file, (append ? files.get(file) || "" : "") + content);
+      }
+    }
+  });
+  try {
+    await run.events.publish({
+      type: "operation.output",
+      source: "provider",
+      operationId: "deploy-1",
+      data: { stream: "stdout", chunk: "token=top-secret-token-value" }
+    });
+    await run.events.publish({
+      type: "operation.completed",
+      source: "provider",
+      operationId: "deploy-1",
+      data: { secret: "should-not-persist", status: "success" }
+    });
+    await run.finalize({ status: "success" });
+    const output = [...files.values()].join("\n");
+    assert.doesNotMatch(output, /top-secret-token-value|should-not-persist/);
+    assert.match(output, /\[redacted\]/);
+  } finally {
+    await run.close();
+  }
+});
+
+test("output persistence failures do not fail event producers", async () => {
+  const run = await createPlatformObservability({
+    command: "test",
+    runId: "storage-error-123",
+    store: { async writeFile() { throw new Error("disk unavailable"); } }
+  });
+  try {
+    await assert.doesNotReject(run.events.publish({
+      type: "operation.output",
+      source: "test",
+      operationId: "test-1",
+      data: { stream: "stderr", chunk: "diagnostic" }
+    }));
+    await run.finalize({ status: "success" });
+    assert.ok(run.storageErrors.length > 0);
+  } finally {
+    await run.close();
+  }
+});

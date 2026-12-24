@@ -37,6 +37,7 @@ test("parses standalone operation commands", () => {
 
 test("parses application registry commands and workspace selectors", () => {
   assert.equal(parseArguments(["apps", "list", "--json"]).mode, "list");
+  assert.equal(parseArguments(["apps", "list", "--output-dir", ".output"]).options["output-dir"], ".output");
   assert.deepEqual(parseArguments(["apps", "resolve", "--app", "idea-garden", "--require-migrations"]), {
     command: "apps", mode: "resolve", options: { app: "idea-garden", "require-migrations": true }
   });

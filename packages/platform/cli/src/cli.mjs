@@ -31,17 +31,17 @@ export function parseArguments(argv) {
   }
 
   const allowed = {
-    apps: mode === "list" ? ["json"] : mode === "resolve" ? ["app", "json", "require-migrations"] : null,
-    validate: ["group", "base", "head", "package", "all-packages", "contracts-only", "json", "scope", "skip-dependents", "result-file"],
-    build: ["app", "all", "json", "result-file", "env-file"],
-    test: ["app", "all", "json", "result-file", "env-file"],
-    "test:live": ["app", "profile", "json", "result-file", "env-file"],
-    deploy: ["app", "profile", "artifact", "json", "result-file", "env-file"],
-    migrate: ["app", "profile", "json", "result-file", "env-file"],
+    apps: mode === "list" ? ["json", "output-dir"] : mode === "resolve" ? ["app", "json", "require-migrations", "output-dir"] : null,
+    validate: ["group", "base", "head", "package", "all-packages", "contracts-only", "json", "scope", "skip-dependents", "result-file", "output-dir"],
+    build: ["app", "all", "json", "result-file", "env-file", "output-dir"],
+    test: ["app", "all", "json", "result-file", "env-file", "output-dir"],
+    "test:live": ["app", "profile", "json", "result-file", "env-file", "output-dir"],
+    deploy: ["app", "profile", "artifact", "json", "result-file", "env-file", "output-dir"],
+    migrate: ["app", "profile", "json", "result-file", "env-file", "output-dir"],
     workflow: mode === "deploy"
-      ? ["app", "profile", "stage", "artifact", "json", "result-file", "env-file"]
+      ? ["app", "profile", "stage", "artifact", "json", "result-file", "env-file", "output-dir"]
       : mode?.startsWith("migrate:")
-        ? ["app", "profile", "json", "result-file", "env-file"]
+        ? ["app", "profile", "json", "result-file", "env-file", "output-dir"]
         : null
   }[command];
 

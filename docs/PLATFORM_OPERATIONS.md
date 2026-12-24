@@ -76,6 +76,10 @@ cw workflow migrate apply --app idea-garden --profile preview
 
 No migration is silently included in deployment.
 
+## Run output and operation journal
+
+Run output is an optional observability layer, separate from the operation journal. Set `CW_OUTPUT_DIR=.output` or pass `--output-dir .output` to capture the command and its internal operations. The output manager writes a run manifest, ordered events, command-level logs/results, per-operation logs/events/results, and explicitly registered artifacts. The GitHub command workflow uploads this directory as an Actions artifact. Output is ignored by Git locally and is not required for command execution.
+
 ## Results and operation journal
 
 Every operation returns a structured result with operation, application ID, profile where applicable, source revision, status, timestamps, data and normalized diagnostics. Use `--json` for compact output or `--result-file` to write a result. Results must never contain credential values.

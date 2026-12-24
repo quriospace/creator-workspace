@@ -35,7 +35,7 @@ async function recordOperationEvent({
 }
 
 async function runJournaledOperation({
-  application, operation, profile, sourceCommit, environment, state, execute
+  application, operation, profile, sourceCommit, environment, state, execute, outputManager
 }) {
   const operationId = randomUUID();
   const event = (phase, result, error) => recordOperationEvent({
@@ -45,15 +45,23 @@ async function runJournaledOperation({
   await event("started");
   try {
     const result = await execute(operationId);
+    await outputManager?.writeOperationResult(operationId, result);
     await event("completed", result);
     return result;
   } catch (error) {
+    try {
+      await outputManager?.writeOperationResult(operationId, {
+        operation,
+        status: "failure",
+        diagnostic: safeMessage(error)
+      });
+    } catch {}
     try { await event("failed", undefined, error); } catch {}
     throw error;
   }
 }
 
-export async function runOperationCommand({ parsed, workspaceRoot, environment, state, events }) {
+export async function runOperationCommand({ parsed, workspaceRoot, environment, state, events, outputManager }) {
   const sourceCommit = environment.SOURCE_COMMIT || null;
   const profile = parsed.options.profile || null;
   state.sourceCommit = sourceCommit;
@@ -76,24 +84,29 @@ export async function runOperationCommand({ parsed, workspaceRoot, environment, 
       environment,
       sourceCommit,
       events,
-      onEvent: event => recordOperationEvent({
-        application: event.application,
-        operation: event.operation,
-        operationId: event.operationId,
-        phase: event.phase,
-        result: event.result,
-        error: event.error,
-        profile,
-        sourceCommit,
-        environment,
-        state
-      })
+      onEvent: async event => {
+        await recordOperationEvent({
+          application: event.application,
+          operation: event.operation,
+          operationId: event.operationId,
+          phase: event.phase,
+          result: event.result,
+          error: event.error,
+          profile,
+          sourceCommit,
+          environment,
+          state
+        });
+        if (event.phase === "completed") {
+          await outputManager?.writeOperationResult(event.operationId, event.result);
+        }
+      }
     });
     const last = result.results[result.results.length - 1];
     const resultValue = workflow === "deploy" && stage === "deploy" && last ? last.result : result;
     await writeResult(parsed.options["result-file"], resultValue);
     output(result, parsed.options.json);
-    return;
+    return result;
   }
 
   const handlers = {
@@ -117,6 +130,7 @@ export async function runOperationCommand({ parsed, workspaceRoot, environment, 
         sourceCommit,
         environment,
         state,
+        outputManager,
         execute: operationId => handlers[parsed.command]({
           applicationDirectory: app.root,
           artifactDirectory: app.artifactDirectory,
@@ -137,7 +151,7 @@ export async function runOperationCommand({ parsed, workspaceRoot, environment, 
     };
     await writeResult(parsed.options["result-file"], aggregate);
     output(aggregate, parsed.options.json);
-    return;
+    return aggregate;
   }
 
   const app = await resolveApplication({ workspaceRoot, selector: parsed.options.app });
@@ -155,6 +169,7 @@ export async function runOperationCommand({ parsed, workspaceRoot, environment, 
     sourceCommit,
     environment,
     state,
+    outputManager,
     execute: operationId => handlers[parsed.command]({
       ...options,
       operationId,
@@ -164,4 +179,5 @@ export async function runOperationCommand({ parsed, workspaceRoot, environment, 
   });
   await writeResult(parsed.options["result-file"], result);
   output(result, parsed.options.json);
+  return result;
 }

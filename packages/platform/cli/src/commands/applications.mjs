@@ -13,7 +13,7 @@ export async function runApplicationsCommand({ parsed, workspaceRoot }) {
     }));
     output(rows, parsed.options.json);
     if (!rows.length) process.exitCode = 1;
-    return;
+    return rows;
   }
 
   const app = await resolveApplication({ workspaceRoot, selector: parsed.options.app });
@@ -30,4 +30,5 @@ export async function runApplicationsCommand({ parsed, workspaceRoot }) {
     await appendFile(process.env.GITHUB_OUTPUT, "app_id=" + resolved.id + "\napp_path=" + resolved.path + "\n");
   }
   output(resolved, parsed.options.json);
+  return resolved;
 }

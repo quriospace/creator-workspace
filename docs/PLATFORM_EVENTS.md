@@ -34,3 +34,10 @@ Event payloads must not contain credentials, tokens, secret values or provider-p
 Use lowercase dot-separated names with a domain/action shape. Common lifecycle events are `operation.started`, `operation.output`, `operation.completed`, and `operation.failed`. Domain-specific events should use a clear prefix, for example `migration.completed`, `test.group.started`, `workflow.operation.completed`, or `validation.package.failed`.
 
 Consumers should tolerate unknown event types so packages can add domain events without coupling producers to every consumer.
+
+
+## Optional event and output lifecycle
+
+`@creator-workspace/platform-observability` is an optional consumer package layered over this contract. It creates a run-scoped event bus, persists the ordered event stream, captures command and operation stdout/stderr, writes structured results and explicitly supplied artifacts, and finalizes a run manifest.
+
+Producers remain unchanged: they publish through the platform event bus and do not write files. The package defaults to a workspace-local filesystem store and accepts a pluggable store implementing `writeFile(relativePath, content, { append })`. Storage failures are isolated from event delivery and reported in the run manager's `storageErrors`. The CLI enables it only when `--output-dir` or `CW_OUTPUT_DIR` is supplied.
