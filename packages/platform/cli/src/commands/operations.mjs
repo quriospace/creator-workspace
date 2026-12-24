@@ -7,7 +7,7 @@ import { deployApplication } from "@creator-workspace/platform-deployment";
 import { runLocalTests, runLiveTests } from "@creator-workspace/platform-testing";
 import { runMigrations } from "@creator-workspace/platform-migrations";
 import { appendOperationEvent } from "../operation-journal.mjs";
-import { output, safeMessage, writeResult } from "../runtime.mjs";
+import { outputOperationSummary, safeMessage, writeResult } from "../runtime.mjs";
 
 async function recordOperationEvent({
   application, operation, operationId, phase, result, error,
@@ -77,6 +77,7 @@ export async function runOperationCommand({ parsed, workspaceRoot, environment, 
       workflow,
       operation: migrationOperation,
       stage,
+      dryRun: Boolean(parsed.options["dry-run"]),
       workspaceRoot,
       selector: parsed.options.app,
       profile,
@@ -105,7 +106,7 @@ export async function runOperationCommand({ parsed, workspaceRoot, environment, 
     const last = result.results[result.results.length - 1];
     const resultValue = workflow === "deploy" && stage === "deploy" && last ? last.result : result;
     await writeResult(parsed.options["result-file"], resultValue);
-    output(result, parsed.options.json);
+    outputOperationSummary(result, parsed.options.json);
     return result;
   }
 
@@ -174,10 +175,11 @@ export async function runOperationCommand({ parsed, workspaceRoot, environment, 
       ...options,
       operationId,
       ...(parsed.command === "migrate" ? { mode: parsed.mode } : {}),
+      ...(parsed.command === "deploy" ? { dryRun: Boolean(parsed.options["dry-run"]) } : {}),
       events
     })
   });
   await writeResult(parsed.options["result-file"], result);
-  output(result, parsed.options.json);
+  outputOperationSummary(result, parsed.options.json);
   return result;
 }

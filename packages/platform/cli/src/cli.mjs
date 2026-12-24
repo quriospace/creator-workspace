@@ -19,7 +19,7 @@ export function parseArguments(argv) {
     if (!item.startsWith("--")) throw new Error("Unexpected argument: " + item);
     const key = item.slice(2);
     if (Object.hasOwn(options, key)) throw new Error("Option --" + key + " may be specified only once.");
-    if (["json", "all", "require-migrations", "all-packages", "contracts-only", "skip-dependents"].includes(key)) {
+    if (["json", "all", "require-migrations", "all-packages", "contracts-only", "skip-dependents", "dry-run"].includes(key)) {
       options[key] = true;
       continue;
     }
@@ -36,10 +36,10 @@ export function parseArguments(argv) {
     build: ["app", "all", "json", "result-file", "env-file", "output-dir"],
     test: ["app", "all", "json", "result-file", "env-file", "output-dir"],
     "test:live": ["app", "profile", "json", "result-file", "env-file", "output-dir"],
-    deploy: ["app", "profile", "artifact", "json", "result-file", "env-file", "output-dir"],
+    deploy: ["app", "profile", "artifact", "dry-run", "json", "result-file", "env-file", "output-dir"],
     migrate: ["app", "profile", "json", "result-file", "env-file", "output-dir"],
     workflow: mode === "deploy"
-      ? ["app", "profile", "stage", "artifact", "json", "result-file", "env-file", "output-dir"]
+      ? ["app", "profile", "stage", "artifact", "dry-run", "json", "result-file", "env-file", "output-dir"]
       : mode?.startsWith("migrate:")
         ? ["app", "profile", "json", "result-file", "env-file", "output-dir"]
         : null

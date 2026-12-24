@@ -16,7 +16,7 @@ const WORKFLOWS = Object.freeze({
   migrate: Object.freeze({ stages: Object.freeze({ plan: Object.freeze(["migrate:plan"]), apply: Object.freeze(["migrate:apply"]) }), order: Object.freeze(["plan", "apply"]) })
 });
 
-export function planWorkflowStages({ workflow, stage = "all", operation } = {}) {
+export function planWorkflowStages({ workflow, stage = "all", operation, dryRun = false } = {}) {
   const definition = WORKFLOWS[workflow];
   if (!definition) throw new Error("Unsupported application workflow: " + String(workflow));
   if (workflow === "migrate") {
@@ -24,7 +24,13 @@ export function planWorkflowStages({ workflow, stage = "all", operation } = {}) 
     if (stage !== "all" && stage !== operation) throw new Error("Migration workflow stage must match the explicit " + operation + " operation.");
     return definition.stages[operation];
   }
-  if (stage === "all") return Object.freeze(definition.order.flatMap(name => definition.stages[name]));
+  if (dryRun && workflow === "deploy" && stage === "verify") {
+    throw new Error("A dry-run deployment cannot run live verification because no deployment is uploaded.");
+  }
+  if (stage === "all") {
+    const order = dryRun && workflow === "deploy" ? ["prepare", "deploy"] : definition.order;
+    return Object.freeze(order.flatMap(name => definition.stages[name]));
+  }
   const selected = definition.stages[stage];
   if (!selected) throw new Error("Unsupported " + workflow + " workflow stage: " + stage);
   return selected;
@@ -32,17 +38,17 @@ export function planWorkflowStages({ workflow, stage = "all", operation } = {}) 
 
 /** Coordinate a named workflow while publishing events through the caller-owned platform event bus. */
 export async function runApplicationWorkflow({
-  workflow, stage = "all", operation, workspaceRoot = process.cwd(), selector, profile, artifactDirectory,
+  workflow, stage = "all", operation, dryRun = false, workspaceRoot = process.cwd(), selector, profile, artifactDirectory,
   environment = process.env, sourceCommit = environment.SOURCE_COMMIT || null, onEvent, events
 } = {}) {
   const application = await resolveApplication({ workspaceRoot, selector });
   if (workflow === "migrate" && !application.contract.migrations) throw new Error("Selected application does not declare database migrations.");
-  const plan = planWorkflowStages({ workflow, stage, operation }), results = [], operationEnvironment = { ...environment };
-  await publishPlatformEvent(events, { type: "workflow.started", source: "platform-orchestration", data: { workflow, stage, applicationId: application.application.id, operations: plan } });
+  const plan = planWorkflowStages({ workflow, stage, operation, dryRun }), results = [], operationEnvironment = { ...environment };
+  await publishPlatformEvent(events, { type: "workflow.started", source: "platform-orchestration", data: { workflow, stage, dryRun: Boolean(dryRun), applicationId: application.application.id, operations: plan } });
   try {
     for (const name of plan) {
       const operationId = randomUUID();
-      const options = { applicationDirectory: application.root, profile, artifactDirectory: artifactDirectory || application.artifactDirectory, environment: operationEnvironment, sourceCommit, operationId, events };
+      const options = { applicationDirectory: application.root, profile, artifactDirectory: artifactDirectory || application.artifactDirectory, environment: operationEnvironment, sourceCommit, operationId, events, ...(name === "deploy" ? { dryRun: Boolean(dryRun) } : {}) };
       await publishPlatformEvent(events, { type: "workflow.operation.started", source: "platform-orchestration", operationId, data: { workflow, stage, operation: name, applicationId: application.application.id } });
       await onEvent?.({ phase: "started", application, workflow, stage, operation: name, operationId });
       try {
@@ -57,7 +63,7 @@ export async function runApplicationWorkflow({
         throw error;
       }
     }
-    const workflowResult = Object.freeze({ workflow, stage, application: application.application, profile: profile || null, sourceCommit, status: "success", results: Object.freeze(results) });
+    const workflowResult = Object.freeze({ workflow, stage, application: application.application, profile: profile || null, sourceCommit, dryRun: Boolean(dryRun), status: "success", results: Object.freeze(results) });
     await publishPlatformEvent(events, { type: "workflow.completed", source: "platform-orchestration", data: { workflow, stage, applicationId: application.application.id, status: "success" } });
     return workflowResult;
   } catch (error) {

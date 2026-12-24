@@ -5,6 +5,7 @@ import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { parseArguments } from "../src/cli.mjs";
 import { runCli } from "../src/main.mjs";
+import { outputOperationSummary } from "../src/runtime.mjs";
 
 test("thin executable delegates to an importable CLI entrypoint", () => {
   assert.equal(typeof runCli, "function");
@@ -28,9 +29,27 @@ test("application resolution writes GitHub outputs through the command module", 
   }
 });
 
+test("prints concise operation summaries while preserving JSON output on request", () => {
+  const original = process.stdout.write;
+  let printed = "";
+  process.stdout.write = value => { printed += String(value); return true; };
+  try {
+    outputOperationSummary({
+      operation: "deploy",
+      status: "success",
+      application: { id: "idea-garden", name: "Idea Garden" },
+      profile: "preview",
+      data: { deployment: { dryRun: true, uploaded: false } }
+    });
+  } finally { process.stdout.write = original; }
+  assert.match(printed, /DRY RUN deploy: Idea Garden \(preview\) — success/);
+  assert.match(printed, /No Worker upload or secret writes were performed/);
+  assert.doesNotMatch(printed, /"data"|\{/);
+});
+
 test("parses standalone operation commands", () => {
-  assert.deepEqual(parseArguments(["deploy", "--profile", "preview", "--artifact", "dist"]), {
-    command: "deploy", mode: undefined, options: { profile: "preview", artifact: "dist" }
+  assert.deepEqual(parseArguments(["deploy", "--profile", "preview", "--artifact", "dist", "--dry-run"]), {
+    command: "deploy", mode: undefined, options: { profile: "preview", artifact: "dist", "dry-run": true }
   });
   assert.equal(parseArguments(["migrate", "plan", "--profile", "preview"]).mode, "plan");
 });
@@ -68,8 +87,8 @@ test("parses declared package validation groups through the public CLI", () => {
 });
 
 test("parses named workflow commands and security-separated stages", () => {
-  assert.deepEqual(parseArguments(["workflow", "deploy", "--stage", "prepare", "--profile", "preview", "--app", "idea-garden"]), {
-    command: "workflow", mode: "deploy", options: { stage: "prepare", profile: "preview", app: "idea-garden" }
+  assert.deepEqual(parseArguments(["workflow", "deploy", "--stage", "prepare", "--profile", "preview", "--app", "idea-garden", "--dry-run"]), {
+    command: "workflow", mode: "deploy", options: { stage: "prepare", profile: "preview", app: "idea-garden", "dry-run": true }
   });
   assert.equal(parseArguments(["workflow", "migrate", "apply", "--app", "idea-garden"]).mode, "migrate:apply");
 });

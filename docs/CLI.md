@@ -27,11 +27,11 @@ cw validate packages [--group <name|all>] [--package <package-id> | --all-packag
 cw build [--app <id-or-path> | --all] [--json] [--result-file <path>] [--env-file <path>] [--output-dir <path>]
 cw test [--app <id-or-path> | --all] [--json] [--result-file <path>] [--env-file <path>] [--output-dir <path>]
 cw test:live --profile <preview|production> [--app <id-or-path>] [--json] [--result-file <path>] [--env-file <path>] [--output-dir <path>]
-cw deploy --profile <preview|production> [--app <id-or-path>] [--artifact <path>] [--json] [--result-file <path>] [--env-file <path>] [--output-dir <path>]
+cw deploy --profile <preview|production> [--app <id-or-path>] [--artifact <path>] [--dry-run] [--json] [--result-file <path>] [--env-file <path>] [--output-dir <path>]
 cw migrate <plan|apply> --profile <preview|production> [--app <id-or-path>] [--json] [--result-file <path>] [--env-file <path>] [--output-dir <path>]
 
 cw workflow deploy [--app <id-or-path>] [--profile <preview|production>]
-  [--stage <prepare|deploy|verify|all>] [--artifact <path>]
+  [--stage <prepare|deploy|verify|all>] [--artifact <path>] [--dry-run]
   [--json] [--result-file <path>] [--env-file <path>] [--output-dir <path>]
 cw workflow migrate <plan|apply> [--app <id-or-path>] [--profile <preview|production>]
   [--json] [--result-file <path>] [--env-file <path>] [--output-dir <path>]
@@ -62,7 +62,7 @@ Root-level tests run with `npm test`. They are kept directly under `tests/`; pac
 
 ## Project commands
 
-Root operational entry points live directly under `scripts/` with no nested helper directory. The root declares `@creator-workspace/platform-cli` as a workspace dependency, so its `bin` entry exposes `cw` on the npm script PATH. The scripts invoke that package command; they do not depend on the CLI package's internal file path or duplicate its command implementation. The validation runner invokes the installed package entry point with `process.execPath`, bypassing the platform-specific npm `.bin` shim while still using the installed workspace package.
+Root operational entry points live directly under `scripts/` with no nested helper directory. The root declares `@creator-workspace/platform-cli` as a workspace dependency. Validation and deployment scripts invoke its installed `bin/cw.mjs` entry point through `process.execPath`, bypassing the platform-specific npm `.bin` shim without duplicating CLI behavior.
 
 ```sh
 npm test
@@ -74,7 +74,7 @@ npm run deploy:identity-hub
 - `npm test` runs the root-level test files directly under `tests/`.
 - `npm run validate` runs the root test suite with a sanitized environment, then validates all declared packages through `cw validate packages`.
 - Each deployment command runs the selected app's canonical Preview `prepare -> deploy -> live verify` workflow through `cw`. Both commands use `.env.preview`, specify the Preview profile explicitly, and do not run migrations.
-- The CLI captures operation output under `.output/runs/`.
+- The CLI captures operation output under `.output/runs/`. Default operation output is a concise status summary; use `--json` for structured console output. The complete result remains in `command/result.json`.
 
 The root commands assume dependencies are installed. Copy `.env.sample` to `.env.preview` and replace its placeholders before running Preview commands.
 
@@ -138,9 +138,10 @@ Live tests require an explicit profile and a deployed HTTPS application. The sel
 cw deploy --app idea-garden --profile preview
 cw deploy --app idea-garden --profile production
 cw deploy --app idea-garden --profile preview --artifact packages/apps/idea-garden/dist
+cw deploy --app idea-garden --profile preview --dry-run
 ```
 
-Deployment requires an explicit profile. The artifact must already exist at the application's declared artifact directory and pass artifact-manifest verification. Build the application first or use the named deploy workflow.
+Deployment requires an explicit profile. The artifact must already exist at the application's declared artifact directory and pass artifact-manifest verification. Build the application first or use the named deploy workflow. Add `--dry-run` to run local validation and Wrangler build checks without uploading a Worker or writing secrets.
 
 ## Migrations
 
@@ -164,7 +165,10 @@ cw workflow deploy --app idea-garden --profile preview --stage deploy
 cw workflow deploy --app idea-garden --profile preview --stage verify
 cw workflow deploy --app idea-garden --profile preview --stage all
 cw workflow deploy --app idea-garden --profile preview --stage deploy --artifact packages/apps/idea-garden/dist
+cw workflow deploy --app idea-garden --profile preview --dry-run
 ```
+
+With `--dry-run`, the default workflow runs prepare and Wrangler dry-run, skips the upload and secret writes, and omits live verification because no new deployment exists.
 
 The canonical sequence is:
 
@@ -213,6 +217,7 @@ When `CW_EXECUTION_PROFILE` is set, the CLI uses it as the default for profile-s
 | `--profile` | test:live, deploy, migrate, workflow |
 | `--stage` | `workflow deploy` only |
 | `--artifact` | deploy, `workflow deploy` |
+| `--dry-run` | deploy, `workflow deploy`; no Worker upload or secret writes |
 | `--require-migrations` | `apps resolve` only |
 | `--env-file` | validate packages, build, test, test:live, deploy, migrate, workflow |
 | `--json` | all public commands |

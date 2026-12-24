@@ -177,7 +177,8 @@ export async function createDeploymentProvider({ wranglerEntry, run = spawnSync 
       profile,
       sourceCommit,
       operationId,
-      events
+      events,
+      dryRun = false
     } = {}) {
       const configFile = deploymentConfig?.configFile;
       if (typeof artifactDirectory !== "string" || !artifactDirectory) {
@@ -260,13 +261,22 @@ export async function createDeploymentProvider({ wranglerEntry, run = spawnSync 
           operation: "deploy",
           applicationId: application.id,
           stream: "stdout",
-          chunk: "[cloudflare-provider] Deploying " + application.name +
-            " (" + (profile || "selected profile") + ") with Wrangler.\n"
+          chunk: (dryRun ? "[cloudflare-provider] Dry run for " : "[cloudflare-provider] Deploying ") +
+            application.name + " (" + (profile || "selected profile") + ") with Wrangler.\n"
         }
       });
 
       let url = null;
-      if (resolvedSecrets.length) {
+      if (dryRun) {
+        await runWrangler(
+          run,
+          process.execPath,
+          wranglerEntry,
+          [...deployArgs(configPath), "--dry-run"],
+          options,
+          { events, operationId, applicationId: application.id }
+        );
+      } else if (resolvedSecrets.length) {
         const stagedConfigPath = path.join(
           path.dirname(configPath),
           "." + path.basename(configPath) + ".unpublished-" + randomUUID() + ".json"
@@ -346,7 +356,9 @@ export async function createDeploymentProvider({ wranglerEntry, run = spawnSync 
         profile: profile || null,
         config: configPath,
         sourceCommit: sourceCommit || environment.SOURCE_COMMIT || null,
-        url
+        url,
+        dryRun: Boolean(dryRun),
+        uploaded: !dryRun
       });
     }
   });

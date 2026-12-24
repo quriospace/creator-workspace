@@ -7,7 +7,8 @@ const SENSITIVE_ENVIRONMENT_KEY = /(secret|token|password|credential|private.?ke
 
 function safeSegment(value) {
   const input = String(value);
-  const slug = input.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 64) || "item";
+  const readable = input.replace(/^@[^/]+\//, "");
+  const slug = readable.replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 32) || "item";
   const digest = createHash("sha256").update(input).digest("hex").slice(0, 8);
   return slug + "-" + digest;
 }

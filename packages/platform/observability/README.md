@@ -36,7 +36,7 @@ The default filesystem store writes under `.output/runs/<run-id>/`. A custom sto
 - `manifest.json`: command metadata, status, duration, operations, artifacts and persistence diagnostics.
 - `events.jsonl`: complete ordered event stream.
 - `command/events.jsonl`, `command/stdout.log`, `command/stderr.log`, `command/result.json`.
-- `operations/<operation-id>/`: per-operation event stream, stdout/stderr and structured result.
+- `operations/<operation-id>/`: per-operation event stream, stdout/stderr and structured result. Package/check path segments use a short readable slug and hash to keep filenames manageable.
 - `checks/<check-id>/`: package-validation check events and output.
 - `artifacts/`: files explicitly written through `run.writeArtifact()`.
 

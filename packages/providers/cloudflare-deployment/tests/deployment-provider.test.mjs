@@ -153,3 +153,33 @@ test("Cloudflare adapter rejects invalid runtime binding names", async () => {
     assert.equal(calls.length, 0);
   } finally { await rm(fixture.root, { recursive: true, force: true }); }
 });
+
+
+test("Cloudflare dry run builds the deployment without uploading a Worker or writing secrets", async () => {
+  const fixture = await createFixture();
+  try {
+    const calls = [], events = [];
+    const provider = await createDeploymentProvider({
+      wranglerEntry: "/fake/wrangler.mjs",
+      run: fakeRunner(calls)
+    });
+    const result = await provider.deploy({
+      applicationDirectory: fixture.root,
+      artifactDirectory: fixture.artifactDirectory,
+      deploymentConfig: config,
+      environment,
+      application,
+      operationId: "dry-run-operation",
+      dryRun: true,
+      events: { publish: event => events.push(event) }
+    });
+    assert.equal(result.dryRun, true);
+    assert.equal(result.uploaded, false);
+    assert.equal(result.url, null);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].args[1], "deploy");
+    assert.ok(calls[0].args.includes("--dry-run"));
+    assert.equal(calls.some(call => call.args[1] === "secret"), false);
+    assert.ok(events.some(event => event.type === "operation.output" && event.data.chunk.includes("Dry run for fixture")));
+  } finally { await rm(fixture.root, { recursive: true, force: true }); }
+});

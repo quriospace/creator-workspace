@@ -1,20 +1,22 @@
 import { isDirectExecution, resolveSourceCommit, runSteps } from "./runner.mjs";
 
-export function createDeploymentStep(environment = process.env, outputDirectory = ".output") {
+export function createDeploymentStep(environment = process.env, outputDirectory = ".output", dryRun = false) {
   const commandEnvironment = {
     ...environment,
     SOURCE_COMMIT: resolveSourceCommit(environment),
     CW_OUTPUT_DIR: outputDirectory
   };
   return {
-    label: "Deploy and live-verify Idea Garden Preview",
-    command: "cw",
+    label: dryRun ? "Dry-run Idea Garden Preview deployment" : "Deploy and live-verify Idea Garden Preview",
+    command: process.execPath,
     args: [
+      "node_modules/@creator-workspace/platform-cli/bin/cw.mjs",
       "workflow", "deploy",
       "--app", "idea-garden",
       "--profile", "preview",
       "--env-file", ".env.preview",
-      "--output-dir", outputDirectory
+      "--output-dir", outputDirectory,
+      ...(dryRun ? ["--dry-run"] : [])
     ],
     environment: commandEnvironment,
     observability: true
@@ -25,7 +27,7 @@ if (isDirectExecution(import.meta.url)) {
   const outputDirectory = process.env.CW_OUTPUT_DIR || ".output";
   const result = await runSteps({
     name: "deploy-idea-garden",
-    steps: [createDeploymentStep(process.env, outputDirectory)],
+    steps: [createDeploymentStep(process.env, outputDirectory, process.argv.includes("--dry-run"))],
     outputDirectory
   });
   if (!result.success) process.exitCode = 1;

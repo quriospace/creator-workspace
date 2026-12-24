@@ -126,12 +126,6 @@ export async function inspectObservabilityRun(runDirectory, workspaceRoot = ROOT
   add("command/stdout.log", "redacted command stdout");
   add("command/stderr.log", "redacted command stderr");
   add("events.jsonl", "chronological command and platform event stream");
-  for (const file of files.filter(value => value.startsWith("operations/"))) {
-    if (file.endsWith("/result.json")) add(file, "operation status, result data and diagnostics");
-    else if (file.endsWith("/stderr.log")) add(file, "redacted operation stderr");
-    else if (file.endsWith("/stdout.log")) add(file, "redacted operation stdout");
-    else if (file.endsWith("/events.jsonl")) add(file, "operation lifecycle and output events");
-  }
   return { manifest, files: shown };
 }
 
@@ -145,7 +139,7 @@ async function executeStep({ step, index, root, outputRoot, wrapperDirectory, en
     env: stepEnvironment,
     encoding: "utf8",
     maxBuffer: 32 * 1024 * 1024,
-    shell: process.platform === "win32"
+    shell: Boolean(step.shell)
   });
   const currentRuns = await directoryNames(runsDirectory);
   const newRunDirectories = currentRuns
@@ -184,7 +178,7 @@ async function executeStep({ step, index, root, outputRoot, wrapperDirectory, en
   }
 
   const diagnostic = result.error
-    ? redact(result.error.message, stepEnvironment)
+    ? redact(result.error.code ? result.error.code + ": " + result.error.message : result.error.message, stepEnvironment)
     : result.signal
       ? "Process was terminated by " + result.signal + "."
       : result.status !== 0
@@ -290,7 +284,7 @@ export async function runSteps({
     }
     for (const run of record.observabilityRuns) {
       write(stdout, "\nObservability run: " + run.path + " (" + run.status + (run.command ? ", " + run.command : "") + ")\n");
-      for (const file of run.files) write(stdout, "  " + file.path + " — " + file.purpose + "\n");
+      for (const file of run.files) write(stdout, "  " + file.path + "\n");
     }
   }
 

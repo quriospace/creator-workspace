@@ -30,7 +30,8 @@ test("root commands use the installed platform CLI package through flat operatio
       assert.ok(source.includes("command: process.execPath"));
       assert.ok(source.includes("node_modules/@creator-workspace/platform-cli/bin/cw.mjs"));
     } else {
-      assert.match(source, /command: "cw"/);
+      assert.ok(source.includes("command: process.execPath"));
+      assert.ok(source.includes("node_modules/@creator-workspace/platform-cli/bin/cw.mjs"));
     }
     assert.doesNotMatch(source, /packages\/platform\/cli\/bin\/cw\.mjs/);
   }
@@ -79,8 +80,9 @@ test("application shortcuts pin Preview, environment file and source revision th
     [createGardenDeploymentStep(environment), "idea-garden"],
     [createIdentityDeploymentStep(environment), "identity-hub"]
   ]) {
-    assert.equal(step.command, "cw");
+    assert.equal(step.command, process.execPath);
     assert.deepEqual(step.args, [
+      "node_modules/@creator-workspace/platform-cli/bin/cw.mjs",
       "workflow", "deploy",
       "--app", app,
       "--profile", "preview",
@@ -90,6 +92,8 @@ test("application shortcuts pin Preview, environment file and source revision th
     assert.equal(step.environment.SOURCE_COMMIT, "abc123");
     assert.equal(step.environment.CW_OUTPUT_DIR, ".output");
     assert.equal(step.observability, true);
+    const dryRun = (app === "idea-garden" ? createGardenDeploymentStep(environment, ".output", true) : createIdentityDeploymentStep(environment, ".output", true));
+    assert.ok(dryRun.args.includes("--dry-run"));
   }
 });
 
@@ -151,7 +155,9 @@ test("runner records redacted step output and inspects only new CLI observabilit
     assert.ok(!rootLog.includes("sensitive-value"));
     assert.ok(rootLog.includes("[redacted]"));
     assert.ok(printed.join("").includes("Observability run: .output/runs/new-run"));
+    assert.ok(printed.join("").includes(".output/runs/new-run/command/result.json"));
     assert.ok(printed.join("").includes("events.jsonl"));
+    assert.ok(!printed.join("").includes("operations/op-1/result.json"));
   } finally {
     await rm(workspaceRoot, { recursive: true, force: true });
   }

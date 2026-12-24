@@ -108,3 +108,26 @@ test("output persistence failures do not fail event producers", async () => {
     await run.close();
   }
 });
+
+
+test("uses concise readable package identifiers in observability paths", async () => {
+  const files = new Map();
+  const run = await createPlatformObservability({
+    command: "validate packages",
+    runId: "short-names-123",
+    store: { async writeFile(file, content, { append = false } = {}) {
+      files.set(file, (append ? files.get(file) || "" : "") + content);
+    } }
+  });
+  try {
+    await run.events.publish({
+      type: "validation.package.started",
+      source: "platform-orchestration",
+      data: { packageId: "@creator-workspace/app-idea-garden____test__1_2_" }
+    });
+    await run.finalize({ status: "success" });
+    const paths = [...files.keys()];
+    assert.ok(paths.some(file => /packages\/app-idea-garden-test-1-2-[a-f0-9]{8}\/events\.jsonl$/.test(file)));
+    assert.ok(paths.every(file => !file.includes("_creator-workspace_")));
+  } finally { await run.close(); }
+});

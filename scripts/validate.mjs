@@ -10,7 +10,8 @@ export function createValidationSteps(environment = process.env, outputDirectory
       label: "Run root workspace integration and architecture tests",
       command: process.platform === "win32" ? "npm.cmd" : "npm",
       args: ["test"],
-      environment: safeEnvironment
+      environment: safeEnvironment,
+      shell: process.platform === "win32"
     },
     {
       label: "Validate every declared workspace package",

@@ -11,6 +11,30 @@ export function output(value, json = false) {
   process.stdout.write(JSON.stringify(value, null, json ? 0 : 2) + "\n");
 }
 
+export function outputOperationSummary(result, json = false) {
+  if (json) return output(result, true);
+  const profile = result.profile ? " (" + result.profile + ")" : "";
+  if (result.workflow) {
+    process.stdout.write((result.dryRun ? "DRY RUN " : "") +
+      result.workflow + " workflow" + profile + ": " + result.status + "\n");
+    for (const item of result.results || []) {
+      process.stdout.write("  " + (item.result?.status === "success" ? "PASS " : "FAIL ") + item.operation + "\n");
+    }
+    if (result.dryRun) {
+      process.stdout.write("  SKIP live verification (no deployment was uploaded)\n");
+      process.stdout.write("  No Worker upload or secret writes were performed.\n");
+    }
+    return;
+  }
+  const application = result.application?.name || result.application?.id || "application";
+  const dryRun = Boolean(result.data?.deployment?.dryRun);
+  process.stdout.write((dryRun ? "DRY RUN " : "") +
+    (result.operation || "operation") + ": " + application + profile + " — " + result.status + "\n");
+  if (dryRun) process.stdout.write("  No Worker upload or secret writes were performed.\n");
+  const url = result.data?.deployment?.url;
+  if (url) process.stdout.write("  URL: " + url + "\n");
+}
+
 export function relative(root, directory) {
   return path.relative(root, directory) || ".";
 }

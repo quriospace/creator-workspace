@@ -21,7 +21,8 @@ export async function deployApplication({
   environment = process.env,
   sourceCommit = environment.SOURCE_COMMIT || null,
   operationId,
-  events
+  events,
+  dryRun = false
 } = {}) {
   if (typeof artifactDirectory !== "string" || !artifactDirectory) {
     throw new Error("Deployment requires a previously built artifact directory.");
@@ -93,7 +94,8 @@ export async function deployApplication({
     sourceCommit,
     artifact,
     operationId,
-    events
+    events,
+    dryRun: Boolean(dryRun)
   });
   const operationResult = createOperationResult({
     operationId,
