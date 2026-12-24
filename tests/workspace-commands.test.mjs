@@ -27,8 +27,8 @@ test("root commands use the installed platform CLI package through flat operatio
   ]) {
     const source = await read(file);
     if (file === "scripts/validate.mjs") {
-      assert.match(source, /command: process\.platform === "win32" \? "npm\.cmd" : "npm"/);
-      assert.match(source, /"exec", "--", "cw"/);
+      assert.match(source, /command: process\\.execPath/);
+      assert.match(source, /"node_modules\\/@creator-workspace\\/platform-cli\\/bin\\/cw\\.mjs"/);
     } else {
       assert.match(source, /command: "cw"/);
     }
