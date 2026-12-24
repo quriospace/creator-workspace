@@ -11,8 +11,8 @@ async function fixture() {
   const root = await mkdtemp(path.join(os.tmpdir(), "cw-diagnostics-"));
   const run = path.join(root, "runs", "run-1");
   await mkdir(path.join(run, "command"), { recursive: true });
-  await writeFile(path.join(run, "manifest.json"), JSON.stringify({ storageErrors: [], eventCount: 1 }));
-  await writeFile(path.join(run, "events.jsonl"), JSON.stringify({ type: "operation.started" }) + "\n");
+  await writeFile(path.join(run, "manifest.json"), JSON.stringify({ storageErrors: [], eventCount: 2, status: "success" }));
+  await writeFile(path.join(run, "events.jsonl"), [\n    { type: "operation.started" },\n    { type: "command.completed", data: { status: "success" } }\n  ].map(event => JSON.stringify(event)).join("\\n") + "\\n");
   await writeFile(path.join(run, "command/stdout.log"), "started\n");
   await writeFile(path.join(run, "command/stderr.log"), "");
   return { root, run };
@@ -29,7 +29,7 @@ test("diagnostics verifier rejects storage errors, incomplete events, malformed 
   try {
     await writeFile(path.join(run, "manifest.json"), JSON.stringify({ storageErrors: ["write failed"], eventCount: 1 }));
     await assert.rejects(() => verifyDiagnostics(root), /storage errors/);
-    await writeFile(path.join(run, "manifest.json"), JSON.stringify({ storageErrors: [], eventCount: 2 }));
+    await writeFile(path.join(run, "manifest.json"), JSON.stringify({ storageErrors: [], eventCount: 3, status: "success" }));
     await assert.rejects(() => verifyDiagnostics(root), /incomplete/);
     await writeFile(path.join(run, "manifest.json"), JSON.stringify({ storageErrors: [], eventCount: 1 }));
     await writeFile(path.join(run, "events.jsonl"), "{bad json}\n");
