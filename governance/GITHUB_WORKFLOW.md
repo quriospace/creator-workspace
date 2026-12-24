@@ -8,7 +8,7 @@ GitHub Actions is a thin execution adapter for the platform CLI. It chooses the 
 | --- | --- | --- |
 | `.github/workflows/cw-command.yml` | PR issue comments beginning with `cw ` or `/cw `; explicit manual `workflow_dispatch` | Check out the exact requested revision, select Development or Production, install workspace dependencies and invoke the requested CLI command. |
 
-There are no automatic package-validation workflows and no `pull_request` or `push` validation triggers. A PR commit or push to `main` does not automatically run package checks. Authors choose which command and validation group to run. An explicit `cw validate packages` command first runs the root integration suite, then checks every package's `must` group; `--group all` explicitly adds every declared group.
+There are no automatic package-validation workflows and no `pull_request` or `push` validation triggers. A PR commit or push to `main` does not automatically run package checks. Authors choose which command and validation group to run. An explicit `cw validate packages` command first invokes the shared root-test runner (scripts/run-root-tests.mjs), then checks every package's `must` group; `--group all` explicitly adds every declared group. The runner uses exact command-token matching and is shared with the local npm run validate sequence. Other commands skip root tests.
 
 No separate deploy, migration or package-validation workflow is maintained. Those operations are invoked as ordinary `cw` commands.
 
@@ -75,7 +75,7 @@ npm run deploy:idea-garden
 npm run deploy:identity-hub
 ```
 
-The deployment commands run the selected application's Preview `prepare -> deploy -> live verify` workflow. They use `.env.preview` by default, do not run migrations and cannot select Production. Copy `.env.sample` to `.env.preview` and replace the placeholders first. CLI output is captured under `.output/runs/`. In GitHub, a command is reported as successful only when execution, diagnostics verification, artifact upload, download and post-download verification all succeed.
+The deployment commands run the selected application's Preview `prepare -> deploy -> live verify` workflow. They use `.env.preview` by default, do not run migrations and cannot select Production. Copy `.env.sample` to `.env.preview` and replace the placeholders first. CLI output is captured under `.output/runs/`. In GitHub, a command is reported as successful only when required root tests, execution, diagnostics verification, artifact upload, download and post-download verification all succeed. Diagnostics are downloaded by the upload action's artifact ID, not by a name lookup.
 
 ## Runner
 

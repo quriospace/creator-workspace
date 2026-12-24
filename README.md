@@ -13,6 +13,12 @@ A package-based platform for independently built and deployed applications.
 
 Applications own product behavior, dependencies, builds, tests, deployment declarations and migrations. Platform packages execute declared operations; providers implement infrastructure behavior. Runtime request composition remains separate from platform operations.
 
+## Developing with ChatGPT or another agent
+
+Start with AGENTS.md, then inspect the owning package, its README, public exports and declared validation groups. Use one task branch and one consolidated commit per task. Keep implementation, tests and documentation together. The session playbook (governance/SESSION_PLAYBOOK.md) describes the expected task flow and approval boundaries.
+
+The canonical local validation command is npm run validate: it runs the root integration/architecture suite, then validates every package's required must group. The GitHub command workflow applies the same root-test selection contract when explicitly asked to run cw validate packages. A direct cw validate packages command runs package validation only. GitHub workflow changes are covered by root integration tests; those tests verify the workflow contract and exercise shared root scripts, while actual Actions behavior must still be verified with a branch-scoped workflow run.
+
 ## Applications
 
 - Identity Hub

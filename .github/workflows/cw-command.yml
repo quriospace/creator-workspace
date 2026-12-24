@@ -75,13 +75,14 @@ jobs:
           node-version: 22
       - name: Install the declared workspace dependency graph
         run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Run root integration tests for package validation
+      - name: Run root integration tests when required by the validation contract
         id: root-tests
-        if: startsWith(steps.target.outputs.command_text, 'cw validate packages')
-        run: npm test
+        env:
+          CW_COMMAND_TEXT: ${{ steps.target.outputs.command_text }}
+        run: node scripts/run-root-tests.mjs --command "$CW_COMMAND_TEXT"
       - name: Let the platform CLI parse the command and resolve its application dependencies
         id: prepare
-        if: always() && steps.root-tests.outcome != 'failure'
+        if: always() && steps.root-tests.outputs.outcome != 'failure'
         env:
           CW_COMMAND_TEXT: ${{ steps.target.outputs.command_text }}
           CW_EXECUTION_PROFILE: ${{ (github.event_name == 'issue_comment' || github.ref != 'refs/heads/main') && 'preview' || 'production' }}
@@ -138,7 +139,7 @@ jobs:
         if: always() && steps.upload-diagnostics.outcome == 'success'
         uses: actions/download-artifact@v4
         with:
-          name: cw-output-${{ github.run_id }}-${{ github.run_attempt }}
+          artifact-ids: ${{ steps.upload-diagnostics.outputs.artifact-id }}
           path: ${{ runner.temp }}/cw-output-verified
       - name: Verify uploaded artifact contents
         id: verify-uploaded-diagnostics
@@ -154,7 +155,7 @@ jobs:
           SHA: ${{ steps.target.outputs.sha }}
           RESULT_FILE: ${{ runner.temp }}/cw-command-result.json
           REPORT_FILE: ${{ runner.temp }}/cw-command-report.json
-          ROOT_TEST_OUTCOME: ${{ steps.root-tests.outcome }}
+          ROOT_TEST_OUTCOME: ${{ steps.root-tests.outputs.outcome }}
           PREPARE_OUTCOME: ${{ steps.prepare.outcome }}
           EXECUTE_OUTCOME: ${{ steps.execute.outcome }}
           DIAGNOSTICS_OUTCOME: ${{ steps.verify-diagnostics.outcome }}

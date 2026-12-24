@@ -8,6 +8,7 @@ import { spawnSync } from "node:child_process";
 import test from "node:test";
 import { createCommandReport } from "../.github/scripts/report-command.mjs";
 import { runVerification } from "../.github/scripts/verify-diagnostics.mjs";
+import { runRootTests } from "../scripts/run-root-tests.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
 const source = file => readFileSync(path.join(root, file), "utf8");
@@ -34,8 +35,52 @@ test("GitHub workflow delegates diagnostics verification and reporting to GitHub
   assert.doesNotMatch(command, /createHash|manifest\.storageErrors|manifest\.eventCount|function files\(/);
   assert.match(command, /actions\/upload-artifact@v4/);
   assert.match(command, /actions\/download-artifact@v4/);
+  const download = command.slice(command.indexOf("      - name: Download uploaded diagnostics"), command.indexOf("      - name: Verify uploaded artifact contents"));
+  assert.match(download, /artifact-ids:.*steps\\.upload-diagnostics\\.outputs\\.artifact-id/);
+  assert.doesNotMatch(download, /^\\s+name:/m);
   assert.match(command, /include-hidden-files: true/);
   assert.match(command, /if-no-files-found: error/);
+});
+
+test("root integration suite selection is shared, exact and cross-platform", () => {
+  let invocation;
+  const run = runRootTests({
+    commandText: "cw validate packages --group all",
+    environment: { PATH: "/usr/bin" },
+    execute: (...args) => { invocation = args; return { status: 0, stdout: "", stderr: "" }; }
+  });
+  assert.equal(run.outcome, "success");
+  assert.equal(invocation[0], "npm");
+  assert.deepEqual(invocation[1], ["test"]);
+  assert.equal(invocation[2].shell, false);
+
+  for (const commandText of ["cw apps list", "cw validate packages-extra", "cw test --all"]) {
+    const skipped = runRootTests({ commandText, execute: () => { throw new Error("must not execute"); } });
+    assert.equal(skipped.outcome, "skipped");
+  }
+  const windows = runRootTests({
+    commandText: "/cw validate packages",
+    platform: "win32",
+    execute: (...args) => { invocation = args; return { status: 0, stdout: "", stderr: "" }; }
+  });
+  assert.equal(windows.outcome, "success");
+  assert.equal(invocation[0], "npm.cmd");
+  assert.equal(invocation[2].shell, true);
+});
+
+test("root test failure is reflected in the command report", async () => {
+  const report = await createCommandReport({
+    COMMAND_TEXT: "cw validate packages",
+    ROOT_TEST_OUTCOME: "failure",
+    PREPARE_OUTCOME: "success",
+    EXECUTE_OUTCOME: "success",
+    DIAGNOSTICS_OUTCOME: "success",
+    UPLOAD_OUTCOME: "success",
+    DOWNLOAD_OUTCOME: "success",
+    ARTIFACT_VERIFY_OUTCOME: "success"
+  });
+  assert.equal(report.success, false);
+  assert.ok(report.lines.includes("Root workspace tests: failure"));
 });
 
 test("only command execution receives deployment and database credentials", () => {

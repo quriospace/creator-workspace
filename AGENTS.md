@@ -17,6 +17,20 @@ Reusable packages expose deliberate package-root APIs through `src/index.mjs`; c
 
 Application manifests declare contract v2 in `package.json`. Keep credentials out of manifests, source, build output and artifacts. See [package architecture](docs/CREATOR_WORKSPACE_ARCHITECTURE.md) and [package distribution](docs/PACKAGE_DISTRIBUTION.md) for boundaries and extraction requirements.
 
+## Development session workflow
+
+For a new task or ChatGPT session:
+
+1. Read this file, the root README, the relevant package README and its public contracts.
+2. Inspect the current branch, PR, recent commits, existing tests and relevant workflow runs before editing.
+3. Identify the owning package and its declared validation groups before changing code.
+4. Make the smallest complete change, including tests and the authoritative documentation.
+5. Run focused package tests first, then the applicable root and package validation sequence.
+6. Record the exact commit SHA and validation evidence in the PR. Distinguish checks run locally from GitHub workflow checks and never infer a pass from an older commit.
+7. Prepare one consolidated task commit and update the PR description/checklist. Do not merge or perform Production operations without explicit approval.
+
+Use npm test for the root integration and architecture suite. Use npm run validate for the canonical local validation sequence: root tests followed by cw validate packages for every package's required must group. The GitHub command workflow applies the same root-test selection contract to an explicit cw validate packages request. A direct local cw validate packages invocation remains the package validator itself.
+
 ## Validation and operations
 
 Package validation is manual and author-selected. Every package must explicitly declare `creatorWorkspaceValidation` with a non-empty `must` group; the registry does not infer checks from npm scripts. There are no automatic package-validation triggers on PR commits or pushes to `main`. Authors choose the `cw validate packages` group and scope. See [CLI reference](docs/CLI.md), [testing governance](governance/TESTING.md) and [GitHub Actions operations](governance/GITHUB_WORKFLOW.md).
