@@ -43,3 +43,20 @@ test("package validation emits package-scoped events and strips deployment crede
   }
   events.close();
 });
+
+
+test("contracts-only validation emits package lifecycle events without executing scripts", async () => {
+  const events = createPlatformEventBus();
+  const received = [];
+  events.subscribe(event => received.push(event));
+  const result = await validatePackages({
+    workspaceRoot,
+    contractsOnly: true,
+    events
+  });
+  assert.equal(result.contractsOnly, true);
+  assert.ok(received.some(event => event.type === "validation.package.started"));
+  assert.ok(received.some(event => event.type === "validation.package.completed"));
+  assert.equal(received.at(-1).type, "validation.completed");
+  events.close();
+});

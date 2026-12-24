@@ -20,7 +20,7 @@ Do not install providers from inside deployment or migration operations. The pac
 cw apps list [--json] [--output-dir <path>]
 cw apps resolve --app <id-or-path> [--require-migrations] [--json] [--output-dir <path>]
 
-cw validate packages [--group <name|all>] [--package <package-id> | --all-packages]
+cw validate packages [--group <name|all>] [--package <package-id> | --all-packages] [--env-file <path>]
   [--scope all | --scope changed --base <revision> --head <revision>]
   [--skip-dependents] [--contracts-only] [--json] [--result-file <path>] [--output-dir <path>]
 
@@ -58,7 +58,24 @@ cw apps resolve --app idea-garden --json
 
 The selector can be an application ID or an in-workspace application path. `--require-migrations` fails when the selected application does not declare migrations.
 
-Repository-owned tests run from the workspace root with `npm run test:repository`; they are not platform CLI operations.
+Repository-owned tests run from the workspace root with `npm run test:workspace`; they are not platform CLI operations.
+
+## Workspace shortcuts
+
+These root scripts are developer conveniences, not platform operations. They assume workspace dependencies are already installed and never run migrations.
+
+```sh
+npm run validate:workspace
+npm run deploy:idea-garden -- --env-file .env.preview
+npm run deploy:identity-hub -- --env-file .env.preview
+```
+
+- `validate:workspace` runs root GitHub/integration tests, then all package-owned validation checks.
+- Each app deployment shortcut runs only that application's canonical Preview `prepare -> deploy -> live verify` workflow. They refuse a Production execution profile.
+- Each shortcut creates a summary under `<CW_OUTPUT_DIR>/workspace-runs/`, saves its own stdout/stderr logs, and discovers only the observability runs created during that invocation.
+- The summary prints exact references to the new run manifest, event stream, command result and per-operation logs/results, with a short description of what each contains. On failure it stops, records the failing step and points to the files to share for diagnosis.
+
+`CW_OUTPUT_DIR` defaults to `.output` and is set in `.env.sample`. The CLI loads `.env` for package validation as well as operation commands, so `cw validate packages` also captures output when the variable is configured. You can override it per command with `--output-dir`.
 
 ## Package validation
 
@@ -76,6 +93,7 @@ cw validate packages --scope changed --base <base-sha> --head <head-sha>
 cw validate packages --scope changed --base <base-sha> --head <head-sha> --group must
 cw validate packages --scope changed --base <base-sha> --head <head-sha> --skip-dependents
 cw validate packages --group all --json --result-file ./validation-result.json
+cw validate packages --all-packages --env-file .env.preview --output-dir .output
 ```
 
 Rules:
@@ -167,11 +185,12 @@ They do not accept deployment stages.
 
 ## Environment and output options
 
-Operation commands load `.env` by default. Select another file with `--env-file`:
+Validation and operation commands load `.env` by default. Select another file with `--env-file`:
 
 ```sh
 cw build --app idea-garden --env-file .env.development
 cw migrate plan --app idea-garden --profile preview --env-file .env.preview
+cw validate packages --all-packages --env-file .env.preview
 ```
 
 Shell environment variables take precedence over values from the file. Environment files must be regular non-symlink files and must not be committed.
@@ -194,7 +213,7 @@ In GitHub, the workflow sets `CW_EXECUTION_PROFILE` from the selected GitHub Env
 | `--stage` | `workflow deploy` only |
 | `--artifact` | deploy, `workflow deploy` |
 | `--require-migrations` | `apps resolve` only |
-| `--env-file` | build, test, test:live, deploy, migrate, workflow |
+| `--env-file` | validate packages, build, test, test:live, deploy, migrate, workflow |
 | `--json` | all public commands |
 | `--result-file` | validation and operation commands |
 

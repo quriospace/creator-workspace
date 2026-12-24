@@ -13,8 +13,10 @@
     "npm": ">=10.0.0"
   },
   "scripts": {
+    "deploy:idea-garden": "node scripts/deploy-idea-garden.mjs",
+    "deploy:identity-hub": "node scripts/deploy-identity-hub.mjs",
     "test:package-contracts": "npm run test --workspace @creator-workspace/platform-registry",
-    "test:repository": "node --test tests/github/command-workflow.test.mjs tests/integration/application-deployment-environments.test.mjs tests/integration/platform-boundaries.test.mjs tests/integration/preview-deployment-runner.test.mjs",
-    "deploy:preview:verify": "node scripts/verify-preview-deployments.mjs"
+    "test:workspace": "node --test tests/github/command-workflow.test.mjs tests/integration/application-deployment-environments.test.mjs tests/integration/platform-boundaries.test.mjs tests/integration/workspace-shortcuts.test.mjs",
+    "validate:workspace": "node scripts/validate-workspace.mjs"
   }
 }

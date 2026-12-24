@@ -27,7 +27,43 @@ export async function validatePackages({
 } = {}) {
   const root = path.resolve(workspaceRoot);
   const packages = await discoverValidationPackages({ workspaceRoot: root });
-  if (contractsOnly) return Object.freeze({ contractsOnly: true, packages });
+  if (contractsOnly) {
+    const metadata = { group, scope, packageCount: packages.length, contractsOnly: true };
+    await publishPlatformEvent(events, {
+      type: "validation.started",
+      source: "platform-orchestration",
+      data: metadata
+    });
+    for (const [index, record] of packages.entries()) {
+      const packageData = {
+        ...metadata,
+        packageId: record.id,
+        packagePath: record.relative,
+        packageIndex: index + 1,
+        packageTotal: packages.length
+      };
+      await publishPlatformEvent(events, {
+        type: "validation.package.started",
+        source: "platform-orchestration",
+        data: packageData
+      });
+      await publishPlatformEvent(events, {
+        type: "validation.package.completed",
+        source: "platform-orchestration",
+        data: packageData
+      });
+    }
+    await publishPlatformEvent(events, {
+      type: "validation.completed",
+      source: "platform-orchestration",
+      data: {
+        ...metadata,
+        status: "success",
+        selectedPackageIds: packages.map(item => item.id)
+      }
+    });
+    return Object.freeze({ contractsOnly: true, packages });
+  }
   if (typeof group !== "string" || !/^[a-z][a-z0-9-]*$/.test(group)) fail("group must be a valid declared validation group or all.");
   if (!["all", "changed"].includes(scope)) fail("scope must be all or changed.");
   if (runAllPackages && packageId) fail("Package targeting and full validation are mutually exclusive.");

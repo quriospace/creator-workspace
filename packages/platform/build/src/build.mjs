@@ -1,6 +1,6 @@
 import path from "node:path";
 import { createHash } from "node:crypto";
-import { lstat, readdir, readFile, writeFile } from "node:fs/promises";
+import { lstat, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { realpathSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import {
@@ -12,7 +12,7 @@ import {
   publishPlatformEvent
 } from "@creator-workspace/platform-contracts";
 
-const MANIFEST_NAME = ".creator-workspace-artifact.json";
+const MANIFEST_NAME = ".creator-workspace/artifact.json";
 function buildEnv(allowed, sourceCommit, supplied) {
   const result = {};
   for (const key of ["PATH", "HOME", "SystemRoot", "TEMP", "TMP", "TMPDIR", "NODE_ENV"]) {
@@ -90,6 +90,7 @@ export async function writeArtifactManifest(app, artifact, deploymentSources, so
   payload.sourceDirectories.sort((a, b) => a.directory.localeCompare(b.directory));
   const manifest = { ...payload, digest: digest(JSON.stringify(payload)) };
   const manifestPath = resolveWithin(app.root, MANIFEST_NAME, "Artifact manifest");
+  await mkdir(path.dirname(manifestPath), { recursive: true, mode: 0o700 });
   await writeFile(manifestPath, JSON.stringify(manifest, null, 2) + "\n", { encoding: "utf8", mode: 0o600 });
   return manifest;
 }

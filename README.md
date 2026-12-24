@@ -36,6 +36,8 @@ Each application is independently deployed as a Cloudflare Worker with separate 
 - [Versioning](governance/VERSIONING.md) — package and interface compatibility rules.
 - [Session playbook](governance/SESSION_PLAYBOOK.md) — task execution and documentation practices.
 
+Local feedback-loop shortcuts are available as `npm run validate:workspace`, `npm run deploy:idea-garden` and `npm run deploy:identity-hub`. They are developer conveniences, not platform dependencies. See [Platform operations](docs/PLATFORM_OPERATIONS.md).
+
 Optional local Git helpers are documented in [tools/local/git](tools/local/git/README.md). They are developer conveniences, not platform dependencies.
 
 All repository changes go through task branches and pull requests.

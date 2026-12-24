@@ -127,13 +127,18 @@ export async function runCli(argv = process.argv.slice(2), { cwd = process.cwd()
     }
     parsed = parseArguments(argv);
     if (parsed.command === "validate") {
-      const context = await createCommandEvents(parsed, cwd, baseEnvironment);
+      const environment = await loadEnvironment({
+        envFile: parsed.options["env-file"],
+        cwd,
+        baseEnvironment
+      });
+      const context = await createCommandEvents(parsed, cwd, environment);
       const unsubscribe = context.events.subscribe(event => renderPlatformEvent(event, parsed.options.json));
       try {
         const result = await runValidationCommand({
           options: parsed.options,
           workspaceRoot: cwd,
-          environment: baseEnvironment,
+          environment,
           events: context.events
         });
         await context.manager?.finalize({ status: "success", result });

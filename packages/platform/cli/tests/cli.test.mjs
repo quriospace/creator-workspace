@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import path from "node:path";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { parseArguments } from "../src/cli.mjs";
 import { runCli } from "../src/main.mjs";
@@ -57,6 +57,7 @@ test("parses declared package validation groups through the public CLI", () => {
   assert.deepEqual(parseArguments(["validate", "packages", "--all-packages", "--contracts-only"]), {
     command: "validate", mode: "packages", options: { "all-packages": true, "contracts-only": true }
   });
+  assert.equal(parseArguments(["validate", "packages", "--env-file", ".env.preview"]).options["env-file"], ".env.preview");
   assert.throws(() => parseArguments(["validate", "packages", "--base", "abc"]), /both --base and --head/);
   assert.throws(() => parseArguments(["validate", "packages", "--base", "abc", "--head", "def"]), /only with --scope changed/);
   assert.throws(() => parseArguments(["validate", "packages", "--package", "x", "--all-packages"]), /either --all-packages or --package/);
@@ -91,4 +92,32 @@ test("rejects unsupported selectors, flags and missing values", () => {
   assert.throws(() => parseArguments(["deploy", "--all"]), /Unsupported option/);
   assert.throws(() => parseArguments(["build", "--all", "--app", "one"]), /either --all or --app/);
   assert.throws(() => parseArguments(["workflow", "deploy", "--unknown", "x"]), /Unsupported option/);
+});
+
+
+test("package validation loads CW_OUTPUT_DIR from its environment file and records validation events", async () => {
+  const workspaceRoot = path.resolve(process.cwd(), "../../..");
+  const outputRoot = await mkdtemp(path.join(workspaceRoot, ".cw-validation-output-"));
+  try {
+    const environmentFile = path.join(outputRoot, ".env");
+    const captureDirectory = path.join(path.relative(workspaceRoot, outputRoot), "capture");
+    await writeFile(environmentFile, "CW_OUTPUT_DIR=" + captureDirectory + "\n");
+    await runCli([
+      "validate",
+      "packages",
+      "--contracts-only",
+      "--env-file",
+      path.relative(workspaceRoot, environmentFile)
+    ], { cwd: workspaceRoot, environment: {} });
+    const runs = await readdir(path.join(outputRoot, "capture", "runs"));
+    assert.equal(runs.length, 1);
+    const runDirectory = path.join(outputRoot, "capture", "runs", runs[0]);
+    const manifest = JSON.parse(await readFile(path.join(runDirectory, "manifest.json"), "utf8"));
+    const events = await readFile(path.join(runDirectory, "events.jsonl"), "utf8");
+    assert.equal(manifest.status, "success");
+    assert.match(events, /validation\.package\.completed/);
+    assert.ok(await readFile(path.join(runDirectory, "command/result.json"), "utf8"));
+  } finally {
+    await rm(outputRoot, { recursive: true, force: true });
+  }
 });

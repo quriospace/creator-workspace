@@ -17,6 +17,9 @@ test("build manifest binds application, source revision, artifact and deployment
     const source = await inspectSourceDirectory(path.join(root, "worker"), { applicationRoot: root });
     assert.deepEqual(source.files, ["worker/index.mjs"]);
     await writeArtifactManifest(app, artifact, [source], "abc123");
+    const manifest = JSON.parse(await readFile(path.join(root, ".creator-workspace/artifact.json"), "utf8"));
+    assert.equal(manifest.sourceCommit, "abc123");
+    await assert.rejects(readFile(path.join(root, ".creator-workspace-artifact.json"), "utf8"), { code: "ENOENT" });
     const verified = await verifyArtifactManifest(root, { application: app.application, sourceCommit: "abc123", artifactEntry: "index.html", sourceDirectories: ["worker"] });
     assert.equal(verified.application.id, "example");
     assert.equal(verified.sourceDirectories[0].directory, "worker");

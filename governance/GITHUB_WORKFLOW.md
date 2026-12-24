@@ -65,9 +65,21 @@ The workflow selects the GitHub Environment and passes its configured variables 
 
 The Preview and Production Identity Hub cookie names remain distinct while sharing the configured parent cookie domain. Application manifests do not contain credentials.
 
-## Local Preview deployment verification
+## Local workspace shortcuts
 
-The root `npm run deploy:preview:verify` command runs `scripts/verify-preview-deployments.mjs`. It installs the locked workspace graph unless `--skip-install` is supplied, runs repository tests, validates packages, then prepares and executes the Preview deployment workflow separately for Idea Garden and Identity Hub. Every command is printed under its own numbered heading and included in the final summary. The runner requires an untracked local environment file (default `.env`, template `.env.sample`), uses separate app URLs for live verification through the platform testing package, pins the source revision, stops at the first failure and refuses Production. It performs real deployments and live verification; it is not a mock E2E test and does not test GitHub comment authorization or result-comment behavior.
+The root shortcuts are local developer conveniences, not GitHub workflow or platform responsibilities:
+
+```sh
+npm run validate:workspace
+npm run deploy:idea-garden -- --env-file .env.preview
+npm run deploy:identity-hub -- --env-file .env.preview
+```
+
+`validate:workspace` runs the root `test:workspace` suite and then validates every package. Each application shortcut runs only that app's canonical Preview `prepare -> deploy -> live verify` workflow. They assume dependencies are already installed, never run migrations, and refuse Production.
+
+Each script writes its own summary and stdout/stderr logs under `<CW_OUTPUT_DIR>/workspace-runs/`. It inspects the observability run folders created during that invocation and prints exact references to each run manifest, event stream, command result and per-operation logs/results. On failure it stops and points to the summary and logs to share for diagnosis. `CW_OUTPUT_DIR` defaults to `.output` and is included in `.env.sample`.
+
+These scripts perform real Preview deployments; they are not mock tests and do not test GitHub comment authorization or result-comment behavior.
 
 ## Runner
 

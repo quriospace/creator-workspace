@@ -32,7 +32,7 @@ The CLI loads `.env` by default or a selected file with `--env-file`. Shell vari
 cw workflow deploy --app idea-garden --profile preview
 cw workflow migrate plan --app idea-garden --profile preview
 cw validate packages --group must
-npm run test:repository
+npm run test:workspace
 ```
 
 See [CLI reference](CLI.md) for every supported command combination.
@@ -80,14 +80,30 @@ No migration is silently included in deployment.
 
 Run output is an optional observability layer, separate from the operation journal. Set `CW_OUTPUT_DIR=.output` or pass `--output-dir .output` to capture the command and its internal operations. The output manager writes a run manifest, ordered events, command-level logs/results, per-operation logs/events/results, and explicitly registered artifacts. The GitHub command workflow uploads this directory as an Actions artifact. Output is ignored by Git locally and is not required for command execution.
 
+## Application build output
+
+Application builds keep the deployable files in the declared `dist/` directory. The build integrity manifest is generated at `.creator-workspace/artifact.json`, alongside the application operation journal at `.creator-workspace/operations.jsonl`. Both are generated workspace metadata and are ignored by Git; the former root-level `.creator-workspace-artifact.json` name is retained in `.gitignore` only to ignore stale files from older builds.
+
+Wrangler owns its `.wrangler/` working directory, including transient `.wrangler/tmp/` files. The existing `**/.wrangler/` ignore rule covers the whole directory tree, so a second rule for `tmp` would be redundant. Keep `.wrangler` separate from the deployable `dist/` artifact.
+
 ## Results and operation journal
 
 Every operation returns a structured result with operation, application ID, profile where applicable, source revision, status, timestamps, data and normalized diagnostics. Use `--json` for compact output or `--result-file` to write a result. Results must never contain credential values.
 
 The CLI owns append-only lifecycle events at `.creator-workspace/operations.jsonl` within the application package. This is an audit/recovery record, not an automatic retry engine. Inspect the last event and confirm an operation is safe to repeat before retrying.
 
-## Preview deployment verification
+## Workspace developer shortcuts
 
-The root `scripts/verify-preview-deployments.mjs` runner performs real Preview deployments and live verification for Idea Garden and Identity Hub. It prints a numbered heading and command before every operation, marks each step as PASS or FAIL, and prints a final step summary. It passes the selected environment file to each CLI operation; the testing package selects `IDEA_GARDEN_APP_BASE_URL` or `IDENTITY_HUB_APP_BASE_URL` from the application ID for the respective live check. It installs the locked workspace graph, runs repository tests, validates packages, then runs each canonical deployment workflow. It never runs migrations and refuses a Production execution profile. The default environment file is the root `.env`; use `--env-file .env.preview` to select another existing, untracked file. The selected file is passed explicitly to both deployment commands, and the source revision is pinned.
+The root scripts in `scripts/` are local feedback-loop conveniences. They are not platform packages and do not add behavior to the `cw` CLI.
 
-Run `npm run deploy:preview:verify`, or `npm run deploy:preview:verify -- --env-file .env.preview`. Use `--skip-install` only when dependencies are already installed.
+```sh
+npm run validate:workspace
+npm run deploy:idea-garden -- --env-file .env.preview
+npm run deploy:identity-hub -- --env-file .env.preview
+```
+
+`validate:workspace` runs `npm run test:workspace` followed by `cw validate packages --all-packages`. The per-app deployment scripts each run only the selected application's canonical Preview `prepare -> deploy -> live verify` workflow. They do not install dependencies, run the other app, or run migrations. They pin the current source revision and refuse a Production execution profile.
+
+Each invocation writes a wrapper summary and its own stdout/stderr logs under `<CW_OUTPUT_DIR>/workspace-runs/`. It snapshots the observability run directory before each CLI command, then reports only newly created run folders. The report links the manifest (overall status and operation inventory), `events.jsonl` (chronological events), `command/result.json` (aggregate result), and operation result/event/stdout/stderr files. On failure it stops at the first failed step and records the diagnostic and exact log paths for sharing with a ChatGPT session.
+
+The default output directory is `.output`; set `CW_OUTPUT_DIR` in the copied `.env` or pass `--output-dir` to the scripts. Dependencies must already be installed. Use `npm ci --ignore-scripts --no-audit --no-fund` separately when the workspace dependency graph needs refreshing.
