@@ -94,7 +94,7 @@ The CLI owns append-only lifecycle events at `.creator-workspace/operations.json
 
 ## Root project commands
 
-The root scripts call the public CLI directly. There is no separate runner or shared helper layer.
+Root operational scripts are kept directly under `scripts/` without nested helper directories. The root declares `@creator-workspace/platform-cli` as a workspace dependency; npm exposes the package's `cw` bin command on the root script PATH. The small root scripts sequence root tests or pin Preview deployment arguments, while the platform CLI retains command parsing, operation orchestration, output capture and journaling.
 
 ```sh
 npm test
@@ -104,8 +104,8 @@ npm run deploy:identity-hub
 ```
 
 - `npm test` runs every root-level test directly under `tests/`.
-- `npm run validate` runs root tests followed by `cw validate packages --all-packages`.
-- Each deployment command runs only the selected app's Preview `prepare -> deploy -> live verify` workflow. The profile and `.env.preview` file are explicit in `package.json`; no extra flags are needed.
+- `npm run validate` runs root tests with a sanitized environment, then invokes `cw validate packages --all-packages`.
+- Each deployment command invokes `cw workflow deploy` for only the selected app's Preview `prepare -> deploy -> live verify` workflow. The Preview profile and `.env.preview` file are explicit in the corresponding script; no extra flags are needed.
 - Deployments do not run migrations. Dependencies must already be installed.
 - CLI run artifacts are written under `.output/runs/`.
 

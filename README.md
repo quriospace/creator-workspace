@@ -36,7 +36,7 @@ Each application is independently deployed as a Cloudflare Worker with separate 
 - [Versioning](governance/VERSIONING.md) — package and interface compatibility rules.
 - [Session playbook](governance/SESSION_PLAYBOOK.md) — task execution and documentation practices.
 
-Run `npm test` for root-level checks or `npm run validate` for root tests followed by validation of all packages. Deploy and live-verify an individual Preview app with `npm run deploy:idea-garden` or `npm run deploy:identity-hub`. These commands use `.env.preview` by default. See [Platform operations](docs/PLATFORM_OPERATIONS.md).
+Run `npm test` for root-level checks or `npm run validate` for root tests followed by validation of all packages. Deploy and live-verify an individual Preview app with `npm run deploy:idea-garden` or `npm run deploy:identity-hub`. These commands use `.env.preview`. Root operational entry points live directly under `scripts/` and invoke the installed `@creator-workspace/platform-cli` `cw` executable; the CLI package's `bin` declaration is the stable interface, not its internal file path. See [Platform operations](docs/PLATFORM_OPERATIONS.md).
 
 Optional local Git helpers are documented in [tools/local/git](tools/local/git/README.md). They are developer conveniences, not platform dependencies.
 

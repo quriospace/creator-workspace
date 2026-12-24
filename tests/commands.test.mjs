@@ -6,24 +6,37 @@ import test from "node:test";
 const root = path.resolve(import.meta.dirname, "..");
 const read = file => readFile(path.join(root, file), "utf8");
 
-test("root commands express test, validation and Preview deployment intent directly", async () => {
+test("root commands use the installed platform CLI package and flat script entry points", async () => {
   const manifest = JSON.parse(await read("package.json"));
-  assert.equal(manifest.scripts.test, "node --test tests/*.test.mjs");
-  assert.equal(
-    manifest.scripts.validate,
-    "npm test && node packages/platform/cli/bin/cw.mjs validate packages --all-packages --env-file .env.preview --output-dir .output"
-  );
-  assert.equal(
-    manifest.scripts["deploy:idea-garden"],
-    "node packages/platform/cli/bin/cw.mjs workflow deploy --app idea-garden --profile preview --env-file .env.preview --output-dir .output"
-  );
-  assert.equal(
-    manifest.scripts["deploy:identity-hub"],
-    "node packages/platform/cli/bin/cw.mjs workflow deploy --app identity-hub --profile preview --env-file .env.preview --output-dir .output"
-  );
+  assert.equal(manifest.devDependencies["@creator-workspace/platform-cli"], "^0.2.0");
+  assert.equal(manifest.scripts.validate, "node scripts/validate.mjs");
+  assert.equal(manifest.scripts["deploy:idea-garden"], "node scripts/deploy-idea-garden.mjs");
+  assert.equal(manifest.scripts["deploy:identity-hub"], "node scripts/deploy-identity-hub.mjs");
   for (const obsolete of ["test:repo", "test:workspace", "validate:repo", "validate:workspace"]) {
     assert.equal(manifest.scripts[obsolete], undefined, obsolete);
   }
+  const cli = JSON.parse(await read("packages/platform/cli/package.json"));
+  assert.equal(cli.bin.cw, "./bin/cw.mjs");
+  const scripts = await Promise.all([
+    read("scripts/validate.mjs"),
+    read("scripts/deploy-idea-garden.mjs"),
+    read("scripts/deploy-identity-hub.mjs")
+  ]);
+  assert.match(scripts[0], /npm.*test/);
+  assert.match(scripts[0], /cw.*validate.*packages.*--all-packages/);
+  assert.match(scripts[1], /workflow.*deploy.*--app.*idea-garden.*--profile.*preview/);
+  assert.match(scripts[2], /workflow.*deploy.*--app.*identity-hub.*--profile.*preview/);
+  assert.ok(scripts.every(script => /\.env\.preview/.test(script)));
+});
+
+test("root operational scripts are directly under scripts without helper subdirectories", async () => {
+  const entries = await readdir(path.join(root, "scripts"), { withFileTypes: true });
+  assert.deepEqual(entries.filter(entry => entry.isDirectory()), []);
+  assert.deepEqual(entries.filter(entry => entry.isFile()).map(entry => entry.name).sort(), [
+    "deploy-idea-garden.mjs",
+    "deploy-identity-hub.mjs",
+    "validate.mjs"
+  ]);
 });
 
 test("all root-level tests live directly in tests without category subfolders", async () => {

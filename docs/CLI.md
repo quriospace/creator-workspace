@@ -62,7 +62,7 @@ Root-level tests run with `npm test`. They are kept directly under `tests/`; pac
 
 ## Project commands
 
-The root npm scripts call the public `cw` CLI directly. No wrapper script or additional command layer is involved.
+Root operational entry points live directly under `scripts/` with no nested helper directory. The root declares `@creator-workspace/platform-cli` as a workspace dependency, so its `bin` entry exposes `cw` on the npm script PATH. The scripts invoke that package command; they do not depend on the CLI package's internal file path or duplicate its command implementation.
 
 ```sh
 npm test
@@ -72,8 +72,8 @@ npm run deploy:identity-hub
 ```
 
 - `npm test` runs the root-level test files directly under `tests/`.
-- `npm run validate` runs `npm test`, then validates all declared packages.
-- Each deployment command runs the selected app's canonical Preview `prepare -> deploy -> live verify` workflow. Both commands use `.env.preview`, specify the Preview profile explicitly, and do not run migrations.
+- `npm run validate` runs the root test suite with a sanitized environment, then validates all declared packages through `cw validate packages`.
+- Each deployment command runs the selected app's canonical Preview `prepare -> deploy -> live verify` workflow through `cw`. Both commands use `.env.preview`, specify the Preview profile explicitly, and do not run migrations.
 - The CLI captures operation output under `.output/runs/`.
 
 The root commands assume dependencies are installed. Copy `.env.sample` to `.env.preview` and replace its placeholders before running Preview commands.

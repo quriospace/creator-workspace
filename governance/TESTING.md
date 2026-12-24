@@ -45,7 +45,7 @@ Do not install provider dependencies dynamically during deployment, migration or
 
 ## Root tests
 
-All root-level tests live directly under `tests/`; there are no category subdirectories. File names describe the behavior under test, regardless of whether it covers GitHub policy, package boundaries, deployment configuration or root commands.
+All root-level tests live directly under `tests/`; there are no category subdirectories. File names describe the behavior under test, regardless of whether it covers GitHub policy, package boundaries, deployment configuration or root commands. Root operational scripts likewise live directly under `scripts/` without nested helper directories. They use the `cw` executable supplied by the root workspace dependency on `@creator-workspace/platform-cli`.
 
 Run them with:
 
