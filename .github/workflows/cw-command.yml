@@ -165,25 +165,37 @@ jobs:
               "Revision: " + process.env.SHA,
               "Result: " + (success ? "success" : "failure")
             ];
-            if(process.env.PR_NUMBER){
-              try{
+            if (process.env.PR_NUMBER) {
+              try {
                 const pr = (await github.rest.pulls.get({
                   owner: context.repo.owner,
                   repo: context.repo.repo,
                   pull_number: Number(process.env.PR_NUMBER)
                 })).data;
-                lines.push("PR HEAD changed during execution: "+(pr.head.sha!==process.env.SHA?"yes":"no"));
-              }catch(error){core.warning("Could not read the latest PR head: "+error.message);}
+                const changed = pr.head.sha !== process.env.SHA;
+                lines.push("PR HEAD changed during execution: " + (changed ? "yes" : "no"));
+              } catch (error) {
+                core.warning("Could not read the latest PR head: " + error.message);
+              }
             }
-            if(result?.operation)lines.push("Operation: "+result.operation);
-            if(result?.application?.id)lines.push("Application: "+result.application.id);
-            if(result?.data?.deployment?.url)lines.push("Deployment URL: "+result.data.deployment.url);
+            if (result?.operation) {
+              lines.push("Operation: " + result.operation);
+            }
+            if (result?.application?.id) {
+              lines.push("Application: " + result.application.id);
+            }
+            if (result?.data?.deployment?.url) {
+              lines.push("Deployment URL: " + result.data.deployment.url);
+            }
             const runUrl = context.serverUrl + "/" + context.repo.owner + "/" +
               context.repo.repo + "/actions/runs/" + context.runId;
             lines.push("Workflow run: " + runUrl);
-            await core.summary.addHeading("cw command "+(success?"succeeded":"failed")).addCodeBlock(lines.join("\n")).write();
-            if(process.env.PR_NUMBER){
-              try{
+            await core.summary
+              .addHeading("cw command " + (success ? "succeeded" : "failed"))
+              .addCodeBlock(lines.join("\n"))
+              .write();
+            if (process.env.PR_NUMBER) {
+              try {
                 const comment = [
                   "### cw command " + (success ? "succeeded" : "failed"),
                   "",
@@ -195,6 +207,12 @@ jobs:
                   issue_number: Number(process.env.PR_NUMBER),
                   body: comment
                 });
-              }catch(error){core.setFailed("Could not post the required PR result comment: "+error.message);}
+              } catch (error) {
+                core.setFailed(
+                  "Could not post the required PR result comment: " + error.message
+                );
+              }
             }
-            if(!success)core.setFailed("The platform CLI command did not complete successfully.");
+            if (!success) {
+              core.setFailed("The platform CLI command did not complete successfully.");
+            }

@@ -2,7 +2,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
 import { spawnSync } from "node:child_process";
-import { access, lstat, readFile, writeFile, unlink } from "node:fs/promises";
+import { access, lstat, readFile, writeFile, unlink, rmdir } from "node:fs/promises";
 import { resolveWithin, publishPlatformEvent } from "@creator-workspace/platform-contracts";
 
 function bindingNames(value, label) {
@@ -46,9 +46,29 @@ async function runWrangler(run, nodePath, entry, args, options, {
   return quiet ? "" : (result.stdout || "") + "\n" + (result.stderr || "");
 }
 function workerUrl(output) {
-  return output.split("\n").map(line => line.trim()).find(line => line.startsWith("https://") && line.includes(".workers.dev")) || null;
+  return output
+    .split("\n")
+    .map(line => line.trim())
+    .find(line => line.startsWith("https://") && line.includes(".workers.dev")) || null;
 }
-const FORBIDDEN_BINDINGS = new Set(["CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID", "GITHUB_TOKEN", "GH_TOKEN", "NODE_AUTH_TOKEN"]);
+
+async function removeEmptyWranglerTmp(applicationRoot) {
+  const temporaryDirectory = path.join(applicationRoot, ".wrangler", "tmp");
+  try {
+    const stat = await lstat(temporaryDirectory);
+    if (stat.isSymbolicLink() || !stat.isDirectory()) return;
+    await rmdir(temporaryDirectory);
+  } catch {
+    // A non-empty directory may belong to another active Wrangler process.
+  }
+}
+const FORBIDDEN_BINDINGS = new Set([
+  "CLOUDFLARE_API_TOKEN",
+  "CLOUDFLARE_ACCOUNT_ID",
+  "GITHUB_TOKEN",
+  "GH_TOKEN",
+  "NODE_AUTH_TOKEN"
+]);
 
 function parseJsonc(source) {
   let output = "", inString = false, escaped = false, lineComment = false, blockComment = false;
@@ -149,7 +169,9 @@ async function validateWranglerPaths(appRoot, configPath, manifest) {
     }
   }
   for (const collection of ["wasm_modules", "text_blobs", "data_blobs"]) for (const item of config[collection] || []) {
-    if (!item || typeof item.path !== "string") throw new Error("Wrangler " + collection + " entries require a relative path.");
+    if (!item || typeof item.path !== "string") {
+      throw new Error("Wrangler " + collection + " entries require a relative path.");
+    }
     const itemPath = resolveWithin(appRoot, item.path, "Wrangler " + collection + " path");
     if (!(await lstat(itemPath)).isFile()) {
       throw new Error("Wrangler " + collection + " path must be a regular file.");
@@ -201,7 +223,8 @@ export async function createDeploymentProvider({ wranglerEntry, run = spawnSync 
       ) {
         throw new Error("Cloudflare runtimeBindings must contain only variables and secrets arrays.");
       }
-      const variables = bindingNames(bindings.variables, "variables"), secrets = bindingNames(bindings.secrets, "secrets");
+      const variables = bindingNames(bindings.variables, "variables");
+      const secrets = bindingNames(bindings.secrets, "secrets");
       if ([...variables, ...secrets].some(name => FORBIDDEN_BINDINGS.has(name))) {
         throw new Error("Platform and provider credentials cannot be installed as Worker runtime bindings.");
       }
@@ -210,12 +233,16 @@ export async function createDeploymentProvider({ wranglerEntry, run = spawnSync 
       }
       const resolvedVariables = variables.map(name => {
         const value = name === "SOURCE_COMMIT" ? (sourceCommit || environment.SOURCE_COMMIT) : environment[name];
-        if (typeof value !== "string" || !value) throw new Error("Cloudflare deployment requires runtime variable " + name + ".");
+        if (typeof value !== "string" || !value) {
+          throw new Error("Cloudflare deployment requires runtime variable " + name + ".");
+        }
         return [name, value];
       });
       const resolvedSecrets = secrets.map(name => {
         const value = environment[name];
-        if (typeof value !== "string" || !value) throw new Error("Cloudflare deployment requires runtime secret " + name + ".");
+        if (typeof value !== "string" || !value) {
+          throw new Error("Cloudflare deployment requires runtime secret " + name + ".");
+        }
         return [name, value];
       });
       await access(configPath);
@@ -233,11 +260,17 @@ export async function createDeploymentProvider({ wranglerEntry, run = spawnSync 
         throw new Error("Application deployment sourceDirectories must be an array.");
       }
       await validateWranglerPaths(appRoot, configPath, applicationManifest);
-      const expectedArtifact = resolveWithin(appRoot, applicationManifest.creatorWorkspace.artifact.directory, "Artifact directory");
+      const expectedArtifact = resolveWithin(
+        appRoot,
+        applicationManifest.creatorWorkspace.artifact.directory,
+        "Artifact directory"
+      );
       if (expectedArtifact !== path.resolve(artifactDirectory)) {
         throw new Error("Cloudflare assets artifact does not match the application contract.");
       }
-      if (!(await lstat(expectedArtifact)).isDirectory()) throw new Error("Cloudflare deployment artifact must be a real directory.");
+      if (!(await lstat(expectedArtifact)).isDirectory()) {
+        throw new Error("Cloudflare deployment artifact must be a real directory.");
+      }
       const deployEnvironment = {
         PATH: environment.PATH || process.env.PATH || "",
         HOME: environment.HOME || process.env.HOME || "",
@@ -266,100 +299,104 @@ export async function createDeploymentProvider({ wranglerEntry, run = spawnSync 
         }
       });
 
-      let url = null;
-      if (dryRun) {
-        await runWrangler(
-          run,
-          process.execPath,
-          wranglerEntry,
-          [...deployArgs(configPath), "--dry-run"],
-          options,
-          { events, operationId, applicationId: application.id }
-        );
-      } else if (resolvedSecrets.length) {
-        const stagedConfigPath = path.join(
-          path.dirname(configPath),
-          "." + path.basename(configPath) + ".unpublished-" + randomUUID() + ".json"
-        );
-        const stagedConfig = createUnpublishedConfig(parseJsonc(await readFile(configPath, "utf8")));
-        await writeFile(stagedConfigPath, JSON.stringify(stagedConfig, null, 2) + "\n", { flag: "wx" });
-        try {
-          // Publish the script without public entry points before installing secrets.
+      try {
+        let url = null;
+        if (dryRun) {
           await runWrangler(
             run,
             process.execPath,
             wranglerEntry,
-            deployArgs(stagedConfigPath),
+            [...deployArgs(configPath), "--dry-run"],
             options,
             { events, operationId, applicationId: application.id }
           );
-          for (const [name, value] of resolvedSecrets) {
+        } else if (resolvedSecrets.length) {
+          const stagedConfigPath = path.join(
+            path.dirname(configPath),
+            "." + path.basename(configPath) + ".unpublished-" + randomUUID() + ".json"
+          );
+          const stagedConfig = createUnpublishedConfig(parseJsonc(await readFile(configPath, "utf8")));
+          await writeFile(stagedConfigPath, JSON.stringify(stagedConfig, null, 2) + "\n", { flag: "wx" });
+          try {
+            // Publish the script without public entry points before installing secrets.
             await runWrangler(
               run,
               process.execPath,
               wranglerEntry,
-              ["secret", "put", name, "--config", stagedConfigPath],
-              { ...options, input: value + "\n" },
-              { quiet: true, events, operationId, applicationId: application.id }
-            );
-          }
-          try {
-            const output = await runWrangler(
-              run,
-              process.execPath,
-              wranglerEntry,
-              deployArgs(configPath),
+              deployArgs(stagedConfigPath),
               options,
               { events, operationId, applicationId: application.id }
             );
-            url = workerUrl(output);
-          } catch (activationError) {
+            for (const [name, value] of resolvedSecrets) {
+              await runWrangler(
+                run,
+                process.execPath,
+                wranglerEntry,
+                ["secret", "put", name, "--config", stagedConfigPath],
+                { ...options, input: value + "\n" },
+                { quiet: true, events, operationId, applicationId: application.id }
+              );
+            }
             try {
-              await runWrangler(run, process.execPath, wranglerEntry, deployArgs(stagedConfigPath), options, {
-                quiet: true,
-                events,
-                operationId,
-                applicationId: application.id
-              });
-            } catch (rollbackError) {
+              const output = await runWrangler(
+                run,
+                process.execPath,
+                wranglerEntry,
+                deployArgs(configPath),
+                options,
+                { events, operationId, applicationId: application.id }
+              );
+              url = workerUrl(output);
+            } catch (activationError) {
+              try {
+                await runWrangler(run, process.execPath, wranglerEntry, deployArgs(stagedConfigPath), options, {
+                  quiet: true,
+                  events,
+                  operationId,
+                  applicationId: application.id
+                });
+              } catch (rollbackError) {
+                throw new Error(
+                  "Cloudflare Worker activation failed (" + activationError.message +
+                  ") and exposure rollback also failed (" + rollbackError.message +
+                  "). The Worker may remain exposed; disable its workers.dev endpoint and routes immediately.",
+                  { cause: activationError }
+                );
+              }
               throw new Error(
-                "Cloudflare Worker activation failed (" + activationError.message +
-                ") and exposure rollback also failed (" + rollbackError.message +
-                "). The Worker may remain exposed; disable its workers.dev endpoint and routes immediately.",
+                "Cloudflare Worker activation failed after secrets were installed; " +
+                "the Worker was redeployed with workers_dev and routes disabled. " +
+                activationError.message,
                 { cause: activationError }
               );
             }
-            throw new Error(
-              "Cloudflare Worker activation failed after secrets were installed; " +
-              "the Worker was redeployed with workers_dev and routes disabled. " +
-              activationError.message,
-              { cause: activationError }
-            );
+          } finally {
+            await unlink(stagedConfigPath).catch(() => {});
           }
-        } finally {
-          await unlink(stagedConfigPath).catch(() => {});
+        } else {
+          const output = await runWrangler(
+            run,
+            process.execPath,
+            wranglerEntry,
+            deployArgs(configPath),
+            options,
+            { events, operationId, applicationId: application.id }
+          );
+          url = workerUrl(output);
         }
-      } else {
-        const output = await runWrangler(
-          run,
-          process.execPath,
-          wranglerEntry,
-          deployArgs(configPath),
-          options,
-          { events, operationId, applicationId: application.id }
-        );
-        url = workerUrl(output);
+        return Object.freeze({
+          provider: "@creator-workspace/provider-cloudflare-deployment",
+          application: application.id,
+          profile: profile || null,
+          config: configPath,
+          sourceCommit: sourceCommit || environment.SOURCE_COMMIT || null,
+          url,
+          dryRun: Boolean(dryRun),
+          uploaded: !dryRun
+        });
+      } finally {
+        await removeEmptyWranglerTmp(appRoot);
       }
-      return Object.freeze({
-        provider: "@creator-workspace/provider-cloudflare-deployment",
-        application: application.id,
-        profile: profile || null,
-        config: configPath,
-        sourceCommit: sourceCommit || environment.SOURCE_COMMIT || null,
-        url,
-        dryRun: Boolean(dryRun),
-        uploaded: !dryRun
-      });
     }
   });
 }

@@ -15,10 +15,16 @@ test("root commands use the installed platform CLI package through flat operatio
   const manifest = JSON.parse(await read("package.json"));
   assert.equal(manifest.devDependencies["@creator-workspace/platform-cli"], "^0.2.0");
   assert.equal(manifest.scripts.validate, "node scripts/validate.mjs --env-file .env.preview --output-dir .output");
-  assert.equal(manifest.scripts["deploy:idea-garden"], "node scripts/deploy-idea-garden.mjs --env-file .env.preview --output-dir .output");
-  assert.equal(manifest.scripts["deploy:idea-garden:dry-run"], "node scripts/deploy-idea-garden.mjs --env-file .env.preview --output-dir .output --dry-run");
-  assert.equal(manifest.scripts["deploy:identity-hub"], "node scripts/deploy-identity-hub.mjs --env-file .env.preview --output-dir .output");
-  assert.equal(manifest.scripts["deploy:identity-hub:dry-run"], "node scripts/deploy-identity-hub.mjs --env-file .env.preview --output-dir .output --dry-run");
+  assert.equal(
+    manifest.scripts["deploy:idea-garden"],
+    "node scripts/deploy-idea-garden.mjs --env-file .env.preview --output-dir .output"
+  );
+  assert.equal(manifest.scripts["deploy:idea-garden:dry-run"], "npm run deploy:idea-garden -- --dry-run");
+  assert.equal(
+    manifest.scripts["deploy:identity-hub"],
+    "node scripts/deploy-identity-hub.mjs --env-file .env.preview --output-dir .output"
+  );
+  assert.equal(manifest.scripts["deploy:identity-hub:dry-run"], "npm run deploy:identity-hub -- --dry-run");
   for (const obsolete of ["test:repo", "test:workspace", "validate:repo", "validate:workspace"]) {
     assert.equal(manifest.scripts[obsolete], undefined, obsolete);
   }
@@ -95,14 +101,38 @@ test("application shortcuts pin Preview, environment file and source revision th
     assert.equal(step.environment.SOURCE_COMMIT, "abc123");
     assert.equal(step.environment.CW_OUTPUT_DIR, ".output");
     assert.equal(step.observability, true);
-    const dryRun = (app === "idea-garden" ? createGardenDeploymentStep(environment, { ...options, dryRun: true }) : createIdentityDeploymentStep(environment, { ...options, dryRun: true }));
+    const dryRunOptions = { ...options, dryRun: true };
+    const dryRun = app === "idea-garden"
+      ? createGardenDeploymentStep(environment, dryRunOptions)
+      : createIdentityDeploymentStep(environment, dryRunOptions);
     assert.ok(dryRun.args.includes("--dry-run"));
   }
 });
 
 test("shortcut options support package defaults and command-line overrides", () => {
-  assert.deepEqual(parseShortcutOptions(["--env-file", ".env.preview", "--output-dir", ".output", "--dry-run"], { allowDryRun: true }), { outputDirectory: ".output", envFile: ".env.preview", dryRun: true });
-  assert.deepEqual(parseShortcutOptions(["--env-file", ".env.preview", "--output-dir", ".output", "--output-dir", ".output/custom"]), { outputDirectory: ".output/custom", envFile: ".env.preview", dryRun: false });
+  assert.deepEqual(
+    parseShortcutOptions(
+      ["--env-file", ".env.preview", "--output-dir", ".output", "--dry-run"],
+      { allowDryRun: true }
+    ),
+    {
+      outputDirectory: ".output",
+      envFile: ".env.preview",
+      dryRun: true
+    }
+  );
+  assert.deepEqual(
+    parseShortcutOptions([
+      "--env-file", ".env.preview",
+      "--output-dir", ".output",
+      "--output-dir", ".output/custom"
+    ]),
+    {
+      outputDirectory: ".output/custom",
+      envFile: ".env.preview",
+      dryRun: false
+    }
+  );
   assert.throws(() => parseShortcutOptions(["--dry-run"]), /Unknown shortcut option/);
   assert.throws(() => parseShortcutOptions(["--output-dir"]), /requires a value/);
 });
@@ -138,11 +168,20 @@ test("runner records redacted step output and inspects only new CLI observabilit
         { label: "CLI validation", command: "cw", args: ["validate", "packages"], observability: true }
       ],
       execute: async command => {
-        if (command === "npm") return { status: 0, stdout: "API_TOKEN=sensitive-value\nroot tests passed\n", stderr: "" };
+        if (command === "npm") {
+          return {
+            status: 0,
+            stdout: "API_TOKEN=sensitive-value\\nroot tests passed\\n",
+            stderr: ""
+          };
+        }
         const run = path.join(outputRoot, "runs", "new-run");
         await mkdir(path.join(run, "command"), { recursive: true });
         await mkdir(path.join(run, "operations", "op-1"), { recursive: true });
-        await writeFile(path.join(run, "manifest.json"), JSON.stringify({ status: "success", command: "validate packages" }));
+        await writeFile(
+          path.join(run, "manifest.json"),
+          JSON.stringify({ status: "success", command: "validate packages" })
+        );
         await writeFile(path.join(run, "command", "result.json"), "{}");
         await writeFile(path.join(run, "command", "stdout.log"), "redacted CLI output\n");
         await writeFile(path.join(run, "command", "stderr.log"), "");
@@ -232,7 +271,11 @@ test("Preview environment template and ignore rules agree", async () => {
   assert.match(sample, /^# Copy this file to \.env\.preview/m);
   assert.match(sample, /^# Keep \.env\.preview untracked\./m);
   assert.match(sample, /^CW_OUTPUT_DIR=\.output$/m);
-  for (const required of ["node_modules/", "dist/", ".wrangler/", ".dev.vars", ".env", ".env.*", "!.env.sample", ".creator-workspace/", ".output/"]) {
+  const requiredIgnores = [
+    "node_modules/", "dist/", ".wrangler/", ".dev.vars", ".env", ".env.*",
+    "!.env.sample", ".creator-workspace/", ".output/"
+  ];
+  for (const required of requiredIgnores) {
     assert.ok(ignore.includes(required), "missing ignore rule: " + required);
   }
 });
