@@ -7,7 +7,7 @@ import { deployApplication } from "@creator-workspace/platform-deployment";
 import { runLocalTests, runLiveTests } from "@creator-workspace/platform-testing";
 import { runMigrations } from "@creator-workspace/platform-migrations";
 import { appendOperationEvent } from "../operation-journal.mjs";
-import { outputOperationSummary, safeMessage, writeResult } from "../runtime.mjs";
+import { output, outputOperationSummary, safeMessage, writeResult } from "../runtime.mjs";
 
 async function recordOperationEvent({
   application, operation, operationId, phase, result, error,
