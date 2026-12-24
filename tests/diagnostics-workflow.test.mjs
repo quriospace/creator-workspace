@@ -12,7 +12,10 @@ async function fixture() {
   const run = path.join(root, "runs", "run-1");
   await mkdir(path.join(run, "command"), { recursive: true });
   await writeFile(path.join(run, "manifest.json"), JSON.stringify({ storageErrors: [], eventCount: 2, status: "success" }));
-  await writeFile(path.join(run, "events.jsonl"), [\n    { type: "operation.started" },\n    { type: "command.completed", data: { status: "success" } }\n  ].map(event => JSON.stringify(event)).join("\\n") + "\\n");
+  await writeFile(path.join(run, "events.jsonl"), [
+    { type: "operation.started" },
+    { type: "command.completed", data: { status: "success" } }
+  ].map(event => JSON.stringify(event)).join("\n") + "\n");
   await writeFile(path.join(run, "command/stdout.log"), "started\n");
   await writeFile(path.join(run, "command/stderr.log"), "");
   return { root, run };
