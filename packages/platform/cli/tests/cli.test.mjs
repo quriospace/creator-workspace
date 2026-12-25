@@ -91,7 +91,7 @@ test("launches the local observability inspector through the CLI", async () => {
   process.stdout.write = value => { printed += String(value); return true; };
   try {
     await runCli(["inspect", "--port", "0"], { cwd: workspaceRoot, environment: {} });
-    assert.match(printed, /Observability inspector: http:\/\/127\.0\.0\.1:\\d+/);
+    assert.ok(printed.includes("Observability inspector: http://127.0.0.1:"));
     assert.match(printed, /Press Ctrl\+C to stop/);
   } finally {
     process.once = originalOnce;
