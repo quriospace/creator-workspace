@@ -14,8 +14,8 @@ export function extendWorkspaceLockfile({ packageJson, lockfile, appId }) {
   }
   const workspacePath = "packages/apps/" + appId;
   const packageName = packageJson.name;
-  if (typeof packageName !== "string" || !/^@[^/]+\/app-[a-z][a-z0-9-]*$/.test(packageName)) {
-    throw new Error("The app package name must use the @scope/app-<id> convention.");
+  if (packageName !== "@creator-workspace/app-" + appId) {
+    throw new Error("The app package name must be @creator-workspace/app-" + appId + ".");
   }
   const packageEntry = { name: packageName, version: packageJson.version };
   for (const field of ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"]) {

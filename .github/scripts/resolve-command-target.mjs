@@ -1,5 +1,3 @@
-import assert from "node:assert/strict";
-
 export function normalizeCommand(value) {
   const command = String(value ?? "").trim();
   if (!command || /[\r\n]/.test(command)) {
@@ -48,8 +46,7 @@ export function resolveCommandTarget({ eventName, payload, context, commandInput
       prNumber = String(pullRequest.number ?? payload.issue.number);
       break;
     }
-    case "pull_request":
-    case "pull_request_target": {
+    case "pull_request": {
       const head = payload?.pull_request?.head;
       if (!head) throw new Error("Could not resolve the pull request head from the event payload.");
       repository = repositoryName(head.repo?.full_name);
@@ -63,9 +60,9 @@ export function resolveCommandTarget({ eventName, payload, context, commandInput
       break;
     }
     default:
-      throw new Error("Unsupported workflow event '" + eventName + "'. Supported events are issue_comment, pull_request, pull_request_target and workflow_dispatch.");
+      throw new Error("Unsupported workflow event '" + eventName + "'. Supported events are issue_comment, pull_request and workflow_dispatch.");
   }
 
-  assert.ok(repository && sha);
+  if (!repository || !sha) throw new Error("Could not resolve an application repository and revision.");
   return { commandText: normalizeCommand(commandValue), repository, sha, prNumber };
 }

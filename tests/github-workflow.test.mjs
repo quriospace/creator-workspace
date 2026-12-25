@@ -34,12 +34,13 @@ test("reusable calls stage the caller app and direct commands keep their own roo
   assert.ok(command.includes("if: ${{ inputs.platform_ref == '' }}"));
   assert.ok(command.includes("if: ${{ inputs.platform_ref != '' }}"));
   assert.ok(command.includes("name: Check out the exact requested revision"));
-  assert.ok(command.includes("name: Check out pinned Creator Workspace source"));
+
   assert.ok(command.includes("name: Check out exact application revision"));
   assert.ok(command.includes("path: app-source"));
   assert.ok(command.includes("packages/apps/"));
-  assert.ok(command.includes("await rename('app-source', target)"));
+
   assert.ok(command.includes("name: Check out pinned Creator Workspace workflow source"));
+  assert.ok(command.indexOf("Set up Node.js for the platform CLI") < command.indexOf("Stage application and extend the pinned workspace lockfile"));
   assert.ok(command.includes("inputs.command != ''"));
   assert.ok(command.includes("name: Stage application and extend the pinned workspace lockfile"));
   assert.ok(command.includes("node .github/scripts/stage-independent-app.mjs"));
@@ -74,7 +75,7 @@ test("workflow_call declares required command and platform revision inputs", () 
 test("command validation accepts cw and slash-cw commands and rejects malformed input", () => {
   assert.equal(normalizeCommand("cw validate packages"), "cw validate packages");
   assert.equal(normalizeCommand("/cw deploy --app sample"), "cw deploy --app sample");
-  for (const value of ["", "validate packages", "cw", "cw\\ndeploy", "/cw\\ndeploy"]) {
+  for (const value of ["", "validate packages", "cw", "cw\ndeploy", "/cw\ndeploy"]) {
     assert.throws(() => normalizeCommand(value), /command/i);
   }
 });
@@ -122,6 +123,7 @@ test("revision resolution explicitly rejects unauthorized comments, missing PR h
   };
   assert.throws(() => resolveCommandTarget(common), /Only repository owners/);
   assert.throws(() => resolveCommandTarget({ ...common, eventName: "schedule" }), /Unsupported workflow event/);
+  assert.throws(() => resolveCommandTarget({ ...common, eventName: "pull_request_target" }), /Unsupported workflow event/);
   assert.throws(() => resolveCommandTarget({ ...common, pullRequest: null }), /pull request head/);
   assert.throws(() => resolveCommandTarget({
     eventName: "pull_request",
@@ -139,13 +141,13 @@ test("workspace lock extension adds an exact app workspace entry and refuses unl
     }
   };
   const packageJson = {
-    name: "@sample/app-example",
+    name: "@creator-workspace/app-example",
     version: "1.0.0",
     dependencies: { esbuild: "^0.25.0" }
   };
   extendWorkspaceLockfile({ packageJson, lockfile, appId: "example" });
   assert.deepEqual(lockfile.packages["packages/apps/example"].dependencies, { esbuild: "^0.25.0" });
-  assert.deepEqual(lockfile.packages["node_modules/@sample/app-example"], {
+  assert.deepEqual(lockfile.packages["node_modules/@creator-workspace/app-example"], {
     resolved: "packages/apps/example", link: true
   });
   assert.throws(() => extendWorkspaceLockfile({

@@ -93,15 +93,15 @@ jobs:
           ref: ${{ steps.target.outputs.sha }}
           path: app-source
           persist-credentials: false
+      - name: Set up Node.js for the platform CLI
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - name: Stage application and extend the pinned workspace lockfile
         if: ${{ inputs.platform_ref != '' }}
         env:
           PLATFORM_REF: ${{ inputs.platform_ref }}
         run: node .github/scripts/stage-independent-app.mjs --source app-source --platform-ref "$PLATFORM_REF"
-      - name: Set up Node.js for the platform CLI
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
       - name: Install the locked workspace dependency graph
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Let the platform CLI parse the command and resolve its application dependencies
