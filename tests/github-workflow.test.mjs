@@ -30,8 +30,8 @@ test("GitHub workflow retains authorization, exact checkout, permissions and env
   for (const pattern of [
     /commentAuthorAssociation/,
     /OWNER.*MEMBER.*COLLABORATOR/s,
-    /pr\.head\.repo\?\.full_name !== context\.repo\.owner/,
-    /sha = pr\.head\.sha/,
+    /pullRequest\.head\.repo\?\.full_name !== context\.repo\.owner/,
+    /sha = pullRequest\.head\.sha/,
     /sha = context\.sha/,
     /contents: read/,
     /issues: write/,
@@ -75,13 +75,12 @@ test("GitHub workflow executes the requested command and retains diagnostics wit
   assert.match(command, /retention-days: 14/);
 });
 
-
 test("workflow delegates JavaScript behavior to versioned platform scripts", () => {
   const command = workflow();
-  assert.match(command, /resolve-command\\.mjs/);
-  assert.match(command, /prepare-workspaces\\.mjs/);
-  assert.match(command, /publish-command\\.mjs/);
-  assert.doesNotMatch(command, /const repo =|spawnSync\\(|Buffer\\.from\\(|github\\.rest\\.issues\\.createComment/);
+  assert.match(command, /resolve-command\.mjs/);
+  assert.match(command, /prepare-workspaces\.mjs/);
+  assert.match(command, /publish-command\.mjs/);
+  assert.doesNotMatch(command, /const repo =|spawnSync\(|Buffer\.from\(|github\\.rest\\.issues\\.createComment/);
 });
 
 test("command report separates operation success from diagnostics retention", async () => {
