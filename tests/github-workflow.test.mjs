@@ -27,10 +27,19 @@ test("GitHub workflow retains authorization, exact checkout, permissions and env
   for (const pattern of [/author_association/, /OWNER.*MEMBER.*COLLABORATOR/s, /repository !== context\.repo\.owner/, /sha = pr\.head\.sha/, /sha = context\.sha/, /contents: read/, /issues: write/, /pull-requests: write/, /actions\/checkout@v4/, /persist-credentials: false/, /PREFERRED_RUNNER/, /Development/, /Production/]) assert.match(command, pattern);
 });
 
-test("the reusable workflow stages the caller app into the existing npm workspace", () => {
+test("reusable calls stage the caller app and direct commands keep their own root checkout", () => {
   const command = workflow();
-  for (const pattern of [/platform_ref:/, /github\.event_name == 'workflow_call'/, /path: app-source/, /packages\/apps\//, /await rename\('app-source', target\)/, /npm install --ignore-scripts --no-audit --no-fund --package-lock=false/, /npm ci --ignore-scripts --no-audit --no-fund/]) assert.match(command, pattern);
-  assert.doesNotMatch(command, /source_mode|prepare-independent-app|\.platform\/|steps\.workspace/);
+  assert.ok(command.includes("if: ${{ inputs.platform_ref == '' }}"));
+  assert.ok(command.includes("if: ${{ inputs.platform_ref != '' }}"));
+  assert.ok(command.includes("name: Check out the exact requested revision"));
+  assert.ok(command.includes("name: Check out pinned Creator Workspace source"));
+  assert.ok(command.includes("name: Check out exact application revision"));
+  assert.ok(command.includes("path: app-source"));
+  assert.ok(command.includes("packages/apps/"));
+  assert.ok(command.includes("await rename('app-source', target)"));
+  assert.ok(command.includes("npm install --ignore-scripts --no-audit --no-fund --package-lock=false"));
+  assert.ok(command.includes("npm ci --ignore-scripts --no-audit --no-fund"));
+  assert.doesNotMatch(command, /github\.event_name == 'workflow_call'|source_mode|prepare-independent-app|\.platform\/|steps\.workspace/);
 });
 
 test("GitHub workflow executes the requested command and retains diagnostics without a redundant download", () => {
