@@ -166,7 +166,7 @@ test("app staging validates platform pin and updates the workspace lockfile befo
     await mkdir(sourceDirectory, { recursive: true });
     await mkdir(path.join(workspaceRoot, "packages", "apps"), { recursive: true });
     await writeFile(path.join(sourceDirectory, "package.json"), JSON.stringify({
-      name: "@sample/app-example", version: "1.0.0",
+      name: "@creator-workspace/app-example", version: "1.0.0",
       creatorWorkspace: { contractVersion: 2, id: "example" },
       dependencies: { esbuild: "^0.25.0" }
     }));
@@ -184,7 +184,7 @@ test("app staging validates platform pin and updates the workspace lockfile befo
     assert.equal(await readFile(path.join(workspaceRoot, "packages/apps/example/package.json"), "utf8") !== "", true);
     const lock = JSON.parse(await readFile(path.join(workspaceRoot, "package-lock.json"), "utf8"));
     assert.ok(lock.packages["packages/apps/example"]);
-    assert.ok(lock.packages["node_modules/@sample/app-example"].link);
+    assert.ok(lock.packages["node_modules/@creator-workspace/app-example"].link);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
