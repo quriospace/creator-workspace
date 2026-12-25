@@ -54,9 +54,9 @@ test("the reusable workflow checks out and installs every registered workspace",
     "manifest.creatorWorkspace?.workspaces",
     "source.repository",
     "source.ref",
-    '"clone", "--no-checkout"',
-    '"ci", "--ignore-scripts"',
-    '"install", "--ignore-scripts"',
+    '"clone"',
+    '"ci"',
+    '"install"',
     "packages/platform/cli/bin/cw.mjs"
   ]) assert.ok((command + prepare).includes(fragment), "missing reusable workflow fragment: " + fragment);
   assert.doesNotMatch(command, /platformRef|platformPath/);
@@ -73,6 +73,15 @@ test("GitHub workflow executes the requested command and retains diagnostics wit
   assert.match(command, /include-hidden-files: true/);
   assert.match(command, /if-no-files-found: error/);
   assert.match(command, /retention-days: 14/);
+});
+
+
+test("workflow delegates JavaScript behavior to versioned platform scripts", () => {
+  const command = workflow();
+  assert.match(command, /resolve-command\\.mjs/);
+  assert.match(command, /prepare-workspaces\\.mjs/);
+  assert.match(command, /publish-command\\.mjs/);
+  assert.doesNotMatch(command, /const repo =|spawnSync\\(|Buffer\\.from\\(|github\\.rest\\.issues\\.createComment/);
 });
 
 test("command report separates operation success from diagnostics retention", async () => {
@@ -102,8 +111,7 @@ test("only command execution receives deployment and database credentials", () =
   assert.match(source(".github/scripts/publish-command.mjs"), /github\.rest\.issues\.createComment/);
 });
 
-
-test"command reporting accepts application-list results without operation status and enforces operation results", async () => {
+test("command reporting accepts application-list results without operation status and enforces operation results", async () => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "cw-command-report-"));
   const resultFile = path.join(directory, "result.json");
   const outcomes = {

@@ -59,6 +59,7 @@ jobs:
           script: |
             const { resolveCommand } = await import(`${process.env.CW_PLATFORM}/.github/scripts/resolve-command.mjs`);
             await resolveCommand({ github, context, core, env: process.env });
+
       - name: Check out caller workspace
         uses: actions/checkout@v4
         with:
@@ -78,6 +79,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.CREATOR_WORKSPACE_READ_TOKEN || secrets.GITHUB_TOKEN }}
           PRIMARY: workspaces/${{ steps.target.outputs.repo_name }}
         run: node "$CW_PLATFORM/.github/scripts/prepare-workspaces.mjs"
+
       - name: Prepare command
         id: prepare
         working-directory: ${{ steps.workspaces.outputs.primary }}
