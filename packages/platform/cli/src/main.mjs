@@ -159,7 +159,7 @@ export async function runCli(argv = process.argv.slice(2), { cwd = process.cwd()
         cwd,
         baseEnvironment
       });
-      const context = await createCommandEvents(parsed, applicationDirectory || cwd, environment);
+      const context = await createCommandEvents(parsed, cwd, environment);
       const unsubscribe = context.events.subscribe(event => renderPlatformEvent(event, parsed.options.json));
       try {
         const result = await runValidationCommand({
@@ -202,7 +202,7 @@ export async function runCli(argv = process.argv.slice(2), { cwd = process.cwd()
       baseEnvironment
     });
     parsed = applyExecutionProfile(parsed, environment);
-    const context = await createCommandEvents(parsed, cwd, environment);
+    const context = await createCommandEvents(parsed, applicationDirectory || cwd, environment);
     const unsubscribe = context.events.subscribe(event => renderPlatformEvent(event, parsed.options.json));
     try {
       const result = await runOperationCommand({

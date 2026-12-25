@@ -31,7 +31,7 @@ export function parseArguments(argv) {
   }
 
   const allowed = {
-    apps: mode === "list" ? ["json", "output-dir"] : mode === "resolve" ? ["app", "app-dir", "json", "require-migrations", "output-dir"] : null,
+    apps: mode === "list" ? ["json", "output-dir"] : mode === "resolve" ? ["app", "json", "require-migrations", "output-dir"] : null,
     validate: ["group", "package", "contracts-only", "json", "skip-dependents", "result-file", "env-file", "output-dir"],
     build: ["app", "app-dir", "all", "json", "result-file", "env-file", "output-dir"],
     test: ["app", "app-dir", "all", "json", "result-file", "env-file", "output-dir"],
@@ -58,8 +58,8 @@ export function parseArguments(argv) {
   if (command === "validate" && mode !== "packages") {
     throw new Error("Validation command must be packages.");
   }
-  if (command === "apps" && mode === "resolve" && !options.app && !options["app-dir"]) {
-    throw new Error("Application resolution requires --app or --app-dir.");
+  if (command === "apps" && mode === "resolve" && !options.app) {
+    throw new Error("Application resolution requires --app.");
   }
   if (options.app && options["app-dir"]) throw new Error("Use either --app or --app-dir, not both.");
   if (options.all && options["app-dir"]) throw new Error("Use either --all or --app-dir, not both.");
