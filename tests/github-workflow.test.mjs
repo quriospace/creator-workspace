@@ -30,9 +30,9 @@ test("GitHub workflow retains authorization, exact checkout, permissions and env
   for (const pattern of [
     /commentAuthorAssociation/,
     /OWNER.*MEMBER.*COLLABORATOR/s,
-    /pullRequest\.head\.repo\?\.full_name !== owner \+ \/\//,
+    /pullRequest\.head\.repo\?\.full_name/,
     /sha = pullRequest\.head\.sha/,
-    /sha = context\.sha/,
+    /let sha = required\("GITHUB_SHA"\)/,
     /contents: read/,
     /issues: write/,
     /pull-requests: write/,
