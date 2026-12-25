@@ -37,7 +37,7 @@ test("reusable calls stage the caller app and direct commands keep their own roo
 
   assert.ok(command.includes("name: Check out exact application revision"));
   assert.ok(command.includes("path: app-source"));
-  assert.ok(command.includes("packages/apps/"));
+  assert.ok(source(".github/scripts/stage-independent-app.mjs").includes('"packages/apps/"'));
 
   assert.ok(command.includes("name: Check out pinned Creator Workspace workflow source"));
   assert.ok(command.indexOf("Set up Node.js for the platform CLI") < command.indexOf("Stage application and extend the pinned workspace lockfile"));
