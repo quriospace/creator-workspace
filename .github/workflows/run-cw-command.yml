@@ -48,18 +48,17 @@ jobs:
 
       - name: Resolve caller revision
         id: target
-        uses: actions/github-script@v7
         env:
           CW_PLATFORM: ${{ github.workspace }}/.cw-platform
           COMMAND: ${{ inputs.command }}
           EVENT_NAME: ${{ inputs.eventName }}
           PR_NUMBER: ${{ inputs.pullRequestNumber }}
           ASSOCIATION: ${{ inputs.commentAuthorAssociation }}
-        with:
-          script: |
-            const { resolveCommand } = await import(`${process.env.CW_PLATFORM}/.github/scripts/resolve-command.mjs`);
-            await resolveCommand({ github, context, core, env: process.env });
-
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_API_URL: ${{ github.api_url }}
+        run: node "$CW_PLATFORM/.github/scripts/resolve-command.mjs"
       - name: Check out caller workspace
         uses: actions/checkout@v4
         with:
@@ -164,13 +163,12 @@ jobs:
 
       - name: Publish result
         if: always()
-        uses: actions/github-script@v7
         env:
           CW_PLATFORM: ${{ github.workspace }}/.cw-platform
           REPORT_FILE: ${{ runner.temp }}/cw-command-report.json
           PR_NUMBER: ${{ steps.target.outputs.pr_number }}
           SHA: ${{ steps.target.outputs.sha }}
-        with:
-          script: |
-            const { publishCommand } = await import(`${process.env.CW_PLATFORM}/.github/scripts/publish-command.mjs`);
-            await publishCommand({ github, context, core, env: process.env });
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_API_URL: ${{ github.api_url }}
+        run: node "$CW_PLATFORM/.github/scripts/publish-command.mjs"

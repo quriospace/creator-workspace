@@ -30,7 +30,7 @@ test("GitHub workflow retains authorization, exact checkout, permissions and env
   for (const pattern of [
     /commentAuthorAssociation/,
     /OWNER.*MEMBER.*COLLABORATOR/s,
-    /pullRequest\.head\.repo\?\.full_name !== context\.repo\.owner/,
+    /pullRequest\.head\.repo\?\.full_name !== owner \+ \/\//,
     /sha = pullRequest\.head\.sha/,
     /sha = context\.sha/,
     /contents: read/,
@@ -80,7 +80,7 @@ test("workflow delegates JavaScript behavior to versioned platform scripts", () 
   assert.match(command, /resolve-command\.mjs/);
   assert.match(command, /prepare-workspaces\.mjs/);
   assert.match(command, /publish-command\.mjs/);
-  assert.doesNotMatch(command, /const repo =|spawnSync\(|Buffer\.from\(|github\\.rest\\.issues\\.createComment/);
+  assert.doesNotMatch(command, /const repo =|spawnSync\(|Buffer\.from\(|github-script/);
 });
 
 test("command report separates operation success from diagnostics retention", async () => {
@@ -107,7 +107,7 @@ test("only command execution receives deployment and database credentials", () =
   assert.match(execute, /CLOUDFLARE_API_TOKEN: \$\{\{ secrets\.CLOUDFLARE_API_TOKEN \}\}/);
   assert.match(execute, /SUPABASE_SERVICE_ROLE_KEY: \$\{\{ secrets\.SUPABASE_SERVICE_ROLE_KEY \}\}/);
   assert.match(execute, /DATA_DATABASE_URL: \$\{\{ secrets\.DATA_DATABASE_URL \}\}/);
-  assert.match(source(".github/scripts/publish-command.mjs"), /github\.rest\.issues\.createComment/);
+  assert.match(source(".github/scripts/publish-command.mjs"), /\/issues\//);
 });
 
 test("command reporting accepts application-list results without operation status and enforces operation results", async () => {

@@ -1,34 +1,65 @@
-export async function resolveCommand({ github, context, core, env = process.env }) {
-  const repository = { owner: context.repo.owner, repo: context.repo.repo };
-  let sha = context.sha;
-  let pullRequestNumber = "";
-  let command = String(env.COMMAND || "").trim();
+import { appendFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
 
-  if (env.EVENT_NAME === "issue_comment") {
-    if (!["OWNER", "MEMBER", "COLLABORATOR"].includes(env.ASSOCIATION)) {
-      throw new Error("Only repository owners, members and collaborators may run PR commands.");
-    }
+function required(name) {
+  const value = process.env[name];
+  if (!value) throw new Error(name + " is required.");
+  return value;
+}
 
-    const pullRequest = (
-      await github.rest.pulls.get({
-        ...repository,
-        pull_number: Number(env.PR_NUMBER),
-      })
-    ).data;
+async function getPullRequest(owner, repository, number) {
+  const response = await fetch(
+    required("GITHUB_API_URL") + "/repos/" + owner + "/" + repository + "/pulls/" + number,
+    {
+      headers: {
+        Accept: "application/vnd.github+json",
+        Authorization: "Bearer " + required("GITHUB_TOKEN"),
+        "X-GitHub-Api-Version": "2022-11-28",
+      },
+    },
+  );
+  if (!response.ok) throw new Error("Could not resolve pull request: HTTP " + response.status);
+  return response.json();
+}
 
-    if (pullRequest.head.repo?.full_name !== context.repo.owner + "/" + context.repo.repo) {
-      throw new Error("PR commands are limited to pull requests whose head branch is in this repository.");
-    }
+const [owner, repository] = required("GITHUB_REPOSITORY").split("/");
+if (!owner || !repository) throw new Error("GITHUB_REPOSITORY must be owner/repository.");
 
-    sha = pullRequest.head.sha;
-    pullRequestNumber = String(pullRequest.number);
+let sha = required("GITHUB_SHA");
+let pullRequestNumber = "";
+let command = String(process.env.COMMAND || "").trim();
+
+if (process.env.EVENT_NAME === "issue_comment") {
+  if (!["OWNER", "MEMBER", "COLLABORATOR"].includes(process.env.ASSOCIATION)) {
+    throw new Error("Only repository owners, members and collaborators may run PR commands.");
   }
 
-  if (command.startsWith("/cw ")) command = "cw " + command.slice(4);
-  if (!command.startsWith("cw ")) throw new Error("Commands must start with cw.");
+  const pullRequest = await getPullRequest(owner, repository, Number(required("PR_NUMBER")));
+  if (pullRequest.head.repo?.full_name !== owner + "/" + repository) {
+    throw new Error("PR commands are limited to pull requests whose head branch is in this repository.");
+  }
 
-  core.setOutput("sha", sha);
-  core.setOutput("command", command);
-  core.setOutput("pr_number", pullRequestNumber);
-  core.setOutput("repo_name", context.repo.repo);
+  sha = pullRequest.head.sha;
+  pullRequestNumber = String(pullRequest.number);
 }
+
+if (command.startsWith("/cw ")) command = "cw " + command.slice(4);
+if (!command.startsWith("cw ")) throw new Error("Commands must start with cw.");
+
+const delimiter = "CW_COMMAND_" + randomUUID();
+await appendFile(
+  required("GITHUB_OUTPUT"),
+  "sha=" +
+    sha +
+    "\npr_number=" +
+    pullRequestNumber +
+    "\nrepo_name=" +
+    repository +
+    "\ncommand<<" +
+    delimiter +
+    "\n" +
+    command +
+    "\n" +
+    delimiter +
+    "\n",
+);
