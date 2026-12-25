@@ -16,8 +16,7 @@ Use the root `package.json` and its `creatorWorkspace` property. The following s
 {
   "creatorWorkspace": {
     "contractVersion": 1,
-    "workspaces": ["../creator-workspace"],
-    "applications": { "roots": ["apps"] }
+    "workspaces": [".creator-workspace"]
   }
 }
 ```
@@ -32,24 +31,26 @@ Use the root `package.json` and its `creatorWorkspace` property. The following s
 
 ## Expected behavior
 
-Given an independent workspace:
+A standalone workspace follows the same application layout as Creator Workspace:
 
 ```text
-independent-workspace/
+standalone-workspace/
 ├── package.json
-└── apps/
-    ├── app-one/
-    └── app-two/
+├── .creator-workspace/       # pinned Creator Workspace checkout; ignored by Git
+└── packages/
+    └── apps/
+        ├── app-one/
+        └── app-two/
 ```
 
-and a reference to `../creator-workspace`, which contains `packages/apps/idea-garden` and `packages/apps/identity-hub`:
+The standalone root registers `.creator-workspace` in its `creatorWorkspace.workspaces` array. Creator Workspace itself contributes its own `packages/apps` applications. No application source is copied into the Creator Workspace checkout.
 
 | CLI working directory | Applications discovered |
 | --- | --- |
-| `creator-workspace` | `idea-garden`, `identity-hub` |
-| `independent-workspace` | `app-one`, `app-two`, `idea-garden`, `identity-hub` |
+| `creator-workspace` | its own `packages/apps` applications |
+| `standalone-workspace` | its own apps plus `.creator-workspace/packages/apps` apps |
 
-The relationship is directional: the independent workspace registers Creator Workspace. Running from Creator Workspace does not discover the independent workspace unless Creator Workspace also registers it.
+The relationship is directional: the standalone workspace registers Creator Workspace. Running from Creator Workspace does not discover the standalone workspace unless Creator Workspace also registers it.
 
 The existing commands use the combined registry:
 

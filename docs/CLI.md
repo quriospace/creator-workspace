@@ -61,28 +61,26 @@ The selector can be an application ID or a path relative to any registered works
 
 A workspace declares its configuration in the `creatorWorkspace` property of its root `package.json`. The object requires `contractVersion: 1`; additional workspace paths are relative to the declaring workspace. Each registered workspace uses its own `applications.roots` setting, or the default `packages/apps` and `apps` roots when omitted. Workspace declarations are followed transitively, with repeated roots and cycles deduplicated.
 
-For example, an independent workspace can include the Creator Workspace checkout while retaining its own `apps/` directory:
+A standalone workspace uses the same application layout as Creator Workspace and registers the pinned checkout:
 
 ```json
 {
   "creatorWorkspace": {
     "contractVersion": 1,
-    "workspaces": ["../creator-workspace"],
-    "applications": { "roots": ["apps"] }
+    "workspaces": [".creator-workspace"]
   }
 }
 ```
 
-Run the CLI from that workspace:
+Keep the CLI working directory at the standalone root and invoke the CLI from the checkout:
 
 ```sh
-cw apps list
-cw build --all
-cw build --app app-one
-cw test --app idea-garden
+node .creator-workspace/packages/platform/cli/bin/cw.mjs apps list
+node .creator-workspace/packages/platform/cli/bin/cw.mjs build --all
+node .creator-workspace/packages/platform/cli/bin/cw.mjs test --app idea-garden
 ```
 
-The independent workspace contributes its own apps; the referenced Creator Workspace contributes its apps. Running from Creator Workspace alone discovers only its own apps unless it also declares the independent workspace. Duplicate application IDs across registered workspaces are rejected. The CLI reports each app's workspace and path.
+The standalone workspace contributes its own `packages/apps` applications; the referenced Creator Workspace contributes its applications. Running from Creator Workspace alone discovers only its own apps unless it also registers the standalone workspace. Duplicate application IDs across registered workspaces are rejected. The CLI reports each app's workspace and path.
 
 Package validation remains scoped to the CLI's current workspace; registering an additional workspace does not merge its platform package-validation graph or install dependencies. Apps resolve providers and capabilities through their own declared package dependencies and installed package graph. The platform CLI/package distribution requirement for independent installations remains separate.
 

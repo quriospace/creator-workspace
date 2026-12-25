@@ -163,7 +163,9 @@ export async function runOperationCommand({ parsed, workspaceRoot, environment, 
   const options = {
     applicationDirectory: app.root,
     profile,
-    artifactDirectory: parsed.options.artifact ? path.resolve(applicationDirectory || workspaceRoot, parsed.options.artifact) : app.artifactDirectory,
+    artifactDirectory: parsed.options.artifact
+      ? resolveArtifactDirectory(app.root, parsed.options.artifact)
+      : app.artifactDirectory,
     environment,
     sourceCommit
   };
