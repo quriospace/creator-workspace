@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { parseArguments } from "../src/cli.mjs";
 import { runCli } from "../src/main.mjs";
 import { outputOperationSummary, outputValidationSummary } from "../src/runtime.mjs";
+import { resolveArtifactDirectory } from "../src/commands/operations.mjs";
 
 test("thin executable delegates to an importable CLI entrypoint", () => {
   assert.equal(typeof runCli, "function");
@@ -260,4 +261,12 @@ test("direct profile-sensitive commands reject a profile that conflicts with the
     process.exitCode = previous;
     await rm(workspaceRoot, { recursive: true, force: true });
   }
+});
+
+
+test("explicit artifact paths resolve against the selected application root", () => {
+  const appRoot = path.resolve("/tmp/registered-workspaces/apps/example");
+  assert.equal(resolveArtifactDirectory(appRoot, "artifacts/site"), path.join(appRoot, "artifacts/site"));
+  assert.equal(resolveArtifactDirectory(appRoot, "/tmp/shared/artifact"), path.resolve("/tmp/shared/artifact"));
+  assert.equal(resolveArtifactDirectory(appRoot, undefined), undefined);
 });

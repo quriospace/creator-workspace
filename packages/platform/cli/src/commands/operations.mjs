@@ -34,6 +34,10 @@ async function recordOperationEvent({
   if (phase === "completed" || phase === "failed") state.activeOperationId = null;
 }
 
+export function resolveArtifactDirectory(applicationRoot, artifact) {
+  return artifact ? path.resolve(applicationRoot, artifact) : undefined;
+}
+
 async function runJournaledOperation({
   application, operation, profile, sourceCommit, environment, state, execute, outputManager
 }) {
