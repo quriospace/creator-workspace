@@ -1,0 +1,247 @@
+name: Execute Creator Workspace command
+
+on:
+  workflow_call:
+    inputs:
+      command:
+        required: true
+        type: string
+      eventName:
+        required: true
+        type: string
+      pullRequestNumber:
+        required: false
+        type: number
+        default: 0
+      commentAuthorAssociation:
+        required: false
+        type: string
+        default: ""
+
+permissions: {}
+
+jobs:
+  execute:
+    if: >-
+      ${{ (inputs.eventName == 'issue_comment' && inputs.pullRequestNumber > 0 &&
+          (startsWith(inputs.command, 'cw ') || startsWith(inputs.command, '/cw '))) ||
+          (inputs.eventName == 'workflow_dispatch' &&
+          (startsWith(inputs.command, 'cw ') || startsWith(inputs.command, '/cw '))) }}
+    runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
+    environment: ${{ (inputs.eventName == 'issue_comment' || github.ref != 'refs/heads/main') && 'Development' || 'Production' }}
+    concurrency:
+      group: ${{ inputs.pullRequestNumber || github.ref }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Resolve caller revision
+        id: target
+        uses: actions/github-script@v7
+        env:
+          COMMAND: ${{ inputs.command }}
+          EVENT_NAME: ${{ inputs.eventName }}
+          PR_NUMBER: ${{ inputs.pullRequestNumber }}
+          ASSOCIATION: ${{ inputs.commentAuthorAssociation }}
+        with:
+          script: |
+            const repo = { owner: context.repo.owner, repo: context.repo.repo };
+            let sha = context.sha, prNumber = "";
+            let command = String(process.env.COMMAND || "").trim();
+            if (process.env.EVENT_NAME === "issue_comment") {
+              if (!["OWNER", "MEMBER", "COLLABORATOR"].includes(process.env.ASSOCIATION)) {
+                throw new Error("Only repository owners, members and collaborators may run PR commands.");
+              }
+              const pr = (await github.rest.pulls.get({ ...repo, pull_number: Number(process.env.PR_NUMBER) })).data;
+              if (pr.head.repo?.full_name !== context.repo.owner + "/" + context.repo.repo) {
+                throw new Error("PR commands are limited to pull requests whose head branch is in this repository.");
+              }
+              sha = pr.head.sha;
+              prNumber = String(pr.number);
+            }
+            if (command.startsWith("/cw ")) command = "cw " + command.slice(4);
+            if (!command.startsWith("cw ")) throw new Error("Commands must start with cw.");
+            core.setOutput("sha", sha);
+            core.setOutput("command", command);
+            core.setOutput("pr_number", prNumber);
+            core.setOutput("repo_name", context.repo.repo);
+
+      - name: Check out caller workspace
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.target.outputs.sha }}
+          path: workspaces/${{ steps.target.outputs.repo_name }}
+          persist-credentials: false
+
+      - name: Check out and install workspace graph
+        id: workspaces
+        env:
+          GITHUB_TOKEN: ${{ secrets.CREATOR_WORKSPACE_READ_TOKEN || secrets.GITHUB_TOKEN }}
+          PRIMARY: workspaces/${{ steps.target.outputs.repo_name }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { existsSync } from "node:fs";
+          import { mkdir, readFile, realpath, appendFile } from "node:fs/promises";
+          import path from "node:path";
+          import { spawnSync } from "node:child_process";
+          const root = process.env.GITHUB_WORKSPACE;
+          const base = path.join(root, "workspaces");
+          await mkdir(base, { recursive: true });
+          const primary = path.resolve(root, process.env.PRIMARY);
+          const inside = value => value === base || value.startsWith(base + path.sep);
+          if (!inside(primary)) throw new Error("Caller workspace must be under root/workspaces.");
+          const queue = [primary], visited = new Set(), roots = [];
+          while (queue.length) {
+            const directory = await realpath(queue.shift());
+            if (!inside(directory)) throw new Error("Workspace escaped root/workspaces.");
+            if (visited.has(directory)) continue;
+            visited.add(directory);
+            roots.push(directory);
+            const manifest = JSON.parse(await readFile(path.join(directory, "package.json"), "utf8"));
+            for (const entry of manifest.creatorWorkspace?.workspaces || []) {
+              const source = typeof entry === "string" ? { path: entry } : entry;
+              const target = path.resolve(directory, source.path);
+              if (!inside(target)) throw new Error("Workspace path must stay under root/workspaces.");
+              if (!existsSync(target)) {
+                if (!source.repository || !(source.repository.split("/").length === 2 && source.repository.split("/").every(part => /^[A-Za-z0-9_.-]+$/.test(part))) ||
+                    !/^[0-9a-f]{40}$/i.test(source.ref || "")) throw new Error("Remote workspace requires repository and full SHA.");
+                const auth = Buffer.from("x-access-token:" + process.env.GITHUB_TOKEN).toString("base64");
+                const clone = spawnSync("git", ["-c", "http.extraheader=AUTHORIZATION: basic " + auth,
+                  "clone", "--no-checkout", "https://github.com/" + source.repository + ".git", target], { encoding: "utf8" });
+                if (clone.status) throw new Error(clone.stderr);
+                const checkout = spawnSync("git", ["checkout", "--detach", source.ref], { cwd: target, encoding: "utf8" });
+                if (checkout.status) throw new Error(checkout.stderr);
+              }
+              queue.push(target);
+            }
+          }
+          for (const directory of roots) {
+            const lock = existsSync(path.join(directory, "package-lock.json"));
+            const args = lock ? ["ci", "--ignore-scripts", "--no-audit", "--no-fund"] :
+              ["install", "--ignore-scripts", "--no-audit", "--no-fund", "--package-lock=false"];
+            const result = spawnSync("npm", args, { cwd: directory, stdio: "inherit" });
+            if (result.status) throw new Error("Dependency installation failed: " + directory);
+          }
+          let platform = "";
+          for (const directory of roots) {
+            const manifest = JSON.parse(await readFile(path.join(directory, "package.json"), "utf8"));
+            if (manifest.name === "creator-workspace") platform = directory;
+          }
+          if (!platform) throw new Error("Register creator-workspace in the workspace graph.");
+          await appendFile(process.env.GITHUB_OUTPUT,
+            "primary=" + path.relative(root, primary) + "\nplatform=" + path.relative(root, platform) + "\n");
+          NODE
+
+      - name: Prepare command
+        id: prepare
+        working-directory: ${{ steps.workspaces.outputs.primary }}
+        env:
+          CW_CLI: ${{ github.workspace }}/${{ steps.workspaces.outputs.platform }}/packages/platform/cli/bin/cw.mjs
+          CW_COMMAND: ${{ steps.target.outputs.command }}
+          CW_EXECUTION_PROFILE: ${{ (inputs.eventName == 'issue_comment' || github.ref != 'refs/heads/main') && 'preview' || 'production' }}
+        run: node "$CW_CLI" command prepare --text "$CW_COMMAND"
+
+      - name: Execute command
+        id: execute
+        working-directory: ${{ steps.workspaces.outputs.primary }}
+        env:
+          CW_CLI: ${{ github.workspace }}/${{ steps.workspaces.outputs.platform }}/packages/platform/cli/bin/cw.mjs
+          CW_COMMAND: ${{ steps.target.outputs.command }}
+          CW_RESULT_FILE: ${{ runner.temp }}/cw-command-result.json
+          CW_OUTPUT_DIR: .output
+          SOURCE_COMMIT: ${{ steps.target.outputs.sha }}
+          CW_EXECUTION_PROFILE: ${{ (inputs.eventName == 'issue_comment' || github.ref != 'refs/heads/main') && 'preview' || 'production' }}
+          APP_BASE_URL: ${{ vars.APP_BASE_URL }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          IDENTITY_PROVIDER_URL: ${{ vars.SUPABASE_URL }}
+          IDENTITY_PROVIDER_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+          IDENTITY_COOKIE_DOMAIN: ${{ vars.IDENTITY_COOKIE_DOMAIN }}
+          IDENTITY_COOKIE_NAME: ${{ (inputs.eventName == 'issue_comment' || github.ref != 'refs/heads/main') && 'cw_identity_preview' || 'cw_identity' }}
+          IDENTITY_ALLOWED_APP_ORIGINS: ${{ vars.IDENTITY_ALLOWED_APP_ORIGINS }}
+          IDENTITY_COOKIE_SECRET: ${{ secrets.IDENTITY_COOKIE_SECRET }}
+          TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
+          TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
+          TURNSTILE_SESSION_SECRET: ${{ secrets.TURNSTILE_SESSION_SECRET }}
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          DATA_DATABASE_URL: ${{ secrets.DATA_DATABASE_URL }}
+          IDENTITY_HUB_URL: ${{ vars.IDENTITY_HUB_URL }}
+          IDENTITY_HUB_HOST: ${{ vars.IDENTITY_HUB_HOST }}
+          AI_ENABLED: ${{ vars.AI_ENABLED || 'false' }}
+          AI_MODEL: ${{ vars.AI_MODEL || '@cf/meta/llama-3.1-8b-instruct-fast' }}
+          APP_CONFIG_IDENTITY_PROVIDER_URL: ${{ vars.SUPABASE_URL }}
+          APP_CONFIG_IDENTITY_PROVIDER_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+          APP_CONFIG_IDENTITY_TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
+          APP_CONFIG_IDENTITY_HUB_URL: ${{ vars.IDENTITY_HUB_URL }}
+        run: node "$CW_CLI" command execute --text "$CW_COMMAND"
+
+      - name: Verify diagnostics
+        id: diagnostics
+        if: always() && steps.prepare.outcome == 'success'
+        continue-on-error: true
+        working-directory: ${{ steps.workspaces.outputs.primary }}
+        env:
+          CW_PLATFORM: ${{ github.workspace }}/${{ steps.workspaces.outputs.platform }}
+        run: node "$CW_PLATFORM/.github/scripts/verify-diagnostics.mjs" --directory .output
+
+      - name: Upload diagnostics
+        id: upload
+        if: always() && steps.prepare.outcome == 'success'
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: cw-output-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ steps.workspaces.outputs.primary }}/.output/
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 14
+
+      - name: Report command result
+        id: report
+        if: always()
+        env:
+          CW_PLATFORM: ${{ github.workspace }}/${{ steps.workspaces.outputs.platform }}
+          COMMAND_TEXT: ${{ steps.target.outputs.command }}
+          SHA: ${{ steps.target.outputs.sha }}
+          RESULT_FILE: ${{ runner.temp }}/cw-command-result.json
+          REPORT_FILE: ${{ runner.temp }}/cw-command-report.json
+          PREPARE_OUTCOME: ${{ steps.prepare.outcome }}
+          EXECUTE_OUTCOME: ${{ steps.execute.outcome }}
+          DIAGNOSTICS_OUTCOME: ${{ steps.diagnostics.outcome }}
+          UPLOAD_OUTCOME: ${{ steps.upload.outcome }}
+          WORKFLOW_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node "$CW_PLATFORM/.github/scripts/report-command.mjs"
+
+      - name: Publish result
+        if: always()
+        uses: actions/github-script@v7
+        env:
+          REPORT_FILE: ${{ runner.temp }}/cw-command-report.json
+          PR_NUMBER: ${{ steps.target.outputs.pr_number }}
+          SHA: ${{ steps.target.outputs.sha }}
+        with:
+          script: |
+            const fs = require("node:fs");
+            let report;
+            try { report = JSON.parse(fs.readFileSync(process.env.REPORT_FILE, "utf8")); }
+            catch (error) { core.setFailed("Could not read command report: " + error.message); return; }
+            const lines = [...report.lines];
+            if (process.env.PR_NUMBER) {
+              const pr = (await github.rest.pulls.get({
+                owner: context.repo.owner, repo: context.repo.repo,
+                pull_number: Number(process.env.PR_NUMBER)
+              })).data;
+              lines.push("PR HEAD changed during execution: " + (pr.head.sha !== process.env.SHA ? "yes" : "no"));
+            }
+            const heading = "cw command " + (report.success ? "succeeded" : "failed");
+            await core.summary.addHeading(heading).addCodeBlock(lines.join("\n")).write();
+            if (process.env.PR_NUMBER) await github.rest.issues.createComment({
+              owner: context.repo.owner, repo: context.repo.repo,
+              issue_number: Number(process.env.PR_NUMBER),
+              body: ["### " + heading, "", ...lines.map(line => "- " + line)].join("\n")
+            });
+            if (!report.success) core.setFailed("The platform CLI command did not complete successfully.");

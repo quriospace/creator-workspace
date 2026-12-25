@@ -3,18 +3,35 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { readWorkspaceManifest, validateWorkspaceManifest, WORKSPACE_CONTRACT_VERSION } from "../src/index.mjs";
+import {
+  getWorkspaceReferencePath,
+  readWorkspaceManifest,
+  validateWorkspaceManifest,
+  WORKSPACE_CONTRACT_VERSION
+} from "../src/index.mjs";
 
-test("workspace manifest uses a versioned creatorWorkspace package metadata contract", () => {
+test("workspace manifest supports local paths and pinned external workspace sources", () => {
   const workspace = validateWorkspaceManifest({
     name: "example-workspace",
     creatorWorkspace: {
       contractVersion: WORKSPACE_CONTRACT_VERSION,
-      workspaces: ["../shared-workspace"],
+      workspaces: [
+        "../shared-workspace",
+        {
+          path: "../creator-workspace",
+          repository: "quriospace/creator-workspace",
+          ref: "a".repeat(40)
+        }
+      ],
       applications: { roots: ["apps", "products"] }
     }
   });
-  assert.deepEqual(workspace.workspaces, ["../shared-workspace"]);
+  assert.equal(getWorkspaceReferencePath(workspace.workspaces[0]), "../shared-workspace");
+  assert.deepEqual(workspace.workspaces[1], {
+    path: "../creator-workspace",
+    repository: "quriospace/creator-workspace",
+    ref: "a".repeat(40)
+  });
   assert.deepEqual(workspace.applications.roots, ["apps", "products"]);
 });
 
@@ -26,11 +43,12 @@ test("workspace manifest defaults application roots and additional workspaces", 
   assert.deepEqual(workspace.applications.roots, ["packages/apps", "apps"]);
 });
 
-test("workspace manifest rejects unsupported versions and unsafe application roots", () => {
+test("workspace manifest rejects unsupported versions, unsafe paths and invalid source pins", () => {
   assert.throws(() => validateWorkspaceManifest({ creatorWorkspace: { contractVersion: 99 } }), /workspace contract v1/);
-  assert.throws(() => validateWorkspaceManifest({ creatorWorkspace: { contractVersion: 1, applications: { roots: ["../outside"] } } }), /relative paths/);
+  assert.throws(() => validateWorkspaceManifest({ creatorWorkspace: { contractVersion: 1, applications: { roots: ["../outside"] } } }), /relative path/);
   assert.throws(() => validateWorkspaceManifest({ creatorWorkspace: { contractVersion: 1, workspaces: ["../shared", "../shared"] } }), /duplicate paths/);
-  assert.throws(() => validateWorkspaceManifest({ creatorWorkspace: { contractVersion: 1, workspaces: ["/absolute"] } }), /relative paths/);
+  assert.throws(() => validateWorkspaceManifest({ creatorWorkspace: { contractVersion: 1, workspaces: ["/absolute"] } }), /relative path/);
+  assert.throws(() => validateWorkspaceManifest({ creatorWorkspace: { contractVersion: 1, workspaces: [{ path: "../platform", repository: "quriospace/creator-workspace", ref: "main" }] } }), /full 40-character/);
 });
 
 test("workspace reader loads creatorWorkspace from the root package.json", async () => {
@@ -42,7 +60,7 @@ test("workspace reader loads creatorWorkspace from the root package.json", async
       creatorWorkspace: { contractVersion: 1, workspaces: ["../shared"] }
     }));
     const workspace = await readWorkspaceManifest(root);
-    assert.deepEqual(workspace.workspaces, ["../shared"]);
+    assert.equal(getWorkspaceReferencePath(workspace.workspaces[0]), "../shared");
   } finally {
     await rm(root, { recursive: true, force: true });
   }

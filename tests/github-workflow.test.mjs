@@ -11,13 +11,15 @@ import { runVerification } from "../.github/scripts/verify-diagnostics.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
 const source = file => readFileSync(path.join(root, file), "utf8");
-const workflow = () => source(".github/workflows/cw-command.yml");
+const workflow = () => source(".github/workflows/cw-command-reusable.yml");
+const caller = () => source(".github/workflows/cw-command.yml");
 
 test("the single platform workflow is manual and PR-comment triggered, not push or pull_request triggered", async () => {
   const files = (await readdir(path.join(root, ".github/workflows"))).filter(file => /\.ya?ml$/.test(file)).sort();
-  assert.deepEqual(files, ["cw-command.yml"]);
-  assert.match(workflow(), /issue_comment:/);
-  assert.match(workflow(), /workflow_dispatch:/);
+  assert.deepEqual(files, ["cw-command-reusable.yml", "cw-command.yml"]);
+  assert.match(caller(), /issue_comment:/);
+  assert.match(caller(), /workflow_dispatch:/);
+  assert.match(caller(), /uses: \.\/\.github\/workflows\/cw-command-reusable\.yml/);
   assert.match(workflow(), /workflow_call:/);
   assert.doesNotMatch(workflow(), /^  (?:push|pull_request):/m);
 });
@@ -27,24 +29,10 @@ test("GitHub workflow retains authorization, exact checkout, permissions and env
   for (const pattern of [/author_association/, /OWNER.*MEMBER.*COLLABORATOR/s, /repository !== context\.repo\.owner/, /sha = pr\.head\.sha/, /sha = context\.sha/, /contents: read/, /issues: write/, /pull-requests: write/, /actions\/checkout@v4/, /persist-credentials: false/, /PREFERRED_RUNNER/, /Development/, /Production/]) assert.match(command, pattern);
 });
 
-test("the reusable workflow supports a pinned standalone workspace without copying its runner implementation", () => {
+test("the reusable workflow checks out and installs every registered workspace", () => {
   const command = workflow();
-  for (const pattern of [
-    /platformRef:/,
-    /platformRepository:/,
-    /platformPath:/,
-    /eventName:/,
-    /pullRequestNumber:/,
-    /commentAuthorAssociation:/,
-    /pin\.ref !== platformRef/,
-    /creatorWorkspace\.workspaces\?\.includes\(platformPath\)/,
-    /actions\/checkout@v4/,
-    /working-directory: \$\{\{ inputs\.platformPath \}\}/,
-    /npm ci --ignore-scripts --no-audit --no-fund/,
-    /npm install --ignore-scripts --no-audit --no-fund --package-lock=false/,
-    /CW_CLI_PATH/,
-    /CW_HELPER_ROOT/
-  ]) assert.match(command, pattern);
+  for (const pattern of [/workspaces\\//, /creatorWorkspace\\?\\.workspaces/, /source\\.repository/, /source\\.ref/, /git.*clone/s, /npm ci/, /npm install/, /packages\\/platform\\/cli\\/bin\\/cw\\.mjs/]) assert.match(command, pattern);
+  assert.doesNotMatch(command, /platformRef|platformPath/);
 });
 
 test("GitHub workflow executes the requested command and retains diagnostics without a redundant download", () => {
@@ -77,10 +65,10 @@ test("command report separates operation success from diagnostics retention", as
 
 test("only command execution receives deployment and database credentials", () => {
   const command = workflow();
-  const install = command.slice(command.indexOf("      - name: Install Creator Workspace dependencies"), command.indexOf("      - name: Parse command and resolve applications"));
-  const prepare = command.slice(command.indexOf("      - name: Parse command and resolve applications"), command.indexOf("      - name: Execute through the platform CLI"));
-  assert.doesNotMatch(install + prepare, /secrets\./);
-  const execute = command.slice(command.indexOf("      - name: Execute through the platform CLI"), command.indexOf("      - name: Verify command diagnostics"));
+  const install = command.slice(command.indexOf("      - name: Check out and install workspace graph"), command.indexOf("      - name: Prepare command"));
+  const prepare = command.slice(command.indexOf("      - name: Prepare command"), command.indexOf("      - name: Execute command"));
+  assert.doesNotMatch(install + prepare, /secrets\.(?:CLOUDFLARE|SUPABASE|DATA_DATABASE|IDENTITY|TURNSTILE)/);
+  const execute = command.slice(command.indexOf("      - name: Execute command"), command.indexOf("      - name: Verify diagnostics"));
   assert.match(execute, /CLOUDFLARE_API_TOKEN: \$\{\{ secrets\.CLOUDFLARE_API_TOKEN \}\}/);
   assert.match(execute, /SUPABASE_SERVICE_ROLE_KEY: \$\{\{ secrets\.SUPABASE_SERVICE_ROLE_KEY \}\}/);
   assert.match(execute, /DATA_DATABASE_URL: \$\{\{ secrets\.DATA_DATABASE_URL \}\}/);

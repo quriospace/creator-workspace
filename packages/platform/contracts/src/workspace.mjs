@@ -4,19 +4,58 @@ import { lstat, readFile } from "node:fs/promises";
 export const WORKSPACE_CONTRACT_VERSION = 1;
 const DEFAULT_APPLICATION_ROOTS = Object.freeze(["packages/apps", "apps"]);
 
-function validateRelativePaths(value, label, { allowParent = false } = {}) {
-  if (!Array.isArray(value) || !value.every(item =>
-    typeof item === "string" && item.trim() && !item.includes(String.fromCharCode(0)) &&
-    !path.isAbsolute(item) && !path.win32.isAbsolute(item) && !path.win32.parse(item).root &&
-    (allowParent || !item.split(/[\\/]/).includes(".."))
-  )) throw new TypeError(label + " must contain non-empty relative paths.");
-  if (new Set(value.map(item => path.normalize(item))).size !== value.length) {
-    throw new Error(label + " must not contain duplicate paths.");
+function validateRelativePath(value, label, { allowParent = false } = {}) {
+  if (typeof value !== "string" || !value.trim() || value.includes(String.fromCharCode(0)) ||
+      path.isAbsolute(value) || path.win32.isAbsolute(value) || path.win32.parse(value).root ||
+      (!allowParent && value.split(/[\\/]/).includes(".."))) {
+    throw new TypeError(label + " must be a non-empty relative path.");
   }
-  return [...value];
+  return value;
 }
 
-/** Validate the workspace declaration embedded in a root package.json. */
+function validateRelativePaths(value, label, options = {}) {
+  if (!Array.isArray(value)) throw new TypeError(label + " must be an array of relative paths.");
+  const normalized = value.map((item, index) => validateRelativePath(item, label + "[" + index + "]", options));
+  if (new Set(normalized.map(item => path.normalize(item))).size !== normalized.length) {
+    throw new Error(label + " must not contain duplicate paths.");
+  }
+  return normalized;
+}
+
+function validateWorkspaces(value) {
+  if (!Array.isArray(value)) throw new TypeError("creatorWorkspace.workspaces must be an array.");
+  const seen = new Set();
+  return value.map((entry, index) => {
+    if (typeof entry === "string") {
+      const workspacePath = validateRelativePath(entry, "creatorWorkspace.workspaces[" + index + "]", { allowParent: true });
+      const key = path.normalize(workspacePath);
+      if (seen.has(key)) throw new Error("creatorWorkspace.workspaces must not contain duplicate paths.");
+      seen.add(key);
+      return workspacePath;
+    }
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+      throw new TypeError("creatorWorkspace.workspaces[" + index + "] must be a path or workspace source object.");
+    }
+    const workspacePath = validateRelativePath(entry.path, "creatorWorkspace.workspaces[" + index + "].path", { allowParent: true });
+    const key = path.normalize(workspacePath);
+    if (seen.has(key)) throw new Error("creatorWorkspace.workspaces must not contain duplicate paths.");
+    seen.add(key);
+    const repository = entry.repository;
+    const revision = entry.ref;
+    if (repository !== undefined || revision !== undefined) {
+      if (typeof repository !== "string" || !(repository.split("/").length === 2 && repository.split("/").every(part => /^[A-Za-z0-9_.-]+$/.test(part))) ||
+          typeof revision !== "string" || !/^[0-9a-f]{40}$/i.test(revision)) {
+        throw new TypeError("Workspace source objects must provide a repository and full 40-character commit ref.");
+      }
+    }
+    return Object.freeze({
+      path: workspacePath,
+      ...(repository ? { repository, ref: revision } : {})
+    });
+  });
+}
+
+/** Validate workspace discovery and optional source metadata embedded in package.json. */
 export function validateWorkspaceManifest(manifest) {
   const config = manifest?.creatorWorkspace;
   if (!config || typeof config !== "object" || Array.isArray(config)) {
@@ -30,7 +69,7 @@ export function validateWorkspaceManifest(manifest) {
     throw new TypeError("creatorWorkspace.applications must be an object.");
   }
   const roots = validateRelativePaths(applications.roots ?? DEFAULT_APPLICATION_ROOTS, "creatorWorkspace.applications.roots");
-  const workspaces = validateRelativePaths(config.workspaces ?? [], "creatorWorkspace.workspaces", { allowParent: true });
+  const workspaces = validateWorkspaces(config.workspaces ?? []);
   return Object.freeze({
     contractVersion: WORKSPACE_CONTRACT_VERSION,
     workspaces: Object.freeze(workspaces),
@@ -64,4 +103,8 @@ export async function readWorkspaceManifest(workspaceDirectory) {
     applications: Object.freeze({ roots: DEFAULT_APPLICATION_ROOTS })
   });
   return validateWorkspaceManifest(manifest);
+}
+
+export function getWorkspaceReferencePath(reference) {
+  return typeof reference === "string" ? reference : reference.path;
 }

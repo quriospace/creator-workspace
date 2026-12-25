@@ -1,100 +1,62 @@
 # Workspace model
 
-## Vision
+## One layout for every workspace
 
-Creator Workspace is a platform that can be extended by multiple workspaces. A workspace is a workspace-level contributor to the platform, not an application and not a copy/staging area inside the Creator Workspace primary workspace.
+A workspace is a repository-level contributor to Creator Workspace. Creator Workspace is not a special workspace: it is registered, checked out, installed and discovered using the same rules as every other workspace.
 
-The CLI's current working directory is the primary workspace. That workspace can register additional workspaces. The registry combines their application manifests into one deterministic application catalog so the same commands work regardless of which registered workspace owns an application.
+For a local development session and in GitHub Actions, participating repositories use a common parent directory:
 
-The model is intentionally generic: Creator Workspace itself is not hardcoded as a special workspace. Any workspace can register any other compatible workspace.
+```text
+root/
+└── workspaces/
+    ├── creator-workspace/
+    └── creator-workspace-kit/
+```
 
-## Discovery configuration
+The CLI is invoked from the owning application workspace. Its root `package.json` registers other workspaces by relative path. No source is copied into another repository, no lockfiles are combined and no `node_modules` directories are shared.
 
-Use the root `package.json` and its `creatorWorkspace` property. The following shows the property value. The registry does not read a separate workspace configuration file.
+## Workspace declaration
+
+The root `package.json` is the single source of truth for workspace discovery and remote checkout metadata:
 
 ```json
 {
   "creatorWorkspace": {
     "contractVersion": 1,
-    "workspaces": [".creator-workspace"]
+    "workspaces": [
+      {
+        "path": "../creator-workspace",
+        "repository": "quriospace/creator-workspace",
+        "ref": "<full-40-character-commit-sha>"
+      }
+    ]
   }
 }
 ```
 
-- `workspaces` is an optional array of relative workspace paths, resolved relative to the workspace declaring them.
-- `applications.roots` is an optional array of safe relative directories containing direct application children.
-- If `applications.roots` is omitted, the defaults are `packages/apps` and `apps`.
-- The current workspace is always included; it does not list itself.
-- Workspace references are traversed transitively. Canonical paths are visited once, so repeated references and cycles do not repeat discovery.
-- Missing, invalid or symlinked workspace roots are errors rather than silently ignored.
-- Application IDs must be unique across all participating workspaces. Duplicate IDs are rejected with both conflicting application locations.
+Each entry has a path relative to the declaring workspace. Remote sources additionally declare a GitHub repository and a full commit SHA. Local-only registrations may remain strings or path-only objects. The workflow checks out every pinned remote workspace into its declared path under the common `root/workspaces` directory and installs dependencies independently in each workspace.
 
-## Expected behavior
+The current workspace is always included and does not list itself. References are traversed transitively and canonical paths are visited once. Application roots default to `packages/apps` and `apps`. Application IDs must be unique across the graph.
 
-A standalone workspace follows the same application layout as Creator Workspace:
+## Commands
 
-```text
-standalone-workspace/
-├── package.json
-├── .creator-workspace/       # pinned Creator Workspace checkout; ignored by Git
-└── packages/
-    └── apps/
-        ├── app-one/
-        └── app-two/
-```
-
-The standalone root registers `.creator-workspace` in its `creatorWorkspace.workspaces` array. Creator Workspace itself contributes its own `packages/apps` applications. No application source is copied into the Creator Workspace checkout.
-
-| CLI working directory | Applications discovered |
-| --- | --- |
-| `creator-workspace` | its own `packages/apps` applications |
-| `standalone-workspace` | its own apps plus `.creator-workspace/packages/apps` apps |
-
-The relationship is directional: the standalone workspace registers Creator Workspace. Running from Creator Workspace does not discover the standalone workspace unless Creator Workspace also registers it.
-
-The existing commands use the combined registry:
+Run commands from the workspace that owns the application:
 
 ```sh
-cw apps list
-cw apps resolve --app app-one
-cw apps resolve --app idea-garden
-cw build --all
-cw test --app identity-hub
-cw deploy --app app-two --profile preview
+npm run cw -- apps list
+npm run cw -- build --all
+npm run cw -- test --all
+npm run cw -- deploy --app identity-hub --profile preview
 ```
 
-An omitted `--app` keeps the existing single-discovered-app behavior. `--all` remains limited to build and test, but now means all applications in the combined registry.
+`--all` build/test selection spans the registered graph. Explicit `--app` resolves applications in any registered workspace. Package validation remains scoped to the current workspace.
 
-## Resource ownership and extensibility
+## Dependency ownership
 
-A workspace can own more than applications. It can also contain reusable provider-neutral capabilities, infrastructure providers and integrations using the existing package boundaries:
+Each workspace retains its own package manifest, lockfile and `node_modules`. Workspace registration does not install dependencies or expose packages across workspaces. An application declares and installs the provider/capability packages it consumes.
 
-- `packages/apps/<app>`: application code and declarations.
-- `packages/capabilities/<name>`: provider-neutral application services.
-- `packages/providers/<name>`: infrastructure/host-service implementations.
-- `packages/integrations/<name>`: cross-application adapters and clients.
+## Workflow reuse
 
-These are normal packages, not special registry plugins. An application declares the provider/capability packages it consumes in its own `package.json` and application manifest. The package manager installs that application's dependency graph before operations. Deployment and migration providers continue to resolve relative to the owning application manifest; capabilities are imported through the application's installed package graph and composed by the existing runtime where applicable.
+The platform provides one reusable GitHub Actions workflow. The platform's own trigger workflow and standalone workspace trigger workflows both call it. The reusable workflow resolves the exact source revision, checks out the caller and every declared workspace under `root/workspaces`, installs each dependency graph independently, and runs the same CLI preparation, execution, diagnostics and reporting flow from the caller workspace.
 
-Registering a workspace does **not**:
-- copy or stage its source into another workspace;
-- merge workspace package locks or `node_modules`;
-- install dependencies during build/deploy/migrate;
-- automatically make packages from one workspace dependencies of applications in another;
-- merge package-validation scopes or treat every package as a globally loadable plugin.
-
-This keeps discovery separate from dependency installation and code loading. A workspace can contribute a provider or capability, but an app must declare and have that package installed through its own dependency graph.
-
-## Registry and execution boundaries
-
-The registry discovers and validates application manifests and returns each application with its owning workspace root. CLI selectors, default resolution and `--all` all use the same combined application catalog. Build, test, deployment, migrations and workflows receive the selected application's actual directory, so application-relative scripts, configs, artifacts and migration files remain rooted correctly.
-
-Package validation remains scoped to the CLI's current workspace. Registering additional application workspaces does not silently expand platform package validation.
-
-The platform CLI's own distribution/installability is a separate concern. Multi-workspace discovery does not publish private platform packages or make the CLI independently installable.
-
-## Future direction
-
-The workspace model is the foundation for a distributed Creator Workspace ecosystem. Future work may add explicit resource catalogs for providers, capabilities or other extension types if a real platform consumer needs registry-level discovery, compatibility checks or lifecycle management.
-
-Until then, providers and capabilities remain ordinary declared packages. Do not build a generic plugin loader or move provider/capability dependency resolution into the application registry without a concrete contract and consumer.
+No caller-specific platform flag or alternate platform checkout mode is required. Remote workspace locations and pins come from the caller's root `package.json`.

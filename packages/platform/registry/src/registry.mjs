@@ -46,7 +46,7 @@ async function discoverWorkspaceRoots({ workspaceRoot = process.cwd(), applicati
         ? validateRoots(applicationRoots)
         : config.applications.roots
     }));
-    for (const reference of config.workspaces) pending.push(path.resolve(root, reference));
+    for (const reference of config.workspaces) pending.push(path.resolve(root, typeof reference === "string" ? reference : reference.path));
   }
   return Object.freeze(workspaces);
 }
