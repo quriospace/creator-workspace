@@ -11,21 +11,22 @@ import { runVerification } from "../.github/scripts/verify-diagnostics.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
 const source = file => readFileSync(path.join(root, file), "utf8");
-const workflow = () => source(".github/workflows/cw-command-reusable.yml");
+const workflow = () => source(".github/workflows/run-cw-command.yml");
 const caller = () => source(".github/workflows/cw-command.yml");
 
 test("the single platform workflow is manual and PR-comment triggered, not push or pull_request triggered", async () => {
   const files = (await readdir(path.join(root, ".github/workflows"))).filter(file => /\.ya?ml$/.test(file)).sort();
-  assert.deepEqual(files, ["cw-command-reusable.yml", "cw-command.yml"]);
+  assert.deepEqual(files, ["cw-command.yml", "run-cw-command.yml"]);
   assert.match(caller(), /issue_comment:/);
   assert.match(caller(), /workflow_dispatch:/);
-  assert.match(caller(), /uses: \.\/\.github\/workflows\/cw-command-reusable\.yml/);
+  assert.match(caller(), /uses: \.\/\.github\/workflows\/run-cw-command.yml/);
   assert.match(workflow(), /workflow_call:/);
   assert.doesNotMatch(workflow(), /^  (?:push|pull_request):/m);
 });
 
 test("GitHub workflow retains authorization, exact checkout, permissions and environment selection", () => {
   const command = workflow();
+  const resolver = source(".github/scripts/resolve-command.mjs");
   for (const pattern of [
     /commentAuthorAssociation/,
     /OWNER.*MEMBER.*COLLABORATOR/s,
@@ -42,11 +43,12 @@ test("GitHub workflow retains authorization, exact checkout, permissions and env
     /PREFERRED_RUNNER/,
     /Development/,
     /Production/
-  ]) assert.match(command, pattern);
+  ]) assert.match(command + resolver, pattern);
 });
 
 test("the reusable workflow checks out and installs every registered workspace", () => {
   const command = workflow();
+  const prepare = source(".github/scripts/prepare-workspaces.mjs");
   for (const fragment of [
     "path: workspaces/",
     "manifest.creatorWorkspace?.workspaces",
@@ -56,7 +58,7 @@ test("the reusable workflow checks out and installs every registered workspace",
     '"ci", "--ignore-scripts"',
     '"install", "--ignore-scripts"',
     "packages/platform/cli/bin/cw.mjs"
-  ]) assert.ok(command.includes(fragment), "missing reusable workflow fragment: " + fragment);
+  ]) assert.ok((command + prepare).includes(fragment), "missing reusable workflow fragment: " + fragment);
   assert.doesNotMatch(command, /platformRef|platformPath/);
 });
 
@@ -97,11 +99,11 @@ test("only command execution receives deployment and database credentials", () =
   assert.match(execute, /CLOUDFLARE_API_TOKEN: \$\{\{ secrets\.CLOUDFLARE_API_TOKEN \}\}/);
   assert.match(execute, /SUPABASE_SERVICE_ROLE_KEY: \$\{\{ secrets\.SUPABASE_SERVICE_ROLE_KEY \}\}/);
   assert.match(execute, /DATA_DATABASE_URL: \$\{\{ secrets\.DATA_DATABASE_URL \}\}/);
-  assert.match(command, /github\.rest\.issues\.createComment/);
+  assert.match(source(".github/scripts/publish-command.mjs"), /github\.rest\.issues\.createComment/);
 });
 
- 
-test("command reporting accepts application-list results without operation status and enforces operation results", async () => {
+
+test"command reporting accepts application-list results without operation status and enforces operation results", async () => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "cw-command-report-"));
   const resultFile = path.join(directory, "result.json");
   const outcomes = {
