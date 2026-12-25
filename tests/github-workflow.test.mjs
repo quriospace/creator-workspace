@@ -36,6 +36,8 @@ test("GitHub workflow retains authorization, exact checkout, permissions and env
     /issues: write/,
     /pull-requests: write/,
     /actions\/checkout@v4/,
+    /actions\/setup-node@v4/,
+    /node-version: 22/,
     /persist-credentials: false/,
     /PREFERRED_RUNNER/,
     /Development/,
