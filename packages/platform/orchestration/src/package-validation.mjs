@@ -77,6 +77,17 @@ export async function validatePackages({
       await publishPlatformEvent(events, { type: "validation.package.skipped", source: "platform-orchestration", data: { ...packageData, reason: "No checks declared for group " + group } });
       continue;
     }
+    try {
+      const setupScript = record.manifest.creatorWorkspaceTool?.setupScript;
+      if (setupScript) {
+        const context = record.id + " :: " + setupScript + " [dependency setup]";
+        await run(npmCommand, ["--prefix", record.dir, "run", setupScript], root, validationEnvironment, runner, platform, context, events, { ...packageData, script: setupScript, setup: true });
+      }
+    } catch (error) {
+      await publishPlatformEvent(events, { type: "validation.package.failed", source: "platform-orchestration", data: { ...packageData, message: error.message } });
+      await publishPlatformEvent(events, { type: "validation.failed", source: "platform-orchestration", data: { ...metadata, packageId: record.id, message: error.message } });
+      throw error;
+    }
     for (const [checkIndex, script] of checks.entries()) {
       const context = record.id + " :: " + script + " [" + (checkIndex + 1) + "/" + checks.length + "]";
       try { await run(npmCommand, ["--prefix", record.dir, "run", script], root, validationEnvironment, runner, platform, context, events, { ...packageData, checkIndex: checkIndex + 1, checkTotal: checks.length, script }); }

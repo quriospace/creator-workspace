@@ -23,7 +23,8 @@ test("root commands use the installed platform CLI package through flat operatio
     "cw:test:live": "npm run cw -- test:live",
     "cw:deploy": "npm run cw -- deploy",
     "cw:migrate": "npm run cw -- migrate",
-    "cw:workflow": "npm run cw -- workflow"
+    "cw:workflow": "npm run cw -- workflow",
+    "cw:tools": "npm run cw -- tools"
   })) assert.equal(manifest.scripts[name], command, name);
   assert.equal(manifest.scripts.validate, "node scripts/validate.mjs --env-file .env.preview --output-dir .output");
   assert.equal(

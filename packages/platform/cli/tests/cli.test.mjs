@@ -75,6 +75,36 @@ test("prints concise package validation summaries without exposing package manif
   }
 });
 
+
+test("launches the local observability inspector through the CLI", async () => {
+  const workspaceRoot = path.resolve(process.cwd(), "../../..");
+  const originalOnce = process.once;
+  const originalWrite = process.stdout.write;
+  let printed = "";
+  process.once = function (event, listener) {
+    if (event === "SIGINT") {
+      process.nextTick(listener);
+      return this;
+    }
+    return originalOnce.call(this, event, listener);
+  };
+  process.stdout.write = value => { printed += String(value); return true; };
+  try {
+    await runCli(["inspect", "--port", "0"], { cwd: workspaceRoot, environment: {} });
+    assert.ok(printed.includes("Observability inspector: http://127.0.0.1:"));
+    assert.match(printed, /Press Ctrl\+C to stop/);
+  } finally {
+    process.once = originalOnce;
+    process.stdout.write = originalWrite;
+  }
+});
+
+test("root inspect script forwards to the public CLI", async () => {
+  const workspaceRoot = path.resolve(process.cwd(), "../../..");
+  const manifest = JSON.parse(await readFile(path.join(workspaceRoot, "package.json"), "utf8"));
+  assert.equal(manifest.scripts.inspect, "npm run cw -- inspect");
+});
+
 test("parses standalone operation commands", () => {
   assert.deepEqual(parseArguments(["deploy", "--profile", "preview", "--artifact", "dist", "--dry-run"]), {
     command: "deploy", mode: undefined, options: { profile: "preview", artifact: "dist", "dry-run": true }
@@ -115,6 +145,14 @@ test("parses named workflow commands and security-separated stages", () => {
     command: "workflow", mode: "deploy", options: { stage: "prepare", profile: "preview", app: "idea-garden", "dry-run": true }
   });
   assert.equal(parseArguments(["workflow", "migrate", "apply", "--app", "idea-garden"]).mode, "migrate:apply");
+});
+
+test("parses the local observability inspector command", () => {
+  assert.deepEqual(parseArguments(["inspect"]), { command: "inspect", mode: undefined, options: {} });
+  assert.deepEqual(parseArguments(["inspect", "--output-dir", ".output", "--port", "4321"]), {
+    command: "inspect", mode: undefined, options: { "output-dir": ".output", port: "4321" }
+  });
+  assert.throws(() => parseArguments(["inspect", "--dry-run"]), /Unsupported option/);
 });
 
 test("rejects an explicit profile that conflicts with the selected execution environment", async () => {
@@ -199,4 +237,17 @@ test("direct profile-sensitive commands reject a profile that conflicts with the
     process.exitCode = previous;
     await rm(workspaceRoot, { recursive: true, force: true });
   }
+});
+
+test("parses registered tool lifecycle commands and rejects removed cleanup commands", () => {
+  assert.deepEqual(parseArguments(["tools", "list"]), { command: "tools", mode: "list", options: {} });
+  assert.deepEqual(parseArguments(["tools", "list", "--result-file", ".output/tools.json"]), { command: "tools", mode: "list", options: { "result-file": ".output/tools.json" } });
+  assert.deepEqual(parseArguments(["tools", "deploy", "--tool", "browser-mcp", "--profile", "preview"]), {
+    command: "tools", mode: "deploy", options: { tool: "browser-mcp", profile: "preview" }
+  });
+  assert.deepEqual(parseArguments(["tools", "deploy", "--tool", "browser-mcp"]), {
+    command: "tools", mode: "deploy", options: { tool: "browser-mcp" }
+  });
+  assert.throws(() => parseArguments(["tools", "cleanup", "--tool", "browser-mcp"]), /must be list or deploy/);
+  assert.throws(() => parseArguments(["tools", "unknown"]), /must be list or deploy/);
 });

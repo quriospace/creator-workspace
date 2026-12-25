@@ -25,6 +25,11 @@ This index is the entry point for maintainers, contributors and fresh ChatGPT/ag
 - [Consumer setup](../governance/CONSUMER_SETUP.md) — adding an application and declaring its dependencies and operations.
 - [Session playbook](../governance/SESSION_PLAYBOOK.md) — agent session procedure and change discipline.
 
+## Developer tools
+
+- [Observability viewer](../packages/tools/observability-viewer/README.md) — local read-only UI for persisted CLI and workspace runs.
+- [Browser MCP developer service](../governance/BROWSER_EXECUTION_DIRECTION.md) — Cloudflare Browser Run MCP service, OAuth/Turnstile authorization, domain policy and `cw tools` lifecycle.
+
 ## Domain and application guides
 
 - [Identity](IDENTITY.md) — shared identity capability, provider and session ownership.

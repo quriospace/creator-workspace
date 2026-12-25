@@ -12,13 +12,19 @@ Install the repository workspace dependency graph from the repository root befor
 npm ci --ignore-scripts --no-audit --no-fund
 ```
 
+Browser MCP remains isolated from the root npm workspace dependency graph. Its package manifest declares a setup script that the `cw` package validator and tool lifecycle invoke automatically with a sanitized environment.
+
 Do not install providers from inside deployment or migration operations. The package manager resolves and installs declared dependencies before the operation starts.
 
 ## Command overview
 
 ```text
+cw inspect [--output-dir <path>] [--port <port>]
 cw apps list [--json] [--output-dir <path>]
 cw apps resolve --app <id-or-path> [--require-migrations] [--json] [--output-dir <path>]
+
+cw tools list [--json]
+cw tools deploy --tool <id> [--profile <preview|production>]
 
 cw validate packages [--group <name|all>] [--package <package-id>] [--env-file <path>]
   [--skip-dependents] [--contracts-only] [--json] [--result-file <path>] [--output-dir <path>]
@@ -64,17 +70,21 @@ Root operational entry points live directly under `scripts/` with no nested help
 ```sh
 npm test
 npm run validate
+npm run inspect
+npm run inspect -- --port 4321
 npm run cw -- apps list
 npm run cw:validate -- --group all
 npm run cw:test -- --app idea-garden
 npm run cw:workflow -- deploy --app idea-garden --profile preview
+npm run cw:tools -- list
+npm run cw:tools -- deploy --tool browser-mcp --profile preview
 npm run deploy:idea-garden
 npm run deploy:idea-garden:dry-run
 npm run deploy:identity-hub
 npm run deploy:identity-hub:dry-run
 ```
 
-The root `cw` script forwards every public CLI command to the installed platform CLI. Use `npm run cw -- <complete-cw-command>` for any command or use a family shortcut (`cw:apps`, `cw:validate`, `cw:build`, `cw:test`, `cw:test:live`, `cw:deploy`, `cw:migrate`, `cw:workflow`). Pass CLI arguments after `--`, for example:
+The root `inspect` script launches the local read-only observability viewer (`npm run inspect`; pass CLI options after `--`, for example `npm run inspect -- --port 4321`). The root `cw` script forwards every public CLI command to the installed platform CLI. Use `npm run cw -- <complete-cw-command>` for any command or use a family shortcut (`cw:apps`, `cw:validate`, `cw:build`, `cw:test`, `cw:test:live`, `cw:deploy`, `cw:migrate`, `cw:workflow`). Pass CLI arguments after `--`, for example:
 
 ```sh
 npm run cw:apps -- list --json
@@ -127,6 +137,19 @@ Rules:
 - Validation executes declared package scripts. It does not install dependencies.
 
 Validation is explicitly invoked by an author through the CLI or GitHub command workflow. It is not automatic on PR commits or pushes to `main`.
+
+## Developer tools
+
+A tool package is registered through `creatorWorkspaceTool`, not the contract-v2 application manifest. The tool registry validates its lifecycle declaration; platform orchestration runs the declared setup, prepare, deploy and verify scripts through the shared command runner.
+
+```sh
+cw tools list
+cw tools deploy --tool browser-mcp --profile preview
+```
+
+Browser MCP supports `preview` and `production` and has exactly two persistent Worker/KV targets. PR comments and manual dispatches from non-main branches use the shared Preview target with Development credentials; a main-branch dispatch uses the separate Production target with Production credentials. PR comments check out the exact latest PR head, but PR identity does not affect resource naming. There is no per-PR resource or cleanup lifecycle. The workflow selects the environment and profile; the package owns resource naming and deployment.
+
+The tool deploy command runs the package-declared isolated dependency setup, tests, build, deploy and post-deploy smoke verification. The profile defaults from `CW_EXECUTION_PROFILE`; an explicit `--profile` must match the selected GitHub Environment. The package setup script is also run before its declared package-validation checks. Tests/builds receive no deployment credentials; the deploy script receives only its manifest-declared environment allowlist.
 
 ## Build and test
 

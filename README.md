@@ -19,7 +19,7 @@ Start with AGENTS.md, then inspect the owning package, its README, public export
 
 The canonical local validation command is npm run validate: it runs the root integration/architecture suite, then validates every package's required must group. A direct cw validate packages command validates packages only. The GitHub command workflow executes the requested cw command without silently adding root tests. Root integration tests cover the command adapter and workflow contract; actual Actions behavior must still be verified with a branch-scoped workflow run.
 
-The complete `cw` CLI is available from the repository root after `npm ci`: use `npm run cw -- <command> ...` or the family shortcuts `npm run cw:apps`, `cw:validate`, `cw:build`, `cw:test`, `cw:test:live`, `cw:deploy`, `cw:migrate` and `cw:workflow` (each accepts arguments after `--`). The `deploy:idea-garden` and `deploy:identity-hub` shortcuts run the full Preview deploy-and-live-verify workflow, not just the low-level deploy operation.
+The local observability inspector is available with `npm run inspect` (optional flags follow `--`, for example `npm run inspect -- --port 4321`). The complete `cw` CLI is available from the repository root after `npm ci`: use `npm run cw -- <command> ...` or the family shortcuts `npm run cw:apps`, `cw:validate`, `cw:build`, `cw:test`, `cw:test:live`, `cw:deploy`, `cw:migrate` and `cw:workflow` (each accepts arguments after `--`). The `deploy:idea-garden` and `deploy:identity-hub` shortcuts run the full Preview deploy-and-live-verify workflow, not just the low-level deploy operation.
 
 ## Applications
 
