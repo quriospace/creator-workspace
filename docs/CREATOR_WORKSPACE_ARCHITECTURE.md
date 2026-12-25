@@ -18,7 +18,7 @@ The monorepo remains the development and integration environment. Package extrac
 - **Operation packages** implement build, testing, deployment and migration behavior.
 - **Orchestration** coordinates named workflows and package validation; it owns sequencing, not provider installation.
 - **CLI** parses commands, loads environment files, resolves applications and delegates to registry/orchestration/operation packages.
-- **GitHub Actions** selects the exact source revision and GitHub Environment, stages the app source, installs workspace dependencies and invokes the CLI.
+- **GitHub Actions** selects the exact source revision and GitHub Environment, installs workspace dependencies and invokes the CLI.
 
 Runtime does not depend on platform operation executors. Platform operations do not import runtime. Git/GitHub behavior remains in `.github`, not in generic platform packages.
 
@@ -166,7 +166,7 @@ The identity capability uses the ordinary `creatorWorkspaceCapability` metadata 
 
 Platform contracts own stable shapes and validation for application/provider manifests, operation requests/contexts/results and artifact descriptors. They are not a general-purpose utility library.
 
-Operation journaling, workflow sequencing, package discovery, provider loading and dependency installation belong to their owning packages. Keep contracts small and versioned.
+Operation journaling, workflow sequencing, package discovery, provider loading and dependency installation belong to their owning platform/CLI layers. Keep contracts small and versioned.
 
 ## Application ownership
 
@@ -174,17 +174,16 @@ Application-specific routing, business rules, UI, browser code, Worker bindings,
 
 ## GitHub command workflow
 
-The single `.github/workflows/cw-command.yml` entry point supports direct monorepo commands and reusable calls from independent application repositories. There are no automatic package-validation triggers on PR pushes or pushes to `main`.
+The single `.github/workflows/cw-command.yml` entry point supports PR comments and manual dispatch. There are no automatic package-validation triggers on PR pushes or pushes to `main`.
 
-- Direct commands check out the exact PR head or dispatched revision at the repository root and use the committed lockfile.
-- Reusable calls require explicit `command` and `platform_ref` inputs. PR callers resolve the actual head repository and head SHA from the pull request payload; unsupported caller events fail explicitly.
-- Reusable calls check out the pinned Creator Workspace revision at the root, check out the exact caller app revision into a temporary directory, and move that app into `packages/apps/<app-id>`.
-- The app workspace entry and npm link are added to the pinned platform lockfile. App dependencies must already be represented there; both direct and reusable paths use `npm ci`.
-- Both entry points then use the same npm workspace, platform CLI, command preparation/execution, diagnostics, artifact upload and PR reporting path.
-- Independent apps declare their ID in `package.json` under `creatorWorkspace.id`; `.creator-platform.json` pins the platform repository and full commit SHA.
-- Only command execution receives deployment/database secrets. Validation and live tests retain their sanitized environments.
+- PR comments check out the exact PR head repository/SHA and use Development.
+- Manual dispatch from `main` checks out the exact dispatched main SHA and uses Production.
+- Manual dispatch from any other branch checks out that exact branch SHA and uses Development.
+- The workflow installs workspace dependencies once before the command and exposes only command-required secrets to the CLI execution step. Validation and live tests receive no deployment/database secrets; live-test modules run with a sanitized process environment.
+- The CLI is authoritative for command parsing, profile selection, application resolution and operation execution.
+- A PR head change during execution is reported but does not independently fail, cancel or retry the operation.
 
-The Development and Production GitHub Environments are configured in the repository invoking the workflow. The reusable workflow receives that repository's variables and secrets; it does not use platform-repository credentials.
+The Development and Production GitHub Environments are the security boundary. Production can only be selected from `main`. The author chooses which CLI command and validation group to run.
 
 ## Validation
 
@@ -199,6 +198,7 @@ cw validate packages --package @creator-workspace/platform-registry
 ```
 
 Every package explicitly declares `creatorWorkspaceValidation` with a non-empty `must` group; the registry does not infer checks from npm scripts. Every package's `must` group is selected by default; `--package` narrows the selection to that package and its transitive dependents unless `--skip-dependents` is supplied. Additional named groups are package-owned and `all` is derived as the deduplicated union of their declared groups. No package validation runs automatically on every commit; see [testing governance](../governance/TESTING.md).
+
 
 ## Platform observability
 

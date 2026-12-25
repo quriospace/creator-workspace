@@ -61,7 +61,7 @@ async function runJournaledOperation({
   }
 }
 
-export async function runOperationCommand({ parsed, workspaceRoot, environment, state, events, outputManager }) {
+export async function runOperationCommand({ parsed, workspaceRoot, applicationDirectory, environment, state, events, outputManager }) {
   const sourceCommit = environment.SOURCE_COMMIT || null;
   const profile = parsed.options.profile || null;
   state.sourceCommit = sourceCommit;
@@ -80,8 +80,9 @@ export async function runOperationCommand({ parsed, workspaceRoot, environment, 
       dryRun: Boolean(parsed.options["dry-run"]),
       workspaceRoot,
       selector: parsed.options.app,
+      applicationDirectory,
       profile,
-      artifactDirectory: parsed.options.artifact ? path.resolve(parsed.options.artifact) : undefined,
+      artifactDirectory: parsed.options.artifact ? path.resolve(applicationDirectory || workspaceRoot, parsed.options.artifact) : undefined,
       environment,
       sourceCommit,
       events,
@@ -155,11 +156,11 @@ export async function runOperationCommand({ parsed, workspaceRoot, environment, 
     return aggregate;
   }
 
-  const app = await resolveApplication({ workspaceRoot, selector: parsed.options.app });
+  const app = await resolveApplication({ workspaceRoot, selector: parsed.options.app, applicationDirectory });
   const options = {
     applicationDirectory: app.root,
     profile,
-    artifactDirectory: parsed.options.artifact ? path.resolve(parsed.options.artifact) : app.artifactDirectory,
+    artifactDirectory: parsed.options.artifact ? path.resolve(applicationDirectory || workspaceRoot, parsed.options.artifact) : app.artifactDirectory,
     environment,
     sourceCommit
   };

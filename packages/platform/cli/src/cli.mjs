@@ -31,17 +31,17 @@ export function parseArguments(argv) {
   }
 
   const allowed = {
-    apps: mode === "list" ? ["json", "output-dir"] : mode === "resolve" ? ["app", "json", "require-migrations", "output-dir"] : null,
+    apps: mode === "list" ? ["json", "output-dir"] : mode === "resolve" ? ["app", "app-dir", "json", "require-migrations", "output-dir"] : null,
     validate: ["group", "package", "contracts-only", "json", "skip-dependents", "result-file", "env-file", "output-dir"],
-    build: ["app", "all", "json", "result-file", "env-file", "output-dir"],
-    test: ["app", "all", "json", "result-file", "env-file", "output-dir"],
-    "test:live": ["app", "profile", "json", "result-file", "env-file", "output-dir"],
-    deploy: ["app", "profile", "artifact", "dry-run", "json", "result-file", "env-file", "output-dir"],
-    migrate: ["app", "profile", "json", "result-file", "env-file", "output-dir"],
+    build: ["app", "app-dir", "all", "json", "result-file", "env-file", "output-dir"],
+    test: ["app", "app-dir", "all", "json", "result-file", "env-file", "output-dir"],
+    "test:live": ["app", "app-dir", "profile", "json", "result-file", "env-file", "output-dir"],
+    deploy: ["app", "app-dir", "profile", "artifact", "dry-run", "json", "result-file", "env-file", "output-dir"],
+    migrate: ["app", "app-dir", "profile", "json", "result-file", "env-file", "output-dir"],
     workflow: mode === "deploy"
-      ? ["app", "profile", "stage", "artifact", "dry-run", "json", "result-file", "env-file", "output-dir"]
+      ? ["app", "app-dir", "profile", "stage", "artifact", "dry-run", "json", "result-file", "env-file", "output-dir"]
       : mode?.startsWith("migrate:")
-        ? ["app", "profile", "json", "result-file", "env-file", "output-dir"]
+        ? ["app", "app-dir", "profile", "json", "result-file", "env-file", "output-dir"]
         : null
   }[command];
 
@@ -58,9 +58,11 @@ export function parseArguments(argv) {
   if (command === "validate" && mode !== "packages") {
     throw new Error("Validation command must be packages.");
   }
-  if (command === "apps" && mode === "resolve" && !options.app) {
-    throw new Error("Application resolution requires --app.");
+  if (command === "apps" && mode === "resolve" && !options.app && !options["app-dir"]) {
+    throw new Error("Application resolution requires --app or --app-dir.");
   }
+  if (options.app && options["app-dir"]) throw new Error("Use either --app or --app-dir, not both.");
+  if (options.all && options["app-dir"]) throw new Error("Use either --all or --app-dir, not both.");
   if (options.all && !["build", "test"].includes(command)) {
     throw new Error("--all is supported only for build and test.");
   }

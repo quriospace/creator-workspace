@@ -23,20 +23,20 @@ cw apps resolve --app <id-or-path> [--require-migrations] [--json] [--output-dir
 cw validate packages [--group <name|all>] [--package <package-id>] [--env-file <path>]
   [--skip-dependents] [--contracts-only] [--json] [--result-file <path>] [--output-dir <path>]
 
-cw build [--app <id-or-path> | --all] [--json] [--result-file <path>] [--env-file <path>] [--output-dir <path>]
-cw test [--app <id-or-path> | --all] [--json] [--result-file <path>] [--env-file <path>] [--output-dir <path>]
-cw test:live --profile <preview|production> [--app <id-or-path>] [--json] [--result-file <path>] [--env-file <path>] [--output-dir <path>]
-cw deploy --profile <preview|production> [--app <id-or-path>] [--artifact <path>] [--dry-run] [--json] [--result-file <path>] [--env-file <path>] [--output-dir <path>]
-cw migrate <plan|apply> --profile <preview|production> [--app <id-or-path>] [--json] [--result-file <path>] [--env-file <path>] [--output-dir <path>]
+cw build [--app <id-or-path> | --app-dir <path> | --all] [--json] [--result-file <path>] [--env-file <path>] [--output-dir <path>]
+cw test [--app <id-or-path> | --app-dir <path> | --all] [--json] [--result-file <path>] [--env-file <path>] [--output-dir <path>]
+cw test:live --profile <preview|production> [--app <id-or-path> | --app-dir <path>] [--json] [--result-file <path>] [--env-file <path>] [--output-dir <path>]
+cw deploy --profile <preview|production> [--app <id-or-path> | --app-dir <path>] [--artifact <path>] [--dry-run] [--json] [--result-file <path>] [--env-file <path>] [--output-dir <path>]
+cw migrate <plan|apply> --profile <preview|production> [--app <id-or-path> | --app-dir <path>] [--json] [--result-file <path>] [--env-file <path>] [--output-dir <path>]
 
-cw workflow deploy [--app <id-or-path>] [--profile <preview|production>]
+cw workflow deploy [--app <id-or-path> | --app-dir <path>] [--profile <preview|production>]
   [--stage <prepare|deploy|verify|all>] [--artifact <path>] [--dry-run]
   [--json] [--result-file <path>] [--env-file <path>] [--output-dir <path>]
-cw workflow migrate <plan|apply> [--app <id-or-path>] [--profile <preview|production>]
+cw workflow migrate <plan|apply> [--app <id-or-path> | --app-dir <path>] [--profile <preview|production>]
   [--json] [--result-file <path>] [--env-file <path>] [--output-dir <path>]
 ```
 
-If `--app` is omitted, an operation can resolve the application automatically only when exactly one application is discoverable. Use `--all` only for `build` and `test`; it executes the operation for every discovered application.
+If `--app` and `--app-dir` are omitted, an operation resolves the application automatically only when exactly one application is discoverable. Use `--app-dir <path>` to target a validated application directory outside the current workspace; relative paths are resolved from the CLI working directory. `--app` and `--app-dir` are mutually exclusive. Use `--all` only for `build` and `test`; it executes the operation for every discovered application.
 
 ## Optional run output
 
@@ -55,11 +55,21 @@ cw apps resolve --app idea-garden --require-migrations
 cw apps resolve --app idea-garden --json
 ```
 
-The selector can be an application ID or an in-workspace application path. `--require-migrations` fails when the selected application does not declare migrations.
+The selector can be an application ID or an in-workspace application path. An explicit `--app-dir` is available on operation commands to target an application directory outside the current workspace. The registry validates that directory directly and never falls back to an application in the platform repository.
+
+For example, when the CLI is launched from the platform checkout:
+
+```sh
+cw build --app-dir ../my-app
+cw test --app-dir ../my-app
+cw workflow deploy --app-dir ../my-app --profile preview --dry-run
+```
+
+The CLI passes the resolved app root to build, test, deployment, migration and workflow operations. Environment files and relative artifact paths are resolved from that app directory. Existing monorepo discovery and `--app` behavior are unchanged. Package validation remains rooted at the platform repository and does not accept `--app-dir`. `--require-migrations` fails when the selected application does not declare migrations.
 
 ## Project commands
 
-Root operational entry points live directly under `scripts/` with no nested helper directory. GitHub-only diagnostics and command-report adapters live under `.github/scripts/` and are invoked only by the command workflow. The root declares `@creator-workspace/platform-cli` as a workspace dependency. Validation and deployment scripts invoke its installed `bin/cw.mjs` entry point through `process.execPath`, bypassing the platform-specific npm `.bin` shim without duplicating CLI behavior.
+Root operational entry points live directly under `scripts/` with no nested helper directory. GitHub-only diagnostics and command-report adapters live under `.github/scripts/` and are invoked only by the command workflow. The root declares `@creator-workspace/platform-cli` as a workspace dependency. Independent installation still depends on platform package distribution: current platform package manifests are private workspace packages, so this CLI targeting change does not make them installable from an independent repository. Validation and deployment scripts invoke its installed `bin/cw.mjs` entry point through `process.execPath`, bypassing the platform-specific npm `.bin` shim without duplicating CLI behavior.
 
 ```sh
 npm test
@@ -257,6 +267,7 @@ When `CW_EXECUTION_PROFILE` is set, the CLI uses it as the default for profile-s
 | Option | Supported commands |
 | --- | --- |
 | `--app` | `apps resolve`, build, test, test:live, deploy, migrate, workflow |
+| `--app-dir` | build, test, test:live, deploy, migrate, workflow; mutually exclusive with `--app` and `--all` |
 | `--all` | build, test only |
 | `--group`, `--package`, `--skip-dependents`, `--contracts-only` | `validate packages` only |
 | `--profile` | test:live, deploy, migrate, workflow |

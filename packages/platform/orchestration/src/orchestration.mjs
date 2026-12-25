@@ -49,10 +49,10 @@ export function planWorkflowStages({ workflow, stage = "all", operation, dryRun 
 
 /** Coordinate a named workflow while publishing events through the caller-owned platform event bus. */
 export async function runApplicationWorkflow({
-  workflow, stage = "all", operation, dryRun = false, workspaceRoot = process.cwd(), selector, profile, artifactDirectory,
+  workflow, stage = "all", operation, dryRun = false, workspaceRoot = process.cwd(), selector, applicationDirectory, profile, artifactDirectory,
   environment = process.env, sourceCommit = environment.SOURCE_COMMIT || null, onEvent, events
 } = {}) {
-  const application = await resolveApplication({ workspaceRoot, selector });
+  const application = await resolveApplication({ workspaceRoot, selector, applicationDirectory });
   if (workflow === "migrate" && !application.contract.migrations) throw new Error("Selected application does not declare database migrations.");
   const plan = planWorkflowStages({ workflow, stage, operation, dryRun }), results = [], operationEnvironment = { ...environment };
   await publishPlatformEvent(events, { type: "workflow.started", source: "platform-orchestration", data: { workflow, stage, dryRun: Boolean(dryRun), applicationId: application.application.id, operations: plan } });

@@ -4,7 +4,7 @@
 
 The repository does not run automatic package validation on pull requests or pushes to `main`. There is no `pull_request` or `push` validation trigger. Authors choose when to run checks and which declared package group or package target to execute.
 
-The only platform workflow entry point is `.github/workflows/cw-command.yml`. It runs for a PR comment beginning with `cw ` or `/cw `, an explicit manual `workflow_dispatch`, or a reusable `workflow_call` with required `command` and `platform_ref` inputs. It executes only the command requested by the caller; it does not inject root tests or package validation. Run `npm test` for root integration tests, `cw validate packages` for package validation, and `npm run validate` when both are wanted. From the repository root, every public CLI command is also available through `npm run cw -- <command> ...` and the `cw:apps`, `cw:validate`, `cw:build`, `cw:test`, `cw:test:live`, `cw:deploy`, `cw:migrate` and `cw:workflow` script shortcuts.
+The only platform workflow entry point is `.github/workflows/cw-command.yml`. It runs only for a PR comment beginning with `cw ` or `/cw `, or for an explicit manual `workflow_dispatch`. It executes only the command requested by the author; it does not inject root tests or package validation. Run `npm test` for root integration tests, `cw validate packages` for package validation, and `npm run validate` when both are wanted. From the repository root, every public CLI command is also available through `npm run cw -- <command> ...` and the `cw:apps`, `cw:validate`, `cw:build`, `cw:test`, `cw:test:live`, `cw:deploy`, `cw:migrate` and `cw:workflow` script shortcuts.
 
 See the complete [CLI reference](../docs/CLI.md) and [GitHub workflow policy](GITHUB_WORKFLOW.md).
 
@@ -34,13 +34,13 @@ Package-targeted validation includes transitive dependents by default; `--skip-d
 
 ## Install dependencies
 
-Install the declared npm workspace dependency graph from the repository root with the committed lockfile:
+Install the declared npm workspace dependency graph once, from the repository root, before running package tests or platform operations:
 
 ```sh
-npm ci --ignore-scripts --no-audit --no-fund
+npm install --ignore-scripts --no-audit --no-fund
 ```
 
-Independent app calls extend the pinned platform lockfile with the app workspace entry and npm link. The helper rejects any direct app dependency that is not already represented in the platform lockfile; add the dependency to the platform workspace and regenerate its committed lockfile before invoking the app. The workflow never disables lockfile use or resolves an unlocked dependency graph. Do not install provider dependencies dynamically during deployment, migration or validation operations.
+Do not install provider dependencies dynamically during deployment, migration or validation operations.
 
 ## Root tests
 

@@ -81,9 +81,24 @@ export async function discoverApplications({ workspaceRoot = process.cwd(), appl
   return Object.freeze([...applications.values()].sort((a, b) => a.application.id.localeCompare(b.application.id)));
 }
 
-/** Resolve an application ID or an in-workspace package path to a validated application. */
-export async function resolveApplication({ workspaceRoot = process.cwd(), selector, applications } = {}) {
+/** Resolve an explicit application directory, application ID, or in-workspace package path. */
+export async function resolveApplication({ workspaceRoot = process.cwd(), selector, applicationDirectory, applications } = {}) {
   const root = path.resolve(workspaceRoot);
+  if (applicationDirectory !== undefined && applicationDirectory !== null && applicationDirectory !== "") {
+    if (selector !== undefined && selector !== null && selector !== "") {
+      throw new Error("Use either --app or --app-dir, not both.");
+    }
+    if (typeof applicationDirectory !== "string") throw new TypeError("Application directory must be a path string.");
+    const requested = path.resolve(applicationDirectory);
+    if (!await isRealDirectory(requested)) {
+      throw new Error("Application directory must be an existing real directory: " + requested);
+    }
+    const application = await readCandidate(requested);
+    if (!application) {
+      throw new Error("Application directory does not contain a valid Creator Workspace application manifest: " + requested);
+    }
+    return application;
+  }
   if (selector !== undefined && selector !== null && selector !== "") {
     if (typeof selector !== "string") throw new TypeError("Application selector must be a string.");
     const looksLikePath = path.isAbsolute(selector) || path.win32.isAbsolute(selector) || selector.includes("/") || selector.includes("\\");

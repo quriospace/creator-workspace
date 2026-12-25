@@ -83,3 +83,42 @@ test("resolves by ID or path and does not inspect unrelated broken manifests for
     await assert.rejects(resolveApplication({ workspaceRoot: root, selector: "../outside" }), /inside the current workspace/);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
+
+
+test("resolves an explicit application directory outside the platform workspace", async () => {
+  const platformRoot = await mkdtemp(path.join(os.tmpdir(), "cw-platform-root-"));
+  const appRepository = await mkdtemp(path.join(os.tmpdir(), "cw-independent-app-"));
+  try {
+    const target = await createApp(appRepository, ".", "independent");
+    const resolved = await resolveApplication({ workspaceRoot: platformRoot, applicationDirectory: target });
+    assert.equal(resolved.application.id, "independent");
+    assert.equal(resolved.root, await realpath(target));
+    assert.notEqual(resolved.root, await realpath(platformRoot));
+  } finally {
+    await rm(platformRoot, { recursive: true, force: true });
+    await rm(appRepository, { recursive: true, force: true });
+  }
+});
+
+test("rejects missing, invalid and conflicting explicit application directories", async () => {
+  const platformRoot = await mkdtemp(path.join(os.tmpdir(), "cw-platform-root-"));
+  const invalid = await mkdtemp(path.join(os.tmpdir(), "cw-not-an-app-"));
+  try {
+    await assert.rejects(resolveApplication({
+      workspaceRoot: platformRoot,
+      applicationDirectory: path.join(invalid, "missing")
+    }), /existing real directory/);
+    await assert.rejects(resolveApplication({
+      workspaceRoot: platformRoot,
+      applicationDirectory: invalid
+    }), /does not contain a valid Creator Workspace application manifest/);
+    await assert.rejects(resolveApplication({
+      workspaceRoot: platformRoot,
+      selector: "one",
+      applicationDirectory: invalid
+    }), /either --app or --app-dir/);
+  } finally {
+    await rm(platformRoot, { recursive: true, force: true });
+    await rm(invalid, { recursive: true, force: true });
+  }
+});
