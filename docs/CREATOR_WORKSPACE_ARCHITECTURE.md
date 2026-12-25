@@ -177,7 +177,9 @@ Application-specific routing, business rules, UI, browser code, Worker bindings,
 The single `.github/workflows/cw-command.yml` entry point supports direct monorepo commands and reusable calls from independent application repositories. There are no automatic package-validation triggers on PR pushes or pushes to `main`.
 
 - Direct commands check out the exact PR head or dispatched revision at the repository root and use the committed lockfile.
+- Reusable calls require explicit `command` and `platform_ref` inputs. PR callers resolve the actual head repository and head SHA from the pull request payload; unsupported caller events fail explicitly.
 - Reusable calls check out the pinned Creator Workspace revision at the root, check out the exact caller app revision into a temporary directory, and move that app into `packages/apps/<app-id>`.
+- The app workspace entry and npm link are added to the pinned platform lockfile. App dependencies must already be represented there; both direct and reusable paths use `npm ci`.
 - Both entry points then use the same npm workspace, platform CLI, command preparation/execution, diagnostics, artifact upload and PR reporting path.
 - Independent apps declare their ID in `package.json` under `creatorWorkspace.id`; `.creator-platform.json` pins the platform repository and full commit SHA.
 - Only command execution receives deployment/database secrets. Validation and live tests retain their sanitized environments.

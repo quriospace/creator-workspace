@@ -38,6 +38,7 @@ jobs:
   execute:
     uses: quriospace/creator-workspace/.github/workflows/cw-command.yml@<PLATFORM_SHA>
     with:
+      command: cw validate packages
       platform_ref: <PLATFORM_SHA>
     secrets: inherit
 ```
