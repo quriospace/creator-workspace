@@ -46,6 +46,11 @@ jobs:
           path: .cw-platform
           persist-credentials: false
 
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
       - name: Resolve caller revision
         id: target
         env:
@@ -65,11 +70,6 @@ jobs:
           ref: ${{ steps.target.outputs.sha }}
           path: workspaces/${{ steps.target.outputs.repo_name }}
           persist-credentials: false
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
 
       - name: Check out and install workspace graph
         id: workspaces
