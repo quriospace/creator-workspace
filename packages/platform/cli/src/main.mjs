@@ -11,6 +11,7 @@ import { runToolsCommand } from "./commands/tools.mjs";
 import { output, outputValidationSummary, relative, safeMessage, writeResult, renderPlatformEvent } from "./runtime.mjs";
 import { createOperationResult, createPlatformEventBus } from "@creator-workspace/platform-contracts";
 import { createPlatformObservability } from "@creator-workspace/platform-observability";
+import { startObservabilityViewer } from "@creator-workspace/tool-observability-viewer";
 import { appendOperationEvent } from "./operation-journal.mjs";
 
 function normalizeCommandArguments(commandText, environment) {

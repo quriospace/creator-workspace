@@ -19,6 +19,7 @@ Do not install providers from inside deployment or migration operations. The pac
 ## Command overview
 
 ```text
+cw inspect [--output-dir <path>] [--port <port>]
 cw apps list [--json] [--output-dir <path>]
 cw apps resolve --app <id-or-path> [--require-migrations] [--json] [--output-dir <path>]
 
@@ -69,6 +70,8 @@ Root operational entry points live directly under `scripts/` with no nested help
 ```sh
 npm test
 npm run validate
+npm run inspect
+npm run inspect -- --port 4321
 npm run cw -- apps list
 npm run cw:validate -- --group all
 npm run cw:test -- --app idea-garden
@@ -81,7 +84,7 @@ npm run deploy:identity-hub
 npm run deploy:identity-hub:dry-run
 ```
 
-The root `cw` script forwards every public CLI command to the installed platform CLI. Use `npm run cw -- <complete-cw-command>` for any command or use a family shortcut (`cw:apps`, `cw:validate`, `cw:build`, `cw:test`, `cw:test:live`, `cw:deploy`, `cw:migrate`, `cw:workflow`). Pass CLI arguments after `--`, for example:
+The root `inspect` script launches the local read-only observability viewer (`npm run inspect`; pass CLI options after `--`, for example `npm run inspect -- --port 4321`). The root `cw` script forwards every public CLI command to the installed platform CLI. Use `npm run cw -- <complete-cw-command>` for any command or use a family shortcut (`cw:apps`, `cw:validate`, `cw:build`, `cw:test`, `cw:test:live`, `cw:deploy`, `cw:migrate`, `cw:workflow`). Pass CLI arguments after `--`, for example:
 
 ```sh
 npm run cw:apps -- list --json
