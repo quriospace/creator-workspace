@@ -78,9 +78,10 @@ Keep the CLI working directory at the standalone root and invoke the CLI from th
 node .creator-workspace/packages/platform/cli/bin/cw.mjs apps list
 node .creator-workspace/packages/platform/cli/bin/cw.mjs build --all
 node .creator-workspace/packages/platform/cli/bin/cw.mjs test --app idea-garden
+node .creator-workspace/packages/platform/cli/bin/cw.mjs deploy --app identity-hub --profile preview --env-file ./config/preview.env
 ```
 
-The standalone workspace contributes its own `packages/apps` applications; the referenced Creator Workspace contributes its applications. Running from Creator Workspace alone discovers only its own apps unless it also registers the standalone workspace. Duplicate application IDs across registered workspaces are rejected. The CLI reports each app's workspace and path.
+The standalone workspace contributes its own `packages/apps` applications; the referenced Creator Workspace contributes its applications. `--app` resolves an application from either workspace, and `--all` for build/test includes all applications discovered across the registered workspace graph. The example deploys the upstream `identity-hub` using the standalone invocation's environment file and the application's own build/deployment contract. Running from Creator Workspace alone discovers only its own apps unless it also registers the standalone workspace. Duplicate application IDs across registered workspaces are rejected. The CLI reports each app's workspace and path.
 
 Package validation remains scoped to the CLI's current workspace; registering an additional workspace does not merge its platform package-validation graph or install dependencies. Apps resolve providers and capabilities through their own declared package dependencies and installed package graph. The platform CLI/package distribution requirement for independent installations remains separate.
 

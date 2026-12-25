@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as orchestrationApi from "../src/index.mjs";
-import { applyDeploymentUrl, planWorkflowStages } from "../src/orchestration.mjs";
+import { applyDeploymentUrl, planWorkflowStages, resolveWorkflowArtifactDirectory } from "../src/orchestration.mjs";
 
 test("workflow stage planning remains an internal orchestration helper", () => {
   assert.equal("planWorkflowStages" in orchestrationApi, false);
@@ -59,4 +59,17 @@ test("deploy workflow leaves standalone live-test configuration unchanged withou
   applyDeploymentUrl(environment, { application: { id: "idea-garden" } }, { data: {} });
   assert.equal(environment.APP_BASE_URL, "https://configured.example");
   assert.equal(environment.IDEA_GARDEN_APP_BASE_URL, undefined);
+});
+
+test("workflow artifact paths resolve from the selected application root", () => {
+  const applicationRoot = "/workspaces/creator-workspace/packages/apps/identity-hub";
+  assert.equal(
+    resolveWorkflowArtifactDirectory(applicationRoot, "build/custom-dist"),
+    "/workspaces/creator-workspace/packages/apps/identity-hub/build/custom-dist"
+  );
+  assert.equal(
+    resolveWorkflowArtifactDirectory(applicationRoot, "/mnt/artifacts/identity-hub"),
+    "/mnt/artifacts/identity-hub"
+  );
+  assert.equal(resolveWorkflowArtifactDirectory(applicationRoot, undefined), undefined);
 });

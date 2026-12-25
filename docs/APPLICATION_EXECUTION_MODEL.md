@@ -70,26 +70,13 @@ This preserves predictable build behavior and avoids making an application behav
 
 ## Deployment concurrency
 
-Because builds for the same application share the same artifact directory and integrity metadata, operations that can mutate or consume those files must not overlap for that application.
-
-The required serialization boundary is the application, not the invoking workspace. It must coordinate invocations from different workspaces and different machines (including separate CI runners). A process-local mutex is insufficient.
-
-The lock must protect the complete critical section that can affect artifact correctness—at minimum build and the corresponding deployment consumption—not just the final provider deployment call. Lock acquisition, timeout/failure behavior, release on success/failure, and stale-lock recovery must be defined by the implementation.
-
-This is a concurrency safeguard; it is not a reason to create per-invocation artifact directories or change artifact ownership.
+Cross-invocation deployment serialization is deliberately out of scope for this implementation. Build artifacts remain application-owned and concurrent operations could contend for them; coordination will be addressed if and when real usage demonstrates the need. No lock, queue or per-invocation artifact isolation is introduced by this change.
 
 ## Scope of discovery versus execution
 
-The registry may discover applications across the transitive registered-workspace graph so that explicit selectors, application listing and cross-workspace references work.
+The registry discovers applications across the transitive registered-workspace graph. Explicit selectors and bulk operations can therefore target applications in any registered workspace. For example, a standalone workspace can run `cw deploy --app identity-hub --profile preview` when `identity-hub` belongs to a registered upstream workspace.
 
-Discovery scope does not automatically define bulk-operation scope:
-
-- `cw apps list` and explicit `--app <id-or-path>` can resolve applications in registered workspaces.
-- `cw test --all` means all applications belonging to the current workspace, not all applications in every registered workspace.
-- `cw build --all` should follow the same explicit current-workspace scope unless a separate cross-workspace bulk option is introduced.
-- Package validation remains scoped to the current workspace.
-
-Do not silently broaden execution scope merely because the registry can see more applications.
+`--all` remains supported only by `build` and `test`, and means every application discovered across all registered workspaces. This is intentional: discovery and bulk-operation scope use the same registered-workspace graph. Package validation remains scoped to the current workspace because it validates that workspace's platform packages, not its registered applications.
 
 ## Non-goals
 
@@ -100,7 +87,7 @@ This model does not introduce:
 - per-caller build output directories or relocated application artifacts;
 - merged lockfiles, merged `node_modules`, or automatic dependency installation across workspaces;
 - implicit source copying, vendoring or forking;
-- implicit cross-workspace bulk execution.
+- cross-invocation deployment locks or queues (deferred until needed).
 
 ## Implementation invariants
 
@@ -111,6 +98,5 @@ Changes to the CLI and operation packages must preserve these invariants:
 3. Load the environment once from the CLI invocation and pass it through; never reload an app-workspace `.env` implicitly.
 4. Keep explicit env-file selection authoritative.
 5. Keep artifact output and integrity metadata at the application's existing configured locations.
-6. Serialize conflicting build/deploy operations by application across callers and machines.
-7. Keep registry discovery separate from bulk-operation scope.
-8. Preserve each workspace's independent dependency installation and package-validation boundary.
+6. Keep `--all` scoped to all applications discovered across the registered-workspace graph.
+7. Preserve each workspace's independent dependency installation and package-validation boundary.
