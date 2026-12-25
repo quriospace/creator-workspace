@@ -6,7 +6,7 @@ For GitHub command usage, see [GitHub Actions operations](../governance/GITHUB_W
 
 ## Install dependencies
 
-Install the repository workspace dependency graph from the repository root before running commands:
+Install the dependency graph from the primary workspace root before running commands:
 
 ```sh
 npm ci --ignore-scripts --no-audit --no-fund
@@ -59,18 +59,21 @@ The selector can be an application ID or a path relative to any registered works
 
 ### Registering additional workspaces
 
-A workspace can declare other participating repositories in its root `creator-workspace.config.json`. Paths are relative to the declaring workspace. Each registered workspace uses its own `applications.roots` setting, or the default `packages/apps` and `apps` roots when omitted. Workspace declarations are followed transitively, with repeated roots and cycles deduplicated.
+A workspace declares its configuration in the `creatorWorkspace` property of its root `package.json`. The object requires `contractVersion: 1`; additional workspace paths are relative to the declaring workspace. Each registered workspace uses its own `applications.roots` setting, or the default `packages/apps` and `apps` roots when omitted. Workspace declarations are followed transitively, with repeated roots and cycles deduplicated.
 
-For example, an independent repository can include the Creator Workspace checkout while retaining its own `apps/` directory:
+For example, an independent workspace can include the Creator Workspace checkout while retaining its own `apps/` directory:
 
 ```json
 {
-  "workspaces": ["../creator-workspace"],
-  "applications": { "roots": ["apps"] }
+  "creatorWorkspace": {
+    "contractVersion": 1,
+    "workspaces": ["../creator-workspace"],
+    "applications": { "roots": ["apps"] }
+  }
 }
 ```
 
-Run the CLI from that repository:
+Run the CLI from that workspace:
 
 ```sh
 cw apps list
@@ -79,13 +82,13 @@ cw build --app app-one
 cw test --app idea-garden
 ```
 
-The independent repository contributes its own apps; the referenced Creator Workspace contributes its apps. Running from Creator Workspace alone discovers only its own apps unless it also declares the independent repository. Duplicate application IDs across registered workspaces are rejected. The CLI reports each app's workspace and path.
+The independent workspace contributes its own apps; the referenced Creator Workspace contributes its apps. Running from Creator Workspace alone discovers only its own apps unless it also declares the independent workspace. Duplicate application IDs across registered workspaces are rejected. The CLI reports each app's workspace and path.
 
 Package validation remains scoped to the CLI's current workspace; registering an additional workspace does not merge its platform package-validation graph or install dependencies. Apps resolve providers and capabilities through their own declared package dependencies and installed package graph. The platform CLI/package distribution requirement for independent installations remains separate.
 
 ## Project commands
 
-Root operational entry points live directly under `scripts/` with no nested helper directory. GitHub-only diagnostics and command-report adapters live under `.github/scripts/` and are invoked only by the command workflow. The root declares `@creator-workspace/platform-cli` as a workspace dependency. Independent installation still depends on platform package distribution: current platform package manifests are private workspace packages, so this CLI targeting change does not make them installable from an independent repository. Validation and deployment scripts invoke its installed `bin/cw.mjs` entry point through `process.execPath`, bypassing the platform-specific npm `.bin` shim without duplicating CLI behavior.
+Root operational entry points live directly under `scripts/` with no nested helper directory. GitHub-only diagnostics and command-report adapters live under `.github/scripts/` and are invoked only by the command workflow. The root declares `@creator-workspace/platform-cli` as a workspace dependency. Independent installation still depends on platform package distribution: current platform package manifests are private workspace packages, so this CLI targeting change does not make them installable from an independent workspace. Validation and deployment scripts invoke its installed `bin/cw.mjs` entry point through `process.execPath`, bypassing the platform-specific npm `.bin` shim without duplicating CLI behavior.
 
 ```sh
 npm test

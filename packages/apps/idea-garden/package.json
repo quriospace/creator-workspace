@@ -23,7 +23,7 @@
     "@creator-workspace/runtime": "^0.1.0",
     "@creator-workspace/capability-identity": "^1.0.0"
   },
-  "creatorWorkspace": {
+  "creatorWorkspaceApp": {
     "contractVersion": 2,
     "id": "idea-garden",
     "artifact": {

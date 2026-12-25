@@ -2,28 +2,27 @@
 
 ## Vision
 
-Creator Workspace is a platform that can be extended by multiple repositories. A workspace is a repository-level contributor to the platform, not an application and not a copy/staging area inside the Creator Workspace monorepo.
+Creator Workspace is a platform that can be extended by multiple workspaces. A workspace is a workspace-level contributor to the platform, not an application and not a copy/staging area inside the Creator Workspace primary workspace.
 
-The CLI's current working directory is the primary workspace. That workspace can register additional workspaces. The registry combines their application manifests into one deterministic application catalog so the same commands work regardless of which registered repository owns an application.
+The CLI's current working directory is the primary workspace. That workspace can register additional workspaces. The registry combines their application manifests into one deterministic application catalog so the same commands work regardless of which registered workspace owns an application.
 
-The model is intentionally generic: Creator Workspace itself is not hardcoded as a special workspace. Any repository can register any other compatible workspace.
+The model is intentionally generic: Creator Workspace itself is not hardcoded as a special workspace. Any workspace can register any other compatible workspace.
 
 ## Discovery configuration
 
-Use the existing root `creator-workspace.config.json` file:
+Use the root `package.json` and its `creatorWorkspace` property. The following shows the property value. The registry does not read a separate workspace configuration file.
 
 ```json
 {
-  "workspaces": [
-    "../creator-workspace"
-  ],
-  "applications": {
-    "roots": ["apps"]
+  "creatorWorkspace": {
+    "contractVersion": 1,
+    "workspaces": ["../creator-workspace"],
+    "applications": { "roots": ["apps"] }
   }
 }
 ```
 
-- `workspaces` is an optional array of relative repository paths, resolved relative to the workspace declaring them.
+- `workspaces` is an optional array of relative workspace paths, resolved relative to the workspace declaring them.
 - `applications.roots` is an optional array of safe relative directories containing direct application children.
 - If `applications.roots` is omitted, the defaults are `packages/apps` and `apps`.
 - The current workspace is always included; it does not list itself.
@@ -33,11 +32,11 @@ Use the existing root `creator-workspace.config.json` file:
 
 ## Expected behavior
 
-Given an independent repository:
+Given an independent workspace:
 
 ```text
-independent-repo/
-├── creator-workspace.config.json
+independent-workspace/
+├── package.json
 └── apps/
     ├── app-one/
     └── app-two/
@@ -48,9 +47,9 @@ and a reference to `../creator-workspace`, which contains `packages/apps/idea-ga
 | CLI working directory | Applications discovered |
 | --- | --- |
 | `creator-workspace` | `idea-garden`, `identity-hub` |
-| `independent-repo` | `app-one`, `app-two`, `idea-garden`, `identity-hub` |
+| `independent-workspace` | `app-one`, `app-two`, `idea-garden`, `identity-hub` |
 
-The relationship is directional: the independent repository registers Creator Workspace. Running from Creator Workspace does not discover the independent repository unless Creator Workspace also registers it.
+The relationship is directional: the independent workspace registers Creator Workspace. Running from Creator Workspace does not discover the independent workspace unless Creator Workspace also registers it.
 
 The existing commands use the combined registry:
 
@@ -77,8 +76,8 @@ A workspace can own more than applications. It can also contain reusable provide
 These are normal packages, not special registry plugins. An application declares the provider/capability packages it consumes in its own `package.json` and application manifest. The package manager installs that application's dependency graph before operations. Deployment and migration providers continue to resolve relative to the owning application manifest; capabilities are imported through the application's installed package graph and composed by the existing runtime where applicable.
 
 Registering a workspace does **not**:
-- copy or stage its source into another repository;
-- merge repository package locks or `node_modules`;
+- copy or stage its source into another workspace;
+- merge workspace package locks or `node_modules`;
 - install dependencies during build/deploy/migrate;
 - automatically make packages from one workspace dependencies of applications in another;
 - merge package-validation scopes or treat every package as a globally loadable plugin.

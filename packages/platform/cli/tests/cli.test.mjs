@@ -43,7 +43,7 @@ test("command preparation discovers and resolves applications across registered 
       name: "@example/" + id,
       version: "1.0.0",
       dependencies: { "@example/deployment": "1.0.0" },
-      creatorWorkspace: {
+      creatorWorkspaceApp: {
         contractVersion: 2,
         id,
         artifact: { directory: "dist", entry: "index.html" },
@@ -67,9 +67,7 @@ test("command preparation discovers and resolves applications across registered 
   try {
     await createApp(primary, "local-app");
     await createApp(shared, "shared-app");
-    await writeFile(path.join(primary, "creator-workspace.config.json"), JSON.stringify({
-      workspaces: [path.relative(primary, shared)]
-    }));
+    await writeFile(path.join(primary, "package.json"), JSON.stringify({ name: "primary-workspace", version: "1.0.0", creatorWorkspace: { contractVersion: 1, workspaces: [path.relative(primary, shared)] } }));
     process.stdout.write = value => { printed += String(value); return true; };
     await runCli(["command", "prepare", "--text", "cw build --all"], {
       cwd: primary,

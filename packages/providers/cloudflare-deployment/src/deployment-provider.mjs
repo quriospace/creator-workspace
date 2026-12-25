@@ -132,7 +132,7 @@ function isWithin(root, target) {
 }
 async function validateWranglerPaths(appRoot, configPath, manifest) {
   const config = parseJsonc(await readFile(configPath, "utf8"));
-  const contract = manifest.creatorWorkspace;
+  const contract = manifest.creatorWorkspaceApp;
   const sourceRoots = (contract.deployment.sourceDirectories || []).map(item =>
     resolveWithin(appRoot, item, "Deployment source directory")
   );
@@ -240,21 +240,21 @@ export async function createDeploymentProvider({ wranglerEntry, run } = {}) {
       await access(configPath);
       const applicationManifest = JSON.parse(await readFile(path.join(appRoot, "package.json"), "utf8"));
       if (
-        applicationManifest.creatorWorkspace?.contractVersion !== 2 ||
-        applicationManifest.creatorWorkspace?.id !== application.id
+        applicationManifest.creatorWorkspaceApp?.contractVersion !== 2 ||
+        applicationManifest.creatorWorkspaceApp?.id !== application.id
       ) {
         throw new Error("Cloudflare provider application manifest identity or contract version mismatch.");
       }
       if (
-        applicationManifest.creatorWorkspace.deployment?.sourceDirectories !== undefined &&
-        !Array.isArray(applicationManifest.creatorWorkspace.deployment.sourceDirectories)
+        applicationManifest.creatorWorkspaceApp.deployment?.sourceDirectories !== undefined &&
+        !Array.isArray(applicationManifest.creatorWorkspaceApp.deployment.sourceDirectories)
       ) {
         throw new Error("Application deployment sourceDirectories must be an array.");
       }
       await validateWranglerPaths(appRoot, configPath, applicationManifest);
       const expectedArtifact = resolveWithin(
         appRoot,
-        applicationManifest.creatorWorkspace.artifact.directory,
+        applicationManifest.creatorWorkspaceApp.artifact.directory,
         "Artifact directory"
       );
       if (expectedArtifact !== path.resolve(artifactDirectory)) {

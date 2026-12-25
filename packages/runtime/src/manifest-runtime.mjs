@@ -45,7 +45,7 @@ async function composeRuntimeProviders(contract, packages, { env, fetcher }) {
 }
 
 export async function createCapabilityRuntimeFromManifest(applicationManifest, packages, options = {}) {
-  const contract = applicationManifest?.creatorWorkspace || applicationManifest;
+  const contract = applicationManifest?.creatorWorkspaceApp || applicationManifest;
   const declared = contract?.capabilities;
   if (!declared || typeof declared !== "object" || Array.isArray(declared)) throw new TypeError("Application manifest must declare a capability object.");
   if (!packages || typeof packages !== "object" || Array.isArray(packages)) throw new TypeError("Capability package imports must be an object keyed by package name.");

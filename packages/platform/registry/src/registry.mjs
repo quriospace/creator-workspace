@@ -1,9 +1,8 @@
 import path from "node:path";
 import { lstat, readFile, readdir, realpath } from "node:fs/promises";
-import { readApplicationManifest, resolveWithin } from "@creator-workspace/platform-contracts";
+import { readApplicationManifest, readWorkspaceManifest, resolveWithin } from "@creator-workspace/platform-contracts";
 
 const DEFAULT_ROOTS = Object.freeze(["packages/apps", "apps"]);
-const DEFAULT_CONFIG = "creator-workspace.config.json";
 
 function validateRoots(value) {
   if (!Array.isArray(value) || !value.every(item =>
@@ -12,17 +11,6 @@ function validateRoots(value) {
     !item.split(/[\\/]/).includes("..")
   )) throw new TypeError("applications.roots must be safe relative directory paths.");
   if (new Set(value).size !== value.length) throw new Error("applications.roots must not contain duplicates.");
-  return value;
-}
-
-function validateWorkspaceReferences(value) {
-  if (!Array.isArray(value) || !value.every(item =>
-    typeof item === "string" && item.trim() && !item.includes(String.fromCharCode(0)) &&
-    !path.isAbsolute(item) && !path.win32.isAbsolute(item) && !path.win32.parse(item).root
-  )) throw new TypeError("workspaces must be an array of non-empty relative workspace paths.");
-  if (new Set(value.map(item => path.normalize(item))).size !== value.length) {
-    throw new Error("workspaces must not contain duplicate paths.");
-  }
   return value;
 }
 
@@ -37,30 +25,8 @@ async function isRealDirectory(directory) {
   }
 }
 
-async function readWorkspaceConfiguration(root, configFile = DEFAULT_CONFIG) {
-  const configPath = resolveWithin(root, configFile, "Workspace configuration");
-  let stat;
-  try { stat = await lstat(configPath); }
-  catch (error) {
-    if (error?.code === "ENOENT") return { applicationRoots: DEFAULT_ROOTS, workspaces: [] };
-    throw error;
-  }
-  if (stat.isSymbolicLink() || !stat.isFile()) throw new Error("Workspace config must be a regular file: " + configPath);
-  let config;
-  try { config = JSON.parse(await readFile(configPath, "utf8")); }
-  catch (error) { throw new Error("Workspace configuration at " + configPath + " is not valid JSON: " + error.message); }
-  if (!config || typeof config !== "object" || Array.isArray(config) ||
-      (config.applications !== undefined && (!config.applications || typeof config.applications !== "object" || Array.isArray(config.applications)))) {
-    throw new Error("Workspace configuration must be an object with an optional applications object.");
-  }
-  return {
-    applicationRoots: validateRoots(config.applications?.roots ?? DEFAULT_ROOTS),
-    workspaces: validateWorkspaceReferences(config.workspaces ?? [])
-  };
-}
-
 /** Resolve the declared workspace graph. References are relative to the declaring workspace. */
-async function discoverWorkspaceRoots({ workspaceRoot = process.cwd(), applicationRoots, configFile = DEFAULT_CONFIG } = {}) {
+async function discoverWorkspaceRoots({ workspaceRoot = process.cwd(), applicationRoots } = {}) {
   const requestedRoot = path.resolve(workspaceRoot);
   if (!await isRealDirectory(requestedRoot)) throw new Error("Workspace root must be an existing real directory.");
   const primaryRoot = await realpath(requestedRoot);
@@ -73,12 +39,12 @@ async function discoverWorkspaceRoots({ workspaceRoot = process.cwd(), applicati
     const root = await realpath(requested);
     if (visited.has(root)) continue;
     visited.add(root);
-    const config = await readWorkspaceConfiguration(root, configFile);
+    const config = await readWorkspaceManifest(root);
     workspaces.push(Object.freeze({
       root,
       applicationRoots: root === primaryRoot && applicationRoots !== undefined
         ? validateRoots(applicationRoots)
-        : config.applicationRoots
+        : config.applications.roots
     }));
     for (const reference of config.workspaces) pending.push(path.resolve(root, reference));
   }
@@ -94,14 +60,14 @@ async function readCandidate(directory) {
   let manifest;
   try { manifest = JSON.parse(await readFile(manifestPath, "utf8")); }
   catch (error) { throw new Error("Application package.json at " + directory + " is not valid JSON: " + error.message); }
-  if (manifest.creatorWorkspace === undefined) return null;
+  if (manifest.creatorWorkspaceApp === undefined) return null;
   return readApplicationManifest(directory);
 }
 
 /** Discover contract-v2 applications across the current workspace and its declared workspace graph. */
-export async function discoverApplications({ workspaceRoot = process.cwd(), applicationRoots, configFile = DEFAULT_CONFIG } = {}) {
+export async function discoverApplications({ workspaceRoot = process.cwd(), applicationRoots } = {}) {
   const primaryRoot = path.resolve(workspaceRoot);
-  const workspaces = await discoverWorkspaceRoots({ workspaceRoot: primaryRoot, applicationRoots, configFile });
+  const workspaces = await discoverWorkspaceRoots({ workspaceRoot: primaryRoot, applicationRoots });
   const applications = new Map();
   const add = (app, workspace) => {
     if (!app) return;
@@ -134,13 +100,13 @@ export async function discoverApplications({ workspaceRoot = process.cwd(), appl
 }
 
 /** Resolve an application ID or a path relative to any registered workspace. */
-export async function resolveApplication({ workspaceRoot = process.cwd(), selector, applications, applicationRoots, configFile = DEFAULT_CONFIG } = {}) {
+export async function resolveApplication({ workspaceRoot = process.cwd(), selector, applications, applicationRoots } = {}) {
   const root = path.resolve(workspaceRoot);
   if (selector !== undefined && selector !== null && selector !== "") {
     if (typeof selector !== "string") throw new TypeError("Application selector must be a string.");
     const looksLikePath = path.isAbsolute(selector) || path.win32.isAbsolute(selector) || selector.includes("/") || selector.includes("\\");
     if (looksLikePath) {
-      const workspaces = await discoverWorkspaceRoots({ workspaceRoot: root, applicationRoots, configFile });
+      const workspaces = await discoverWorkspaceRoots({ workspaceRoot: root, applicationRoots });
       for (const workspace of workspaces) {
         const requested = path.resolve(workspace.root, selector);
         const relative = path.relative(workspace.root, requested);
@@ -157,14 +123,14 @@ export async function resolveApplication({ workspaceRoot = process.cwd(), select
       }
       throw new Error("Application path did not resolve inside a registered workspace: " + selector + ".");
     }
-    const available = applications || await discoverApplications({ workspaceRoot: root, applicationRoots, configFile });
+    const available = applications || await discoverApplications({ workspaceRoot: root, applicationRoots });
     const match = available.find(app => app.application.id === selector);
     if (match) return match;
     throw new Error("No Creator Workspace application matches --app " + selector + ".");
   }
-  const available = applications || await discoverApplications({ workspaceRoot: root, applicationRoots, configFile });
+  const available = applications || await discoverApplications({ workspaceRoot: root, applicationRoots });
   if (available.length === 1) return available[0];
-  if (!available.length) throw new Error("No Creator Workspace applications were discovered. Add an application contract or configure applications.roots/workspaces in creator-workspace.config.json.");
+  if (!available.length) throw new Error("No Creator Workspace applications were discovered. Add an application contract or configure applications.roots/workspaces in the root package.json creatorWorkspace manifest.");
   throw new Error("Multiple applications were discovered. Select one with --app <id-or-path>.");
 }
 
@@ -237,7 +203,7 @@ export async function discoverValidationPackages({ workspaceRoot = process.cwd()
     }
     const validation = validationDeclaration(manifest, relative);
     const record = Object.freeze({ dir: directory, relative, manifest, id: manifest.name, validation });
-    for (const id of [manifest.name, manifest.creatorWorkspace?.id].filter(value => typeof value === "string" && value)) {
+    for (const id of [manifest.name, manifest.creatorWorkspaceApp?.id].filter(value => typeof value === "string" && value)) {
       const previous = ids.get(id);
       if (previous && previous !== record) throw new Error("Duplicate package ID discovered: " + id);
       ids.set(id, record);
@@ -251,7 +217,7 @@ export async function discoverValidationPackages({ workspaceRoot = process.cwd()
 /** Select every package, or one package and its declared transitive dependents. */
 export function selectValidationPackages(packages, { packageId, includeDependents = true } = {}) {
   if (!packageId) return Object.freeze([...packages].sort((a, b) => a.relative.localeCompare(b.relative)));
-  const target = packages.find(record => record.id === packageId || record.manifest.creatorWorkspace?.id === packageId);
+  const target = packages.find(record => record.id === packageId || record.manifest.creatorWorkspaceApp?.id === packageId);
   if (!target) throw new Error("Unknown package ID: " + packageId);
   const selected = new Set([target]);
   if (includeDependents) {

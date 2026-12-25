@@ -33,5 +33,15 @@
   },
   "devDependencies": {
     "@creator-workspace/platform-cli": "^0.2.0"
+  },
+  "creatorWorkspace": {
+    "contractVersion": 1,
+    "workspaces": [],
+    "applications": {
+      "roots": [
+        "packages/apps",
+        "apps"
+      ]
+    }
   }
 }

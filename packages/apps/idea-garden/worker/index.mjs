@@ -153,9 +153,9 @@ export function createWorker({ fetcher = fetch, capabilitiesFactory = createCapa
         const sourceCommit = typeof env.SOURCE_COMMIT === "string" && env.SOURCE_COMMIT ? env.SOURCE_COMMIT : null;
         return Response.json({ application: "idea-garden", status: "ok", sourceCommit, capabilities: capabilities.capabilities.map(item => item.id) }, { headers: { "cache-control": "no-store" } });
       }
-      const turnstileConfig = applicationManifest.creatorWorkspace.capabilities.turnstile.config || {};
+      const turnstileConfig = applicationManifest.creatorWorkspaceApp.capabilities.turnstile.config || {};
       const gate = createTurnstileGate({
-        applicationId: applicationManifest.creatorWorkspace.id,
+        applicationId: applicationManifest.creatorWorkspaceApp.id,
         enabled: turnstileConfig.enabled !== false,
         siteKey: env.TURNSTILE_SITE_KEY,
         siteverifyConfigured: Boolean(env.TURNSTILE_SECRET_KEY),

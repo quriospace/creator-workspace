@@ -1,10 +1,10 @@
 # Documentation index
 
-This index is the entry point for maintainers, contributors and fresh ChatGPT/agent sessions. Start here when you need to understand the repository before making a change.
+This index is the entry point for maintainers, contributors and fresh ChatGPT/agent sessions. Start here when you need to understand the workspace before making a change.
 
 ## Recommended reading order
 
-1. [Repository and agent instructions](../AGENTS.md) — safety, task workflow, package ownership summary and required session reading.
+1. [Workspace and agent instructions](../AGENTS.md) — safety, task workflow, package ownership summary and required session reading.
 2. [Package architecture](CREATOR_WORKSPACE_ARCHITECTURE.md) — authoritative responsibility boundaries, dependency direction, runtime/platform separation, package placement decision table and extraction model.
 3. The relevant package's `README.md`, `package.json`, public exports and tests — the local contract for the code being changed.
 4. [Session playbook](../governance/SESSION_PLAYBOOK.md) — repeatable workflow for agent-assisted changes.
@@ -12,7 +12,7 @@ This index is the entry point for maintainers, contributors and fresh ChatGPT/ag
 ## Architecture and package boundaries
 
 - [Creator Workspace package architecture](CREATOR_WORKSPACE_ARCHITECTURE.md) — what belongs in applications, capabilities, integrations, providers, runtime and each platform layer; what must not cross those boundaries.
-- [Workspace model](WORKSPACES.md) — multi-repository workspace discovery, application resolution and package ownership vision.
+- [Workspace model](WORKSPACES.md) — multi-workspace workspace discovery, application resolution and package ownership vision.
 - [Package distribution and extraction](PACKAGE_DISTRIBUTION.md) — package layout, public exports, dependency rules, packing and consumer-fixture validation.
 - [Workflow orchestration](PLATFORM_ORCHESTRATION.md) — registry/orchestration responsibilities, operation sequencing, validation and GitHub adapter boundary.
 - [Platform operations](PLATFORM_OPERATIONS.md) — operation contracts, artifacts, results, providers and execution lifecycle.

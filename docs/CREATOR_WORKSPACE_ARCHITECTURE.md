@@ -2,9 +2,9 @@
 
 ## Goal
 
-The platform is package-based. Every reusable package has a deliberate public API, declared dependencies, package-owned tests and enough metadata/documentation to be packed and extracted without relying on its physical location in this repository.
+The platform is package-based. Every reusable package has a deliberate public API, declared dependencies, package-owned tests and enough metadata/documentation to be packed and extracted without relying on its physical location in this workspace.
 
-The monorepo remains the development and integration environment. Package extraction is a first-class design constraint, not a requirement to split repositories or publish packages now.
+The primary workspace remains the development and integration environment. Package extraction is a first-class design constraint, not a requirement to split workspaces or publish packages now.
 
 ## Responsibility boundaries
 
@@ -49,8 +49,8 @@ Use this decision guide before creating a package or moving code. The owning lay
 4. **Orchestration sequences; it does not implement operations.** It calls operation packages and passes context through. It must not install packages or contain GitHub-specific behavior.
 5. **Contracts stay small and stable.** Contracts define validated shapes and public interfaces. Registry discovery, event persistence, operation journaling and command parsing belong to their owning packages.
 6. **GitHub is an adapter boundary.** GitHub-specific checkout, permissions, environment selection, job outputs and artifact transfer stay under `.github`. Workflows invoke `cw`; generic packages must not depend on GitHub Actions.
-7. **Root scripts are entry points, not a second platform.** Keep root scripts thin: delegate to the installed `cw` CLI or provide narrowly scoped repository integration conveniences. Do not duplicate CLI parsing or operation execution there.
-8. **Dependencies point through public APIs.** Import package roots or explicitly documented subpaths. Never reach into another package's `src/` tree, use repository-relative `file:` dependencies, or install providers during an operation.
+7. **Root scripts are entry points, not a second platform.** Keep root scripts thin: delegate to the installed `cw` CLI or provide narrowly scoped workspace integration conveniences. Do not duplicate CLI parsing or operation execution there.
+8. **Dependencies point through public APIs.** Import package roots or explicitly documented subpaths. Never reach into another package's `src/` tree, use workspace-relative `file:` dependencies, or install providers during an operation.
 9. **Do not create a package for file organization alone.** Create or split a package only when it establishes a real ownership, dependency, public API or independent validation boundary.
 
 ### Agent change-placement checklist
@@ -67,7 +67,7 @@ If a change appears to cross boundaries, keep each responsibility in its owning 
 
 ## Multi-workspace model
 
-The CLI working directory is the primary workspace. Its root `creator-workspace.config.json` may declare additional workspace paths. Each workspace contributes applications from its own configured `applications.roots` (default: `packages/apps` and `apps`). Workspace references are relative to the declaring workspace, are traversed transitively, and are deduplicated by canonical path; cycles do not cause repeated discovery. Application IDs must be unique across the resulting workspace graph.
+The CLI working directory is the primary workspace. Its root `package.json` may declare additional workspace paths under `creatorWorkspace` (`contractVersion: 1`). Application packages declare their own contract under `creatorWorkspaceApp` (`contractVersion: 2`). Each workspace contributes applications from its own configured `applications.roots` (default: `packages/apps` and `apps`). Workspace references are relative to the declaring workspace, are traversed transitively, and are deduplicated by canonical path; cycles do not cause repeated discovery. Application IDs must be unique across the resulting workspace graph.
 
 A registered workspace is a discovery boundary, not an npm installation boundary. The registry does not merge `node_modules`, package locks, package-validation graphs or dependency installation. Applications own their dependency declarations. Providers and capabilities contributed by any workspace are consumed as normal packages when they are declared by an application and installed in that application's dependency graph. Provider loading remains relative to the application manifest; runtime capability imports remain application/package-manager concerns.
 
@@ -128,24 +128,24 @@ Library conventions:
 5. Every public root/subpath has an export target and package-root import coverage.
 6. `./package.json` is exposed where consumers need package metadata.
 7. Package-owned tests live under `tests/`; READMEs explain ownership and public entry points.
-8. Do not add TypeScript declarations or a `types` field to this JavaScript-only repository.
+8. Do not add TypeScript declarations or a `types` field to this JavaScript-only workspace.
 9. Do not add a changelog until a package is independently versioned/released.
 
 See [package distribution](PACKAGE_DISTRIBUTION.md) for automated checks.
 
 ## Package manager and extraction
 
-The repository uses npm workspaces. Internal dependencies use normal package-name semver ranges; workspace packages with compatible versions are linked by npm during root installation. Do not use repository-relative `file:` dependencies.
+The workspace uses npm workspaces. Internal dependencies use normal package-name semver ranges; workspace packages with compatible versions are linked by npm during root installation. Do not use workspace-relative `file:` dependencies.
 
-Install the workspace dependency graph once from the repository root:
+Install the workspace dependency graph once from the workspace root:
 
 ```sh
 npm ci --ignore-scripts --no-audit --no-fund
 ```
 
-Application `postinstall` scripts must not traverse the repository to bootstrap sibling packages. Deployment, migrations and package validation must not install provider/package dependencies while an operation is running. Providers are loaded from the dependency graph installed before the operation.
+Application `postinstall` scripts must not traverse the workspace to bootstrap sibling packages. Deployment, migrations and package validation must not install provider/package dependencies while an operation is running. Providers are loaded from the dependency graph installed before the operation.
 
-A package with no internal dependencies can be extracted on its own. A package with internal dependencies is extracted with its compatible dependency group or after its dependencies are published and available from a registry. Package distribution tests verify root imports, export targets and packability. Actual publication and repository splitting are deferred.
+A package with no internal dependencies can be extracted on its own. A package with internal dependencies is extracted with its compatible dependency group or after its dependencies are published and available from a registry. Package distribution tests verify root imports, export targets and packability. Actual publication and workspace splitting are deferred.
 
 The committed root `package-lock.json` is the source of exact workspace dependency resolution. CI uses `npm ci` so an out-of-sync manifest/lockfile fails rather than silently rewriting the lockfile; see [package distribution](PACKAGE_DISTRIBUTION.md).
 
@@ -184,7 +184,7 @@ Application-specific routing, business rules, UI, browser code, Worker bindings,
 
 The single `.github/workflows/cw-command.yml` entry point supports PR comments and manual dispatch. There are no automatic package-validation triggers on PR pushes or pushes to `main`.
 
-- PR comments check out the exact PR head repository/SHA and use Development.
+- PR comments check out the exact PR head workspace/SHA and use Development.
 - Manual dispatch from `main` checks out the exact dispatched main SHA and uses Production.
 - Manual dispatch from any other branch checks out that exact branch SHA and uses Development.
 - The workflow installs workspace dependencies once before the command and exposes only command-required secrets to the CLI execution step. Validation and live tests receive no deployment/database secrets; live-test modules run with a sanitized process environment.
