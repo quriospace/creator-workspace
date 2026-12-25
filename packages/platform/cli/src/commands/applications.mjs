@@ -9,7 +9,8 @@ export async function runApplicationsCommand({ parsed, workspaceRoot }) {
       id: app.application.id,
       name: app.application.name,
       version: app.application.version,
-      path: relative(workspaceRoot, app.root)
+      path: relative(workspaceRoot, app.root),
+      workspace: app.workspacePath
     }));
     output(rows, parsed.options.json);
     if (!rows.length) process.exitCode = 1;
@@ -24,7 +25,8 @@ export async function runApplicationsCommand({ parsed, workspaceRoot }) {
     id: app.application.id,
     name: app.application.name,
     version: app.application.version,
-    path: relative(workspaceRoot, app.root)
+    path: relative(workspaceRoot, app.root),
+    workspace: app.workspacePath
   };
   if (process.env.GITHUB_OUTPUT) {
     await appendFile(process.env.GITHUB_OUTPUT, "app_id=" + resolved.id + "\napp_path=" + resolved.path + "\n");

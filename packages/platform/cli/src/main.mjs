@@ -1,4 +1,3 @@
-import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { discoverApplications, resolveApplication } from "@creator-workspace/platform-registry";
 import { parseArguments } from "./cli.mjs";
@@ -48,10 +47,10 @@ function applyExecutionProfile(parsed, environment) {
     : { ...parsed, options: { ...parsed.options, profile: selected } };
 }
 
-async function prepareCommand({ parsed, workspaceRoot, applicationDirectory }) {
+async function prepareCommand({ parsed, workspaceRoot }) {
   let applications = [];
   if (parsed.options.app) {
-    const application = await resolveApplication({ workspaceRoot, selector: parsed.options.app, applicationDirectory });
+    const application = await resolveApplication({ workspaceRoot, selector: parsed.options.app });
     if ((parsed.command === "migrate" || (parsed.command === "workflow" && parsed.mode.startsWith("migrate:"))) &&
         !application.contract.migrations) throw new Error("Selected application does not declare database migrations.");
     applications = [application];
@@ -59,7 +58,7 @@ async function prepareCommand({ parsed, workspaceRoot, applicationDirectory }) {
     applications = await discoverApplications({ workspaceRoot });
     if (!applications.length) throw new Error("No applications were discovered for --all.");
   } else if (["build", "test", "test:live", "deploy", "migrate", "workflow"].includes(parsed.command)) {
-    const application = await resolveApplication({ workspaceRoot, applicationDirectory });
+    const application = await resolveApplication({ workspaceRoot });
     if ((parsed.command === "migrate" || (parsed.command === "workflow" && parsed.mode.startsWith("migrate:"))) &&
         !application.contract.migrations) throw new Error("Selected application does not declare database migrations.");
     applications = [application];
@@ -70,7 +69,8 @@ async function prepareCommand({ parsed, workspaceRoot, applicationDirectory }) {
     applications: applications.map(application => ({
       id: application.application.id,
       name: application.application.name,
-      path: relative(workspaceRoot, application.root)
+      path: relative(workspaceRoot, application.root),
+      workspace: application.workspacePath
     }))
   };
   output(value, true);
@@ -124,23 +124,14 @@ export async function runCli(argv = process.argv.slice(2), { cwd = process.cwd()
     if (argv[0] === "command") {
       const invocation = parseCommandInvocation(argv.slice(1));
       const preliminary = parseArguments(parseCommandText(invocation.text));
-      const commandApplicationDirectory = preliminary.options["app-dir"]
-        ? path.resolve(cwd, preliminary.options["app-dir"])
-        : cwd;
       const commandEnvironment = await loadEnvironment({
         envFile: preliminary.options["env-file"],
-        cwd: commandApplicationDirectory,
+        cwd,
         baseEnvironment
       });
       const normalized = normalizeCommandArguments(invocation.text, commandEnvironment);
       if (invocation.mode === "prepare") {
-        await prepareCommand({
-          parsed: normalized.parsed,
-          workspaceRoot: cwd,
-          applicationDirectory: normalized.parsed.options["app-dir"]
-            ? path.resolve(cwd, normalized.parsed.options["app-dir"])
-            : undefined
-        });
+        await prepareCommand({ parsed: normalized.parsed, workspaceRoot: cwd });
         return;
       }
       argv = normalized.args;
@@ -149,10 +140,7 @@ export async function runCli(argv = process.argv.slice(2), { cwd = process.cwd()
       }
     }
     parsed = parseArguments(argv);
-    const applicationDirectory = parsed.options["app-dir"]
-      ? path.resolve(cwd, parsed.options["app-dir"])
-      : undefined;
-    state.applicationDirectory = applicationDirectory || cwd;
+    state.applicationDirectory = cwd;
     if (parsed.command === "validate") {
       const environment = await loadEnvironment({
         envFile: parsed.options["env-file"],
@@ -198,17 +186,16 @@ export async function runCli(argv = process.argv.slice(2), { cwd = process.cwd()
     }
     const environment = await loadEnvironment({
       envFile: parsed.options["env-file"],
-      cwd: applicationDirectory || cwd,
+      cwd,
       baseEnvironment
     });
     parsed = applyExecutionProfile(parsed, environment);
-    const context = await createCommandEvents(parsed, applicationDirectory || cwd, environment);
+    const context = await createCommandEvents(parsed, cwd, environment);
     const unsubscribe = context.events.subscribe(event => renderPlatformEvent(event, parsed.options.json));
     try {
       const result = await runOperationCommand({
         parsed,
         workspaceRoot: cwd,
-        applicationDirectory,
         environment,
         state,
         events: context.events,

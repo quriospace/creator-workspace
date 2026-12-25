@@ -80,45 +80,81 @@ test("resolves by ID or path and does not inspect unrelated broken manifests for
     await mkdir(broken, { recursive: true });
     await writeFile(path.join(broken, "package.json"), "{invalid");
     assert.equal((await resolveApplication({ workspaceRoot: root, selector: "packages/apps/target" })).root, canonicalTarget);
-    await assert.rejects(resolveApplication({ workspaceRoot: root, selector: "../outside" }), /inside the current workspace/);
+    await assert.rejects(resolveApplication({ workspaceRoot: root, selector: "../outside" }), /inside a registered workspace/);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
 
-test("resolves an explicit application directory outside the platform workspace", async () => {
-  const platformRoot = await mkdtemp(path.join(os.tmpdir(), "cw-platform-root-"));
-  const appRepository = await mkdtemp(path.join(os.tmpdir(), "cw-independent-app-"));
+test("combines applications from the current workspace and recursively declared workspaces", async () => {
+  const primary = await mkdtemp(path.join(os.tmpdir(), "cw-primary-"));
+  const shared = await mkdtemp(path.join(os.tmpdir(), "cw-shared-"));
+  const extension = await mkdtemp(path.join(os.tmpdir(), "cw-extension-"));
   try {
-    const target = await createApp(appRepository, ".", "independent");
-    const resolved = await resolveApplication({ workspaceRoot: platformRoot, applicationDirectory: target });
-    assert.equal(resolved.application.id, "independent");
-    assert.equal(resolved.root, await realpath(target));
-    assert.notEqual(resolved.root, await realpath(platformRoot));
+    await createApp(primary, "apps/local-app", "local-app");
+    await createApp(shared, "packages/apps/idea-garden", "idea-garden");
+    await createApp(extension, "apps/extension-app", "extension-app");
+    await writeFile(path.join(primary, "creator-workspace.config.json"), JSON.stringify({
+      workspaces: [path.relative(primary, shared)]
+    }));
+    await writeFile(path.join(shared, "creator-workspace.config.json"), JSON.stringify({
+      workspaces: [path.relative(shared, extension), path.relative(shared, primary)]
+    }));
+
+    const applications = await discoverApplications({ workspaceRoot: primary });
+    assert.deepEqual(applications.map(app => app.application.id), ["extension-app", "idea-garden", "local-app"]);
+    assert.equal(applications.find(app => app.application.id === "local-app").workspaceRoot, await realpath(primary));
+    assert.equal(applications.find(app => app.application.id === "idea-garden").workspaceRoot, await realpath(shared));
+    assert.equal(applications.find(app => app.application.id === "extension-app").workspaceRoot, await realpath(extension));
+    assert.equal((await resolveApplication({ workspaceRoot: primary, selector: "idea-garden" })).root,
+      await realpath(path.join(shared, "packages/apps/idea-garden")));
+    assert.equal((await resolveApplication({ workspaceRoot: primary, selector: "apps/extension-app" })).application.id, "extension-app");
   } finally {
-    await rm(platformRoot, { recursive: true, force: true });
-    await rm(appRepository, { recursive: true, force: true });
+    await rm(primary, { recursive: true, force: true });
+    await rm(shared, { recursive: true, force: true });
+    await rm(extension, { recursive: true, force: true });
   }
 });
 
-test("rejects missing, invalid and conflicting explicit application directories", async () => {
-  const platformRoot = await mkdtemp(path.join(os.tmpdir(), "cw-platform-root-"));
-  const invalid = await mkdtemp(path.join(os.tmpdir(), "cw-not-an-app-"));
+test("rejects duplicate application IDs across workspaces and invalid workspace references", async () => {
+  const primary = await mkdtemp(path.join(os.tmpdir(), "cw-primary-"));
+  const shared = await mkdtemp(path.join(os.tmpdir(), "cw-shared-"));
   try {
-    await assert.rejects(resolveApplication({
-      workspaceRoot: platformRoot,
-      applicationDirectory: path.join(invalid, "missing")
-    }), /existing real directory/);
-    await assert.rejects(resolveApplication({
-      workspaceRoot: platformRoot,
-      applicationDirectory: invalid
-    }), /does not contain a valid Creator Workspace application manifest/);
-    await assert.rejects(resolveApplication({
-      workspaceRoot: platformRoot,
-      selector: "one",
-      applicationDirectory: invalid
-    }), /either --app or --app-dir/);
+    await createApp(primary, "apps/one", "duplicate");
+    await createApp(shared, "apps/two", "duplicate");
+    await writeFile(path.join(primary, "creator-workspace.config.json"), JSON.stringify({
+      workspaces: [path.relative(primary, shared)]
+    }));
+    await assert.rejects(discoverApplications({ workspaceRoot: primary }), /Duplicate application ID discovered: duplicate/);
+
+    await writeFile(path.join(primary, "creator-workspace.config.json"), JSON.stringify({ workspaces: ["missing-workspace"] }));
+    await assert.rejects(discoverApplications({ workspaceRoot: primary }), /Additional workspace must be an existing real directory/);
+
+    await writeFile(path.join(primary, "creator-workspace.config.json"), JSON.stringify({ workspaces: ["../shared", "../shared"] }));
+    await assert.rejects(discoverApplications({ workspaceRoot: primary }), /must not contain duplicate paths/);
   } finally {
-    await rm(platformRoot, { recursive: true, force: true });
-    await rm(invalid, { recursive: true, force: true });
+    await rm(primary, { recursive: true, force: true });
+    await rm(shared, { recursive: true, force: true });
+  }
+});
+
+test("workspace discovery is deterministic and deduplicates cycles", async () => {
+  const primary = await mkdtemp(path.join(os.tmpdir(), "cw-primary-"));
+  const shared = await mkdtemp(path.join(os.tmpdir(), "cw-shared-"));
+  try {
+    await createApp(primary, "apps/local", "local");
+    await createApp(shared, "apps/shared", "shared");
+    await writeFile(path.join(primary, "creator-workspace.config.json"), JSON.stringify({
+      workspaces: [path.relative(primary, shared)]
+    }));
+    await writeFile(path.join(shared, "creator-workspace.config.json"), JSON.stringify({
+      workspaces: [path.relative(shared, primary)]
+    }));
+    const first = await discoverApplications({ workspaceRoot: primary });
+    const second = await discoverApplications({ workspaceRoot: primary });
+    assert.deepEqual(first.map(app => app.application.id), ["local", "shared"]);
+    assert.deepEqual(second.map(app => app.application.id), first.map(app => app.application.id));
+  } finally {
+    await rm(primary, { recursive: true, force: true });
+    await rm(shared, { recursive: true, force: true });
   }
 });

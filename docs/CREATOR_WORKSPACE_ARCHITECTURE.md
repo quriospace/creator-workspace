@@ -14,7 +14,7 @@ The monorepo remains the development and integration environment. Package extrac
 - **Providers** implement concrete infrastructure or host-service interfaces.
 - **Runtime** composes declared capabilities and request-time providers for Worker requests only.
 - **Platform contracts** define small, stable application/provider declarations and operation request/context/result shapes.
-- **Registry** discovers and validates applications and packages, resolves selectors and package dependencies, and selects affected validation packages.
+- **Registry** discovers applications across explicitly registered workspaces, validates application/package manifests, resolves selectors and package dependencies, and selects affected validation packages.
 - **Operation packages** implement build, testing, deployment and migration behavior.
 - **Orchestration** coordinates named workflows and package validation; it owns sequencing, not provider installation.
 - **CLI** parses commands, loads environment files, resolves applications and delegates to registry/orchestration/operation packages.
@@ -64,6 +64,14 @@ Before editing, answer these questions in the task plan:
 - Which package README, architecture section and validation group are authoritative for the change?
 
 If a change appears to cross boundaries, keep each responsibility in its owning layer and connect them through the existing public contract. Do not move code across layers merely to reduce file size or avoid a small adapter.
+
+## Multi-workspace model
+
+The CLI working directory is the primary workspace. Its root `creator-workspace.config.json` may declare additional workspace paths. Each workspace contributes applications from its own configured `applications.roots` (default: `packages/apps` and `apps`). Workspace references are relative to the declaring workspace, are traversed transitively, and are deduplicated by canonical path; cycles do not cause repeated discovery. Application IDs must be unique across the resulting workspace graph.
+
+A registered workspace is a discovery boundary, not an npm installation boundary. The registry does not merge `node_modules`, package locks, package-validation graphs or dependency installation. Applications own their dependency declarations. Providers and capabilities contributed by any workspace are consumed as normal packages when they are declared by an application and installed in that application's dependency graph. Provider loading remains relative to the application manifest; runtime capability imports remain application/package-manager concerns.
+
+See [Workspace model](WORKSPACES.md) for configuration, CLI behavior and the longer-term extensibility vision.
 
 ## Dependency direction
 
@@ -166,7 +174,7 @@ The identity capability uses the ordinary `creatorWorkspaceCapability` metadata 
 
 Platform contracts own stable shapes and validation for application/provider manifests, operation requests/contexts/results and artifact descriptors. They are not a general-purpose utility library.
 
-Operation journaling, workflow sequencing, package discovery, provider loading and dependency installation belong to their owning platform/CLI layers. Keep contracts small and versioned.
+Operation journaling, workspace/application discovery, provider loading and dependency installation belong to their owning platform/CLI layers. Keep contracts small and versioned. A workspace contributes application directories; providers and capabilities remain ordinary packages resolved through each application's declared dependency graph.
 
 ## Application ownership
 

@@ -30,21 +30,22 @@ test("application resolution writes GitHub outputs through the command module", 
 });
 
 
-test("command preparation targets an external app directory, not the platform repository", async () => {
-  const platformRoot = path.resolve(process.cwd(), "../../..");
-  const appDirectory = await mkdtemp(path.join(tmpdir(), "cw-external-cli-app-"));
+test("command preparation discovers and resolves applications across registered workspaces", async () => {
+  const primary = await mkdtemp(path.join(tmpdir(), "cw-cli-primary-"));
+  const shared = await mkdtemp(path.join(tmpdir(), "cw-cli-shared-"));
   const originalWrite = process.stdout.write;
   let printed = "";
-  try {
-    await mkdir(path.join(appDirectory, "tests"), { recursive: true });
-    await mkdir(path.join(appDirectory, "dist"), { recursive: true });
+  async function createApp(root, id) {
+    const directory = path.join(root, "apps", id);
+    await mkdir(path.join(directory, "tests"), { recursive: true });
+    await mkdir(path.join(directory, "dist"), { recursive: true });
     const manifest = {
-      name: "@example/external-app",
+      name: "@example/" + id,
       version: "1.0.0",
       dependencies: { "@example/deployment": "1.0.0" },
       creatorWorkspace: {
         contractVersion: 2,
-        id: "external-app",
+        id,
         artifact: { directory: "dist", entry: "index.html" },
         build: { command: "node", args: ["-e", "process.exit(0)"] },
         tests: { local: [], live: { preview: "./tests/live.mjs", production: "./tests/live.mjs" } },
@@ -57,23 +58,37 @@ test("command preparation targets an external app directory, not the platform re
         }
       }
     };
-    await writeFile(path.join(appDirectory, "package.json"), JSON.stringify(manifest));
-    await writeFile(path.join(appDirectory, "tests/live.mjs"), "export function runLiveTests() { return { verified: true }; }");
-    await writeFile(path.join(appDirectory, "wrangler.preview.jsonc"), "{}");
-    await writeFile(path.join(appDirectory, "wrangler.jsonc"), "{}");
-    await writeFile(path.join(appDirectory, "dist/index.html"), "ok");
+    await writeFile(path.join(directory, "package.json"), JSON.stringify(manifest));
+    await writeFile(path.join(directory, "tests/live.mjs"), "export function runLiveTests() { return { verified: true }; }");
+    await writeFile(path.join(directory, "wrangler.preview.jsonc"), "{}");
+    await writeFile(path.join(directory, "wrangler.jsonc"), "{}");
+    await writeFile(path.join(directory, "dist/index.html"), "ok");
+  }
+  try {
+    await createApp(primary, "local-app");
+    await createApp(shared, "shared-app");
+    await writeFile(path.join(primary, "creator-workspace.config.json"), JSON.stringify({
+      workspaces: [path.relative(primary, shared)]
+    }));
     process.stdout.write = value => { printed += String(value); return true; };
-    await runCli(["command", "prepare", "--text", "cw build --app-dir " + appDirectory], {
-      cwd: platformRoot,
+    await runCli(["command", "prepare", "--text", "cw build --all"], {
+      cwd: primary,
       environment: {}
     });
     const result = JSON.parse(printed);
-    assert.deepEqual(result.applications.map(item => item.id), ["external-app"]);
-    assert.equal(result.applications[0].path, path.relative(platformRoot, appDirectory));
-    assert.notEqual(path.resolve(platformRoot, result.applications[0].path), platformRoot);
+    assert.deepEqual(result.applications.map(item => item.id), ["local-app", "shared-app"]);
+    assert.equal(result.applications.find(item => item.id === "local-app").workspace, ".");
+    assert.equal(result.applications.find(item => item.id === "shared-app").workspace, path.relative(primary, shared));
+    printed = "";
+    await runCli(["command", "prepare", "--text", "cw build --app shared-app"], {
+      cwd: primary,
+      environment: {}
+    });
+    assert.deepEqual(JSON.parse(printed).applications.map(item => item.id), ["shared-app"]);
   } finally {
     process.stdout.write = originalWrite;
-    await rm(appDirectory, { recursive: true, force: true });
+    await rm(primary, { recursive: true, force: true });
+    await rm(shared, { recursive: true, force: true });
   }
 });
 
@@ -137,11 +152,6 @@ test("parses application registry commands and workspace selectors", () => {
     command: "apps", mode: "resolve", options: { app: "idea-garden", "require-migrations": true }
   });
   assert.equal(parseArguments(["build", "--all"]).options.all, true);
-  assert.equal(parseArguments(["build", "--app-dir", "../independent-app"]).options["app-dir"], "../independent-app");
-  assert.equal(parseArguments(["workflow", "deploy", "--app-dir", "../independent-app"]).options["app-dir"], "../independent-app");
-  assert.throws(() => parseArguments(["build", "--app", "idea-garden", "--app-dir", "../app"]), /either --app or --app-dir/);
-  assert.throws(() => parseArguments(["build", "--all", "--app-dir", "../app"]), /either --all or --app-dir/);
-  assert.throws(() => parseArguments(["validate", "packages", "--app-dir", "../app"]), /Unsupported option/);
   assert.equal(parseArguments(["test", "--app", "idea-garden", "--env-file", ".env.preview"]).options["env-file"], ".env.preview");
 });
 

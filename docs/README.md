@@ -12,6 +12,7 @@ This index is the entry point for maintainers, contributors and fresh ChatGPT/ag
 ## Architecture and package boundaries
 
 - [Creator Workspace package architecture](CREATOR_WORKSPACE_ARCHITECTURE.md) — what belongs in applications, capabilities, integrations, providers, runtime and each platform layer; what must not cross those boundaries.
+- [Workspace model](WORKSPACES.md) — multi-repository workspace discovery, application resolution and package ownership vision.
 - [Package distribution and extraction](PACKAGE_DISTRIBUTION.md) — package layout, public exports, dependency rules, packing and consumer-fixture validation.
 - [Workflow orchestration](PLATFORM_ORCHESTRATION.md) — registry/orchestration responsibilities, operation sequencing, validation and GitHub adapter boundary.
 - [Platform operations](PLATFORM_OPERATIONS.md) — operation contracts, artifacts, results, providers and execution lifecycle.
