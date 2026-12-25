@@ -39,6 +39,8 @@ test("reusable calls stage the caller app and direct commands keep their own roo
   assert.ok(command.includes("await rename('app-source', target)"));
   assert.ok(command.includes("npm install --ignore-scripts --no-audit --no-fund --package-lock=false"));
   assert.ok(command.includes("npm ci --ignore-scripts --no-audit --no-fund"));
+  assert.ok(command.includes("startsWith(github.event.inputs.command"));
+  assert.doesNotMatch(command, /startsWith\(inputs\.command/);
   assert.doesNotMatch(command, /github\.event_name == 'workflow_call'|source_mode|prepare-independent-app|\.platform\/|steps\.workspace/);
 });
 
