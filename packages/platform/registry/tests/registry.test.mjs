@@ -155,3 +155,24 @@ test("workspace discovery is deterministic and deduplicates cycles", async () =>
     await rm(shared, { recursive: true, force: true });
   }
 });
+
+test("resolves a registered workspace source descriptor by its relative path", async () => {
+  const primary = await mkdtemp(path.join(os.tmpdir(), "cw-primary-source-"));
+  const shared = await mkdtemp(path.join(os.tmpdir(), "cw-shared-source-"));
+  try {
+    await createApp(shared, "packages/apps/shared-app", "shared-app");
+    await writeWorkspace(primary, {
+      workspaces: [{
+        path: path.relative(primary, shared),
+        repository: "quriospace/creator-workspace",
+        ref: "a".repeat(40)
+      }]
+    });
+    const applications = await discoverApplications({ workspaceRoot: primary });
+    assert.deepEqual(applications.map(app => app.application.id), ["shared-app"]);
+    assert.equal(applications[0].workspaceRoot, await realpath(shared));
+  } finally {
+    await rm(primary, { recursive: true, force: true });
+    await rm(shared, { recursive: true, force: true });
+  }
+});

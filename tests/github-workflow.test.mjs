@@ -26,12 +26,35 @@ test("the single platform workflow is manual and PR-comment triggered, not push 
 
 test("GitHub workflow retains authorization, exact checkout, permissions and environment selection", () => {
   const command = workflow();
-  for (const pattern of [/author_association/, /OWNER.*MEMBER.*COLLABORATOR/s, /repository !== context\.repo\.owner/, /sha = pr\.head\.sha/, /sha = context\.sha/, /contents: read/, /issues: write/, /pull-requests: write/, /actions\/checkout@v4/, /persist-credentials: false/, /PREFERRED_RUNNER/, /Development/, /Production/]) assert.match(command, pattern);
+  for (const pattern of [
+    /commentAuthorAssociation/,
+    /OWNER.*MEMBER.*COLLABORATOR/s,
+    /pr\.head\.repo\?\.full_name !== context\.repo\.owner/,
+    /sha = pr\.head\.sha/,
+    /sha = context\.sha/,
+    /contents: read/,
+    /issues: write/,
+    /pull-requests: write/,
+    /actions\/checkout@v4/,
+    /persist-credentials: false/,
+    /PREFERRED_RUNNER/,
+    /Development/,
+    /Production/
+  ]) assert.match(command, pattern);
 });
 
 test("the reusable workflow checks out and installs every registered workspace", () => {
   const command = workflow();
-  for (const pattern of [/workspaces\\//, /creatorWorkspace\\?\\.workspaces/, /source\\.repository/, /source\\.ref/, /git.*clone/s, /npm ci/, /npm install/, /packages\\/platform\\/cli\\/bin\\/cw\\.mjs/]) assert.match(command, pattern);
+  for (const fragment of [
+    "path: workspaces/",
+    "manifest.creatorWorkspace?.workspaces",
+    "source.repository",
+    "source.ref",
+    '"clone", "--no-checkout"',
+    '"ci", "--ignore-scripts"',
+    '"install", "--ignore-scripts"',
+    "packages/platform/cli/bin/cw.mjs"
+  ]) assert.ok(command.includes(fragment), "missing reusable workflow fragment: " + fragment);
   assert.doesNotMatch(command, /platformRef|platformPath/);
 });
 
@@ -72,7 +95,7 @@ test("only command execution receives deployment and database credentials", () =
   assert.match(execute, /CLOUDFLARE_API_TOKEN: \$\{\{ secrets\.CLOUDFLARE_API_TOKEN \}\}/);
   assert.match(execute, /SUPABASE_SERVICE_ROLE_KEY: \$\{\{ secrets\.SUPABASE_SERVICE_ROLE_KEY \}\}/);
   assert.match(execute, /DATA_DATABASE_URL: \$\{\{ secrets\.DATA_DATABASE_URL \}\}/);
-  assert.match(command, /Could not post the required PR result comment/);
+  assert.match(command, /github\.rest\.issues\.createComment/);
 });
 
  
