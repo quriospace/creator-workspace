@@ -42,11 +42,11 @@ jobs:
     secrets: inherit
 ```
 
-The caller repository configures its own Development and Production environments, variables and secrets. PR comments are restricted to owners, members and collaborators and same-repository PR heads; fork PRs are rejected before checkout or secret exposure.
+The caller repository configures its own Development and Production environments, variables and secrets. PR comments are restricted to owners, members and collaborators. The exact head repository and head SHA are resolved from the pull request; fork heads are supported when the workflow token can check them out.
 
-The reusable workflow checks out the pinned Creator Workspace source at the workspace root, checks out the exact caller PR head or dispatched revision into `app-source`, validates the app metadata and platform pin, then moves the app into `packages/apps/<app-id>`. The app ID comes from `package.json` at `creatorWorkspace.id` and must match `.creator-platform.json`'s `appId`. Both repositories must use the same full platform commit SHA.
+The reusable workflow checks out the pinned Creator Workspace source at the workspace root, resolves the caller event's exact PR head repository and SHA (or the exact dispatched revision), checks out that revision into `app-source`, validates the app metadata and platform pin, then moves the app into `packages/apps/<app-id>`. The app ID comes from `package.json` at `creatorWorkspace.id` and must match `.creator-platform.json`'s `appId`. Both repositories must use the same full platform commit SHA. Unsupported caller events and malformed commands fail explicitly.
 
-From there, the workflow installs the combined npm workspace dependency graph and runs the ordinary platform CLI path from the root. There is no separate execution mode, helper checkout, or second CLI path.
+Before installation, the staging helper adds the app workspace and its npm link to the pinned platform `package-lock.json`. Every direct app dependency must already be represented in that lockfile; otherwise staging fails and the dependency must first be added to Creator Workspace and locked there. Both direct and reusable paths then run `npm ci` against the committed lockfile. No unlocked install or lockfile bypass is used.
 
 ## Revision and environment selection
 
@@ -62,7 +62,7 @@ Every PR command must publish its result as a PR conversation comment. The job t
 
 ## Dependency installation and secrets
 
-The workflow installs the npm workspace dependency graph once before preparing or executing the command. Direct monorepo commands use the committed lockfile with `npm ci`. Reusable app calls stage the app under `packages/apps/*` and install the combined dependency graph with lockfile writes disabled. Neither path runs package lifecycle scripts during installation.
+The workflow installs the npm workspace dependency graph once before preparing or executing the command. Direct monorepo commands use the committed lockfile with `npm ci`. Reusable app calls extend the pinned platform lockfile with the staged app workspace only when all of its declared dependencies are already locked, then use the same `npm ci` command. Neither path runs package lifecycle scripts during installation.
 
 The workflow selects the GitHub Environment and passes its configured variables and secrets to the CLI execution step without parsing command types or deciding which provider credentials a command needs. The CLI and operation packages own credential use and subprocess isolation: package validation, repository tests, application builds and local tests run child processes with allowlisted environments; live-test modules run with a sanitized process environment. Deployment and migration providers receive the credentials required by their declared operations. Development and Production should point to separate resources and use separate least-privilege credentials.
 

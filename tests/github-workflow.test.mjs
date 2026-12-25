@@ -6,6 +6,8 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import test from "node:test";
+import { normalizeCommand, resolveCommandTarget } from "../.github/scripts/resolve-command-target.mjs";
+import { extendWorkspaceLockfile, stageIndependentApp } from "../.github/scripts/stage-independent-app.mjs";
 import { createCommandReport } from "../.github/scripts/report-command.mjs";
 import { runVerification } from "../.github/scripts/verify-diagnostics.mjs";
 
@@ -24,7 +26,7 @@ test("the single platform workflow supports direct commands and reusable calls w
 
 test("GitHub workflow retains authorization, exact checkout, permissions and environment selection", () => {
   const command = workflow();
-  for (const pattern of [/author_association/, /OWNER.*MEMBER.*COLLABORATOR/s, /repository !== context\.repo\.owner/, /sha = pr\.head\.sha/, /sha = context\.sha/, /contents: read/, /issues: write/, /pull-requests: write/, /actions\/checkout@v4/, /persist-credentials: false/, /PREFERRED_RUNNER/, /Development/, /Production/]) assert.match(command, pattern);
+  for (const pattern of [/author_association/, /OWNER.*MEMBER.*COLLABORATOR/s, /pullRequest\.head\.repo\?\.full_name/, /pullRequest\.head\.sha/, /head\.repo\?\.full_name/, /head\.sha/, /contents: read/, /issues: write/, /pull-requests: write/, /actions\/checkout@v4/, /persist-credentials: false/, /PREFERRED_RUNNER/, /Development/, /Production/]) assert.match(command, pattern);
 });
 
 test("reusable calls stage the caller app and direct commands keep their own root checkout", () => {
@@ -37,11 +39,13 @@ test("reusable calls stage the caller app and direct commands keep their own roo
   assert.ok(command.includes("path: app-source"));
   assert.ok(command.includes("packages/apps/"));
   assert.ok(command.includes("await rename('app-source', target)"));
-  assert.ok(command.includes("npm install --ignore-scripts --no-audit --no-fund --package-lock=false"));
+  assert.ok(command.includes("name: Check out pinned Creator Workspace workflow source"));
+  assert.ok(command.includes("inputs.command != ''"));
+  assert.ok(command.includes("name: Stage application and extend the pinned workspace lockfile"));
+  assert.ok(command.includes("node .github/scripts/stage-independent-app.mjs"));
   assert.ok(command.includes("npm ci --ignore-scripts --no-audit --no-fund"));
-  assert.ok(command.includes("startsWith(github.event.inputs.command"));
-  assert.doesNotMatch(command, /startsWith\(inputs\.command/);
-  assert.doesNotMatch(command, /github\.event_name == 'workflow_call'|source_mode|prepare-independent-app|\.platform\/|steps\.workspace/);
+  assert.doesNotMatch(command, /npm install .*package-lock=false|github\.event_name == 'workflow_call'/);
+  assert.doesNotMatch(command, /source_mode|prepare-independent-app|\.platform\/|steps\.workspace/);
 });
 
 test("GitHub workflow executes the requested command and retains diagnostics without a redundant download", () => {
@@ -57,6 +61,132 @@ test("GitHub workflow executes the requested command and retains diagnostics wit
   assert.match(command, /retention-days: 14/);
 });
 
+
+
+test("workflow_call declares required command and platform revision inputs", () => {
+  const command = workflow();
+  const call = command.slice(command.indexOf("  workflow_call:"), command.indexOf("permissions:"));
+  assert.match(call, /command:[\s\S]*?required: true[\s\S]*?type: string/);
+  assert.match(call, /platform_ref:[\s\S]*?required: true[\s\S]*?type: string/);
+  assert.match(command, /inputs\.command != ''/);
+});
+
+test("command validation accepts cw and slash-cw commands and rejects malformed input", () => {
+  assert.equal(normalizeCommand("cw validate packages"), "cw validate packages");
+  assert.equal(normalizeCommand("/cw deploy --app sample"), "cw deploy --app sample");
+  for (const value of ["", "validate packages", "cw", "cw\\ndeploy", "/cw\\ndeploy"]) {
+    assert.throws(() => normalizeCommand(value), /command/i);
+  }
+});
+
+test("revision resolution covers issue comments, reusable pull requests and dispatches", () => {
+  const comment = resolveCommandTarget({
+    eventName: "issue_comment",
+    payload: {
+      issue: { number: 14, pull_request: { url: "https://api.github.com/repos/base/app/pulls/14" } },
+      comment: { body: "/cw test --app sample", author_association: "MEMBER" }
+    },
+    context: { repo: { owner: "base", repo: "app" } },
+    pullRequest: { number: 14, head: { repo: { full_name: "contributor/app" }, sha: "a".repeat(40) } }
+  });
+  assert.equal(comment.repository, "contributor/app");
+  assert.equal(comment.sha, "a".repeat(40));
+  assert.equal(comment.commandText, "cw test --app sample");
+  assert.equal(comment.prNumber, "14");
+
+  const reusablePr = resolveCommandTarget({
+    eventName: "pull_request",
+    payload: { number: 22, pull_request: { number: 22, head: { repo: { full_name: "fork/independent-app" }, sha: "b".repeat(40) } } },
+    context: { repo: { owner: "fork", repo: "independent-app" } },
+    commandInput: "cw validate packages"
+  });
+  assert.equal(reusablePr.repository, "fork/independent-app");
+  assert.equal(reusablePr.sha, "b".repeat(40));
+
+  const dispatch = resolveCommandTarget({
+    eventName: "workflow_dispatch",
+    payload: { inputs: { command: "cw apps list" } },
+    context: { repo: { owner: "base", repo: "app" }, sha: "c".repeat(40) }
+  });
+  assert.equal(dispatch.repository, "base/app");
+  assert.equal(dispatch.sha, "c".repeat(40));
+  assert.equal(dispatch.commandText, "cw apps list");
+});
+
+test("revision resolution explicitly rejects unauthorized comments, missing PR heads and unsupported events", () => {
+  const common = {
+    eventName: "issue_comment",
+    payload: { issue: { number: 1, pull_request: {} }, comment: { body: "cw test", author_association: "CONTRIBUTOR" } },
+    context: { repo: { owner: "base", repo: "app" } },
+    pullRequest: { number: 1, head: { repo: { full_name: "fork/app" }, sha: "d".repeat(40) } }
+  };
+  assert.throws(() => resolveCommandTarget(common), /Only repository owners/);
+  assert.throws(() => resolveCommandTarget({ ...common, eventName: "schedule" }), /Unsupported workflow event/);
+  assert.throws(() => resolveCommandTarget({ ...common, pullRequest: null }), /pull request head/);
+  assert.throws(() => resolveCommandTarget({
+    eventName: "pull_request",
+    payload: { pull_request: { head: { repo: null, sha: "e".repeat(40) } } },
+    commandInput: "cw test"
+  }), /repository/);
+});
+
+test("workspace lock extension adds an exact app workspace entry and refuses unlocked dependencies", () => {
+  const lockfile = {
+    lockfileVersion: 3,
+    packages: {
+      "": { workspaces: ["packages/*", "packages/*/*"] },
+      "node_modules/esbuild": { version: "0.25.10" }
+    }
+  };
+  const packageJson = {
+    name: "@sample/app-example",
+    version: "1.0.0",
+    dependencies: { esbuild: "^0.25.0" }
+  };
+  extendWorkspaceLockfile({ packageJson, lockfile, appId: "example" });
+  assert.deepEqual(lockfile.packages["packages/apps/example"].dependencies, { esbuild: "^0.25.0" });
+  assert.deepEqual(lockfile.packages["node_modules/@sample/app-example"], {
+    resolved: "packages/apps/example", link: true
+  });
+  assert.throws(() => extendWorkspaceLockfile({
+    packageJson: { ...packageJson, dependencies: { "new-dependency": "^1.0.0" } },
+    lockfile: { lockfileVersion: 3, packages: { "": {} } },
+    appId: "example"
+  }), /not present in the pinned platform lockfile/);
+});
+
+test("app staging validates platform pin and updates the workspace lockfile before moving source", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "cw-stage-app-"));
+  const sourceDirectory = path.join(directory, "app-source");
+  const workspaceRoot = path.join(directory, "platform");
+  const platformRef = "f".repeat(40);
+  try {
+    await mkdir(sourceDirectory, { recursive: true });
+    await mkdir(path.join(workspaceRoot, "packages", "apps"), { recursive: true });
+    await writeFile(path.join(sourceDirectory, "package.json"), JSON.stringify({
+      name: "@sample/app-example", version: "1.0.0",
+      creatorWorkspace: { contractVersion: 2, id: "example" },
+      dependencies: { esbuild: "^0.25.0" }
+    }));
+    await writeFile(path.join(sourceDirectory, ".creator-platform.json"), JSON.stringify({
+      repository: "quriospace/creator-workspace", ref: platformRef, appId: "example"
+    }));
+    await writeFile(path.join(workspaceRoot, "package-lock.json"), JSON.stringify({
+      lockfileVersion: 3, packages: {
+        "": { workspaces: ["packages/*", "packages/*/*"] },
+        "node_modules/esbuild": { version: "0.25.10" }
+      }
+    }));
+    const result = await stageIndependentApp({ workspaceRoot, sourceDirectory, platformRef });
+    assert.equal(result.appId, "example");
+    assert.equal(await readFile(path.join(workspaceRoot, "packages/apps/example/package.json"), "utf8") !== "", true);
+    const lock = JSON.parse(await readFile(path.join(workspaceRoot, "package-lock.json"), "utf8"));
+    assert.ok(lock.packages["packages/apps/example"]);
+    assert.ok(lock.packages["node_modules/@sample/app-example"].link);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
 
 test("command report separates operation success from diagnostics retention", async () => {
   const report = await createCommandReport({

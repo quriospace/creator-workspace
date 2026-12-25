@@ -10,6 +10,10 @@ on:
         type: string
   workflow_call:
     inputs:
+      command:
+        description: A single cw command requested by the caller
+        required: true
+        type: string
       platform_ref:
         description: Full Creator Workspace commit SHA used by the caller app workspace
         required: true
@@ -18,13 +22,12 @@ permissions: {}
 jobs:
   execute:
     if: >-
-      ${{ github.event_name == 'issue_comment' &&
+      ${{ inputs.command != '' ||
+          github.event_name == 'workflow_dispatch' ||
+          (github.event_name == 'issue_comment' &&
           github.event.issue.pull_request &&
           (startsWith(github.event.comment.body, 'cw ') ||
-          startsWith(github.event.comment.body, '/cw ')) ||
-          (github.event_name == 'workflow_dispatch' &&
-          (startsWith(github.event.inputs.command, 'cw ') ||
-          startsWith(github.event.inputs.command, '/cw '))) }}
+          startsWith(github.event.comment.body, '/cw '))) }}
     runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
     environment: >-
       ${{ (github.event_name == 'issue_comment' ||
@@ -39,49 +42,48 @@ jobs:
       issues: write
       pull-requests: write
     steps:
-      - name: Resolve the exact PR or dispatched revision
+      - name: Check out pinned Creator Workspace workflow source
+        uses: actions/checkout@v4
+        with:
+          repository: quriospace/creator-workspace
+          ref: ${{ inputs.platform_ref || github.sha }}
+          persist-credentials: false
+      - name: Resolve and validate the exact application revision
         id: target
         uses: actions/github-script@v7
+        env:
+          CW_CALL_COMMAND: ${{ inputs.command }}
         with:
           script: |
-            const repo = { owner: context.repo.owner, repo: context.repo.repo };
-            let commandText, sha, repository, prNumber = "";
+            const { pathToFileURL } = require("node:url");
+            const resolver = await import(pathToFileURL(
+              require("node:path").join(github.workspace, ".github/scripts/resolve-command-target.mjs")
+            ).href);
+            let pullRequest = null;
             if (context.eventName === "issue_comment") {
-              const association = String(context.payload.comment.author_association || "");
-              if (!["OWNER", "MEMBER", "COLLABORATOR"].includes(association)) {
-                throw new Error("Only repository owners, members and collaborators may run PR commands.");
-              }
-              commandText = String(context.payload.comment.body || "").trim();
-              const pr = (await github.rest.pulls.get({ ...repo, pull_number: context.issue.number })).data;
-              repository = pr.head.repo?.full_name;
-              if (repository !== context.repo.owner + "/" + context.repo.repo) {
-                throw new Error("PR commands are limited to pull requests whose head branch is in this repository.");
-              }
-              sha = pr.head.sha;
-              prNumber = String(pr.number);
-            } else {
-              commandText = String(context.payload.inputs?.command || "").trim();
-              sha = context.sha;
-              repository = context.repo.owner + "/" + context.repo.repo;
+              pullRequest = (await github.rest.pulls.get({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                pull_number: context.issue.number
+              })).data;
             }
-            const normalized = commandText.startsWith("/cw ") ? "cw " + commandText.slice(4) : commandText;
-            core.setOutput("command_text", normalized);
-            core.setOutput("sha", sha);
-            core.setOutput("repository", repository);
-            core.setOutput("pr_number", prNumber);
+            const target = resolver.resolveCommandTarget({
+              eventName: context.eventName,
+              payload: context.payload,
+              context: { repo: context.repo, sha: context.sha },
+              commandInput: process.env.CW_CALL_COMMAND,
+              pullRequest
+            });
+            core.setOutput("command_text", target.commandText);
+            core.setOutput("sha", target.sha);
+            core.setOutput("repository", target.repository);
+            core.setOutput("pr_number", target.prNumber || "");
       - name: Check out the exact requested revision
         if: ${{ inputs.platform_ref == '' }}
         uses: actions/checkout@v4
         with:
           repository: ${{ steps.target.outputs.repository }}
           ref: ${{ steps.target.outputs.sha }}
-          persist-credentials: false
-      - name: Check out pinned Creator Workspace source
-        if: ${{ inputs.platform_ref != '' }}
-        uses: actions/checkout@v4
-        with:
-          repository: quriospace/creator-workspace
-          ref: ${{ inputs.platform_ref }}
           persist-credentials: false
       - name: Check out exact application revision
         if: ${{ inputs.platform_ref != '' }}
@@ -91,33 +93,17 @@ jobs:
           ref: ${{ steps.target.outputs.sha }}
           path: app-source
           persist-credentials: false
-      - name: Stage application in the platform workspace
+      - name: Stage application and extend the pinned workspace lockfile
         if: ${{ inputs.platform_ref != '' }}
         env:
           PLATFORM_REF: ${{ inputs.platform_ref }}
-        run: |
-          node --input-type=module <<'NODE'
-          import { readFile, lstat, mkdir, rename } from 'node:fs/promises';
-          const app = JSON.parse(await readFile('app-source/package.json', 'utf8'));
-          const config = JSON.parse(await readFile('app-source/.creator-platform.json', 'utf8'));
-          const id = config.appId;
-          if (config.repository !== 'quriospace/creator-workspace' || config.ref !== process.env.PLATFORM_REF || !/^[0-9a-f]{40}$/i.test(config.ref || '')) throw new Error('App platform pin must match the reusable workflow platform_ref.');
-          if (!/^[a-z][a-z0-9-]{1,48}$/.test(id || '') || app.creatorWorkspace?.contractVersion !== 2 || app.creatorWorkspace?.id !== id) throw new Error('App package metadata must declare contract v2 and matching app ID.');
-          const target = 'packages/apps/' + id;
-          try { await lstat(target); throw new Error('App workspace already exists: ' + target); } catch (error) { if (error.code !== 'ENOENT') throw error; }
-          await mkdir('packages/apps', { recursive: true });
-          await rename('app-source', target);
-          NODE
+        run: node .github/scripts/stage-independent-app.mjs --source app-source --platform-ref "$PLATFORM_REF"
       - name: Set up Node.js for the platform CLI
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install the declared workspace dependency graph
-        if: ${{ inputs.platform_ref == '' }}
+      - name: Install the locked workspace dependency graph
         run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Install combined workspace dependencies
-        if: ${{ inputs.platform_ref != '' }}
-        run: npm install --ignore-scripts --no-audit --no-fund --package-lock=false
       - name: Let the platform CLI parse the command and resolve its application dependencies
         id: prepare
         env:
