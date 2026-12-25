@@ -18,6 +18,7 @@ test("the single platform workflow is manual and PR-comment triggered, not push 
   assert.deepEqual(files, ["cw-command.yml"]);
   assert.match(workflow(), /issue_comment:/);
   assert.match(workflow(), /workflow_dispatch:/);
+  assert.match(workflow(), /workflow_call:/);
   assert.doesNotMatch(workflow(), /^  (?:push|pull_request):/m);
 });
 
@@ -26,10 +27,30 @@ test("GitHub workflow retains authorization, exact checkout, permissions and env
   for (const pattern of [/author_association/, /OWNER.*MEMBER.*COLLABORATOR/s, /repository !== context\.repo\.owner/, /sha = pr\.head\.sha/, /sha = context\.sha/, /contents: read/, /issues: write/, /pull-requests: write/, /actions\/checkout@v4/, /persist-credentials: false/, /PREFERRED_RUNNER/, /Development/, /Production/]) assert.match(command, pattern);
 });
 
+test("the reusable workflow supports a pinned standalone workspace without copying its runner implementation", () => {
+  const command = workflow();
+  for (const pattern of [
+    /platformRef:/,
+    /platformRepository:/,
+    /platformPath:/,
+    /eventName:/,
+    /pullRequestNumber:/,
+    /commentAuthorAssociation:/,
+    /pin\.ref !== platformRef/,
+    /creatorWorkspace\.workspaces\?\.includes\(platformPath\)/,
+    /actions\/checkout@v4/,
+    /working-directory: \$\{\{ inputs\.platformPath \}\}/,
+    /npm ci --ignore-scripts --no-audit --no-fund/,
+    /npm install --ignore-scripts --no-audit --no-fund --package-lock=false/,
+    /CW_CLI_PATH/,
+    /CW_HELPER_ROOT/
+  ]) assert.match(command, pattern);
+});
+
 test("GitHub workflow executes the requested command and retains diagnostics without a redundant download", () => {
   const command = workflow();
-  assert.match(command, /node \.github\/scripts\/verify-diagnostics\.mjs --directory \.output/);
-  assert.match(command, /node \.github\/scripts\/report-command\.mjs/);
+  assert.match(command, /verify-diagnostics\.mjs" --directory \.output/);
+  assert.match(command, /report-command\.mjs"/);
   assert.doesNotMatch(command, /root-tests|run-root-tests/);
   assert.doesNotMatch(command, /actions\/download-artifact|download-diagnostics|ARTIFACT_VERIFY_OUTCOME/);
   assert.match(command, /actions\/upload-artifact@v4/);
@@ -56,10 +77,10 @@ test("command report separates operation success from diagnostics retention", as
 
 test("only command execution receives deployment and database credentials", () => {
   const command = workflow();
-  const install = command.slice(command.indexOf("      - name: Install the declared workspace dependency graph"), command.indexOf("      - name: Let the platform CLI"));
-  const prepare = command.slice(command.indexOf("      - name: Let the platform CLI"), command.indexOf("      - name: Execute the command"));
+  const install = command.slice(command.indexOf("      - name: Install Creator Workspace dependencies"), command.indexOf("      - name: Parse command and resolve applications"));
+  const prepare = command.slice(command.indexOf("      - name: Parse command and resolve applications"), command.indexOf("      - name: Execute through the platform CLI"));
   assert.doesNotMatch(install + prepare, /secrets\./);
-  const execute = command.slice(command.indexOf("      - name: Execute the command"), command.indexOf("      - name: Verify command diagnostics"));
+  const execute = command.slice(command.indexOf("      - name: Execute through the platform CLI"), command.indexOf("      - name: Verify command diagnostics"));
   assert.match(execute, /CLOUDFLARE_API_TOKEN: \$\{\{ secrets\.CLOUDFLARE_API_TOKEN \}\}/);
   assert.match(execute, /SUPABASE_SERVICE_ROLE_KEY: \$\{\{ secrets\.SUPABASE_SERVICE_ROLE_KEY \}\}/);
   assert.match(execute, /DATA_DATABASE_URL: \$\{\{ secrets\.DATA_DATABASE_URL \}\}/);
