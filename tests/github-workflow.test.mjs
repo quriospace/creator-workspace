@@ -73,7 +73,7 @@ test("command report separates operation success from diagnostics retention", as
 
 test("only command execution receives deployment and database credentials", () => {
   const command = workflow();
-  const install = command.slice(command.indexOf("      - name: Install workspace dependencies"), command.indexOf("      - name: Let the platform CLI"));
+  const install = command.slice(command.indexOf("      - name: Install the declared workspace dependency graph"), command.indexOf("      - name: Let the platform CLI"));
   const prepare = command.slice(command.indexOf("      - name: Let the platform CLI"), command.indexOf("      - name: Execute the command"));
   assert.doesNotMatch(install + prepare, /secrets\./);
   const execute = command.slice(command.indexOf("      - name: Execute the command"), command.indexOf("      - name: Verify command diagnostics"));
