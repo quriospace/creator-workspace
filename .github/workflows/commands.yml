@@ -11,40 +11,40 @@ on:
 permissions: {}
 jobs:
   cw-comment:
-    if: \${{ github.event_name == 'issue_comment' && github.event.issue.pull_request && startsWith(github.event.comment.body, 'cw ') }}
+    if: ${{ github.event_name == 'issue_comment' && github.event.issue.pull_request && startsWith(github.event.comment.body, 'cw ') }}
     permissions:
       contents: read
       pull-requests: write
     uses: quriospace/creator-workspace/.github/workflows/run-cw-command.yml@main
     with:
-      command: \${{ github.event.comment.body }}
-      event-name: \${{ github.event_name }}
-      pr-number: \${{ github.event.issue.number }}
-      comment-author-association: \${{ github.event.comment.author_association || '' }}
+      command: ${{ github.event.comment.body }}
+      event-name: ${{ github.event_name }}
+      pr-number: ${{ github.event.issue.number }}
+      comment-author-association: ${{ github.event.comment.author_association || '' }}
   npm-comment:
-    if: \${{ github.event_name == 'issue_comment' && github.event.issue.pull_request && startsWith(github.event.comment.body, 'npm run ') }}
+    if: ${{ github.event_name == 'issue_comment' && github.event.issue.pull_request && startsWith(github.event.comment.body, 'npm run ') }}
     permissions:
       contents: read
       pull-requests: write
     uses: quriospace/creator-workspace/.github/workflows/run-npm-command.yml@main
     with:
-      command: \${{ github.event.comment.body }}
-      event-name: \${{ github.event_name }}
-      pr-number: \${{ github.event.issue.number }}
-      comment-author-association: \${{ github.event.comment.author_association || '' }}
+      command: ${{ github.event.comment.body }}
+      event-name: ${{ github.event_name }}
+      pr-number: ${{ github.event.issue.number }}
+      comment-author-association: ${{ github.event.comment.author_association || '' }}
   cw-manual:
-    if: \${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.command != '' && startsWith(inputs.command, 'cw ') }}
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.command != '' && startsWith(inputs.command, 'cw ') }}
     permissions:
       contents: read
     uses: quriospace/creator-workspace/.github/workflows/run-cw-command.yml@main
     with:
-      command: \${{ inputs.command }}
-      event-name: \${{ github.event_name }}
+      command: ${{ inputs.command }}
+      event-name: ${{ github.event_name }}
   npm-manual:
-    if: \${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && startsWith(inputs.command, 'npm run ') }}
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && startsWith(inputs.command, 'npm run ') }}
     permissions:
       contents: read
     uses: quriospace/creator-workspace/.github/workflows/run-npm-command.yml@main
     with:
-      command: \${{ inputs.command }}
-      event-name: \${{ github.event_name }}
+      command: ${{ inputs.command }}
+      event-name: ${{ github.event_name }}

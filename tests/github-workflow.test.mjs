@@ -12,8 +12,6 @@ import { createCommandReport } from "../.github/actions/create-report/index.mjs"
 const root = path.resolve(import.meta.dirname, "..");
 const source = file => readFileSync(path.join(root, file), "utf8");
 const workflow = () => source(".github/workflows/run-cw-command.yml");
-const issueComment = () => source(".github/workflows/issue-comment.yml");
-const dispatch = () => source(".github/workflows/workflow-dispatch.yml");
 const npmWorkflow = () => source(".github/workflows/run-npm-command.yml");
 
 test("one entry point routes both events to the correct reusable command workflow", async () => {
