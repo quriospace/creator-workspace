@@ -53,16 +53,16 @@ test("command success is independent of diagnostic verification and artifact ret
   try {
     await writeFile(resultFile, JSON.stringify({ status: "success", operation: "deploy" }));
     const base = { COMMAND_TEXT: "cw deploy --app idea-garden", PREPARE_OUTCOME: "success", EXECUTE_OUTCOME: "success", DIAGNOSTICS_OUTCOME: "success", UPLOAD_OUTCOME: "success", RESULT_FILE: resultFile };
-    assert.equal((await createCommandReport(base)).success, true);
-    const retentionFailure = await createCommandReport({ ...base, DIAGNOSTICS_OUTCOME: "failure", UPLOAD_OUTCOME: "failure" });
+    assert.equal((await createCwCommandReport(base)).success, true);
+    const retentionFailure = await createCwCommandReport({ ...base, DIAGNOSTICS_OUTCOME: "failure", UPLOAD_OUTCOME: "failure" });
     assert.equal(retentionFailure.success, true);
     assert.equal(retentionFailure.diagnostics.verified, false);
     assert.equal(retentionFailure.diagnostics.artifactUploaded, false);
-    assert.equal((await createCommandReport({ ...base, RESULT_FILE: resultFile + ".missing" })).success, false);
+    assert.equal((await createCwCommandReport({ ...base, RESULT_FILE: resultFile + ".missing" })).success, false);
   } finally { await rm(resultFile, { force: true }); }
 });
 
 test("validation commands do not require a structured operation result", async () => {
-  const report = await createCommandReport({ COMMAND_TEXT: "cw validate packages", PREPARE_OUTCOME: "success", EXECUTE_OUTCOME: "success", DIAGNOSTICS_OUTCOME: "success", UPLOAD_OUTCOME: "success", DOWNLOAD_OUTCOME: "success", ARTIFACT_VERIFY_OUTCOME: "success" });
+  const report = await createCwCommandReport({ COMMAND_TEXT: "cw validate packages", PREPARE_OUTCOME: "success", EXECUTE_OUTCOME: "success", DIAGNOSTICS_OUTCOME: "success", UPLOAD_OUTCOME: "success", DOWNLOAD_OUTCOME: "success", ARTIFACT_VERIFY_OUTCOME: "success" });
   assert.equal(report.success, true);
 });
