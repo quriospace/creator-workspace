@@ -3,7 +3,8 @@ import os from "node:os";
 import { createRequire } from "node:module";
 
 import { access, lstat, readFile, writeFile, mkdtemp, rm, rmdir } from "node:fs/promises";
-import { resolveWithin, publishPlatformEvent, runPlatformCommand } from "@creator-workspace/platform-contracts";
+import { resolveWithin } from "@creator-workspace/platform-contracts";
+import { publishPlatformEvent, runPlatformCommand } from "@creator-workspace/platform-foundation";
 
 function bindingNames(value, label) {
   if (value === undefined) return [];
