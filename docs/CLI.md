@@ -93,6 +93,7 @@ Root operational entry points live directly under `scripts/` with no nested help
 
 ```sh
 npm test
+npm run integrity
 npm run validate
 npm run cw -- apps list
 npm run cw:validate -- --group all
@@ -115,6 +116,7 @@ npm run cw:migrate -- plan --app idea-garden --profile preview
 ```
 
 - `npm test` runs the root-level test files directly under `tests/`.
+- `npm run integrity` runs the registered npm and CW integrity checks, including package validation, application tests/builds and credential-gated Preview dry runs. It writes Markdown and JSON reports under `.output/workspace-runs/`; optional repository-local check plugins can be supplied with `--plugin`.
 - `npm run validate` runs the root test suite with a sanitized environment, then validates all declared packages through `cw validate packages`. Its default environment file and output directory are declared in `package.json`.
 - Each deployment command runs the selected app's canonical Preview `prepare -> deploy -> live verify` workflow through the shared `scripts/deploy.mjs`; the root `package.json` passes the app ID explicitly. Both use `.env.preview`, specify the Preview profile explicitly, and do not run migrations. The matching `:dry-run` aliases run preparation and Wrangler dry-run without uploading or writing secrets.
 - The CLI captures operation output under `.output/runs/`. Default operation output is a concise status summary; use `--json` for structured console output. The complete result remains in `command/result.json`.

@@ -220,6 +220,9 @@ async function executeStep({ step, index, root, outputRoot, wrapperDirectory, en
   }
 
   return {
+    id: step.id || null,
+    category: step.category || "general",
+    kind: step.kind || "check",
     label: step.label,
     command: [path.basename(step.command), ...(step.args || [])],
     status: diagnostic ? "failed" : "passed",
@@ -243,6 +246,7 @@ async function executeStep({ step, index, root, outputRoot, wrapperDirectory, en
 export async function runSteps({
   name,
   steps,
+  continueOnError = false,
   outputDirectory = process.env.CW_OUTPUT_DIR || ".output",
   environment = process.env,
   workspaceRoot = ROOT,
@@ -260,6 +264,25 @@ export async function runSteps({
   let failure = null;
 
   for (const [index, step] of steps.entries()) {
+    if (step.skipReason) {
+      const status = step.skipStatus || "skipped";
+      if (!["blocked", "skipped"].includes(status)) throw new Error("Skipped step status must be blocked or skipped.");
+      records.push({
+        id: step.id || null,
+        category: step.category || "general",
+        kind: step.kind || "check",
+        label: step.label,
+        status,
+        reason: step.skipReason,
+        startedAt: new Date().toISOString(),
+        completedAt: new Date().toISOString(),
+        stdout: null,
+        stderr: null,
+        observabilityRuns: []
+      });
+      write(stdout, "[" + status.toUpperCase() + "] " + step.label + " — " + step.skipReason + "\n");
+      continue;
+    }
     write(stdout, "[RUN] " + step.label + "\n");
     const record = await executeStep({
       step,
@@ -273,14 +296,21 @@ export async function runSteps({
     records.push(record);
     if (record.status === "failed") {
       failure = record;
-      break;
+      if (!continueOnError) break;
     }
   }
 
   const observabilityPaths = [...new Set(records.flatMap(record => record.observabilityRuns.map(run => run.path)))];
+  const blocked = records.some(record => record.status === "blocked");
   const summary = {
     name,
-    status: failure ? "failure" : "success",
+    status: failure ? "failure" : blocked ? "blocked" : "success",
+    counts: {
+      passed: records.filter(record => record.status === "passed").length,
+      failed: records.filter(record => record.status === "failed").length,
+      blocked: records.filter(record => record.status === "blocked").length,
+      skipped: records.filter(record => record.status === "skipped").length
+    },
     startedAt: records[0]?.startedAt || new Date().toISOString(),
     completedAt: new Date().toISOString(),
     outputDirectory: selectedOutput,
@@ -293,7 +323,11 @@ export async function runSteps({
   write(stdout, "\n" + name + ": " + summary.status.toUpperCase() + "\n");
   write(stdout, "Run summary: " + relative(workspaceRoot, summaryFile) + "\n");
   for (const record of records) {
-    write(stdout, (record.status === "passed" ? "PASS " : "FAIL ") + record.label + "\n");
+    const marker = record.status === "passed" ? "PASS" :
+      record.status === "failed" ? "FAIL" :
+      record.status === "blocked" ? "BLOCKED" : "SKIP";
+    write(stdout, marker + " " + record.label + "\n");
+    if (record.reason) write(stdout, "  reason: " + record.reason + "\n");
     if (record.stdout) write(stdout, "  stdout: " + record.stdout + "\n");
     if (record.stderr) write(stdout, "  stderr: " + record.stderr + "\n");
     if (record.diagnostic) {
@@ -306,14 +340,20 @@ export async function runSteps({
     }
   }
 
-  if (failure) {
+  if (failure && !continueOnError) {
     write(stderr, "\n" + name + " stopped after the first failed step. Share " +
+      relative(workspaceRoot, summaryFile) + " and its referenced logs for diagnosis.\n");
+  } else if (summary.status === "blocked") {
+    write(stderr, "\n" + name + " is incomplete because one or more required checks were blocked. Share " +
+      relative(workspaceRoot, summaryFile) + " and resolve the listed prerequisites.\n");
+  } else if (failure) {
+    write(stderr, "\n" + name + " completed with failures. Share " +
       relative(workspaceRoot, summaryFile) + " and its referenced logs for diagnosis.\n");
   } else {
     write(stdout, "\nAll requested steps completed. Share " +
       relative(workspaceRoot, summaryFile) + " if further inspection is needed.\n");
   }
-  return { success: !failure, summary };
+  return { success: summary.status === "success", summary, summaryFile };
 }
 
 export function isDirectExecution(moduleUrl, argv = process.argv) {

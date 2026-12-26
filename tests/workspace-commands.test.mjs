@@ -26,6 +26,7 @@ test("root commands use the installed platform CLI package through flat operatio
     "cw:workflow": "npm run cw -- workflow"
   })) assert.equal(manifest.scripts[name], command, name);
   assert.equal(manifest.scripts.validate, "node scripts/validate.mjs --env-file .env.preview --output-dir .output");
+  assert.equal(manifest.scripts.integrity, "node scripts/integrity.mjs");
   assert.equal(
     manifest.scripts["deploy:idea-garden"],
     "node scripts/deploy.mjs --app idea-garden --env-file .env.preview --output-dir .output"
@@ -94,6 +95,7 @@ test("root scripts and root tests remain flat", async () => {
   assert.deepEqual(scripts.filter(entry => entry.isFile()).map(entry => entry.name).sort(), [
     "clean.mjs",
     "deploy.mjs",
+    "integrity.mjs",
     "runner.mjs",
     "validate.mjs"
   ]);

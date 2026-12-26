@@ -1,5 +1,25 @@
 # Testing and validation
 
+## One-command integrity check
+
+Run the complete repository integrity suite from the root:
+
+```sh
+npm run integrity
+```
+
+The runner composes npm dependency-resolution and root/package-contract tests with CW package-contract validation, every declared validation group, application tests and builds. It also runs each registered application's Preview deployment dry run through its existing npm shortcut and creates a read-only migration plan for applications that declare migrations.
+
+Checks are registered in scripts/integrity.mjs. A check has a stable ID, label, category, command and arguments. Add future checks to the core registry, or inject a repository-local plugin module:
+
+```sh
+npm run integrity -- --plugin ./scripts/my-integrity-checks.mjs
+```
+
+A plugin exports checks (or a default array) of check descriptors. The runner validates IDs and command shapes, continues after individual failures, and writes a terminal summary plus Markdown and JSON reports under .output/workspace-runs/integrity-*/. Each check's logs and any CW observability runs are linked from the summary. Exit status is non-zero for failures or blocked required checks.
+
+Preview deployment dry runs require the existing .env.preview configuration, including the declared runtime bindings and Cloudflare credentials. Migration planning requires a reachable Preview DATA_DATABASE_URL; it takes a database advisory lock and reads the migration ledger but does not create schemas, apply migrations or modify application data. If these prerequisites are absent, the checks are reported as blocked rather than silently omitted. The suite never performs a real deployment or migration apply.
+
 ## Explicit validation only
 
 The repository does not run automatic package validation on pull requests or pushes to `main`. There is no `pull_request` or `push` validation trigger. Authors choose when to run checks and which declared package group or package target to execute.
