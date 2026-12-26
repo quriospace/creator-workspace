@@ -1,4 +1,4 @@
-name: Run repository commands
+name: Run command
 on:
   issue_comment:
     types: [created]
@@ -52,7 +52,7 @@ jobs:
       event-name: ${{ github.event_name }}
   cw-publish:
     needs: cw-comment
-    if: ${{ always() && needs.cw-comment.result != 'skipped' && needs.cw-comment.outputs.sha != '' }}
+    if: ${{ always() && github.event_name == 'issue_comment' && github.event.issue.pull_request && startsWith(github.event.comment.body, 'cw ') }}
     runs-on: ubuntu-latest
     permissions:
       pull-requests: write
@@ -62,6 +62,7 @@ jobs:
         with:
           node-version: 22
       - name: Download CW command report
+        continue-on-error: true
         uses: actions/download-artifact@v4
         with:
           name: cw-report-${{ github.run_id }}-${{ github.run_attempt }}
@@ -73,9 +74,10 @@ jobs:
           sha: ${{ needs.cw-comment.outputs.sha }}
           token: ${{ secrets.GITHUB_TOKEN }}
           pr-number: ${{ github.event.issue.number }}
+          command: ${{ github.event.comment.body }}
   npm-publish:
     needs: npm-comment
-    if: ${{ always() && needs.npm-comment.result != 'skipped' && needs.npm-comment.outputs.sha != '' }}
+    if: ${{ always() && github.event_name == 'issue_comment' && github.event.issue.pull_request && startsWith(github.event.comment.body, 'npm run ') }}
     runs-on: ubuntu-latest
     permissions:
       pull-requests: write
@@ -85,6 +87,7 @@ jobs:
         with:
           node-version: 22
       - name: Download npm command report
+        continue-on-error: true
         uses: actions/download-artifact@v4
         with:
           name: npm-report-${{ github.run_id }}-${{ github.run_attempt }}
@@ -96,3 +99,4 @@ jobs:
           sha: ${{ needs.npm-comment.outputs.sha }}
           token: ${{ secrets.GITHUB_TOKEN }}
           pr-number: ${{ github.event.issue.number }}
+          command: ${{ github.event.comment.body }}

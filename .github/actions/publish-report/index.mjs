@@ -23,12 +23,29 @@ async function githubRequest(path, options = {}) {
   return response.status === 204 ? null : response.json();
 }
 
-const report = JSON.parse(await readFile(required("REPORT_FILE"), "utf8"));
 const [owner, repository] = required("GITHUB_REPOSITORY").split("/");
 if (!owner || !repository) throw new Error("GITHUB_REPOSITORY must be owner/repository.");
 
+let report;
+try {
+  report = JSON.parse(await readFile(required("REPORT_FILE"), "utf8"));
+} catch (error) {
+  if (error?.code !== "ENOENT") throw error;
+  const command = process.env.COMMAND || "requested command";
+  report = {
+    title: command.startsWith("npm run ") ? "npm command" : "CW command",
+    success: false,
+    lines: [
+      "Command: " + command,
+      "Execution stopped before a command report could be created.",
+      "Workflow run: " + (process.env.GITHUB_SERVER_URL || "https://github.com") + "/" +
+        required("GITHUB_REPOSITORY") + "/actions/runs/" + required("GITHUB_RUN_ID")
+    ]
+  };
+}
+
 const lines = [...report.lines];
-if (process.env.PR_NUMBER) {
+if (process.env.PR_NUMBER && process.env.SHA) {
   const pullRequest = await githubRequest(
     "/repos/" + owner + "/" + repository + "/pulls/" + Number(process.env.PR_NUMBER)
   );
