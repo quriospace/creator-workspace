@@ -3,14 +3,14 @@
 ## Ownership
 
 - A standalone workspace owns its trigger workflow, GitHub Environments, environment protection rules and deployment settings.
-- Creator Workspace owns the reusable workflow and its composite actions.
+- Creator Workspace owns the reusable command workflows and composite actions. The caller owns any event-specific publisher job that needs to write a PR comment.
 - The reusable workflow executes in the caller's workflow run and uses the caller repository's selected Environment.
 
 ## Trusted workflow revisions
 
 For PR-comment commands, GitHub starts the `issue_comment` workflow from the repository's default branch. The single `commands.yml` entry point handles both `issue_comment` and `workflow_dispatch`, routing `cw ...` to `run-cw-command.yml` and `npm run ...` to `run-npm-command.yml`. The reusable workflow and its composite actions therefore always load from trusted `main`, not from the caller's PR revision. Changes to workflow/action definitions in a Creator Workspace PR take effect only after they are merged to `main`. The PR head is checked out separately as runtime source and is never used as the workflow or action definition revision.
 
-Manual dispatch is restricted to `main`. Standalone callers may use either reusable workflow at `@main`. Protect `main` with required review and restrict direct pushes/force pushes.
+Manual dispatch is restricted to `main`. Standalone callers may use either reusable workflow at `@main`; callers that want PR comments must add a publisher job with `pull-requests: write` in their own trigger workflow. Protect `main` with required review and restrict direct pushes/force pushes.
 
 GitHub downloads workflow/action definitions directly; the workflow does not check out Creator Workspace a second time to run orchestration scripts. The preparation action bootstraps the platform CLI at the conventional `workspaces/creator-workspace` path, then invokes `cw workspaces prepare`. The dedicated `@creator-workspace/platform-workspaces` package owns manifest interpretation, graph traversal, path/source validation, remote Git cloning, final graph verification and independent dependency installation. The adapter does not interpret registrations or clone registered workspaces. Composite actions are packaging, not isolation; their source revision must be trusted.
 
