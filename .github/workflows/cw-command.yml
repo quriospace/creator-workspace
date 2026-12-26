@@ -6,13 +6,11 @@ on:
   workflow_dispatch:
     inputs:
       command:
-        description: A single cw command, for example cw workflow deploy --app idea-garden
+        description: A single cw command, for example cw workflow deploy --app my-product
         required: true
         type: string
 
-permissions:
-  contents: read
-  pull-requests: write
+permissions: {}
 
 jobs:
   command:
@@ -21,6 +19,9 @@ jobs:
           (startsWith(github.event.comment.body, 'cw ') || startsWith(github.event.comment.body, '/cw '))) ||
           (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
           (startsWith(inputs.command, 'cw ') || startsWith(inputs.command, '/cw '))) }}
+    permissions:
+      contents: read
+      pull-requests: write
     uses: ./.github/workflows/run-cw-command.yml
     with:
       command: ${{ github.event.comment.body || inputs.command }}
