@@ -99,7 +99,10 @@ export async function discoverWorkspaceRoots({ workspaceRoot = process.cwd(), bo
     }));
     for (const reference of config.workspaces) {
       const relativePath = typeof reference === "string" ? reference : reference.path;
-      const inspected = await inspectWorkspaceReference(root, relativePath, { boundary: boundaryRoot || undefined });
+      const inspected = await inspectWorkspaceReference(root, relativePath, {
+        allowMissing: true,
+        boundary: boundaryRoot || undefined
+      });
       if (!inspected.exists) throw new Error("Additional workspace must be an existing real directory: " + inspected.path);
       pending.push(inspected.path);
     }
