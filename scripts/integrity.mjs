@@ -1,4 +1,4 @@
-import { readFile, readdir, writeFile } from "node:fs/promises";
+import { readFile, readdir, realpath, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import { createTestEnvironment, isDirectExecution, runSteps } from "./runner.mjs";
@@ -84,13 +84,15 @@ function validateChecks(checks) {
  */
 export async function loadIntegrityPlugins(pluginPaths, workspaceRoot = ROOT) {
   const checks = [];
+  const canonicalRoot = await realpath(workspaceRoot);
   for (const pluginPath of pluginPaths) {
     const absolute = path.resolve(workspaceRoot, pluginPath);
-    const relative = path.relative(workspaceRoot, absolute);
+    const canonicalPlugin = await realpath(absolute);
+    const relative = path.relative(canonicalRoot, canonicalPlugin);
     if (relative === ".." || relative.startsWith(".." + path.sep) || path.isAbsolute(relative)) {
-      throw new Error("Integrity plugin must be inside the repository: " + pluginPath);
+      throw new Error("Integrity plugin must resolve inside the repository: " + pluginPath);
     }
-    const module = await import(pathToFileURL(absolute).href);
+    const module = await import(pathToFileURL(canonicalPlugin).href);
     const supplied = module.checks || module.default;
     if (!Array.isArray(supplied)) {
       throw new TypeError("Integrity plugin " + pluginPath + " must export a checks array or default array.");

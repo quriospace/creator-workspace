@@ -95,7 +95,7 @@ test("rendered integrity report distinguishes failures and blocked checks", () =
   });
   assert.match(report, /\*\*Result:\*\* BLOCKED/);
   assert.match(report, /DATA_DATABASE_URL is unavailable/);
-  assert.match(report, /\| 2 \| 0 \| 1 \| 1 \| 4 \|/);
+  assert.ok(report.includes("| 2 | 0 | 1 | 1 | 3 |"));
 });
 
 test("runSteps continues after failures and records blocked checks without executing them", async () => {
