@@ -25,6 +25,9 @@ inputs:
   upload-outcome:
     required: true
     description: Artifact upload outcome.
+  root-test-outcome:
+    required: true
+    description: Root integration test outcome, or skipped when not applicable.
   workflow-run-url:
     required: true
     description: Workflow run URL.
@@ -46,5 +49,6 @@ runs:
         EXECUTE_OUTCOME: ${{ inputs.execute-outcome }}
         DIAGNOSTICS_OUTCOME: ${{ inputs.diagnostics-outcome }}
         UPLOAD_OUTCOME: ${{ inputs.upload-outcome }}
+        ROOT_TEST_OUTCOME: ${{ inputs.root-test-outcome }}
         WORKFLOW_RUN_URL: ${{ inputs.workflow-run-url }}
       run: node "${{ github.action_path }}/index.mjs"

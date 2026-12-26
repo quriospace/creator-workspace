@@ -7,13 +7,22 @@ export function isWithinPath(target, boundary) {
 }
 
 export async function ensureSafeDirectory(directory, boundary) {
-  const canonicalBoundary = await realpath(boundary);
+  const lexicalBoundary = path.resolve(boundary);
+  const canonicalBoundary = await realpath(lexicalBoundary);
   const requested = path.resolve(directory);
-  const relative = path.relative(canonicalBoundary, requested);
-  if (relative === ".." || relative.startsWith(".." + path.sep) || path.isAbsolute(relative)) {
+  const lexicalRelative = path.relative(lexicalBoundary, requested);
+  const canonicalRelative = path.relative(canonicalBoundary, requested);
+  const relative = isWithinPath(requested, lexicalBoundary)
+    ? lexicalRelative
+    : isWithinPath(requested, canonicalBoundary)
+      ? canonicalRelative
+      : null;
+
+  if (relative === null) {
     throw new Error("Directory path escaped its allowed root: " + requested);
   }
   if (!relative) return canonicalBoundary;
+
   let current = canonicalBoundary;
   for (const segment of relative.split(path.sep).filter(Boolean)) {
     current = path.join(current, segment);

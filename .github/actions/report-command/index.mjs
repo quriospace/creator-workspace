@@ -7,6 +7,8 @@ export async function createCommandReport(environment = process.env) {
   const execute = environment.EXECUTE_OUTCOME || "unknown";
   const diagnostics = environment.DIAGNOSTICS_OUTCOME || "skipped";
   const upload = environment.UPLOAD_OUTCOME || "skipped";
+  const rootTests = environment.ROOT_TEST_OUTCOME || "skipped";
+  const rootTestsSuccess = ["success", "skipped"].includes(rootTests);
   const commandText = environment.COMMAND_TEXT || "";
   const command = commandText.replace(/^\/cw\s+/, "cw ").trim().split(/\s+/)[1] || "";
   const requiresResult = !["validate", "apps"].includes(command);
@@ -24,7 +26,7 @@ export async function createCommandReport(environment = process.env) {
   }
 
   const resultSuccess = !resultError && (!requiresResult || result?.status === "success");
-  const success = prepare === "success" && execute === "success" && resultSuccess;
+  const success = prepare === "success" && execute === "success" && resultSuccess && rootTestsSuccess;
   const diagnosticsRequired = prepare === "success";
   const diagnosticsVerified = diagnosticsRequired && diagnostics === "success";
   const artifactUploaded = diagnosticsRequired && upload === "success";
@@ -36,6 +38,7 @@ export async function createCommandReport(environment = process.env) {
     "Command result: " + (success ? "success" : "failure"),
     "Preparation: " + prepare,
     "Execution: " + execute,
+    "Root integration tests: " + rootTests,
     "Diagnostics verification: " + diagnosticsStatus,
     "Diagnostics artifact upload: " + uploadStatus
   ];

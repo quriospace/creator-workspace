@@ -125,6 +125,19 @@ test("pinned workspace commits reachable only from non-default branches are fetc
   }
 });
 
+test("root integration tests run only for Creator Workspace validation and without deployment credentials", () => {
+  const command = workflow();
+  const start = command.indexOf("      - name: Run root integration tests for repository validation");
+  const end = command.indexOf("      - name: Run command lifecycle", start);
+  assert.ok(start >= 0 && end > start);
+  const step = command.slice(start, end);
+  assert.match(step, /repository-name == 'creator-workspace'/);
+  assert.match(step, /startsWith\(needs\.resolve\.outputs\.command, 'cw validate packages'\)/);
+  assert.match(step, /working-directory: \$\{\{ steps\.workspaces\.outputs\.primary \}\}/);
+  assert.match(step, /run: npm test/);
+  assert.doesNotMatch(step, /secrets\.|CLOUDFLARE_|SUPABASE_|IDENTITY_COOKIE_SECRET/);
+});
+
 test("diagnostics verification is a platform CLI command and artifact retention remains native", () => {
   const command = workflow();
   assert.match(command, /command run --text "\$CW_COMMAND"/);
@@ -169,6 +182,19 @@ test("command report separates operation success from diagnostics retention", as
   assert.equal(report.diagnostics.artifactUploaded, false);
   assert.ok(report.lines.includes("Command result: success"));
   assert.ok(report.lines.includes("Diagnostics verification: failure"));
+});
+
+test("command reporting fails when required root integration tests fail", async () => {
+  const report = await createCommandReport({
+    COMMAND_TEXT: "cw validate packages",
+    PREPARE_OUTCOME: "success",
+    EXECUTE_OUTCOME: "skipped",
+    ROOT_TEST_OUTCOME: "failure",
+    DIAGNOSTICS_OUTCOME: "skipped",
+    UPLOAD_OUTCOME: "skipped"
+  });
+  assert.equal(report.success, false);
+  assert.ok(report.lines.includes("Root integration tests: failure"));
 });
 
 test("command reporting accepts application-list results without operation status and enforces operation results", async () => {

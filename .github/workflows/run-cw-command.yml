@@ -91,6 +91,12 @@ jobs:
         with:
           primary: workspaces/${{ needs.resolve.outputs['repository-name'] }}
 
+      - name: Run root integration tests for repository validation
+        id: root-tests
+        if: needs.resolve.outputs.repository-name == 'creator-workspace' && startsWith(needs.resolve.outputs.command, 'cw validate packages')
+        working-directory: ${{ steps.workspaces.outputs.primary }}
+        run: npm test
+
       - name: Run command lifecycle
         id: execute
         working-directory: ${{ steps.workspaces.outputs.primary }}
@@ -153,6 +159,7 @@ jobs:
           execute-outcome: ${{ steps.execute.outputs['execute-outcome'] }}
           diagnostics-outcome: ${{ steps.execute.outputs['diagnostics-outcome'] }}
           upload-outcome: ${{ steps.upload.outcome }}
+          root-test-outcome: ${{ steps.root-tests.outcome || 'skipped' }}
           workflow-run-url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
 
       - name: Transfer command report to publisher
