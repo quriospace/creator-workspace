@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 
-export async function createCommandReport(environment = process.env) {
+export async function createCwCommandReport(environment = process.env) {
   const prepare = environment.PREPARE_OUTCOME || "unknown";
   const execute = environment.EXECUTE_OUTCOME || "unknown";
   const diagnostics = environment.DIAGNOSTICS_OUTCOME || "skipped";

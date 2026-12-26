@@ -6,7 +6,8 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import test from "node:test";
-import { createCommandReport, createReport } from "../.github/actions/create-report/index.mjs";
+import { createCwCommandReport } from "../.github/actions/create-report/create-cw-command-report.mjs";
+import { createCommandReport } from "../.github/actions/create-report/index.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
 const source = file => readFileSync(path.join(root, file), "utf8");
@@ -187,9 +188,9 @@ test("both command families use the same report action and publisher", () => {
   assert.doesNotMatch(npmWorkflow(), /create-cw-report/);
   assert.match(workflow(), /\.github\/actions\/publish-report@main/);
   assert.match(npmWorkflow(), /\.github\/actions\/publish-report@main/);
-  assert.match(workflow(), /type: cw/);
-  assert.match(npmWorkflow(), /type: npm/);
-  assert.match(npmWorkflow(), /report-data-file:/);
+  assert.match(workflow(), /report-type: cw/);
+  assert.match(npmWorkflow(), /report-type: npm/);
+  assert.match(npmWorkflow(), /input-report-file:/);
 });
 
 test("npm report creation validates its input and preserves its outcome", async () => {
@@ -199,9 +200,9 @@ test("npm report creation validates its input and preserves its outcome", async 
     await writeFile(dataFile, JSON.stringify({
       title: "npm command", success: true, lines: ["Command: npm run test", "Command result: success"]
     }));
-    const report = await createReport({
+    const report = await createCommandReport({
       REPORT_TYPE: "npm",
-      REPORT_DATA_FILE: dataFile,
+      INPUT_REPORT_FILE: dataFile,
       SHA: "revision",
       WORKFLOW_RUN_URL: "https://github.com/example/repo/actions/runs/1"
     });
@@ -217,7 +218,7 @@ test("npm report creation validates its input and preserves its outcome", async 
 test("missing or malformed npm report input produces a failed report", async () => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "npm-report-fallback-"));
   try {
-    const missing = await createReport({ REPORT_TYPE: "npm", REPORT_DATA_FILE: path.join(directory, "missing.json"), SHA: "revision" });
+    const missing = await createCommandReport({ REPORT_TYPE: "npm", INPUT_REPORT_FILE: path.join(directory, "missing.json"), SHA: "revision" });
     assert.equal(missing.success, false);
     assert.equal(missing.title, "npm command");
     assert.ok(missing.lines.some(line => line.includes("input file is missing")));
@@ -226,7 +227,7 @@ test("missing or malformed npm report input produces a failed report", async () 
 
     const malformedFile = path.join(directory, "malformed.json");
     await writeFile(malformedFile, JSON.stringify({ title: "bad", success: "yes", lines: [] }));
-    const malformed = await createReport({ REPORT_TYPE: "npm", REPORT_DATA_FILE: malformedFile });
+    const malformed = await createCommandReport({ REPORT_TYPE: "npm", INPUT_REPORT_FILE: malformedFile });
     assert.equal(malformed.success, false);
     assert.equal(malformed.title, "npm command");
     assert.ok(malformed.lines.some(line => line.includes("input does not match the report contract")));
@@ -235,19 +236,19 @@ test("missing or malformed npm report input produces a failed report", async () 
   }
 });
 
-test("report action selects a report type and exposes CW inputs in the same action", () => {
+test("report action uses consistent type and report input names", () => {
   const action = source(".github/actions/create-report/action.yml");
   const implementation = source(".github/actions/create-report/index.mjs");
-  assert.match(action, /type:/);
-  assert.match(action, /report-data-file:/);
+  assert.match(action, /report-type:/);
+  assert.match(action, /input-report-file:/);
   assert.match(action, /prepare-outcome:/);
   assert.match(action, /report-file:/);
   assert.match(implementation, /REPORT_TYPE/);
-  assert.match(implementation, /createCommandReport/);
+  assert.match(implementation, /createCwCommandReport/);
 });
 
 test("command report separates operation success from diagnostics retention", async () => {
-  const report = await createCommandReport({
+  const report = await createCwCommandReport({
     COMMAND_TEXT: "cw validate packages",
     PREPARE_OUTCOME: "success",
     EXECUTE_OUTCOME: "success",
@@ -273,7 +274,7 @@ test("command reporting accepts application-list results without operation statu
   };
   try {
     await writeFile(resultFile, JSON.stringify([{ id: "idea-garden" }]));
-    const applications = await createCommandReport({
+    const applications = await createCwCommandReport({
       ...outcomes,
       COMMAND_TEXT: "cw apps list",
       RESULT_FILE: resultFile
@@ -282,7 +283,7 @@ test("command reporting accepts application-list results without operation statu
     assert.equal(applications.resultError, null);
 
     await writeFile(resultFile, JSON.stringify({ operation: "test", status: "failure" }));
-    const failedOperation = await createCommandReport({
+    const failedOperation = await createCwCommandReport({
       ...outcomes,
       COMMAND_TEXT: "cw test --all",
       RESULT_FILE: resultFile
@@ -337,7 +338,7 @@ test("the CLI diagnostics command verifies captured output without GitHub creden
     invoke(["diagnostics", "verify", "--directory", outputDirectory, "--report", reportFile]);
     const diagnostics = JSON.parse(await readFile(reportFile, "utf8"));
     assert.ok(diagnostics.runCount > 0);
-    const report = await createCommandReport({
+    const report = await createCwCommandReport({
       COMMAND_TEXT: commandText,
       SHA: "workflow-e2e-test",
       RESULT_FILE: resultFile,
@@ -355,4 +356,21 @@ test("the CLI diagnostics command verifies captured output without GitHub creden
     await rm(resultFile, { force: true });
     await rm(reportFile, { force: true });
   }
+});
+
+test("workflow and composite action inputs are declared and passed consistently", () => {
+  const resolver = source(".github/actions/resolve-command/action.yml");
+  assert.doesNotMatch(resolver, /command-type|COMMAND_TYPE/);
+  assert.match(resolver, /Normalized command to execute/);
+  for (const file of [".github/workflows/run-cw-command.yml", ".github/workflows/run-npm-command.yml"]) {
+    const content = source(file);
+    assert.match(content, /command:.*inputs\.command[\s\S]*event-name:.*inputs\.event-name/);
+    assert.match(content, /token:.*secrets\.GITHUB_TOKEN[\s\S]*pr-number:/);
+  }
+  const reportAction = source(".github/actions/create-report/action.yml");
+  assert.match(reportAction, /report-type:/);
+  assert.match(reportAction, /input-report-file:/);
+  assert.doesNotMatch(reportAction, /report-data-file:|^  type:/m);
+  assert.doesNotMatch(source(".github/workflows/issue-comment.yml"), /npm-script:/);
+  assert.doesNotMatch(source(".github/workflows/workflow-dispatch.yml"), /npm-script:/);
 });

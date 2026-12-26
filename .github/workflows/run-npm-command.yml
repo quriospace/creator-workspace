@@ -36,9 +36,9 @@ jobs:
         with:
           command: ${{ inputs.command }}
           event-name: ${{ inputs.event-name }}
+          token: ${{ secrets.GITHUB_TOKEN }}
           pr-number: ${{ inputs.pr-number }}
           comment-author-association: ${{ inputs.comment-author-association }}
-          token: ${{ secrets.GITHUB_TOKEN }}
       - uses: actions/checkout@v4
         with:
           ref: ${{ steps.target.outputs.sha }}
@@ -70,17 +70,17 @@ jobs:
         with:
           command: ${{ needs.resolve.outputs.command }}
           working-directory: ${{ github.workspace }}/workspace-source
-          report-file: ${{ runner.temp }}/npm-command-data.json
           sha: ${{ needs.resolve.outputs.sha }}
+          report-file: ${{ runner.temp }}/npm-command-data.json
       - name: Create command report
         if: always()
         uses: quriospace/creator-workspace/.github/actions/create-report@main
         with:
-          type: npm
-          report-data-file: ${{ runner.temp }}/npm-command-data.json
+          report-type: npm
           report-file: ${{ runner.temp }}/npm-command-report.json
           sha: ${{ needs.resolve.outputs.sha }}
           workflow-run-url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          input-report-file: ${{ runner.temp }}/npm-command-data.json
       - if: always()
         uses: actions/upload-artifact@v4
         with:

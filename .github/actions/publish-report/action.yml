@@ -4,25 +4,25 @@ inputs:
   report-file:
     required: true
     description: Report JSON path.
-  pr-number:
-    required: false
-    default: ""
-    description: PR number, when triggered by a PR comment.
   sha:
     required: true
     description: Executed source revision.
   token:
     required: true
     description: Caller-scoped GITHUB_TOKEN, used only for publishing.
+  pr-number:
+    required: false
+    default: ""
+    description: PR number, when triggered by a PR comment.
 runs:
   using: composite
   steps:
     - shell: bash
       env:
         REPORT_FILE: ${{ inputs.report-file }}
-        PR_NUMBER: ${{ inputs.pr-number }}
         SHA: ${{ inputs.sha }}
         GITHUB_TOKEN: ${{ inputs.token }}
+        PR_NUMBER: ${{ inputs.pr-number }}
         GITHUB_REPOSITORY: ${{ github.repository }}
         GITHUB_API_URL: ${{ github.api_url }}
       run: node "${{ github.action_path }}/index.mjs"

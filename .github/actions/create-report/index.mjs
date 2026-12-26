@@ -1,17 +1,17 @@
 import { appendFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { createCommandReport } from "./create-cw-report.mjs";
-import { createNpmReport } from "./create-npm-report.mjs";
+import { createCwCommandReport } from "./create-cw-command-report.mjs";
+import { createNpmCommandReport } from "./create-npm-command-report.mjs";
 
-export { createCommandReport } from "./create-cw-report.mjs";
+export { createCwCommandReport } from "./create-cw-command-report.mjs";
 
-export async function createReport(environment = process.env) {
+export async function createCommandReport(environment = process.env) {
   let report;
   if (environment.REPORT_TYPE === "cw") {
-    report = await createCommandReport(environment);
+    report = await createCwCommandReport(environment);
   } else if (environment.REPORT_TYPE === "npm") {
-    report = await createNpmReport(environment);
+    report = await createNpmCommandReport(environment);
   } else {
     report = {
       title: "Command report",
@@ -42,7 +42,7 @@ export async function createReport(environment = process.env) {
 }
 
 async function main() {
-  const report = await createReport();
+  const report = await createCommandReport();
   if (!process.env.REPORT_FILE) throw new Error("REPORT_FILE is required.");
   await writeFile(process.env.REPORT_FILE, JSON.stringify(report, null, 2) + "\n");
   if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, "success=" + String(report.success) + "\n");

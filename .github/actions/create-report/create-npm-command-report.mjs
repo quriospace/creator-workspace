@@ -1,8 +1,8 @@
 import { readFile } from "node:fs/promises";
 
-export async function createNpmReport(environment = process.env) {
+export async function createNpmCommandReport(environment = process.env) {
   try {
-    const report = JSON.parse(await readFile(environment.REPORT_DATA_FILE, "utf8"));
+    const report = JSON.parse(await readFile(environment.INPUT_REPORT_FILE, "utf8"));
     if (!report || typeof report !== "object" || Array.isArray(report) ||
         typeof report.title !== "string" || !report.title.trim() ||
         typeof report.success !== "boolean" ||

@@ -1,15 +1,18 @@
 name: Create command report
-description: Create and normalize a command report for the selected command family.
+description: Create a command report for the selected execution type.
 inputs:
-  type:
+  report-type:
     required: true
-    description: Report type (cw or npm).
-  report-data-file:
-    required: false
-    description: Input report JSON path for npm commands.
+    description: Execution type (cw or npm).
   report-file:
     required: true
-    description: Normalized output report JSON path.
+    description: Output report JSON path.
+  sha:
+    required: false
+    description: Executed source revision.
+  workflow-run-url:
+    required: false
+    description: Workflow run URL.
   command:
     required: false
     description: Requested Creator Workspace command.
@@ -27,16 +30,13 @@ inputs:
     description: Creator Workspace diagnostics verification outcome.
   upload-outcome:
     required: false
-    description: Creator Workspace diagnostics artifact upload outcome.
-  sha:
+    description: Creator Workspace output artifact upload outcome.
+  input-report-file:
     required: false
-    description: Executed source revision.
-  workflow-run-url:
-    required: false
-    description: Workflow run URL.
+    description: Report JSON produced by the npm command runner.
 outputs:
   success:
-    description: Whether the execution succeeded.
+    description: Whether the command succeeded.
     value: ${{ steps.report.outputs.success }}
 runs:
   using: composite
@@ -44,15 +44,15 @@ runs:
     - id: report
       shell: bash
       env:
-        REPORT_TYPE: ${{ inputs.type }}
-        REPORT_DATA_FILE: ${{ inputs.report-data-file }}
+        REPORT_TYPE: ${{ inputs.report-type }}
+        REPORT_FILE: ${{ inputs.report-file }}
+        SHA: ${{ inputs.sha }}
+        WORKFLOW_RUN_URL: ${{ inputs.workflow-run-url }}
         COMMAND_TEXT: ${{ inputs.command }}
         RESULT_FILE: ${{ inputs.result-file }}
         PREPARE_OUTCOME: ${{ inputs.prepare-outcome }}
         EXECUTE_OUTCOME: ${{ inputs.execute-outcome }}
         DIAGNOSTICS_OUTCOME: ${{ inputs.diagnostics-outcome }}
         UPLOAD_OUTCOME: ${{ inputs.upload-outcome }}
-        REPORT_FILE: ${{ inputs.report-file }}
-        SHA: ${{ inputs.sha }}
-        WORKFLOW_RUN_URL: ${{ inputs.workflow-run-url }}
+        INPUT_REPORT_FILE: ${{ inputs.input-report-file }}
       run: node "${{ github.action_path }}/index.mjs"

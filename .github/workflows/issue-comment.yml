@@ -15,7 +15,7 @@ jobs:
       event-name: ${{ github.event_name }}
       pr-number: ${{ github.event.issue.number }}
       comment-author-association: ${{ github.event.comment.author_association || '' }}
-  npm-script:
+  npm-command:
     if: ${{ github.event.issue.pull_request && startsWith(github.event.comment.body, 'npm run ') }}
     permissions:
       contents: read

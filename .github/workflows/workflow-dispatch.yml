@@ -17,7 +17,7 @@ jobs:
     with:
       command: ${{ inputs.command }}
       event-name: ${{ github.event_name }}
-  npm-script:
+  npm-command:
     if: ${{ github.ref == 'refs/heads/main' && startsWith(inputs.command, 'npm run ') }}
     permissions:
       contents: read

@@ -43,9 +43,9 @@ jobs:
         with:
           command: ${{ inputs.command }}
           event-name: ${{ inputs.event-name }}
+          token: ${{ secrets.GITHUB_TOKEN }}
           pr-number: ${{ inputs.pr-number }}
           comment-author-association: ${{ inputs.comment-author-association }}
-          token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Check out caller source
         uses: actions/checkout@v4
@@ -145,16 +145,16 @@ jobs:
         if: always()
         uses: quriospace/creator-workspace/.github/actions/create-report@main
         with:
-          type: cw
-          command: ${{ needs.resolve.outputs.command }}
-          sha: ${{ needs.resolve.outputs.sha }}
-          result-file: ${{ runner.temp }}/cw-command-result.json
+          report-type: cw
           report-file: ${{ runner.temp }}/cw-command-report.json
+          sha: ${{ needs.resolve.outputs.sha }}
+          workflow-run-url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          command: ${{ needs.resolve.outputs.command }}
+          result-file: ${{ runner.temp }}/cw-command-result.json
           prepare-outcome: ${{ steps.execute.outputs['prepare-outcome'] }}
           execute-outcome: ${{ steps.execute.outputs['execute-outcome'] }}
           diagnostics-outcome: ${{ steps.execute.outputs['diagnostics-outcome'] }}
           upload-outcome: ${{ steps.upload.outcome }}
-          workflow-run-url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
 
       - name: Transfer command report to publisher
         if: always()

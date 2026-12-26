@@ -5,9 +5,9 @@ inputs:
     required: true
   working-directory:
     required: true
-  report-file:
-    required: true
   sha:
+    required: true
+  report-file:
     required: true
 runs:
   using: composite
@@ -16,6 +16,6 @@ runs:
       env:
         NPM_COMMAND: ${{ inputs.command }}
         WORKING_DIRECTORY: ${{ inputs.working-directory }}
-        REPORT_FILE: ${{ inputs.report-file }}
         SHA: ${{ inputs.sha }}
+        REPORT_FILE: ${{ inputs.report-file }}
       run: node "${{ github.action_path }}/index.mjs"
