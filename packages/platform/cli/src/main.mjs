@@ -114,9 +114,9 @@ async function runCommandLifecycle({ commandText, cwd, environment, outputDirect
   } finally {
     if (environment.GITHUB_OUTPUT) {
       await appendFile(environment.GITHUB_OUTPUT,
-        "prepare-outcome=" + outcomes.prepare + "\\n" +
-        "execute-outcome=" + outcomes.execute + "\\n" +
-        "diagnostics-outcome=" + outcomes.diagnostics + "\\n");
+        "prepare-outcome=" + outcomes.prepare + "\n" +
+        "execute-outcome=" + outcomes.execute + "\n" +
+        "diagnostics-outcome=" + outcomes.diagnostics + "\n");
     }
   }
   if (outcomes.prepare !== "success" || outcomes.execute !== "success") process.exitCode = 1;
