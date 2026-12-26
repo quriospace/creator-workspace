@@ -72,7 +72,7 @@ The CLI working directory is the primary workspace. Its root `package.json` may 
 
 A registered workspace is a discovery boundary, not an npm installation boundary. The registry does not merge `node_modules`, package locks, package-validation graphs or dependency installation. Applications own their dependency declarations. Providers and capabilities contributed by any workspace are consumed as normal packages when they are declared by an application and installed in that application's dependency graph. Provider loading remains relative to the application manifest; runtime capability imports remain application/package-manager concerns.
 
-See [Workspace model](WORKSPACES.md) for configuration, CLI behavior and the longer-term extensibility vision.
+See [Workspace model](WORKSPACES.md) for the current configuration, CLI behavior, source materialization and dependency-ownership rules.
 
 ## Dependency direction
 
