@@ -85,7 +85,7 @@ jobs:
         with:
           node-version: 22
 
-      - name: Check out and install public workspace graph
+      - name: Check out registered workspaces and bootstrap platform
         id: workspaces
         uses: quriospace/creator-workspace/.github/actions/prepare-workspaces@main
         with:
