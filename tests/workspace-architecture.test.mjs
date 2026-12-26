@@ -103,7 +103,7 @@ test("capabilities remain provider-neutral and applications declare providers se
   }
   for (const relative of ["packages/apps/idea-garden", "packages/apps/identity-hub"]) {
     const manifest = await json(relative + "/package.json");
-    const contract = manifest.creatorWorkspace;
+    const contract = manifest.creatorWorkspaceApp;
     for (const capability of Object.values(contract.capabilities || {})) {
       assert.ok(capability.package.startsWith("@creator-workspace/capability-"), relative);
     }
@@ -152,10 +152,10 @@ test("Preview and Production applications use separate Worker identities and ses
   assert.notEqual(gardenPreview.name, gardenProduction.name);
   assert.equal(gardenPreview.services.find(item => item.binding === "IDENTITY_HUB").service, identityPreview.name);
   assert.equal(gardenProduction.services.find(item => item.binding === "IDENTITY_HUB").service, identityProduction.name);
-  assert.ok(identity.creatorWorkspace.deployment.profiles.preview.runtimeBindings.variables.includes("IDENTITY_COOKIE_NAME"));
-  assert.ok(garden.creatorWorkspace.deployment.profiles.preview.runtimeBindings.variables.includes("IDENTITY_COOKIE_NAME"));
-  assert.ok(!identity.creatorWorkspace.deployment.profiles.production.runtimeBindings.variables.includes("IDENTITY_COOKIE_NAME"));
-  assert.ok(!garden.creatorWorkspace.deployment.profiles.production.runtimeBindings.variables.includes("IDENTITY_COOKIE_NAME"));
+  assert.ok(identity.creatorWorkspaceApp.deployment.profiles.preview.runtimeBindings.variables.includes("IDENTITY_COOKIE_NAME"));
+  assert.ok(garden.creatorWorkspaceApp.deployment.profiles.preview.runtimeBindings.variables.includes("IDENTITY_COOKIE_NAME"));
+  assert.ok(!identity.creatorWorkspaceApp.deployment.profiles.production.runtimeBindings.variables.includes("IDENTITY_COOKIE_NAME"));
+  assert.ok(!garden.creatorWorkspaceApp.deployment.profiles.production.runtimeBindings.variables.includes("IDENTITY_COOKIE_NAME"));
 });
 
 test("applications consume public capability and provider package entry points", async () => {

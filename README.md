@@ -43,12 +43,12 @@ Start with the [documentation index](docs/README.md) for the recommended reading
 - [Application AI](docs/AI.md) — AI capability, provider and Idea Garden implementation.
 - [Turnstile](docs/TURNSTILE.md) — anti-abuse challenge flow and configuration.
 - [Consumer setup](governance/CONSUMER_SETUP.md) — create and configure an application package.
-- [GitHub Actions operations](governance/GITHUB_WORKFLOW.md) — manual command invocation and environment selection.
+- [GitHub command workflows](docs/GITHUB_WORKFLOWS.md) — trigger behavior, trusted workflow revisions, job permissions, artifact handoff and credential boundaries.
 - [Testing and validation](governance/TESTING.md) — author-selected validation groups and package tests.
 - [Versioning](governance/VERSIONING.md) — package and interface compatibility rules.
 - [Session playbook](governance/SESSION_PLAYBOOK.md) — task execution and documentation practices.
 
-Run `npm run clean` to remove generated build, Wrangler, application metadata and root observability output for both apps. Run `npm test` for root-level checks or `npm run validate` for root tests followed by validation of all packages. Deploy and live-verify an individual Preview app with `npm run deploy:idea-garden` or `npm run deploy:identity-hub`. These commands use `.env.preview`. Root operational entry points live directly under `scripts/` and invoke the installed `@creator-workspace/platform-cli` `cw` executable. GitHub-only workflow adapters live under `.github/scripts/`. The flat `scripts/runner.mjs` retains the useful outer runner flow: redacted step logs, stop-on-failure summaries, and inspection of the CLI's new observability runs. Run summaries are written under `.output/workspace-runs/`; CLI operation artifacts remain under `.output/runs/`. See [Platform operations](docs/PLATFORM_OPERATIONS.md).
+Run `npm run clean` to remove generated build, Wrangler, application metadata and root observability output for both apps. Run `npm test` for root-level checks or `npm run validate` for root tests followed by validation of all packages. Deploy and live-verify an individual Preview app with `npm run deploy:idea-garden` or `npm run deploy:identity-hub`. These commands use `.env.preview`. Root operational entry points live directly under `scripts/` and invoke the installed `@creator-workspace/platform-cli` `cw` executable. GitHub-only workflow adapters live under `.github/actions/`. The flat `scripts/runner.mjs` retains the useful outer runner flow: redacted step logs, stop-on-failure summaries, and inspection of the CLI's new observability runs. Run summaries are written under `.output/workspace-runs/`; CLI operation artifacts remain under `.output/runs/`. See [Platform operations](docs/PLATFORM_OPERATIONS.md).
 
 Optional local Git helpers are documented in [tools/local/git](tools/local/git/README.md). They are developer conveniences, not platform dependencies.
 

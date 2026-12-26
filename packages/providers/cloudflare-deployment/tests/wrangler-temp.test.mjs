@@ -26,7 +26,7 @@ async function createFixture() {
   await writeFile(path.join(root, "package.json"), JSON.stringify({
     name: "@example/fixture",
     version: "1.0.0",
-    creatorWorkspace: {
+    creatorWorkspaceApp: {
       contractVersion: 2,
       id: "fixture",
       artifact: { directory: "dist", entry: "index.html" },

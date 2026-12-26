@@ -1,11 +1,15 @@
-import path from "node:path";
 import { randomUUID } from "node:crypto";
+import { appendFile } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { discoverApplications, resolveApplication } from "@creator-workspace/platform-registry";
 import { parseArguments } from "./cli.mjs";
 import { parseCommandInvocation, parseCommandText } from "./command-text.mjs";
 import { loadEnvironment } from "./environment.mjs";
 import { runValidationCommand } from "./commands/validation.mjs";
 import { runApplicationsCommand } from "./commands/applications.mjs";
+import { runDiagnosticsCommand } from "./commands/diagnostics.mjs";
+import { runWorkspacesCommand } from "./commands/workspaces.mjs";
 import { runOperationCommand } from "./commands/operations.mjs";
 import { output, outputValidationSummary, relative, safeMessage, writeResult, renderPlatformEvent } from "./runtime.mjs";
 import { createOperationResult, createPlatformEventBus } from "@creator-workspace/platform-contracts";
@@ -70,10 +74,53 @@ async function prepareCommand({ parsed, workspaceRoot }) {
     applications: applications.map(application => ({
       id: application.application.id,
       name: application.application.name,
-      path: relative(workspaceRoot, application.root)
+      path: relative(workspaceRoot, application.root),
+      workspace: application.workspacePath
     }))
   };
   output(value, true);
+}
+
+
+async function runCommandLifecycle({ commandText, cwd, environment, outputDirectory }) {
+  const cliPath = fileURLToPath(new URL("../bin/cw.mjs", import.meta.url));
+  const nonSecretEnvironment = { ...environment };
+  for (const key of [
+    "CLOUDFLARE_API_TOKEN",
+    "IDENTITY_COOKIE_SECRET",
+    "TURNSTILE_SECRET_KEY",
+    "TURNSTILE_SESSION_SECRET",
+    "SUPABASE_SERVICE_ROLE_KEY",
+    "DATA_DATABASE_URL"
+  ]) delete nonSecretEnvironment[key];
+  const invoke = (args, env = nonSecretEnvironment) => {
+    const result = spawnSync(process.execPath, [cliPath, ...args], {
+      cwd,
+      env,
+      stdio: "inherit"
+    });
+    if (result.error) throw result.error;
+    return result.status === 0 ? "success" : "failure";
+  };
+  const outcomes = { prepare: "failure", execute: "skipped", diagnostics: "skipped" };
+  try {
+    outcomes.prepare = invoke(["command", "prepare", "--text", commandText]);
+    if (outcomes.prepare === "success") {
+      outcomes.execute = invoke(["command", "execute", "--text", commandText], environment);
+      const diagnosticsArgs = ["diagnostics", "verify", "--directory", outputDirectory];
+      if (environment.CW_DIAGNOSTICS_REPORT) diagnosticsArgs.push("--report", environment.CW_DIAGNOSTICS_REPORT);
+      outcomes.diagnostics = invoke(diagnosticsArgs);
+    }
+  } finally {
+    if (environment.GITHUB_OUTPUT) {
+      await appendFile(environment.GITHUB_OUTPUT,
+        "prepare-outcome=" + outcomes.prepare + "\n" +
+        "execute-outcome=" + outcomes.execute + "\n" +
+        "diagnostics-outcome=" + outcomes.diagnostics + "\n");
+    }
+  }
+  if (outcomes.prepare !== "success" || outcomes.execute !== "success") process.exitCode = 1;
+  return outcomes;
 }
 
 async function createCommandEvents(parsed, workspaceRoot, environment) {
@@ -134,12 +181,30 @@ export async function runCli(argv = process.argv.slice(2), { cwd = process.cwd()
         await prepareCommand({ parsed: normalized.parsed, workspaceRoot: cwd });
         return;
       }
+      if (invocation.mode === "run") {
+        await runCommandLifecycle({
+          commandText: invocation.text,
+          cwd,
+          environment: baseEnvironment,
+          outputDirectory: normalized.parsed.options["output-dir"] || baseEnvironment.CW_OUTPUT_DIR || ".output"
+        });
+        return;
+      }
       argv = normalized.args;
       if (baseEnvironment.CW_RESULT_FILE && normalized.parsed.command !== "apps") {
         argv.push("--result-file", baseEnvironment.CW_RESULT_FILE);
       }
     }
     parsed = parseArguments(argv);
+    state.applicationDirectory = cwd;
+    if (parsed.command === "diagnostics") {
+      await runDiagnosticsCommand({ options: parsed.options });
+      return;
+    }
+    if (parsed.command === "workspaces") {
+      await runWorkspacesCommand({ workspaceRoot: cwd });
+      return;
+    }
     if (parsed.command === "validate") {
       const environment = await loadEnvironment({
         envFile: parsed.options["env-file"],

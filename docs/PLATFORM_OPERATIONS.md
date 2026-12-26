@@ -6,15 +6,15 @@ packages own reusable operation contracts and execution.
 
 ## Package boundaries
 
-- **Registry** discovers and validates application/package manifests, resolves application selectors
-  and derives package dependency relationships by package name.
+- **Registry** discovers and validates workspace registrations, the transitive workspace graph, application/package manifests and package dependency relationships. It resolves application selectors and selects validation targets.
+- **Workspaces** materializes registered workspace sources through Git, verifies the resulting graph and prepares each workspace's dependencies independently.
 - **Operation packages** implement build, test, live-test, deployment and migration behavior.
 - **Orchestration** coordinates named application workflows and package validation. It owns
   canonical operation order and aggregate results.
 - **CLI** is the public command adapter. It parses commands, loads environment files, resolves
   applications and dispatches to operation packages.
-- **GitHub Actions** selects the source revision and GitHub Environment, checks out the exact
-  revision, installs the workspace dependency graph and invokes the same CLI used locally.
+- **GitHub Actions** selects the source revision and GitHub Environment, checks out the exact caller
+  revision, bootstraps the platform CLI and invokes the same CLI used locally.
 
 GitHub Actions owns the command trigger trust boundary and GitHub Environment selection; the CLI and
 platform packages own command behavior and credential use. The workflow does not classify commands
@@ -59,26 +59,28 @@ See [CLI reference](CLI.md) for every supported command combination.
 
 ## GitHub command execution
 
-The single `.github/workflows/cw-command.yml` workflow accepts commands in two ways:
+The single `.github/workflows/run-command.yml` entry point handles both `issue_comment` and
+`workflow_dispatch`. It routes `cw ...` to `run-cw-command.yml` and `npm run ...` to
+`run-npm-command.yml`; slash-prefixed aliases are not accepted. Manual dispatch is restricted to
+`main`.
 
-- **PR command:** comment on a PR with `cw ...` or `/cw ...`. The workflow checks out the exact PR
-  head repository and SHA and selects the Development GitHub Environment.
-- **Direct run:** dispatch **Run cw command** from any branch with a `cw ...` command. A run
-  dispatched from `main` selects Production and checks out that exact main revision. A run
-  dispatched from any other branch selects Development and checks out that exact branch revision.
+PR-comment commands resolve and check out the exact same-repository PR head. The trusted resolver
+rejects untrusted commenters and fork PRs before checkout. PR-comment CW execution selects the
+Development GitHub Environment; manual CW dispatch from `main` selects Production. Development and
+Production remain separate credential boundaries.
 
-There are no automatic validation triggers. PR comment commands are accepted only from repository
-owners, members or collaborators and only for same-repository PRs; fork PRs and untrusted commenters
-are rejected before checkout. Development and Production GitHub Environments remain separate.
+The CW reusable workflow separates resolve and execute jobs; the unified entry point owns the comment-only publisher job. Its execution job has
+`permissions: {}` and runs the platform-owned `cw command run` lifecycle; configured Environment
+credentials are mapped only to the command execution step after Environment protection. PR-controlled
+code can access those credentials, so Environment approval is a credential-release boundary, not a
+sandbox. The separate npm reusable workflow has no GitHub Environment or deployment credentials,
+and its execution job has `permissions: {}`. It accepts only a named script declared in the caller's
+root `package.json` and invokes it as `npm run <name>` without a shell.
 
-The workflow passes configured Environment secrets only to the CLI execution step; dependency
-installation and command preparation receive none. The workflow does not infer command requirements.
-The CLI and operation packages decide which providers use credentials and ensure application-owned
-validation, build and test subprocesses receive only allowlisted environment values. Live-test
-modules also run with a sanitized process environment.
-
-If the PR head advances during a command, the workflow reports that fact alongside the starting SHA.
-It does not fail, cancel or retry solely because the PR head changed.
+Neither command workflow injects root tests into a `cw` command. Use `npm run test` or
+`npm run validate` when repository-root integration tests are required. There are no automatic
+package-validation triggers. If the PR head advances during a command, the report records that fact
+alongside the starting SHA; it does not fail, cancel or retry solely because the PR head changed.
 
 ## Named workflows
 
@@ -112,10 +114,10 @@ Run output is an optional observability layer, separate from the operation journ
 `CW_OUTPUT_DIR=.output` or pass `--output-dir .output` to capture the command and its internal
 operations. The output manager writes a run manifest, ordered events, command-level logs/results,
 per-operation logs/events/results, and explicitly registered artifacts. When capture is enabled,
-storage errors fail the CLI command. The GitHub command workflow requires an empty manifest
-storage-error list and an event count matching the persisted JSONL stream before upload; it then
-checks the downloaded artifact's file digest against the pre-upload directory. Output is ignored by
-Git locally and is not required when capture is disabled.
+storage errors fail the CLI command. The GitHub command lifecycle requires an empty manifest
+storage-error list and an event count matching the persisted JSONL stream before uploading the
+output artifact. It does not download the artifact again for a redundant digest comparison. Output is
+ignored by Git locally and is not required when capture is disabled.
 
 ## Application build output
 

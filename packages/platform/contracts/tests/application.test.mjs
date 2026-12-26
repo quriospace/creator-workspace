@@ -12,7 +12,7 @@ import {
 
 const app = {
   name: "@example/app", version: "1.0.0", devDependencies: { "@example/provider": "1.0.0" },
-  creatorWorkspace: {
+  creatorWorkspaceApp: {
     contractVersion: 2, id: "example", artifact: { directory: "dist", entry: "index.html" },
     build: { command: "npm", args: ["run", "build"] },
     tests: { local: [{ name: "unit", command: "npm", args: ["test"] }], live: { preview: "./tests/live.mjs", production: "./tests/live.mjs" } },
@@ -26,11 +26,11 @@ test("validates v2 application declarations and explicit profiles", () => {
   assert.throws(() => resolveProfile(contract, "staging"), /explicit preview or production/);
 });
 test("rejects missing profiles, duplicate bindings and build credentials", () => {
-  const missing = structuredClone(app); delete missing.creatorWorkspace.deployment.profiles.production;
+  const missing = structuredClone(app); delete missing.creatorWorkspaceApp.deployment.profiles.production;
   assert.throws(() => validateApplicationManifest(missing), /production/);
-  const duplicate = structuredClone(app); duplicate.creatorWorkspace.deployment.profiles.preview.runtimeBindings.secrets = ["TOKEN", "TOKEN"];
+  const duplicate = structuredClone(app); duplicate.creatorWorkspaceApp.deployment.profiles.preview.runtimeBindings.secrets = ["TOKEN", "TOKEN"];
   assert.throws(() => validateApplicationManifest(duplicate), /unique uppercase/);
-  const secret = structuredClone(app); secret.creatorWorkspace.build.environment = ["CLOUDFLARE_API_TOKEN"];
+  const secret = structuredClone(app); secret.creatorWorkspaceApp.build.environment = ["CLOUDFLARE_API_TOKEN"];
   assert.throws(() => validateApplicationManifest(secret), /must not include secret/);
 });
 test("operation context and results conform to shared platform contracts", () => {
@@ -82,8 +82,8 @@ test("manifest-declared artifact, test, config, source and migration paths rejec
       await mkdir(path.join(root, "database/migrations"), { recursive: true });
       for (const file of ["dist/index.html", "tests/live.mjs", "preview.jsonc", "wrangler.jsonc", "worker/index.mjs", "database/migrations/001_initial.sql"]) await writeFile(path.join(root, file), "ok");
       const manifest = structuredClone(app);
-      manifest.creatorWorkspace.deployment.sourceDirectories = ["worker"];
-      manifest.creatorWorkspace.migrations = { provider: "@example/migrations", schema: "fixture", directory: "database/migrations" };
+      manifest.creatorWorkspaceApp.deployment.sourceDirectories = ["worker"];
+      manifest.creatorWorkspaceApp.migrations = { provider: "@example/migrations", schema: "fixture", directory: "database/migrations" };
       manifest.devDependencies["@example/migrations"] = "1.0.0";
       await writeFile(path.join(root, "package.json"), JSON.stringify(manifest));
       const link = path.join(root, targetPath);
@@ -120,12 +120,12 @@ test("operation requests normalize inputs and require explicit profiles", () => 
 test("runtime provider declarations require installed packages and object configuration", () => {
   const manifest = structuredClone(app);
   manifest.devDependencies["@example/runtime-provider"] = "1.0.0";
-  manifest.creatorWorkspace.runtime = { providers: { data: { provider: "@example/runtime-provider", config: { schema: "example" } } } };
+  manifest.creatorWorkspaceApp.runtime = { providers: { data: { provider: "@example/runtime-provider", config: { schema: "example" } } } };
   assert.equal(validateApplicationManifest(manifest).runtime.providers.data.provider, "@example/runtime-provider");
   const missing = structuredClone(manifest);
   delete missing.devDependencies["@example/runtime-provider"];
   assert.throws(() => validateApplicationManifest(missing), /Runtime provider package/);
   const invalid = structuredClone(manifest);
-  invalid.creatorWorkspace.runtime.providers.data.config = [];
+  invalid.creatorWorkspaceApp.runtime.providers.data.config = [];
   assert.throws(() => validateApplicationManifest(invalid), /config must be an object/);
 });

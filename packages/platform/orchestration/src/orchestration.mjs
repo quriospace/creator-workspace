@@ -1,3 +1,4 @@
+import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { resolveApplication } from "@creator-workspace/platform-registry";
 import { buildApplication } from "@creator-workspace/platform-build";
@@ -13,6 +14,12 @@ const OPERATIONS = Object.freeze({
 });
 async function publishFailureEvent(events, input) {
   try { await publishPlatformEvent(events, input); } catch {}
+}
+
+export function resolveWorkflowArtifactDirectory(applicationRoot, artifactDirectory) {
+  return artifactDirectory
+    ? path.resolve(applicationRoot, artifactDirectory)
+    : undefined;
 }
 
 export function applyDeploymentUrl(environment, application, result) {
@@ -59,7 +66,7 @@ export async function runApplicationWorkflow({
   try {
     for (const name of plan) {
       const operationId = randomUUID();
-      const options = { applicationDirectory: application.root, profile, artifactDirectory: artifactDirectory || application.artifactDirectory, environment: operationEnvironment, sourceCommit, operationId, events, ...(name === "deploy" ? { dryRun: Boolean(dryRun) } : {}) };
+      const options = { applicationDirectory: application.root, profile, artifactDirectory: resolveWorkflowArtifactDirectory(application.root, artifactDirectory) || application.artifactDirectory, environment: operationEnvironment, sourceCommit, operationId, events, ...(name === "deploy" ? { dryRun: Boolean(dryRun) } : {}) };
       await publishPlatformEvent(events, { type: "workflow.operation.started", source: "platform-orchestration", operationId, data: { workflow, stage, operation: name, applicationId: application.application.id } });
       await onEvent?.({ phase: "started", application, workflow, stage, operation: name, operationId });
       try {

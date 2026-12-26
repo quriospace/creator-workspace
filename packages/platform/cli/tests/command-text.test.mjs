@@ -16,8 +16,9 @@ test("rejects command text without a prefix, multiline text and shell operators"
   assert.throws(() => parseCommandText("cw test \\"), /incomplete escape/);
 });
 
-test("command adapter accepts only prepare/execute with one text value", () => {
+test("command adapter accepts prepare, execute and run lifecycle modes", () => {
   assert.deepEqual(parseCommandInvocation(["prepare", "--text", "cw test --app idea-garden"]), { mode: "prepare", text: "cw test --app idea-garden" });
   assert.throws(() => parseCommandInvocation(["execute", "--text"]), /Use command prepare/);
+  assert.deepEqual(parseCommandInvocation(["run", "--text", "cw test"]), { mode: "run", text: "cw test" });
   assert.throws(() => parseCommandInvocation(["shell", "--text", "cw test"]), /Use command prepare/);
 });

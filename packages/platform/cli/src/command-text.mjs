@@ -40,9 +40,9 @@ export function parseCommandText(value) {
 /** Parse command prepare|execute --text <raw-command>. */
 export function parseCommandInvocation(argv) {
   if (!Array.isArray(argv) || argv.length !== 3 ||
-      !["prepare", "execute"].includes(argv[0]) || argv[1] !== "--text" ||
+      !["prepare", "execute", "run"].includes(argv[0]) || argv[1] !== "--text" ||
       typeof argv[2] !== "string" || !argv[2].trim()) {
-    throw new Error("Use command prepare|execute --text <cw-command>.");
+    throw new Error("Use command prepare|execute|run --text <cw-command>.");
   }
   return Object.freeze({ mode: argv[0], text: argv[2] });
 }

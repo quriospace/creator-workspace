@@ -1,0 +1,58 @@
+name: Create command report
+description: Create a command report for the selected execution type.
+inputs:
+  report-type:
+    required: true
+    description: Execution type (cw or npm).
+  report-file:
+    required: true
+    description: Output report JSON path.
+  sha:
+    required: true
+    description: Executed source revision.
+  workflow-run-url:
+    required: true
+    description: Workflow run URL.
+  command:
+    required: false
+    description: Requested Creator Workspace command.
+  result-file:
+    required: false
+    description: Creator Workspace operation result JSON path.
+  prepare-outcome:
+    required: false
+    description: Creator Workspace preparation step outcome.
+  execute-outcome:
+    required: false
+    description: Creator Workspace execution step outcome.
+  diagnostics-outcome:
+    required: false
+    description: Creator Workspace diagnostics verification outcome.
+  upload-outcome:
+    required: false
+    description: Creator Workspace output artifact upload outcome.
+  input-report-file:
+    required: false
+    description: Report JSON produced by the npm command runner.
+outputs:
+  success:
+    description: Whether the command succeeded.
+    value: ${{ steps.report.outputs.success }}
+runs:
+  using: composite
+  steps:
+    - id: report
+      shell: bash
+      env:
+        REPORT_TYPE: ${{ inputs.report-type }}
+        REPORT_FILE: ${{ inputs.report-file }}
+        SHA: ${{ inputs.sha }}
+        WORKFLOW_RUN_URL: ${{ inputs.workflow-run-url }}
+        COMMAND_TEXT: ${{ inputs.command }}
+        RESULT_FILE: ${{ inputs.result-file }}
+        PREPARE_OUTCOME: ${{ inputs.prepare-outcome }}
+        EXECUTE_OUTCOME: ${{ inputs.execute-outcome }}
+        DIAGNOSTICS_OUTCOME: ${{ inputs.diagnostics-outcome }}
+        UPLOAD_OUTCOME: ${{ inputs.upload-outcome }}
+        INPUT_REPORT_FILE: ${{ inputs.input-report-file }}
+      run: node "${{ github.action_path }}/index.mjs"

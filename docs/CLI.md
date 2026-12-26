@@ -2,11 +2,11 @@
 
 The `cw` CLI is the public command interface for application discovery, package validation and platform operations. It delegates execution to the registry, orchestration and operation packages.
 
-For GitHub command usage, see [GitHub Actions operations](../governance/GITHUB_WORKFLOW.md). The GitHub workflow checks out the requested revision, selects the GitHub Environment and invokes the same CLI.
+For GitHub command usage, see [GitHub Actions operations](GITHUB_WORKFLOWS.md). The GitHub workflow checks out the requested revision, selects the GitHub Environment and invokes the same CLI.
 
 ## Install dependencies
 
-Install the repository workspace dependency graph from the repository root before running commands:
+Install the dependency graph from the primary workspace root before running commands:
 
 ```sh
 npm ci --ignore-scripts --no-audit --no-fund
@@ -19,6 +19,8 @@ Do not install providers from inside deployment or migration operations. The pac
 ```text
 cw apps list [--json] [--output-dir <path>]
 cw apps resolve --app <id-or-path> [--require-migrations] [--json] [--output-dir <path>]
+
+cw workspaces prepare
 
 cw validate packages [--group <name|all>] [--package <package-id>] [--env-file <path>]
   [--skip-dependents] [--contracts-only] [--json] [--result-file <path>] [--output-dir <path>]
@@ -36,13 +38,13 @@ cw workflow migrate <plan|apply> [--app <id-or-path>] [--profile <preview|produc
   [--json] [--result-file <path>] [--env-file <path>] [--output-dir <path>]
 ```
 
-If `--app` is omitted, an operation can resolve the application automatically only when exactly one application is discoverable. Use `--all` only for `build` and `test`; it executes the operation for every discovered application.
+If `--app` is omitted, an operation resolves the application automatically only when exactly one application is discoverable. Use `--all` only for `build` and `test`; it executes the operation for every application discovered across the registered workspaces.
 
 ## Optional run output
 
 Pass `--output-dir <path>` to a supported command, or set `CW_OUTPUT_DIR`, to persist a complete run under `.output/runs/` by default. The output directory must be inside the workspace. Each run includes a manifest, ordered event stream, command result and command logs, plus separate event, stdout, stderr and result files for each operation. Package-validation checks are captured separately. Generated files can be added through the platform observability package artifact API.
 
-The output system is optional to enable. When enabled, storage failures are command failures rather than successful execution with incomplete diagnostics. Local `.output/` data is ignored by Git. The GitHub command workflow requires a clean storage-error inventory and a complete event stream before upload, then verifies the downloaded artifact against the pre-upload file digest. Captured event payloads, results and stdout/stderr are redacted, but should still be treated as operational data and reviewed before sharing. Explicitly registered artifacts are stored verbatim and must be reviewed separately.
+The output system is optional to enable. When enabled, storage failures are command failures rather than successful execution with incomplete diagnostics. Local `.output/` data is ignored by Git. The GitHub command lifecycle verifies the diagnostics inventory and complete event stream before the workflow uploads the output artifact; the artifact is retained as a workflow artifact and is not downloaded again for a redundant digest round trip. Captured event payloads, results and stdout/stderr are redacted, but should still be treated as operational data and reviewed before sharing. Explicitly registered artifacts are stored verbatim and must be reviewed separately.
 
 ## Application discovery
 
@@ -55,11 +57,39 @@ cw apps resolve --app idea-garden --require-migrations
 cw apps resolve --app idea-garden --json
 ```
 
-The selector can be an application ID or an in-workspace application path. `--require-migrations` fails when the selected application does not declare migrations.
+The selector can be an application ID or a path relative to any registered workspace. `--app` resolves IDs across the combined registry, and `--all` operates on every discovered application. `--require-migrations` fails when the selected application does not declare migrations.
+
+### Registering additional workspaces
+
+A workspace declares its configuration in the `creatorWorkspace` property of its root `package.json`. The object requires `contractVersion: 1`; additional workspace paths are relative to the declaring workspace. Each registered workspace uses its own `applications.roots` setting, or the default `packages/apps` and `apps` roots when omitted. Workspace declarations are followed transitively, with repeated roots and cycles deduplicated.
+
+A standalone workspace uses the same application layout as Creator Workspace and registers the pinned checkout:
+
+```json
+{
+  "creatorWorkspace": {
+    "contractVersion": 1,
+    "workspaces": [".creator-workspace"]
+  }
+}
+```
+
+Keep the CLI working directory at the standalone root and invoke the CLI from the checkout:
+
+```sh
+node .creator-workspace/packages/platform/cli/bin/cw.mjs apps list
+node .creator-workspace/packages/platform/cli/bin/cw.mjs build --all
+node .creator-workspace/packages/platform/cli/bin/cw.mjs test --app idea-garden
+node .creator-workspace/packages/platform/cli/bin/cw.mjs deploy --app identity-hub --profile preview --env-file ./config/preview.env
+```
+
+The standalone workspace contributes its own `packages/apps` applications; the referenced Creator Workspace contributes its applications. `--app` resolves an application from either workspace, and `--all` for build/test includes all applications discovered across the registered workspace graph. The example deploys the upstream `identity-hub` using the standalone invocation's environment file and the application's own build/deployment contract. Running from Creator Workspace alone discovers only its own apps unless it also registers the standalone workspace. Duplicate application IDs across registered workspaces are rejected. The CLI reports each app's workspace and path.
+
+Package validation remains scoped to the CLI's current workspace; registering an additional workspace does not merge its platform package-validation graph or install dependencies. Apps resolve providers and capabilities through their own declared package dependencies and installed package graph. The platform CLI/package distribution requirement for independent installations remains separate.
 
 ## Project commands
 
-Root operational entry points live directly under `scripts/` with no nested helper directory. GitHub-only diagnostics and command-report adapters live under `.github/scripts/` and are invoked only by the command workflow. The root declares `@creator-workspace/platform-cli` as a workspace dependency. Validation and deployment scripts invoke its installed `bin/cw.mjs` entry point through `process.execPath`, bypassing the platform-specific npm `.bin` shim without duplicating CLI behavior.
+Root operational entry points live directly under `scripts/` with no nested helper directory. GitHub-only command resolution, workspace bootstrap, report creation and report publishing adapters live under `.github/actions/` and are invoked only by the command workflows. The root declares `@creator-workspace/platform-cli` as a workspace dependency. Independent installation still depends on platform package distribution: current platform package manifests are private workspace packages, so this CLI targeting change does not make them installable from an independent workspace. Validation and deployment scripts invoke its installed `bin/cw.mjs` entry point through `process.execPath`, bypassing the platform-specific npm `.bin` shim without duplicating CLI behavior.
 
 ```sh
 npm test

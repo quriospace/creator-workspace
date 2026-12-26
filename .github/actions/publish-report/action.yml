@@ -1,0 +1,36 @@
+name: Publish command report
+description: Publish a command report or an early workflow failure to the workflow summary and PR.
+inputs:
+  report-file:
+    required: true
+    description: Report JSON path; a missing file produces an early-failure comment.
+  sha:
+    required: false
+    default: ""
+    description: Executed source revision, when resolution succeeded.
+  token:
+    required: true
+    description: Caller-scoped GITHUB_TOKEN, used only for publishing.
+  pr-number:
+    required: false
+    default: ""
+    description: PR number, when triggered by a PR comment.
+  command:
+    required: false
+    default: ""
+    description: Original command text for an early-failure report.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        REPORT_FILE: ${{ inputs.report-file }}
+        SHA: ${{ inputs.sha }}
+        GITHUB_TOKEN: ${{ inputs.token }}
+        PR_NUMBER: ${{ inputs.pr-number }}
+        COMMAND: ${{ inputs.command }}
+        GITHUB_REPOSITORY: ${{ github.repository }}
+        GITHUB_API_URL: ${{ github.api_url }}
+        GITHUB_SERVER_URL: ${{ github.server_url }}
+        GITHUB_RUN_ID: ${{ github.run_id }}
+      run: node "${{ github.action_path }}/index.mjs"

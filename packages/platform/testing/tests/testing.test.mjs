@@ -17,7 +17,7 @@ test("standalone live tests explain how to use deploy-and-verify when no target 
       name: "@example/live-app",
       version: "1.0.0",
       devDependencies: { "@example/provider": "1.0.0" },
-      creatorWorkspace: {
+      creatorWorkspaceApp: {
         contractVersion: 2,
         id: "live-app",
         artifact: { directory: "dist", entry: "index.html" },
@@ -53,7 +53,7 @@ test("live test modules cannot read deployment secrets from process.env", async 
       name: "@example/live-app",
       version: "1.0.0",
       devDependencies: { "@example/provider": "1.0.0" },
-      creatorWorkspace: {
+      creatorWorkspaceApp: {
         contractVersion: 2,
         id: "live-app",
         artifact: { directory: "dist", entry: "index.html" },

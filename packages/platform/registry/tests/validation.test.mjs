@@ -13,7 +13,7 @@ async function fixture() {
     const scripts = Object.fromEntries([...new Set(Object.values(groups).flat())].map(script => [script, "node -e \"process.exit(0)\""]));
     await writeFile(path.join(dir, "package.json"), JSON.stringify({
       name, version: "1.0.0", dependencies, scripts,
-      ...(appId ? { creatorWorkspace: { id: appId } } : {}),
+      ...(appId ? { creatorWorkspaceApp: { id: appId } } : {}),
       creatorWorkspaceValidation: { groups }
     }));
     return dir;

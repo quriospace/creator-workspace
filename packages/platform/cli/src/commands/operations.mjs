@@ -34,6 +34,10 @@ async function recordOperationEvent({
   if (phase === "completed" || phase === "failed") state.activeOperationId = null;
 }
 
+export function resolveArtifactDirectory(applicationRoot, artifact) {
+  return artifact ? path.resolve(applicationRoot, artifact) : undefined;
+}
+
 async function runJournaledOperation({
   application, operation, profile, sourceCommit, environment, state, execute, outputManager
 }) {
@@ -81,7 +85,7 @@ export async function runOperationCommand({ parsed, workspaceRoot, environment, 
       workspaceRoot,
       selector: parsed.options.app,
       profile,
-      artifactDirectory: parsed.options.artifact ? path.resolve(parsed.options.artifact) : undefined,
+      artifactDirectory: parsed.options.artifact || undefined,
       environment,
       sourceCommit,
       events,
@@ -147,7 +151,11 @@ export async function runOperationCommand({ parsed, workspaceRoot, environment, 
     const aggregate = {
       operation: state.operation,
       status: "success",
-      applications: results.map(result => result.application),
+      applications: applications.map(app => ({
+        id: app.application.id,
+        name: app.application.name,
+        workspace: app.workspacePath
+      })),
       results
     };
     await writeResult(parsed.options["result-file"], aggregate);
@@ -159,7 +167,9 @@ export async function runOperationCommand({ parsed, workspaceRoot, environment, 
   const options = {
     applicationDirectory: app.root,
     profile,
-    artifactDirectory: parsed.options.artifact ? path.resolve(parsed.options.artifact) : app.artifactDirectory,
+    artifactDirectory: parsed.options.artifact
+      ? resolveArtifactDirectory(app.root, parsed.options.artifact)
+      : app.artifactDirectory,
     environment,
     sourceCommit
   };

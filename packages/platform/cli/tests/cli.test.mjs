@@ -1,14 +1,29 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import path from "node:path";
-import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { parseArguments } from "../src/cli.mjs";
 import { runCli } from "../src/main.mjs";
 import { outputOperationSummary, outputValidationSummary } from "../src/runtime.mjs";
+import { resolveArtifactDirectory } from "../src/commands/operations.mjs";
 
 test("thin executable delegates to an importable CLI entrypoint", () => {
   assert.equal(typeof runCli, "function");
+});
+
+test("diagnostics verification is available as a platform CLI command", () => {
+  assert.deepEqual(parseArguments(["diagnostics", "verify", "--directory", ".output", "--report", "/tmp/report.json"]), {
+    command: "diagnostics", mode: "verify", options: { directory: ".output", report: "/tmp/report.json" }
+  });
+  assert.throws(() => parseArguments(["diagnostics", "inspect"]), /Diagnostics command must be verify/);
+});
+
+test("workspace preparation is a platform CLI command and planning is not exposed as an adapter API", () => {
+  assert.deepEqual(parseArguments(["workspaces", "prepare"]), {
+    command: "workspaces", mode: "prepare", options: {}
+  });
+  assert.throws(() => parseArguments(["workspaces", "plan", "--json"]), /Workspace command must be prepare/);
 });
 
 test("application resolution writes GitHub outputs through the command module", async () => {
@@ -26,6 +41,66 @@ test("application resolution writes GitHub outputs through the command module", 
     if (previous === undefined) delete process.env.GITHUB_OUTPUT;
     else process.env.GITHUB_OUTPUT = previous;
     await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("command preparation discovers and resolves applications across registered workspaces", async () => {
+  const primary = await mkdtemp(path.join(tmpdir(), "cw-cli-primary-"));
+  const shared = await mkdtemp(path.join(tmpdir(), "cw-cli-shared-"));
+  const originalWrite = process.stdout.write;
+  let printed = "";
+  async function createApp(root, id) {
+    const directory = path.join(root, "apps", id);
+    await mkdir(path.join(directory, "tests"), { recursive: true });
+    await mkdir(path.join(directory, "dist"), { recursive: true });
+    const manifest = {
+      name: "@example/" + id,
+      version: "1.0.0",
+      dependencies: { "@example/deployment": "1.0.0" },
+      creatorWorkspaceApp: {
+        contractVersion: 2,
+        id,
+        artifact: { directory: "dist", entry: "index.html" },
+        build: { command: "node", args: ["-e", "process.exit(0)"] },
+        tests: { local: [], live: { preview: "./tests/live.mjs", production: "./tests/live.mjs" } },
+        deployment: {
+          provider: "@example/deployment",
+          profiles: {
+            preview: { configFile: "./wrangler.preview.jsonc" },
+            production: { configFile: "./wrangler.jsonc" }
+          }
+        }
+      }
+    };
+    await writeFile(path.join(directory, "package.json"), JSON.stringify(manifest));
+    await writeFile(path.join(directory, "tests/live.mjs"), "export function runLiveTests() { return { verified: true }; }");
+    await writeFile(path.join(directory, "wrangler.preview.jsonc"), "{}");
+    await writeFile(path.join(directory, "wrangler.jsonc"), "{}");
+    await writeFile(path.join(directory, "dist/index.html"), "ok");
+  }
+  try {
+    await createApp(primary, "local-app");
+    await createApp(shared, "shared-app");
+    await writeFile(path.join(primary, "package.json"), JSON.stringify({ name: "primary-workspace", version: "1.0.0", creatorWorkspace: { contractVersion: 1, workspaces: [path.relative(primary, shared)] } }));
+    process.stdout.write = value => { printed += String(value); return true; };
+    await runCli(["command", "prepare", "--text", "cw build --all"], {
+      cwd: primary,
+      environment: {}
+    });
+    const result = JSON.parse(printed);
+    assert.deepEqual(result.applications.map(item => item.id), ["local-app", "shared-app"]);
+    assert.equal(result.applications.find(item => item.id === "local-app").workspace, ".");
+    assert.equal(result.applications.find(item => item.id === "shared-app").workspace, path.relative(primary, shared));
+    printed = "";
+    await runCli(["command", "prepare", "--text", "cw build --app shared-app"], {
+      cwd: primary,
+      environment: {}
+    });
+    assert.deepEqual(JSON.parse(printed).applications.map(item => item.id), ["shared-app"]);
+  } finally {
+    process.stdout.write = originalWrite;
+    await rm(primary, { recursive: true, force: true });
+    await rm(shared, { recursive: true, force: true });
   }
 });
 
@@ -51,17 +126,13 @@ test("prints concise package validation summaries without exposing package manif
   const original = process.stdout.write;
   let printed = "";
   const result = {
-    contractsOnly: true,
-    packages: [{
-      id: "@creator-workspace/example",
-      relative: "packages/example",
-      manifest: { name: "@creator-workspace/example", scripts: { test: "node --test" } }
-    }]
+    packageCount: 1,
+    packages: [{ id: "@creator-workspace/example", path: "packages/example", manifest: { scripts: { test: "echo test" } } }]
   };
   process.stdout.write = value => { printed += String(value); return true; };
   try {
-    outputValidationSummary(result);
-    assert.match(printed, /Package contracts validated: 1 package\./);
+    outputValidationSummary(result, false);
+    assert.match(printed, /Package validation passed: 1 package\./);
     assert.doesNotMatch(printed, /manifest|scripts|\{/);
 
     printed = "";
@@ -137,7 +208,6 @@ test("rejects unsupported selectors, flags and missing values", () => {
   assert.throws(() => parseArguments(["workflow", "deploy", "--unknown", "x"]), /Unsupported option/);
 });
 
-
 test("package validation loads CW_OUTPUT_DIR from its environment file and records validation events", async () => {
   const workspaceRoot = path.resolve(process.cwd(), "../../..");
   const outputRoot = await mkdtemp(path.join(workspaceRoot, ".cw-validation-output-"));
@@ -199,4 +269,11 @@ test("direct profile-sensitive commands reject a profile that conflicts with the
     process.exitCode = previous;
     await rm(workspaceRoot, { recursive: true, force: true });
   }
+});
+
+test("explicit artifact paths resolve against the selected application root", () => {
+  const appRoot = path.resolve("/tmp/registered-workspaces/apps/example");
+  assert.equal(resolveArtifactDirectory(appRoot, "artifacts/site"), path.join(appRoot, "artifacts/site"));
+  assert.equal(resolveArtifactDirectory(appRoot, "/tmp/shared/artifact"), path.resolve("/tmp/shared/artifact"));
+  assert.equal(resolveArtifactDirectory(appRoot, undefined), undefined);
 });

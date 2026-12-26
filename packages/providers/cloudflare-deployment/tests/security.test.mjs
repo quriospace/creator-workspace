@@ -13,7 +13,7 @@ async function createFixture(prefix) {
   await writeFile(path.join(root, "package.json"), JSON.stringify({
     name: "@example/app",
     version: "1.0.0",
-    creatorWorkspace: {
+    creatorWorkspaceApp: {
       contractVersion: 2, id: "fixture",
       artifact: { directory: "dist", entry: "index.html" },
       deployment: { sourceDirectories: [] }
@@ -65,7 +65,7 @@ test("Wrangler main and asset paths must match contained application declaration
     await symlink(outside, path.join(root, "worker"), "dir");
     await writeFile(path.join(root, "wrangler.jsonc"), JSON.stringify({ main: "./worker/index.mjs", assets: { directory: "./dist" } }));
     const manifest = JSON.parse(await (await import("node:fs/promises")).readFile(path.join(root, "package.json"), "utf8"));
-    manifest.creatorWorkspace.deployment.sourceDirectories = ["worker"];
+    manifest.creatorWorkspaceApp.deployment.sourceDirectories = ["worker"];
     await writeFile(path.join(root, "package.json"), JSON.stringify(manifest));
     const provider = await createDeploymentProvider({ wranglerEntry: "/fake/wrangler.mjs", run: () => ({ status: 0, stdout: "", stderr: "" }) });
     await assert.rejects(() => provider.deploy({

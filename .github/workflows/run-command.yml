@@ -1,0 +1,102 @@
+name: Run command
+on:
+  issue_comment:
+    types: [created]
+  workflow_dispatch:
+    inputs:
+      command:
+        description: A command beginning with cw or npm run
+        required: false
+        type: string
+permissions: {}
+jobs:
+  cw-comment:
+    if: ${{ github.event_name == 'issue_comment' && github.event.issue.pull_request && startsWith(github.event.comment.body, 'cw ') }}
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: quriospace/creator-workspace/.github/workflows/run-cw-command.yml@main
+    with:
+      command: ${{ github.event.comment.body }}
+      event-name: ${{ github.event_name }}
+      pr-number: ${{ github.event.issue.number }}
+      comment-author-association: ${{ github.event.comment.author_association || '' }}
+  npm-comment:
+    if: ${{ github.event_name == 'issue_comment' && github.event.issue.pull_request && startsWith(github.event.comment.body, 'npm run ') }}
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: quriospace/creator-workspace/.github/workflows/run-npm-command.yml@main
+    with:
+      command: ${{ github.event.comment.body }}
+      event-name: ${{ github.event_name }}
+      pr-number: ${{ github.event.issue.number }}
+      comment-author-association: ${{ github.event.comment.author_association || '' }}
+  cw-manual:
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.command != '' && startsWith(inputs.command, 'cw ') }}
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: quriospace/creator-workspace/.github/workflows/run-cw-command.yml@main
+    with:
+      command: ${{ inputs.command }}
+      event-name: ${{ github.event_name }}
+  npm-manual:
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && startsWith(inputs.command, 'npm run ') }}
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: quriospace/creator-workspace/.github/workflows/run-npm-command.yml@main
+    with:
+      command: ${{ inputs.command }}
+      event-name: ${{ github.event_name }}
+  cw-publish:
+    needs: cw-comment
+    if: ${{ always() && github.event_name == 'issue_comment' && github.event.issue.pull_request && startsWith(github.event.comment.body, 'cw ') }}
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Download CW command report
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: cw-report-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}
+      - name: Publish CW command result
+        uses: quriospace/creator-workspace/.github/actions/publish-report@main
+        with:
+          report-file: ${{ runner.temp }}/cw-command-report.json
+          sha: ${{ needs.cw-comment.outputs.sha }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+          pr-number: ${{ github.event.issue.number }}
+          command: ${{ github.event.comment.body }}
+  npm-publish:
+    needs: npm-comment
+    if: ${{ always() && github.event_name == 'issue_comment' && github.event.issue.pull_request && startsWith(github.event.comment.body, 'npm run ') }}
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Download npm command report
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: npm-report-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}
+      - name: Publish npm command result
+        uses: quriospace/creator-workspace/.github/actions/publish-report@main
+        with:
+          report-file: ${{ runner.temp }}/npm-command-report.json
+          sha: ${{ needs.npm-comment.outputs.sha }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+          pr-number: ${{ github.event.issue.number }}
+          command: ${{ github.event.comment.body }}

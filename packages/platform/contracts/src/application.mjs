@@ -39,28 +39,28 @@ function names(value, label) {
 }
 export function validateApplicationManifest(manifest) {
   if (!manifest || typeof manifest.name !== "string" || !manifest.name || typeof manifest.version !== "string") throw new TypeError("Application package.json must declare name and version.");
-  const app = record(manifest.creatorWorkspace, "creatorWorkspace");
+  const app = record(manifest.creatorWorkspaceApp, "creatorWorkspaceApp");
   const declaredPackages = new Set([...Object.keys(manifest.dependencies || {}), ...Object.keys(manifest.devDependencies || {})]);
   const requireDeclaredPackage = (name, label) => { if (!declaredPackages.has(name)) throw new Error(label + " package " + name + " must be declared in application dependencies or devDependencies."); };
   if (app.contractVersion !== APPLICATION_CONTRACT_VERSION) throw new Error("Application must implement Creator Workspace contract v2.");
-  if (typeof app.id !== "string" || !/^[a-z0-9][a-z0-9-]*$/.test(app.id)) throw new TypeError("creatorWorkspace.id must be a lowercase application identifier.");
-  record(app.artifact, "creatorWorkspace.artifact");
+  if (typeof app.id !== "string" || !/^[a-z0-9][a-z0-9-]*$/.test(app.id)) throw new TypeError("creatorWorkspaceApp.id must be a lowercase application identifier.");
+  record(app.artifact, "creatorWorkspaceApp.artifact");
   if (typeof app.artifact.directory !== "string" || typeof app.artifact.entry !== "string") throw new TypeError("Application artifact directory and entry are required.");
   if (path.isAbsolute(app.artifact.entry) || path.win32.isAbsolute(app.artifact.entry) || path.win32.parse(app.artifact.entry).root || app.artifact.entry.includes(String.fromCharCode(92)) || app.artifact.entry.split("/").some(segment => segment === ".." || segment === "")) throw new TypeError("Application artifact entry must be a canonical relative path.");
-  command(app.build, "creatorWorkspace.build");
-  names(app.build.environment, "creatorWorkspace.build.environment");
+  command(app.build, "creatorWorkspaceApp.build");
+  names(app.build.environment, "creatorWorkspaceApp.build.environment");
   const forbiddenBuildNames = new Set(["CLOUDFLARE_API_TOKEN","CLOUDFLARE_ACCOUNT_ID","GITHUB_TOKEN","GH_TOKEN","NODE_AUTH_TOKEN","DATA_DATABASE_URL","SUPABASE_SERVICE_ROLE_KEY","IDENTITY_COOKIE_SECRET","TURNSTILE_SECRET_KEY","TURNSTILE_SESSION_SECRET"]);
   for (const name of app.build.environment || []) if (forbiddenBuildNames.has(name)) throw new Error("Build environment must not include secret or deployment credential " + name + ".");
-  const tests = record(app.tests, "creatorWorkspace.tests");
-  if (!Array.isArray(tests.local)) throw new TypeError("creatorWorkspace.tests.local must be an array.");
+  const tests = record(app.tests, "creatorWorkspaceApp.tests");
+  if (!Array.isArray(tests.local)) throw new TypeError("creatorWorkspaceApp.tests.local must be an array.");
   for (const item of tests.local) { if (!item || typeof item.name !== "string") throw new TypeError("Each local test requires a name."); command(item, "local test " + item.name); }
-  record(tests.live, "creatorWorkspace.tests.live");
+  record(tests.live, "creatorWorkspaceApp.tests.live");
   for (const profile of PROFILES) if (typeof tests.live[profile] !== "string") throw new TypeError("Live tests must declare an entry point for " + profile + ".");
   for (const [profile, entry] of Object.entries(tests.live)) if (!PROFILES.has(profile) || typeof entry !== "string") throw new TypeError("Live tests require supported profile entry points.");
-  const deployment = record(app.deployment, "creatorWorkspace.deployment");
+  const deployment = record(app.deployment, "creatorWorkspaceApp.deployment");
   if (typeof deployment.provider !== "string" || !deployment.provider) throw new TypeError("Deployment provider package is required.");
   requireDeclaredPackage(deployment.provider, "Deployment provider");
-  const profiles = record(deployment.profiles, "creatorWorkspace.deployment.profiles");
+  const profiles = record(deployment.profiles, "creatorWorkspaceApp.deployment.profiles");
   for (const profile of PROFILES) {
     const config = record(profiles[profile], "deployment profile " + profile);
     if (typeof config.configFile !== "string") throw new TypeError("Deployment profile " + profile + " requires configFile.");
@@ -71,9 +71,9 @@ export function validateApplicationManifest(manifest) {
     if (new Set(all).size !== all.length) throw new TypeError("Runtime binding names must be unique across variables and secrets.");
   }
   if (app.runtime !== undefined) {
-    const runtime = record(app.runtime, "creatorWorkspace.runtime");
+    const runtime = record(app.runtime, "creatorWorkspaceApp.runtime");
     if (runtime.providers !== undefined) {
-      const providers = record(runtime.providers, "creatorWorkspace.runtime.providers");
+      const providers = record(runtime.providers, "creatorWorkspaceApp.runtime.providers");
       for (const [id, declaration] of Object.entries(providers)) {
         if (!/^[a-z0-9][a-z0-9-]*$/.test(id)) throw new TypeError("Runtime provider IDs must be lowercase identifiers.");
         record(declaration, "runtime provider " + id);
@@ -84,12 +84,12 @@ export function validateApplicationManifest(manifest) {
     }
   }
   if (app.migrations !== undefined) {
-    const migration = record(app.migrations, "creatorWorkspace.migrations");
+    const migration = record(app.migrations, "creatorWorkspaceApp.migrations");
     if (typeof migration.provider !== "string" || typeof migration.schema !== "string" || !/^[a-z][a-z0-9_]{0,62}$/.test(migration.schema) || typeof migration.directory !== "string") throw new TypeError("Migration provider, schema and directory are required.");
     requireDeclaredPackage(migration.provider, "Migration provider");
   }
   if (deployment.sourceDirectories !== undefined && (!Array.isArray(deployment.sourceDirectories) || !deployment.sourceDirectories.every(item => typeof item === "string" && item.length) || new Set(deployment.sourceDirectories).size !== deployment.sourceDirectories.length)) throw new TypeError("Deployment sourceDirectories must be unique relative paths.");
-  if (app.capabilities !== undefined) record(app.capabilities, "creatorWorkspace.capabilities");
+  if (app.capabilities !== undefined) record(app.capabilities, "creatorWorkspaceApp.capabilities");
   return app;
 }
 export async function readApplicationManifest(applicationDirectory) {

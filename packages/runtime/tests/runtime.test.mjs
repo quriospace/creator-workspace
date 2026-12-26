@@ -23,7 +23,7 @@ test("runtime registers capability services behind stable names", async () => {
 
 test("runtime composes capability packages from the application manifest", async () => {
   const manifest = {
-    creatorWorkspace: {
+    creatorWorkspaceApp: {
       capabilities: {
         fixture: { package: "@creator-workspace/capability-fixture", version: "^1.0.0", config: { mode: "test" } }
       }
@@ -179,7 +179,7 @@ test("runtime checks root export against declared capability entry", async () =>
 });
 
 test("runtime composes declared provider services before creating capabilities", async () => {
-  const manifest = { creatorWorkspace: {
+  const manifest = { creatorWorkspaceApp: {
     runtime: { providers: { fixture: { provider: "@example/provider-fixture", config: { mode: "safe" } } } },
     capabilities: { fixture: { package: "@example/capability-fixture", version: "^1.0.0" } }
   } };
@@ -199,10 +199,10 @@ test("runtime composes declared provider services before creating capabilities",
 });
 
 test("runtime rejects missing, undeclared and invalid provider services", async () => {
-  const app = { creatorWorkspace: { capabilities: {}, runtime: { providers: { missing: { provider: "@example/missing" } } } } };
+  const app = { creatorWorkspaceApp: { capabilities: {}, runtime: { providers: { missing: { provider: "@example/missing" } } } } };
   await assert.rejects(() => createCapabilityRuntimeFromManifest(app, {}, { providers: {} }), /Declared runtime provider package is not loaded/);
-  await assert.rejects(() => createCapabilityRuntimeFromManifest({ creatorWorkspace: { capabilities: {}, runtime: { providers: {} } } }, {}, { providers: { "@example/extra": { manifest: {}, module: {} } } }), /Loaded runtime provider package is not declared/);
-  await assert.rejects(() => createCapabilityRuntimeFromManifest({ creatorWorkspace: { capabilities: {}, runtime: { providers: { broken: { provider: "@example/broken" } } } } }, {}, {
+  await assert.rejects(() => createCapabilityRuntimeFromManifest({ creatorWorkspaceApp: { capabilities: {}, runtime: { providers: {} } } }, {}, { providers: { "@example/extra": { manifest: {}, module: {} } } }), /Loaded runtime provider package is not declared/);
+  await assert.rejects(() => createCapabilityRuntimeFromManifest({ creatorWorkspaceApp: { capabilities: {}, runtime: { providers: { broken: { provider: "@example/broken" } } } } }, {}, {
     providers: { "@example/broken": { manifest: { name: "@example/broken", creatorWorkspaceProvider: { contractVersion: 2, id: "broken", runtime: { contractVersion: 1, exports: ["createRuntimeServices"], provides: ["expected.run"] } } }, module: { createRuntimeServices: () => ({ "unexpected.run": () => true }) } } }
   }), /services do not match metadata/);
 });
