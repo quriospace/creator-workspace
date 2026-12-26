@@ -54,8 +54,12 @@ test("composite actions provide orchestration without a separate platform-script
     assert.ok(source(".github/actions/" + action + "/index.mjs").length > 0);
   }
   assert.doesNotMatch(command, /Check out workflow scripts|github\.job_workflow_sha|\.cw-platform|\.github\/scripts/);
-  assert.match(source(".github/actions/prepare-workspaces/index.mjs"), /const cloneArgs = \["clone", "--no-checkout"\]/);
-  assert.match(source(".github/actions/prepare-workspaces/index.mjs"), /cloneArgs\.push\("https:\/\/github\.com\/" \+ source\.repository \+ "\.git", target\)/);
+  const preparation = source(".github/actions/prepare-workspaces/index.mjs");
+  assert.match(preparation, /const cloneArgs = \["clone", "--no-checkout"\]/);
+  assert.match(preparation, /cloneArgs\.push\("https:\/\/github\.com\/" \+ source\.repository \+ "\.git", target\)/);
+  assert.match(preparation, /if \(await pathExists\(target\)\) \{[\\s\\S]*?Remote workspace target already exists/);
+  assert.match(preparation, /const trustedRemoteCheckouts = new Map\(\)/);
+  assert.match(preparation, /const parent = await realpath\(path\.dirname\(target\)\)/);
   assert.doesNotMatch(source(".github/actions/prepare-workspaces/action.yml"), /GITHUB_TOKEN|CREATOR_WORKSPACE_READ_TOKEN/);
 });
 
