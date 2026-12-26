@@ -74,18 +74,17 @@ test("diagnostics verification is a platform CLI command and artifact retention 
 
 test("GitHub tokens are confined to trusted resolution and publishing actions", () => {
   const command = workflow();
-  const executeJob = command.slice(command.indexOf("\\n  execute:\\n"), command.indexOf("\\n  publish:\\n"));
+  const executeJob = command.slice(command.indexOf("\n  execute:\n"), command.indexOf("\n  publish:\n"));
   const prepareAction = source(".github/actions/prepare-workspaces/action.yml");
-  assert.match(command, /^  execute:\\n[\\s\\S]*?^    permissions: \\{\\}/m);
+  assert.match(command, /^  execute:\n[\s\S]*?^    permissions: \{\}/m);
   assert.doesNotMatch(executeJob, /GITHUB_TOKEN|CREATOR_WORKSPACE_READ_TOKEN/);
   assert.doesNotMatch(prepareAction, /GITHUB_TOKEN|CREATOR_WORKSPACE_READ_TOKEN/);
-  assert.equal((command.match(/token: \\$\\{\\{ secrets\\.GITHUB_TOKEN \\}\\}/g) || []).length, 2);
-  assert.match(source(".github/actions/resolve-command/action.yml"), /GITHUB_TOKEN: \\$\\{\\{ inputs\\.token \\}\\}/);
-  assert.match(source(".github/actions/publish-command/action.yml"), /GITHUB_TOKEN: \\$\\{\\{ inputs\\.token \\}\\}/);
+  assert.equal(command.split("token: ${{ secrets.GITHUB_TOKEN }}").length - 1, 2);
+  assert.ok(source(".github/actions/resolve-command/action.yml").includes("GITHUB_TOKEN: ${{ inputs.token }}"));
+  assert.ok(source(".github/actions/publish-command/action.yml").includes("GITHUB_TOKEN: ${{ inputs.token }}"));
   assert.match(source(".github/actions/prepare-workspaces/index.mjs"), /--ignore-scripts/);
-  assert.doesNotMatch(command, /secrets\\.inherit/);
+  assert.doesNotMatch(command, /secrets\.inherit/);
 });
-
 test("command report separates operation success from diagnostics retention", async () => {
   const report = await createCommandReport({
     COMMAND_TEXT: "cw validate packages",
