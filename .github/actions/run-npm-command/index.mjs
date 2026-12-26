@@ -7,16 +7,16 @@ export async function runDeclaredNpmCommand({ command, cwd, sha = "" }) {
   if (!/^[A-Za-z0-9][A-Za-z0-9:_-]*$/.test(command || "")) throw new Error("A single npm command name is required.");
   const manifest = JSON.parse(await readFile(path.join(cwd, "package.json"), "utf8"));
   if (!manifest.scripts || !Object.hasOwn(manifest.scripts, command) ||
-      typeof manifest.scripts[command] !== "string" || !manifest.scripts[script].trim()) {
+      typeof manifest.scripts[command] !== "string" || !manifest.scripts[command].trim()) {
     throw new Error("Root package.json does not declare npm command: " + command);
   }
   const env = { ...process.env, CI: "true" };
   const install = spawnSync("npm", ["install", "--ignore-scripts", "--no-audit", "--no-fund"], { cwd, env, stdio: "inherit" });
   if (install.error) throw install.error;
-  if (install.status !== 0) return { success: false, title: "npm command", lines: ["Command: npm run " + command, "Revision: " + sha, "Dependency installation: failure", "Script result: skipped"] };
+  if (install.status !== 0) return { success: false, title: "npm command", lines: ["Command: npm run " + command, "Revision: " + sha, "Dependency installation: failure", "Command result: skipped"] };
   const result = spawnSync("npm", ["run", command], { cwd, env, stdio: "inherit" });
   if (result.error) throw result.error;
-  return { success: result.status === 0, title: "npm script", lines: ["Script: npm run " + script, "Revision: " + sha, "Dependency installation: success", "Script result: " + (result.status === 0 ? "success" : "failure")] };
+  return { success: result.status === 0, title: "npm command", lines: ["Command: npm run " + command, "Revision: " + sha, "Dependency installation: success", "Command result: " + (result.status === 0 ? "success" : "failure")] };
 }
 async function main() {
   const report = await runDeclaredNpmCommand({ command: process.env.NPM_COMMAND, cwd: process.env.WORKING_DIRECTORY, sha: process.env.SHA });
