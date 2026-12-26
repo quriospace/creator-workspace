@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { createPlatformEventBus } from "@creator-workspace/platform-contracts";
+import { createPlatformEventBus } from "@creator-workspace/platform-foundation";
 import { createFilesystemOutputStore } from "./filesystem-store.mjs";
 
 const SENSITIVE_KEY = /(secret|token|password|credential|authorization|cookie|private.?key|service.?role.?key|database.?url|api.?key)/i;

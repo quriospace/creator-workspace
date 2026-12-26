@@ -8,10 +8,9 @@ import {
   resolveWithin,
   createOperationRequest,
   createArtifactDescriptor,
-  createOperationResult,
-  publishPlatformEvent,
-  runPlatformCommand
+  createOperationResult
 } from "@creator-workspace/platform-contracts";
+import { publishPlatformEvent, runPlatformCommand } from "@creator-workspace/platform-foundation";
 
 const MANIFEST_NAME = ".creator-workspace/artifact.json";
 function buildEnv(allowed, sourceCommit, supplied) {

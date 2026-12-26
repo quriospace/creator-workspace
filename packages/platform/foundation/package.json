@@ -1,0 +1,27 @@
+{
+  "name": "@creator-workspace/platform-foundation",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.mjs",
+    "./package.json": "./package.json"
+  },
+  "dependencies": {
+    "@creator-workspace/platform-contracts": "^0.2.0"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "creatorWorkspaceValidation": {
+    "groups": {
+      "must": [
+        "test"
+      ],
+      "browser": []
+    }
+  }
+}

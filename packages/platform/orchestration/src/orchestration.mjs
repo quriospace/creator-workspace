@@ -5,7 +5,7 @@ import { buildApplication } from "@creator-workspace/platform-build";
 import { deployApplication } from "@creator-workspace/platform-deployment";
 import { runLocalTests, runLiveTests } from "@creator-workspace/platform-testing";
 import { runMigrations } from "@creator-workspace/platform-migrations";
-import { publishPlatformEvent } from "@creator-workspace/platform-contracts";
+import { publishPlatformEvent } from "@creator-workspace/platform-foundation";
 
 const OPERATIONS = Object.freeze({
   test: runLocalTests, build: buildApplication, deploy: deployApplication, "test:live": runLiveTests,

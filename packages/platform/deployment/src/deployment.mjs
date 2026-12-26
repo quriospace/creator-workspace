@@ -9,9 +9,9 @@ import {
   validateDeploymentProvider,
   createOperationRequest,
   createOperationContext,
-  createOperationResult,
-  publishPlatformEvent
+  createOperationResult
 } from "@creator-workspace/platform-contracts";
+import { publishPlatformEvent } from "@creator-workspace/platform-foundation";
 import { inspectArtifact, inspectSourceDirectory, verifyArtifactManifest } from "@creator-workspace/platform-build";
 
 async function deployApplicationInternal({

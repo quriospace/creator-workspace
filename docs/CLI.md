@@ -1,6 +1,6 @@
 # `cw` CLI reference
 
-The `cw` CLI is the public command interface for application discovery, package validation and platform operations. It delegates execution to the registry, orchestration and operation packages.
+The `cw` CLI is the public command interface for application discovery, package validation and platform operations. Commander defines its command hierarchy and validates typed options; command dispatch delegates execution to the registry, orchestration and operation packages. The GitHub free-form command-text tokenizer remains a separate security boundary and does not invoke a shell.
 
 For GitHub command usage, see [GitHub Actions operations](GITHUB_WORKFLOWS.md). The GitHub workflow checks out the requested revision, selects the GitHub Environment and invokes the same CLI.
 
