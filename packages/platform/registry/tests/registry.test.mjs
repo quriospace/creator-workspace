@@ -23,6 +23,7 @@ const contract = id => ({
 });
 
 async function writeWorkspace(root, config = {}) {
+  await mkdir(root, { recursive: true });
   await writeFile(path.join(root, "package.json"), JSON.stringify({
     name: "@example/workspace", version: "1.0.0",
     creatorWorkspace: { contractVersion: 1, ...config }
