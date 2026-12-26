@@ -54,7 +54,8 @@ test("composite actions provide orchestration without a separate platform-script
     assert.ok(source(".github/actions/" + action + "/index.mjs").length > 0);
   }
   assert.doesNotMatch(command, /Check out workflow scripts|github\.job_workflow_sha|\.cw-platform|\.github\/scripts/);
-  assert.match(source(".github/actions/prepare-workspaces/index.mjs"), /git", \["clone", "--no-checkout", "https:\/\/github\.com/);
+  assert.match(source(".github/actions/prepare-workspaces/index.mjs"), /const cloneArgs = \["clone", "--no-checkout"\]/);
+  assert.match(source(".github/actions/prepare-workspaces/index.mjs"), /cloneArgs\.push\("https:\/\/github\.com\/" \+ source\.repository \+ "\.git", target\)/);
   assert.doesNotMatch(source(".github/actions/prepare-workspaces/index.mjs"), /GITHUB_TOKEN|CREATOR_WORKSPACE_READ_TOKEN/);
 });
 
@@ -66,7 +67,9 @@ test("diagnostics verification is a platform CLI command and artifact retention 
   assert.match(command, /include-hidden-files: true/);
   assert.match(command, /if-no-files-found: error/);
   assert.match(command, /retention-days: 14/);
-  assert.doesNotMatch(command, /actions\/download-artifact|download-diagnostics|ARTIFACT_VERIFY_OUTCOME/);
+  assert.match(command, /name: Download caller source[\s\S]*?uses: actions\/download-artifact@v4/);
+  assert.match(command, /name: Download command report[\s\S]*?uses: actions\/download-artifact@v4/);
+  assert.doesNotMatch(command, /download-diagnostics|ARTIFACT_VERIFY_OUTCOME/);
 });
 
 test("GitHub tokens are confined to trusted resolution and publishing actions", () => {
