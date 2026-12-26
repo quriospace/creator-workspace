@@ -89,7 +89,7 @@ jobs:
         id: workspaces
         uses: quriospace/creator-workspace/.github/actions/prepare-workspaces@main
         with:
-          primary: workspaces/${{ needs.resolve.outputs.repo_name }}
+          primary: workspaces/${{ needs.resolve.outputs['repository-name'] }}
 
       - name: Prepare command
         id: prepare
