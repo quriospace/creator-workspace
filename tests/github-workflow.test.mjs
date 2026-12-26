@@ -32,7 +32,7 @@ test("one entry point routes both events to the correct reusable command workflo
   assert.match(commentJobs, /startsWith\(github\.event\.comment\.body, 'cw '\)/);
   assert.match(commentJobs, /startsWith\(github\.event\.comment\.body, 'npm run '\)/);
 
-  const manualJobs = entry.slice(entry.indexOf("  cw-manual:"));
+  const manualJobs = entry.slice(entry.indexOf("  cw-manual:"), entry.indexOf("  cw-publish:"));
   assert.match(manualJobs, /github\.ref == 'refs\/heads\/main'/);
   assert.match(manualJobs, /startsWith\(inputs\.command, 'cw '\)/);
   assert.match(manualJobs, /startsWith\(inputs\.command, 'npm run '\)/);
