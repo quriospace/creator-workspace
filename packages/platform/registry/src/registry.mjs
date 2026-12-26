@@ -1,7 +1,7 @@
 import path from "node:path";
 import { lstat, readFile, readdir, realpath } from "node:fs/promises";
 import { readApplicationManifest, resolveWithin } from "@creator-workspace/platform-contracts";
-import { discoverWorkspaceRoots } from "@creator-workspace/platform-workspaces";
+import { discoverWorkspaceRoots } from "./workspaces.mjs";
 
 async function isRealDirectory(directory) {
   try {

@@ -3,7 +3,7 @@ import test from "node:test";
 import os from "node:os";
 import path from "node:path";
 import { mkdtemp, mkdir, realpath, rm, writeFile, symlink } from "node:fs/promises";
-import { discoverApplications, resolveApplication } from "../src/index.mjs";
+import { discoverApplications, discoverWorkspaceRoots, resolveApplication } from "../src/index.mjs";
 
 const contract = id => ({
   name: "@example/" + id,
@@ -148,6 +148,8 @@ test("workspace discovery is deterministic and deduplicates cycles", async () =>
     await writeWorkspace(shared, { workspaces: [path.relative(shared, primary)] });
     const first = await discoverApplications({ workspaceRoot: primary });
     const second = await discoverApplications({ workspaceRoot: primary });
+    const workspaceRoots = await discoverWorkspaceRoots({ workspaceRoot: primary });
+    assert.deepEqual(workspaceRoots.map(item => item.root).sort(), [await realpath(primary), await realpath(shared)].sort());
     assert.deepEqual(first.map(app => app.application.id), ["local", "shared"]);
     assert.deepEqual(second.map(app => app.application.id), first.map(app => app.application.id));
   } finally {

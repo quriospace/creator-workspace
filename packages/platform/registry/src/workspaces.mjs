@@ -1,5 +1,5 @@
 import path from "node:path";
-import { lstat, mkdir, readFile, realpath } from "node:fs/promises";
+import { lstat, readFile, realpath } from "node:fs/promises";
 import { readWorkspaceManifest } from "@creator-workspace/platform-contracts";
 
 function validateRoots(value) {
@@ -70,37 +70,6 @@ export async function inspectWorkspaceReference(baseDirectory, relativePath, { a
     if (!stat.isDirectory()) throw new Error("Workspace path component is not a directory: " + current);
   }
   return Object.freeze({ path: current, exists: !missing });
-}
-
-/** Create missing directory segments one at a time, validating every existing and new ancestor. */
-export async function ensureSafeDirectory(directory, boundary) {
-  const canonicalBoundary = await realpath(boundary);
-  const requested = path.resolve(directory);
-  const relative = path.relative(canonicalBoundary, requested);
-  if (relative === ".." || relative.startsWith(".." + path.sep) || path.isAbsolute(relative)) {
-    throw new Error("Directory path escaped its allowed root: " + requested);
-  }
-  if (!relative) return canonicalBoundary;
-  let current = canonicalBoundary;
-  for (const segment of relative.split(path.sep).filter(Boolean)) {
-    current = path.join(current, segment);
-    let stat;
-    try { stat = await lstat(current); }
-    catch (error) {
-      if (error?.code !== "ENOENT") throw error;
-      await mkdir(current);
-      stat = await lstat(current);
-    }
-    if (stat.isSymbolicLink() || !stat.isDirectory()) {
-      throw new Error("Directory path contains a non-directory or symbolic-link ancestor: " + current);
-    }
-    const canonical = await realpath(current);
-    if (!isWithinPath(canonical, canonicalBoundary)) {
-      throw new Error("Directory path escaped its allowed root: " + current);
-    }
-    current = canonical;
-  }
-  return current;
 }
 
 /** Discover the completed workspace graph. Missing registered workspaces are errors. */

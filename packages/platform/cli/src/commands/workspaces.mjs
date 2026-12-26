@@ -1,6 +1,6 @@
 import { prepareWorkspaces } from "@creator-workspace/platform-workspaces";
 
-export async function runWorkspacePreparation({ workspaceRoot = process.cwd() } = {}) {
+export async function runWorkspacesCommand({ workspaceRoot = process.cwd() } = {}) {
   return prepareWorkspaces({
     workspaceRoot,
     boundary: process.env.CW_WORKSPACES_BOUNDARY,

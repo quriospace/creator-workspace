@@ -3,7 +3,7 @@ import test from "node:test";
 import os from "node:os";
 import path from "node:path";
 import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
-import { planWorkspaceMaterialization } from "../src/graph.mjs";
+import { planWorkspaceMaterialization } from "@creator-workspace/platform-registry";
 import { materializeWorkspaceGraph } from "../src/prepare.mjs";
 
 async function workspace(root, name, workspaces = []) {

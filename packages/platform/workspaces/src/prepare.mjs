@@ -3,7 +3,8 @@ import { existsSync } from "node:fs";
 import { lstat, mkdtemp, readFile, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
-import { discoverWorkspaceRoots, ensureSafeDirectory, isWithinPath, planWorkspaceMaterialization } from "./graph.mjs";
+import { discoverWorkspaceRoots, planWorkspaceMaterialization } from "@creator-workspace/platform-registry";
+import { ensureSafeDirectory, isWithinPath } from "./path-safety.mjs";
 
 function run(command, args, { cwd, env = process.env, inherit = false } = {}) {
   const result = spawnSync(command, args, {

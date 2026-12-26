@@ -9,7 +9,7 @@ import { loadEnvironment } from "./environment.mjs";
 import { runValidationCommand } from "./commands/validation.mjs";
 import { runApplicationsCommand } from "./commands/applications.mjs";
 import { runDiagnosticsCommand } from "./commands/diagnostics.mjs";
-import { runWorkspacePreparation } from "./commands/workspaces.mjs";
+import { runWorkspacesCommand } from "./commands/workspaces.mjs";
 import { runOperationCommand } from "./commands/operations.mjs";
 import { output, outputValidationSummary, relative, safeMessage, writeResult, renderPlatformEvent } from "./runtime.mjs";
 import { createOperationResult, createPlatformEventBus } from "@creator-workspace/platform-contracts";
@@ -202,7 +202,7 @@ export async function runCli(argv = process.argv.slice(2), { cwd = process.cwd()
       return;
     }
     if (parsed.command === "workspaces") {
-      await runWorkspacePreparation({ workspaceRoot: cwd });
+      await runWorkspacesCommand({ workspaceRoot: cwd });
       return;
     }
     if (parsed.command === "validate") {

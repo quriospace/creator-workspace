@@ -38,14 +38,12 @@ Each entry has a path relative to the declaring workspace. Remote sources additi
 
 ## Platform ownership
 
-All workspace-specific behavior is isolated in `@creator-workspace/platform-workspaces` under `packages/platform/workspaces`. It owns:
+Workspace discovery is owned by `@creator-workspace/platform-registry`. It reads and validates registrations, traverses the graph, detects conflicting source registrations, checks path boundaries and symlink components, and produces the materialization plan. The `@creator-workspace/platform-workspaces` capability consumes that plan and owns:
 
-1. Reading and validating workspace registrations.
-2. Traversing the graph and detecting conflicting source registrations.
-3. Checking path boundaries and every existing path component for symlinks.
-4. Cloning remote workspaces, fetching pinned commits and verifying the resulting revision.
-5. Re-discovering the graph after each materialization until transitive registrations are complete.
-6. Verifying the completed graph and installing each workspace's dependencies independently with lifecycle scripts disabled.
+1. Safely creating missing parent directories one segment at a time.
+2. Cloning remote workspaces, fetching pinned commits and verifying the resulting revision.
+3. Re-discovering the graph after each materialization until transitive registrations are complete.
+4. Verifying the completed graph and installing each workspace's dependencies independently with lifecycle scripts disabled.
 
 Run the complete lifecycle with one command:
 
