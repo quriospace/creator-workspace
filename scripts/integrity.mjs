@@ -87,9 +87,13 @@ export async function loadIntegrityPlugins(pluginPaths, workspaceRoot = ROOT) {
   const canonicalRoot = await realpath(workspaceRoot);
   for (const pluginPath of pluginPaths) {
     const absolute = path.resolve(workspaceRoot, pluginPath);
+    const lexicalRelative = path.relative(workspaceRoot, absolute);
+    if (lexicalRelative === ".." || lexicalRelative.startsWith(".." + path.sep) || path.isAbsolute(lexicalRelative)) {
+      throw new Error("Integrity plugin must be inside the repository: " + pluginPath);
+    }
     const canonicalPlugin = await realpath(absolute);
-    const relative = path.relative(canonicalRoot, canonicalPlugin);
-    if (relative === ".." || relative.startsWith(".." + path.sep) || path.isAbsolute(relative)) {
+    const canonicalRelative = path.relative(canonicalRoot, canonicalPlugin);
+    if (canonicalRelative === ".." || canonicalRelative.startsWith(".." + path.sep) || path.isAbsolute(canonicalRelative)) {
       throw new Error("Integrity plugin must resolve inside the repository: " + pluginPath);
     }
     const module = await import(pathToFileURL(canonicalPlugin).href);
