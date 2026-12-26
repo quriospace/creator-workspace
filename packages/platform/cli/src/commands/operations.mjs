@@ -151,7 +151,11 @@ export async function runOperationCommand({ parsed, workspaceRoot, environment, 
     const aggregate = {
       operation: state.operation,
       status: "success",
-      applications: results.map(result => result.application),
+      applications: applications.map(app => ({
+        id: app.application.id,
+        name: app.application.name,
+        workspace: app.workspacePath
+      })),
       results
     };
     await writeResult(parsed.options["result-file"], aggregate);

@@ -35,7 +35,7 @@ test("application resolution writes GitHub outputs through the command module", 
     else process.env.GITHUB_OUTPUT = previous;
     await rm(directory, { recursive: true, force: true });
   }
-}
+});
 
 test("command preparation discovers and resolves applications across registered workspaces", async () => {
   const primary = await mkdtemp(path.join(tmpdir(), "cw-cli-primary-"));

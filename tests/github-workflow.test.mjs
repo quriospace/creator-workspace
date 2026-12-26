@@ -33,7 +33,7 @@ test("the reusable workflow centralizes authorization, exact checkout, environme
     /sha = pullRequest\.head\.sha/,
     /GITHUB_SHA/,
     /contents: read/,
-    /issues: write/,
+    /pull-requests: write/,
     /pull-requests: read/,
     /actions\/checkout@v4/,
     /actions\/setup-node@v4/,
@@ -49,7 +49,7 @@ test("the reusable workflow centralizes authorization, exact checkout, environme
 test("composite actions provide orchestration without a separate platform-script checkout", () => {
   const command = workflow();
   for (const action of ["resolve-command", "prepare-workspaces", "report-command", "publish-command"]) {
-    assert.match(command, new RegExp("\\.github/actions/" + action + "@actions/v1"));
+    assert.match(command, new RegExp("\\.github/actions/" + action + "@main"));
     assert.ok(source(".github/actions/" + action + "/action.yml").includes("using: composite"));
     assert.ok(source(".github/actions/" + action + "/index.mjs").length > 0);
   }

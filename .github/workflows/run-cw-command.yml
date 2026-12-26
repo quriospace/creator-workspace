@@ -186,8 +186,7 @@ jobs:
     if: always() && needs.resolve.result == 'success'
     runs-on: ubuntu-latest
     permissions:
-      issues: write
-      pull-requests: read
+      pull-requests: write
     steps:
       - name: Set up Node.js
         uses: actions/setup-node@v4
