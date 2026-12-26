@@ -1,6 +1,6 @@
 import path from "node:path";
 import { discoverValidationPackages, getValidationChecks, selectValidationPackages } from "@creator-workspace/platform-registry";
-import { publishPlatformEvent, runPlatformCommand } from "@creator-workspace/platform-contracts";
+import { publishPlatformEvent, runPlatformCommand } from "@creator-workspace/platform-foundation";
 
 function fail(message) { throw new Error(message); }
 
