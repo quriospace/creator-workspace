@@ -1,19 +1,7 @@
 import path from "node:path";
 import { lstat, readFile, readdir, realpath } from "node:fs/promises";
-import { readApplicationManifest, readWorkspaceManifest, resolveWithin } from "@creator-workspace/platform-contracts";
-import { assertNoSymlinkPathComponents, inspectWorkspaceReference } from "./workspace-plan.mjs";
-
-const DEFAULT_ROOTS = Object.freeze(["packages/apps", "apps"]);
-
-function validateRoots(value) {
-  if (!Array.isArray(value) || !value.every(item =>
-    typeof item === "string" && item.trim() &&
-    !path.isAbsolute(item) && !path.win32.isAbsolute(item) &&
-    !item.split(/[\\/]/).includes("..")
-  )) throw new TypeError("applications.roots must be safe relative directory paths.");
-  if (new Set(value).size !== value.length) throw new Error("applications.roots must not contain duplicates.");
-  return value;
-}
+import { readApplicationManifest, resolveWithin } from "@creator-workspace/platform-contracts";
+import { discoverWorkspaceRoots } from "@creator-workspace/platform-workspaces";
 
 async function isRealDirectory(directory) {
   try {
@@ -26,42 +14,7 @@ async function isRealDirectory(directory) {
   }
 }
 
-/** Resolve the declared workspace graph. References are relative to the declaring workspace. */
-export async function discoverWorkspaceRoots({ workspaceRoot = process.cwd(), applicationRoots } = {}) {
-  const requestedRoot = path.resolve(workspaceRoot);
-  if (!await isRealDirectory(requestedRoot)) throw new Error("Workspace root must be an existing real directory.");
-  const primaryRoot = await realpath(requestedRoot);
-  const pending = [primaryRoot], visited = new Set(), workspaces = [];
-  while (pending.length) {
-    const requested = pending.shift();
-    try { await assertNoSymlinkPathComponents(requested); }
-    catch (error) { if (error?.code !== "ENOENT") throw error; }
-    if (!await isRealDirectory(requested)) {
-      throw new Error("Additional workspace must be an existing real directory: " + requested);
-    }
-    const root = await realpath(requested);
-    if (visited.has(root)) continue;
-    visited.add(root);
-    const config = await readWorkspaceManifest(root);
-    workspaces.push(Object.freeze({
-      root,
-      applicationRoots: root === primaryRoot && applicationRoots !== undefined
-        ? validateRoots(applicationRoots)
-        : config.applications.roots
-    }));
-    for (const reference of config.workspaces) {
-      const relativePath = typeof reference === "string" ? reference : reference.path;
-      try {
-        const inspected = await inspectWorkspaceReference(root, relativePath);
-        pending.push(inspected.path);
-      } catch (error) {
-        if (error?.code !== "ENOENT") throw error;
-        pending.push(path.resolve(root, relativePath));
-      }
-    }
-  }
-  return Object.freeze(workspaces);
-}
+export { discoverWorkspaceRoots };
 
 async function readCandidate(directory) {
   const manifestPath = path.join(directory, "package.json");

@@ -20,7 +20,7 @@ The primary workspace remains the development and integration environment. Packa
 - **CLI** parses commands, loads environment files, resolves applications and delegates to registry/orchestration/operation packages.
 - **GitHub Actions** selects the exact source revision and GitHub Environment, materializes the platform-generated workspace plan through Git checkout, and invokes the CLI. The platform owns workspace graph interpretation, validation and independent dependency installation.
 
-Runtime does not depend on platform operation executors. Platform operations do not import runtime. Git/GitHub behavior remains in `.github`, not in generic platform packages.
+Runtime does not depend on platform operation executors. Platform operations do not import runtime. GitHub authorization and workflow orchestration remain in `.github`; ordinary Git operations for registered workspaces belong to the platform workspaces package.
 
 ## Where a change belongs
 

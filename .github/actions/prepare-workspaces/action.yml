@@ -1,5 +1,5 @@
 name: Prepare Creator Workspace graph
-description: Bootstrap the platform, consume its workspace materialization plan, check out remote sources, and prepare dependencies.
+description: Bootstrap the platform and delegate registered workspace materialization and preparation to its CLI.
 inputs:
   primary:
     description: Caller workspace path relative to GITHUB_WORKSPACE.

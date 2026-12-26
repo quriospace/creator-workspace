@@ -55,15 +55,23 @@ test("composite actions provide orchestration without a separate platform-script
   }
   assert.doesNotMatch(command, /Check out workflow scripts|github\.job_workflow_sha|\.cw-platform|\.github\/scripts/);
   const preparation = source(".github/actions/prepare-workspaces/index.mjs");
-  assert.match(preparation, /workspaces", "plan"/);
-  assert.match(preparation, /CW_TRUSTED_WORKSPACE_ROOTS/);
-  assert.match(preparation, /checkoutWorkspace\(workspace, workspace\.path\)/);
-  assert.match(preparation, /The Creator Workspace runtime dependency must use quriospace\/creator-workspace at main/);
-  assert.doesNotMatch(preparation, /manifest\.creatorWorkspace|creatorWorkspace\?\.workspaces|const queue = \[primary\]/);
-  const planner = source("packages/platform/registry/src/workspace-plan.mjs");
-  assert.match(planner, /readWorkspaceManifest/);
-  assert.match(planner, /inspectWorkspaceReference/);
-  assert.match(planner, /repository: source\.repository/);
+  assert.match(preparation, /git",\s*\[/);
+  assert.match(preparation, /"clone", "--depth", "1", "--branch", "main"/);
+  assert.match(preparation, /"workspaces", "prepare"/);
+  assert.doesNotMatch(preparation, /workspaces", "plan|checkoutWorkspace|CW_TRUSTED_WORKSPACE_ROOTS/);
+  assert.match(preparation, /CW_WORKSPACES_BOUNDARY/);
+  const workspaceGraph = source("packages/platform/workspaces/src/graph.mjs");
+  const workspacePreparation = source("packages/platform/workspaces/src/prepare.mjs");
+  assert.match(workspaceGraph, /readWorkspaceManifest/);
+  assert.match(workspaceGraph, /inspectWorkspaceReference/);
+  assert.match(workspaceGraph, /symbolic-link component/);
+  assert.match(workspacePreparation, /git\(cloneArgs\)/);
+  assert.match(workspacePreparation, /git\(\["fetch", "--no-tags", "origin", source\.ref\]/);
+  assert.match(workspacePreparation, /checkedOutRevision\.toLowerCase\(\) !== source\.ref\.toLowerCase\(\)/);
+  assert.match(workspacePreparation, /refusing to trust pre-existing contents/);
+  assert.match(workspacePreparation, /core\.hooksPath/);
+  assert.match(workspacePreparation, /--ignore-scripts/);
+  assert.doesNotMatch(source("packages/platform/cli/src/commands/workspaces.mjs"), /spawnSync|git clone|readWorkspaceManifest/);
   const pathSafety = source(".github/actions/prepare-workspaces/path-safety.mjs");
   assert.match(pathSafety, /await lstat\(current\)/);
   assert.match(pathSafety, /await realpath\(current\)/);
@@ -141,10 +149,11 @@ test("GitHub tokens are confined to trusted resolution and publishing actions", 
   assert.equal(command.split("token: ${{ secrets.GITHUB_TOKEN }}").length - 1, 2);
   assert.ok(source(".github/actions/resolve-command/action.yml").includes("GITHUB_TOKEN: ${{ inputs.token }}"));
   assert.ok(source(".github/actions/publish-command/action.yml").includes("GITHUB_TOKEN: ${{ inputs.token }}"));
-  assert.match(source(".github/actions/prepare-workspaces/index.mjs"), /bootstrapArgs/);
+  assert.match(source(".github/actions/prepare-workspaces/index.mjs"), /--ignore-scripts/);
   assert.match(source(".github/actions/prepare-workspaces/index.mjs"), /"workspaces",\s*"prepare"/);
-  assert.match(source("packages/platform/cli/src/commands/workspaces.mjs"), /--ignore-scripts/);
-  assert.match(source("packages/platform/cli/src/commands/workspaces.mjs"), /discoverWorkspaceRoots/);
+  assert.match(source("packages/platform/cli/src/commands/workspaces.mjs"), /prepareWorkspaces/);
+  assert.match(source("packages/platform/workspaces/src/prepare.mjs"), /--ignore-scripts/);
+  assert.match(source("packages/platform/workspaces/src/graph.mjs"), /discoverWorkspaceRoots/);
   assert.doesNotMatch(command, /secrets\.inherit/);
 });
 test("command report separates operation success from diagnostics retention", async () => {

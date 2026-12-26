@@ -1,0 +1,137 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import os from "node:os";
+import path from "node:path";
+import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
+import { planWorkspaceMaterialization } from "../src/graph.mjs";
+import { materializeWorkspaceGraph } from "../src/prepare.mjs";
+
+async function workspace(root, name, workspaces = []) {
+  await mkdir(root, { recursive: true });
+  await writeFile(path.join(root, "package.json"), JSON.stringify({
+    name, version: "1.0.0",
+    creatorWorkspace: { contractVersion: 1, workspaces }
+  }));
+}
+
+function git(args, cwd, env = process.env) {
+  const result = spawnSync("git", args, { cwd, env, encoding: "utf8" });
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+  return result.stdout.trim();
+}
+import { spawnSync } from "node:child_process";
+
+test("materializes transitive local and remote workspaces and verifies pinned non-default commits", async () => {
+  const boundary = await mkdtemp(path.join(os.tmpdir(), "cw-workspaces-"));
+  const primary = path.join(boundary, "primary");
+  const platform = path.join(boundary, "creator-workspace");
+  const remotes = path.join(boundary, "remotes", "quriospace");
+  const config = path.join(boundary, "gitconfig");
+  try {
+    await workspace(primary, "example-primary", [
+      "../creator-workspace",
+      { path: "../main-workspace", repository: "quriospace/main-workspace", ref: "main" },
+      { path: "../pinned-workspace", repository: "quriospace/pinned-workspace", ref: "0000000000000000000000000000000000000000" }
+    ]);
+    await workspace(platform, "creator-workspace");
+    await mkdir(remotes, { recursive: true });
+
+    async function createRemote(name, feature = false) {
+      const working = path.join(boundary, name + "-working");
+      const remote = path.join(remotes, name + ".git");
+      await mkdir(working, { recursive: true });
+      git(["init", "--bare", remote]);
+      git(["init", working]);
+      git(["config", "user.name", "Workspace tests"], working);
+      git(["config", "user.email", "tests@example.invalid"], working);
+      await writeFile(path.join(working, "revision.txt"), "main\n");
+      const remoteManifest = {
+        name: "@example/" + name,
+        version: "1.0.0",
+        ...(name === "main-workspace" ? {
+          creatorWorkspace: {
+            contractVersion: 1,
+            workspaces: [{ path: "nested", repository: "quriospace/nested-workspace", ref: "main" }]
+          }
+        } : {})
+      };
+      await writeFile(path.join(working, "package.json"), JSON.stringify(remoteManifest));
+      git(["add", "revision.txt", "package.json"], working);
+      git(["commit", "-m", "main revision"], working);
+      git(["branch", "-M", "main"], working);
+      git(["remote", "add", "origin", remote], working);
+      git(["push", "-u", "origin", "main"], working);
+      let revision;
+      if (feature) {
+        git(["checkout", "-b", "feature/pinned"], working);
+        await writeFile(path.join(working, "revision.txt"), "feature\n");
+        git(["commit", "-am", "feature-only revision"], working);
+        git(["push", "-u", "origin", "feature/pinned"], working);
+        revision = git(["rev-parse", "HEAD"], working);
+      }
+      return revision;
+    }
+
+    await createRemote("main-workspace");
+    await createRemote("nested-workspace");
+    const pinnedRevision = await createRemote("pinned-workspace", true);
+    const manifest = JSON.parse(await readFile(path.join(primary, "package.json"), "utf8"));
+    manifest.creatorWorkspace.workspaces[2].ref = pinnedRevision;
+    await writeFile(path.join(primary, "package.json"), JSON.stringify(manifest));
+    await writeFile(config, '[url "file://' + remotes + '/"]\n\tinsteadOf = https://github.com/quriospace/\n');
+
+    const graph = await materializeWorkspaceGraph({
+      workspaceRoot: primary,
+      boundary,
+      platformRoot: platform,
+      environment: { ...process.env, GIT_CONFIG_GLOBAL: config }
+    });
+    assert.equal(graph.platformRoot, await realpath(platform));
+    assert.deepEqual(graph.workspaces.map(item => path.basename(item.root)).sort(), [
+      "creator-workspace", "main-workspace", "nested-workspace", "pinned-workspace", "primary"
+    ]);
+    const actual = git(["rev-parse", "HEAD"], path.join(boundary, "pinned-workspace"));
+    assert.equal(actual, pinnedRevision);
+    assert.equal(await readFile(path.join(boundary, "pinned-workspace", "revision.txt"), "utf8"), "feature\n");
+  } finally {
+    await rm(boundary, { recursive: true, force: true });
+  }
+});
+
+test("rejects an intermediate symlink before materializing a registered workspace", async () => {
+  const boundary = await mkdtemp(path.join(os.tmpdir(), "cw-workspaces-link-"));
+  const outside = await mkdtemp(path.join(os.tmpdir(), "cw-workspaces-outside-"));
+  const primary = path.join(boundary, "primary");
+  try {
+    await workspace(primary, "example-primary", ["../linked/child"]);
+    await workspace(path.join(outside, "child"), "outside-child");
+    await symlink(outside, path.join(boundary, "linked"));
+    await assert.rejects(
+      planWorkspaceMaterialization({ workspaceRoot: primary, boundary }),
+      /symbolic-link component/
+    );
+  } finally {
+    await rm(boundary, { recursive: true, force: true });
+    await rm(outside, { recursive: true, force: true });
+  }
+});
+
+test("rejects pre-existing remote targets unless the platform explicitly trusts the bootstrap root", async () => {
+  const boundary = await mkdtemp(path.join(os.tmpdir(), "cw-workspaces-trust-"));
+  const primary = path.join(boundary, "primary");
+  const remote = path.join(boundary, "remote");
+  try {
+    await workspace(primary, "example-primary", [
+      { path: "../remote", repository: "quriospace/remote", ref: "main" }
+    ]);
+    await workspace(remote, "untrusted-existing");
+    await assert.rejects(
+      planWorkspaceMaterialization({ workspaceRoot: primary, boundary }),
+      /refusing to trust pre-existing contents/
+    );
+    const plan = await planWorkspaceMaterialization({
+      workspaceRoot: primary, boundary, trustedWorkspaceRoots: [remote]
+    });
+    assert.equal(plan.workspaces[0].action, "existing");
+  } finally { await rm(boundary, { recursive: true, force: true }); }
+});

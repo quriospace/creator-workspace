@@ -2,7 +2,7 @@
 
 The `cw` CLI is the public command interface for application discovery, package validation and platform operations. It delegates execution to the registry, orchestration and operation packages.
 
-For GitHub command usage, see [GitHub Actions operations](../governance/GITHUB_WORKFLOW.md). The GitHub workflow checks out the requested revision, selects the GitHub Environment and invokes the same CLI.
+For GitHub command usage, see [GitHub Actions operations](GITHUB_WORKFLOWS.md). The GitHub workflow checks out the requested revision, selects the GitHub Environment and invokes the same CLI.
 
 ## Install dependencies
 
@@ -20,7 +20,6 @@ Do not install providers from inside deployment or migration operations. The pac
 cw apps list [--json] [--output-dir <path>]
 cw apps resolve --app <id-or-path> [--require-migrations] [--json] [--output-dir <path>]
 
-cw workspaces plan [--boundary <path>] [--trusted-root <path>] [--json]
 cw workspaces prepare
 
 cw validate packages [--group <name|all>] [--package <package-id>] [--env-file <path>]
@@ -38,8 +37,6 @@ cw workflow deploy [--app <id-or-path>] [--profile <preview|production>]
 cw workflow migrate <plan|apply> [--app <id-or-path>] [--profile <preview|production>]
   [--json] [--result-file <path>] [--env-file <path>] [--output-dir <path>]
 ```
-
-Use `cw workspaces plan --json` to inspect the platform-validated, versioned workspace materialization plan. Adapters may provide `--boundary` to constrain checkout targets and `--trusted-root` for a workspace they bootstrapped. `cw workspaces prepare` validates the fully materialized graph and installs dependencies independently in each registered workspace.
 
 If `--app` is omitted, an operation resolves the application automatically only when exactly one application is discoverable. Use `--all` only for `build` and `test`; it executes the operation for every application discovered across the registered workspaces.
 
