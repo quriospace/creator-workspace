@@ -26,7 +26,6 @@ const [owner, repository] = required("GITHUB_REPOSITORY").split("/");
 if (!owner || !repository) throw new Error("GITHUB_REPOSITORY must be owner/repository.");
 
 let sha = required("GITHUB_SHA");
-let pullRequestNumber = "";
 let command = String(process.env.COMMAND || "").trim();
 
 if (process.env.EVENT_NAME === "issue_comment") {
@@ -40,7 +39,6 @@ if (process.env.EVENT_NAME === "issue_comment") {
   }
 
   sha = pullRequest.head.sha;
-  pullRequestNumber = String(pullRequest.number);
 }
 
 if (command.startsWith("cw ")) {
@@ -58,7 +56,6 @@ const delimiter = "CW_COMMAND_" + randomUUID();
 await appendFile(
   required("GITHUB_OUTPUT"),
   "sha=" + sha +
-    "\npr-number=" + pullRequestNumber +
     "\nrepository-name=" + repository +
     "\ncommand<<" + delimiter + "\n" + command + "\n" + delimiter + "\n"
 );

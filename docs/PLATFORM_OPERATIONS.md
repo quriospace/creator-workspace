@@ -59,7 +59,7 @@ See [CLI reference](CLI.md) for every supported command combination.
 
 ## GitHub command execution
 
-The single `.github/workflows/commands.yml` entry point handles both `issue_comment` and
+The single `.github/workflows/run-command.yml` entry point handles both `issue_comment` and
 `workflow_dispatch`. It routes `cw ...` to `run-cw-command.yml` and `npm run ...` to
 `run-npm-command.yml`; slash-prefixed aliases are not accepted. Manual dispatch is restricted to
 `main`.

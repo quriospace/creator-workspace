@@ -4,8 +4,6 @@ import { fileURLToPath } from "node:url";
 import { createCwCommandReport } from "./create-cw-command-report.mjs";
 import { createNpmCommandReport } from "./create-npm-command-report.mjs";
 
-export { createCwCommandReport } from "./create-cw-command-report.mjs";
-
 export async function createCommandReport(environment = process.env) {
   let report;
   if (environment.REPORT_TYPE === "cw") {

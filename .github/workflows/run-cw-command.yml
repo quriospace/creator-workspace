@@ -33,7 +33,6 @@ jobs:
       pull-requests: read
     outputs:
       sha: ${{ steps.target.outputs.sha }}
-      pr-number: ${{ steps.target.outputs['pr-number'] }}
       repository-name: ${{ steps.target.outputs['repository-name'] }}
       command: ${{ steps.target.outputs.command }}
     steps:

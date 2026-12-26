@@ -22,9 +22,6 @@ outputs:
   sha:
     description: Exact caller revision to check out.
     value: ${{ steps.resolve.outputs.sha }}
-  pr-number:
-    description: Resolved pull request number.
-    value: ${{ steps.resolve.outputs['pr-number'] }}
   repository-name:
     description: Caller repository name.
     value: ${{ steps.resolve.outputs['repository-name'] }}

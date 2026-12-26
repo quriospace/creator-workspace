@@ -1,4 +1,4 @@
-import { appendFile, readFile, writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
@@ -21,7 +21,6 @@ export async function runDeclaredNpmCommand({ command, cwd, sha = "" }) {
 async function main() {
   const report = await runDeclaredNpmCommand({ command: process.env.NPM_COMMAND, cwd: process.env.WORKING_DIRECTORY, sha: process.env.SHA });
   await writeFile(process.env.REPORT_FILE, JSON.stringify(report, null, 2) + "\n");
-  if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, "success=" + String(report.success) + "\n");
   if (!report.success) process.exitCode = 1;
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main().catch(error => {

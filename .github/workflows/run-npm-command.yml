@@ -30,7 +30,6 @@ jobs:
       pull-requests: read
     outputs:
       sha: ${{ steps.target.outputs.sha }}
-      pr-number: ${{ steps.target.outputs['pr-number'] }}
       command: ${{ steps.target.outputs.command }}
     steps:
       - uses: actions/setup-node@v4
