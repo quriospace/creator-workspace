@@ -51,6 +51,9 @@ export function parseArguments(argv) {
     throw new Error("Unsupported command: " + String(command) +
       (command === "apps" ? " (use list or resolve)" : command === "diagnostics" ? " (use verify)" : ""));
   }
+  if (command === "workspaces" && mode !== "prepare") {
+    throw new Error("Workspace command must be prepare.");
+  }
   for (const key of Object.keys(options)) {
     if (!allowed.includes(key)) throw new Error("Unsupported option for " + command + ": --" + key);
   }
@@ -62,9 +65,6 @@ export function parseArguments(argv) {
   }
   if (command === "diagnostics" && mode !== "verify") {
     throw new Error("Diagnostics command must be verify.");
-  }
-  if (command === "workspaces" && mode !== "prepare") {
-    throw new Error("Workspace command must be prepare.");
   }
   if (command === "apps" && mode === "resolve" && !options.app) {
     throw new Error("Application resolution requires --app.");
