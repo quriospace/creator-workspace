@@ -4,10 +4,6 @@ inputs:
   command:
     description: Requested command text.
     required: true
-  command-type:
-    description: Command family (cw or npm-script).
-    required: false
-    default: cw
   event-name:
     description: GitHub event name.
     required: true

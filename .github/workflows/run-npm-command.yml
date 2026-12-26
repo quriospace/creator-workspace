@@ -35,7 +35,6 @@ jobs:
         uses: quriospace/creator-workspace/.github/actions/resolve-command@main
         with:
           command: ${{ inputs.command }}
-          command-type: npm-script
           event-name: ${{ inputs.event-name }}
           pr-number: ${{ inputs.pr-number }}
           comment-author-association: ${{ inputs.comment-author-association }}
@@ -67,7 +66,7 @@ jobs:
         with:
           node-version: 22
       - id: npm
-        uses: quriospace/creator-workspace/.github/actions/run-npm-script@main
+        uses: quriospace/creator-workspace/.github/actions/run-npm-command@main
         with:
           script: ${{ needs.resolve.outputs.script }}
           working-directory: ${{ github.workspace }}/workspace-source

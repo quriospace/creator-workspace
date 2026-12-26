@@ -5,7 +5,7 @@ on:
 permissions: {}
 jobs:
   cw-command:
-    if: ${{ github.event.issue.pull_request && (startsWith(github.event.comment.body, 'cw ') || startsWith(github.event.comment.body, '/cw ')) }}
+    if: ${{ github.event.issue.pull_request && startsWith(github.event.comment.body, 'cw ') }}
     permissions:
       contents: read
       pull-requests: write
@@ -16,7 +16,7 @@ jobs:
       pr-number: ${{ github.event.issue.number }}
       comment-author-association: ${{ github.event.comment.author_association || '' }}
   npm-script:
-    if: ${{ github.event.issue.pull_request && (startsWith(github.event.comment.body, 'npm ') || startsWith(github.event.comment.body, '/npm ')) }}
+    if: ${{ github.event.issue.pull_request && startsWith(github.event.comment.body, 'npm run ') }}
     permissions:
       contents: read
       pull-requests: write

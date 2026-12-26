@@ -3,17 +3,13 @@ on:
   workflow_dispatch:
     inputs:
       command:
-        description: A single cw command
-        required: false
-        type: string
-      npm-script:
-        description: A root package.json script name
+        description: A command beginning with cw or npm run
         required: false
         type: string
 permissions: {}
 jobs:
   cw-command:
-    if: ${{ github.ref == 'refs/heads/main' && inputs.command != '' && (startsWith(inputs.command, 'cw ') || startsWith(inputs.command, '/cw ')) }}
+    if: ${{ github.ref == 'refs/heads/main' && inputs.command != '' && startsWith(inputs.command, 'cw ') }}
     permissions:
       contents: read
       pull-requests: write
@@ -22,11 +18,11 @@ jobs:
       command: ${{ inputs.command }}
       event-name: ${{ github.event_name }}
   npm-script:
-    if: ${{ github.ref == 'refs/heads/main' && inputs.npm-script != '' }}
+    if: ${{ github.ref == 'refs/heads/main' && startsWith(inputs.command, 'npm run ') }}
     permissions:
       contents: read
       pull-requests: write
     uses: quriospace/creator-workspace/.github/workflows/run-npm-command.yml@main
     with:
-      command: ${{ inputs.npm-script }}
+      command: ${{ inputs.command }}
       event-name: ${{ github.event_name }}

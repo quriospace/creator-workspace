@@ -43,14 +43,16 @@ if (process.env.EVENT_NAME === "issue_comment") {
   pullRequestNumber = String(pullRequest.number);
 }
 
-const commandType = process.env.COMMAND_TYPE || "cw";
-if (commandType === "cw") {
-  if (command.startsWith("/cw ")) command = "cw " + command.slice(4);
-  if (!command.startsWith("cw ")) throw new Error("Commands must start with cw.");
-} else if (commandType === "npm-script") {
-  command = command.replace(/^\/?npm\s+/, "").trim();
-  if (!/^[A-Za-z0-9][A-Za-z0-9:_-]*$/.test(command)) throw new Error("Provide exactly one npm script name.");
-} else throw new Error("Unsupported command type: " + commandType);
+if (command.startsWith("cw ")) {
+  // Keep the complete cw command for the platform CLI.
+} else if (command.startsWith("npm run ")) {
+  command = command.slice("npm run ".length).trim();
+  if (!/^[A-Za-z0-9][A-Za-z0-9:_-]*$/.test(command)) {
+    throw new Error("Use exactly: npm run <declared-script-name>.");
+  }
+} else {
+  throw new Error("Commands must start with cw or npm run.");
+}
 
 const delimiter = "CW_COMMAND_" + randomUUID();
 await appendFile(
