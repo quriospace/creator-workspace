@@ -69,7 +69,7 @@ rejects untrusted commenters and fork PRs before checkout. PR-comment CW executi
 Development GitHub Environment; manual CW dispatch from `main` selects Production. Development and
 Production remain separate credential boundaries.
 
-The CW reusable workflow separates resolve, execute and publish jobs. Its execution job has
+The CW reusable workflow separates resolve and execute jobs; the unified entry point owns the comment-only publisher job. Its execution job has
 `permissions: {}` and runs the platform-owned `cw command run` lifecycle; configured Environment
 credentials are mapped only to the command execution step after Environment protection. PR-controlled
 code can access those credentials, so Environment approval is a credential-release boundary, not a

@@ -16,6 +16,11 @@ on:
         required: false
         type: string
         default: ""
+
+    outputs:
+      sha:
+        description: Resolved source revision.
+        value: ${{ jobs.resolve.outputs.sha }}
 permissions: {}
 jobs:
   resolve:
@@ -88,23 +93,3 @@ jobs:
           path: ${{ runner.temp }}/npm-command-report.json
           if-no-files-found: warn
           retention-days: 1
-  publish:
-    needs: [resolve, execute]
-    if: always() && needs.resolve.result == 'success'
-    runs-on: ubuntu-latest
-    permissions:
-      pull-requests: write
-    steps:
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - uses: actions/download-artifact@v4
-        with:
-          name: npm-report-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}
-      - uses: quriospace/creator-workspace/.github/actions/publish-report@main
-        with:
-          report-file: ${{ runner.temp }}/npm-command-report.json
-          sha: ${{ needs.resolve.outputs.sha }}
-          token: ${{ secrets.GITHUB_TOKEN }}
-          pr-number: ${{ needs.resolve.outputs['pr-number'] }}

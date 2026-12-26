@@ -27,7 +27,8 @@ test("one entry point routes both events to the correct reusable command workflo
   assert.doesNotMatch(workflow(), /^  (?:push|pull_request):/m);
 
   const commentJobs = entry.slice(entry.indexOf("  cw-comment:"), entry.indexOf("  cw-manual:"));
-  assert.match(commentJobs, /pull-requests: write/);
+  assert.match(commentJobs, /pull-requests: read/);
+  assert.doesNotMatch(commentJobs, /pull-requests: write/);
   assert.match(commentJobs, /startsWith\(github\.event\.comment\.body, 'cw '\)/);
   assert.match(commentJobs, /startsWith\(github\.event\.comment\.body, 'npm run '\)/);
 
@@ -35,8 +36,11 @@ test("one entry point routes both events to the correct reusable command workflo
   assert.match(manualJobs, /github\.ref == 'refs\/heads\/main'/);
   assert.match(manualJobs, /startsWith\(inputs\.command, 'cw '\)/);
   assert.match(manualJobs, /startsWith\(inputs\.command, 'npm run '\)/);
-  assert.equal((manualJobs.match(/permissions:\n      contents: read/g) || []).length, 2);
-  assert.doesNotMatch(manualJobs, /pull-requests:/);
+  assert.equal((manualJobs.match(/permissions:\n      contents: read\n      pull-requests: read/g) || []).length, 2);
+  assert.doesNotMatch(manualJobs, /pull-requests: write/);
+  const publishers = entry.slice(entry.indexOf("  cw-publish:"));
+  assert.equal((publishers.match(/pull-requests: write/g) || []).length, 2);
+  assert.match(publishers, /\.github\/actions\/publish-report@main/);
 });
 
 test("the reusable workflow centralizes authorization, exact checkout, environment and concurrency", () => {
@@ -49,7 +53,6 @@ test("the reusable workflow centralizes authorization, exact checkout, environme
     /sha = pullRequest\.head\.sha/,
     /GITHUB_SHA/,
     /contents: read/,
-    /pull-requests: write/,
     /pull-requests: read/,
     /actions\/checkout@v4/,
     /actions\/setup-node@v4/,
@@ -64,11 +67,12 @@ test("the reusable workflow centralizes authorization, exact checkout, environme
 
 test("composite actions provide orchestration without a separate platform-script checkout", () => {
   const command = workflow();
-  for (const action of ["resolve-command", "prepare-workspaces", "create-report", "publish-report"]) {
+  for (const action of ["resolve-command", "prepare-workspaces", "create-report"]) {
     assert.match(command, new RegExp("\\.github/actions/" + action + "@main"));
     assert.ok(source(".github/actions/" + action + "/action.yml").includes("using: composite"));
     assert.ok(source(".github/actions/" + action + "/index.mjs").length > 0);
   }
+  assert.match(source(".github/workflows/commands.yml"), /\.github\/actions\/publish-report@main/);
   assert.doesNotMatch(command, /Check out workflow scripts|github\.job_workflow_sha|\.cw-platform|\.github\/scripts/);
   const preparation = source(".github/actions/prepare-workspaces/index.mjs");
   assert.match(preparation, /git",\s*\[/);
@@ -168,18 +172,21 @@ test("diagnostics verification is a platform CLI command and artifact retention 
   assert.match(command, /if-no-files-found: error/);
   assert.match(command, /retention-days: 14/);
   assert.match(command, /name: Download caller source[\s\S]*?uses: actions\/download-artifact@v4/);
-  assert.match(command, /name: Download command report[\s\S]*?uses: actions\/download-artifact@v4/);
+  assert.doesNotMatch(command, /Download command report/);
+  assert.match(source(".github/workflows/commands.yml"), /name: Download CW command report[\s\S]*?uses: actions\/download-artifact@v4/);
   assert.doesNotMatch(command, /download-diagnostics|ARTIFACT_VERIFY_OUTCOME/);
 });
 
 test("GitHub tokens are confined to trusted resolution and publishing actions", () => {
   const command = workflow();
-  const executeJob = command.slice(command.indexOf("\n  execute:\n"), command.indexOf("\n  publish:\n"));
+  const executeJob = command.slice(command.indexOf("\n  execute:\n"));
   const prepareAction = source(".github/actions/prepare-workspaces/action.yml");
   assert.match(command, /^  execute:\n[\s\S]*?^    permissions: \{\}/m);
   assert.doesNotMatch(executeJob, /GITHUB_TOKEN|CREATOR_WORKSPACE_READ_TOKEN/);
   assert.doesNotMatch(prepareAction, /GITHUB_TOKEN|CREATOR_WORKSPACE_READ_TOKEN/);
-  assert.equal(command.split("token: ${{ secrets.GITHUB_TOKEN }}").length - 1, 2);
+  assert.equal(command.split("token: ${{ secrets.GITHUB_TOKEN }}").length - 1, 1);
+  const entry = source(".github/workflows/commands.yml");
+  assert.equal(entry.split("token: ${{ secrets.GITHUB_TOKEN }}").length - 1, 2);
   assert.ok(source(".github/actions/resolve-command/action.yml").includes("GITHUB_TOKEN: ${{ inputs.token }}"));
   assert.ok(source(".github/actions/publish-report/action.yml").includes("GITHUB_TOKEN: ${{ inputs.token }}"));
   assert.match(source(".github/actions/prepare-workspaces/index.mjs"), /--ignore-scripts/);
@@ -194,8 +201,9 @@ test("both command families use the same report action and publisher", () => {
   assert.match(npmWorkflow(), /\.github\/actions\/create-report@main/);
   assert.doesNotMatch(workflow(), /create-cw-report/);
   assert.doesNotMatch(npmWorkflow(), /create-cw-report/);
-  assert.match(workflow(), /\.github\/actions\/publish-report@main/);
-  assert.match(npmWorkflow(), /\.github\/actions\/publish-report@main/);
+  assert.match(source(".github/workflows/commands.yml"), /\.github\/actions\/publish-report@main/);
+  assert.doesNotMatch(workflow(), /\.github\/actions\/publish-report@main/);
+  assert.doesNotMatch(npmWorkflow(), /\.github\/actions\/publish-report@main/);
   assert.match(workflow(), /report-type: cw/);
   assert.match(npmWorkflow(), /report-type: npm/);
   assert.match(npmWorkflow(), /input-report-file:/);
