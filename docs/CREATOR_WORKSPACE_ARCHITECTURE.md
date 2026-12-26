@@ -18,7 +18,7 @@ The primary workspace remains the development and integration environment. Packa
 - **Operation packages** implement build, testing, deployment and migration behavior.
 - **Orchestration** coordinates named workflows and package validation; it owns sequencing, not provider installation.
 - **CLI** parses commands, loads environment files, resolves applications and delegates to registry/orchestration/operation packages.
-- **GitHub Actions** selects the exact source revision and GitHub Environment, materializes the platform-generated workspace plan through Git checkout, and invokes the CLI. The registry owns workspace graph interpretation and validation; the workspaces capability owns Git materialization and independent dependency installation.
+- **GitHub Actions** selects the exact caller source revision and GitHub Environment, performs the unavoidable initial platform bootstrap and invokes the CLI. The registry owns workspace graph interpretation and validation; the workspaces capability materializes registered workspace sources through Git and installs dependencies independently.
 
 Runtime does not depend on platform operation executors. Platform operations do not import runtime. GitHub authorization and workflow orchestration remain in `.github`; ordinary Git operations for registered workspaces belong to the platform workspaces package.
 
