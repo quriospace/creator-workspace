@@ -8,30 +8,31 @@
 
 ## Trusted workflow revisions
 
-For PR-comment commands, GitHub starts the `issue_comment` workflow from the repository's default branch. In Creator Workspace, that trigger calls the reusable workflow from the same trusted default-branch revision. The reusable workflow loads its composite actions from Creator Workspace's `main` branch. The PR head is checked out separately as application/platform source and is never used as the workflow or action definition revision.
+For PR-comment commands, GitHub starts the `issue_comment` workflow from the repository's default branch. In Creator Workspace, that trigger calls the reusable workflow from the same trusted default-branch revision. The reusable workflow loads its composite actions from Creator Workspace's `main` branch. The PR head is checked out separately as runtime source and is never used as the workflow or action definition revision.
 
-Manual dispatch is restricted to `main`. This prevents selecting a PR branch whose modified workflow could redirect credentials or execute altered orchestration. Standalone callers use the reusable workflow from `quriospace/creator-workspace/.github/workflows/run-cw-command.yml@main`.
+Manual dispatch is restricted to `main`. Standalone callers use `quriospace/creator-workspace/.github/workflows/run-cw-command.yml@main`. Protect `main` with required review and restrict direct pushes/force pushes.
 
-The reusable workflow invokes composite actions from Creator Workspace's `main` branch. Protect `main` with required review and restrict direct pushes/force pushes. Composite actions are not a security boundary; their source revision must be trusted.
+GitHub downloads workflow/action definitions directly; the workflow does not check out Creator Workspace a second time to run orchestration scripts. Composite actions are packaging, not isolation; their source revision must be trusted.
 
-GitHub downloads workflow/action definitions directly; the workflow does not check out Creator Workspace a second time to run orchestration scripts.
+## Job and credential boundaries
 
-The runner checks out the caller at the exact resolved PR head SHA, then checks out the pinned workspace graph beneath `workspaces/`. That graph includes Creator Workspace because its CLI and platform packages are runtime dependencies. It is distinct from loading reusable workflow and composite action definitions.
+The reusable workflow uses three jobs, each with an explicit permission boundary:
 
-## Credential handling
+1. **Resolve** — has `contents: read` and `pull-requests: read`. The trusted resolver validates the commenter and resolves the exact PR head. The caller source is checked out with `persist-credentials: false` and transferred as a short-lived workflow artifact. The generated token is not persisted in the checkout.
+2. **Execute** — has `permissions: {}`. It receives the caller source artifact, checks out public registered workspaces anonymously, installs dependencies with `--ignore-scripts`, and runs preparation, diagnostics and the requested command. The job has no GitHub token scopes; therefore the `github.token` context available to actions in this job is non-authorized. No GitHub token or private checkout credential is passed to PR-controlled code.
+3. **Publish** — has only `issues: write` and `pull-requests: read`. It downloads the command report and uses the trusted publisher action for the PR metadata recheck and issue comment.
 
-The caller's `GITHUB_TOKEN` is granted only `contents: read`, `pull-requests: read` and `issues: write` permissions.
+The caller trigger workflow defaults to `permissions: {}` and grants the reusable-workflow call only the permissions it needs. The reusable workflow also defaults to `permissions: {}`; each job opts into its own minimal permissions.
 
-- The resolve action receives the token for PR metadata lookup only.
-- The publish action receives the token for PR metadata recheck and issue-comment creation only.
-- The caller checkout uses the token internally, with `persist-credentials: false`.
-- Public workspace clones do not use a token.
-- `npm ci/install` uses `--ignore-scripts` so PR-controlled package lifecycle scripts do not run during dependency installation.
-- CLI preparation, diagnostics and PR-controlled command execution are shell steps and are not given the GitHub token in their environment.
-- The GitHub token is not put in job-wide environment variables, CLI arguments or package-script environments.
-- Deployment credentials are intentionally passed to the requested command execution step after Environment approval. PR-controlled code can access those deployment credentials; the Environment approval is the credential-release boundary, not a code sandbox.
+The Development/Production Environment is attached only to the execution job. Deployment credentials are explicitly mapped only to the command execution step after Environment protection is satisfied. PR-controlled code can access those deployment credentials; Environment approval is the credential-release boundary, not a code sandbox.
 
-GitHub makes the `github.token` context available to actions in a job, so every action used in token-bearing jobs must be a trusted, reviewed action revision. Do not add untrusted third-party actions or PR-sourced action paths to this workflow.
+All actions in token-bearing jobs must remain trusted and reviewed. Do not add untrusted third-party actions or PR-sourced action paths to the resolver or publisher jobs.
+
+## Source and artifact handling
+
+The resolver job checks out the exact resolved caller SHA and transfers the source without its `.git` directory. The execution job consumes that artifact as untrusted source, not as workflow/action definitions. The diagnostics output artifact and command report are transferred separately; only the publisher job can use the GitHub write token.
+
+The pinned Creator Workspace checkout beneath `workspaces/` remains a runtime dependency for its CLI and platform packages. It is separate from loading reusable workflow and composite-action definitions.
 
 ## Private repository transition
 
@@ -39,7 +40,7 @@ When Creator Workspace and standalone workspaces become private:
 
 1. Allow the standalone caller repository under Creator Workspace → Settings → Actions → General → Access.
 2. Ensure the organization Actions policy permits reusable workflows/actions from the selected repositories.
-3. Add a narrowly scoped private-repository checkout credential for the trusted workspace-checkout action. Prefer a GitHub App installation token with read-only Contents permission, installed only on required workspace repositories.
-4. Keep the credential scoped to the checkout action; do not pass it to CLI or PR-controlled execution.
+3. Add a narrowly scoped private-repository checkout credential for the trusted source-checkout step. Prefer a GitHub App installation token with read-only Contents permission, installed only on required workspace repositories.
+4. Keep that credential in the resolver job and out of the execution job. If the platform workspace graph also becomes private, move authenticated workspace checkout into a trusted job or use a separate narrowly scoped checkout design; do not pass its credential to PR-controlled execution.
 
 Reusable-workflow access and private Git checkout access are separate permissions.
