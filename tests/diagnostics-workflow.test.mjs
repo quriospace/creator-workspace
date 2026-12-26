@@ -5,7 +5,7 @@ import path from "node:path";
 import test from "node:test";
 import { verifyDiagnostics } from "@creator-workspace/platform-observability";
 import { runDiagnosticsCommand } from "../packages/platform/cli/src/commands/diagnostics.mjs";
-import { createCommandReport } from "../.github/actions/report-command/index.mjs";
+import { createCwCommandReport } from "../.github/actions/create-report/create-cw-command-report.mjs";
 
 async function fixture() {
   const root = await mkdtemp(path.join(os.tmpdir(), "cw-diagnostics-"));
