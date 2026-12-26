@@ -140,7 +140,9 @@ test("npm command workflow is isolated from deployment credentials", () => {
   assert.match(npmWorkflow(), /permissions: \{\}/);
   assert.doesNotMatch(npmWorkflow(), /environment:|CLOUDFLARE_|SUPABASE_|IDENTITY_COOKIE_SECRET/);
   const runner = source(".github/actions/run-npm-command/index.mjs");
-  assert.match(runner, /runDeclaredNpmCommand\(\{ command,/);\n  assert.match(runner, /Object.hasOwn\(manifest.scripts, command\)/);\n  assert.match(source(".github/actions/run-npm-command/action.yml"), /  command:/);\n  assert.doesNotMatch(source(".github/actions/run-npm-command/action.yml"), /  script:/);
+  assert.match(runner, /runDeclaredNpmCommand\(\{ command,/);
+  assert.match(runner, /Object.hasOwn\(manifest.scripts, command\)/);
+  assert.match(source(".github/actions/run-npm-command/action.yml"), /  command:/);\n  assert.doesNotMatch(source(".github/actions/run-npm-command/action.yml"), /  script:/);
   assert.match(runner, /spawnSync\("npm", \["run", command\]/);
   assert.match(runner, /--ignore-scripts/);
   assert.doesNotMatch(runner, /shell:\s*true|exec\(|eval\(/);

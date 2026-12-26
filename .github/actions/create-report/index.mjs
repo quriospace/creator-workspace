@@ -70,9 +70,12 @@ async function readSharedReport(environment) {
     }
     return report;
   } catch (error) {
-    const command = environment.COMMAND_TEXT || "(missing)";
+    const commandName = environment.COMMAND_TEXT || "";
+    const command = commandName
+      ? (commandName.startsWith("npm run ") ? commandName : "npm run " + commandName)
+      : "(missing)";
     return {
-      title: "command",
+      title: "npm command",
       success: false,
       lines: [
         "Command: " + command,
