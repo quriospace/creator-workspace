@@ -22,7 +22,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
-    uses: ./.github/workflows/run-cw-command.yml
+    uses: quriospace/creator-workspace/.github/workflows/run-cw-command.yml@main
     with:
       command: ${{ github.event.comment.body || inputs.command }}
       event-name: ${{ github.event_name }}

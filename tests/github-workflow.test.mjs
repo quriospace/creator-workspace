@@ -18,7 +18,7 @@ test("the platform workflow is reusable and the platform trigger calls the curre
   assert.deepEqual(files, ["cw-command.yml", "run-cw-command.yml"]);
   assert.match(caller(), /issue_comment:/);
   assert.match(caller(), /workflow_dispatch:/);
-  assert.match(caller(), /uses: \.\/\.github\/workflows\/run-cw-command.yml/);
+  assert.match(caller(), /uses: quriospace\/creator-workspace\/\.github\/workflows\/run-cw-command\.yml@main/);
   assert.match(workflow(), /workflow_call:/);
   assert.doesNotMatch(workflow(), /^  (?:push|pull_request):/m);
 });

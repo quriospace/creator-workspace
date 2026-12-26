@@ -8,7 +8,7 @@
 
 ## Trusted workflow revisions
 
-For PR-comment commands, GitHub starts the `issue_comment` workflow from the repository's default branch. In Creator Workspace, that trigger calls the reusable workflow from the same trusted default-branch revision. The reusable workflow loads its composite actions from Creator Workspace's `main` branch. The PR head is checked out separately as runtime source and is never used as the workflow or action definition revision.
+For PR-comment commands, GitHub starts the `issue_comment` workflow from the repository's default branch. Creator Workspace's trigger explicitly calls `quriospace/creator-workspace/.github/workflows/run-cw-command.yml@main`, just like standalone callers. The reusable workflow and its composite actions therefore always load from trusted `main`, not from the caller's PR revision. Changes to workflow/action definitions in a Creator Workspace PR take effect only after they are merged to `main`. The PR head is checked out separately as runtime source and is never used as the workflow or action definition revision.
 
 Manual dispatch is restricted to `main`. Standalone callers use `quriospace/creator-workspace/.github/workflows/run-cw-command.yml@main`. Protect `main` with required review and restrict direct pushes/force pushes.
 
