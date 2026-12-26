@@ -140,7 +140,7 @@ jobs:
           include-hidden-files: true
           retention-days: 14
 
-      - name: Create command report
+      - name: Create execution report
         id: report
         if: always()
         uses: quriospace/creator-workspace/.github/actions/create-report@main
@@ -153,7 +153,6 @@ jobs:
           execute-outcome: ${{ steps.execute.outputs['execute-outcome'] }}
           diagnostics-outcome: ${{ steps.execute.outputs['diagnostics-outcome'] }}
           upload-outcome: ${{ steps.upload.outcome }}
-          root-test-outcome: skipped
           workflow-run-url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
 
       - name: Transfer command report to publisher

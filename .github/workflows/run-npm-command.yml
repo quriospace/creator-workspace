@@ -72,7 +72,7 @@ jobs:
           working-directory: ${{ github.workspace }}/workspace-source
           report-file: ${{ runner.temp }}/npm-command-data.json
           sha: ${{ needs.resolve.outputs.sha }}
-      - name: Create command report
+      - name: Create execution report
         if: always()
         uses: quriospace/creator-workspace/.github/actions/create-report@main
         with:

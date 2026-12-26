@@ -133,7 +133,7 @@ test("pinned workspace commits reachable only from non-default branches are fetc
 });
 
 test("cw command execution never injects root tests", () => {
-  assert.doesNotMatch(workflow(), /root-tests|ROOT_TEST_OUTCOME|npm test/);
+  assert.doesNotMatch(workflow(), /root-tests|ROOT_TEST_OUTCOME|root-test-outcome|npm test/);
 });
 
 test("npm command workflow is isolated from deployment credentials", () => {
