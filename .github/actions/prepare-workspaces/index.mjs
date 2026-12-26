@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { appendFile, mkdir, readFile, realpath } from "node:fs/promises";
+import { appendFile, lstat, mkdir, readFile, realpath } from "node:fs/promises";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 
@@ -8,6 +8,11 @@ const workspacesRoot = path.join(root, "workspaces");
 const primary = path.resolve(root, process.env.PRIMARY);
 const isInsideWorkspaces = directory =>
   directory === workspacesRoot || directory.startsWith(workspacesRoot + path.sep);
+
+async function pathExists(directory) {
+  try { await lstat(directory); return true; }
+  catch (error) { if (error?.code === "ENOENT") return false; throw error; }
+}
 
 async function readManifest(directory) {
   return JSON.parse(await readFile(path.join(directory, "package.json"), "utf8"));
@@ -48,6 +53,7 @@ if (!isInsideWorkspaces(primary)) throw new Error("Caller workspace must be unde
 
 const queue = [primary];
 const visited = new Set();
+const trustedRemoteCheckouts = new Map();
 const workspaceRoots = [];
 
 while (queue.length) {
@@ -66,9 +72,28 @@ while (queue.length) {
     const target = path.resolve(directory, source.path);
     if (!isInsideWorkspaces(target)) throw new Error("Workspace path must stay under root/workspaces.");
 
-    if (!existsSync(target)) {
-      await mkdir(path.dirname(target), { recursive: true });
-      await checkoutWorkspace(source, target);
+    if (source.repository) {
+      const descriptor = JSON.stringify({ repository: source.repository, ref: source.ref });
+      const previousCheckout = trustedRemoteCheckouts.get(target);
+      if (previousCheckout) {
+        if (previousCheckout !== descriptor) {
+          throw new Error("Remote workspace path is registered with conflicting repository revisions: " + target);
+        }
+      } else {
+        if (target === workspacesRoot) throw new Error("Remote workspace target cannot be the workspaces root.");
+        await mkdir(path.dirname(target), { recursive: true });
+        const parent = await realpath(path.dirname(target));
+        if (!isInsideWorkspaces(parent)) throw new Error("Remote workspace parent escaped root/workspaces.");
+        if (await pathExists(target)) {
+          throw new Error("Remote workspace target already exists; refusing to trust pre-existing contents: " + target);
+        }
+        await checkoutWorkspace(source, target);
+        const checkedOut = await realpath(target);
+        if (!isInsideWorkspaces(checkedOut)) throw new Error("Remote workspace checkout escaped root/workspaces.");
+        trustedRemoteCheckouts.set(target, descriptor);
+      }
+    } else if (!existsSync(target)) {
+      throw new Error("Local workspace must already exist: " + target);
     }
     queue.push(target);
   }
