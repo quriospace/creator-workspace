@@ -22,7 +22,7 @@ This index is the entry point for maintainers, contributors and fresh ChatGPT/ag
 
 - [CLI reference](CLI.md) — public `cw` commands, options and examples.
 - [Testing and validation](../governance/TESTING.md) — package validation groups and local validation expectations.
-- [GitHub Actions operations](../governance/GITHUB_WORKFLOW.md) — workflow entry points, revision selection and environment boundaries.
+- [GitHub command workflows](GITHUB_WORKFLOWS.md) — workflow entry points, revision selection and environment boundaries.
 - [Consumer setup](../governance/CONSUMER_SETUP.md) — adding an application and declaring its dependencies and operations.
 - [Session playbook](../governance/SESSION_PLAYBOOK.md) — agent session procedure and change discipline.
 
@@ -36,4 +36,4 @@ This index is the entry point for maintainers, contributors and fresh ChatGPT/ag
 
 ## Documentation ownership
 
-The architecture guide is authoritative for package placement and cross-package boundaries. A package README is authoritative for that package's public API and local responsibility. The CLI guide is authoritative for commands. Operations/events/orchestration guides own their respective platform contracts. Update the relevant source document when behavior changes, then keep this index and the root README links aligned when documents are added or renamed.
+The architecture guide is authoritative for package placement and cross-package boundaries. A package README is authoritative for that package's public API and local responsibility. The CLI guide is authoritative for commands. `GITHUB_WORKFLOWS.md` is the single technical reference for GitHub Actions triggers, trusted revisions, job permissions, artifacts and credential boundaries. Governance documents cover contributor policy and procedures; they do not duplicate implementation details. Operations/events/orchestration guides own their respective platform contracts. Update the relevant source document when behavior changes, then keep this index and the root README links aligned.

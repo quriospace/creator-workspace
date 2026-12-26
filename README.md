@@ -43,7 +43,7 @@ Start with the [documentation index](docs/README.md) for the recommended reading
 - [Application AI](docs/AI.md) — AI capability, provider and Idea Garden implementation.
 - [Turnstile](docs/TURNSTILE.md) — anti-abuse challenge flow and configuration.
 - [Consumer setup](governance/CONSUMER_SETUP.md) — create and configure an application package.
-- [GitHub Actions operations](governance/GITHUB_WORKFLOW.md) — manual command invocation and environment selection.
+- [GitHub command workflows](docs/GITHUB_WORKFLOWS.md) — trigger behavior, trusted workflow revisions, job permissions, artifact handoff and credential boundaries.
 - [Testing and validation](governance/TESTING.md) — author-selected validation groups and package tests.
 - [Versioning](governance/VERSIONING.md) — package and interface compatibility rules.
 - [Session playbook](governance/SESSION_PLAYBOOK.md) — task execution and documentation practices.

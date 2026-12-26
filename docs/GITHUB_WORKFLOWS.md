@@ -22,7 +22,7 @@ The reusable workflow uses three jobs, each with an explicit permission boundary
 2. **Execute** — has `permissions: {}`. It receives the caller source artifact, checks out public registered workspaces anonymously, installs dependencies with `--ignore-scripts`, and runs preparation, diagnostics and the requested command. The job has no GitHub token scopes; therefore the `github.token` context available to actions in this job is non-authorized. No GitHub token or private checkout credential is passed to PR-controlled code.
 3. **Publish** — has only `issues: write` and `pull-requests: read`. It downloads the command report and uses the trusted publisher action for the PR metadata recheck and issue comment.
 
-The caller trigger workflow defaults to `permissions: {}` and grants the reusable-workflow call only the permissions it needs. The reusable workflow also defaults to `permissions: {}`; each job opts into its own minimal permissions.
+The kit's standalone caller defaults to `permissions: {}` and grants the reusable-workflow call only `contents: read`, `pull-requests: read` and `issues: write`. Creator Workspace's own trigger currently declares those same minimum permissions at workflow scope. The reusable workflow also defaults to `permissions: {}`; each job opts into its own minimum permissions. GitHub limits a called workflow to the permissions granted by its caller.
 
 The Development/Production Environment is attached only to the execution job. Deployment credentials are explicitly mapped only to the command execution step after Environment protection is satisfied. PR-controlled code can access those deployment credentials; Environment approval is the credential-release boundary, not a code sandbox.
 
