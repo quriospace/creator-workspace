@@ -57,11 +57,61 @@ test("composite actions provide orchestration without a separate platform-script
   const preparation = source(".github/actions/prepare-workspaces/index.mjs");
   assert.match(preparation, /const cloneArgs = \["clone", "--no-checkout"\]/);
   assert.match(preparation, /cloneArgs\.push\("https:\/\/github\.com\/" \+ source\.repository \+ "\.git", target\)/);
+  assert.ok(preparation.includes('run("git", ["fetch", "--no-tags", "origin", source.ref], { cwd: target });'));
+  assert.ok(preparation.includes('run("git", ["checkout", "--detach", "FETCH_HEAD"], { cwd: target });'));
+  assert.ok(preparation.includes('run("git", ["rev-parse", "HEAD"], { cwd: target })'));
+  assert.ok(preparation.includes('checkedOutRevision.toLowerCase() !== source.ref.toLowerCase()'));
   assert.ok(preparation.includes("if (await pathExists(target)) {"));
   assert.ok(preparation.includes("Remote workspace target already exists; refusing to trust pre-existing contents:"));
   assert.match(preparation, /const trustedRemoteCheckouts = new Map\(\)/);
   assert.match(preparation, /const parent = await realpath\(path\.dirname\(target\)\)/);
   assert.doesNotMatch(source(".github/actions/prepare-workspaces/action.yml"), /GITHUB_TOKEN|CREATOR_WORKSPACE_READ_TOKEN/);
+});
+
+test("pinned workspace commits reachable only from non-default branches are fetched explicitly", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "cw-workspace-sha-fetch-"));
+  const remote = path.join(directory, "remote.git");
+  const working = path.join(directory, "working");
+  const clone = path.join(directory, "clone");
+  const git = (args, cwd) => {
+    const result = spawnSync("git", args, { cwd, encoding: "utf8" });
+    assert.equal(result.status, 0, result.stderr || result.stdout);
+    return result.stdout.trim();
+  };
+
+  try {
+    await mkdir(working, { recursive: true });
+    git(["init", "--bare", remote]);
+    git(["init", working]);
+    git(["config", "user.name", "Creator Workspace Tests"], working);
+    git(["config", "user.email", "tests@example.invalid"], working);
+    await writeFile(path.join(working, "revision.txt"), "main\n");
+    git(["add", "revision.txt"], working);
+    git(["commit", "-m", "main revision"], working);
+    git(["branch", "-M", "main"], working);
+    git(["remote", "add", "origin", remote], working);
+    git(["push", "-u", "origin", "main"], working);
+
+    git(["checkout", "-b", "feature/pinned-revision"], working);
+    await writeFile(path.join(working, "revision.txt"), "feature\n");
+    git(["commit", "-am", "feature-only revision"], working);
+    git(["push", "-u", "origin", "feature/pinned-revision"], working);
+    const requestedSha = git(["rev-parse", "HEAD"], working);
+
+    git(["clone", "--no-checkout", "--depth", "1", "--branch", "main", "file://" + remote, clone]);
+    const missing = spawnSync("git", ["cat-file", "-e", requestedSha + "^{commit}"], {
+      cwd: clone,
+      encoding: "utf8"
+    });
+    assert.notEqual(missing.status, 0, "feature commit should not be present in the shallow main clone");
+
+    git(["fetch", "--no-tags", "origin", requestedSha], clone);
+    git(["checkout", "--detach", "FETCH_HEAD"], clone);
+    assert.equal(git(["rev-parse", "HEAD"], clone), requestedSha);
+    assert.equal(await readFile(path.join(clone, "revision.txt"), "utf8"), "feature\n");
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });
 
 test("diagnostics verification is a platform CLI command and artifact retention remains native", () => {

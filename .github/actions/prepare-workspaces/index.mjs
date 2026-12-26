@@ -45,7 +45,19 @@ async function checkoutWorkspace(source, target) {
   if (followsMain) cloneArgs.push("--depth", "1", "--branch", "main");
   cloneArgs.push("https://github.com/" + source.repository + ".git", target);
   run("git", cloneArgs);
-  run("git", ["checkout", "--detach", followsMain ? "FETCH_HEAD" : source.ref], { cwd: target });
+  if (followsMain) {
+    run("git", ["checkout", "--detach", "FETCH_HEAD"], { cwd: target });
+    return;
+  }
+
+  // A pinned commit may exist only on a non-default branch. Fetch that exact
+  // object explicitly instead of assuming the default-branch clone contains it.
+  run("git", ["fetch", "--no-tags", "origin", source.ref], { cwd: target });
+  run("git", ["checkout", "--detach", "FETCH_HEAD"], { cwd: target });
+  const checkedOutRevision = run("git", ["rev-parse", "HEAD"], { cwd: target }).stdout.trim();
+  if (checkedOutRevision.toLowerCase() !== source.ref.toLowerCase()) {
+    throw new Error("Remote workspace checkout did not resolve the requested commit: " + source.ref);
+  }
 }
 
 await mkdir(workspacesRoot, { recursive: true });
