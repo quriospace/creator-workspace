@@ -45,6 +45,7 @@ export async function createCommandReport(environment = process.env) {
   if (result?.data?.deployment?.url) lines.push("Deployment URL: " + result.data.deployment.url);
   if (environment.WORKFLOW_RUN_URL) lines.push("Workflow run: " + environment.WORKFLOW_RUN_URL);
   return {
+    title: "cw command",
     success,
     diagnostics: {
       verified: diagnosticsVerified,
@@ -58,8 +59,46 @@ export async function createCommandReport(environment = process.env) {
   };
 }
 
+async function readSharedReport(environment) {
+  try {
+    const report = JSON.parse(await readFile(environment.REPORT_DATA_FILE, "utf8"));
+    if (!report || typeof report !== "object" || Array.isArray(report) ||
+        typeof report.title !== "string" || !report.title.trim() ||
+        typeof report.success !== "boolean" ||
+        !Array.isArray(report.lines) || report.lines.some(line => typeof line !== "string")) {
+      throw new Error("report input does not match the shared report contract");
+    }
+    return report;
+  } catch (error) {
+    const command = environment.COMMAND_TEXT || "(missing)";
+    return {
+      title: "command",
+      success: false,
+      lines: [
+        "Command: " + command,
+        "Revision: " + (environment.SHA || "(unknown)"),
+        "Command result: failure",
+        "Execution report: " + (error?.code === "ENOENT" ? "input file is missing" : (error?.message || "could not be read"))
+      ]
+    };
+  }
+}
+
+export async function createReport(environment = process.env) {
+  const report = environment.REPORT_DATA_FILE
+    ? await readSharedReport(environment)
+    : await createCommandReport(environment);
+  if (environment.WORKFLOW_RUN_URL && !report.lines.some(line => line.startsWith("Workflow run: "))) {
+    report.lines.push("Workflow run: " + environment.WORKFLOW_RUN_URL);
+  }
+  if (environment.SHA && !report.lines.some(line => line.startsWith("Revision: "))) {
+    report.lines.push("Revision: " + environment.SHA);
+  }
+  return report;
+}
+
 async function main() {
-  const report = await createCommandReport();
+  const report = await createReport();
   if (!process.env.REPORT_FILE) throw new Error("REPORT_FILE is required.");
   await writeFile(process.env.REPORT_FILE, JSON.stringify(report, null, 2) + "\n");
   if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, "success=" + String(report.success) + "\n");
@@ -69,7 +108,7 @@ async function main() {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   main().catch(error => {
-    process.stderr.write("[cw] " + (error?.message || String(error)) + "\n");
+    process.stderr.write("[create-report] " + (error?.message || String(error)) + "\n");
     process.exitCode = 1;
   });
 }

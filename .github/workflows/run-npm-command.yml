@@ -70,8 +70,17 @@ jobs:
         with:
           command: ${{ needs.resolve.outputs.command }}
           working-directory: ${{ github.workspace }}/workspace-source
-          report-file: ${{ runner.temp }}/npm-command-report.json
+          report-file: ${{ runner.temp }}/npm-command-data.json
           sha: ${{ needs.resolve.outputs.sha }}
+      - name: Create command report
+        if: always()
+        uses: quriospace/creator-workspace/.github/actions/create-report@main
+        with:
+          report-data-file: ${{ runner.temp }}/npm-command-data.json
+          report-file: ${{ runner.temp }}/npm-command-report.json
+          command: ${{ needs.resolve.outputs.command }}
+          sha: ${{ needs.resolve.outputs.sha }}
+          workflow-run-url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -93,7 +102,7 @@ jobs:
         with:
           name: npm-report-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}
-      - uses: quriospace/creator-workspace/.github/actions/publish-command@main
+      - uses: quriospace/creator-workspace/.github/actions/publish-report@main
         with:
           report-file: ${{ runner.temp }}/npm-command-report.json
           pr-number: ${{ needs.resolve.outputs['pr-number'] }}

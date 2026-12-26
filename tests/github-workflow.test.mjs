@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import test from "node:test";
-import { createCommandReport } from "../.github/actions/report-command/index.mjs";
+import { createCommandReport, createReport } from "../.github/actions/create-report/index.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
 const source = file => readFileSync(path.join(root, file), "utf8");
@@ -55,7 +55,7 @@ test("the reusable workflow centralizes authorization, exact checkout, environme
 
 test("composite actions provide orchestration without a separate platform-script checkout", () => {
   const command = workflow();
-  for (const action of ["resolve-command", "prepare-workspaces", "report-command", "publish-command"]) {
+  for (const action of ["resolve-command", "prepare-workspaces", "create-report", "publish-report"]) {
     assert.match(command, new RegExp("\\.github/actions/" + action + "@main"));
     assert.ok(source(".github/actions/" + action + "/action.yml").includes("using: composite"));
     assert.ok(source(".github/actions/" + action + "/index.mjs").length > 0);
@@ -169,7 +169,7 @@ test("GitHub tokens are confined to trusted resolution and publishing actions", 
   assert.doesNotMatch(prepareAction, /GITHUB_TOKEN|CREATOR_WORKSPACE_READ_TOKEN/);
   assert.equal(command.split("token: ${{ secrets.GITHUB_TOKEN }}").length - 1, 2);
   assert.ok(source(".github/actions/resolve-command/action.yml").includes("GITHUB_TOKEN: ${{ inputs.token }}"));
-  assert.ok(source(".github/actions/publish-command/action.yml").includes("GITHUB_TOKEN: ${{ inputs.token }}"));
+  assert.ok(source(".github/actions/publish-report/action.yml").includes("GITHUB_TOKEN: ${{ inputs.token }}"));
   assert.match(source(".github/actions/prepare-workspaces/index.mjs"), /--ignore-scripts/);
   assert.match(source(".github/actions/prepare-workspaces/index.mjs"), /"workspaces",\s*"prepare"/);
   assert.match(source("packages/platform/cli/src/commands/workspaces.mjs"), /prepareWorkspaces/);
@@ -177,6 +177,35 @@ test("GitHub tokens are confined to trusted resolution and publishing actions", 
   assert.match(source("packages/platform/registry/src/workspaces.mjs"), /discoverWorkspaceRoots/);
   assert.doesNotMatch(command, /secrets\.inherit/);
 });
+test("both command families use the shared report creation and publishing actions", () => {
+  assert.match(workflow(), /\.github\/actions\/create-report@main/);
+  assert.match(npmWorkflow(), /\.github\/actions\/create-report@main/);
+  assert.match(workflow(), /\.github\/actions\/publish-report@main/);
+  assert.match(npmWorkflow(), /\.github\/actions\/publish-report@main/);
+  assert.match(npmWorkflow(), /report-data-file:/);
+});
+
+test("shared report creation validates prebuilt reports and preserves their outcome", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "shared-command-report-"));
+  const dataFile = path.join(directory, "input.json");
+  try {
+    await writeFile(dataFile, JSON.stringify({
+      title: "npm command", success: true, lines: ["Command: npm run test", "Command result: success"]
+    }));
+    const report = await createReport({
+      REPORT_DATA_FILE: dataFile,
+      SHA: "revision",
+      WORKFLOW_RUN_URL: "https://github.com/example/repo/actions/runs/1"
+    });
+    assert.equal(report.success, true);
+    assert.equal(report.title, "npm command");
+    assert.ok(report.lines.includes("Revision: revision"));
+    assert.ok(report.lines.some(line => line.startsWith("Workflow run: ")));
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 test("command report separates operation success from diagnostics retention", async () => {
   const report = await createCommandReport({
     COMMAND_TEXT: "cw validate packages",

@@ -35,7 +35,7 @@ if (process.env.PR_NUMBER) {
   lines.push("PR HEAD changed during execution: " + (pullRequest.head.sha !== process.env.SHA ? "yes" : "no"));
 }
 
-const heading = (report.title || "cw command") + " " + (report.success ? "succeeded" : "failed");
+const heading = (report.title || "command") + " " + (report.success ? "succeeded" : "failed");
 const markdown = ["## " + heading, "", ...lines.map(line => "- " + line), ""].join("\n");
 await appendFile(required("GITHUB_STEP_SUMMARY"), markdown);
 
@@ -48,6 +48,6 @@ if (process.env.PR_NUMBER) {
 }
 
 if (!report.success) {
-  process.stderr.write("The platform CLI command did not complete successfully.\n");
+  process.stderr.write("The requested command did not complete successfully.\n");
   process.exitCode = 1;
 }

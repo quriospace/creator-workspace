@@ -1,9 +1,9 @@
-name: Publish Creator Workspace command result
+name: Publish command report
 description: Publish the report to the workflow summary and PR using the caller token.
 inputs:
   report-file:
     required: true
-    description: Command report JSON path.
+    description: Report JSON path.
   pr-number:
     required: false
     default: ""
