@@ -16,19 +16,29 @@ const issueComment = () => source(".github/workflows/issue-comment.yml");
 const dispatch = () => source(".github/workflows/workflow-dispatch.yml");
 const npmWorkflow = () => source(".github/workflows/run-npm-command.yml");
 
-test("the platform workflow is reusable and the platform trigger calls the current reusable workflow", async () => {
+test("one entry point routes both events to the correct reusable command workflow", async () => {
   const files = (await (await import("node:fs/promises")).readdir(path.join(root, ".github/workflows"))).filter(file => /\.ya?ml$/.test(file)).sort();
-  assert.deepEqual(files, ["issue-comment.yml", "run-cw-command.yml", "run-npm-command.yml", "workflow-dispatch.yml"]);
-  assert.match(issueComment(), /issue_comment:/);
-  assert.doesNotMatch(issueComment(), /workflow_dispatch:/);
-  assert.match(dispatch(), /workflow_dispatch:/);
-  assert.doesNotMatch(dispatch(), /issue_comment:/);
-  assert.match(issueComment(), /run-cw-command\.yml@main/);
-  assert.match(issueComment(), /run-npm-command\.yml@main/);
-  assert.match(dispatch(), /run-cw-command\.yml@main/);
-  assert.match(dispatch(), /run-npm-command\.yml@main/);
+  assert.deepEqual(files, ["commands.yml", "run-cw-command.yml", "run-npm-command.yml"]);
+  const entry = source(".github/workflows/commands.yml");
+  assert.match(entry, /issue_comment:/);
+  assert.match(entry, /workflow_dispatch:/);
+  assert.match(entry, /run-cw-command\.yml@main/);
+  assert.match(entry, /run-npm-command\.yml@main/);
+  assert.doesNotMatch(entry, /workflow-dispatch|issue-comment/);
   assert.match(workflow(), /workflow_call:/);
   assert.doesNotMatch(workflow(), /^  (?:push|pull_request):/m);
+
+  const commentJobs = entry.slice(entry.indexOf("  cw-comment:"), entry.indexOf("  cw-manual:"));
+  assert.match(commentJobs, /pull-requests: write/);
+  assert.match(commentJobs, /startsWith\(github\.event\.comment\.body, 'cw '\)/);
+  assert.match(commentJobs, /startsWith\(github\.event\.comment\.body, 'npm run '\)/);
+
+  const manualJobs = entry.slice(entry.indexOf("  cw-manual:"));
+  assert.match(manualJobs, /github\.ref == 'refs\/heads\/main'/);
+  assert.match(manualJobs, /startsWith\(inputs\.command, 'cw '\)/);
+  assert.match(manualJobs, /startsWith\(inputs\.command, 'npm run '\)/);
+  assert.equal((manualJobs.match(/permissions:\n      contents: read/g) || []).length, 2);
+  assert.doesNotMatch(manualJobs, /pull-requests:/);
 });
 
 test("the reusable workflow centralizes authorization, exact checkout, environment and concurrency", () => {
@@ -371,8 +381,7 @@ test("workflow and composite action inputs are declared and passed consistently"
   assert.match(reportAction, /report-type:/);
   assert.match(reportAction, /input-report-file:/);
   assert.doesNotMatch(reportAction, /report-data-file:|^  type:/m);
-  assert.doesNotMatch(source(".github/workflows/issue-comment.yml"), /npm-script:/);
-  assert.doesNotMatch(source(".github/workflows/workflow-dispatch.yml"), /npm-script:/);
+  assert.doesNotMatch(source(".github/workflows/commands.yml"), /npm-script:/);
 });
 
 test("report implementation names follow the same CW and npm command pattern", () => {
