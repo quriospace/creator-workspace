@@ -143,7 +143,8 @@ test("npm command workflow is isolated from deployment credentials", () => {
   const runner = source(".github/actions/run-npm-command/index.mjs");
   assert.match(runner, /runDeclaredNpmCommand\(\{ command,/);
   assert.match(runner, /Object.hasOwn\(manifest.scripts, command\)/);
-  assert.match(source(".github/actions/run-npm-command/action.yml"), /  command:/);\n  assert.doesNotMatch(source(".github/actions/run-npm-command/action.yml"), /  script:/);
+  assert.match(source(".github/actions/run-npm-command/action.yml"), /  command:/);
+  assert.doesNotMatch(source(".github/actions/run-npm-command/action.yml"), /  script:/);
   assert.match(runner, /spawnSync\("npm", \["run", command\]/);
   assert.match(runner, /--ignore-scripts/);
   assert.doesNotMatch(runner, /shell:\s*true|exec\(|eval\(/);
@@ -230,6 +231,15 @@ test("generic report creation has no command-family fallback assumptions", async
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
+});
+
+test("generic report action exposes only shared report inputs", () => {
+  const action = source(".github/actions/create-report/action.yml");
+  const implementation = source(".github/actions/create-report/index.mjs");
+  assert.match(action, /report-data-file:/);
+  assert.match(action, /report-file:/);
+  assert.doesNotMatch(action, /command:|result-file:|prepare-outcome:|diagnostics-outcome:/);
+  assert.doesNotMatch(implementation, /npm run|Creator Workspace|cw command|PREPARE_OUTCOME|COMMAND_TEXT/);
 });
 
 test("command report separates operation success from diagnostics retention", async () => {
