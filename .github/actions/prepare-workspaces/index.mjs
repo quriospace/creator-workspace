@@ -127,7 +127,7 @@ run(process.execPath, [
   path.join(platform, "packages/platform/cli/bin/cw.mjs"),
   "workspaces",
   "prepare"
-], { cwd: primary, inherit: true, env: { ...process.env, CW_PLATFORM_ROOT: platform } });
+], { cwd: primary, inherit: true });
 
 await appendFile(
   process.env.GITHUB_OUTPUT,
