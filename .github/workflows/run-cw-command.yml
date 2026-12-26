@@ -1,0 +1,209 @@
+name: Execute Creator Workspace command
+
+on:
+  workflow_call:
+    inputs:
+      command:
+        required: true
+        type: string
+      event-name:
+        required: true
+        type: string
+      pr-number:
+        required: false
+        type: number
+        default: 0
+      comment-author-association:
+        required: false
+        type: string
+        default: ""
+
+permissions: {}
+
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      sha: ${{ steps.target.outputs.sha }}
+      pr-number: ${{ steps.target.outputs['pr-number'] }}
+      repository-name: ${{ steps.target.outputs['repository-name'] }}
+      command: ${{ steps.target.outputs.command }}
+    steps:
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Resolve caller revision
+        id: target
+        uses: quriospace/creator-workspace/.github/actions/resolve-command@main
+        with:
+          command: ${{ inputs.command }}
+          event-name: ${{ inputs.event-name }}
+          pr-number: ${{ inputs.pr-number }}
+          comment-author-association: ${{ inputs.comment-author-association }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Check out caller source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.target.outputs.sha }}
+          path: workspace-source
+          persist-credentials: false
+
+      - name: Transfer caller source to execution job
+        uses: actions/upload-artifact@v4
+        with:
+          name: cw-source-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            workspace-source/
+            !workspace-source/.git/**
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  execute:
+    needs: resolve
+    runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
+    environment: ${{ inputs.event-name == 'issue_comment' && 'Development' || 'Production' }}
+    concurrency:
+      group: ${{ inputs.pr-number || github.ref }}
+      cancel-in-progress: false
+    permissions: {}
+    steps:
+      - name: Download caller source
+        uses: actions/download-artifact@v4
+        with:
+          name: cw-source-${{ github.run_id }}-${{ github.run_attempt }}
+          path: workspaces/${{ needs.resolve.outputs['repository-name'] }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check out and install public workspace graph
+        id: workspaces
+        uses: quriospace/creator-workspace/.github/actions/prepare-workspaces@main
+        with:
+          primary: workspaces/${{ needs.resolve.outputs['repository-name'] }}
+
+      - name: Prepare command
+        id: prepare
+        working-directory: ${{ steps.workspaces.outputs.primary }}
+        env:
+          CW_CLI: ${{ github.workspace }}/${{ steps.workspaces.outputs.platform }}/packages/platform/cli/bin/cw.mjs
+          CW_COMMAND: ${{ needs.resolve.outputs.command }}
+          CW_EXECUTION_PROFILE: ${{ inputs.event-name == 'issue_comment' && 'preview' || 'production' }}
+        run: node "$CW_CLI" command prepare --text "$CW_COMMAND"
+
+      - name: Execute command
+        id: execute
+        working-directory: ${{ steps.workspaces.outputs.primary }}
+        env:
+          CW_CLI: ${{ github.workspace }}/${{ steps.workspaces.outputs.platform }}/packages/platform/cli/bin/cw.mjs
+          CW_COMMAND: ${{ needs.resolve.outputs.command }}
+          CW_RESULT_FILE: ${{ runner.temp }}/cw-command-result.json
+          CW_OUTPUT_DIR: .output
+          SOURCE_COMMIT: ${{ needs.resolve.outputs.sha }}
+          CW_EXECUTION_PROFILE: ${{ inputs.event-name == 'issue_comment' && 'preview' || 'production' }}
+          APP_BASE_URL: ${{ vars.APP_BASE_URL }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          IDENTITY_PROVIDER_URL: ${{ vars.SUPABASE_URL }}
+          IDENTITY_PROVIDER_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+          IDENTITY_COOKIE_DOMAIN: ${{ vars.IDENTITY_COOKIE_DOMAIN }}
+          IDENTITY_COOKIE_NAME: ${{ inputs.event-name == 'issue_comment' && 'cw_identity_preview' || 'cw_identity' }}
+          IDENTITY_ALLOWED_APP_ORIGINS: ${{ vars.IDENTITY_ALLOWED_APP_ORIGINS }}
+          IDENTITY_COOKIE_SECRET: ${{ secrets.IDENTITY_COOKIE_SECRET }}
+          TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
+          TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
+          TURNSTILE_SESSION_SECRET: ${{ secrets.TURNSTILE_SESSION_SECRET }}
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          DATA_DATABASE_URL: ${{ secrets.DATA_DATABASE_URL }}
+          IDENTITY_HUB_URL: ${{ vars.IDENTITY_HUB_URL }}
+          IDENTITY_HUB_HOST: ${{ vars.IDENTITY_HUB_HOST }}
+          AI_ENABLED: ${{ vars.AI_ENABLED || 'false' }}
+          AI_MODEL: ${{ vars.AI_MODEL || '@cf/meta/llama-3.1-8b-instruct-fast' }}
+          APP_CONFIG_IDENTITY_PROVIDER_URL: ${{ vars.SUPABASE_URL }}
+          APP_CONFIG_IDENTITY_PROVIDER_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+          APP_CONFIG_IDENTITY_TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
+          APP_CONFIG_IDENTITY_HUB_URL: ${{ vars.IDENTITY_HUB_URL }}
+        run: node "$CW_CLI" command execute --text "$CW_COMMAND"
+
+      - name: Verify diagnostics
+        id: diagnostics
+        if: always() && steps.prepare.outcome == 'success'
+        continue-on-error: true
+        working-directory: ${{ steps.workspaces.outputs.primary }}
+        env:
+          CW_CLI: ${{ github.workspace }}/${{ steps.workspaces.outputs.platform }}/packages/platform/cli/bin/cw.mjs
+        run: node "$CW_CLI" diagnostics verify --directory .output --report "$RUNNER_TEMP/cw-diagnostics-report.json"
+
+      - name: Upload command output
+        id: upload
+        if: always() && steps.prepare.outcome == 'success'
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: cw-output-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ steps.workspaces.outputs.primary }}/.output/
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 14
+
+      - name: Create command report
+        id: report
+        if: always()
+        uses: quriospace/creator-workspace/.github/actions/report-command@main
+        with:
+          command: ${{ needs.resolve.outputs.command }}
+          sha: ${{ needs.resolve.outputs.sha }}
+          result-file: ${{ runner.temp }}/cw-command-result.json
+          report-file: ${{ runner.temp }}/cw-command-report.json
+          prepare-outcome: ${{ steps.prepare.outcome }}
+          execute-outcome: ${{ steps.execute.outcome }}
+          diagnostics-outcome: ${{ steps.diagnostics.outcome }}
+          upload-outcome: ${{ steps.upload.outcome }}
+          workflow-run-url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+      - name: Transfer command report to publisher
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cw-report-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/cw-command-report.json
+          if-no-files-found: warn
+          retention-days: 1
+
+  publish:
+    needs: [resolve, execute]
+    if: always() && needs.resolve.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+      pull-requests: read
+    steps:
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Download command report
+        uses: actions/download-artifact@v4
+        with:
+          name: cw-report-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}
+
+      - name: Publish command result
+        uses: quriospace/creator-workspace/.github/actions/publish-command@main
+        with:
+          report-file: ${{ runner.temp }}/cw-command-report.json
+          pr-number: ${{ needs.resolve.outputs['pr-number'] }}
+          sha: ${{ needs.resolve.outputs.sha }}
+          token: ${{ secrets.GITHUB_TOKEN }}

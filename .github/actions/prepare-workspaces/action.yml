@@ -1,0 +1,21 @@
+name: Prepare Creator Workspace graph
+description: Check out public registered workspaces and install each dependency graph without lifecycle scripts.
+inputs:
+  primary:
+    description: Caller workspace path relative to GITHUB_WORKSPACE.
+    required: true
+outputs:
+  primary:
+    description: Absolute path to the caller workspace.
+    value: ${{ steps.prepare.outputs.primary }}
+  platform:
+    description: Relative path to the Creator Workspace platform workspace.
+    value: ${{ steps.prepare.outputs.platform }}
+runs:
+  using: composite
+  steps:
+    - id: prepare
+      shell: bash
+      env:
+        PRIMARY: ${{ inputs.primary }}
+      run: node "${{ github.action_path }}/index.mjs"
