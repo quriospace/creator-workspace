@@ -136,12 +136,12 @@ test("cw command execution never injects root tests", () => {
   assert.doesNotMatch(workflow(), /root-tests|ROOT_TEST_OUTCOME|npm test/);
 });
 
-test("npm script workflow is isolated from deployment credentials", () => {
+test("npm command workflow is isolated from deployment credentials", () => {
   assert.match(npmWorkflow(), /permissions: \{\}/);
   assert.doesNotMatch(npmWorkflow(), /environment:|CLOUDFLARE_|SUPABASE_|IDENTITY_COOKIE_SECRET/);
   const runner = source(".github/actions/run-npm-command/index.mjs");
-  assert.match(runner, /Object.hasOwn\(manifest.scripts, script\)/);
-  assert.match(runner, /spawnSync\("npm", \["run", script\]/);
+  assert.match(runner, /Object.hasOwn\(manifest.scripts, command\)/);
+  assert.match(runner, /spawnSync\("npm", \["run", command\]/);
   assert.match(runner, /--ignore-scripts/);
   assert.doesNotMatch(runner, /shell:\s*true|exec\(|eval\(/);
 });

@@ -1,4 +1,4 @@
-name: Execute repository npm script
+name: Execute repository npm command
 on:
   workflow_call:
     inputs:
@@ -26,7 +26,7 @@ jobs:
     outputs:
       sha: ${{ steps.target.outputs.sha }}
       pr-number: ${{ steps.target.outputs['pr-number'] }}
-      script: ${{ steps.target.outputs.command }}
+      command: ${{ steps.target.outputs.command }}
     steps:
       - uses: actions/setup-node@v4
         with:
@@ -68,7 +68,7 @@ jobs:
       - id: npm
         uses: quriospace/creator-workspace/.github/actions/run-npm-command@main
         with:
-          script: ${{ needs.resolve.outputs.script }}
+          command: ${{ needs.resolve.outputs.command }}
           working-directory: ${{ github.workspace }}/workspace-source
           report-file: ${{ runner.temp }}/npm-command-report.json
           sha: ${{ needs.resolve.outputs.sha }}
