@@ -29,14 +29,18 @@ async function checkoutWorkspace(source, target) {
   if (!source.repository || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(source.repository)) {
     throw new Error("Remote workspace requires a valid owner/repository value.");
   }
-  if (!/^[0-9a-f]{40}$/i.test(source.ref || "")) {
-    throw new Error("Remote workspace requires a full 40-character commit SHA.");
+  const followsMain = source.ref === "main";
+  if (!followsMain && !/^[0-9a-f]{40}$/i.test(source.ref || "")) {
+    throw new Error("Remote workspace ref must be main or a full 40-character commit SHA.");
   }
 
   // Public source repositories can be cloned anonymously. Do not pass GITHUB_TOKEN
   // or any other workflow credential into Git or workspace-controlled processes.
-  run("git", ["clone", "--no-checkout", "https://github.com/" + source.repository + ".git", target]);
-  run("git", ["checkout", "--detach", source.ref], { cwd: target });
+  const cloneArgs = ["clone", "--no-checkout"];
+  if (followsMain) cloneArgs.push("--depth", "1", "--branch", "main");
+  cloneArgs.push("https://github.com/" + source.repository + ".git", target);
+  run("git", cloneArgs);
+  run("git", ["checkout", "--detach", followsMain ? "FETCH_HEAD" : source.ref], { cwd: target });
 }
 
 await mkdir(workspacesRoot, { recursive: true });

@@ -32,7 +32,7 @@ All actions in token-bearing jobs must remain trusted and reviewed. Do not add u
 
 The resolver job checks out the exact resolved caller SHA and transfers the source without its `.git` directory. The execution job consumes that artifact as untrusted source, not as workflow/action definitions. The diagnostics output artifact and command report are transferred separately; only the publisher job can use the GitHub write token.
 
-The pinned Creator Workspace checkout beneath `workspaces/` remains a runtime dependency for its CLI and platform packages. It is separate from loading reusable workflow and composite-action definitions.
+The Creator Workspace checkout beneath `workspaces/` follows `main` and remains a runtime dependency for its current CLI and platform packages. It is separate from loading reusable workflow and composite-action definitions.
 
 ## Private repository transition
 
