@@ -100,3 +100,14 @@ Changes to the CLI and operation packages must preserve these invariants:
 5. Keep artifact output and integrity metadata at the application's existing configured locations.
 6. Keep `--all` scoped to all applications discovered across the registered-workspace graph.
 7. Preserve each workspace's independent dependency installation and package-validation boundary.
+
+
+## Platform command lifecycle entry point
+
+Automation invokes one platform-owned command lifecycle entry point:
+
+`cw command run --text "cw ..."`
+
+The platform CLI performs command preflight, executes the requested operation, finalizes captured observability output and verifies diagnostics. It reports preparation, execution and diagnostics outcomes through the caller-provided GitHub step output file when present. GitHub remains responsible for provisioning the runner, selecting the protected Environment, supplying credentials, transferring source/output artifacts and publishing the command report. These are GitHub integration concerns, not application lifecycle policy.
+
+Registered workspace source checkout remains a runner integration responsibility because it requires Git transport and the trusted workflow context. Once sources are present, the platform registry validates the workspace graph and the platform CLI applies dependency-installation policy independently to each workspace. The GitHub action only bootstraps the Creator Workspace CLI dependencies so platform-owned preparation can run.

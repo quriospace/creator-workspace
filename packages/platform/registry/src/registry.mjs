@@ -26,7 +26,7 @@ async function isRealDirectory(directory) {
 }
 
 /** Resolve the declared workspace graph. References are relative to the declaring workspace. */
-async function discoverWorkspaceRoots({ workspaceRoot = process.cwd(), applicationRoots } = {}) {
+export async function discoverWorkspaceRoots({ workspaceRoot = process.cwd(), applicationRoots } = {}) {
   const requestedRoot = path.resolve(workspaceRoot);
   if (!await isRealDirectory(requestedRoot)) throw new Error("Workspace root must be an existing real directory.");
   const primaryRoot = await realpath(requestedRoot);

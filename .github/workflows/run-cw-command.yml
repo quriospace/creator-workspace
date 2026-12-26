@@ -91,16 +91,7 @@ jobs:
         with:
           primary: workspaces/${{ needs.resolve.outputs['repository-name'] }}
 
-      - name: Prepare command
-        id: prepare
-        working-directory: ${{ steps.workspaces.outputs.primary }}
-        env:
-          CW_CLI: ${{ github.workspace }}/${{ steps.workspaces.outputs.platform }}/packages/platform/cli/bin/cw.mjs
-          CW_COMMAND: ${{ needs.resolve.outputs.command }}
-          CW_EXECUTION_PROFILE: ${{ inputs.event-name == 'issue_comment' && 'preview' || 'production' }}
-        run: node "$CW_CLI" command prepare --text "$CW_COMMAND"
-
-      - name: Execute command
+      - name: Run command lifecycle
         id: execute
         working-directory: ${{ steps.workspaces.outputs.primary }}
         env:
@@ -108,6 +99,7 @@ jobs:
           CW_COMMAND: ${{ needs.resolve.outputs.command }}
           CW_RESULT_FILE: ${{ runner.temp }}/cw-command-result.json
           CW_OUTPUT_DIR: .output
+          CW_DIAGNOSTICS_REPORT: ${{ runner.temp }}/cw-diagnostics-report.json
           SOURCE_COMMIT: ${{ needs.resolve.outputs.sha }}
           CW_EXECUTION_PROFILE: ${{ inputs.event-name == 'issue_comment' && 'preview' || 'production' }}
           APP_BASE_URL: ${{ vars.APP_BASE_URL }}
@@ -134,20 +126,11 @@ jobs:
           APP_CONFIG_IDENTITY_PROVIDER_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
           APP_CONFIG_IDENTITY_TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
           APP_CONFIG_IDENTITY_HUB_URL: ${{ vars.IDENTITY_HUB_URL }}
-        run: node "$CW_CLI" command execute --text "$CW_COMMAND"
-
-      - name: Verify diagnostics
-        id: diagnostics
-        if: always() && steps.prepare.outcome == 'success'
-        continue-on-error: true
-        working-directory: ${{ steps.workspaces.outputs.primary }}
-        env:
-          CW_CLI: ${{ github.workspace }}/${{ steps.workspaces.outputs.platform }}/packages/platform/cli/bin/cw.mjs
-        run: node "$CW_CLI" diagnostics verify --directory .output --report "$RUNNER_TEMP/cw-diagnostics-report.json"
+        run: node "$CW_CLI" command run --text "$CW_COMMAND"
 
       - name: Upload command output
         id: upload
-        if: always() && steps.prepare.outcome == 'success'
+        if: always() && steps.execute.outputs['prepare-outcome'] == 'success'
         continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
@@ -166,9 +149,9 @@ jobs:
           sha: ${{ needs.resolve.outputs.sha }}
           result-file: ${{ runner.temp }}/cw-command-result.json
           report-file: ${{ runner.temp }}/cw-command-report.json
-          prepare-outcome: ${{ steps.prepare.outcome }}
-          execute-outcome: ${{ steps.execute.outcome }}
-          diagnostics-outcome: ${{ steps.diagnostics.outcome }}
+          prepare-outcome: ${{ steps.execute.outputs['prepare-outcome'] }}
+          execute-outcome: ${{ steps.execute.outputs['execute-outcome'] }}
+          diagnostics-outcome: ${{ steps.execute.outputs['diagnostics-outcome'] }}
           upload-outcome: ${{ steps.upload.outcome }}
           workflow-run-url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
 

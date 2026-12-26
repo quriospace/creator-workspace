@@ -64,7 +64,11 @@ test("composite actions provide orchestration without a separate platform-script
   assert.ok(preparation.includes("if (await pathExists(target)) {"));
   assert.ok(preparation.includes("Remote workspace target already exists; refusing to trust pre-existing contents:"));
   assert.match(preparation, /const trustedRemoteCheckouts = new Map\(\)/);
-  assert.match(preparation, /const parent = await realpath\(path\.dirname\(target\)\)/);
+  assert.match(preparation, /ensureSafeDirectory\(path\.dirname\(target\), workspacesBoundary\)/);
+  const pathSafety = source(".github/actions/prepare-workspaces/path-safety.mjs");
+  assert.match(pathSafety, /await lstat\(current\)/);
+  assert.match(pathSafety, /await realpath\(current\)/);
+  assert.match(pathSafety, /await mkdir\(current\)/);
   assert.doesNotMatch(source(".github/actions/prepare-workspaces/action.yml"), /GITHUB_TOKEN|CREATOR_WORKSPACE_READ_TOKEN/);
 });
 
@@ -116,7 +120,8 @@ test("pinned workspace commits reachable only from non-default branches are fetc
 
 test("diagnostics verification is a platform CLI command and artifact retention remains native", () => {
   const command = workflow();
-  assert.match(command, /diagnostics verify --directory \.output/);
+  assert.match(command, /command run --text "\$CW_COMMAND"/);
+  assert.doesNotMatch(command, /diagnostics verify --directory \.output/);
   assert.match(command, /actions\/upload-artifact@v4/);
   assert.match(command, /continue-on-error: true/);
   assert.match(command, /include-hidden-files: true/);
@@ -137,7 +142,10 @@ test("GitHub tokens are confined to trusted resolution and publishing actions", 
   assert.equal(command.split("token: ${{ secrets.GITHUB_TOKEN }}").length - 1, 2);
   assert.ok(source(".github/actions/resolve-command/action.yml").includes("GITHUB_TOKEN: ${{ inputs.token }}"));
   assert.ok(source(".github/actions/publish-command/action.yml").includes("GITHUB_TOKEN: ${{ inputs.token }}"));
-  assert.match(source(".github/actions/prepare-workspaces/index.mjs"), /--ignore-scripts/);
+  assert.match(source(".github/actions/prepare-workspaces/index.mjs"), /bootstrapArgs/);
+  assert.match(source(".github/actions/prepare-workspaces/index.mjs"), /"workspaces",\s*"prepare"/);
+  assert.match(source("packages/platform/cli/src/commands/workspaces.mjs"), /--ignore-scripts/);
+  assert.match(source("packages/platform/cli/src/commands/workspaces.mjs"), /discoverWorkspaceRoots/);
   assert.doesNotMatch(command, /secrets\.inherit/);
 });
 test("command report separates operation success from diagnostics retention", async () => {
@@ -223,8 +231,7 @@ test("the CLI diagnostics command verifies captured output without GitHub creden
   };
 
   try {
-    invoke(["command", "prepare", "--text", commandText]);
-    invoke(["command", "execute", "--text", commandText]);
+    invoke(["command", "run", "--text", commandText]);
     const operationResult = JSON.parse(await readFile(resultFile, "utf8"));
     assert.equal(operationResult.contractsOnly, true);
     assert.ok(Array.isArray(operationResult.packages));

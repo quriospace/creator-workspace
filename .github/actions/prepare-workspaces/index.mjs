@@ -1,13 +1,15 @@
 import { existsSync } from "node:fs";
-import { appendFile, lstat, mkdir, readFile, realpath } from "node:fs/promises";
+import { appendFile, lstat, readFile, realpath } from "node:fs/promises";
+import { ensureSafeDirectory, isWithinPath } from "./path-safety.mjs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 
-const root = process.env.GITHUB_WORKSPACE;
+const root = await realpath(process.env.GITHUB_WORKSPACE);
 const workspacesRoot = path.join(root, "workspaces");
-const primary = path.resolve(root, process.env.PRIMARY);
-const isInsideWorkspaces = directory =>
-  directory === workspacesRoot || directory.startsWith(workspacesRoot + path.sep);
+await ensureSafeDirectory(workspacesRoot, root);
+const workspacesBoundary = await realpath(workspacesRoot);
+const isInsideWorkspaces = directory => isWithinPath(directory, workspacesBoundary);
+const primary = await realpath(path.resolve(root, process.env.PRIMARY));
 
 async function pathExists(directory) {
   try { await lstat(directory); return true; }
@@ -60,7 +62,6 @@ async function checkoutWorkspace(source, target) {
   }
 }
 
-await mkdir(workspacesRoot, { recursive: true });
 if (!isInsideWorkspaces(primary)) throw new Error("Caller workspace must be under root/workspaces.");
 
 const queue = [primary];
@@ -93,9 +94,7 @@ while (queue.length) {
         }
       } else {
         if (target === workspacesRoot) throw new Error("Remote workspace target cannot be the workspaces root.");
-        await mkdir(path.dirname(target), { recursive: true });
-        const parent = await realpath(path.dirname(target));
-        if (!isInsideWorkspaces(parent)) throw new Error("Remote workspace parent escaped root/workspaces.");
+        await ensureSafeDirectory(path.dirname(target), workspacesBoundary);
         if (await pathExists(target)) {
           throw new Error("Remote workspace target already exists; refusing to trust pre-existing contents: " + target);
         }
@@ -111,20 +110,24 @@ while (queue.length) {
   }
 }
 
-for (const directory of workspaceRoots) {
-  const hasLockfile = existsSync(path.join(directory, "package-lock.json"));
-  const args = hasLockfile
-    ? ["ci", "--ignore-scripts", "--no-audit", "--no-fund"]
-    : ["install", "--ignore-scripts", "--no-audit", "--no-fund", "--package-lock=false"];
-  run("npm", args, { cwd: directory, inherit: true });
-}
-
 let platform = "";
 for (const directory of workspaceRoots) {
   const manifest = await readManifest(directory);
   if (manifest.name === "creator-workspace") platform = directory;
 }
 if (!platform) throw new Error("Register creator-workspace in the workspace graph.");
+
+// Bootstrap the platform CLI; it owns graph validation and dependency installation.
+const platformLockfile = existsSync(path.join(platform, "package-lock.json"));
+const bootstrapArgs = platformLockfile
+  ? ["ci", "--ignore-scripts", "--no-audit", "--no-fund"]
+  : ["install", "--ignore-scripts", "--no-audit", "--no-fund", "--package-lock=false"];
+run("npm", bootstrapArgs, { cwd: platform, inherit: true });
+run(process.execPath, [
+  path.join(platform, "packages/platform/cli/bin/cw.mjs"),
+  "workspaces",
+  "prepare"
+], { cwd: primary, inherit: true });
 
 await appendFile(
   process.env.GITHUB_OUTPUT,

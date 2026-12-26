@@ -2,7 +2,7 @@ export function parseArguments(argv) {
   const values = [...argv];
   const command = values.shift();
   let mode;
-  if (["apps", "migrate", "validate", "diagnostics"].includes(command)) {
+  if (["apps", "migrate", "validate", "diagnostics", "workspaces"].includes(command)) {
     mode = values[0] && !values[0].startsWith("--") ? values.shift() : undefined;
   }
   if (command === "workflow") {
@@ -33,6 +33,7 @@ export function parseArguments(argv) {
   const allowed = {
     apps: mode === "list" ? ["json", "output-dir"] : mode === "resolve" ? ["app", "json", "require-migrations", "output-dir"] : null,
     diagnostics: ["directory", "report"],
+    workspaces: mode === "prepare" ? [] : null,
     validate: ["group", "package", "contracts-only", "json", "skip-dependents", "result-file", "env-file", "output-dir"],
     build: ["app", "all", "json", "result-file", "env-file", "output-dir"],
     test: ["app", "all", "json", "result-file", "env-file", "output-dir"],
@@ -61,6 +62,9 @@ export function parseArguments(argv) {
   }
   if (command === "diagnostics" && mode !== "verify") {
     throw new Error("Diagnostics command must be verify.");
+  }
+  if (command === "workspaces" && mode !== "prepare") {
+    throw new Error("Workspace command must be prepare.");
   }
   if (command === "apps" && mode === "resolve" && !options.app) {
     throw new Error("Application resolution requires --app.");
