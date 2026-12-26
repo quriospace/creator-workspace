@@ -70,8 +70,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - id: npm
-        uses: quriospace/creator-workspace/.github/actions/run-npm-command@main
+      - uses: quriospace/creator-workspace/.github/actions/run-npm-command@main
         with:
           command: ${{ needs.resolve.outputs.command }}
           working-directory: ${{ github.workspace }}/workspace-source
