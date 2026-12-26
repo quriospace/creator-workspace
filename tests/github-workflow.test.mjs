@@ -216,7 +216,8 @@ test("the CLI diagnostics command verifies captured output without GitHub creden
     CI: "true",
     GITHUB_ACTIONS: "true",
     SOURCE_COMMIT: "workflow-e2e-test",
-    CW_RESULT_FILE: resultFile
+    CW_RESULT_FILE: resultFile,
+    CW_DIAGNOSTICS_REPORT: reportFile
   };
   const invoke = args => {
     const result = spawnSync(process.execPath, [cli, ...args], {
