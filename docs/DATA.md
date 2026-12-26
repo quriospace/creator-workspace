@@ -32,7 +32,7 @@ DATA_DATABASE_URL='postgresql://…' cw workflow migrate apply --app idea-garden
 
 Plan is read-only. Apply serializes concurrent runs with a PostgreSQL advisory lock, applies each migration transactionally and records SHA-256 checksums. It rejects changed applied migrations and applied migrations missing from source. Never edit a migration after it has been applied; add a new migration instead.
 
-For GitHub Actions dispatch, environment selection, confirmations and Production approval, follow [GitHub Actions operations](../governance/GITHUB_WORKFLOW.md). For the CLI operation result and provider execution contract, see [Platform operations](PLATFORM_OPERATIONS.md).
+For GitHub Actions dispatch, environment selection, confirmations and Production approval, follow [GitHub Actions operations](GITHUB_WORKFLOWS.md). For the CLI operation result and provider execution contract, see [Platform operations](PLATFORM_OPERATIONS.md).
 
 ## Identity
 
