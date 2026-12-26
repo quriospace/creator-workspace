@@ -44,8 +44,8 @@ function validateWorkspaces(value) {
     const revision = entry.ref;
     if (repository !== undefined || revision !== undefined) {
       if (typeof repository !== "string" || !(repository.split("/").length === 2 && repository.split("/").every(part => /^[A-Za-z0-9_.-]+$/.test(part))) ||
-          typeof revision !== "string" || !/^[0-9a-f]{40}$/i.test(revision)) {
-        throw new TypeError("Workspace source objects must provide a repository and full 40-character commit ref.");
+          typeof revision !== "string" || !(revision === "main" || /^[0-9a-f]{40}$/i.test(revision))) {
+        throw new TypeError("Workspace source objects must provide a repository and either the main branch or a full 40-character commit ref.");
       }
     }
     return Object.freeze({

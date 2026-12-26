@@ -10,7 +10,7 @@ import {
   WORKSPACE_CONTRACT_VERSION
 } from "../src/index.mjs";
 
-test("workspace manifest supports local paths and pinned external workspace sources", () => {
+test("workspace manifest supports local paths, branch-following and pinned external workspace sources", () => {
   const workspace = validateWorkspaceManifest({
     name: "example-workspace",
     creatorWorkspace: {
@@ -20,6 +20,11 @@ test("workspace manifest supports local paths and pinned external workspace sour
         {
           path: "../creator-workspace",
           repository: "quriospace/creator-workspace",
+          ref: "main"
+        },
+        {
+          path: "../pinned-workspace",
+          repository: "quriospace/pinned-workspace",
           ref: "a".repeat(40)
         }
       ],
@@ -30,6 +35,11 @@ test("workspace manifest supports local paths and pinned external workspace sour
   assert.deepEqual(workspace.workspaces[1], {
     path: "../creator-workspace",
     repository: "quriospace/creator-workspace",
+    ref: "main"
+  });
+  assert.deepEqual(workspace.workspaces[2], {
+    path: "../pinned-workspace",
+    repository: "quriospace/pinned-workspace",
     ref: "a".repeat(40)
   });
   assert.deepEqual(workspace.applications.roots, ["apps", "products"]);
@@ -48,7 +58,7 @@ test("workspace manifest rejects unsupported versions, unsafe paths and invalid 
   assert.throws(() => validateWorkspaceManifest({ creatorWorkspace: { contractVersion: 1, applications: { roots: ["../outside"] } } }), /relative path/);
   assert.throws(() => validateWorkspaceManifest({ creatorWorkspace: { contractVersion: 1, workspaces: ["../shared", "../shared"] } }), /duplicate paths/);
   assert.throws(() => validateWorkspaceManifest({ creatorWorkspace: { contractVersion: 1, workspaces: ["/absolute"] } }), /relative path/);
-  assert.throws(() => validateWorkspaceManifest({ creatorWorkspace: { contractVersion: 1, workspaces: [{ path: "../platform", repository: "quriospace/creator-workspace", ref: "main" }] } }), /full 40-character/);
+  assert.throws(() => validateWorkspaceManifest({ creatorWorkspace: { contractVersion: 1, workspaces: [{ path: "../platform", repository: "quriospace/creator-workspace", ref: "next" }] } }), /main branch or a full 40-character/);
 });
 
 test("workspace reader loads creatorWorkspace from the root package.json", async () => {
