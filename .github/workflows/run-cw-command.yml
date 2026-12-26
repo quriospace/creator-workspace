@@ -140,19 +140,29 @@ jobs:
           include-hidden-files: true
           retention-days: 14
 
-      - name: Create execution report
-        id: report
+      - name: Create Creator Workspace report
+        id: cw-report
         if: always()
-        uses: quriospace/creator-workspace/.github/actions/create-report@main
+        uses: quriospace/creator-workspace/.github/actions/create-cw-report@main
         with:
           command: ${{ needs.resolve.outputs.command }}
           sha: ${{ needs.resolve.outputs.sha }}
           result-file: ${{ runner.temp }}/cw-command-result.json
-          report-file: ${{ runner.temp }}/cw-command-report.json
+          report-data-file: ${{ runner.temp }}/cw-command-data.json
           prepare-outcome: ${{ steps.execute.outputs['prepare-outcome'] }}
           execute-outcome: ${{ steps.execute.outputs['execute-outcome'] }}
           diagnostics-outcome: ${{ steps.execute.outputs['diagnostics-outcome'] }}
           upload-outcome: ${{ steps.upload.outcome }}
+          workflow-run-url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+      - name: Normalize execution report
+        id: report
+        if: always()
+        uses: quriospace/creator-workspace/.github/actions/create-report@main
+        with:
+          report-data-file: ${{ runner.temp }}/cw-command-data.json
+          report-file: ${{ runner.temp }}/cw-command-report.json
+          sha: ${{ needs.resolve.outputs.sha }}
           workflow-run-url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
 
       - name: Transfer command report to publisher

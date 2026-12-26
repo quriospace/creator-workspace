@@ -78,7 +78,6 @@ jobs:
         with:
           report-data-file: ${{ runner.temp }}/npm-command-data.json
           report-file: ${{ runner.temp }}/npm-command-report.json
-          command: ${{ needs.resolve.outputs.command }}
           sha: ${{ needs.resolve.outputs.sha }}
           workflow-run-url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
       - if: always()

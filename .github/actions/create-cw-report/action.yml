@@ -1,0 +1,50 @@
+name: Create Creator Workspace report
+description: Interpret Creator Workspace lifecycle outcomes and produce a shared-contract report.
+inputs:
+  report-data-file:
+    required: true
+    description: Output report JSON path using the shared report contract.
+  command:
+    required: false
+    description: Requested Creator Workspace command.
+  sha:
+    required: false
+    description: Executed source revision.
+  result-file:
+    required: false
+    description: Creator Workspace operation result JSON path.
+  prepare-outcome:
+    required: false
+    description: Creator Workspace preparation step outcome.
+  execute-outcome:
+    required: false
+    description: Creator Workspace execution step outcome.
+  diagnostics-outcome:
+    required: false
+    description: Creator Workspace diagnostics verification outcome.
+  upload-outcome:
+    required: false
+    description: Creator Workspace diagnostics artifact upload outcome.
+  workflow-run-url:
+    required: false
+    description: Workflow run URL.
+outputs:
+  success:
+    description: Whether the Creator Workspace operation succeeded.
+    value: ${{ steps.report.outputs.success }}
+runs:
+  using: composite
+  steps:
+    - id: report
+      shell: bash
+      env:
+        COMMAND_TEXT: ${{ inputs.command }}
+        SHA: ${{ inputs.sha }}
+        RESULT_FILE: ${{ inputs.result-file }}
+        REPORT_DATA_FILE: ${{ inputs.report-data-file }}
+        PREPARE_OUTCOME: ${{ inputs.prepare-outcome }}
+        EXECUTE_OUTCOME: ${{ inputs.execute-outcome }}
+        DIAGNOSTICS_OUTCOME: ${{ inputs.diagnostics-outcome }}
+        UPLOAD_OUTCOME: ${{ inputs.upload-outcome }}
+        WORKFLOW_RUN_URL: ${{ inputs.workflow-run-url }}
+      run: node "${{ github.action_path }}/index.mjs"

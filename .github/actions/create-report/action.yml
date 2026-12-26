@@ -1,39 +1,21 @@
 name: Create execution report
-description: Normalize command-family outcomes into the shared report contract.
+description: Validate and normalize an execution report using the shared report contract.
 inputs:
+  report-data-file:
+    required: true
+    description: Input report JSON path.
   report-file:
     required: true
-    description: Output report JSON path.
-  report-data-file:
-    required: false
-    description: Optional prebuilt report using the shared report contract.
-  command:
-    required: false
-    description: Requested command; used by the Creator Workspace report adapter.
+    description: Normalized output report JSON path.
   sha:
     required: false
     description: Executed source revision.
-  result-file:
-    required: false
-    description: Creator Workspace operation result JSON path.
-  prepare-outcome:
-    required: false
-    description: Creator Workspace preparation step outcome.
-  execute-outcome:
-    required: false
-    description: Creator Workspace execution step outcome.
-  diagnostics-outcome:
-    required: false
-    description: Creator Workspace diagnostics verification outcome.
-  upload-outcome:
-    required: false
-    description: Creator Workspace diagnostics artifact upload outcome.
   workflow-run-url:
     required: false
     description: Workflow run URL.
 outputs:
   success:
-    description: Whether the requested operation succeeded.
+    description: Whether the execution succeeded.
     value: ${{ steps.report.outputs.success }}
 runs:
   using: composite
@@ -42,13 +24,7 @@ runs:
       shell: bash
       env:
         REPORT_DATA_FILE: ${{ inputs.report-data-file }}
-        COMMAND_TEXT: ${{ inputs.command }}
-        SHA: ${{ inputs.sha }}
-        RESULT_FILE: ${{ inputs.result-file }}
         REPORT_FILE: ${{ inputs.report-file }}
-        PREPARE_OUTCOME: ${{ inputs.prepare-outcome }}
-        EXECUTE_OUTCOME: ${{ inputs.execute-outcome }}
-        DIAGNOSTICS_OUTCOME: ${{ inputs.diagnostics-outcome }}
-        UPLOAD_OUTCOME: ${{ inputs.upload-outcome }}
+        SHA: ${{ inputs.sha }}
         WORKFLOW_RUN_URL: ${{ inputs.workflow-run-url }}
       run: node "${{ github.action_path }}/index.mjs"
