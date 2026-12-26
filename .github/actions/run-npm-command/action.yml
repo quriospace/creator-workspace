@@ -1,0 +1,21 @@
+name: Run a declared root npm command
+description: Install dependencies without lifecycle scripts and run one named command declared in the caller root package.json.
+inputs:
+  command:
+    required: true
+  working-directory:
+    required: true
+  sha:
+    required: true
+  report-file:
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        NPM_COMMAND: ${{ inputs.command }}
+        WORKING_DIRECTORY: ${{ inputs.working-directory }}
+        SHA: ${{ inputs.sha }}
+        REPORT_FILE: ${{ inputs.report-file }}
+      run: node "${{ github.action_path }}/index.mjs"
