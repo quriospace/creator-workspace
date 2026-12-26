@@ -91,12 +91,6 @@ jobs:
         with:
           primary: workspaces/${{ needs.resolve.outputs['repository-name'] }}
 
-      - name: Run root integration tests for repository validation
-        id: root-tests
-        if: needs.resolve.outputs.repository-name == 'creator-workspace' && startsWith(needs.resolve.outputs.command, 'cw validate packages')
-        working-directory: ${{ steps.workspaces.outputs.primary }}
-        run: npm test
-
       - name: Run command lifecycle
         id: execute
         working-directory: ${{ steps.workspaces.outputs.primary }}

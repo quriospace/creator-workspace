@@ -2,8 +2,12 @@ name: Resolve Creator Workspace command
 description: Authorize the PR commenter and resolve the exact caller revision.
 inputs:
   command:
-    description: Requested cw command.
+    description: Requested command text.
     required: true
+  command-type:
+    description: Command family (cw or npm-script).
+    required: false
+    default: cw
   event-name:
     description: GitHub event name.
     required: true
@@ -29,7 +33,7 @@ outputs:
     description: Caller repository name.
     value: ${{ steps.resolve.outputs['repository-name'] }}
   command:
-    description: Normalized cw command.
+    description: Normalized command or npm script name.
     value: ${{ steps.resolve.outputs.command }}
 runs:
   using: composite
@@ -38,6 +42,7 @@ runs:
       shell: bash
       env:
         COMMAND: ${{ inputs.command }}
+        COMMAND_TYPE: ${{ inputs.command-type }}
         EVENT_NAME: ${{ inputs.event-name }}
         PR_NUMBER: ${{ inputs.pr-number }}
         ASSOCIATION: ${{ inputs.comment-author-association }}

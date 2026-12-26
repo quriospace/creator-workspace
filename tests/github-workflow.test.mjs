@@ -11,14 +11,21 @@ import { createCommandReport } from "../.github/actions/report-command/index.mjs
 const root = path.resolve(import.meta.dirname, "..");
 const source = file => readFileSync(path.join(root, file), "utf8");
 const workflow = () => source(".github/workflows/run-cw-command.yml");
-const caller = () => source(".github/workflows/cw-command.yml");
+const issueComment = () => source(".github/workflows/issue-comment.yml");
+const dispatch = () => source(".github/workflows/workflow-dispatch.yml");
+const npmWorkflow = () => source(".github/workflows/run-npm-command.yml");
 
 test("the platform workflow is reusable and the platform trigger calls the current reusable workflow", async () => {
   const files = (await (await import("node:fs/promises")).readdir(path.join(root, ".github/workflows"))).filter(file => /\.ya?ml$/.test(file)).sort();
-  assert.deepEqual(files, ["cw-command.yml", "run-cw-command.yml"]);
-  assert.match(caller(), /issue_comment:/);
-  assert.match(caller(), /workflow_dispatch:/);
-  assert.match(caller(), /uses: quriospace\/creator-workspace\/\.github\/workflows\/run-cw-command\.yml@main/);
+  assert.deepEqual(files, ["issue-comment.yml", "run-cw-command.yml", "run-npm-command.yml", "workflow-dispatch.yml"]);
+  assert.match(issueComment(), /issue_comment:/);
+  assert.doesNotMatch(issueComment(), /workflow_dispatch:/);
+  assert.match(dispatch(), /workflow_dispatch:/);
+  assert.doesNotMatch(dispatch(), /issue_comment:/);
+  assert.match(issueComment(), /run-cw-command\.yml@main/);
+  assert.match(issueComment(), /run-npm-command\.yml@main/);
+  assert.match(dispatch(), /run-cw-command\.yml@main/);
+  assert.match(dispatch(), /run-npm-command\.yml@main/);
   assert.match(workflow(), /workflow_call:/);
   assert.doesNotMatch(workflow(), /^  (?:push|pull_request):/m);
 });
@@ -125,17 +132,18 @@ test("pinned workspace commits reachable only from non-default branches are fetc
   }
 });
 
-test("root integration tests run only for Creator Workspace validation and without deployment credentials", () => {
-  const command = workflow();
-  const start = command.indexOf("      - name: Run root integration tests for repository validation");
-  const end = command.indexOf("      - name: Run command lifecycle", start);
-  assert.ok(start >= 0 && end > start);
-  const step = command.slice(start, end);
-  assert.match(step, /repository-name == 'creator-workspace'/);
-  assert.match(step, /startsWith\(needs\.resolve\.outputs\.command, 'cw validate packages'\)/);
-  assert.match(step, /working-directory: \$\{\{ steps\.workspaces\.outputs\.primary \}\}/);
-  assert.match(step, /run: npm test/);
-  assert.doesNotMatch(step, /secrets\.|CLOUDFLARE_|SUPABASE_|IDENTITY_COOKIE_SECRET/);
+test("cw command execution never injects root tests", () => {
+  assert.doesNotMatch(workflow(), /root-tests|ROOT_TEST_OUTCOME|npm test|root-test-outcome/);
+});
+
+test("npm script workflow is isolated from deployment credentials", () => {
+  assert.match(npmWorkflow(), /permissions: \\{\\}/);
+  assert.doesNotMatch(npmWorkflow(), /environment:|CLOUDFLARE_|SUPABASE_|IDENTITY_COOKIE_SECRET/);
+  const runner = source(".github/actions/run-npm-script/index.mjs");
+  assert.match(runner, /Object.hasOwn\\(manifest.scripts, script\\)/);
+  assert.match(runner, /spawnSync\\("npm", \\["run", script\\]/);
+  assert.match(runner, /--ignore-scripts/);
+  assert.doesNotMatch(runner, /shell:\\s*true|exec\\(|eval\\(/);
 });
 
 test("diagnostics verification is a platform CLI command and artifact retention remains native", () => {
@@ -182,19 +190,6 @@ test("command report separates operation success from diagnostics retention", as
   assert.equal(report.diagnostics.artifactUploaded, false);
   assert.ok(report.lines.includes("Command result: success"));
   assert.ok(report.lines.includes("Diagnostics verification: failure"));
-});
-
-test("command reporting fails when required root integration tests fail", async () => {
-  const report = await createCommandReport({
-    COMMAND_TEXT: "cw validate packages",
-    PREPARE_OUTCOME: "success",
-    EXECUTE_OUTCOME: "skipped",
-    ROOT_TEST_OUTCOME: "failure",
-    DIAGNOSTICS_OUTCOME: "skipped",
-    UPLOAD_OUTCOME: "skipped"
-  });
-  assert.equal(report.success, false);
-  assert.ok(report.lines.includes("Root integration tests: failure"));
 });
 
 test("command reporting accepts application-list results without operation status and enforces operation results", async () => {

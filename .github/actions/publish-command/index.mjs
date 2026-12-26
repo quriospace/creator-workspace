@@ -35,7 +35,7 @@ if (process.env.PR_NUMBER) {
   lines.push("PR HEAD changed during execution: " + (pullRequest.head.sha !== process.env.SHA ? "yes" : "no"));
 }
 
-const heading = "cw command " + (report.success ? "succeeded" : "failed");
+const heading = (report.title || "cw command") + " " + (report.success ? "succeeded" : "failed");
 const markdown = ["## " + heading, "", ...lines.map(line => "- " + line), ""].join("\n");
 await appendFile(required("GITHUB_STEP_SUMMARY"), markdown);
 

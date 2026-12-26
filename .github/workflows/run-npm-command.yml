@@ -1,0 +1,102 @@
+name: Execute repository npm script
+on:
+  workflow_call:
+    inputs:
+      command:
+        required: true
+        type: string
+      event-name:
+        required: true
+        type: string
+      pr-number:
+        required: false
+        type: number
+        default: 0
+      comment-author-association:
+        required: false
+        type: string
+        default: ""
+permissions: {}
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      sha: ${{ steps.target.outputs.sha }}
+      pr-number: ${{ steps.target.outputs['pr-number'] }}
+      script: ${{ steps.target.outputs.command }}
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: target
+        uses: quriospace/creator-workspace/.github/actions/resolve-command@main
+        with:
+          command: ${{ inputs.command }}
+          command-type: npm-script
+          event-name: ${{ inputs.event-name }}
+          pr-number: ${{ inputs.pr-number }}
+          comment-author-association: ${{ inputs.comment-author-association }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.target.outputs.sha }}
+          path: workspace-source
+          persist-credentials: false
+      - uses: actions/upload-artifact@v4
+        with:
+          name: npm-source-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            workspace-source/
+            !workspace-source/.git/**
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+  execute:
+    needs: resolve
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: npm-source-${{ github.run_id }}-${{ github.run_attempt }}
+          path: workspace-source
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: npm
+        uses: quriospace/creator-workspace/.github/actions/run-npm-script@main
+        with:
+          script: ${{ needs.resolve.outputs.script }}
+          working-directory: ${{ github.workspace }}/workspace-source
+          report-file: ${{ runner.temp }}/npm-command-report.json
+          sha: ${{ needs.resolve.outputs.sha }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: npm-report-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/npm-command-report.json
+          if-no-files-found: warn
+          retention-days: 1
+  publish:
+    needs: [resolve, execute]
+    if: always() && needs.resolve.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: npm-report-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}
+      - uses: quriospace/creator-workspace/.github/actions/publish-command@main
+        with:
+          report-file: ${{ runner.temp }}/npm-command-report.json
+          pr-number: ${{ needs.resolve.outputs['pr-number'] }}
+          sha: ${{ needs.resolve.outputs.sha }}
+          token: ${{ secrets.GITHUB_TOKEN }}

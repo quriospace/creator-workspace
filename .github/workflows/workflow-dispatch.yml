@@ -1,0 +1,32 @@
+name: Run commands manually
+on:
+  workflow_dispatch:
+    inputs:
+      command:
+        description: A single cw command
+        required: false
+        type: string
+      npm-script:
+        description: A root package.json script name
+        required: false
+        type: string
+permissions: {}
+jobs:
+  cw-command:
+    if: ${{ github.ref == 'refs/heads/main' && inputs.command != '' && (startsWith(inputs.command, 'cw ') || startsWith(inputs.command, '/cw ')) }}
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: quriospace/creator-workspace/.github/workflows/run-cw-command.yml@main
+    with:
+      command: ${{ inputs.command }}
+      event-name: ${{ github.event_name }}
+  npm-script:
+    if: ${{ github.ref == 'refs/heads/main' && inputs.npm-script != '' }}
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: quriospace/creator-workspace/.github/workflows/run-npm-command.yml@main
+    with:
+      command: ${{ inputs.npm-script }}
+      event-name: ${{ github.event_name }}
