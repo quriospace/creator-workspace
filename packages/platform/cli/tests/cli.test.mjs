@@ -12,6 +12,13 @@ test("thin executable delegates to an importable CLI entrypoint", () => {
   assert.equal(typeof runCli, "function");
 });
 
+test("diagnostics verification is available as a platform CLI command", () => {
+  assert.deepEqual(parseArguments(["diagnostics", "verify", "--directory", ".output", "--report", "/tmp/report.json"]), {
+    command: "diagnostics", mode: "verify", options: { directory: ".output", report: "/tmp/report.json" }
+  });
+  assert.throws(() => parseArguments(["diagnostics", "inspect"]), /Diagnostics command must be verify/);
+});
+
 test("application resolution writes GitHub outputs through the command module", async () => {
   const workspaceRoot = path.resolve(process.cwd(), "../../..");
   const directory = await mkdtemp(path.join(tmpdir(), "cw-cli-test-"));
@@ -28,8 +35,7 @@ test("application resolution writes GitHub outputs through the command module", 
     else process.env.GITHUB_OUTPUT = previous;
     await rm(directory, { recursive: true, force: true });
   }
-});
-
+}
 
 test("command preparation discovers and resolves applications across registered workspaces", async () => {
   const primary = await mkdtemp(path.join(tmpdir(), "cw-cli-primary-"));
@@ -113,17 +119,13 @@ test("prints concise package validation summaries without exposing package manif
   const original = process.stdout.write;
   let printed = "";
   const result = {
-    contractsOnly: true,
-    packages: [{
-      id: "@creator-workspace/example",
-      relative: "packages/example",
-      manifest: { name: "@creator-workspace/example", scripts: { test: "node --test" } }
-    }]
+    packageCount: 1,
+    packages: [{ id: "@creator-workspace/example", path: "packages/example", manifest: { scripts: { test: "echo test" } } }]
   };
   process.stdout.write = value => { printed += String(value); return true; };
   try {
-    outputValidationSummary(result);
-    assert.match(printed, /Package contracts validated: 1 package\./);
+    outputValidationSummary(result, false);
+    assert.match(printed, /Validated: 1 package\./);
     assert.doesNotMatch(printed, /manifest|scripts|\{/);
 
     printed = "";
@@ -199,7 +201,6 @@ test("rejects unsupported selectors, flags and missing values", () => {
   assert.throws(() => parseArguments(["workflow", "deploy", "--unknown", "x"]), /Unsupported option/);
 });
 
-
 test("package validation loads CW_OUTPUT_DIR from its environment file and records validation events", async () => {
   const workspaceRoot = path.resolve(process.cwd(), "../../..");
   const outputRoot = await mkdtemp(path.join(workspaceRoot, ".cw-validation-output-"));
@@ -262,7 +263,6 @@ test("direct profile-sensitive commands reject a profile that conflicts with the
     await rm(workspaceRoot, { recursive: true, force: true });
   }
 });
-
 
 test("explicit artifact paths resolve against the selected application root", () => {
   const appRoot = path.resolve("/tmp/registered-workspaces/apps/example");

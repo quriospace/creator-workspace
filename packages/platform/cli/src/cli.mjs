@@ -2,7 +2,7 @@ export function parseArguments(argv) {
   const values = [...argv];
   const command = values.shift();
   let mode;
-  if (["apps", "migrate", "validate"].includes(command)) {
+  if (["apps", "migrate", "validate", "diagnostics"].includes(command)) {
     mode = values[0] && !values[0].startsWith("--") ? values.shift() : undefined;
   }
   if (command === "workflow") {
@@ -32,6 +32,7 @@ export function parseArguments(argv) {
 
   const allowed = {
     apps: mode === "list" ? ["json", "output-dir"] : mode === "resolve" ? ["app", "json", "require-migrations", "output-dir"] : null,
+    diagnostics: mode === "verify" ? ["directory", "report"] : null,
     validate: ["group", "package", "contracts-only", "json", "skip-dependents", "result-file", "env-file", "output-dir"],
     build: ["app", "all", "json", "result-file", "env-file", "output-dir"],
     test: ["app", "all", "json", "result-file", "env-file", "output-dir"],
@@ -47,7 +48,7 @@ export function parseArguments(argv) {
 
   if (!allowed) {
     throw new Error("Unsupported command: " + String(command) +
-      (command === "apps" ? " (use list or resolve)" : ""));
+      (command === "apps" ? " (use list or resolve)" : command === "diagnostics" ? " (use verify)" : ""));
   }
   for (const key of Object.keys(options)) {
     if (!allowed.includes(key)) throw new Error("Unsupported option for " + command + ": --" + key);
@@ -57,6 +58,9 @@ export function parseArguments(argv) {
   }
   if (command === "validate" && mode !== "packages") {
     throw new Error("Validation command must be packages.");
+  }
+  if (command === "diagnostics" && mode !== "verify") {
+    throw new Error("Diagnostics command must be verify.");
   }
   if (command === "apps" && mode === "resolve" && !options.app) {
     throw new Error("Application resolution requires --app.");

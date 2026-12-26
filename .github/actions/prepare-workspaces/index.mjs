@@ -6,7 +6,7 @@ import { spawnSync } from "node:child_process";
 const root = process.env.GITHUB_WORKSPACE;
 const workspacesRoot = path.join(root, "workspaces");
 const primary = path.resolve(root, process.env.PRIMARY);
-const isInsideWorkspaces = (directory) =>
+const isInsideWorkspaces = directory =>
   directory === workspacesRoot || directory.startsWith(workspacesRoot + path.sep);
 
 async function readManifest(directory) {
@@ -17,7 +17,7 @@ function run(command, args, options = {}) {
   const result = spawnSync(command, args, {
     encoding: "utf8",
     stdio: options.inherit ? "inherit" : "pipe",
-    ...options,
+    ...options
   });
   if (result.status !== 0) {
     throw new Error(result.stderr || command + " failed in " + (options.cwd || process.cwd()));
@@ -32,20 +32,10 @@ async function checkoutWorkspace(source, target) {
   if (!/^[0-9a-f]{40}$/i.test(source.ref || "")) {
     throw new Error("Remote workspace requires a full 40-character commit SHA.");
   }
-  if (!process.env.GITHUB_TOKEN) throw new Error("GITHUB_TOKEN is required to check out remote workspaces.");
 
-  const authorization = Buffer.from("x-access-token:" + process.env.GITHUB_TOKEN).toString("base64");
-  run(
-    "git",
-    [
-      "-c",
-      "http.extraheader=AUTHORIZATION: basic " + authorization,
-      "clone",
-      "--no-checkout",
-      "https://github.com/" + source.repository + ".git",
-      target,
-    ],
-  );
+  // Public source repositories can be cloned anonymously. Do not pass GITHUB_TOKEN
+  // or any other workflow credential into Git or workspace-controlled processes.
+  run("git", ["clone", "--no-checkout", "https://github.com/" + source.repository + ".git", target]);
   run("git", ["checkout", "--detach", source.ref], { cwd: target });
 }
 
@@ -97,9 +87,5 @@ if (!platform) throw new Error("Register creator-workspace in the workspace grap
 
 await appendFile(
   process.env.GITHUB_OUTPUT,
-  "primary=" +
-    path.relative(root, primary) +
-    "\nplatform=" +
-    path.relative(root, platform) +
-    "\n",
+  "primary=" + primary + "\nplatform=" + path.relative(root, platform) + "\n"
 );

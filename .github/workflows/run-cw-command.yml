@@ -35,17 +35,8 @@ jobs:
     permissions:
       contents: read
       issues: write
-      pull-requests: write
+      pull-requests: read
     steps:
-      - name: Check out workflow scripts
-        uses: actions/checkout@v4
-        with:
-          repository: quriospace/creator-workspace
-          ref: ${{ github.job_workflow_sha }}
-          token: ${{ secrets.CREATOR_WORKSPACE_READ_TOKEN || secrets.GITHUB_TOKEN }}
-          path: .cw-platform
-          persist-credentials: false
-
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -53,17 +44,14 @@ jobs:
 
       - name: Resolve caller revision
         id: target
-        env:
-          CW_PLATFORM: ${{ github.workspace }}/.cw-platform
-          COMMAND: ${{ inputs.command }}
-          EVENT_NAME: ${{ inputs.eventName }}
-          PR_NUMBER: ${{ inputs.pullRequestNumber }}
-          ASSOCIATION: ${{ inputs.commentAuthorAssociation }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITHUB_REPOSITORY: ${{ github.repository }}
-          GITHUB_SHA: ${{ github.sha }}
-          GITHUB_API_URL: ${{ github.api_url }}
-        run: node "$CW_PLATFORM/.github/scripts/resolve-command.mjs"
+        uses: quriospace/creator-workspace/.github/actions/resolve-command@actions/v1
+        with:
+          command: ${{ inputs.command }}
+          event-name: ${{ inputs.eventName }}
+          pull-request-number: ${{ inputs.pullRequestNumber }}
+          author-association: ${{ inputs.commentAuthorAssociation }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Check out caller workspace
         uses: actions/checkout@v4
         with:
@@ -73,11 +61,9 @@ jobs:
 
       - name: Check out and install workspace graph
         id: workspaces
-        env:
-          CW_PLATFORM: ${{ github.workspace }}/.cw-platform
-          GITHUB_TOKEN: ${{ secrets.CREATOR_WORKSPACE_READ_TOKEN || secrets.GITHUB_TOKEN }}
-          PRIMARY: workspaces/${{ steps.target.outputs.repo_name }}
-        run: node "$CW_PLATFORM/.github/scripts/prepare-workspaces.mjs"
+        uses: quriospace/creator-workspace/.github/actions/prepare-workspaces@actions/v1
+        with:
+          primary: workspaces/${{ steps.target.outputs.repo_name }}
 
       - name: Prepare command
         id: prepare
@@ -130,8 +116,8 @@ jobs:
         continue-on-error: true
         working-directory: ${{ steps.workspaces.outputs.primary }}
         env:
-          CW_PLATFORM: ${{ github.workspace }}/${{ steps.workspaces.outputs.platform }}
-        run: node "$CW_PLATFORM/.github/scripts/verify-diagnostics.mjs" --directory .output
+          CW_CLI: ${{ github.workspace }}/${{ steps.workspaces.outputs.platform }}/packages/platform/cli/bin/cw.mjs
+        run: node "$CW_CLI" diagnostics verify --directory .output --report "$RUNNER_TEMP/cw-diagnostics-report.json"
 
       - name: Upload diagnostics
         id: upload
@@ -148,27 +134,23 @@ jobs:
       - name: Report command result
         id: report
         if: always()
-        env:
-          CW_PLATFORM: ${{ github.workspace }}/${{ steps.workspaces.outputs.platform }}
-          COMMAND_TEXT: ${{ steps.target.outputs.command }}
-          SHA: ${{ steps.target.outputs.sha }}
-          RESULT_FILE: ${{ runner.temp }}/cw-command-result.json
-          REPORT_FILE: ${{ runner.temp }}/cw-command-report.json
-          PREPARE_OUTCOME: ${{ steps.prepare.outcome }}
-          EXECUTE_OUTCOME: ${{ steps.execute.outcome }}
-          DIAGNOSTICS_OUTCOME: ${{ steps.diagnostics.outcome }}
-          UPLOAD_OUTCOME: ${{ steps.upload.outcome }}
-          WORKFLOW_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: node "$CW_PLATFORM/.github/scripts/report-command.mjs"
+        uses: quriospace/creator-workspace/.github/actions/report-command@actions/v1
+        with:
+          command: ${{ steps.target.outputs.command }}
+          sha: ${{ steps.target.outputs.sha }}
+          result-file: ${{ runner.temp }}/cw-command-result.json
+          report-file: ${{ runner.temp }}/cw-command-report.json
+          prepare-outcome: ${{ steps.prepare.outcome }}
+          execute-outcome: ${{ steps.execute.outcome }}
+          diagnostics-outcome: ${{ steps.diagnostics.outcome }}
+          upload-outcome: ${{ steps.upload.outcome }}
+          workflow-run-url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
 
       - name: Publish result
         if: always()
-        env:
-          CW_PLATFORM: ${{ github.workspace }}/.cw-platform
-          REPORT_FILE: ${{ runner.temp }}/cw-command-report.json
-          PR_NUMBER: ${{ steps.target.outputs.pr_number }}
-          SHA: ${{ steps.target.outputs.sha }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITHUB_REPOSITORY: ${{ github.repository }}
-          GITHUB_API_URL: ${{ github.api_url }}
-        run: node "$CW_PLATFORM/.github/scripts/publish-command.mjs"
+        uses: quriospace/creator-workspace/.github/actions/publish-command@actions/v1
+        with:
+          report-file: ${{ runner.temp }}/cw-command-report.json
+          pr-number: ${{ steps.target.outputs.pr_number }}
+          sha: ${{ steps.target.outputs.sha }}
+          token: ${{ secrets.GITHUB_TOKEN }}

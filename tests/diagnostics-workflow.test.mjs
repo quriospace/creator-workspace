@@ -4,8 +4,8 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { verifyDiagnostics } from "@creator-workspace/platform-observability";
-import { runVerification } from "../.github/scripts/verify-diagnostics.mjs";
-import { createCommandReport } from "../.github/scripts/report-command.mjs";
+import { runDiagnosticsCommand } from "../packages/platform/cli/src/commands/diagnostics.mjs";
+import { createCommandReport } from "../.github/actions/report-command/index.mjs";
 
 async function fixture() {
   const root = await mkdtemp(path.join(os.tmpdir(), "cw-diagnostics-"));
@@ -21,15 +21,16 @@ async function fixture() {
   return { root, run };
 }
 
-test("diagnostics verifier accepts complete runs and returns a stable inventory", async () => {
+test("diagnostics CLI verifies complete runs and writes a stable inventory", async () => {
   const { root } = await fixture();
+  const report = path.join(root, "report.json");
   try {
-    const result = await runVerification({ directory: root });
+    const result = await runDiagnosticsCommand({ options: { directory: root, report } });
     assert.equal(result.runCount, 1);
     assert.equal(result.fileCount, 4);
     assert.match(result.digest, /^[a-f0-9]{64}$/);
-  }
-  finally { await rm(root, { recursive: true, force: true }); }
+    assert.equal(JSON.parse(await (await import("node:fs/promises")).readFile(report, "utf8")).digest, result.digest);
+  } finally { await rm(root, { recursive: true, force: true }); }
 });
 
 test("diagnostics verifier rejects storage errors, incomplete events, malformed JSON and missing files", async () => {

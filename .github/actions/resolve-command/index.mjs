@@ -14,9 +14,9 @@ async function getPullRequest(owner, repository, number) {
       headers: {
         Accept: "application/vnd.github+json",
         Authorization: "Bearer " + required("GITHUB_TOKEN"),
-        "X-GitHub-Api-Version": "2022-11-28",
-      },
-    },
+        "X-GitHub-Api-Version": "2022-11-28"
+      }
+    }
   );
   if (!response.ok) throw new Error("Could not resolve pull request: HTTP " + response.status);
   return response.json();
@@ -49,17 +49,8 @@ if (!command.startsWith("cw ")) throw new Error("Commands must start with cw.");
 const delimiter = "CW_COMMAND_" + randomUUID();
 await appendFile(
   required("GITHUB_OUTPUT"),
-  "sha=" +
-    sha +
-    "\npr_number=" +
-    pullRequestNumber +
-    "\nrepo_name=" +
-    repository +
-    "\ncommand<<" +
-    delimiter +
-    "\n" +
-    command +
-    "\n" +
-    delimiter +
-    "\n",
+  "sha=" + sha +
+    "\npr_number=" + pullRequestNumber +
+    "\nrepo_name=" + repository +
+    "\ncommand<<" + delimiter + "\n" + command + "\n" + delimiter + "\n"
 );

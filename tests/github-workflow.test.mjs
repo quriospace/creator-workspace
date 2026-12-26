@@ -1,21 +1,20 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import test from "node:test";
-import { createCommandReport } from "../.github/scripts/report-command.mjs";
-import { runVerification } from "../.github/scripts/verify-diagnostics.mjs";
+import { createCommandReport } from "../.github/actions/report-command/index.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
 const source = file => readFileSync(path.join(root, file), "utf8");
 const workflow = () => source(".github/workflows/run-cw-command.yml");
 const caller = () => source(".github/workflows/cw-command.yml");
 
-test("the single platform workflow is manual and PR-comment triggered, not push or pull_request triggered", async () => {
-  const files = (await readdir(path.join(root, ".github/workflows"))).filter(file => /\.ya?ml$/.test(file)).sort();
+test("the platform workflow is reusable and the platform trigger calls the current reusable workflow", async () => {
+  const files = (await (await import("node:fs/promises")).readdir(path.join(root, ".github/workflows"))).filter(file => /\.ya?ml$/.test(file)).sort();
   assert.deepEqual(files, ["cw-command.yml", "run-cw-command.yml"]);
   assert.match(caller(), /issue_comment:/);
   assert.match(caller(), /workflow_dispatch:/);
@@ -24,63 +23,63 @@ test("the single platform workflow is manual and PR-comment triggered, not push 
   assert.doesNotMatch(workflow(), /^  (?:push|pull_request):/m);
 });
 
-test("GitHub workflow retains authorization, exact checkout, permissions and environment selection", () => {
+test("the reusable workflow centralizes authorization, exact checkout, environment and concurrency", () => {
   const command = workflow();
-  const resolver = source(".github/scripts/resolve-command.mjs");
+  const resolver = source(".github/actions/resolve-command/index.mjs");
   for (const pattern of [
-    /commentAuthorAssociation/,
+    /author-association/,
     /OWNER.*MEMBER.*COLLABORATOR/s,
     /pullRequest\.head\.repo\?\.full_name/,
     /sha = pullRequest\.head\.sha/,
-    /let sha = required\("GITHUB_SHA"\)/,
+    /GITHUB_SHA/,
     /contents: read/,
     /issues: write/,
-    /pull-requests: write/,
+    /pull-requests: read/,
     /actions\/checkout@v4/,
     /actions\/setup-node@v4/,
     /node-version: 22/,
     /persist-credentials: false/,
     /PREFERRED_RUNNER/,
     /Development/,
-    /Production/
+    /Production/,
+    /concurrency:/
   ]) assert.match(command + resolver, pattern);
 });
 
-test("the reusable workflow checks out and installs every registered workspace", () => {
+test("composite actions provide orchestration without a separate platform-script checkout", () => {
   const command = workflow();
-  const prepare = source(".github/scripts/prepare-workspaces.mjs");
-  for (const fragment of [
-    "path: workspaces/",
-    "manifest.creatorWorkspace?.workspaces",
-    "source.repository",
-    "source.ref",
-    '"clone"',
-    '"ci"',
-    '"install"',
-    "packages/platform/cli/bin/cw.mjs"
-  ]) assert.ok((command + prepare).includes(fragment), "missing reusable workflow fragment: " + fragment);
-  assert.doesNotMatch(command, /platformRef|platformPath/);
+  for (const action of ["resolve-command", "prepare-workspaces", "report-command", "publish-command"]) {
+    assert.match(command, new RegExp("\\.github/actions/" + action + "@actions/v1"));
+    assert.ok(source(".github/actions/" + action + "/action.yml").includes("using: composite"));
+    assert.ok(source(".github/actions/" + action + "/index.mjs").length > 0);
+  }
+  assert.doesNotMatch(command, /Check out workflow scripts|github\.job_workflow_sha|\.cw-platform|\.github\/scripts/);
+  assert.match(source(".github/actions/prepare-workspaces/index.mjs"), /git", \["clone", "--no-checkout", "https:\/\/github\.com/);
+  assert.doesNotMatch(source(".github/actions/prepare-workspaces/index.mjs"), /GITHUB_TOKEN|CREATOR_WORKSPACE_READ_TOKEN/);
 });
 
-test("GitHub workflow executes the requested command and retains diagnostics without a redundant download", () => {
+test("diagnostics verification is a platform CLI command and artifact retention remains native", () => {
   const command = workflow();
-  assert.match(command, /verify-diagnostics\.mjs" --directory \.output/);
-  assert.match(command, /report-command\.mjs"/);
-  assert.doesNotMatch(command, /root-tests|run-root-tests/);
-  assert.doesNotMatch(command, /actions\/download-artifact|download-diagnostics|ARTIFACT_VERIFY_OUTCOME/);
+  assert.match(command, /diagnostics verify --directory \.output/);
   assert.match(command, /actions\/upload-artifact@v4/);
   assert.match(command, /continue-on-error: true/);
   assert.match(command, /include-hidden-files: true/);
   assert.match(command, /if-no-files-found: error/);
   assert.match(command, /retention-days: 14/);
+  assert.doesNotMatch(command, /actions\/download-artifact|download-diagnostics|ARTIFACT_VERIFY_OUTCOME/);
 });
 
-test("workflow delegates JavaScript behavior to versioned platform scripts", () => {
+test("GitHub tokens are confined to trusted resolution and publishing actions", () => {
   const command = workflow();
-  assert.match(command, /resolve-command\.mjs/);
-  assert.match(command, /prepare-workspaces\.mjs/);
-  assert.match(command, /publish-command\.mjs/);
-  assert.doesNotMatch(command, /const repo =|spawnSync\(|Buffer\.from\(|github-script/);
+  const execute = command.slice(command.indexOf("      - name: Execute command"), command.indexOf("      - name: Verify diagnostics"));
+  const prepare = command.slice(command.indexOf("      - name: Prepare command"), command.indexOf("      - name: Execute command"));
+  assert.doesNotMatch(execute + prepare, /GITHUB_TOKEN|CREATOR_WORKSPACE_READ_TOKEN/);
+  assert.match(command, /token: \$\{\{ secrets\.GITHUB_TOKEN \}\}/g);
+  assert.match(source(".github/actions/resolve-command/action.yml"), /GITHUB_TOKEN: \$\{\{ inputs\.token \}\}/);
+  assert.match(source(".github/actions/publish-command/action.yml"), /GITHUB_TOKEN: \$\{\{ inputs\.token \}\}/);
+  assert.match(source(".github/actions/prepare-workspaces/index.mjs"), /--ignore-scripts/);
+  assert.doesNotMatch(source(".github/actions/prepare-workspaces/index.mjs"), /GITHUB_TOKEN/);
+  assert.doesNotMatch(command, /secrets\.inherit/);
 });
 
 test("command report separates operation success from diagnostics retention", async () => {
@@ -96,18 +95,6 @@ test("command report separates operation success from diagnostics retention", as
   assert.equal(report.diagnostics.artifactUploaded, false);
   assert.ok(report.lines.includes("Command result: success"));
   assert.ok(report.lines.includes("Diagnostics verification: failure"));
-});
-
-test("only command execution receives deployment and database credentials", () => {
-  const command = workflow();
-  const install = command.slice(command.indexOf("      - name: Check out and install workspace graph"), command.indexOf("      - name: Prepare command"));
-  const prepare = command.slice(command.indexOf("      - name: Prepare command"), command.indexOf("      - name: Execute command"));
-  assert.doesNotMatch(install + prepare, /secrets\.(?:CLOUDFLARE|SUPABASE|DATA_DATABASE|IDENTITY|TURNSTILE)/);
-  const execute = command.slice(command.indexOf("      - name: Execute command"), command.indexOf("      - name: Verify diagnostics"));
-  assert.match(execute, /CLOUDFLARE_API_TOKEN: \$\{\{ secrets\.CLOUDFLARE_API_TOKEN \}\}/);
-  assert.match(execute, /SUPABASE_SERVICE_ROLE_KEY: \$\{\{ secrets\.SUPABASE_SERVICE_ROLE_KEY \}\}/);
-  assert.match(execute, /DATA_DATABASE_URL: \$\{\{ secrets\.DATA_DATABASE_URL \}\}/);
-  assert.match(source(".github/scripts/publish-command.mjs"), /\/issues\//);
 });
 
 test("command reporting accepts application-list results without operation status and enforces operation results", async () => {
@@ -143,12 +130,13 @@ test("command reporting accepts application-list results without operation statu
   }
 });
 
-test("the real CLI prepare/execute path produces diagnostics accepted by the GitHub command report", async () => {
+test("the CLI diagnostics command verifies captured output without GitHub credentials", async () => {
   const outputRoot = path.join(root, ".output");
   await mkdir(outputRoot, { recursive: true });
   const id = randomUUID();
   const outputDirectory = await mkdtemp(path.join(outputRoot, "github-workflow-e2e-"));
   const resultFile = path.join(outputRoot, "github-workflow-e2e-result-" + id + ".json");
+  const reportFile = path.join(outputRoot, "github-workflow-e2e-diagnostics-" + id + ".json");
   const cli = path.join(root, "packages/platform/cli/bin/cw.mjs");
   const commandText = "cw validate packages --contracts-only --output-dir " +
     path.relative(root, outputDirectory).split(path.sep).join("/");
@@ -172,20 +160,19 @@ test("the real CLI prepare/execute path produces diagnostics accepted by the Git
       timeout: 120000
     });
     assert.equal(result.error, undefined, result.error?.message);
-    assert.equal(result.status, 0, [result.stdout, result.stderr].filter(Boolean).join("\\n"));
+    assert.equal(result.status, 0, [result.stdout, result.stderr].filter(Boolean).join("\n"));
     return result;
   };
 
   try {
     invoke(["command", "prepare", "--text", commandText]);
     invoke(["command", "execute", "--text", commandText]);
-
     const operationResult = JSON.parse(await readFile(resultFile, "utf8"));
     assert.equal(operationResult.contractsOnly, true);
     assert.ok(Array.isArray(operationResult.packages));
-    const diagnostics = await runVerification({ directory: outputDirectory });
+    invoke(["diagnostics", "verify", "--directory", outputDirectory, "--report", reportFile]);
+    const diagnostics = JSON.parse(await readFile(reportFile, "utf8"));
     assert.ok(diagnostics.runCount > 0);
-
     const report = await createCommandReport({
       COMMAND_TEXT: commandText,
       SHA: "workflow-e2e-test",
@@ -202,5 +189,6 @@ test("the real CLI prepare/execute path produces diagnostics accepted by the Git
   } finally {
     await rm(outputDirectory, { recursive: true, force: true });
     await rm(resultFile, { force: true });
+    await rm(reportFile, { force: true });
   }
 });

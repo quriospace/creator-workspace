@@ -1,4 +1,4 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { appendFile, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -62,11 +62,14 @@ async function main() {
   const report = await createCommandReport();
   if (!process.env.REPORT_FILE) throw new Error("REPORT_FILE is required.");
   await writeFile(process.env.REPORT_FILE, JSON.stringify(report, null, 2) + "\n");
-  if (process.env.GITHUB_OUTPUT) await writeFile(process.env.GITHUB_OUTPUT, "success=" + String(report.success) + "\n", { flag: "a" });
+  if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, "success=" + String(report.success) + "\n");
   process.stdout.write(report.lines.join("\n") + "\n");
   if (!report.success) process.exitCode = 1;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  main().catch(error => { process.stderr.write("[cw] " + (error?.message || String(error)) + "\n"); process.exitCode = 1; });
+  main().catch(error => {
+    process.stderr.write("[cw] " + (error?.message || String(error)) + "\n");
+    process.exitCode = 1;
+  });
 }

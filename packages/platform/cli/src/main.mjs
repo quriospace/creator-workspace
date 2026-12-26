@@ -5,6 +5,7 @@ import { parseCommandInvocation, parseCommandText } from "./command-text.mjs";
 import { loadEnvironment } from "./environment.mjs";
 import { runValidationCommand } from "./commands/validation.mjs";
 import { runApplicationsCommand } from "./commands/applications.mjs";
+import { runDiagnosticsCommand } from "./commands/diagnostics.mjs";
 import { runOperationCommand } from "./commands/operations.mjs";
 import { output, outputValidationSummary, relative, safeMessage, writeResult, renderPlatformEvent } from "./runtime.mjs";
 import { createOperationResult, createPlatformEventBus } from "@creator-workspace/platform-contracts";
@@ -141,6 +142,10 @@ export async function runCli(argv = process.argv.slice(2), { cwd = process.cwd()
     }
     parsed = parseArguments(argv);
     state.applicationDirectory = cwd;
+    if (parsed.command === "diagnostics") {
+      await runDiagnosticsCommand({ options: parsed.options });
+      return;
+    }
     if (parsed.command === "validate") {
       const environment = await loadEnvironment({
         envFile: parsed.options["env-file"],
