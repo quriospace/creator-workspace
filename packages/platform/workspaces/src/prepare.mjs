@@ -35,10 +35,10 @@ async function checkoutWorkspace(source, target, boundary, environment) {
     cloneArgs.push("https://github.com/" + source.repository + ".git", target);
     git(cloneArgs);
     if (followsMain) {
-      git(["checkout", "--detach", "FETCH_HEAD"], target);
+      git(["switch", "--detach", "FETCH_HEAD"], target);
     } else {
       git(["fetch", "--no-tags", "origin", source.ref], target);
-      git(["checkout", "--detach", "FETCH_HEAD"], target);
+      git(["switch", "--detach", "FETCH_HEAD"], target);
       const checkedOutRevision = git(["rev-parse", "HEAD"], target).stdout.trim();
       if (checkedOutRevision.toLowerCase() !== source.ref.toLowerCase()) {
         throw new Error("Remote workspace checkout did not resolve the requested commit: " + source.ref);
