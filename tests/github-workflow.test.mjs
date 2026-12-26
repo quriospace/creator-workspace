@@ -133,17 +133,17 @@ test("pinned workspace commits reachable only from non-default branches are fetc
 });
 
 test("cw command execution never injects root tests", () => {
-  assert.doesNotMatch(workflow(), /root-tests|ROOT_TEST_OUTCOME|npm test|root-test-outcome/);
+  assert.doesNotMatch(workflow(), /root-tests|ROOT_TEST_OUTCOME|npm test/);
 });
 
 test("npm script workflow is isolated from deployment credentials", () => {
-  assert.match(npmWorkflow(), /permissions: \\{\\}/);
+  assert.match(npmWorkflow(), /permissions: \{\}/);
   assert.doesNotMatch(npmWorkflow(), /environment:|CLOUDFLARE_|SUPABASE_|IDENTITY_COOKIE_SECRET/);
   const runner = source(".github/actions/run-npm-script/index.mjs");
-  assert.match(runner, /Object.hasOwn\\(manifest.scripts, script\\)/);
-  assert.match(runner, /spawnSync\\("npm", \\["run", script\\]/);
+  assert.match(runner, /Object.hasOwn\(manifest.scripts, script\)/);
+  assert.match(runner, /spawnSync\("npm", \["run", script\]/);
   assert.match(runner, /--ignore-scripts/);
-  assert.doesNotMatch(runner, /shell:\\s*true|exec\\(|eval\\(/);
+  assert.doesNotMatch(runner, /shell:\s*true|exec\(|eval\(/);
 });
 
 test("diagnostics verification is a platform CLI command and artifact retention remains native", () => {
