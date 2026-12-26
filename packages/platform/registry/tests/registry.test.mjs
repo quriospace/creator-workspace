@@ -180,6 +180,22 @@ test("resolves a registered workspace source descriptor by its relative path", a
   }
 });
 
+test("application discovery rejects an intermediate symlink in a configured root", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "cw-registry-root-symlink-"));
+  const outside = await mkdtemp(path.join(os.tmpdir(), "cw-registry-root-outside-"));
+  try {
+    await createApp(outside, "apps/escaped", "escaped");
+    await symlink(outside, path.join(root, "linked"));
+    await assert.rejects(
+      discoverApplications({ workspaceRoot: root, applicationRoots: ["linked/apps"] }),
+      /symbolic-link component/
+    );
+  } finally {
+    await rm(root, { recursive: true, force: true });
+    await rm(outside, { recursive: true, force: true });
+  }
+});
+
 test("workspace discovery rejects an intermediate symlink in a registered path", async () => {
   const primary = await mkdtemp(path.join(os.tmpdir(), "cw-primary-symlink-"));
   const outside = await mkdtemp(path.join(os.tmpdir(), "cw-outside-symlink-"));

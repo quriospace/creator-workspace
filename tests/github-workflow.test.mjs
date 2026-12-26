@@ -60,7 +60,7 @@ test("composite actions provide orchestration without a separate platform-script
   assert.match(preparation, /"workspaces", "prepare"/);
   assert.doesNotMatch(preparation, /workspaces", "plan|checkoutWorkspace|CW_TRUSTED_WORKSPACE_ROOTS/);
   assert.match(preparation, /CW_WORKSPACES_BOUNDARY/);
-  const workspaceGraph = source("packages/platform/workspaces/src/graph.mjs");
+  const workspaceGraph = source("packages/platform/registry/src/workspaces.mjs");
   const workspacePreparation = source("packages/platform/workspaces/src/prepare.mjs");
   assert.match(workspaceGraph, /readWorkspaceManifest/);
   assert.match(workspaceGraph, /inspectWorkspaceReference/);
@@ -153,7 +153,7 @@ test("GitHub tokens are confined to trusted resolution and publishing actions", 
   assert.match(source(".github/actions/prepare-workspaces/index.mjs"), /"workspaces",\s*"prepare"/);
   assert.match(source("packages/platform/cli/src/commands/workspaces.mjs"), /prepareWorkspaces/);
   assert.match(source("packages/platform/workspaces/src/prepare.mjs"), /--ignore-scripts/);
-  assert.match(source("packages/platform/workspaces/src/graph.mjs"), /discoverWorkspaceRoots/);
+  assert.match(source("packages/platform/registry/src/workspaces.mjs"), /discoverWorkspaceRoots/);
   assert.doesNotMatch(command, /secrets\.inherit/);
 });
 test("command report separates operation success from diagnostics retention", async () => {
