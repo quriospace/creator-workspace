@@ -17,7 +17,7 @@ The CLI is invoked from the owning application workspace. Its root `package.json
 
 ## Workspace declaration
 
-The root `package.json` is the single source of truth for workspace discovery and remote checkout metadata:
+The root `package.json` is the single source of truth for workspace discovery and remote checkout metadata. The platform registry interprets and validates this manifest and builds a versioned materialization plan; adapters do not traverse or reinterpret registrations:
 
 ```json
 {
@@ -34,9 +34,13 @@ The root `package.json` is the single source of truth for workspace discovery an
 }
 ```
 
-Each entry has a path relative to the declaring workspace. Remote sources additionally declare a GitHub repository and either the `main` branch or a full 40-character commit SHA. Local-only registrations may remain strings or path-only objects. The workflow checks out every public remote workspace at its declared branch or commit into its declared path under the common `root/workspaces` directory and installs dependencies independently in each workspace with lifecycle scripts disabled.
+Each entry has a path relative to the declaring workspace. Remote sources additionally declare a GitHub repository and either the `main` branch or a full 40-character commit SHA. Local-only registrations may remain strings or path-only objects. The GitHub adapter bootstraps the platform at the conventional `root/workspaces/creator-workspace` path, then asks `cw workspaces plan` for the validated graph. It checks out only plan entries marked for materialization, repeating planning after each checkout so transitive registrations are discovered by the platform. The platform then verifies the materialized graph and installs dependencies independently in each workspace with lifecycle scripts disabled.
 
 The current workspace is always included and does not list itself. References are traversed transitively and canonical paths are visited once. Application roots default to `packages/apps` and `apps`. Application IDs must be unique across the graph.
+
+## Workspace planning
+
+`cw workspaces plan --json` emits the versioned, validated materialization plan for local or adapter use. Use `--boundary <directory>` when the workspace graph must remain within a shared parent directory. `cw workspaces prepare` verifies the fully materialized graph and applies the platform dependency-installation policy.
 
 ## Commands
 

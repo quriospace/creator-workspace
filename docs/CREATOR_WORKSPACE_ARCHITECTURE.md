@@ -18,7 +18,7 @@ The primary workspace remains the development and integration environment. Packa
 - **Operation packages** implement build, testing, deployment and migration behavior.
 - **Orchestration** coordinates named workflows and package validation; it owns sequencing, not provider installation.
 - **CLI** parses commands, loads environment files, resolves applications and delegates to registry/orchestration/operation packages.
-- **GitHub Actions** selects the exact source revision and GitHub Environment, installs workspace dependencies and invokes the CLI.
+- **GitHub Actions** selects the exact source revision and GitHub Environment, materializes the platform-generated workspace plan through Git checkout, and invokes the CLI. The platform owns workspace graph interpretation, validation and independent dependency installation.
 
 Runtime does not depend on platform operation executors. Platform operations do not import runtime. Git/GitHub behavior remains in `.github`, not in generic platform packages.
 
@@ -67,7 +67,7 @@ If a change appears to cross boundaries, keep each responsibility in its owning 
 
 ## Multi-workspace model
 
-The CLI working directory is the primary workspace. Its root `package.json` may declare additional workspace paths under `creatorWorkspace` (`contractVersion: 1`). Application packages declare their own contract under `creatorWorkspaceApp` (`contractVersion: 2`). Each workspace contributes applications from its own configured `applications.roots` (default: `packages/apps` and `apps`). Workspace references are relative to the declaring workspace, are traversed transitively, and are deduplicated by canonical path; cycles do not cause repeated discovery. Application IDs must be unique across the resulting workspace graph.
+The CLI working directory is the primary workspace. Its root `package.json` may declare additional workspace paths under `creatorWorkspace` (`contractVersion: 1`). The platform registry owns manifest interpretation, graph traversal, source/path validation and emits a versioned workspace materialization plan; GitHub Actions only materializes the plan through Git checkout. Workspace discovery inspects every path component with `lstat()` before canonicalization and rejects symlink components. Application packages declare their own contract under `creatorWorkspaceApp` (`contractVersion: 2`). Each workspace contributes applications from its own configured `applications.roots` (default: `packages/apps` and `apps`). Workspace references are relative to the declaring workspace, are traversed transitively, and are deduplicated by canonical path; cycles do not cause repeated discovery. Application IDs must be unique across the resulting workspace graph.
 
 A registered workspace is a discovery boundary, not an npm installation boundary. The registry does not merge `node_modules`, package locks, package-validation graphs or dependency installation. Applications own their dependency declarations. Providers and capabilities contributed by any workspace are consumed as normal packages when they are declared by an application and installed in that application's dependency graph. Provider loading remains relative to the application manifest; runtime capability imports remain application/package-manager concerns.
 

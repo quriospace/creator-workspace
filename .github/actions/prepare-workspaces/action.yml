@@ -1,5 +1,5 @@
 name: Prepare Creator Workspace graph
-description: Check out public registered workspaces and install each dependency graph without lifecycle scripts.
+description: Bootstrap the platform, consume its workspace materialization plan, check out remote sources, and prepare dependencies.
 inputs:
   primary:
     description: Caller workspace path relative to GITHUB_WORKSPACE.

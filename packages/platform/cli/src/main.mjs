@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { appendFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { discoverApplications, resolveApplication } from "@creator-workspace/platform-registry";
+import { discoverApplications, resolveApplication, planWorkspaceMaterialization } from "@creator-workspace/platform-registry";
 import { parseArguments } from "./cli.mjs";
 import { parseCommandInvocation, parseCommandText } from "./command-text.mjs";
 import { loadEnvironment } from "./environment.mjs";
@@ -202,6 +202,15 @@ export async function runCli(argv = process.argv.slice(2), { cwd = process.cwd()
       return;
     }
     if (parsed.command === "workspaces") {
+      if (parsed.mode === "plan") {
+        const plan = await planWorkspaceMaterialization({
+          workspaceRoot: cwd,
+          boundary: parsed.options.boundary,
+          trustedWorkspaceRoots: parsed.options["trusted-root"] ? [parsed.options["trusted-root"]] : []
+        });
+        output(plan, Boolean(parsed.options.json));
+        return;
+      }
       await runWorkspacePreparation({ workspaceRoot: cwd });
       return;
     }

@@ -176,3 +176,18 @@ test("resolves a registered workspace source descriptor by its relative path", a
     await rm(shared, { recursive: true, force: true });
   }
 });
+
+test("workspace discovery rejects an intermediate symlink in a registered path", async () => {
+  const primary = await mkdtemp(path.join(os.tmpdir(), "cw-primary-symlink-"));
+  const outside = await mkdtemp(path.join(os.tmpdir(), "cw-outside-symlink-"));
+  try {
+    await writeWorkspace(primary, { workspaces: ["linked/child"] });
+    await writeWorkspace(path.join(outside, "child"));
+    await createApp(path.join(outside, "child"), "apps/shared", "shared");
+    await symlink(outside, path.join(primary, "linked"));
+    await assert.rejects(discoverApplications({ workspaceRoot: primary }), /symbolic-link component/);
+  } finally {
+    await rm(primary, { recursive: true, force: true });
+    await rm(outside, { recursive: true, force: true });
+  }
+});

@@ -1,6 +1,7 @@
 import path from "node:path";
 import { lstat, readFile, readdir, realpath } from "node:fs/promises";
 import { readApplicationManifest, readWorkspaceManifest, resolveWithin } from "@creator-workspace/platform-contracts";
+import { assertNoSymlinkPathComponents, inspectWorkspaceReference } from "./workspace-plan.mjs";
 
 const DEFAULT_ROOTS = Object.freeze(["packages/apps", "apps"]);
 
@@ -30,9 +31,11 @@ export async function discoverWorkspaceRoots({ workspaceRoot = process.cwd(), ap
   const requestedRoot = path.resolve(workspaceRoot);
   if (!await isRealDirectory(requestedRoot)) throw new Error("Workspace root must be an existing real directory.");
   const primaryRoot = await realpath(requestedRoot);
-  const pending = [requestedRoot], visited = new Set(), workspaces = [];
+  const pending = [primaryRoot], visited = new Set(), workspaces = [];
   while (pending.length) {
     const requested = pending.shift();
+    try { await assertNoSymlinkPathComponents(requested); }
+    catch (error) { if (error?.code !== "ENOENT") throw error; }
     if (!await isRealDirectory(requested)) {
       throw new Error("Additional workspace must be an existing real directory: " + requested);
     }
@@ -46,7 +49,16 @@ export async function discoverWorkspaceRoots({ workspaceRoot = process.cwd(), ap
         ? validateRoots(applicationRoots)
         : config.applications.roots
     }));
-    for (const reference of config.workspaces) pending.push(path.resolve(root, typeof reference === "string" ? reference : reference.path));
+    for (const reference of config.workspaces) {
+      const relativePath = typeof reference === "string" ? reference : reference.path;
+      try {
+        const inspected = await inspectWorkspaceReference(root, relativePath);
+        pending.push(inspected.path);
+      } catch (error) {
+        if (error?.code !== "ENOENT") throw error;
+        pending.push(path.resolve(root, relativePath));
+      }
+    }
   }
   return Object.freeze(workspaces);
 }

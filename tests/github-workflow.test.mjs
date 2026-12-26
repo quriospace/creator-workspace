@@ -55,16 +55,15 @@ test("composite actions provide orchestration without a separate platform-script
   }
   assert.doesNotMatch(command, /Check out workflow scripts|github\.job_workflow_sha|\.cw-platform|\.github\/scripts/);
   const preparation = source(".github/actions/prepare-workspaces/index.mjs");
-  assert.match(preparation, /const cloneArgs = \["clone", "--no-checkout"\]/);
-  assert.match(preparation, /cloneArgs\.push\("https:\/\/github\.com\/" \+ source\.repository \+ "\.git", target\)/);
-  assert.ok(preparation.includes('run("git", ["fetch", "--no-tags", "origin", source.ref], { cwd: target });'));
-  assert.ok(preparation.includes('run("git", ["checkout", "--detach", "FETCH_HEAD"], { cwd: target });'));
-  assert.ok(preparation.includes('run("git", ["rev-parse", "HEAD"], { cwd: target })'));
-  assert.ok(preparation.includes('checkedOutRevision.toLowerCase() !== source.ref.toLowerCase()'));
-  assert.ok(preparation.includes("if (await pathExists(target)) {"));
-  assert.ok(preparation.includes("Remote workspace target already exists; refusing to trust pre-existing contents:"));
-  assert.match(preparation, /const trustedRemoteCheckouts = new Map\(\)/);
-  assert.match(preparation, /ensureSafeDirectory\(path\.dirname\(target\), workspacesBoundary\)/);
+  assert.match(preparation, /workspaces", "plan"/);
+  assert.match(preparation, /CW_TRUSTED_WORKSPACE_ROOTS/);
+  assert.match(preparation, /checkoutWorkspace\(workspace, workspace\.path\)/);
+  assert.match(preparation, /The Creator Workspace runtime dependency must use quriospace\/creator-workspace at main/);
+  assert.doesNotMatch(preparation, /manifest\.creatorWorkspace|creatorWorkspace\?\.workspaces|const queue = \[primary\]/);
+  const planner = source("packages/platform/registry/src/workspace-plan.mjs");
+  assert.match(planner, /readWorkspaceManifest/);
+  assert.match(planner, /inspectWorkspaceReference/);
+  assert.match(planner, /repository: source\.repository/);
   const pathSafety = source(".github/actions/prepare-workspaces/path-safety.mjs");
   assert.match(pathSafety, /await lstat\(current\)/);
   assert.match(pathSafety, /await realpath\(current\)/);

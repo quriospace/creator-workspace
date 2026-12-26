@@ -19,6 +19,17 @@ test("diagnostics verification is available as a platform CLI command", () => {
   assert.throws(() => parseArguments(["diagnostics", "inspect"]), /Diagnostics command must be verify/);
 });
 
+test("workspace planning is a platform CLI command with an explicit materialization boundary", () => {
+  assert.deepEqual(parseArguments(["workspaces", "plan", "--boundary", "/tmp/workspaces", "--trusted-root", "/tmp/workspaces/creator-workspace", "--json"]), {
+    command: "workspaces",
+    mode: "plan",
+    options: { boundary: "/tmp/workspaces", "trusted-root": "/tmp/workspaces/creator-workspace", json: true }
+  });
+  assert.deepEqual(parseArguments(["workspaces", "prepare"]), {
+    command: "workspaces", mode: "prepare", options: {}
+  });
+});
+
 test("application resolution writes GitHub outputs through the command module", async () => {
   const workspaceRoot = path.resolve(process.cwd(), "../../..");
   const directory = await mkdtemp(path.join(tmpdir(), "cw-cli-test-"));

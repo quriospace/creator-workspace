@@ -12,7 +12,7 @@ For PR-comment commands, GitHub starts the `issue_comment` workflow from the rep
 
 Manual dispatch is restricted to `main`. Standalone callers use `quriospace/creator-workspace/.github/workflows/run-cw-command.yml@main`. Protect `main` with required review and restrict direct pushes/force pushes.
 
-GitHub downloads workflow/action definitions directly; the workflow does not check out Creator Workspace a second time to run orchestration scripts. The preparation action checks out registered source repositories and bootstraps the platform CLI. The platform validates the materialized workspace graph and installs dependencies in each workspace independently; the platform CLI also owns command lifecycle orchestration. Composite actions are packaging, not isolation; their source revision must be trusted.
+GitHub downloads workflow/action definitions directly; the workflow does not check out Creator Workspace a second time to run orchestration scripts. The preparation action bootstraps the platform CLI at the conventional `workspaces/creator-workspace` path, then consumes the versioned plan emitted by `cw workspaces plan`. It performs only Git checkout/materialization for plan entries and repeats planning to discover transitive registrations. Manifest interpretation, graph traversal, source/path validation and preparation policy live in the platform. The platform validates the materialized graph and installs dependencies independently in each workspace; the platform CLI also owns command lifecycle orchestration. Composite actions are packaging, not isolation; their source revision must be trusted.
 
 ## Job and credential boundaries
 

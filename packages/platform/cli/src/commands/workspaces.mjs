@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { realpath } from "node:fs/promises";
+import { readFile, realpath } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import { discoverWorkspaceRoots } from "@creator-workspace/platform-registry";
 
@@ -15,9 +15,19 @@ function installWorkspaceDependencies(directory) {
 }
 
 export async function runWorkspacePreparation({ workspaceRoot = process.cwd() } = {}) {
-  if (!process.env.CW_PLATFORM_ROOT) throw new Error("CW_PLATFORM_ROOT is required for workspace preparation.");
-  const platformRoot = await realpath(process.env.CW_PLATFORM_ROOT);
   const workspaces = await discoverWorkspaceRoots({ workspaceRoot });
+  let platformRoot = process.env.CW_PLATFORM_ROOT ? await realpath(process.env.CW_PLATFORM_ROOT) : null;
+  if (!platformRoot) {
+    const platformRoots = [];
+    for (const workspace of workspaces) {
+      const manifest = JSON.parse(await readFile(path.join(workspace.root, "package.json"), "utf8"));
+      if (manifest.name === "creator-workspace") platformRoots.push(workspace.root);
+    }
+    if (platformRoots.length !== 1) {
+      throw new Error("Workspace preparation requires exactly one registered creator-workspace platform root.");
+    }
+    [platformRoot] = platformRoots;
+  }
   if (!workspaces.some(workspace => workspace.root === platformRoot)) {
     throw new Error("The bootstrapped Creator Workspace platform must be part of the registered workspace graph.");
   }
