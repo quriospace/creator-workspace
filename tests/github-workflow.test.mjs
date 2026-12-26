@@ -57,7 +57,8 @@ test("composite actions provide orchestration without a separate platform-script
   const preparation = source(".github/actions/prepare-workspaces/index.mjs");
   assert.match(preparation, /const cloneArgs = \["clone", "--no-checkout"\]/);
   assert.match(preparation, /cloneArgs\.push\("https:\/\/github\.com\/" \+ source\.repository \+ "\.git", target\)/);
-  assert.match(preparation, /if \(await pathExists\(target\)\) \{[\\s\\S]*?Remote workspace target already exists/);
+  assert.ok(preparation.includes("if (await pathExists(target)) {"));
+  assert.ok(preparation.includes("Remote workspace target already exists; refusing to trust pre-existing contents:"));
   assert.match(preparation, /const trustedRemoteCheckouts = new Map\(\)/);
   assert.match(preparation, /const parent = await realpath\(path\.dirname\(target\)\)/);
   assert.doesNotMatch(source(".github/actions/prepare-workspaces/action.yml"), /GITHUB_TOKEN|CREATOR_WORKSPACE_READ_TOKEN/);
