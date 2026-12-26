@@ -1,12 +1,33 @@
-name: Create execution report
-description: Validate and normalize an execution report using the shared report contract.
+name: Create command report
+description: Create and normalize a command report for the selected command family.
 inputs:
-  report-data-file:
+  type:
     required: true
-    description: Input report JSON path.
+    description: Report type (cw or npm).
+  report-data-file:
+    required: false
+    description: Input report JSON path for npm commands.
   report-file:
     required: true
     description: Normalized output report JSON path.
+  command:
+    required: false
+    description: Requested Creator Workspace command.
+  result-file:
+    required: false
+    description: Creator Workspace operation result JSON path.
+  prepare-outcome:
+    required: false
+    description: Creator Workspace preparation step outcome.
+  execute-outcome:
+    required: false
+    description: Creator Workspace execution step outcome.
+  diagnostics-outcome:
+    required: false
+    description: Creator Workspace diagnostics verification outcome.
+  upload-outcome:
+    required: false
+    description: Creator Workspace diagnostics artifact upload outcome.
   sha:
     required: false
     description: Executed source revision.
@@ -23,7 +44,14 @@ runs:
     - id: report
       shell: bash
       env:
+        REPORT_TYPE: ${{ inputs.type }}
         REPORT_DATA_FILE: ${{ inputs.report-data-file }}
+        COMMAND_TEXT: ${{ inputs.command }}
+        RESULT_FILE: ${{ inputs.result-file }}
+        PREPARE_OUTCOME: ${{ inputs.prepare-outcome }}
+        EXECUTE_OUTCOME: ${{ inputs.execute-outcome }}
+        DIAGNOSTICS_OUTCOME: ${{ inputs.diagnostics-outcome }}
+        UPLOAD_OUTCOME: ${{ inputs.upload-outcome }}
         REPORT_FILE: ${{ inputs.report-file }}
         SHA: ${{ inputs.sha }}
         WORKFLOW_RUN_URL: ${{ inputs.workflow-run-url }}

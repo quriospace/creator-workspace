@@ -1,6 +1,4 @@
-import { appendFile, readFile, writeFile } from "node:fs/promises";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { readFile } from "node:fs/promises";
 
 export async function createCommandReport(environment = process.env) {
   const prepare = environment.PREPARE_OUTCOME || "unknown";
@@ -43,7 +41,6 @@ export async function createCommandReport(environment = process.env) {
   if (result?.operation) lines.push("Operation: " + result.operation);
   if (result?.application?.id) lines.push("Application: " + result.application.id);
   if (result?.data?.deployment?.url) lines.push("Deployment URL: " + result.data.deployment.url);
-  if (environment.WORKFLOW_RUN_URL) lines.push("Workflow run: " + environment.WORKFLOW_RUN_URL);
   return {
     title: "cw command",
     success,
@@ -57,21 +54,4 @@ export async function createCommandReport(environment = process.env) {
     result,
     resultError
   };
-}
-
-
-async function main() {
-  const report = await createCommandReport();
-  if (!process.env.REPORT_DATA_FILE) throw new Error("REPORT_DATA_FILE is required.");
-  await writeFile(process.env.REPORT_DATA_FILE, JSON.stringify(report, null, 2) + "\n");
-  if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, "success=" + String(report.success) + "\n");
-  process.stdout.write(report.lines.join("\n") + "\n");
-  if (!report.success) process.exitCode = 1;
-}
-
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  main().catch(error => {
-    process.stderr.write("[create-cw-report] " + (error?.message || String(error)) + "\n");
-    process.exitCode = 1;
-  });
 }

@@ -1,24 +1,33 @@
-import { appendFile, readFile, writeFile } from "node:fs/promises";
+import { appendFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { createCommandReport } from "./create-cw-report.mjs";
+import { createNpmReport } from "./create-npm-report.mjs";
+
+export { createCommandReport } from "./create-cw-report.mjs";
 
 export async function createReport(environment = process.env) {
   let report;
-  try {
-    report = JSON.parse(await readFile(environment.REPORT_DATA_FILE, "utf8"));
-    if (!report || typeof report !== "object" || Array.isArray(report) ||
-        typeof report.title !== "string" || !report.title.trim() ||
-        typeof report.success !== "boolean" ||
-        !Array.isArray(report.lines) || report.lines.some(line => typeof line !== "string")) {
-      throw new Error("input does not match the shared report contract");
-    }
-  } catch (error) {
+  if (environment.REPORT_TYPE === "cw") {
+    report = await createCommandReport(environment);
+  } else if (environment.REPORT_TYPE === "npm") {
+    report = await createNpmReport(environment);
+  } else {
     report = {
-      title: "Execution report",
+      title: "Command report",
       success: false,
-      lines: [
-        "Execution report: " + (error?.code === "ENOENT" ? "input file is missing" : (error?.message || "could not be read"))
-      ]
+      lines: ["Report type must be cw or npm."]
+    };
+  }
+
+  if (!report || typeof report !== "object" || Array.isArray(report) ||
+      typeof report.title !== "string" || !report.title.trim() ||
+      typeof report.success !== "boolean" ||
+      !Array.isArray(report.lines) || report.lines.some(line => typeof line !== "string")) {
+    report = {
+      title: "Command report",
+      success: false,
+      lines: ["Report data does not match the required title, success and lines fields."]
     };
   }
 

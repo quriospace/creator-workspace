@@ -6,8 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import test from "node:test";
-import { createCommandReport } from "../.github/actions/create-cw-report/index.mjs";
-import { createReport } from "../.github/actions/create-report/index.mjs";
+import { createCommandReport, createReport } from "../.github/actions/create-report/index.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
 const source = file => readFileSync(path.join(root, file), "utf8");
@@ -56,7 +55,7 @@ test("the reusable workflow centralizes authorization, exact checkout, environme
 
 test("composite actions provide orchestration without a separate platform-script checkout", () => {
   const command = workflow();
-  for (const action of ["resolve-command", "prepare-workspaces", "create-cw-report", "create-report", "publish-report"]) {
+  for (const action of ["resolve-command", "prepare-workspaces", "create-report", "publish-report"]) {
     assert.match(command, new RegExp("\\.github/actions/" + action + "@main"));
     assert.ok(source(".github/actions/" + action + "/action.yml").includes("using: composite"));
     assert.ok(source(".github/actions/" + action + "/index.mjs").length > 0);
@@ -181,17 +180,19 @@ test("GitHub tokens are confined to trusted resolution and publishing actions", 
   assert.match(source("packages/platform/registry/src/workspaces.mjs"), /discoverWorkspaceRoots/);
   assert.doesNotMatch(command, /secrets\.inherit/);
 });
-test("both command families use the generic report normalizer and publisher", () => {
-  assert.match(workflow(), /\.github\/actions\/create-cw-report@main/);
+test("both command families use the same report action and publisher", () => {
   assert.match(workflow(), /\.github\/actions\/create-report@main/);
   assert.match(npmWorkflow(), /\.github\/actions\/create-report@main/);
+  assert.doesNotMatch(workflow(), /create-cw-report/);
   assert.doesNotMatch(npmWorkflow(), /create-cw-report/);
   assert.match(workflow(), /\.github\/actions\/publish-report@main/);
   assert.match(npmWorkflow(), /\.github\/actions\/publish-report@main/);
+  assert.match(workflow(), /type: cw/);
+  assert.match(npmWorkflow(), /type: npm/);
   assert.match(npmWorkflow(), /report-data-file:/);
 });
 
-test("generic report creation validates prebuilt reports and preserves their outcome", async () => {
+test("npm report creation validates its input and preserves its outcome", async () => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "shared-command-report-"));
   const dataFile = path.join(directory, "input.json");
   try {
@@ -199,6 +200,7 @@ test("generic report creation validates prebuilt reports and preserves their out
       title: "npm command", success: true, lines: ["Command: npm run test", "Command result: success"]
     }));
     const report = await createReport({
+      REPORT_TYPE: "npm",
       REPORT_DATA_FILE: dataFile,
       SHA: "revision",
       WORKFLOW_RUN_URL: "https://github.com/example/repo/actions/runs/1"
@@ -212,34 +214,36 @@ test("generic report creation validates prebuilt reports and preserves their out
   }
 });
 
-test("generic report creation has no command-family fallback assumptions", async () => {
-  const directory = await mkdtemp(path.join(os.tmpdir(), "generic-report-fallback-"));
+test("missing or malformed npm report input produces a failed report", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "npm-report-fallback-"));
   try {
-    const missing = await createReport({ REPORT_DATA_FILE: path.join(directory, "missing.json"), SHA: "revision" });
+    const missing = await createReport({ REPORT_TYPE: "npm", REPORT_DATA_FILE: path.join(directory, "missing.json"), SHA: "revision" });
     assert.equal(missing.success, false);
-    assert.equal(missing.title, "Execution report");
+    assert.equal(missing.title, "npm command");
     assert.ok(missing.lines.some(line => line.includes("input file is missing")));
     assert.ok(missing.lines.includes("Revision: revision"));
-    assert.doesNotMatch(JSON.stringify(missing), /npm run|Creator Workspace|cw command/i);
+    assert.ok(missing.lines.some(line => line.includes("npm run (report unavailable)")));
 
     const malformedFile = path.join(directory, "malformed.json");
     await writeFile(malformedFile, JSON.stringify({ title: "bad", success: "yes", lines: [] }));
-    const malformed = await createReport({ REPORT_DATA_FILE: malformedFile });
+    const malformed = await createReport({ REPORT_TYPE: "npm", REPORT_DATA_FILE: malformedFile });
     assert.equal(malformed.success, false);
-    assert.equal(malformed.title, "Execution report");
-    assert.doesNotMatch(JSON.stringify(malformed), /npm run|Creator Workspace|cw command/i);
+    assert.equal(malformed.title, "npm command");
+    assert.ok(malformed.lines.some(line => line.includes("input does not match the report contract")));
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
 });
 
-test("generic report action exposes only shared report inputs", () => {
+test("report action selects a report type and exposes CW inputs in the same action", () => {
   const action = source(".github/actions/create-report/action.yml");
   const implementation = source(".github/actions/create-report/index.mjs");
+  assert.match(action, /type:/);
   assert.match(action, /report-data-file:/);
+  assert.match(action, /prepare-outcome:/);
   assert.match(action, /report-file:/);
-  assert.doesNotMatch(action, /command:|result-file:|prepare-outcome:|diagnostics-outcome:/);
-  assert.doesNotMatch(implementation, /npm run|Creator Workspace|cw command|PREPARE_OUTCOME|COMMAND_TEXT/);
+  assert.match(implementation, /REPORT_TYPE/);
+  assert.match(implementation, /createCommandReport/);
 });
 
 test("command report separates operation success from diagnostics retention", async () => {
