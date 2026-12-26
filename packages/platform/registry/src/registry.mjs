@@ -66,7 +66,7 @@ async function readCandidate(directory) {
 
 /** Discover contract-v2 applications across the current workspace and its declared workspace graph. */
 export async function discoverApplications({ workspaceRoot = process.cwd(), applicationRoots } = {}) {
-  const primaryRoot = path.resolve(workspaceRoot);
+  const primaryRoot = await realpath(path.resolve(workspaceRoot));
   const workspaces = await discoverWorkspaceRoots({ workspaceRoot: primaryRoot, applicationRoots });
   const applications = new Map();
   const add = (app, workspace) => {
@@ -101,7 +101,7 @@ export async function discoverApplications({ workspaceRoot = process.cwd(), appl
 
 /** Resolve an application ID or a path relative to any registered workspace. */
 export async function resolveApplication({ workspaceRoot = process.cwd(), selector, applications, applicationRoots } = {}) {
-  const root = path.resolve(workspaceRoot);
+  const root = await realpath(path.resolve(workspaceRoot));
   if (selector !== undefined && selector !== null && selector !== "") {
     if (typeof selector !== "string") throw new TypeError("Application selector must be a string.");
     const looksLikePath = path.isAbsolute(selector) || path.win32.isAbsolute(selector) || selector.includes("/") || selector.includes("\\");
