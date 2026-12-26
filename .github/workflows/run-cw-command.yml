@@ -28,8 +28,8 @@ jobs:
       pull-requests: read
     outputs:
       sha: ${{ steps.target.outputs.sha }}
-      pr_number: ${{ steps.target.outputs.pr_number }}
-      repo_name: ${{ steps.target.outputs.repo_name }}
+      pr-number: ${{ steps.target.outputs['pr-number'] }}
+      repository-name: ${{ steps.target.outputs['repository-name'] }}
       command: ${{ steps.target.outputs.command }}
     steps:
       - name: Set up Node.js
@@ -43,8 +43,8 @@ jobs:
         with:
           command: ${{ inputs.command }}
           event-name: ${{ inputs.event-name }}
-          pull-request-number: ${{ inputs.pr-number }}
-          author-association: ${{ inputs.comment-author-association }}
+          pr-number: ${{ inputs.pr-number }}
+          comment-author-association: ${{ inputs.comment-author-association }}
           token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Check out caller source
@@ -78,7 +78,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: cw-source-${{ github.run_id }}-${{ github.run_attempt }}
-          path: workspaces/${{ needs.resolve.outputs.repo_name }}
+          path: workspaces/${{ needs.resolve.outputs['repository-name'] }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -204,6 +204,6 @@ jobs:
         uses: quriospace/creator-workspace/.github/actions/publish-command@main
         with:
           report-file: ${{ runner.temp }}/cw-command-report.json
-          pr-number: ${{ needs.resolve.outputs.pr_number }}
+          pr-number: ${{ needs.resolve.outputs['pr-number'] }}
           sha: ${{ needs.resolve.outputs.sha }}
           token: ${{ secrets.GITHUB_TOKEN }}

@@ -7,11 +7,11 @@ inputs:
   event-name:
     description: GitHub event name.
     required: true
-  pull-request-number:
+  pr-number:
     description: Pull request number, or zero for dispatch.
     required: false
     default: "0"
-  author-association:
+  comment-author-association:
     description: Comment author's repository association.
     required: false
     default: ""
@@ -22,12 +22,12 @@ outputs:
   sha:
     description: Exact caller revision to check out.
     value: ${{ steps.resolve.outputs.sha }}
-  pr_number:
+  pr-number:
     description: Resolved pull request number.
-    value: ${{ steps.resolve.outputs.pr_number }}
-  repo_name:
+    value: ${{ steps.resolve.outputs['pr-number'] }}
+  repository-name:
     description: Caller repository name.
-    value: ${{ steps.resolve.outputs.repo_name }}
+    value: ${{ steps.resolve.outputs['repository-name'] }}
   command:
     description: Normalized cw command.
     value: ${{ steps.resolve.outputs.command }}
@@ -39,8 +39,8 @@ runs:
       env:
         COMMAND: ${{ inputs.command }}
         EVENT_NAME: ${{ inputs.event-name }}
-        PR_NUMBER: ${{ inputs.pull-request-number }}
-        ASSOCIATION: ${{ inputs.author-association }}
+        PR_NUMBER: ${{ inputs.pr-number }}
+        ASSOCIATION: ${{ inputs.comment-author-association }}
         GITHUB_TOKEN: ${{ inputs.token }}
         GITHUB_REPOSITORY: ${{ github.repository }}
         GITHUB_SHA: ${{ github.sha }}

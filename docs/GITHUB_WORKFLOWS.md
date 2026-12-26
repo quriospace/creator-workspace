@@ -44,3 +44,7 @@ When Creator Workspace and standalone workspaces become private:
 4. Keep that credential in the resolver job and out of the execution job. If the platform workspace graph also becomes private, move authenticated workspace checkout into a trusted job or use a separate narrowly scoped checkout design; do not pass its credential to PR-controlled execution.
 
 Reusable-workflow access and private Git checkout access are separate permissions.
+
+## Naming conventions
+
+Workflow-call inputs and composite-action inputs/outputs use kebab-case consistently (for example, `pr-number` and `comment-author-association`). GitHub step/job output references with hyphens use bracket notation. Values mapped into process environments use `UPPER_SNAKE_CASE`; JavaScript implementation variables use camelCase. Keep these as explicit boundary conversions rather than mixing naming styles within an interface.

@@ -50,7 +50,7 @@ const delimiter = "CW_COMMAND_" + randomUUID();
 await appendFile(
   required("GITHUB_OUTPUT"),
   "sha=" + sha +
-    "\npr_number=" + pullRequestNumber +
-    "\nrepo_name=" + repository +
+    "\npr-number=" + pullRequestNumber +
+    "\nrepository-name=" + repository +
     "\ncommand<<" + delimiter + "\n" + command + "\n" + delimiter + "\n"
 );
