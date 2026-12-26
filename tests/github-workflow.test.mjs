@@ -44,7 +44,7 @@ test("one entry point routes both events to the correct reusable command workflo
   assert.doesNotMatch(publishers, /outputs\.sha != ''/);
   assert.equal((publishers.match(/continue-on-error: true/g) || []).length, 2);
   assert.equal((publishers.match(/command:.*github\.event\.comment\.body/g) || []).length, 2);
-  assert.match(entry, /^name: Run command$/);
+  assert.match(entry, /^name: Run command$/m);
 });
 
 test("the reusable workflow centralizes authorization, exact checkout, environment and concurrency", () => {
