@@ -20,11 +20,11 @@ jobs:
     if: >-
       ${{ (github.event_name == 'issue_comment' && github.event.issue.pull_request &&
           (startsWith(github.event.comment.body, 'cw ') || startsWith(github.event.comment.body, '/cw '))) ||
-          (github.event_name == 'workflow_dispatch' &&
+          (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
           (startsWith(inputs.command, 'cw ') || startsWith(inputs.command, '/cw '))) }}
     uses: ./.github/workflows/run-cw-command.yml
     with:
       command: ${{ github.event.comment.body || inputs.command }}
-      eventName: ${{ github.event_name }}
-      pullRequestNumber: ${{ github.event.issue.number || 0 }}
-      commentAuthorAssociation: ${{ github.event.comment.author_association || '' }}
+      event-name: ${{ github.event_name }}
+      pr-number: ${{ github.event.issue.number || 0 }}
+      comment-author-association: ${{ github.event.comment.author_association || '' }}

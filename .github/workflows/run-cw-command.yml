@@ -6,14 +6,14 @@ on:
       command:
         required: true
         type: string
-      eventName:
+      event-name:
         required: true
         type: string
-      pullRequestNumber:
+      pr-number:
         required: false
         type: number
         default: 0
-      commentAuthorAssociation:
+      comment-author-association:
         required: false
         type: string
         default: ""
@@ -23,14 +23,14 @@ permissions: {}
 jobs:
   execute:
     if: >-
-      ${{ (inputs.eventName == 'issue_comment' && inputs.pullRequestNumber > 0 &&
+      ${{ (inputs.event-name == 'issue_comment' && inputs.pr-number > 0 &&
           (startsWith(inputs.command, 'cw ') || startsWith(inputs.command, '/cw '))) ||
-          (inputs.eventName == 'workflow_dispatch' &&
+          (inputs.event-name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
           (startsWith(inputs.command, 'cw ') || startsWith(inputs.command, '/cw '))) }}
     runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
-    environment: ${{ (inputs.eventName == 'issue_comment' || github.ref != 'refs/heads/main') && 'Development' || 'Production' }}
+    environment: ${{ inputs.event-name == 'issue_comment' && 'Development' || 'Production' }}
     concurrency:
-      group: ${{ inputs.pullRequestNumber || github.ref }}
+      group: ${{ inputs.pr-number || github.ref }}
       cancel-in-progress: false
     permissions:
       contents: read
@@ -44,12 +44,12 @@ jobs:
 
       - name: Resolve caller revision
         id: target
-        uses: quriospace/creator-workspace/.github/actions/resolve-command@actions/v1
+        uses: quriospace/creator-workspace/.github/actions/resolve-command@main
         with:
           command: ${{ inputs.command }}
-          event-name: ${{ inputs.eventName }}
-          pull-request-number: ${{ inputs.pullRequestNumber }}
-          author-association: ${{ inputs.commentAuthorAssociation }}
+          event-name: ${{ inputs.event-name }}
+          pull-request-number: ${{ inputs.pr-number }}
+          author-association: ${{ inputs.comment-author-association }}
           token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Check out caller workspace
@@ -61,7 +61,7 @@ jobs:
 
       - name: Check out and install workspace graph
         id: workspaces
-        uses: quriospace/creator-workspace/.github/actions/prepare-workspaces@actions/v1
+        uses: quriospace/creator-workspace/.github/actions/prepare-workspaces@main
         with:
           primary: workspaces/${{ steps.target.outputs.repo_name }}
 
@@ -71,7 +71,7 @@ jobs:
         env:
           CW_CLI: ${{ github.workspace }}/${{ steps.workspaces.outputs.platform }}/packages/platform/cli/bin/cw.mjs
           CW_COMMAND: ${{ steps.target.outputs.command }}
-          CW_EXECUTION_PROFILE: ${{ (inputs.eventName == 'issue_comment' || github.ref != 'refs/heads/main') && 'preview' || 'production' }}
+          CW_EXECUTION_PROFILE: ${{ inputs.event-name == 'issue_comment' && 'preview' || 'production' }}
         run: node "$CW_CLI" command prepare --text "$CW_COMMAND"
 
       - name: Execute command
@@ -83,14 +83,14 @@ jobs:
           CW_RESULT_FILE: ${{ runner.temp }}/cw-command-result.json
           CW_OUTPUT_DIR: .output
           SOURCE_COMMIT: ${{ steps.target.outputs.sha }}
-          CW_EXECUTION_PROFILE: ${{ (inputs.eventName == 'issue_comment' || github.ref != 'refs/heads/main') && 'preview' || 'production' }}
+          CW_EXECUTION_PROFILE: ${{ inputs.event-name == 'issue_comment' && 'preview' || 'production' }}
           APP_BASE_URL: ${{ vars.APP_BASE_URL }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           IDENTITY_PROVIDER_URL: ${{ vars.SUPABASE_URL }}
           IDENTITY_PROVIDER_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
           IDENTITY_COOKIE_DOMAIN: ${{ vars.IDENTITY_COOKIE_DOMAIN }}
-          IDENTITY_COOKIE_NAME: ${{ (inputs.eventName == 'issue_comment' || github.ref != 'refs/heads/main') && 'cw_identity_preview' || 'cw_identity' }}
+          IDENTITY_COOKIE_NAME: ${{ inputs.event-name == 'issue_comment' && 'cw_identity_preview' || 'cw_identity' }}
           IDENTITY_ALLOWED_APP_ORIGINS: ${{ vars.IDENTITY_ALLOWED_APP_ORIGINS }}
           IDENTITY_COOKIE_SECRET: ${{ secrets.IDENTITY_COOKIE_SECRET }}
           TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
@@ -134,7 +134,7 @@ jobs:
       - name: Report command result
         id: report
         if: always()
-        uses: quriospace/creator-workspace/.github/actions/report-command@actions/v1
+        uses: quriospace/creator-workspace/.github/actions/report-command@main
         with:
           command: ${{ steps.target.outputs.command }}
           sha: ${{ steps.target.outputs.sha }}
@@ -148,7 +148,7 @@ jobs:
 
       - name: Publish result
         if: always()
-        uses: quriospace/creator-workspace/.github/actions/publish-command@actions/v1
+        uses: quriospace/creator-workspace/.github/actions/publish-command@main
         with:
           report-file: ${{ runner.temp }}/cw-command-report.json
           pr-number: ${{ steps.target.outputs.pr_number }}
