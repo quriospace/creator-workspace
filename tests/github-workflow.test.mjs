@@ -374,3 +374,15 @@ test("workflow and composite action inputs are declared and passed consistently"
   assert.doesNotMatch(source(".github/workflows/issue-comment.yml"), /npm-script:/);
   assert.doesNotMatch(source(".github/workflows/workflow-dispatch.yml"), /npm-script:/);
 });
+
+test("report implementation names follow the same CW and npm command pattern", () => {
+  const implementation = source(".github/actions/create-report/index.mjs");
+  const cwReport = source(".github/actions/create-report/create-cw-command-report.mjs");
+  const npmReport = source(".github/actions/create-report/create-npm-command-report.mjs");
+  assert.match(implementation, /createCwCommandReport/);
+  assert.match(implementation, /createNpmCommandReport/);
+  assert.match(implementation, /createCommandReport/);
+  assert.match(cwReport, /export async function createCwCommandReport/);
+  assert.match(npmReport, /export async function createNpmCommandReport/);
+  assert.doesNotMatch(implementation + cwReport + npmReport, /createNpmReport|createCommandReport\s*\(environment\).*createCw/);
+});

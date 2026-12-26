@@ -8,10 +8,10 @@ inputs:
     required: true
     description: Output report JSON path.
   sha:
-    required: false
+    required: true
     description: Executed source revision.
   workflow-run-url:
-    required: false
+    required: true
     description: Workflow run URL.
   command:
     required: false

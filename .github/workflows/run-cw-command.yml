@@ -187,6 +187,6 @@ jobs:
         uses: quriospace/creator-workspace/.github/actions/publish-report@main
         with:
           report-file: ${{ runner.temp }}/cw-command-report.json
-          pr-number: ${{ needs.resolve.outputs['pr-number'] }}
           sha: ${{ needs.resolve.outputs.sha }}
           token: ${{ secrets.GITHUB_TOKEN }}
+          pr-number: ${{ needs.resolve.outputs['pr-number'] }}
