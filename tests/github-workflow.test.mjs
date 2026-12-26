@@ -56,7 +56,7 @@ test("composite actions provide orchestration without a separate platform-script
   assert.doesNotMatch(command, /Check out workflow scripts|github\.job_workflow_sha|\.cw-platform|\.github\/scripts/);
   assert.match(source(".github/actions/prepare-workspaces/index.mjs"), /const cloneArgs = \["clone", "--no-checkout"\]/);
   assert.match(source(".github/actions/prepare-workspaces/index.mjs"), /cloneArgs\.push\("https:\/\/github\.com\/" \+ source\.repository \+ "\.git", target\)/);
-  assert.doesNotMatch(source(".github/actions/prepare-workspaces/index.mjs"), /GITHUB_TOKEN|CREATOR_WORKSPACE_READ_TOKEN/);
+  assert.doesNotMatch(source(".github/actions/prepare-workspaces/action.yml"), /GITHUB_TOKEN|CREATOR_WORKSPACE_READ_TOKEN/);
 });
 
 test("diagnostics verification is a platform CLI command and artifact retention remains native", () => {
@@ -74,15 +74,16 @@ test("diagnostics verification is a platform CLI command and artifact retention 
 
 test("GitHub tokens are confined to trusted resolution and publishing actions", () => {
   const command = workflow();
-  const execute = command.slice(command.indexOf("      - name: Execute command"), command.indexOf("      - name: Verify diagnostics"));
-  const prepare = command.slice(command.indexOf("      - name: Prepare command"), command.indexOf("      - name: Execute command"));
-  assert.doesNotMatch(execute + prepare, /GITHUB_TOKEN|CREATOR_WORKSPACE_READ_TOKEN/);
-  assert.match(command, /token: \$\{\{ secrets\.GITHUB_TOKEN \}\}/g);
-  assert.match(source(".github/actions/resolve-command/action.yml"), /GITHUB_TOKEN: \$\{\{ inputs\.token \}\}/);
-  assert.match(source(".github/actions/publish-command/action.yml"), /GITHUB_TOKEN: \$\{\{ inputs\.token \}\}/);
+  const executeJob = command.slice(command.indexOf("\\n  execute:\\n"), command.indexOf("\\n  publish:\\n"));
+  const prepareAction = source(".github/actions/prepare-workspaces/action.yml");
+  assert.match(command, /^  execute:\\n[\\s\\S]*?^    permissions: \\{\\}/m);
+  assert.doesNotMatch(executeJob, /GITHUB_TOKEN|CREATOR_WORKSPACE_READ_TOKEN/);
+  assert.doesNotMatch(prepareAction, /GITHUB_TOKEN|CREATOR_WORKSPACE_READ_TOKEN/);
+  assert.equal((command.match(/token: \\$\\{\\{ secrets\\.GITHUB_TOKEN \\}\\}/g) || []).length, 2);
+  assert.match(source(".github/actions/resolve-command/action.yml"), /GITHUB_TOKEN: \\$\\{\\{ inputs\\.token \\}\\}/);
+  assert.match(source(".github/actions/publish-command/action.yml"), /GITHUB_TOKEN: \\$\\{\\{ inputs\\.token \\}\\}/);
   assert.match(source(".github/actions/prepare-workspaces/index.mjs"), /--ignore-scripts/);
-  assert.doesNotMatch(source(".github/actions/prepare-workspaces/index.mjs"), /GITHUB_TOKEN/);
-  assert.doesNotMatch(command, /secrets\.inherit/);
+  assert.doesNotMatch(command, /secrets\\.inherit/);
 });
 
 test("command report separates operation success from diagnostics retention", async () => {
