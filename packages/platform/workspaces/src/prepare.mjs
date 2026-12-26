@@ -35,7 +35,7 @@ async function checkoutWorkspace(source, target, boundary, environment) {
     cloneArgs.push("https://github.com/" + source.repository + ".git", target);
     git(cloneArgs);
     if (followsMain) {
-      git(["switch", "--detach", "FETCH_HEAD"], target);
+      git(["switch", "--detach", "origin/main"], target);
     } else {
       git(["fetch", "--no-tags", "origin", source.ref], target);
       git(["switch", "--detach", "FETCH_HEAD"], target);
