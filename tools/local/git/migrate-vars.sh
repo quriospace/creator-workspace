@@ -4,6 +4,7 @@ set -eo pipefail
 
 ENV_FILE="$(printenv ENV_FILE || printf '.env.preview')"
 ONLY_NAME="$1"
+VALUE_TRANSFER="$(dirname "$0")/migrate-vars.py"
 
 if [[ ! -f "$ENV_FILE" ]]; then
     echo "ERROR: Environment file not found: $ENV_FILE"
@@ -66,33 +67,6 @@ fi
 gh repo view "$SOURCE_REPO" >/dev/null
 gh repo view "$TARGET_REPO" >/dev/null
 
-get_env_value() {
-    python3 - "$1" "$ENV_FILE" <<'PY'
-import sys
-
-key, path = sys.argv[1], sys.argv[2]
-with open(path, encoding="utf-8-sig") as stream:
-    for raw in stream:
-        line = raw.rstrip("\r\n")
-        stripped = line.lstrip()
-        if not stripped or stripped.startswith("#"):
-            continue
-        if stripped.startswith("export "):
-            stripped = stripped[7:].lstrip()
-        if "=" not in stripped:
-            continue
-        name, value = stripped.split("=", 1)
-        if name.strip() != key:
-            continue
-        value = value.strip()
-        if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
-            value = value[1:-1]
-        sys.stdout.write(value)
-        sys.exit(0)
-sys.exit(1)
-PY
-}
-
 VARIABLES=$(gh variable list -R "$SOURCE_REPO" -e "$GITHUB_ENVIRONMENT" --json name --jq '.[].name')
 ENVIRONMENT_SECRETS=$(gh secret list -R "$SOURCE_REPO" -e "$GITHUB_ENVIRONMENT" --json name --jq '.[].name')
 REPOSITORY_SECRETS=$(gh secret list -R "$SOURCE_REPO" --json name --jq '.[].name')
@@ -120,19 +94,14 @@ while IFS= read -r NAME; do
     [[ -z "$NAME" ]] && continue
     [[ -n "$ONLY_NAME" && "$NAME" != "$ONLY_NAME" ]] && continue
 
-    if ! VALUE=$(get_env_value "$NAME"); then
-        echo "SKIP VARIABLE: $NAME not found in $ENV_FILE"
-        ((VAR_SKIPPED+=1))
-        continue
-    fi
-    if [[ -z "$VALUE" ]]; then
-        echo "SKIP VARIABLE: $NAME has an empty value in $ENV_FILE"
+    if ! python3 "$VALUE_TRANSFER" "$ENV_FILE" "$NAME" -- true 2>/dev/null; then
+        echo "SKIP VARIABLE: $NAME not found in $ENV_FILE or value is malformed"
         ((VAR_SKIPPED+=1))
         continue
     fi
 
     echo "COPY VARIABLE: $NAME"
-    if printf '%s' "$VALUE" | gh variable set "$NAME" -R "$TARGET_REPO" -e "$GITHUB_ENVIRONMENT"; then
+    if python3 "$VALUE_TRANSFER" "$ENV_FILE" "$NAME" -- gh variable set "$NAME" -R "$TARGET_REPO" -e "$GITHUB_ENVIRONMENT"; then
         ((VAR_COPIED+=1))
         EXPECTED_VARIABLES="$EXPECTED_VARIABLES $NAME"
     else
@@ -147,19 +116,14 @@ while IFS= read -r NAME; do
     [[ -z "$NAME" ]] && continue
     [[ -n "$ONLY_NAME" && "$NAME" != "$ONLY_NAME" ]] && continue
 
-    if ! VALUE=$(get_env_value "$NAME"); then
-        echo "SKIP SECRET: $NAME not found in $ENV_FILE"
-        ((SECRET_SKIPPED+=1))
-        continue
-    fi
-    if [[ -z "$VALUE" ]]; then
-        echo "SKIP SECRET: $NAME has an empty value in $ENV_FILE"
+    if ! python3 "$VALUE_TRANSFER" "$ENV_FILE" "$NAME" -- true 2>/dev/null; then
+        echo "SKIP SECRET: $NAME not found in $ENV_FILE or value is malformed"
         ((SECRET_SKIPPED+=1))
         continue
     fi
 
     echo "COPY SECRET: $NAME"
-    if printf '%s' "$VALUE" | gh secret set "$NAME" -R "$TARGET_REPO" -e "$GITHUB_ENVIRONMENT"; then
+    if python3 "$VALUE_TRANSFER" "$ENV_FILE" "$NAME" -- gh secret set "$NAME" -R "$TARGET_REPO" -e "$GITHUB_ENVIRONMENT"; then
         ((SECRET_COPIED+=1))
         EXPECTED_SECRETS="$EXPECTED_SECRETS $NAME"
     else

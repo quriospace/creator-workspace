@@ -437,7 +437,9 @@ test("environment migration imports repository-scoped source secrets into the ta
       "MIGRATE_VARS_SOURCE_REPO=quriospace/creator-workspace",
       "MIGRATE_VARS_TARGET_REPO=quriospace/creator-workspace-kit",
       "MIGRATE_VARS_GITHUB_ENVIRONMENT=Development",
-      "CLOUDFLARE_API_TOKEN=mock-token-value",
+      'CLOUDFLARE_API_TOKEN="line one',
+      "line two",
+      ''",
       ""
     ].join("\n"));
     await writeFile(gh, `#!/usr/bin/env bash
@@ -466,7 +468,7 @@ if [[ "$1 $2" == "secret list" ]]; then
 fi
 if [[ "$1 $2" == "secret set" ]]; then
   printf '%s\\n' "$3" >> "$GH_MOCK_STATE"
-  cat >/dev/null
+  cat > "$GH_MOCK_VALUE"
   exit 0
 fi
 echo "Unexpected gh invocation" >&2
@@ -479,7 +481,8 @@ exit 2
       env: {
         PATH: bin + path.delimiter + (process.env.PATH || ""),
         ENV_FILE: envFile,
-        GH_MOCK_STATE: state
+        GH_MOCK_STATE: state,
+        GH_MOCK_VALUE: path.join(directory, "transferred-secret.bin")
       },
       encoding: "utf8",
       timeout: 30000
@@ -489,7 +492,8 @@ exit 2
     assert.match(result.stdout, /COPY SECRET: CLOUDFLARE_API_TOKEN/);
     assert.match(result.stdout, /VERIFIED SECRET: CLOUDFLARE_API_TOKEN exists in target environment/);
     assert.match(await readFile(state, "utf8"), /^CLOUDFLARE_API_TOKEN\n$/);
-    assert.doesNotMatch(result.stdout, /mock-token-value/);
+    assert.equal(await readFile(path.join(directory, "transferred-secret.bin"), "utf8"), "line one\nline two\n");
+    assert.doesNotMatch(result.stdout, /line one|line two/);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
@@ -507,4 +511,9 @@ test("environment migration verifies copied target names without exposing secret
   assert.match(script, /SECRETS_UNVERIFIED > 0/);
   assert.match(script, /Target verification checks names only/);
   assert.doesNotMatch(script, /echo ["']\$VALUE["']/);
+  assert.match(script, /migrate-vars\.py/);
+  assert.doesNotMatch(script, /VALUE=\$\(get_env_value/);
+  const helper = source("tools/local/git/migrate-vars.py");
+  assert.match(helper, /subprocess\.run\(command, input=value\.encode\("utf-8"\)/);
+  assert.match(helper, /splitlines\(keepends=True\)/);
 });
