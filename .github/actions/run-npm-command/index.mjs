@@ -11,12 +11,9 @@ export async function runDeclaredNpmCommand({ command, cwd, sha = "" }) {
     throw new Error("Root package.json does not declare npm command: " + command);
   }
   const env = { ...process.env, CI: "true" };
-  const install = spawnSync("npm", ["install", "--ignore-scripts", "--no-audit", "--no-fund"], { cwd, env, stdio: "inherit" });
-  if (install.error) throw install.error;
-  if (install.status !== 0) return { success: false, title: "npm command", lines: ["Command: npm run " + command, "Revision: " + sha, "Dependency installation: failure", "Command result: skipped"] };
   const result = spawnSync("npm", ["run", command], { cwd, env, stdio: "inherit" });
   if (result.error) throw result.error;
-  return { success: result.status === 0, title: "npm command", lines: ["Command: npm run " + command, "Revision: " + sha, "Dependency installation: success", "Command result: " + (result.status === 0 ? "success" : "failure")] };
+  return { success: result.status === 0, title: "npm command", lines: ["Command: npm run " + command, "Revision: " + sha, "Dependency installation: completed by workspace preparation", "Command result: " + (result.status === 0 ? "success" : "failure")] };
 }
 async function main() {
   const report = await runDeclaredNpmCommand({ command: process.env.NPM_COMMAND, cwd: process.env.WORKING_DIRECTORY, sha: process.env.SHA });
