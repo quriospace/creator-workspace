@@ -94,7 +94,12 @@ PY
 }
 
 VARIABLES=$(gh variable list -R "$SOURCE_REPO" -e "$GITHUB_ENVIRONMENT" --json name --jq '.[].name')
-SECRETS=$(gh secret list -R "$SOURCE_REPO" -e "$GITHUB_ENVIRONMENT" --json name --jq '.[].name')
+ENVIRONMENT_SECRETS=$(gh secret list -R "$SOURCE_REPO" -e "$GITHUB_ENVIRONMENT" --json name --jq '.[].name')
+REPOSITORY_SECRETS=$(gh secret list -R "$SOURCE_REPO" --json name --jq '.[].name')
+# Creator Workspace may store reusable deployment credentials at repository scope.
+# Import both scopes into the consumer Environment; environment-scoped names are
+# listed first and duplicate names are processed only once.
+SECRETS=$(printf '%s\n%s\n' "$ENVIRONMENT_SECRETS" "$REPOSITORY_SECRETS" | awk 'NF && !seen[$0]++')
 
 VAR_COPIED=0
 VAR_SKIPPED=0
