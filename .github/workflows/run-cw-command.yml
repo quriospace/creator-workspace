@@ -109,7 +109,8 @@ jobs:
           }
 
           for (const [name, value] of Object.entries(variables)) {
-            if (!/^[A-Z_][A-Z0-9_]*$/.test(name) || name.startsWith("GITHUB_") || name.startsWith("RUNNER_") || name === "NODE_OPTIONS" || typeof value !== "string") {
+            const upperName = name.toUpperCase();
+            if (!/^[A-Z_][A-Z0-9_]*$/.test(upperName) || upperName.startsWith("GITHUB_") || upperName.startsWith("RUNNER_") || upperName === "NODE_OPTIONS" || upperName === "PATH" || typeof value !== "string") {
               throw new Error("GitHub repository variables contain an unsupported environment variable.");
             }
             let delimiter;
