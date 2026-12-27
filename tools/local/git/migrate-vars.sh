@@ -194,8 +194,8 @@ SECRET_COPIED=0
 SECRET_SKIPPED=0
 SECRET_FAILED=0
 
-EXPECTED_VARIABLES=""
-EXPECTED_SECRETS=""
+EXPECTED_VARIABLES=()
+EXPECTED_SECRETS=()
 VARIABLES_VERIFIED=0
 SECRETS_VERIFIED=0
 VARIABLES_UNVERIFIED=0
@@ -232,7 +232,7 @@ while IFS= read -r NAME; do
             -e "$GITHUB_ENVIRONMENT"; then
 
             ((VAR_COPIED+=1))
-            EXPECTED_VARIABLES="${EXPECTED_VARIABLES}${EXPECTED_VARIABLES:+
+            EXPECTED_VARIABLES+=("$NAME")
             echo "FAILED VARIABLE: $NAME"
             ((VAR_FAILED+=1))
         fi
@@ -275,7 +275,7 @@ while IFS= read -r NAME; do
             -e "$GITHUB_ENVIRONMENT"; then
 
             ((SECRET_COPIED+=1))
-            EXPECTED_SECRETS="${EXPECTED_SECRETS}${EXPECTED_SECRETS:+
+            EXPECTED_SECRETS+=("$NAME")
             echo "FAILED SECRET: $NAME"
             ((SECRET_FAILED+=1))
         fi
@@ -306,9 +306,7 @@ TARGET_SECRETS=$(gh secret list \
     --json name \
     --jq '.[].name')
 
-while IFS= read -r NAME; do
-    [[ -z "$NAME" ]] && continue
-
+for NAME in "${EXPECTED_VARIABLES[@]}"; do
     if grep -Fxq -- "$NAME" <<< "$TARGET_VARIABLES"; then
         echo "VERIFIED VARIABLE: $NAME exists in target environment"
         ((VARIABLES_VERIFIED+=1))
@@ -316,11 +314,9 @@ while IFS= read -r NAME; do
         echo "NOT VERIFIED VARIABLE: $NAME is missing from target environment"
         ((VARIABLES_UNVERIFIED+=1))
     fi
-done <<< "$EXPECTED_VARIABLES"
+done
 
-while IFS= read -r NAME; do
-    [[ -z "$NAME" ]] && continue
-
+for NAME in "${EXPECTED_SECRETS[@]}"; do
     if grep -Fxq -- "$NAME" <<< "$TARGET_SECRETS"; then
         echo "VERIFIED SECRET: $NAME exists in target environment"
         ((SECRETS_VERIFIED+=1))
@@ -328,7 +324,7 @@ while IFS= read -r NAME; do
         echo "NOT VERIFIED SECRET: $NAME is missing from target environment"
         ((SECRETS_UNVERIFIED+=1))
     fi
-done <<< "$EXPECTED_SECRETS"
+done
 
 # ==========================================
 # CHECK SINGLE-VARIABLE FILTER
