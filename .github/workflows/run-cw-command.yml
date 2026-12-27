@@ -97,6 +97,7 @@ jobs:
 
       - name: Export GitHub repository variables
         env:
+          CW_GITHUB_VARS: ${{ toJSON(vars) }}
         run: |
           node --input-type=module <<'NODE'
           import { appendFile } from "node:fs/promises";
@@ -136,7 +137,6 @@ jobs:
           TURNSTILE_SESSION_SECRET: ${{ secrets.TURNSTILE_SESSION_SECRET }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           DATA_DATABASE_URL: ${{ secrets.DATA_DATABASE_URL }}
-          CW_GITHUB_VARS: ${{ toJSON(vars) }}
         run: node "$CW_CLI" command run --text "$CW_COMMAND"
 
       - name: Upload command output
