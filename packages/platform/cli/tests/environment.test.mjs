@@ -36,47 +36,14 @@ test("shell environment wins over file values and symlinks are rejected", async 
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
-test("loads serialized GitHub variables without exposing the transport payload", async () => {
-  const root = await mkdtemp(path.join(os.tmpdir(), "cw-env-vars-"));
-  try {
-    await writeFile(path.join(root, ".env"), "FROM_FILE=file\nOVERRIDE=file\n");
-    const env = await loadEnvironment({
-      cwd: root,
-      baseEnvironment: {
-        CW_GITHUB_VARS: JSON.stringify({ FROM_GITHUB: "github", OVERRIDE: "github" }),
-        OVERRIDE: "process"
-      }
-    });
-    assert.equal(env.FROM_FILE, "file");
-    assert.equal(env.FROM_GITHUB, "github");
-    assert.equal(env.OVERRIDE, "process");
-    assert.equal(Object.hasOwn(env, "CW_GITHUB_VARS"), false);
-  } finally {
-    await rm(root, { recursive: true, force: true });
-  }
-});
-
-test("rejects malformed serialized GitHub variables", async () => {
-  await assert.rejects(
-    loadEnvironment({ cwd: process.cwd(), baseEnvironment: { CW_GITHUB_VARS: "[]" } }),
-    /valid JSON object/
-  );
-  await assert.rejects(
-    loadEnvironment({ cwd: process.cwd(), baseEnvironment: { CW_GITHUB_VARS: JSON.stringify({ "BAD-NAME": "value" }) } }),
-    /invalid environment variable/
-  );
-});
-
-test("derives shared configuration aliases and defaults from GitHub variables", async () => {
+test("derives shared configuration aliases and defaults from process environment", async () => {
   const env = await loadEnvironment({
     cwd: process.cwd(),
     baseEnvironment: {
-      CW_GITHUB_VARS: JSON.stringify({
-        SUPABASE_URL: "https://identity.example.test",
-        SUPABASE_PUBLISHABLE_KEY: "publishable",
-        TURNSTILE_SITE_KEY: "site-key",
-        IDENTITY_HUB_URL: "https://hub.example.test"
-      })
+      SUPABASE_URL: "https://identity.example.test",
+      SUPABASE_PUBLISHABLE_KEY: "publishable",
+      TURNSTILE_SITE_KEY: "site-key",
+      IDENTITY_HUB_URL: "https://hub.example.test"
     }
   });
   assert.equal(env.IDENTITY_PROVIDER_URL, "https://identity.example.test");
@@ -89,11 +56,11 @@ test("derives shared configuration aliases and defaults from GitHub variables", 
   assert.equal(env.AI_MODEL, "@cf/meta/llama-3.1-8b-instruct-fast");
 });
 
-test("explicit process values override derived GitHub variable aliases", async () => {
+test("explicit process values override derived configuration aliases", async () => {
   const env = await loadEnvironment({
     cwd: process.cwd(),
     baseEnvironment: {
-      CW_GITHUB_VARS: JSON.stringify({ SUPABASE_URL: "https://github.example.test" }),
+      SUPABASE_URL: "https://github.example.test",
       IDENTITY_PROVIDER_URL: "https://explicit.example.test"
     }
   });

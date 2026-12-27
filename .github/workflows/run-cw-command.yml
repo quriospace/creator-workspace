@@ -95,6 +95,29 @@ jobs:
         with:
           primary: workspaces/${{ needs.resolve.outputs['repository-name'] }}
 
+      - name: Export GitHub repository variables
+        env:
+        run: |
+          node --input-type=module <<'NODE'
+          import { appendFile } from "node:fs/promises";
+          import { randomUUID } from "node:crypto";
+
+          const variables = JSON.parse(process.env.CW_GITHUB_VARS || "{}");
+          if (!variables || typeof variables !== "object" || Array.isArray(variables)) {
+            throw new Error("GitHub repository variables must be an object.");
+          }
+
+          for (const [name, value] of Object.entries(variables)) {
+            if (!/^[A-Z_][A-Z0-9_]*$/.test(name) || name.startsWith("GITHUB_") || name.startsWith("RUNNER_") || name === "NODE_OPTIONS" || typeof value !== "string") {
+              throw new Error("GitHub repository variables contain an unsupported environment variable.");
+            }
+            let delimiter;
+            do { delimiter = "CW_ENV_" + randomUUID(); }
+            while (value.split(/\\r?\\n/).includes(delimiter));
+            await appendFile(process.env.GITHUB_ENV, `${name}<<${delimiter}\\n${value}\\n${delimiter}\\n`);
+          }
+          NODE
+
       - name: Run command lifecycle
         id: execute
         working-directory: ${{ steps.workspaces.outputs.primary }}

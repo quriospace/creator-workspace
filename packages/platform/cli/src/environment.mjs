@@ -45,27 +45,7 @@ export async function loadEnvironment({ envFile, cwd = process.cwd(), baseEnviro
   } catch (error) {
     if (error?.code !== "ENOENT" || envFile || baseEnvironment.CW_ENV_FILE) throw error;
   }
-  let githubVariables = {};
-  const serializedVariables = baseEnvironment.CW_GITHUB_VARS;
-  if (serializedVariables !== undefined && serializedVariables !== "") {
-    let parsedVariables;
-    try {
-      parsedVariables = JSON.parse(serializedVariables);
-    } catch {
-      throw new Error("CW_GITHUB_VARS must contain a valid JSON object.");
-    }
-    if (!parsedVariables || typeof parsedVariables !== "object" || Array.isArray(parsedVariables)) {
-      throw new Error("CW_GITHUB_VARS must contain a valid JSON object.");
-    }
-    for (const [name, value] of Object.entries(parsedVariables)) {
-      if (!/^[A-Z][A-Z0-9_]*$/.test(name) || typeof value !== "string") {
-        throw new Error("CW_GITHUB_VARS contains an invalid environment variable.");
-      }
-      githubVariables[name] = value;
-    }
-  }
-  const { CW_GITHUB_VARS: _serializedVariables, ...processEnvironment } = baseEnvironment;
-  const environment = { ...fileValues, AI_ENABLED: "false", AI_MODEL: "@cf/meta/llama-3.1-8b-instruct-fast", ...githubVariables, ...processEnvironment };
+  const environment = { ...fileValues, AI_ENABLED: "false", AI_MODEL: "@cf/meta/llama-3.1-8b-instruct-fast", ...baseEnvironment };
   if (!environment.AI_ENABLED) environment.AI_ENABLED = "false";
   if (!environment.AI_MODEL) environment.AI_MODEL = "@cf/meta/llama-3.1-8b-instruct-fast";
   for (const [target, source] of [
