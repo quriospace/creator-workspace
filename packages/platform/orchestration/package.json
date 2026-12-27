@@ -10,6 +10,7 @@
   "dependencies": {
     "@creator-workspace/platform-registry": "^0.2.0",
     "@creator-workspace/platform-contracts": "^0.2.0",
+    "@creator-workspace/platform-foundation": "^0.2.0",
     "@creator-workspace/platform-build": "^0.2.0",
     "@creator-workspace/platform-deployment": "^0.2.0",
     "@creator-workspace/platform-testing": "^0.2.0",

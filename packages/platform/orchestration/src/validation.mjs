@@ -8,7 +8,7 @@ import {
   discoverWorkspaces,
   resolveWorkspace
 } from "@creator-workspace/platform-registry";
-import { publishPlatformEvent, runPlatformCommand } from "@creator-workspace/platform-contracts";
+import { publishPlatformEvent, runPlatformCommand } from "@creator-workspace/platform-foundation";
 import { runLocalTests } from "@creator-workspace/platform-testing";
 import { buildApplication } from "@creator-workspace/platform-build";
 
