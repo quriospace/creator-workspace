@@ -162,7 +162,7 @@ test("npm command workflow is isolated from deployment credentials", () => {
   assert.match(source(".github/actions/run-npm-command/action.yml"), /  command:/);
   assert.doesNotMatch(source(".github/actions/run-npm-command/action.yml"), /  script:/);
   assert.match(runner, /spawnSync\("npm", \["run", command\]/);
-  assert.match(runner, /--ignore-scripts/);
+  assert.doesNotMatch(runner, /--ignore-scripts|npm (?:ci|install)/);
   assert.doesNotMatch(runner, /shell:\s*true|exec\(|eval\(/);
 });
 
