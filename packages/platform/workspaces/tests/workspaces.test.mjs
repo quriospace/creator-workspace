@@ -29,7 +29,7 @@ test("materializes transitive local and remote workspaces and verifies pinned no
   const config = path.join(boundary, "gitconfig");
   try {
     await workspace(primary, "example-primary", [
-      { path: "../creator-workspace", repository: "quriospace/creator-workspace", ref: "main" },
+      "../creator-workspace",
       { path: "../main-workspace", repository: "quriospace/main-workspace", ref: "main" },
       { path: "../pinned-workspace", repository: "quriospace/pinned-workspace", ref: "0000000000000000000000000000000000000000" }
     ]);
@@ -88,7 +88,7 @@ test("materializes transitive local and remote workspaces and verifies pinned no
     });
     assert.equal(graph.platformRoot, await realpath(platform));
     assert.deepEqual(graph.workspaces.map(item => path.basename(item.root)).sort(), [
-      "creator-workspace", "main-workspace", "nested", "pinned-workspace", "primary"
+      "creator-workspace", "main-workspace", "nested-workspace", "pinned-workspace", "primary"
     ]);
     const actual = git(["rev-parse", "HEAD"], path.join(boundary, "pinned-workspace"));
     assert.equal(actual, pinnedRevision);

@@ -13,12 +13,13 @@ The primary workspace remains the development and integration environment. Packa
 - **Integrations** package cross-application SDK/client behavior that does not fit the request-time runtime capability model.
 - **Providers** implement concrete infrastructure or host-service interfaces.
 - **Runtime** composes declared capabilities and request-time providers for Worker requests only.
-- **Platform contracts** define small, stable application/provider declarations and operation request/context/result shapes.
+- **Platform contracts** define small, stable application/provider declarations, operation request/context/result shapes and the immutable event envelope.
+- **Platform foundation** provides shared process execution and event-delivery primitives used across platform capabilities.
 - **Registry** discovers and indexes the workspace graph, applications and packages; validates declarations; resolves selectors and package dependencies; and selects affected validation packages.
 - **Operation packages** implement build, testing, deployment and migration behavior.
 - **Orchestration** coordinates named workflows and package validation; it owns sequencing, not provider installation.
 - **CLI** parses commands, loads environment files, resolves applications and delegates to registry/orchestration/operation packages.
-- **GitHub Actions** selects the exact caller source revision and GitHub Environment, performs the unavoidable initial platform bootstrap and invokes the CLI. The registry owns workspace graph interpretation and validation; the workspaces capability materializes registered workspace sources through Git and installs dependencies independently.
+- **GitHub Actions** selects the exact source revision and GitHub Environment, materializes the platform-generated workspace plan through Git checkout, and invokes the CLI. The registry owns workspace graph interpretation and validation; the workspaces capability owns Git materialization and independent dependency installation.
 
 Runtime does not depend on platform operation executors. Platform operations do not import runtime. GitHub authorization and workflow orchestration remain in `.github`; ordinary Git operations for registered workspaces belong to the platform workspaces package.
 
@@ -33,8 +34,9 @@ Use this decision guide before creating a package or moving code. The owning lay
 | A cross-application SDK/client or adapter that composes external services but is not a provider-neutral domain capability | `packages/integrations/<name>` | A catch-all home for business logic or infrastructure provider implementations |
 | A concrete implementation of an infrastructure or host-service contract (Cloudflare, Supabase, etc.) | `packages/providers/<name>` | Application policy, product behavior or workflow sequencing |
 | Request-time assembly of an app's declared capabilities and host-service providers for Worker requests | `packages/runtime` | Build/deploy/migration orchestration or a general CLI |
-| Stable manifest, provider, operation, result or artifact shapes shared across packages | `packages/platform/contracts` | Discovery, persistence, provider loading or workflow execution |
+| Stable manifest, provider, operation, result, artifact and event-envelope shapes shared across packages | `packages/platform/contracts` | Discovery, persistence, process execution or event delivery |
 | Discovering workspaces, applications and packages; resolving declarations/dependencies; selecting validation targets | `packages/platform/registry` | Git checkout, dependency installation or running GitHub-specific policy |
+| Cross-cutting process execution and event delivery primitives | `packages/platform/foundation` | Capability-specific execution or event persistence |
 | Generic build, test, deploy or migration execution | The matching `packages/platform/<operation>` package | App-specific business rules or provider-specific SDK mechanics |
 | Sequencing operations into named workflows and forwarding shared execution context/events | `packages/platform/orchestration` | Installing dependencies, choosing GitHub permissions or owning provider implementations |
 | Public command parsing, environment-file loading and delegation to platform services | `packages/platform/cli` | Reimplementing operation logic in root scripts |
@@ -72,7 +74,7 @@ The CLI working directory is the primary workspace. Its root `package.json` may 
 
 A registered workspace is a discovery boundary, not an npm installation boundary. The registry does not merge `node_modules`, package locks, package-validation graphs or dependency installation. Applications own their dependency declarations. Providers and capabilities contributed by any workspace are consumed as normal packages when they are declared by an application and installed in that application's dependency graph. Provider loading remains relative to the application manifest; runtime capability imports remain application/package-manager concerns.
 
-See [Workspace model](WORKSPACES.md) for the current configuration, CLI behavior, source materialization and dependency-ownership rules.
+See [Workspace model](WORKSPACES.md) for configuration, CLI behavior and the longer-term extensibility vision.
 
 ## Dependency direction
 
@@ -89,6 +91,7 @@ Runtime
 
 CLI
   ├── Registry
+  ├── Foundation
   ├── Orchestration
   └── Operation packages
         ├── Platform contracts

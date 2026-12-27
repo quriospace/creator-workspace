@@ -1,0 +1,30 @@
+name: Run cw command
+
+on:
+  issue_comment:
+    types: [created]
+  workflow_dispatch:
+    inputs:
+      command:
+        description: A single cw command, for example cw workflow deploy --app my-product
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  command:
+    if: >-
+      ${{ (github.event_name == 'issue_comment' && github.event.issue.pull_request &&
+          (startsWith(github.event.comment.body, 'cw ') || startsWith(github.event.comment.body, '/cw '))) ||
+          (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
+          (startsWith(inputs.command, 'cw ') || startsWith(inputs.command, '/cw '))) }}
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: quriospace/creator-workspace/.github/workflows/run-cw-command.yml@main
+    with:
+      command: ${{ github.event.comment.body || inputs.command }}
+      event-name: ${{ github.event_name }}
+      pr-number: ${{ github.event.issue.number || 0 }}
+      comment-author-association: ${{ github.event.comment.author_association || '' }}

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import test from "node:test";
 import { validatePackages } from "../src/index.mjs";
-import { createPlatformEventBus } from "@creator-workspace/platform-contracts";
+import { createPlatformEventBus } from "@creator-workspace/platform-foundation";
 
 const workspaceRoot = path.resolve(import.meta.dirname, "../../../..");
 

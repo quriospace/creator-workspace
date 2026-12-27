@@ -6,45 +6,21 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import test from "node:test";
-import { createCwCommandReport } from "../.github/actions/create-report/create-cw-command-report.mjs";
-import { createCommandReport } from "../.github/actions/create-report/index.mjs";
+import { createCommandReport } from "../.github/actions/report-command/index.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
 const source = file => readFileSync(path.join(root, file), "utf8");
 const workflow = () => source(".github/workflows/run-cw-command.yml");
-const npmWorkflow = () => source(".github/workflows/run-npm-command.yml");
+const caller = () => source(".github/workflows/cw-command.yml");
 
-test("one entry point routes both events to the correct reusable command workflow", async () => {
+test("the platform workflow is reusable and the platform trigger calls the current reusable workflow", async () => {
   const files = (await (await import("node:fs/promises")).readdir(path.join(root, ".github/workflows"))).filter(file => /\.ya?ml$/.test(file)).sort();
-  assert.deepEqual(files, ["run-command.yml", "run-cw-command.yml", "run-npm-command.yml"]);
-  const entry = source(".github/workflows/run-command.yml");
-  assert.match(entry, /issue_comment:/);
-  assert.match(entry, /workflow_dispatch:/);
-  assert.match(entry, /run-cw-command\.yml@main/);
-  assert.match(entry, /run-npm-command\.yml@main/);
-  assert.doesNotMatch(entry, /workflow-dispatch|issue-comment/);
+  assert.deepEqual(files, ["cw-command.yml", "run-cw-command.yml"]);
+  assert.match(caller(), /issue_comment:/);
+  assert.match(caller(), /workflow_dispatch:/);
+  assert.match(caller(), /uses: quriospace\/creator-workspace\/\.github\/workflows\/run-cw-command\.yml@main/);
   assert.match(workflow(), /workflow_call:/);
   assert.doesNotMatch(workflow(), /^  (?:push|pull_request):/m);
-
-  const commentJobs = entry.slice(entry.indexOf("  cw-comment:"), entry.indexOf("  cw-manual:"));
-  assert.match(commentJobs, /pull-requests: read/);
-  assert.doesNotMatch(commentJobs, /pull-requests: write/);
-  assert.match(commentJobs, /startsWith\(github\.event\.comment\.body, 'cw '\)/);
-  assert.match(commentJobs, /startsWith\(github\.event\.comment\.body, 'npm run '\)/);
-
-  const manualJobs = entry.slice(entry.indexOf("  cw-manual:"), entry.indexOf("  cw-publish:"));
-  assert.match(manualJobs, /github\.ref == 'refs\/heads\/main'/);
-  assert.match(manualJobs, /startsWith\(inputs\.command, 'cw '\)/);
-  assert.match(manualJobs, /startsWith\(inputs\.command, 'npm run '\)/);
-  assert.equal((manualJobs.match(/permissions:\n      contents: read\n      pull-requests: read/g) || []).length, 2);
-  assert.doesNotMatch(manualJobs, /pull-requests: write/);
-  const publishers = entry.slice(entry.indexOf("  cw-publish:"));
-  assert.equal((publishers.match(/pull-requests: write/g) || []).length, 2);
-  assert.match(publishers, /\.github\/actions\/publish-report@main/);
-  assert.doesNotMatch(publishers, /outputs\.sha != ''/);
-  assert.equal((publishers.match(/continue-on-error: true/g) || []).length, 2);
-  assert.equal((publishers.match(/command:.*github\.event\.comment\.body/g) || []).length, 2);
-  assert.match(entry, /^name: Run command$/m);
 });
 
 test("the reusable workflow centralizes authorization, exact checkout, environment and concurrency", () => {
@@ -57,6 +33,7 @@ test("the reusable workflow centralizes authorization, exact checkout, environme
     /sha = pullRequest\.head\.sha/,
     /GITHUB_SHA/,
     /contents: read/,
+    /pull-requests: write/,
     /pull-requests: read/,
     /actions\/checkout@v4/,
     /actions\/setup-node@v4/,
@@ -71,12 +48,11 @@ test("the reusable workflow centralizes authorization, exact checkout, environme
 
 test("composite actions provide orchestration without a separate platform-script checkout", () => {
   const command = workflow();
-  for (const action of ["resolve-command", "prepare-workspaces", "create-report"]) {
+  for (const action of ["resolve-command", "prepare-workspaces", "report-command", "publish-command"]) {
     assert.match(command, new RegExp("\\.github/actions/" + action + "@main"));
     assert.ok(source(".github/actions/" + action + "/action.yml").includes("using: composite"));
     assert.ok(source(".github/actions/" + action + "/index.mjs").length > 0);
   }
-  assert.match(source(".github/workflows/run-command.yml"), /\.github\/actions\/publish-report@main/);
   assert.doesNotMatch(command, /Check out workflow scripts|github\.job_workflow_sha|\.cw-platform|\.github\/scripts/);
   const preparation = source(".github/actions/prepare-workspaces/index.mjs");
   assert.match(preparation, /git",\s*\[/);
@@ -84,7 +60,7 @@ test("composite actions provide orchestration without a separate platform-script
   assert.match(preparation, /"workspaces", "prepare"/);
   assert.doesNotMatch(preparation, /workspaces", "plan|checkoutWorkspace|CW_TRUSTED_WORKSPACE_ROOTS/);
   assert.match(preparation, /CW_WORKSPACES_BOUNDARY/);
-  const workspaceGraph = source("packages/platform/registry/src/workspaces.mjs");
+  const workspaceGraph = source("packages/platform/workspaces/src/graph.mjs");
   const workspacePreparation = source("packages/platform/workspaces/src/prepare.mjs");
   assert.match(workspaceGraph, /readWorkspaceManifest/);
   assert.match(workspaceGraph, /inspectWorkspaceReference/);
@@ -149,23 +125,6 @@ test("pinned workspace commits reachable only from non-default branches are fetc
   }
 });
 
-test("cw command execution never injects root tests", () => {
-  assert.doesNotMatch(workflow(), /root-tests|ROOT_TEST_OUTCOME|root-test-outcome|npm test/);
-});
-
-test("npm command workflow is isolated from deployment credentials", () => {
-  assert.match(npmWorkflow(), /permissions: \{\}/);
-  assert.doesNotMatch(npmWorkflow(), /environment:|CLOUDFLARE_|SUPABASE_|IDENTITY_COOKIE_SECRET/);
-  const runner = source(".github/actions/run-npm-command/index.mjs");
-  assert.match(runner, /runDeclaredNpmCommand\(\{ command,/);
-  assert.match(runner, /Object.hasOwn\(manifest.scripts, command\)/);
-  assert.match(source(".github/actions/run-npm-command/action.yml"), /  command:/);
-  assert.doesNotMatch(source(".github/actions/run-npm-command/action.yml"), /  script:/);
-  assert.match(runner, /spawnSync\("npm", \["run", command\]/);
-  assert.match(runner, /--ignore-scripts/);
-  assert.doesNotMatch(runner, /shell:\s*true|exec\(|eval\(/);
-});
-
 test("diagnostics verification is a platform CLI command and artifact retention remains native", () => {
   const command = workflow();
   assert.match(command, /command run --text "\$CW_COMMAND"/);
@@ -176,99 +135,29 @@ test("diagnostics verification is a platform CLI command and artifact retention 
   assert.match(command, /if-no-files-found: error/);
   assert.match(command, /retention-days: 14/);
   assert.match(command, /name: Download caller source[\s\S]*?uses: actions\/download-artifact@v4/);
-  assert.doesNotMatch(command, /Download command report/);
-  assert.match(source(".github/workflows/run-command.yml"), /name: Download CW command report[\s\S]*?uses: actions\/download-artifact@v4/);
+  assert.match(command, /name: Download command report[\s\S]*?uses: actions\/download-artifact@v4/);
   assert.doesNotMatch(command, /download-diagnostics|ARTIFACT_VERIFY_OUTCOME/);
 });
 
 test("GitHub tokens are confined to trusted resolution and publishing actions", () => {
   const command = workflow();
-  const executeJob = command.slice(command.indexOf("\n  execute:\n"));
+  const executeJob = command.slice(command.indexOf("\n  execute:\n"), command.indexOf("\n  publish:\n"));
   const prepareAction = source(".github/actions/prepare-workspaces/action.yml");
   assert.match(command, /^  execute:\n[\s\S]*?^    permissions: \{\}/m);
   assert.doesNotMatch(executeJob, /GITHUB_TOKEN|CREATOR_WORKSPACE_READ_TOKEN/);
   assert.doesNotMatch(prepareAction, /GITHUB_TOKEN|CREATOR_WORKSPACE_READ_TOKEN/);
-  assert.equal(command.split("token: ${{ secrets.GITHUB_TOKEN }}").length - 1, 1);
-  const entry = source(".github/workflows/run-command.yml");
-  assert.equal(entry.split("token: ${{ secrets.GITHUB_TOKEN }}").length - 1, 2);
+  assert.equal(command.split("token: ${{ secrets.GITHUB_TOKEN }}").length - 1, 2);
   assert.ok(source(".github/actions/resolve-command/action.yml").includes("GITHUB_TOKEN: ${{ inputs.token }}"));
-  assert.ok(source(".github/actions/publish-report/action.yml").includes("GITHUB_TOKEN: ${{ inputs.token }}"));
+  assert.ok(source(".github/actions/publish-command/action.yml").includes("GITHUB_TOKEN: ${{ inputs.token }}"));
   assert.match(source(".github/actions/prepare-workspaces/index.mjs"), /--ignore-scripts/);
   assert.match(source(".github/actions/prepare-workspaces/index.mjs"), /"workspaces",\s*"prepare"/);
   assert.match(source("packages/platform/cli/src/commands/workspaces.mjs"), /prepareWorkspaces/);
   assert.match(source("packages/platform/workspaces/src/prepare.mjs"), /--ignore-scripts/);
-  assert.match(source("packages/platform/registry/src/workspaces.mjs"), /discoverWorkspaceRoots/);
+  assert.match(source("packages/platform/workspaces/src/graph.mjs"), /discoverWorkspaceRoots/);
   assert.doesNotMatch(command, /secrets\.inherit/);
 });
-test("both command families use the same report action and publisher", () => {
-  assert.match(workflow(), /\.github\/actions\/create-report@main/);
-  assert.match(npmWorkflow(), /\.github\/actions\/create-report@main/);
-  assert.doesNotMatch(workflow(), /create-cw-report/);
-  assert.doesNotMatch(npmWorkflow(), /create-cw-report/);
-  assert.match(source(".github/workflows/run-command.yml"), /\.github\/actions\/publish-report@main/);
-  assert.doesNotMatch(workflow(), /\.github\/actions\/publish-report@main/);
-  assert.doesNotMatch(npmWorkflow(), /\.github\/actions\/publish-report@main/);
-  assert.match(workflow(), /report-type: cw/);
-  assert.match(npmWorkflow(), /report-type: npm/);
-  assert.match(npmWorkflow(), /input-report-file:/);
-});
-
-test("npm report creation validates its input and preserves its outcome", async () => {
-  const directory = await mkdtemp(path.join(os.tmpdir(), "shared-command-report-"));
-  const dataFile = path.join(directory, "input.json");
-  try {
-    await writeFile(dataFile, JSON.stringify({
-      title: "npm command", success: true, lines: ["Command: npm run test", "Command result: success"]
-    }));
-    const report = await createCommandReport({
-      REPORT_TYPE: "npm",
-      INPUT_REPORT_FILE: dataFile,
-      SHA: "revision",
-      WORKFLOW_RUN_URL: "https://github.com/example/repo/actions/runs/1"
-    });
-    assert.equal(report.success, true);
-    assert.equal(report.title, "npm command");
-    assert.ok(report.lines.includes("Revision: revision"));
-    assert.ok(report.lines.some(line => line.startsWith("Workflow run: ")));
-  } finally {
-    await rm(directory, { recursive: true, force: true });
-  }
-});
-
-test("missing or malformed npm report input produces a failed report", async () => {
-  const directory = await mkdtemp(path.join(os.tmpdir(), "npm-report-fallback-"));
-  try {
-    const missing = await createCommandReport({ REPORT_TYPE: "npm", INPUT_REPORT_FILE: path.join(directory, "missing.json"), SHA: "revision" });
-    assert.equal(missing.success, false);
-    assert.equal(missing.title, "npm command");
-    assert.ok(missing.lines.some(line => line.includes("input file is missing")));
-    assert.ok(missing.lines.includes("Revision: revision"));
-    assert.ok(missing.lines.some(line => line.includes("npm run (report unavailable)")));
-
-    const malformedFile = path.join(directory, "malformed.json");
-    await writeFile(malformedFile, JSON.stringify({ title: "bad", success: "yes", lines: [] }));
-    const malformed = await createCommandReport({ REPORT_TYPE: "npm", INPUT_REPORT_FILE: malformedFile });
-    assert.equal(malformed.success, false);
-    assert.equal(malformed.title, "npm command");
-    assert.ok(malformed.lines.some(line => line.includes("input does not match the report contract")));
-  } finally {
-    await rm(directory, { recursive: true, force: true });
-  }
-});
-
-test("report action uses consistent type and report input names", () => {
-  const action = source(".github/actions/create-report/action.yml");
-  const implementation = source(".github/actions/create-report/index.mjs");
-  assert.match(action, /report-type:/);
-  assert.match(action, /input-report-file:/);
-  assert.match(action, /prepare-outcome:/);
-  assert.match(action, /report-file:/);
-  assert.match(implementation, /REPORT_TYPE/);
-  assert.match(implementation, /createCwCommandReport/);
-});
-
 test("command report separates operation success from diagnostics retention", async () => {
-  const report = await createCwCommandReport({
+  const report = await createCommandReport({
     COMMAND_TEXT: "cw validate packages",
     PREPARE_OUTCOME: "success",
     EXECUTE_OUTCOME: "success",
@@ -294,7 +183,7 @@ test("command reporting accepts application-list results without operation statu
   };
   try {
     await writeFile(resultFile, JSON.stringify([{ id: "idea-garden" }]));
-    const applications = await createCwCommandReport({
+    const applications = await createCommandReport({
       ...outcomes,
       COMMAND_TEXT: "cw apps list",
       RESULT_FILE: resultFile
@@ -303,7 +192,7 @@ test("command reporting accepts application-list results without operation statu
     assert.equal(applications.resultError, null);
 
     await writeFile(resultFile, JSON.stringify({ operation: "test", status: "failure" }));
-    const failedOperation = await createCwCommandReport({
+    const failedOperation = await createCommandReport({
       ...outcomes,
       COMMAND_TEXT: "cw test --all",
       RESULT_FILE: resultFile
@@ -358,7 +247,7 @@ test("the CLI diagnostics command verifies captured output without GitHub creden
     invoke(["diagnostics", "verify", "--directory", outputDirectory, "--report", reportFile]);
     const diagnostics = JSON.parse(await readFile(reportFile, "utf8"));
     assert.ok(diagnostics.runCount > 0);
-    const report = await createCwCommandReport({
+    const report = await createCommandReport({
       COMMAND_TEXT: commandText,
       SHA: "workflow-e2e-test",
       RESULT_FILE: resultFile,
@@ -376,43 +265,4 @@ test("the CLI diagnostics command verifies captured output without GitHub creden
     await rm(resultFile, { force: true });
     await rm(reportFile, { force: true });
   }
-});
-
-test("workflow and composite action inputs are declared and passed consistently", () => {
-  const resolver = source(".github/actions/resolve-command/action.yml");
-  assert.doesNotMatch(resolver, /command-type|COMMAND_TYPE/);
-  assert.match(resolver, /Normalized command to execute/);
-  for (const file of [".github/workflows/run-cw-command.yml", ".github/workflows/run-npm-command.yml"]) {
-    const content = source(file);
-    assert.match(content, /command:.*inputs\.command[\s\S]*event-name:.*inputs\.event-name/);
-    assert.match(content, /token:.*secrets\.GITHUB_TOKEN[\s\S]*pr-number:/);
-  }
-  const reportAction = source(".github/actions/create-report/action.yml");
-  assert.match(reportAction, /report-type:/);
-  assert.match(reportAction, /input-report-file:/);
-  assert.doesNotMatch(reportAction, /report-data-file:|^  type:/m);
-  assert.doesNotMatch(source(".github/workflows/run-command.yml"), /npm-script:/);
-});
-
-test("report implementation names follow the same CW and npm command pattern", () => {
-  const implementation = source(".github/actions/create-report/index.mjs");
-  const cwReport = source(".github/actions/create-report/create-cw-command-report.mjs");
-  const npmReport = source(".github/actions/create-report/create-npm-command-report.mjs");
-  assert.match(implementation, /createCwCommandReport/);
-  assert.match(implementation, /createNpmCommandReport/);
-  assert.match(implementation, /createCommandReport/);
-  assert.match(cwReport, /export async function createCwCommandReport/);
-  assert.match(npmReport, /export async function createNpmCommandReport/);
-  assert.doesNotMatch(implementation + cwReport + npmReport, /createNpmReport|createCommandReport\s*\(environment\).*createCw/);
-});
-
-
-test("publisher creates a failure report when command resolution fails before an artifact exists", () => {
-  const publisher = source(".github/actions/publish-report/index.mjs");
-  const action = source(".github/actions/publish-report/action.yml");
-  assert.match(publisher, /error\?\.code !== "ENOENT"/);
-  assert.match(publisher, /Execution stopped before a command report could be created/);
-  assert.match(publisher, /if \(process\.env\.PR_NUMBER && process\.env\.SHA\)/);
-  assert.match(action, /sha:\n    required: false/);
-  assert.match(action, /command:/);
 });

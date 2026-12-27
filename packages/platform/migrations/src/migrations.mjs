@@ -3,7 +3,8 @@ import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 import { lstat, readdir, readFile } from "node:fs/promises";
-import { readApplicationManifest, resolveProfile, resolveWithin, validateProviderManifest, validateMigrationProvider, createOperationRequest, createOperationResult, publishPlatformEvent } from "@creator-workspace/platform-contracts";
+import { readApplicationManifest, resolveProfile, resolveWithin, validateProviderManifest, validateMigrationProvider, createOperationRequest, createOperationResult } from "@creator-workspace/platform-contracts";
+import { publishPlatformEvent } from "@creator-workspace/platform-foundation";
 
 const MIGRATION_PATTERN = /^([0-9]{3,})_[a-z0-9][a-z0-9_-]*\.sql$/;
 

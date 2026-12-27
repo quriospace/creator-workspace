@@ -1,7 +1,7 @@
 import path from "node:path";
 import { lstat, readFile, readdir, realpath } from "node:fs/promises";
 import { readApplicationManifest, resolveWithin } from "@creator-workspace/platform-contracts";
-import { discoverWorkspaceRoots, inspectWorkspaceReference } from "./workspaces.mjs";
+import { discoverWorkspaceRoots } from "./workspaces.mjs";
 
 async function isRealDirectory(directory) {
   try {
@@ -52,9 +52,8 @@ export async function discoverApplications({ workspaceRoot = process.cwd(), appl
   for (const workspace of workspaces) {
     add(await readCandidate(workspace.root), workspace);
     for (const relativeRoot of workspace.applicationRoots) {
-      const inspectedRoot = await inspectWorkspaceReference(workspace.root, relativeRoot, { allowMissing: true });
-      if (!inspectedRoot.exists) continue;
-      const directory = inspectedRoot.path;
+      const directory = resolveWithin(workspace.root, relativeRoot, "Application discovery root");
+      if (!await isRealDirectory(directory)) continue;
       const entries = (await readdir(directory, { withFileTypes: true })).sort((a, b) => a.name.localeCompare(b.name));
       for (const entry of entries) {
         if (entry.isSymbolicLink()) throw new Error("Application discovery does not follow symbolic links: " + path.join(directory, entry.name));

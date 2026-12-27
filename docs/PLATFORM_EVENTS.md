@@ -6,7 +6,7 @@ The platform event system is a cross-cutting contract for observable work across
 
 ## Contract
 
-Import `createPlatformEventBus` and `publishPlatformEvent` from `@creator-workspace/platform-contracts`. Each bus is scoped to an operation or command and is passed explicitly to producers. There is no process-global singleton.
+Import `createPlatformEvent` from `@creator-workspace/platform-contracts`, and import `createPlatformEventBus` and `publishPlatformEvent` from `@creator-workspace/platform-foundation`. Each bus is scoped to an operation or command and is passed explicitly to producers. There is no process-global singleton.
 
 Every event has:
 - `eventId`: unique event identifier.
