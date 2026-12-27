@@ -65,5 +65,20 @@ export async function loadEnvironment({ envFile, cwd = process.cwd(), baseEnviro
     }
   }
   const { CW_GITHUB_VARS: _serializedVariables, ...processEnvironment } = baseEnvironment;
-  return Object.freeze({ ...fileValues, ...githubVariables, ...processEnvironment });
+  const environment = { ...fileValues, AI_ENABLED: "false", AI_MODEL: "@cf/meta/llama-3.1-8b-instruct-fast", ...githubVariables, ...processEnvironment };
+  if (!environment.AI_ENABLED) environment.AI_ENABLED = "false";
+  if (!environment.AI_MODEL) environment.AI_MODEL = "@cf/meta/llama-3.1-8b-instruct-fast";
+  for (const [target, source] of [
+    ["IDENTITY_PROVIDER_URL", "SUPABASE_URL"],
+    ["IDENTITY_PROVIDER_PUBLISHABLE_KEY", "SUPABASE_PUBLISHABLE_KEY"],
+    ["APP_CONFIG_IDENTITY_PROVIDER_URL", "SUPABASE_URL"],
+    ["APP_CONFIG_IDENTITY_PROVIDER_PUBLISHABLE_KEY", "SUPABASE_PUBLISHABLE_KEY"],
+    ["APP_CONFIG_IDENTITY_TURNSTILE_SITE_KEY", "TURNSTILE_SITE_KEY"],
+    ["APP_CONFIG_IDENTITY_HUB_URL", "IDENTITY_HUB_URL"]
+  ]) {
+    if (!Object.hasOwn(environment, target) && typeof environment[source] === "string") {
+      environment[target] = environment[source];
+    }
+  }
+  return Object.freeze(environment);
 }

@@ -106,6 +106,7 @@ jobs:
           CW_DIAGNOSTICS_REPORT: ${{ runner.temp }}/cw-diagnostics-report.json
           SOURCE_COMMIT: ${{ needs.resolve.outputs.sha }}
           CW_EXECUTION_PROFILE: ${{ inputs.event-name == 'issue_comment' && 'preview' || 'production' }}
+          IDENTITY_COOKIE_NAME: ${{ inputs.event-name == 'issue_comment' && 'cw_identity_preview' || 'cw_identity' }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           IDENTITY_COOKIE_SECRET: ${{ secrets.IDENTITY_COOKIE_SECRET }}
           TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}

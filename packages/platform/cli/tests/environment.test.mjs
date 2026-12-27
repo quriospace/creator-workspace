@@ -66,3 +66,36 @@ test("rejects malformed serialized GitHub variables", async () => {
     /invalid environment variable/
   );
 });
+
+test("derives shared configuration aliases and defaults from GitHub variables", async () => {
+  const env = await loadEnvironment({
+    cwd: process.cwd(),
+    baseEnvironment: {
+      CW_GITHUB_VARS: JSON.stringify({
+        SUPABASE_URL: "https://identity.example.test",
+        SUPABASE_PUBLISHABLE_KEY: "publishable",
+        TURNSTILE_SITE_KEY: "site-key",
+        IDENTITY_HUB_URL: "https://hub.example.test"
+      })
+    }
+  });
+  assert.equal(env.IDENTITY_PROVIDER_URL, "https://identity.example.test");
+  assert.equal(env.IDENTITY_PROVIDER_PUBLISHABLE_KEY, "publishable");
+  assert.equal(env.APP_CONFIG_IDENTITY_PROVIDER_URL, "https://identity.example.test");
+  assert.equal(env.APP_CONFIG_IDENTITY_PROVIDER_PUBLISHABLE_KEY, "publishable");
+  assert.equal(env.APP_CONFIG_IDENTITY_TURNSTILE_SITE_KEY, "site-key");
+  assert.equal(env.APP_CONFIG_IDENTITY_HUB_URL, "https://hub.example.test");
+  assert.equal(env.AI_ENABLED, "false");
+  assert.equal(env.AI_MODEL, "@cf/meta/llama-3.1-8b-instruct-fast");
+});
+
+test("explicit process values override derived GitHub variable aliases", async () => {
+  const env = await loadEnvironment({
+    cwd: process.cwd(),
+    baseEnvironment: {
+      CW_GITHUB_VARS: JSON.stringify({ SUPABASE_URL: "https://github.example.test" }),
+      IDENTITY_PROVIDER_URL: "https://explicit.example.test"
+    }
+  });
+  assert.equal(env.IDENTITY_PROVIDER_URL, "https://explicit.example.test");
+});
