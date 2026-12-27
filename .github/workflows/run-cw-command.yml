@@ -106,30 +106,13 @@ jobs:
           CW_DIAGNOSTICS_REPORT: ${{ runner.temp }}/cw-diagnostics-report.json
           SOURCE_COMMIT: ${{ needs.resolve.outputs.sha }}
           CW_EXECUTION_PROFILE: ${{ inputs.event-name == 'issue_comment' && 'preview' || 'production' }}
-          APP_BASE_URL: ${{ vars.APP_BASE_URL }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-          IDENTITY_PROVIDER_URL: ${{ vars.SUPABASE_URL }}
-          IDENTITY_PROVIDER_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
-          IDENTITY_COOKIE_DOMAIN: ${{ vars.IDENTITY_COOKIE_DOMAIN }}
-          IDENTITY_COOKIE_NAME: ${{ inputs.event-name == 'issue_comment' && 'cw_identity_preview' || 'cw_identity' }}
-          IDENTITY_ALLOWED_APP_ORIGINS: ${{ vars.IDENTITY_ALLOWED_APP_ORIGINS }}
           IDENTITY_COOKIE_SECRET: ${{ secrets.IDENTITY_COOKIE_SECRET }}
-          TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
           TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
           TURNSTILE_SESSION_SECRET: ${{ secrets.TURNSTILE_SESSION_SECRET }}
-          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
-          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           DATA_DATABASE_URL: ${{ secrets.DATA_DATABASE_URL }}
-          IDENTITY_HUB_URL: ${{ vars.IDENTITY_HUB_URL }}
-          IDENTITY_HUB_HOST: ${{ vars.IDENTITY_HUB_HOST }}
-          AI_ENABLED: ${{ vars.AI_ENABLED || 'false' }}
-          AI_MODEL: ${{ vars.AI_MODEL || '@cf/meta/llama-3.1-8b-instruct-fast' }}
-          APP_CONFIG_IDENTITY_PROVIDER_URL: ${{ vars.SUPABASE_URL }}
-          APP_CONFIG_IDENTITY_PROVIDER_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
-          APP_CONFIG_IDENTITY_TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
-          APP_CONFIG_IDENTITY_HUB_URL: ${{ vars.IDENTITY_HUB_URL }}
+          CW_GITHUB_VARS: ${{ toJSON(vars) }}
         run: node "$CW_CLI" command run --text "$CW_COMMAND"
 
       - name: Upload command output

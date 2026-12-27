@@ -35,3 +35,34 @@ test("shell environment wins over file values and symlinks are rejected", async 
     await assert.rejects(loadEnvironment({ cwd: root, envFile: ".env.link", baseEnvironment: {} }), /non-symlink/);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
+
+test("loads serialized GitHub variables without exposing the transport payload", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "cw-env-vars-"));
+  try {
+    await writeFile(path.join(root, ".env"), "FROM_FILE=file\nOVERRIDE=file\n");
+    const env = await loadEnvironment({
+      cwd: root,
+      baseEnvironment: {
+        CW_GITHUB_VARS: JSON.stringify({ FROM_GITHUB: "github", OVERRIDE: "github" }),
+        OVERRIDE: "process"
+      }
+    });
+    assert.equal(env.FROM_FILE, "file");
+    assert.equal(env.FROM_GITHUB, "github");
+    assert.equal(env.OVERRIDE, "process");
+    assert.equal(Object.hasOwn(env, "CW_GITHUB_VARS"), false);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("rejects malformed serialized GitHub variables", async () => {
+  await assert.rejects(
+    loadEnvironment({ cwd: process.cwd(), baseEnvironment: { CW_GITHUB_VARS: "[]" } }),
+    /valid JSON object/
+  );
+  await assert.rejects(
+    loadEnvironment({ cwd: process.cwd(), baseEnvironment: { CW_GITHUB_VARS: JSON.stringify({ "BAD-NAME": "value" }) } }),
+    /invalid environment variable/
+  );
+});

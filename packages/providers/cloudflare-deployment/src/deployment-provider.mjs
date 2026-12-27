@@ -225,7 +225,7 @@ export async function createDeploymentProvider({ wranglerEntry, run } = {}) {
         throw new Error("Cloudflare runtime binding names must be unique.");
       }
       const resolvedVariables = variables.map(name => {
-        const value = name === "SOURCE_COMMIT" ? (sourceCommit || environment.SOURCE_COMMIT) : environment[name];
+        const value = name === "SOURCE_COMMIT" ? (sourceCommit || environment.SOURCE_COMMIT) : name === "APP_ID" ? application.id : environment[name];
         if (typeof value !== "string" || !value) {
           throw new Error("Cloudflare deployment requires runtime variable " + name + ".");
         }
