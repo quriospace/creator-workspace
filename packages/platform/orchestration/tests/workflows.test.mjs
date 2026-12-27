@@ -7,10 +7,10 @@ test("workflow stage planning remains an internal orchestration helper", () => {
   assert.equal("planWorkflowStages" in orchestrationApi, false);
 });
 test("deploy workflow has one canonical E2E sequence", () => {
-  assert.deepEqual(planWorkflowStages({ workflow: "deploy" }), ["test", "build", "deploy", "test:live"]);
-  assert.deepEqual(planWorkflowStages({ workflow: "deploy", stage: "prepare" }), ["test", "build"]);
+  assert.deepEqual(planWorkflowStages({ workflow: "deploy" }), ["validation:pre", "deploy", "validation:live"]);
+  assert.deepEqual(planWorkflowStages({ workflow: "deploy", stage: "prepare" }), ["validation:pre"]);
   assert.deepEqual(planWorkflowStages({ workflow: "deploy", stage: "deploy" }), ["deploy"]);
-  assert.deepEqual(planWorkflowStages({ workflow: "deploy", stage: "verify" }), ["test:live"]);
+  assert.deepEqual(planWorkflowStages({ workflow: "deploy", stage: "verify" }), ["validation:live"]);
   assert.deepEqual(planWorkflowStages({ workflow: "deploy", dryRun: true }), ["test", "build", "deploy"]);
   assert.deepEqual(planWorkflowStages({ workflow: "deploy", stage: "deploy", dryRun: true }), ["deploy"]);
   assert.throws(() => planWorkflowStages({ workflow: "deploy", stage: "verify", dryRun: true }), /cannot run live verification/);
@@ -18,7 +18,7 @@ test("deploy workflow has one canonical E2E sequence", () => {
 
 test("migration workflow requires explicit plan or apply intent", () => {
   assert.deepEqual(planWorkflowStages({ workflow: "migrate", operation: "plan" }), ["migrate:plan"]);
-  assert.deepEqual(planWorkflowStages({ workflow: "migrate", operation: "apply", stage: "apply" }), ["migrate:apply"]);
+  assert.deepEqual(planWorkflowStages({ workflow: "migrate", operation: "apply", stage: "apply" }), ["validation:pre", "migrate:apply", "validation:post"]);
   assert.throws(() => planWorkflowStages({ workflow: "migrate" }), /explicit plan or apply/);
 });
 

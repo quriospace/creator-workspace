@@ -4,7 +4,7 @@ import { discoverApplications, resolveApplication } from "@creator-workspace/pla
 import { runApplicationWorkflow } from "@creator-workspace/platform-orchestration";
 import { buildApplication } from "@creator-workspace/platform-build";
 import { deployApplication } from "@creator-workspace/platform-deployment";
-import { runLocalTests, runLiveTests } from "@creator-workspace/platform-testing";
+import { runLocalValidation, runLiveValidation } from "@creator-workspace/platform-validation";
 import { runMigrations } from "@creator-workspace/platform-migrations";
 import { appendOperationEvent } from "../operation-journal.mjs";
 import { output, outputOperationSummary, safeMessage, writeResult } from "../runtime.mjs";
@@ -116,8 +116,8 @@ export async function runOperationCommand({ parsed, workspaceRoot, environment, 
 
   const handlers = {
     build: buildApplication,
-    test: runLocalTests,
-    "test:live": runLiveTests,
+    test: runLocalValidation,
+    "test:live": runLiveValidation,
     deploy: deployApplication,
     migrate: runMigrations
   };
