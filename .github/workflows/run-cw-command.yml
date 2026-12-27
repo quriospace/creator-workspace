@@ -95,31 +95,6 @@ jobs:
         with:
           primary: workspaces/${{ needs.resolve.outputs['repository-name'] }}
 
-      - name: Export GitHub repository variables
-        env:
-          CW_GITHUB_VARS: ${{ toJSON(vars) }}
-        run: |
-          node --input-type=module <<'NODE'
-          import { appendFile } from "node:fs/promises";
-          import { randomUUID } from "node:crypto";
-
-          const variables = JSON.parse(process.env.CW_GITHUB_VARS || "{}");
-          if (!variables || typeof variables !== "object" || Array.isArray(variables)) {
-            throw new Error("GitHub repository variables must be an object.");
-          }
-
-          for (const [name, value] of Object.entries(variables)) {
-            const upperName = name.toUpperCase();
-            if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) || upperName.startsWith("GITHUB_") || upperName.startsWith("RUNNER_") || upperName === "NODE_OPTIONS" || upperName === "PATH" || typeof value !== "string") {
-              throw new Error("GitHub repository variables contain an unsupported environment variable.");
-            }
-            let delimiter;
-            do { delimiter = "CW_ENV_" + randomUUID(); }
-            while (value.split(/\r?\n/).includes(delimiter));
-            await appendFile(process.env.GITHUB_ENV, `${name}<<${delimiter}\n${value}\n${delimiter}\n`);
-          }
-          NODE
-
       - name: Run command lifecycle
         id: execute
         working-directory: ${{ steps.workspaces.outputs.primary }}
@@ -131,6 +106,23 @@ jobs:
           CW_DIAGNOSTICS_REPORT: ${{ runner.temp }}/cw-diagnostics-report.json
           SOURCE_COMMIT: ${{ needs.resolve.outputs.sha }}
           CW_EXECUTION_PROFILE: ${{ inputs.event-name == 'issue_comment' && 'preview' || 'production' }}
+          APP_BASE_URL: ${{ vars.APP_BASE_URL }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          IDENTITY_PROVIDER_URL: ${{ vars.SUPABASE_URL }}
+          IDENTITY_PROVIDER_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+          IDENTITY_COOKIE_DOMAIN: ${{ vars.IDENTITY_COOKIE_DOMAIN }}
+          IDENTITY_ALLOWED_APP_ORIGINS: ${{ vars.IDENTITY_ALLOWED_APP_ORIGINS }}
+          TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+          IDENTITY_HUB_URL: ${{ vars.IDENTITY_HUB_URL }}
+          IDENTITY_HUB_HOST: ${{ vars.IDENTITY_HUB_HOST }}
+          AI_ENABLED: ${{ vars.AI_ENABLED || 'false' }}
+          AI_MODEL: ${{ vars.AI_MODEL || '@cf/meta/llama-3.1-8b-instruct-fast' }}
+          APP_CONFIG_IDENTITY_PROVIDER_URL: ${{ vars.SUPABASE_URL }}
+          APP_CONFIG_IDENTITY_PROVIDER_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+          APP_CONFIG_IDENTITY_TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
+          APP_CONFIG_IDENTITY_HUB_URL: ${{ vars.IDENTITY_HUB_URL }}
           IDENTITY_COOKIE_NAME: ${{ inputs.event-name == 'issue_comment' && 'cw_identity_preview' || 'cw_identity' }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           IDENTITY_COOKIE_SECRET: ${{ secrets.IDENTITY_COOKIE_SECRET }}
