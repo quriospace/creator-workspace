@@ -14,7 +14,7 @@ The root `scripts/validate.mjs` runs root integration/architecture tests, then i
 ## Validation scopes
 
 - `cw validate packages` validates package manifests and executes declared checks for every ordinary package in the current workspace.
-- `cw validate apps` validates every app contract, executes contract-owned local tests and builds, then runs declared app checks.
+- `cw validate apps` validates every app contract, runs the inferred `scripts.test` unit-test check, builds the app and then runs selected optional app checks.
 - `cw validate workspaces` validates all registered workspace contracts and composes package and app validation across the workspace graph.
 - `cw validate plan` displays the same discovery and selection plan without executing checks.
 
@@ -34,7 +34,7 @@ Package targeting selects only the requested package by default; `--include-depe
 
 ## Declared checks
 
-Packages and applications may declare checks in their own `package.json`:
+Packages and applications may declare optional checks in their own `package.json`:
 
 ```json
 {
@@ -47,7 +47,7 @@ Packages and applications may declare checks in their own `package.json`:
 }
 ```
 
-A check references a script declared in that same manifest. The owner decides how the script runs; the platform executes it, captures output and aggregates the result. No `kind` or category is needed. Registry ownership determines whether a declaration belongs to a package or app.
+A check references a script declared in that same manifest. The owner decides how the script runs; the platform executes it, captures output and aggregates the result. No `kind` or category is needed. Registry ownership determines whether a declaration belongs to a package or app. A required `unit-tests` check is inferred automatically whenever `scripts.test` exists; do not repeat that declaration in `creatorWorkspaceValidation.checks`.
 
 - Required checks always run.
 - Non-required checks run only when a matching `--tag` is selected or `--all` is supplied.
@@ -55,7 +55,7 @@ A check references a script declared in that same manifest. The owner decides ho
 - Required checks still run when tags are selected.
 - Entities do not need to opt in to contract validation. Package manifests, application contracts and workspace contracts are validated automatically in their respective scopes.
 
-Applications already declare their local test and build operations through `creatorWorkspaceApp`; these run automatically and should not be duplicated as script checks. Application-owned optional checks can expose live tests and deployment dry runs as tagged scripts.
+Application unit tests use the same inferred `scripts.test` check as packages. `creatorWorkspaceApp.tests` declares only profile-specific live-test entry points; the app build remains an automatic contract operation. Application-owned optional checks can expose live tests and deployment dry runs as tagged scripts.
 
 ```sh
 cw validate apps --app idea-garden --tag live,preview

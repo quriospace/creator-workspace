@@ -64,7 +64,7 @@ test("command preparation discovers and resolves applications across registered 
         id,
         artifact: { directory: "dist", entry: "index.html" },
         build: { command: "node", args: ["-e", "process.exit(0)"] },
-        tests: { local: [], live: { preview: "./tests/live.mjs", production: "./tests/live.mjs" } },
+        tests: { live: { preview: "./tests/live.mjs", production: "./tests/live.mjs" } },
         deployment: {
           provider: "@example/deployment",
           profiles: {

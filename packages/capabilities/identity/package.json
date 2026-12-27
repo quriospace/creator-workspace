@@ -22,14 +22,5 @@
       "identity.client",
       "identity.session"
     ]
-  },
-  "creatorWorkspaceValidation": {
-    "checks": [
-      {
-        "id": "unit-tests",
-        "script": "test",
-        "required": true
-      }
-    ]
   }
 }

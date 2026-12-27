@@ -9,7 +9,6 @@ import {
   resolveWorkspace
 } from "@creator-workspace/platform-registry";
 import { publishPlatformEvent, runPlatformCommand } from "@creator-workspace/platform-foundation";
-import { runLocalTests } from "@creator-workspace/platform-testing";
 import { buildApplication } from "@creator-workspace/platform-build";
 
 const SAFE_ENVIRONMENT = ["PATH", "HOME", "SystemRoot", "TEMP", "TMP", "TMPDIR", "NODE_ENV", "CI", "GITHUB_ACTIONS"];
@@ -93,7 +92,6 @@ async function validateAppScope({ workspace, appId, tags = [], all = false, envi
     const owner = { id: app.application.id, dir: app.root, relative: path.relative(workspace.root, app.root).split(path.sep).join("/"), validation: app.validation };
     await record(results, { scope: "apps", ownerId: owner.id, ownerPath: owner.relative, checkId: "application-contract", status: "passed" }, events);
     for (const [checkId, operation, execute] of [
-      ["application-tests", "test", () => runLocalTests({ applicationDirectory: app.root, environment: environmentFor(environment), runner, events })],
       ["application-build", "build", () => buildApplication({ applicationDirectory: app.root, environment, sourceCommit: environment.SOURCE_COMMIT || null, runner, events })]
     ]) {
       await publishPlatformEvent(events, { type: "validation.check.started", source: "platform-orchestration", data: { scope: "apps", ownerId: owner.id, checkId, operation } });
@@ -151,7 +149,6 @@ export async function createValidationPlan({ scope = "workspaces", workspaceRoot
       const selected = appId ? [await resolveApplication({ workspace, selector: appId })] : apps;
       for (const owner of selected) {
         checks.push({ scope: "apps", workspace: workspace.name, ownerId: owner.application.id, checkId: "application-contract", required: true });
-        checks.push({ scope: "apps", workspace: workspace.name, ownerId: owner.application.id, checkId: "application-tests", required: true });
         checks.push({ scope: "apps", workspace: workspace.name, ownerId: owner.application.id, checkId: "application-build", required: true });
         for (const check of selectedChecks(owner, tags, all)) checks.push({ scope: "apps", workspace: workspace.name, ownerId: owner.application.id, ...check });
       }

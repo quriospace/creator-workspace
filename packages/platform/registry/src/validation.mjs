@@ -2,10 +2,16 @@ const VALIDATION_ID = /^[a-z][a-z0-9-]*$/;
 
 export function parseValidationChecks(manifest, relative = "package.json") {
   const declared = manifest.creatorWorkspaceValidation;
-  if (declared === undefined) return Object.freeze([]);
-  if (!declared || typeof declared !== "object" || Array.isArray(declared) || !Array.isArray(declared.checks)) throw new Error(relative + ": creatorWorkspaceValidation.checks must be an array.");
+  if (declared !== undefined && (!declared || typeof declared !== "object" || Array.isArray(declared) || !Array.isArray(declared.checks))) {
+    throw new Error(relative + ": creatorWorkspaceValidation.checks must be an array.");
+  }
+  const checks = [...(declared?.checks || [])];
+  // A package's conventional npm test script is its required unit-test check.
+  if (manifest.scripts?.test && !checks.some(check => check?.id === "unit-tests" || check?.script === "test")) {
+    checks.unshift({ id: "unit-tests", script: "test", required: true });
+  }
   const ids = new Set();
-  return Object.freeze(declared.checks.map((check, index) => {
+  return Object.freeze(checks.map((check, index) => {
     if (!check || typeof check !== "object" || Array.isArray(check) ||
         typeof check.id !== "string" || !VALIDATION_ID.test(check.id) || ids.has(check.id) ||
         typeof check.script !== "string" || !check.script.trim() || !manifest.scripts?.[check.script] ||

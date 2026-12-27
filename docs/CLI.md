@@ -53,7 +53,7 @@ cw workflow migrate <plan|apply> [--app <id-or-path>] [--profile <preview|produc
 Validation has three scopes:
 
 - **Packages** discovers every npm package in the selected workspace, validates its package manifest, and runs its declared required checks.
-- **Apps** discovers every application in the selected workspace, validates each application contract, runs its contract-owned local tests and build, then runs selected app-owned checks.
+- **Apps** discovers every application in the selected workspace, validates each application contract, runs the inferred `scripts.test` unit-test check and build, then runs selected app-owned checks.
 - **Workspaces** discovers and validates the registered workspace graph, validates each workspace contract, and composes package and app validation for every selected workspace.
 
 For package and app validation, omitting the entity selector means all packages or apps in the selected workspace. The current workspace is selected by default; use `--workspace` to target another registered workspace.
@@ -85,16 +85,15 @@ Packages and applications may declare a flat list in their `package.json`:
 {
   "creatorWorkspaceValidation": {
     "checks": [
-      { "id": "unit-tests", "script": "test", "required": true },
       { "id": "browser-tests", "script": "test:browser", "required": false, "tags": ["browser"] }
     ]
   }
 }
 ```
 
-Each check points to a script in the same manifest's `scripts` object. The platform executes the script and records its result; the package or application owns the command implementation. `required` must be a boolean. Required checks always run. Non-required checks run when all tags declared by the check are included in the selected comma-separated `--tag` set, or when `--all` is supplied. Required checks still run regardless of tags.
+Each check points to a script in the same manifest's `scripts` object. A required `unit-tests` check is inferred automatically when `scripts.test` exists; do not declare it again. The platform executes the script and records its result; the package or application owns the command implementation. `required` must be a boolean. Required checks always run. Non-required checks run when all tags declared by the check are included in the selected comma-separated `--tag` set, or when `--all` is supplied. Required checks still run regardless of tags.
 
-Application contract validation, local tests and builds are automatic; they do not need to be duplicated in the app's check list. Applications can declare optional scripts for browser checks, live tests and deployment dry runs. For example:
+Application contract validation, `scripts.test` unit tests and builds are automatic. `creatorWorkspaceApp.tests` declares only profile-specific live-test entry points; local tests use the same inferred check as packages. Applications can declare optional scripts for browser checks, live tests and deployment dry runs. For example:
 
 ```sh
 cw validate apps --app idea-garden --tag live,preview

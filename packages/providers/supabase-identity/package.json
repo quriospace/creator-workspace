@@ -17,14 +17,5 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.57.4"
-  },
-  "creatorWorkspaceValidation": {
-    "checks": [
-      {
-        "id": "unit-tests",
-        "script": "test",
-        "required": true
-      }
-    ]
   }
 }

@@ -54,10 +54,10 @@ test("package targeting selects only one package unless dependents are explicitl
   assert.ok(expanded.selected.length >= result.selected.length);
 });
 
-test("app plan composes contract tests and builds with explicitly tagged live checks", async () => {
+test("app plan composes inferred unit tests and builds with explicitly tagged live checks", async () => {
   const plan = await createValidationPlan({ scope: "apps", workspaceRoot, tags: ["live", "preview"] });
   assert.ok(plan.checks.some(item => item.checkId === "application-contract"));
-  assert.ok(plan.checks.some(item => item.checkId === "application-tests"));
+  assert.ok(plan.checks.some(item => item.id === "unit-tests" && item.script === "test" && item.required === true));
   assert.ok(plan.checks.some(item => item.checkId === "application-build"));
   assert.ok(plan.checks.some(item => item.id === "live-preview" && item.required === false));
   assert.ok(!plan.checks.some(item => item.id === "live-production"));

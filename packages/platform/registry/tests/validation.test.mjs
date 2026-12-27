@@ -35,3 +35,13 @@ test("rejects malformed declarations and references to missing scripts", () => {
 test("entities without declarations have no custom validation checks", () => {
   assert.deepEqual(parseValidationChecks({ scripts: {} }), []);
 });
+
+test("infers the required unit-test check from scripts.test", () => {
+  assert.deepEqual(parseValidationChecks({ scripts: { test: "node --test" } }), [
+    { id: "unit-tests", script: "test", required: true, tags: [] }
+  ]);
+  assert.deepEqual(parseValidationChecks({
+    scripts: { test: "node --test", browser: "node browser.mjs" },
+    creatorWorkspaceValidation: { checks: [{ id: "browser-tests", script: "browser", required: false, tags: ["browser"] }] }
+  }).map(check => check.id), ["unit-tests", "browser-tests"]);
+});

@@ -12,14 +12,5 @@
   },
   "engines": {
     "node": ">=22.0.0"
-  },
-  "creatorWorkspaceValidation": {
-    "checks": [
-      {
-        "id": "unit-tests",
-        "script": "test",
-        "required": true
-      }
-    ]
   }
 }

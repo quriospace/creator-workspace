@@ -39,15 +39,6 @@
       ]
     },
     "tests": {
-      "local": [
-        {
-          "name": "application",
-          "command": "npm",
-          "args": [
-            "test"
-          ]
-        }
-      ],
       "live": {
         "preview": "./tests/live.mjs",
         "production": "./tests/live.mjs"
