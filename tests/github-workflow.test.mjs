@@ -424,3 +424,17 @@ test("publisher creates a failure report when command resolution fails before an
   assert.match(action, /sha:\n    required: false/);
   assert.match(action, /command:/);
 });
+
+test("environment migration verifies copied target names without exposing secret values", () => {
+  const scriptPath = path.join(root, "tools/local/git/migrate-vars.sh");
+  const script = source("tools/local/git/migrate-vars.sh");
+  const syntax = spawnSync("bash", ["-n", scriptPath], { encoding: "utf8" });
+  assert.equal(syntax.status, 0, syntax.stderr || syntax.stdout);
+  assert.match(script, /gh secret list -R "\$TARGET_REPO" -e "\$GITHUB_ENVIRONMENT"/);
+  assert.match(script, /gh variable list -R "\$TARGET_REPO" -e "\$GITHUB_ENVIRONMENT"/);
+  assert.match(script, /VERIFIED SECRET:/);
+  assert.match(script, /NOT VERIFIED SECRET:/);
+  assert.match(script, /SECRETS_UNVERIFIED > 0/);
+  assert.match(script, /Target verification checks names only/);
+  assert.doesNotMatch(script, /echo ["']\$VALUE["']/);
+});
