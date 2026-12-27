@@ -1,6 +1,6 @@
 # `cw` CLI reference
 
-The `cw` CLI is the public command interface for application discovery, package validation and platform operations. It delegates execution to the registry, orchestration and operation packages. The GitHub free-form command-text tokenizer remains a separate security boundary and does not invoke a shell.
+The `cw` CLI is the public command interface for application discovery, package validation and platform operations. It delegates execution to the registry, orchestration and operation packages.
 
 For GitHub command usage, see [GitHub Actions operations](GITHUB_WORKFLOWS.md). The GitHub workflow checks out the requested revision, selects the GitHub Environment and invokes the same CLI.
 
@@ -44,7 +44,7 @@ If `--app` is omitted, an operation resolves the application automatically only 
 
 Pass `--output-dir <path>` to a supported command, or set `CW_OUTPUT_DIR`, to persist a complete run under `.output/runs/` by default. The output directory must be inside the workspace. Each run includes a manifest, ordered event stream, command result and command logs, plus separate event, stdout, stderr and result files for each operation. Package-validation checks are captured separately. Generated files can be added through the platform observability package artifact API.
 
-The output system is optional to enable. When enabled, storage failures are command failures rather than successful execution with incomplete diagnostics. Local `.output/` data is ignored by Git. The GitHub command workflow requires a clean storage-error inventory and a complete event stream before upload, then verifies the downloaded artifact against the pre-upload file digest. Captured event payloads, results and stdout/stderr are redacted, but should still be treated as operational data and reviewed before sharing. Explicitly registered artifacts are stored verbatim and must be reviewed separately.
+The output system is optional to enable. When enabled, storage failures are command failures rather than successful execution with incomplete diagnostics. Local `.output/` data is ignored by Git. The GitHub command lifecycle verifies the diagnostics inventory and complete event stream before the workflow uploads the output artifact; the artifact is retained as a workflow artifact and is not downloaded again for a redundant digest round trip. Captured event payloads, results and stdout/stderr are redacted, but should still be treated as operational data and reviewed before sharing. Explicitly registered artifacts are stored verbatim and must be reviewed separately.
 
 ## Application discovery
 
