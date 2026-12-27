@@ -80,6 +80,6 @@ Each workspace retains its own package manifest, lockfile and `node_modules`. Wo
 
 ## GitHub Actions integration
 
-The workspace graph determines which repositories are checked out for CLI discovery and execution; it does not define GitHub authorization. Creator Workspace owns the reusable workflow and composite actions, while each standalone workspace owns its thin trigger workflow and GitHub Environments. GitHub loads workflow/action definitions directly, so no second Creator Workspace checkout is needed for orchestration scripts.
+The workspace graph determines which repositories are checked out for CLI discovery and execution; it does not define GitHub authorization. Creator Workspace owns the reusable command workflows and composite actions, while each standalone workspace owns its thin trigger workflow, GitHub Environments and any caller-side PR report publisher job. GitHub loads workflow/action definitions directly, so no second Creator Workspace checkout is needed for orchestration scripts.
 
 The execution job has `permissions: {}`. Registered remote repositories must therefore be publicly cloneable in this workflow. Keep private checkout credentials in trusted jobs and out of PR-controlled execution. For job permissions, artifact handoff, trusted revisions and credential boundaries, see [GitHub command workflows](GITHUB_WORKFLOWS.md).

@@ -89,7 +89,7 @@ Package validation remains scoped to the CLI's current workspace; registering an
 
 ## Project commands
 
-Root operational entry points live directly under `scripts/` with no nested helper directory. GitHub-only diagnostics and command-report adapters live under `.github/scripts/` and are invoked only by the command workflow. The root declares `@creator-workspace/platform-cli` as a workspace dependency. Independent installation still depends on platform package distribution: current platform package manifests are private workspace packages, so this CLI targeting change does not make them installable from an independent workspace. Validation and deployment scripts invoke its installed `bin/cw.mjs` entry point through `process.execPath`, bypassing the platform-specific npm `.bin` shim without duplicating CLI behavior.
+Root operational entry points live directly under `scripts/` with no nested helper directory. GitHub-only command resolution, workspace bootstrap, report creation and report publishing adapters live under `.github/actions/` and are invoked only by the command workflows. The root declares `@creator-workspace/platform-cli` as a workspace dependency. Independent installation still depends on platform package distribution: current platform package manifests are private workspace packages, so this CLI targeting change does not make them installable from an independent workspace. Validation and deployment scripts invoke its installed `bin/cw.mjs` entry point through `process.execPath`, bypassing the platform-specific npm `.bin` shim without duplicating CLI behavior.
 
 ```sh
 npm test
