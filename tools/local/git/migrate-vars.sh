@@ -194,6 +194,13 @@ SECRET_COPIED=0
 SECRET_SKIPPED=0
 SECRET_FAILED=0
 
+EXPECTED_VARIABLES=""
+EXPECTED_SECRETS=""
+VARIABLES_VERIFIED=0
+SECRETS_VERIFIED=0
+VARIABLES_UNVERIFIED=0
+SECRETS_UNVERIFIED=0
+
 # ==========================================
 # MIGRATE VARIABLES
 # ==========================================
@@ -225,6 +232,289 @@ while IFS= read -r NAME; do
             -e "$GITHUB_ENVIRONMENT"; then
 
             ((VAR_COPIED+=1))
+            EXPECTED_VARIABLES+="${EXPECTED_VARIABLES:+        else
+            echo "FAILED VARIABLE: $NAME"
+            ((VAR_FAILED+=1))
+        fi
+
+    else
+        echo "SKIP VARIABLE: $NAME not found in $ENV_FILE"
+        ((VAR_SKIPPED+=1))
+    fi
+
+done <<< "$VARIABLES"
+
+# ==========================================
+# MIGRATE SECRETS
+# ==========================================
+
+echo ""
+echo "========== SECRETS =========="
+
+while IFS= read -r NAME; do
+
+    [[ -z "$NAME" ]] && continue
+
+    # Optional single-variable filter
+    if [[ -n "$ONLY_NAME" && "$NAME" != "$ONLY_NAME" ]]; then
+        continue
+    fi
+
+    if VALUE=$(get_env_value "$NAME"); then
+
+        if [[ -z "$VALUE" ]]; then
+            echo "SKIP SECRET: $NAME has an empty value in $ENV_FILE"
+            ((SECRET_SKIPPED+=1))
+            continue
+        fi
+
+        echo "COPY SECRET: $NAME (length: ${#VALUE})"
+
+        if printf '%s' "$VALUE" | gh secret set "$NAME" \
+            -R "$TARGET_REPO" \
+            -e "$GITHUB_ENVIRONMENT"; then
+
+            ((SECRET_COPIED+=1))
+            EXPECTED_SECRETS+="${EXPECTED_SECRETS:+        else
+            echo "FAILED SECRET: $NAME"
+            ((SECRET_FAILED+=1))
+        fi
+
+    else
+        echo "SKIP SECRET: $NAME not found in $ENV_FILE"
+        ((SECRET_SKIPPED+=1))
+    fi
+
+done <<< "$SECRETS"
+
+# ==========================================
+# VERIFY TARGET NAMES
+# ==========================================
+
+echo ""
+echo "========== TARGET VERIFICATION =========="
+
+TARGET_VARIABLES=$(gh variable list \
+    -R "$TARGET_REPO" \
+    -e "$GITHUB_ENVIRONMENT" \
+    --json name \
+    --jq '.[].name')
+
+TARGET_SECRETS=$(gh secret list \
+    -R "$TARGET_REPO" \
+    -e "$GITHUB_ENVIRONMENT" \
+    --json name \
+    --jq '.[].name')
+
+while IFS= read -r NAME; do
+    [[ -z "$NAME" ]] && continue
+
+    if grep -Fxq -- "$NAME" <<< "$TARGET_VARIABLES"; then
+        echo "VERIFIED VARIABLE: $NAME exists in target environment"
+        ((VARIABLES_VERIFIED+=1))
+    else
+        echo "NOT VERIFIED VARIABLE: $NAME is missing from target environment"
+        ((VARIABLES_UNVERIFIED+=1))
+    fi
+done <<< "$EXPECTED_VARIABLES"
+
+while IFS= read -r NAME; do
+    [[ -z "$NAME" ]] && continue
+
+    if grep -Fxq -- "$NAME" <<< "$TARGET_SECRETS"; then
+        echo "VERIFIED SECRET: $NAME exists in target environment"
+        ((SECRETS_VERIFIED+=1))
+    else
+        echo "NOT VERIFIED SECRET: $NAME is missing from target environment"
+        ((SECRETS_UNVERIFIED+=1))
+    fi
+done <<< "$EXPECTED_SECRETS"
+
+# ==========================================
+# CHECK SINGLE-VARIABLE FILTER
+# ==========================================
+
+if [[ -n "$ONLY_NAME" ]]; then
+    if ! grep -Fxq "$ONLY_NAME" <<< "$VARIABLES" &&
+       ! grep -Fxq "$ONLY_NAME" <<< "$SECRETS"; then
+        echo ""
+        echo "WARNING: $ONLY_NAME does not exist in source variables or secrets."
+    fi
+fi
+
+# ==========================================
+# SUMMARY
+# ==========================================
+
+echo ""
+echo "=========================================="
+echo "MIGRATION SUMMARY"
+echo "=========================================="
+
+echo "Variables copied : $VAR_COPIED"
+echo "Variables skipped: $VAR_SKIPPED"
+echo "Variables failed : $VAR_FAILED"
+
+echo "Secrets copied   : $SECRET_COPIED"
+echo "Secrets skipped  : $SECRET_SKIPPED"
+echo "Secrets failed   : $SECRET_FAILED"
+
+echo ""
+echo "Target variables verified   : $VARIABLES_VERIFIED"
+echo "Target variables unverified : $VARIABLES_UNVERIFIED"
+echo "Target secrets verified     : $SECRETS_VERIFIED"
+echo "Target secrets unverified   : $SECRETS_UNVERIFIED"
+
+echo "=========================================="
+echo "Source repository was NOT modified."
+echo "Target verification checks names only; GitHub does not expose secret values."
+echo "=========================================="
+
+if (( VAR_FAILED > 0 || SECRET_FAILED > 0 || VARIABLES_UNVERIFIED > 0 || SECRETS_UNVERIFIED > 0 )); then
+    exit 1
+fi
+\n'}$NAME"
+        else
+            echo "FAILED VARIABLE: $NAME"
+            ((VAR_FAILED+=1))
+        fi
+
+    else
+        echo "SKIP VARIABLE: $NAME not found in $ENV_FILE"
+        ((VAR_SKIPPED+=1))
+    fi
+
+done <<< "$VARIABLES"
+
+# ==========================================
+# MIGRATE SECRETS
+# ==========================================
+
+echo ""
+echo "========== SECRETS =========="
+
+while IFS= read -r NAME; do
+
+    [[ -z "$NAME" ]] && continue
+
+    # Optional single-variable filter
+    if [[ -n "$ONLY_NAME" && "$NAME" != "$ONLY_NAME" ]]; then
+        continue
+    fi
+
+    if VALUE=$(get_env_value "$NAME"); then
+
+        if [[ -z "$VALUE" ]]; then
+            echo "SKIP SECRET: $NAME has an empty value in $ENV_FILE"
+            ((SECRET_SKIPPED+=1))
+            continue
+        fi
+
+        echo "COPY SECRET: $NAME (length: ${#VALUE})"
+
+        if printf '%s' "$VALUE" | gh secret set "$NAME" \
+            -R "$TARGET_REPO" \
+            -e "$GITHUB_ENVIRONMENT"; then
+
+            ((SECRET_COPIED+=1))
+        else
+            echo "FAILED SECRET: $NAME"
+            ((SECRET_FAILED+=1))
+        fi
+
+    else
+        echo "SKIP SECRET: $NAME not found in $ENV_FILE"
+        ((SECRET_SKIPPED+=1))
+    fi
+
+done <<< "$SECRETS"
+
+# ==========================================
+# CHECK SINGLE-VARIABLE FILTER
+# ==========================================
+
+if [[ -n "$ONLY_NAME" ]]; then
+    if ! grep -Fxq "$ONLY_NAME" <<< "$VARIABLES" &&
+       ! grep -Fxq "$ONLY_NAME" <<< "$SECRETS"; then
+        echo ""
+        echo "WARNING: $ONLY_NAME does not exist in source variables or secrets."
+    fi
+fi
+
+# ==========================================
+# SUMMARY
+# ==========================================
+
+echo ""
+echo "=========================================="
+echo "MIGRATION SUMMARY"
+echo "=========================================="
+
+echo "Variables copied : $VAR_COPIED"
+echo "Variables skipped: $VAR_SKIPPED"
+echo "Variables failed : $VAR_FAILED"
+
+echo "Secrets copied   : $SECRET_COPIED"
+echo "Secrets skipped  : $SECRET_SKIPPED"
+echo "Secrets failed   : $SECRET_FAILED"
+
+echo "=========================================="
+echo "Source repository was NOT modified."
+echo "=========================================="
+
+if (( VAR_FAILED > 0 || SECRET_FAILED > 0 )); then
+    exit 1
+fi
+\n'}$NAME"
+        else
+            echo "FAILED SECRET: $NAME"
+            ((SECRET_FAILED+=1))
+        fi
+
+    else
+        echo "SKIP SECRET: $NAME not found in $ENV_FILE"
+        ((SECRET_SKIPPED+=1))
+    fi
+
+done <<< "$SECRETS"
+
+# ==========================================
+# CHECK SINGLE-VARIABLE FILTER
+# ==========================================
+
+if [[ -n "$ONLY_NAME" ]]; then
+    if ! grep -Fxq "$ONLY_NAME" <<< "$VARIABLES" &&
+       ! grep -Fxq "$ONLY_NAME" <<< "$SECRETS"; then
+        echo ""
+        echo "WARNING: $ONLY_NAME does not exist in source variables or secrets."
+    fi
+fi
+
+# ==========================================
+# SUMMARY
+# ==========================================
+
+echo ""
+echo "=========================================="
+echo "MIGRATION SUMMARY"
+echo "=========================================="
+
+echo "Variables copied : $VAR_COPIED"
+echo "Variables skipped: $VAR_SKIPPED"
+echo "Variables failed : $VAR_FAILED"
+
+echo "Secrets copied   : $SECRET_COPIED"
+echo "Secrets skipped  : $SECRET_SKIPPED"
+echo "Secrets failed   : $SECRET_FAILED"
+
+echo "=========================================="
+echo "Source repository was NOT modified."
+echo "=========================================="
+
+if (( VAR_FAILED > 0 || SECRET_FAILED > 0 )); then
+    exit 1
+fi
+\n'}$NAME"
         else
             echo "FAILED VARIABLE: $NAME"
             ((VAR_FAILED+=1))
