@@ -114,8 +114,8 @@ jobs:
             }
             let delimiter;
             do { delimiter = "CW_ENV_" + randomUUID(); }
-            while (value.split(/\\r?\\n/).includes(delimiter));
-            await appendFile(process.env.GITHUB_ENV, `${name}<<${delimiter}\\n${value}\\n${delimiter}\\n`);
+            while (value.split(/\r?\n/).includes(delimiter));
+            await appendFile(process.env.GITHUB_ENV, `${name}<<${delimiter}\n${value}\n${delimiter}\n`);
           }
           NODE
 
