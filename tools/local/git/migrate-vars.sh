@@ -233,6 +233,7 @@ while IFS= read -r NAME; do
 
             ((VAR_COPIED+=1))
             EXPECTED_VARIABLES+=("$NAME")
+        else
             echo "FAILED VARIABLE: $NAME"
             ((VAR_FAILED+=1))
         fi
@@ -276,6 +277,7 @@ while IFS= read -r NAME; do
 
             ((SECRET_COPIED+=1))
             EXPECTED_SECRETS+=("$NAME")
+        else
             echo "FAILED SECRET: $NAME"
             ((SECRET_FAILED+=1))
         fi
