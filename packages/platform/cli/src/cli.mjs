@@ -15,9 +15,9 @@ const COMMANDS = Object.freeze({
     resolve: { flags: ["json"], values: ["workspace"] }
   } },
   validate: { modes: {
-    packages: { flags: ["all", "json", "include-dependents"], values: ["package", "workspace", "tag", "result-file", "env-file", "output-dir"] },
-    apps: { flags: ["all", "json"], values: ["app", "workspace", "tag", "result-file", "env-file", "output-dir"] },
-    workspaces: { flags: ["all", "json"], values: ["workspace", "tag", "result-file", "env-file", "output-dir"] },
+    packages: { flags: ["all", "json", "include-dependents"], values: ["package", "app", "workspace", "scope", "tag", "result-file", "env-file", "output-dir"] },
+    apps: { flags: ["all", "json", "include-dependents"], values: ["app", "package", "workspace", "scope", "tag", "result-file", "env-file", "output-dir"] },
+    workspaces: { flags: ["all", "json", "include-dependents"], values: ["workspace", "package", "app", "scope", "tag", "result-file", "env-file", "output-dir"] },
     plan: { flags: ["all", "json", "include-dependents"], values: ["scope", "package", "app", "workspace", "tag", "result-file", "env-file", "output-dir"] }
   } },
   build: { flags: ["all", "json"], values: ["app", "result-file", "env-file", "output-dir"] },
