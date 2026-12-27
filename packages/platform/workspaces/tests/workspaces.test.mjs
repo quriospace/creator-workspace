@@ -29,7 +29,7 @@ test("materializes transitive local and remote workspaces and verifies pinned no
   const config = path.join(boundary, "gitconfig");
   try {
     await workspace(primary, "example-primary", [
-      "../creator-workspace",
+      { path: "../creator-workspace", repository: "quriospace/creator-workspace", ref: "main" },
       { path: "../main-workspace", repository: "quriospace/main-workspace", ref: "main" },
       { path: "../pinned-workspace", repository: "quriospace/pinned-workspace", ref: "0000000000000000000000000000000000000000" }
     ]);
