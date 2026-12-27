@@ -162,8 +162,10 @@ npm run cw:workspaces:resolve -- --workspace creator-workspace-kit
 npm run cw:validate:packages
 npm run cw:validate:apps
 npm run cw:validate:workspaces
+npm run cw:validate:plan
 npm run cw:validate
 npm run cw:validate -- --workspace creator-workspace-kit
+npm run cw:workspaces:prepare
 npm run cw:workflow -- deploy --app idea-garden --profile preview
 npm run deploy:idea-garden
 npm run deploy:idea-garden:dry-run

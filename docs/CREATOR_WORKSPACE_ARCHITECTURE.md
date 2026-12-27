@@ -62,7 +62,7 @@ Before editing, answer these questions in the task plan:
 - Is the behavior application-specific, provider-neutral, infrastructure-specific, request-time, or an operational concern?
 - Which package's public API and manifest should change?
 - Which layer must remain independent (especially runtime vs platform operations and generic platform vs GitHub)?
-- Which package README, architecture section and validation group are authoritative for the change?
+- Which package README, architecture section and validation checks are authoritative for the change?
 
 If a change appears to cross boundaries, keep each responsibility in its owning layer and connect them through the existing public contract. Do not move code across layers merely to reduce file size or avoid a small adapter.
 
@@ -183,16 +183,11 @@ Application-specific routing, business rules, UI, browser code, Worker bindings,
 
 ## GitHub command workflow
 
-The single `.github/workflows/cw-command.yml` entry point supports PR comments and manual dispatch. There are no automatic package-validation triggers on PR pushes or pushes to `main`.
+The `.github/workflows/run-command.yml` entry point handles PR comments and manual dispatch, routing `cw ...` and declared `npm run ...` commands to separate reusable workflows. Reusable workflow and composite-action definitions load from trusted `main`; the caller's exact source revision is checked out separately for execution. The CW workflow prepares the selected workspace graph before invoking the CLI. The npm workflow uses the same trusted workspace preparation before running a declared root script, without deployment credentials or a GitHub Environment.
 
-- PR comments check out the exact PR head workspace/SHA and use Development.
-- Manual dispatch from `main` checks out the exact dispatched main SHA and uses Production.
-- Manual dispatch from any other branch checks out that exact branch SHA and uses Development.
-- The workflow installs workspace dependencies once before the command and exposes only command-required secrets to the CLI execution step. Validation and live tests receive no deployment/database secrets; live-test modules run with a sanitized process environment.
-- The CLI is authoritative for command parsing, profile selection, application resolution and operation execution.
-- A PR head change during execution is reported but does not independently fail, cancel or retry the operation.
+PR-comment resolution validates the commenter and rejects fork PRs before checkout. CW execution uses the Development Environment for PR comments and the protected Production Environment only for manual dispatch from `main`. Deployment credentials are mapped only to the CLI execution step after Environment approval; PR-controlled code can access those credentials, so Environment approval is a credential-release boundary, not a sandbox. The CLI remains authoritative for command parsing, application resolution, validation and operation execution. See [GitHub workflow operations](GITHUB_WORKFLOWS.md) for the complete trigger, permissions, artifact and credential contract.
 
-The Development and Production GitHub Environments are the security boundary. Production can only be selected from `main`. The author explicitly chooses which validation scope and optional tags to run.
+Validation is author-invoked; there are no automatic validation runs on PR pushes or pushes to `main`.
 
 ## Validation
 
