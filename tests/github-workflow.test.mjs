@@ -448,9 +448,9 @@ if [[ "$1 $2" == "secret list" ]]; then
   repo=""
   environment=""
   for ((i=1; i<=$#; i++)); do
-    arg="${!i}"
+    arg="\${!i}"
     next_index=$((i+1))
-    next="${!next_index}"
+    next="\${!next_index}"
     [[ "$arg" == "-R" ]] && repo="$next"
     [[ "$arg" == "-e" ]] && environment="$next"
   done
@@ -488,7 +488,7 @@ exit 2
     assert.equal(result.status, 0, result.stderr || result.stdout);
     assert.match(result.stdout, /COPY SECRET: CLOUDFLARE_API_TOKEN/);
     assert.match(result.stdout, /VERIFIED SECRET: CLOUDFLARE_API_TOKEN exists in target environment/);
-    assert.match(await readFile(state, "utf8"), /^CLOUDFLARE_API_TOKEN\\n$/);
+    assert.match(await readFile(state, "utf8"), /^CLOUDFLARE_API_TOKEN\n$/);
     assert.doesNotMatch(result.stdout, /mock-token-value/);
   } finally {
     await rm(directory, { recursive: true, force: true });
