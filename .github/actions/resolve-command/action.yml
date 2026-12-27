@@ -2,10 +2,13 @@ name: Resolve Creator Workspace command
 description: Authorize the PR commenter and resolve the exact caller revision.
 inputs:
   command:
-    description: Requested cw command.
+    description: Requested command text.
     required: true
   event-name:
     description: GitHub event name.
+    required: true
+  token:
+    description: Caller-scoped GITHUB_TOKEN, used only for PR metadata lookup.
     required: true
   pr-number:
     description: Pull request number, or zero for dispatch.
@@ -15,21 +18,15 @@ inputs:
     description: Comment author's repository association.
     required: false
     default: ""
-  token:
-    description: Caller-scoped GITHUB_TOKEN, used only for PR metadata lookup.
-    required: true
 outputs:
   sha:
     description: Exact caller revision to check out.
     value: ${{ steps.resolve.outputs.sha }}
-  pr-number:
-    description: Resolved pull request number.
-    value: ${{ steps.resolve.outputs['pr-number'] }}
   repository-name:
     description: Caller repository name.
     value: ${{ steps.resolve.outputs['repository-name'] }}
   command:
-    description: Normalized cw command.
+    description: Normalized command to execute.
     value: ${{ steps.resolve.outputs.command }}
 runs:
   using: composite

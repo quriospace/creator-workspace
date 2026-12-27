@@ -23,6 +23,7 @@ const contract = id => ({
 });
 
 async function writeWorkspace(root, config = {}) {
+  await mkdir(root, { recursive: true });
   await writeFile(path.join(root, "package.json"), JSON.stringify({
     name: "@example/workspace", version: "1.0.0",
     creatorWorkspace: { contractVersion: 1, ...config }
@@ -176,6 +177,22 @@ test("resolves a registered workspace source descriptor by its relative path", a
   } finally {
     await rm(primary, { recursive: true, force: true });
     await rm(shared, { recursive: true, force: true });
+  }
+});
+
+test("application discovery rejects an intermediate symlink in a configured root", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "cw-registry-root-symlink-"));
+  const outside = await mkdtemp(path.join(os.tmpdir(), "cw-registry-root-outside-"));
+  try {
+    await createApp(outside, "apps/escaped", "escaped");
+    await symlink(outside, path.join(root, "linked"));
+    await assert.rejects(
+      discoverApplications({ workspaceRoot: root, applicationRoots: ["linked/apps"] }),
+      /symbolic-link component/
+    );
+  } finally {
+    await rm(root, { recursive: true, force: true });
+    await rm(outside, { recursive: true, force: true });
   }
 });
 

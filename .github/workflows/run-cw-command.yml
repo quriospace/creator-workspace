@@ -18,6 +18,11 @@ on:
         type: string
         default: ""
 
+    outputs:
+      sha:
+        description: Resolved source revision.
+        value: ${{ jobs.resolve.outputs.sha }}
+
 permissions: {}
 
 jobs:
@@ -28,7 +33,6 @@ jobs:
       pull-requests: read
     outputs:
       sha: ${{ steps.target.outputs.sha }}
-      pr-number: ${{ steps.target.outputs['pr-number'] }}
       repository-name: ${{ steps.target.outputs['repository-name'] }}
       command: ${{ steps.target.outputs.command }}
     steps:
@@ -43,9 +47,9 @@ jobs:
         with:
           command: ${{ inputs.command }}
           event-name: ${{ inputs.event-name }}
+          token: ${{ secrets.GITHUB_TOKEN }}
           pr-number: ${{ inputs.pr-number }}
           comment-author-association: ${{ inputs.comment-author-association }}
-          token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Check out caller source
         uses: actions/checkout@v4
@@ -143,17 +147,18 @@ jobs:
       - name: Create command report
         id: report
         if: always()
-        uses: quriospace/creator-workspace/.github/actions/report-command@main
+        uses: quriospace/creator-workspace/.github/actions/create-report@main
         with:
-          command: ${{ needs.resolve.outputs.command }}
-          sha: ${{ needs.resolve.outputs.sha }}
-          result-file: ${{ runner.temp }}/cw-command-result.json
+          report-type: cw
           report-file: ${{ runner.temp }}/cw-command-report.json
+          sha: ${{ needs.resolve.outputs.sha }}
+          workflow-run-url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          command: ${{ needs.resolve.outputs.command }}
+          result-file: ${{ runner.temp }}/cw-command-result.json
           prepare-outcome: ${{ steps.execute.outputs['prepare-outcome'] }}
           execute-outcome: ${{ steps.execute.outputs['execute-outcome'] }}
           diagnostics-outcome: ${{ steps.execute.outputs['diagnostics-outcome'] }}
           upload-outcome: ${{ steps.upload.outcome }}
-          workflow-run-url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
 
       - name: Transfer command report to publisher
         if: always()
@@ -163,29 +168,3 @@ jobs:
           path: ${{ runner.temp }}/cw-command-report.json
           if-no-files-found: warn
           retention-days: 1
-
-  publish:
-    needs: [resolve, execute]
-    if: always() && needs.resolve.result == 'success'
-    runs-on: ubuntu-latest
-    permissions:
-      pull-requests: write
-    steps:
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-
-      - name: Download command report
-        uses: actions/download-artifact@v4
-        with:
-          name: cw-report-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}
-
-      - name: Publish command result
-        uses: quriospace/creator-workspace/.github/actions/publish-command@main
-        with:
-          report-file: ${{ runner.temp }}/cw-command-report.json
-          pr-number: ${{ needs.resolve.outputs['pr-number'] }}
-          sha: ${{ needs.resolve.outputs.sha }}
-          token: ${{ secrets.GITHUB_TOKEN }}
