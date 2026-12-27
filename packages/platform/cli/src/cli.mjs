@@ -33,11 +33,19 @@ function resolveCommand(command, values) {
   }
 
   const definition = Object.hasOwn(COMMANDS, command) ? COMMANDS[command] : undefined;
-  const fallbackMode = { migrate: "plan", validate: "packages", diagnostics: "verify", workspaces: "prepare" }[command];
+  const requiredModeErrors = {
+    migrate: "Migration command must be plan or apply.",
+    validate: "Validation command must be packages.",
+    diagnostics: "Diagnostics command must be verify.",
+    workspaces: "Workspace command must be prepare."
+  };
+  if (Object.hasOwn(requiredModeErrors, command) &&
+      !Object.hasOwn(definition.modes, mode)) {
+    throw new Error(requiredModeErrors[command]);
+  }
+
   const options = definition?.modes
-    ? (Object.hasOwn(definition.modes, mode)
-        ? definition.modes[mode]
-        : definition.modes[fallbackMode])
+    ? (Object.hasOwn(definition.modes, mode) ? definition.modes[mode] : undefined)
     : definition?.options;
 
   if (!options) {
@@ -84,18 +92,6 @@ export function parseArguments(argv) {
   const { mode, options: definition } = resolveCommand(command, values);
   const options = parseOptions(values, definition, command);
 
-  if (command === "workspaces" && mode !== "prepare") {
-    throw new Error("Workspace command must be prepare.");
-  }
-  if (command === "migrate" && !["plan", "apply"].includes(mode)) {
-    throw new Error("Migration command must be plan or apply.");
-  }
-  if (command === "validate" && mode !== "packages") {
-    throw new Error("Validation command must be packages.");
-  }
-  if (command === "diagnostics" && mode !== "verify") {
-    throw new Error("Diagnostics command must be verify.");
-  }
   if (command === "apps" && mode === "resolve" && !options.app) {
     throw new Error("Application resolution requires --app.");
   }

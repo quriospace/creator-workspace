@@ -306,3 +306,10 @@ test("rejects unsupported command modes and option combinations", () => {
   assert.throws(() => parseArguments(["diagnostics", "verify", "--json"]), /Unsupported option for diagnostics/);
   assert.throws(() => parseArguments(["workspaces", "prepare", "--json"]), /Unsupported option for workspaces/);
 });
+
+test("rejects commands when their required subcommand is omitted", () => {
+  assert.throws(() => parseArguments(["migrate"]), /Migration command must be plan or apply/);
+  assert.throws(() => parseArguments(["validate"]), /Validation command must be packages/);
+  assert.throws(() => parseArguments(["diagnostics"]), /Diagnostics command must be verify/);
+  assert.throws(() => parseArguments(["workspaces"]), /Workspace command must be prepare/);
+});
