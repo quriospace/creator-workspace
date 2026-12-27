@@ -439,7 +439,7 @@ test("environment migration imports repository-scoped source secrets into the ta
       "MIGRATE_VARS_GITHUB_ENVIRONMENT=Development",
       'CLOUDFLARE_API_TOKEN="line one',
       "line two",
-      ''",
+      '"',
       ""
     ].join("\n"));
     await writeFile(gh, `#!/usr/bin/env bash
