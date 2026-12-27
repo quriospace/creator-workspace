@@ -19,7 +19,6 @@
     "@creator-workspace/platform-registry": "^0.2.0",
     "@creator-workspace/platform-testing": "^0.2.0",
     "@creator-workspace/platform-workspaces": "^0.2.0",
-    "commander": "^14.0.3",
     "@creator-workspace/platform-foundation": "^0.2.0"
   },
   "scripts": {
