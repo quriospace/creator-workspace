@@ -244,6 +244,29 @@ test("workspace package validation loads CW_OUTPUT_DIR and records check events"
   } finally { await rm(workspaceRoot, { recursive: true, force: true }); }
 });
 
+test("failed validation is persisted as a failed observability run", async () => {
+  const previous = process.exitCode, workspaceRoot = await mkdtemp(path.join(tmpdir(), "cw-validation-failure-"));
+  try {
+    await mkdir(path.join(workspaceRoot, "packages", "example"), { recursive: true });
+    await writeFile(path.join(workspaceRoot, "package.json"), JSON.stringify({
+      name: "example-workspace", version: "1.0.0",
+      creatorWorkspace: { contractVersion: 1, workspaces: [], applications: { roots: [] } }
+    }));
+    await writeFile(path.join(workspaceRoot, "packages", "example", "package.json"), JSON.stringify({
+      name: "@example/failing-package", version: "1.0.0",
+      scripts: { test: "node -e \\"process.exit(1)\\"" }
+    }));
+    await runCli(["validate", "packages", "--output-dir", ".output"], {
+      cwd: workspaceRoot, environment: { PATH: process.env.PATH, HOME: process.env.HOME }
+    });
+    assert.equal(process.exitCode, 1);
+    const runs = await readdir(path.join(workspaceRoot, ".output", "runs"));
+    assert.equal(runs.length, 1);
+    const manifest = JSON.parse(await readFile(path.join(workspaceRoot, ".output", "runs", runs[0], "manifest.json"), "utf8"));
+    assert.equal(manifest.status, "failure");
+  } finally { process.exitCode = previous; await rm(workspaceRoot, { recursive: true, force: true }); }
+});
+
 test("fails a command when requested observability output cannot be initialized", async () => {
   const previous = process.exitCode, workspaceRoot = await mkdtemp(path.join(tmpdir(), "cw-output-init-"));
   try {

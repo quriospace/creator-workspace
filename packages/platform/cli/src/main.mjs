@@ -234,12 +234,13 @@ export async function runCli(argv = process.argv.slice(2), { cwd = process.cwd()
           environment,
           events: context.events
         });
-        await context.manager?.finalize({ status: "success", result });
+        const status = result.status === "failure" ? "failure" : "success";
+        await context.manager?.finalize({ status, result });
         await writeResult(parsed.options["result-file"], result);
         if (parsed.mode === "plan") output(result, parsed.options.json);
         else {
           outputValidationSummary(result, parsed.options.json);
-          if (result.status === "failure") process.exitCode = 1;
+          if (status === "failure") process.exitCode = 1;
         }
       } catch (error) {
         try { try { await context.manager?.finalize({ status: "failure", error }); } catch {} } catch {}
