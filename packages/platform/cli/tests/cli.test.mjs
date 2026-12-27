@@ -277,3 +277,39 @@ test("explicit artifact paths resolve against the selected application root", ()
   assert.equal(resolveArtifactDirectory(appRoot, "/tmp/shared/artifact"), path.resolve("/tmp/shared/artifact"));
   assert.equal(resolveArtifactDirectory(appRoot, undefined), undefined);
 });
+
+test("rejects prototype-sensitive and malformed option names", () => {
+  for (const option of ["__proto__", "constructor", "prototype", "toString"]) {
+    assert.throws(() => parseArguments(["build", "--" + option, "value"]), /Unsupported option for build/);
+  }
+  assert.throws(() => parseArguments(["build", "--"]), /Unsupported option for build/);
+  assert.throws(() => parseArguments(["build", "---app", "value"]), /Unsupported option for build/);
+});
+
+test("validates option types, duplicates and missing values", () => {
+  assert.deepEqual(parseArguments(["build", "--json", "--all"]), {
+    command: "build", mode: undefined, options: { json: true, all: true }
+  });
+  assert.throws(() => parseArguments(["build", "--json", "true"]), /Unexpected argument: true/);
+  assert.throws(() => parseArguments(["build", "--app"]), /requires a value/);
+  assert.throws(() => parseArguments(["build", "--app", "--json"]), /requires a value/);
+  assert.throws(() => parseArguments(["build", "--app", ""]), /requires a value/);
+  assert.throws(() => parseArguments(["build", "--json", "--json"]), /may be specified only once/);
+  assert.throws(() => parseArguments(["build", "--app", "one", "--app", "two"]), /may be specified only once/);
+});
+
+test("rejects unsupported command modes and option combinations", () => {
+  assert.throws(() => parseArguments(["workflow", "migrate", "inspect"]), /Unsupported command: workflow/);
+  assert.throws(() => parseArguments(["apps", "inspect"]), /Unsupported command: apps/);
+  assert.throws(() => parseArguments(["apps", "toString"]), /Unsupported command: apps/);
+  assert.throws(() => parseArguments(["deploy", "--all"]), /Unsupported option for deploy/);
+  assert.throws(() => parseArguments(["diagnostics", "verify", "--json"]), /Unsupported option for diagnostics/);
+  assert.throws(() => parseArguments(["workspaces", "prepare", "--json"]), /Unsupported option for workspaces/);
+});
+
+test("rejects commands when their required subcommand is omitted", () => {
+  assert.throws(() => parseArguments(["migrate"]), /Migration command must be plan or apply/);
+  assert.throws(() => parseArguments(["validate"]), /Validation command must be packages/);
+  assert.throws(() => parseArguments(["diagnostics"]), /Diagnostics command must be verify/);
+  assert.throws(() => parseArguments(["workspaces"]), /Workspace command must be prepare/);
+});

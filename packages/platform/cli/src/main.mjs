@@ -12,7 +12,8 @@ import { runDiagnosticsCommand } from "./commands/diagnostics.mjs";
 import { runWorkspacesCommand } from "./commands/workspaces.mjs";
 import { runOperationCommand } from "./commands/operations.mjs";
 import { output, outputValidationSummary, relative, safeMessage, writeResult, renderPlatformEvent } from "./runtime.mjs";
-import { createOperationResult, createPlatformEventBus } from "@creator-workspace/platform-contracts";
+import { createOperationResult } from "@creator-workspace/platform-contracts";
+import { createPlatformEventBus } from "@creator-workspace/platform-foundation";
 import { createPlatformObservability } from "@creator-workspace/platform-observability";
 import { appendOperationEvent } from "./operation-journal.mjs";
 

@@ -1,7 +1,8 @@
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { readApplicationManifest, resolveProfile, resolveWithin, createOperationRequest, createOperationResult, publishPlatformEvent, runPlatformCommand } from "@creator-workspace/platform-contracts";
+import { readApplicationManifest, resolveProfile, resolveWithin, createOperationRequest, createOperationResult } from "@creator-workspace/platform-contracts";
+import { publishPlatformEvent, runPlatformCommand } from "@creator-workspace/platform-foundation";
 
 async function runLocalTestsInternal({ applicationDirectory = process.cwd(), environment = process.env, runner, operationId, events } = {}, lifecycle = {}) {
   const request = createOperationRequest({ operation: "test", applicationDirectory: path.resolve(applicationDirectory), environment });
