@@ -1,5 +1,5 @@
 name: Run a declared root npm command
-description: Install dependencies without lifecycle scripts and run one named command declared in the caller root package.json.
+description: Install from the caller lockfile with npm ci when present (otherwise npm install), without lifecycle scripts, then run one declared root npm command.
 inputs:
   command:
     required: true

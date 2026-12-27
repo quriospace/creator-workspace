@@ -1,4 +1,4 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { access, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
@@ -11,7 +11,14 @@ export async function runDeclaredNpmCommand({ command, cwd, sha = "" }) {
     throw new Error("Root package.json does not declare npm command: " + command);
   }
   const env = { ...process.env, CI: "true" };
-  const install = spawnSync("npm", ["install", "--ignore-scripts", "--no-audit", "--no-fund"], { cwd, env, stdio: "inherit" });
+  let installArgs = ["install", "--ignore-scripts", "--no-audit", "--no-fund"];
+  try {
+    await access(path.join(cwd, "package-lock.json"));
+    installArgs = ["ci", "--ignore-scripts", "--no-audit", "--no-fund"];
+  } catch (error) {
+    if (error?.code !== "ENOENT") throw error;
+  }
+  const install = spawnSync("npm", installArgs, { cwd, env, stdio: "inherit" });
   if (install.error) throw install.error;
   if (install.status !== 0) return { success: false, title: "npm command", lines: ["Command: npm run " + command, "Revision: " + sha, "Dependency installation: failure", "Command result: skipped"] };
   const result = spawnSync("npm", ["run", command], { cwd, env, stdio: "inherit" });
