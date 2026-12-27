@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { resolveProfile } from "@creator-workspace/platform-contracts";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { runLiveTests, runLocalTests } from "../src/testing.mjs";
@@ -59,7 +59,7 @@ test("standalone live tests explain how to use deploy-and-verify when no target 
         id: "live-app",
         artifact: { directory: "dist", entry: "index.html" },
         build: { command: "node", args: [] },
-        tests: { local: [], live: { preview: "./live.mjs", production: "./live.mjs" } },
+        tests: { live: { preview: "./live.mjs", production: "./live.mjs" } },
         deployment: {
           provider: "@example/provider",
           profiles: {

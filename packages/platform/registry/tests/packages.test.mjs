@@ -40,7 +40,7 @@ test("required checks are default and optional tags add checks", () => {
   const record = items.find(item => item.entityType === "app");
   assert.ok(record);
   assert.ok(record.validation.some(check => !check.required && check.tags.includes("live")));
-  assert.deepEqual(selectValidationChecks(record).map(check => check.id), []);
+  assert.deepEqual(selectValidationChecks(record).map(check => check.id), ["unit-tests"]);
   assert.ok(selectValidationChecks(record, { tags: ["live"] }).some(check => check.id === "live-preview"));
   assert.equal(selectValidationChecks(record, { all: true }).length, record.validation.length);
 });
