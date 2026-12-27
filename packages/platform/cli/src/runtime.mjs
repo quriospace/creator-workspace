@@ -12,18 +12,25 @@ export function output(value, json = false) {
 }
 
 export function outputValidationSummary(result, json = false) {
-  const records = result.contractsOnly ? result.packages : (result.selected || result.packages || []);
   const summary = {
-    status: "success",
-    contractsOnly: Boolean(result.contractsOnly),
-    ...(result.group ? { group: result.group } : {}),
-    ...(result.scope ? { scope: result.scope } : {}),
-    packageCount: records.length,
-    packages: records.map(record => ({ id: record.id, path: record.relative ?? record.path }))
+    scope: result.scope || "packages",
+    status: result.status || "success",
+    counts: result.counts || { passed: 0, failed: 0, blocked: 0, skipped: 0 },
+    ...(result.selectedWorkspaces ? { selectedWorkspaces: result.selectedWorkspaces } : {}),
+    ...(result.selected ? { selected: result.selected } : {}),
+    results: (result.results || []).map(item => ({
+      scope: item.scope,
+      ownerId: item.ownerId,
+      checkId: item.checkId,
+      status: item.status,
+      ...(item.diagnostic ? { diagnostic: item.diagnostic } : {})
+    }))
   };
   if (json) return output(summary, true);
-  process.stdout.write((result.contractsOnly ? "Package contracts validated" : "Package validation passed") +
-    ": " + records.length + " package" + (records.length === 1 ? "" : "s") + ".\n");
+  const counts = summary.counts;
+  process.stdout.write(summary.scope + " validation " + summary.status + ": " +
+    counts.passed + " passed, " + counts.failed + " failed, " +
+    counts.blocked + " blocked, " + counts.skipped + " skipped.\\n");
 }
 
 export function outputOperationSummary(result, json = false) {

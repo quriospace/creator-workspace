@@ -5,7 +5,11 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "validate:live:preview": "cw test:live --app idea-garden --profile preview",
+    "validate:live:production": "cw test:live --app idea-garden --profile production",
+    "validate:deploy-dry-run:preview": "cw workflow deploy --app idea-garden --profile preview --stage deploy --dry-run",
+    "validate:deploy-dry-run:production": "cw workflow deploy --app idea-garden --profile production --stage deploy --dry-run"
   },
   "devDependencies": {
     "@creator-workspace/provider-supabase-migrations": "^0.1.0",
@@ -162,12 +166,43 @@
     }
   },
   "creatorWorkspaceValidation": {
-    "groups": {
-      "must": [
-        "test",
-        "build"
-      ],
-      "browser": []
-    }
+    "checks": [
+      {
+        "id": "live-preview",
+        "script": "validate:live:preview",
+        "required": false,
+        "tags": [
+          "live",
+          "preview"
+        ]
+      },
+      {
+        "id": "live-production",
+        "script": "validate:live:production",
+        "required": false,
+        "tags": [
+          "live",
+          "production"
+        ]
+      },
+      {
+        "id": "deploy-dry-run-preview",
+        "script": "validate:deploy-dry-run:preview",
+        "required": false,
+        "tags": [
+          "deployment",
+          "preview"
+        ]
+      },
+      {
+        "id": "deploy-dry-run-production",
+        "script": "validate:deploy-dry-run:production",
+        "required": false,
+        "tags": [
+          "deployment",
+          "production"
+        ]
+      }
+    ]
   }
 }

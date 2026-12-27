@@ -4,10 +4,10 @@ import { spawnSync } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { discoverValidationPackages } from "../src/index.mjs";
+import { discoverPackages } from "../src/index.mjs";
 
 const root = path.resolve(import.meta.dirname, "../../../..");
-const packages = await discoverValidationPackages({ workspaceRoot: root });
+const packages = await discoverPackages({ workspaceRoot: root });
 const libraries = packages.filter(record => !record.relative.startsWith("packages/apps/"));
 const cliPackage = libraries.find(record => record.id === "@creator-workspace/platform-cli");
 const reusableLibraries = libraries.filter(record => record !== cliPackage);

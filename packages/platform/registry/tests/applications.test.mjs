@@ -3,7 +3,8 @@ import test from "node:test";
 import os from "node:os";
 import path from "node:path";
 import { mkdtemp, mkdir, realpath, rm, writeFile, symlink } from "node:fs/promises";
-import { discoverApplications, discoverWorkspaceRoots, resolveApplication } from "../src/index.mjs";
+import { discoverApplications, resolveApplication } from "../src/applications.mjs";
+import { discoverWorkspaceRoots } from "../src/workspaces.mjs";
 
 const contract = id => ({
   name: "@example/" + id,
@@ -22,10 +23,10 @@ const contract = id => ({
   }
 });
 
-async function writeWorkspace(root, config = {}) {
+async function writeWorkspace(root, config = {}, name = path.basename(root)) {
   await mkdir(root, { recursive: true });
   await writeFile(path.join(root, "package.json"), JSON.stringify({
-    name: "@example/workspace", version: "1.0.0",
+    name: "@example/" + name, version: "1.0.0",
     creatorWorkspace: { contractVersion: 1, ...config }
   }));
 }
@@ -210,3 +211,5 @@ test("workspace discovery rejects an intermediate symlink in a registered path",
     await rm(outside, { recursive: true, force: true });
   }
 });
+
+

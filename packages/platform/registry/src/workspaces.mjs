@@ -1,6 +1,6 @@
 import path from "node:path";
 import { lstat, readFile, realpath } from "node:fs/promises";
-import { readWorkspaceManifest } from "@creator-workspace/platform-contracts";
+import { readWorkspaceManifest, validateWorkspaceManifest } from "@creator-workspace/platform-contracts";
 
 function validateRoots(value) {
   if (!Array.isArray(value) || !value.every(item =>
@@ -108,6 +108,36 @@ export async function discoverWorkspaceRoots({ workspaceRoot = process.cwd(), bo
     }
   }
   return Object.freeze(workspaces);
+}
+
+export async function discoverWorkspaces({ workspaceRoot = process.cwd() } = {}) {
+  const roots = await discoverWorkspaceRoots({ workspaceRoot }), primary = await realpath(path.resolve(workspaceRoot)), workspaces = [], ids = new Set();
+  for (const item of roots) {
+    const manifestPath = path.join(item.root, "package.json");
+    let manifest;
+    try { manifest = JSON.parse(await readFile(manifestPath, "utf8")); }
+    catch (error) { throw new Error("Workspace manifest is invalid at " + item.root + ": " + error.message); }
+    if (!manifest?.creatorWorkspace) throw new Error("Workspace " + item.root + " must declare creatorWorkspace.");
+    const contract = validateWorkspaceManifest(manifest);
+    const id = manifest.name || path.basename(item.root);
+    if (ids.has(id)) throw new Error("Duplicate workspace ID discovered: " + id);
+    ids.add(id);
+    workspaces.push(Object.freeze({ ...item, id, name: id, workspacePath: path.relative(primary, item.root) || ".", contract }));
+  }
+  return Object.freeze(workspaces);
+}
+
+export async function resolveWorkspace({ workspaceRoot = process.cwd(), selector, workspaces } = {}) {
+  const available = workspaces || await discoverWorkspaces({ workspaceRoot });
+  if (selector === undefined || selector === null || selector === "") {
+    const primary = await realpath(path.resolve(workspaceRoot)), current = available.find(item => item.root === primary);
+    if (current) return current;
+    if (available.length === 1) return available[0];
+    throw new Error("Multiple workspaces are registered. Select one with --workspace <name-or-path>.");
+  }
+  const match = available.find(item => item.id === selector || item.name === selector || path.basename(item.root) === selector || item.workspacePath === selector);
+  if (!match) throw new Error("No registered workspace matches --workspace " + selector + ".");
+  return match;
 }
 
 /** Interpret registrations, reject unsafe/conflicting targets and describe missing remote sources. */

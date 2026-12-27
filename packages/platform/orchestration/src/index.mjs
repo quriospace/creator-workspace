@@ -1,2 +1,2 @@
 export { runApplicationWorkflow } from "./orchestration.mjs";
-export { validatePackages } from "./package-validation.mjs";
+export { runValidation, createValidationPlan } from "./validation.mjs";

@@ -34,17 +34,17 @@ For a new task or ChatGPT session:
 
 1. Read this file, the root README, the relevant package README and its public contracts.
 2. Inspect the current branch, PR, recent commits, existing tests and relevant workflow runs before editing.
-3. Identify the owning package and its declared validation groups before changing code.
+3. Identify the owning package and its declared validation checks before changing code.
 4. Make the smallest complete change, including tests and the authoritative documentation.
 5. Run focused package tests first, then the applicable root and package validation sequence.
 6. Record the exact commit SHA and validation evidence in the PR. Distinguish checks run locally from GitHub workflow checks and never infer a pass from an older commit.
 7. Prepare one consolidated task commit and update the PR description/checklist. Do not merge or perform Production operations without explicit approval.
 
-Use npm test for the root integration and architecture suite. Use npm run validate for the canonical local validation sequence: root tests followed by cw validate packages for every package's required must group. A direct cw validate packages invocation runs package validation only; the GitHub command workflow runs the requested cw command without adding an unrelated root-test prerequisite.
+Use npm test for the root integration and architecture suite. Use npm run validate:workspace for the canonical local validation sequence: root tests followed by cw validate workspaces across the registered workspace graph. A direct cw validate packages or cw validate apps invocation validates only the selected scope; the GitHub command workflow runs the requested cw command without adding an unrelated root-test prerequisite.
 
 ## Validation and operations
 
-Package validation is manual and author-selected. Every package must explicitly declare `creatorWorkspaceValidation` with a non-empty `must` group; the registry does not infer checks from npm scripts. There are no automatic package-validation triggers on PR commits or pushes to `main`. Authors choose the `cw validate packages` group and scope. See [CLI reference](docs/CLI.md), [testing governance](governance/TESTING.md) and [GitHub Actions operations](governance/GITHUB_WORKFLOW.md).
+Validation is explicit and author-invoked. Package, app and workspace contracts are validated automatically in their respective scopes. Optional owner-declared scripts use flat `creatorWorkspaceValidation.checks` entries with a `required` flag and optional tags. Required checks run by default; non-required checks require a matching tag or `--all`. There are no automatic validation triggers on PR commits or pushes to `main`. See [CLI reference](docs/CLI.md), [testing governance](governance/TESTING.md) and [GitHub Actions operations](governance/GITHUB_WORKFLOW.md).
 
 The single `.github/workflows/cw-command.yml` workflow supports PR comments and direct workflow dispatch. It checks out the exact requested revision, selects Development or Production, installs the declared npm workspace dependency graph and invokes the CLI. The CLI owns command parsing, application resolution, validation and operation execution.
 

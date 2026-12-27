@@ -44,14 +44,14 @@ Environment; it contains no usable credentials. Set both `SUPABASE_URL` and `IDE
 to the same Supabase project URL: the data provider reads the former, while the Identity Hub Worker
 reads the latter.
 
-The CLI loads `.env` by default or a selected file with `--env-file`. The root npm commands
+The CLI loads `.env` by default or a selected file with `--env-file`. Preview deployment commands
 explicitly select `.env.preview`. Shell variables take precedence over file values. Environment
 files must be regular, non-symlink files and must not be committed.
 
 ```sh
 cw workflow deploy --app idea-garden --profile preview
 cw workflow migrate plan --app idea-garden --profile preview
-cw validate packages --group must
+cw validate workspaces
 npm test
 ```
 
@@ -78,7 +78,7 @@ and its execution job has `permissions: {}`. It accepts only a named script decl
 root `package.json` and invokes it as `npm run <name>` without a shell.
 
 Neither command workflow injects root tests into a `cw` command. Use `npm run test` or
-`npm run validate` when repository-root integration tests are required. There are no automatic
+`npm run validate:workspace` when repository-root integration tests and complete workspace validation are both required. There are no automatic
 package-validation triggers. If the PR head advances during a command, the report records that fact
 alongside the starting SHA; it does not fail, cancel or retry solely because the PR head changed.
 
@@ -156,21 +156,21 @@ Root operational scripts are kept directly under `scripts/` without nested helpe
 root declares `@creator-workspace/platform-cli` as a workspace dependency; npm exposes the package's
 `cw` bin command on the root script PATH. The small root scripts sequence root tests or pin Preview
 deployment arguments. The flat `scripts/runner.mjs` retains the useful outer runner
-responsibilities: redacted step logs, stop-on-first-failure behavior, a structured summary, and
+responsibilities: redacted step logs, continue-after-failure behavior, a structured summary, and
 inspection of only the CLI observability runs created by the current invocation. The platform CLI
 remains responsible for command parsing, operation orchestration, redaction and journaling.
 
 ```sh
 npm run clean
 npm test
-npm run validate
+npm run validate:workspace
 npm run deploy:idea-garden
 npm run deploy:identity-hub
 ```
 
 - `npm run clean` removes each app's generated `dist/`, `.wrangler/` and `.creator-workspace/` directories, plus the root `.output/` directory. This also deletes each app's local append-only operation journal under `.creator-workspace/`; preserve a copy first if that audit history is needed. It does not remove dependencies, source files, configuration or other package data.
 - `npm test` runs every root-level test directly under `tests/`.
-- `npm run validate` runs root tests with a sanitized environment, then invokes `cw validate packages`.
+- `npm run validate:workspace` runs root tests with a sanitized environment, then invokes the platform's `cw validate workspaces` command.
 - The `:dry-run` deployment aliases run prepare tests and build, then Wrangler's local `deploy
   --dry-run` checks. They skip Worker uploads, secret writes, activation and live verification, so
   they should complete substantially faster than a real deployment.
@@ -182,8 +182,7 @@ npm run deploy:identity-hub
   `--secrets-file`. Wrangler uploads the Worker version and its secrets together, producing one
   deployment entry. The temporary file is removed after the command, including on failure.
 - Deployments do not run migrations. Dependencies must already be installed.
-- The runner writes step logs and `summary.json` under `.output/workspace-runs/`, stops after the
-  first failed step, and reports actionable references to the CLI's newly created run artifacts
+- The runner writes step logs and a combined `summary.json` under `.output/workspace-runs/`, continues to the next top-level check after a failure, and reports actionable references to the CLI's newly created run artifacts
   under `.output/runs/`. CLI observability remains the source of redacted command and operation
   logs.
 

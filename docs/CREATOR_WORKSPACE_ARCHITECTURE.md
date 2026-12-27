@@ -13,8 +13,7 @@ The primary workspace remains the development and integration environment. Packa
 - **Integrations** package cross-application SDK/client behavior that does not fit the request-time runtime capability model.
 - **Providers** implement concrete infrastructure or host-service interfaces.
 - **Runtime** composes declared capabilities and request-time providers for Worker requests only.
-- **Platform contracts** define small, stable application/provider declarations, operation request/context/result shapes and the immutable event envelope.
-- **Platform foundation** provides shared process execution and event-delivery primitives used across platform capabilities.
+- **Platform contracts** define small, stable application/provider declarations and operation request/context/result shapes.
 - **Registry** discovers and indexes the workspace graph, applications and packages; validates declarations; resolves selectors and package dependencies; and selects affected validation packages.
 - **Operation packages** implement build, testing, deployment and migration behavior.
 - **Orchestration** coordinates named workflows and package validation; it owns sequencing, not provider installation.
@@ -34,9 +33,8 @@ Use this decision guide before creating a package or moving code. The owning lay
 | A cross-application SDK/client or adapter that composes external services but is not a provider-neutral domain capability | `packages/integrations/<name>` | A catch-all home for business logic or infrastructure provider implementations |
 | A concrete implementation of an infrastructure or host-service contract (Cloudflare, Supabase, etc.) | `packages/providers/<name>` | Application policy, product behavior or workflow sequencing |
 | Request-time assembly of an app's declared capabilities and host-service providers for Worker requests | `packages/runtime` | Build/deploy/migration orchestration or a general CLI |
-| Stable manifest, provider, operation, result, artifact and event-envelope shapes shared across packages | `packages/platform/contracts` | Discovery, persistence, process execution or event delivery |
+| Stable manifest, provider, operation, result or artifact shapes shared across packages | `packages/platform/contracts` | Discovery, persistence, provider loading or workflow execution |
 | Discovering workspaces, applications and packages; resolving declarations/dependencies; selecting validation targets | `packages/platform/registry` | Git checkout, dependency installation or running GitHub-specific policy |
-| Cross-cutting process execution and event delivery primitives | `packages/platform/foundation` | Capability-specific execution or event persistence |
 | Generic build, test, deploy or migration execution | The matching `packages/platform/<operation>` package | App-specific business rules or provider-specific SDK mechanics |
 | Sequencing operations into named workflows and forwarding shared execution context/events | `packages/platform/orchestration` | Installing dependencies, choosing GitHub permissions or owning provider implementations |
 | Public command parsing, environment-file loading and delegation to platform services | `packages/platform/cli` | Reimplementing operation logic in root scripts |
@@ -91,7 +89,6 @@ Runtime
 
 CLI
   ├── Registry
-  ├── Foundation
   ├── Orchestration
   └── Operation packages
         ├── Platform contracts
@@ -195,21 +192,21 @@ The single `.github/workflows/cw-command.yml` entry point supports PR comments a
 - The CLI is authoritative for command parsing, profile selection, application resolution and operation execution.
 - A PR head change during execution is reported but does not independently fail, cancel or retry the operation.
 
-The Development and Production GitHub Environments are the security boundary. Production can only be selected from `main`. The author chooses which CLI command and validation group to run.
+The Development and Production GitHub Environments are the security boundary. Production can only be selected from `main`. The author explicitly chooses which validation scope and optional tags to run.
 
 ## Validation
 
 Use the public CLI:
 
 ```sh
-cw validate packages --contracts-only
-cw validate packages --group must
-cw validate packages --group browser
-cw validate packages --group all
-cw validate packages --package @creator-workspace/platform-registry
+cw validate packages
+cw validate apps --app idea-garden
+cw validate workspaces
+cw validate workspaces --workspace creator-workspace-kit
+cw validate plan --scope apps --tag live,preview
 ```
 
-Every package explicitly declares `creatorWorkspaceValidation` with a non-empty `must` group; the registry does not infer checks from npm scripts. Every package's `must` group is selected by default; `--package` narrows the selection to that package and its transitive dependents unless `--skip-dependents` is supplied. Additional named groups are package-owned and `all` is derived as the deduplicated union of their declared groups. No package validation runs automatically on every commit; see [testing governance](../governance/TESTING.md).
+Packages and applications may declare flat `creatorWorkspaceValidation.checks` arrays. Each check references a same-manifest script and has a boolean `required` flag plus optional tags. Required checks run by default; optional checks require a matching tag or `--all`. Registry ownership classifies each declaration as package- or app-owned. Package, application and workspace contracts are validated automatically, even when no checks are declared. No validation runs automatically on every commit; see [testing governance](../governance/TESTING.md).
 
 
 ## Platform observability

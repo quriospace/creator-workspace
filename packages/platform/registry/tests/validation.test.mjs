@@ -1,58 +1,37 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import os from "node:os";
-import path from "node:path";
-import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
-import { discoverValidationPackages, getValidationChecks, selectValidationPackages } from "../src/index.mjs";
+import { parseValidationChecks, selectValidationChecks } from "../src/validation.mjs";
 
-async function fixture() {
-  const root = await mkdtemp(path.join(os.tmpdir(), "cw-validation-registry-"));
-  const create = async (relative, name, dependencies = {}, groups = { must: ["test"], browser: [] }, appId) => {
-    const dir = path.join(root, relative);
-    await mkdir(dir, { recursive: true });
-    const scripts = Object.fromEntries([...new Set(Object.values(groups).flat())].map(script => [script, "node -e \"process.exit(0)\""]));
-    await writeFile(path.join(dir, "package.json"), JSON.stringify({
-      name, version: "1.0.0", dependencies, scripts,
-      ...(appId ? { creatorWorkspaceApp: { id: appId } } : {}),
-      creatorWorkspaceValidation: { groups }
-    }));
-    return dir;
-  };
-  return { root, create };
-}
+const manifest = {
+  scripts: { test: "node test.mjs", browser: "node browser.mjs", deploy: "node deploy.mjs" },
+  creatorWorkspaceValidation: { checks: [
+    { id: "unit-tests", script: "test", required: true },
+    { id: "browser-tests", script: "browser", required: false, tags: ["browser"] },
+    { id: "deploy-preview", script: "deploy", required: false, tags: ["deploy", "preview"] }
+  ] }
+};
 
-test("package targeting includes the target and every transitive dependent", async () => {
-  const { root, create } = await fixture();
-  try {
-    await create("packages/base", "@example/base");
-    await create("packages/middle", "@example/middle", { "@example/base": "file:../base" });
-    await create("packages/apps/app", "@example/app", { "@example/middle": "file:../../middle" }, { must: ["test"], browser: [] }, "demo-app");
-    const packages = await discoverValidationPackages({ workspaceRoot: root });
-    assert.deepEqual(selectValidationPackages(packages, { packageId: "@example/base" }).map(x => x.id),
-      ["@example/app", "@example/base", "@example/middle"]);
-    assert.deepEqual(selectValidationPackages(packages, { packageId: "demo-app" }).map(x => x.id), ["@example/app"]);
-    assert.deepEqual(selectValidationPackages(packages, { packageId: "@example/base", includeDependents: false }).map(x => x.id), ["@example/base"]);
-    assert.throws(() => selectValidationPackages(packages, { packageId: "missing" }), /Unknown package ID/);
-  } finally { await rm(root, { recursive: true, force: true }); }
+test("parses and validates declared validation checks", () => {
+  const checks = parseValidationChecks(manifest);
+  assert.deepEqual(checks.map(check => check.id), ["unit-tests", "browser-tests", "deploy-preview"]);
+  assert.equal(checks[0].required, true);
+  assert.ok(Object.isFrozen(checks));
+  assert.ok(Object.isFrozen(checks[0].tags));
 });
 
-test("default selection validates every package", async () => {
-  const { root, create } = await fixture();
-  try {
-    await create("packages/a", "@example/a");
-    await create("packages/b", "@example/b");
-    const packages = await discoverValidationPackages({ workspaceRoot: root });
-    assert.deepEqual(selectValidationPackages(packages).map(x => x.id), ["@example/a", "@example/b"]);
-  } finally { await rm(root, { recursive: true, force: true }); }
+test("selects required checks by default and adds checks matching all requested tags", () => {
+  const record = { validation: parseValidationChecks(manifest) };
+  assert.deepEqual(selectValidationChecks(record).map(check => check.id), ["unit-tests"]);
+  assert.deepEqual(selectValidationChecks(record, { tags: ["deploy", "preview"] }).map(check => check.id), ["unit-tests", "deploy-preview"]);
+  assert.deepEqual(selectValidationChecks(record, { tags: ["browser", "preview"] }).map(check => check.id), ["unit-tests"]);
+  assert.deepEqual(selectValidationChecks(record, { all: true }).map(check => check.id), ["unit-tests", "browser-tests", "deploy-preview"]);
 });
 
-test("all checks are a deduplicated union of every declared group", async () => {
-  const { root, create } = await fixture();
-  try {
-    await create("packages/checks", "@example/checks", {}, { must: ["test", "build"], browser: ["test:browser"], audit: ["audit", "test"] });
-    const [record] = await discoverValidationPackages({ workspaceRoot: root });
-    assert.deepEqual(getValidationChecks(record, "all"), ["test", "build", "test:browser", "audit"]);
-    await create("packages/invalid", "@example/invalid", {}, { must: ["test"], browser: [], all: ["test"] });
-    await assert.rejects(discoverValidationPackages({ workspaceRoot: root }), /remove the declared all group/);
-  } finally { await rm(root, { recursive: true, force: true }); }
+test("rejects malformed declarations and references to missing scripts", () => {
+  assert.throws(() => parseValidationChecks({ scripts: {}, creatorWorkspaceValidation: { checks: [{ id: "missing-script", script: "missing", required: true }] } }), /existing package.json script/);
+  assert.throws(() => parseValidationChecks({ scripts: { test: "node test.mjs" }, creatorWorkspaceValidation: { checks: [{ id: "unit-tests", script: "test" }] } }), /required boolean/);
+});
+
+test("entities without declarations have no custom validation checks", () => {
+  assert.deepEqual(parseValidationChecks({ scripts: {} }), []);
 });

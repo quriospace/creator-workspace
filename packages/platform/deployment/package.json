@@ -9,8 +9,7 @@
   },
   "dependencies": {
     "@creator-workspace/platform-contracts": "^0.2.0",
-    "@creator-workspace/platform-build": "^0.2.0",
-    "@creator-workspace/platform-foundation": "^0.2.0"
+    "@creator-workspace/platform-build": "^0.2.0"
   },
   "scripts": {
     "test": "node --test tests/*.test.mjs"
@@ -19,11 +18,12 @@
     "node": ">=22.0.0"
   },
   "creatorWorkspaceValidation": {
-    "groups": {
-      "must": [
-        "test"
-      ],
-      "browser": []
-    }
+    "checks": [
+      {
+        "id": "unit-tests",
+        "script": "test",
+        "required": true
+      }
+    ]
   }
 }

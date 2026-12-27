@@ -24,11 +24,12 @@
     "test": "node --test tests/*.test.mjs"
   },
   "creatorWorkspaceValidation": {
-    "groups": {
-      "must": [
-        "test"
-      ],
-      "browser": []
-    }
+    "checks": [
+      {
+        "id": "unit-tests",
+        "script": "test",
+        "required": true
+      }
+    ]
   }
 }
