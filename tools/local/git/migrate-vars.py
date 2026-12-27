@@ -17,6 +17,7 @@ def read_env_value(path: str, requested_name: str) -> str:
     while index < len(lines):
         raw = lines[index]
         line = raw.rstrip("\r\n")
+        newline = raw[len(line):]
         stripped = line.lstrip()
         if not stripped or stripped.startswith("#"):
             index += 1
@@ -34,7 +35,7 @@ def read_env_value(path: str, requested_name: str) -> str:
 
         if value.startswith(("'", '"')):
             quote = value[0]
-            content = value[1:]
+            content = value[1:] + newline
             while True:
                 closing = None
                 escaped = False
