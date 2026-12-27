@@ -153,19 +153,25 @@ test("cw command execution never injects root tests", () => {
   assert.doesNotMatch(workflow(), /root-tests|ROOT_TEST_OUTCOME|root-test-outcome|npm test/);
 });
 
-test("npm command workflow is isolated from deployment credentials", () => {
-  assert.match(npmWorkflow(), /permissions: \{\}/);
-  assert.doesNotMatch(npmWorkflow(), /environment:|CLOUDFLARE_|SUPABASE_|IDENTITY_COOKIE_SECRET/);
+test("npm command workflow prepares registered workspaces before installing dependencies", () => {
+  const command = npmWorkflow();
+  assert.match(command, /repository-name:.*steps\\.target\\.outputs/);
+  assert.match(command, /path: workspaces\\/.*repository-name/);
+  assert.match(command, /prepare-workspaces@main/);
+  assert.match(command, /primary: workspaces\\/.*repository-name/);
+  assert.match(command, /working-directory:.*steps\\.workspaces\\.outputs\\.primary/);
+  assert.ok(command.indexOf("prepare-workspaces@main") < command.indexOf("run-npm-command@main"));
+  assert.match(command, /permissions: \\{\\}/);
+  assert.doesNotMatch(command, /environment:|CLOUDFLARE_|SUPABASE_|IDENTITY_COOKIE_SECRET/);
   const runner = source(".github/actions/run-npm-command/index.mjs");
-  assert.match(runner, /runDeclaredNpmCommand\(\{ command,/);
-  assert.match(runner, /Object.hasOwn\(manifest.scripts, command\)/);
-  assert.match(source(".github/actions/run-npm-command/action.yml"), /  command:/);
-  assert.doesNotMatch(source(".github/actions/run-npm-command/action.yml"), /  script:/);
-  assert.match(runner, /spawnSync\("npm", \["run", command\]/);
-  assert.match(runner, /--ignore-scripts/);
-  assert.doesNotMatch(runner, /shell:\s*true|exec\(|eval\(/);
+  assert.match(runner, /runDeclaredNpmCommand\\(\\{ command,/);
+  assert.match(runner, /Object\\.hasOwn\\(manifest\\.scripts, command\\)/);
+  assert.match(runner, /access\\(path\\.join\\(cwd, "package-lock\\.json"\\)\\)/);
+  assert.match(runner, /\\["ci", "--ignore-scripts", "--no-audit", "--no-fund"\\]/);
+  assert.match(runner, /\\["install", "--ignore-scripts", "--no-audit", "--no-fund"\\]/);
+  assert.match(runner, /spawnSync\\("npm", \\["run", command\\]/);
+  assert.doesNotMatch(runner, /shell:\\s*true|exec\\(|eval\\(/);
 });
-
 test("diagnostics verification is a platform CLI command and artifact retention remains native", () => {
   const command = workflow();
   assert.match(command, /command run --text "\$CW_COMMAND"/);

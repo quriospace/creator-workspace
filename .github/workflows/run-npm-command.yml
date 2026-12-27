@@ -30,6 +30,7 @@ jobs:
       pull-requests: read
     outputs:
       sha: ${{ steps.target.outputs.sha }}
+      repository-name: ${{ steps.target.outputs['repository-name'] }}
       command: ${{ steps.target.outputs.command }}
     steps:
       - uses: actions/setup-node@v4
@@ -65,14 +66,18 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: npm-source-${{ github.run_id }}-${{ github.run_attempt }}
-          path: workspace-source
+          path: workspaces/${{ needs.resolve.outputs['repository-name'] }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - id: workspaces
+        uses: quriospace/creator-workspace/.github/actions/prepare-workspaces@main
+        with:
+          primary: workspaces/${{ needs.resolve.outputs['repository-name'] }}
       - uses: quriospace/creator-workspace/.github/actions/run-npm-command@main
         with:
           command: ${{ needs.resolve.outputs.command }}
-          working-directory: ${{ github.workspace }}/workspace-source
+          working-directory: ${{ steps.workspaces.outputs.primary }}
           sha: ${{ needs.resolve.outputs.sha }}
           report-file: ${{ runner.temp }}/npm-command-data.json
       - name: Create command report
