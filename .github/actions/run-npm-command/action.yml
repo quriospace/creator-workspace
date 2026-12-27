@@ -1,5 +1,5 @@
 name: Run a declared root npm command
-description: Install dependencies without lifecycle scripts and run one named command declared in the caller root package.json.
+description: Run one named command declared in the caller root package.json after registered workspace preparation has installed dependencies.
 inputs:
   command:
     required: true

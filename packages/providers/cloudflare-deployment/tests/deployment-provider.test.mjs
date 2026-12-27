@@ -12,7 +12,7 @@ const environment = {
   PUBLIC_SITE_KEY: "public-site-key", PRIVATE_SITE_SECRET: "private-site-secret",
   SESSION_SIGNING_SECRET: "session-signing-secret"
 };
-const config = { configFile: "./wrangler.jsonc", runtimeBindings: { variables: ["PUBLIC_SITE_KEY"], secrets: ["PRIVATE_SITE_SECRET", "SESSION_SIGNING_SECRET"] } };
+const config = { configFile: "./wrangler.jsonc", runtimeBindings: { variables: ["PUBLIC_SITE_KEY", "APP_ID"], secrets: ["PRIVATE_SITE_SECRET", "SESSION_SIGNING_SECRET"] } };
 
 async function createFixture() {
   const root = await mkdtemp(path.join(os.tmpdir(), "cw-cloudflare-provider-"));
@@ -106,6 +106,7 @@ test("Cloudflare adapter deploys the Worker and declared secrets in one Wrangler
     assert.equal(calls.length, 1);
     assert.equal(calls[0].args[1], "deploy");
     assert.equal(calls[0].configPath, path.join(fixture.root, "wrangler.jsonc"));
+    assert.ok(calls[0].args.includes("APP_ID:fixture"));
     assert.deepEqual(calls[0].secretsFileContent, {
       PRIVATE_SITE_SECRET: "private-site-secret",
       SESSION_SIGNING_SECRET: "session-signing-secret"

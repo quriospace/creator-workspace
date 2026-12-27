@@ -16,6 +16,7 @@ jobs:
       contents: read
       pull-requests: read
     uses: quriospace/creator-workspace/.github/workflows/run-cw-command.yml@main
+    secrets: inherit
     with:
       command: ${{ github.event.comment.body }}
       event-name: ${{ github.event_name }}
@@ -38,6 +39,7 @@ jobs:
       contents: read
       pull-requests: read
     uses: quriospace/creator-workspace/.github/workflows/run-cw-command.yml@main
+    secrets: inherit
     with:
       command: ${{ inputs.command }}
       event-name: ${{ github.event_name }}
