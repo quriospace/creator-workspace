@@ -301,6 +301,7 @@ test("validates option types, duplicates and missing values", () => {
 test("rejects unsupported command modes and option combinations", () => {
   assert.throws(() => parseArguments(["workflow", "migrate", "inspect"]), /Unsupported command: workflow/);
   assert.throws(() => parseArguments(["apps", "inspect"]), /Unsupported command: apps/);
+  assert.throws(() => parseArguments(["apps", "toString"]), /Unsupported command: apps/);
   assert.throws(() => parseArguments(["deploy", "--all"]), /Unsupported option for deploy/);
   assert.throws(() => parseArguments(["diagnostics", "verify", "--json"]), /Unsupported option for diagnostics/);
   assert.throws(() => parseArguments(["workspaces", "prepare", "--json"]), /Unsupported option for workspaces/);

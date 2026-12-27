@@ -35,7 +35,9 @@ function resolveCommand(command, values) {
   const definition = Object.hasOwn(COMMANDS, command) ? COMMANDS[command] : undefined;
   const fallbackMode = { migrate: "plan", validate: "packages", diagnostics: "verify", workspaces: "prepare" }[command];
   const options = definition?.modes
-    ? definition.modes[mode] ?? definition.modes[fallbackMode]
+    ? (Object.hasOwn(definition.modes, mode)
+        ? definition.modes[mode]
+        : definition.modes[fallbackMode])
     : definition?.options;
 
   if (!options) {
