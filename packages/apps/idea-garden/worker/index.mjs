@@ -313,6 +313,35 @@ export function createWorker({ fetcher = fetch, capabilitiesFactory = createCapa
                 ? "The starter garden could not be saved completely. Cleanup was incomplete; partial data may remain. Refresh the garden and check before retrying."
                 : "The starter garden could not be saved completely. Cleanup completed; refresh the garden before retrying.";
               return Response.json({ error }, { status: 503, headers: { "cache-control": "no-store" } });
+          }
+          return Response.json({ topic: { title, description }, collection, ideas: createdIdeas }, { status: 201, headers: { "cache-control": "no-store" } });
+        }
+        const collectionIdeasMatch = url.pathname.match(/^\/api\/ai\/collections\/([^/]+)\/ideas$/);
+        if (collectionIdeasMatch) {
+          const collectionId = decodeURIComponent(collectionIdeasMatch[1]);
+          const collections = await capabilities.invoke("data.select", { table: "collections", filters: { id: collectionId }, limit: 1, userId: auth.userId });
+          const collection = collections[0];
+          if (!collection) return Response.json({ error: "Collection not found." }, { status: 404, headers: { "cache-control": "no-store" } });
+          const request = {
+            messages: [
+              { role: "system", content: COLLECTION_IDEA_GENERATION_PROMPT },
+              { role: "user", content: JSON.stringify({ collection: collection.name }) }
+            ],
+            options: { temperature: 0.72, maxOutputTokens: 768 }
+          };
+          let ideas;
+          try {
+            ({ value: ideas } = await generateValidatedAI(capabilities, request, validateGeneratedIdeas,
+              "Return exactly five distinct ideas as compact valid JSON. Each title must be 3-120 characters and each note 20-500 characters. No markdown or commentary.", url.pathname));
+          } catch { return Response.json({ error: "AI could not create a usable set of ideas. Please try again." }, { status: 502, headers: { "cache-control": "no-store" } }); }
+          const createdIdeas = [];
+          try {
+            for (const idea of ideas) {
+              const rows = await capabilities.invoke("data.insert", {
+                table: "ideas", values: { title: idea.title, note: idea.note, collection_id: collectionId }, userId: auth.userId
+              });
+              if (!rows[0]?.id) throw new Error("A generated idea could not be saved.");
+              createdIdeas.push(rows[0]);
             }
           } catch {
             await Promise.all(createdIdeas.map(idea => capabilities.invoke("data.delete", { table: "ideas", id: idea.id, userId: auth.userId }).catch(() => {})));
