@@ -8,7 +8,7 @@ The implementation has four boundaries:
 
 1. **Identity provider —** `@creator-workspace/provider-supabase-identity` owns the Supabase JS SDK, Auth method mapping, session/user normalization and server-side access-token validation. Its root export implements the provider-neutral browser auth contract. Its explicit `/worker` export isolates the Worker verifier so server-side consumers do not bundle the browser Supabase SDK.
 2. **Identity capability —** `@creator-workspace/capability-identity` validates identity operation inputs, enforces feature flags and CAPTCHA requirements, preserves the guest user ID during upgrade, and exposes provider-neutral auth operations, the consumer session client and the consumer Worker session adapter. All public methods are exported from the package root. The Hub instantiates this capability directly; it does not currently declare it in the generic request-time runtime manifest. That composition choice does not change the service classification.
-3. **Identity Hub —** the independently deployed Hub's browser site composes the identity capability with the Supabase browser provider. Its Worker imports the provider's explicit Worker verifier entry point. The Hub owns the browser session, refresh-token persistence, authentication UI and shared-cookie lifecycle.
+3. **Identity Hub —** the independently deployed Hub's browser site composes the identity capability with the Supabase browser provider. Its Worker imports the provider's explicit Worker verifier entry point. The Hub owns the browser authentication UI and shared-cookie lifecycle. The Supabase browser SDK alone owns provider session persistence and refresh-token rotation.
 4. **Consumer applications —** apps use the capability package's root API. They do not install Supabase credentials, create a Supabase auth client, or receive refresh tokens.
 
 To change identity providers, implement the same provider-neutral auth contract and use the new provider from the Hub browser application. The capability and consumer applications should not need provider-specific changes.
@@ -27,7 +27,7 @@ The guest conversion flow follows Supabase's documented two-stage process:
 
 1. Attach the email address to the current anonymous user with `updateUser({ email })`. Do not create a second user and do not set the password in this request.
 2. Keep the guest session and show an explicit email-confirmation-pending state. The confirmation link returns to the Hub with the `upgrade-password` mode.
-3. After the confirmation callback, refresh the provider session and verify that the same user ID is now non-anonymous. If email confirmation is disabled in Supabase, the account becomes permanent immediately and the Hub proceeds to the password step without waiting for an email.
+3. After Supabase processes the confirmation callback, read the provider-managed session and fetch the authoritative user profile. Verify that the same user ID is now non-anonymous; do not manually refresh the session. If email confirmation is disabled in Supabase, the account becomes permanent immediately and the Hub proceeds to the password step without waiting for an email.
 4. Ask the user to set a password on that same account. Refresh the session again and publish the updated shared session.
 
 While confirmation is pending, the Hub must not show the email-link form as though the request failed or ask the user to repeat it. The user ID must remain unchanged through both stages. A failed email request leaves the guest identity intact. A password is only submitted after the email has been confirmed. The password step is optional because a previous implementation may already have set one before email confirmation; in that case, the user can skip password setup and continue with the existing password.
@@ -36,17 +36,17 @@ Password recovery is a separate flow. An email rate-limit response is shown as a
 
 ## Cross-app session
 
-The Hub stores the provider session on its own origin. After authentication it validates the access token and sets a short-lived HttpOnly, Secure, SameSite=Lax cookie scoped to the shared parent domain. The cookie value is AES-GCM encrypted with a Hub-only secret. Consumer apps can forward the opaque cookie but cannot read the access token. Consumer apps never receive the refresh token.
+The Supabase browser SDK stores the provider session on the Identity Hub origin and exclusively owns refresh-token rotation. After authentication, the Hub validates the current access token and sets a short-lived HttpOnly, Secure, SameSite=Lax cookie scoped to the shared parent domain. The cookie value contains only the access token, encrypted with a Hub-only AES-GCM secret. Consumer apps can forward the opaque cookie but cannot read the access token or receive the refresh token.
 
 Each consumer Worker forwards the cookie to the Hub through a Cloudflare Worker Service Binding. The synthetic request hostname is configured as `IDENTITY_HUB_HOST` so the Hub validates the request against the correct cookie parent domain. The Service Binding is the network route; the hostname is request context, not a public URL fetch.
 
-The Hub validates every access token through the identity provider before returning a minimal user profile. The shared HttpOnly cookie contains an encrypted access/refresh-token pair. When the access token expires, the Hub uses the refresh token server-side, rotates both tokens, and renews the cookie without sending the browser through the login UI. Consumer apps check identity on page load and when the page regains focus. Protected API requests also validate the shared session through the Hub; if the access token has expired, the Hub refreshes it and rotates the encrypted cookie in that request. The consumer Worker must forward any Hub `Set-Cookie` header on its final browser-facing response, including application errors returned after authentication, so the browser does not retain a rotated-out refresh token. No timer-based polling is required. If the refresh token is no longer valid, the consumer app returns the browser to the Hub for interactive authentication.
+The Hub validates every access token through the identity provider before returning a minimal user profile. The shared HttpOnly cookie contains only the encrypted access token. The Hub Worker never refreshes provider sessions. Supabase emits `TOKEN_REFRESHED` after its browser SDK rotates the session; the Hub listens for that event and republishes the current access token into the shared cookie. Consumer apps check identity on page load and when the page regains focus. Protected API requests also validate the shared session through the Hub. If the access token has expired before the Hub browser SDK has renewed it, the Hub returns an expired-session response and the consumer app returns the browser to the Hub for interactive authentication. The consumer Worker forwards Hub `Set-Cookie` headers on its final browser-facing response, including application errors returned after authentication, so cookie clearing and other session updates are not lost. No timer-based polling or server-side refresh-token rotation is used.
 
 All participating applications must be HTTPS subdomains of the configured shared cookie domain. Development uses `quriospace.workers.dev`; Production can use a custom shared domain. The Hub's redirect endpoint permits only exact HTTPS origins in `IDENTITY_ALLOWED_APP_ORIGINS`. Preview and Production currently use separate Identity Hub Workers under the same `quriospace.workers.dev` parent domain, so they must not share a cookie name. Preview uses `IDENTITY_COOKIE_NAME=cw_identity_preview` in both Identity Hub and consumer Workers; Production uses the default `cw_identity` name. This prevents one environment from overwriting or attempting to decrypt the other's shared session cookie.
 
 ## Security boundaries
 
-- The refresh token remains in provider-managed browser storage on the Identity Hub origin. It is never passed to consumer apps or placed in a URL.
+- The refresh token remains exclusively in Supabase SDK-managed browser storage on the Identity Hub origin. It is never exposed through the provider-neutral session contract, passed to the Hub Worker or consumer apps, or placed in a URL.
 - The shared cookie is HttpOnly, Secure, SameSite=Lax, parent-domain scoped and encrypted with a Hub-only secret.
 - The Hub validates access tokens through the identity provider before issuing or returning identity.
 - Redirects are validated against exact HTTPS application origins; never accept arbitrary return URLs.
@@ -59,9 +59,9 @@ All participating applications must be HTTPS subdomains of the configured shared
 The provider package owns all Supabase-specific code:
 
 - Browser client construction and persistence options.
-- Mapping Supabase Auth operations to the neutral provider contract.
+- Mapping Supabase Auth operations to the neutral provider contract. Supabase SDK automatic refresh remains internal to the browser provider; manual refresh is deliberately not exposed.
 - Mapping provider user/session objects to stable camelCase identity objects.
-- Worker-side access-token validation, including Supabase endpoint construction and sanitized provider diagnostics.
+- Worker-side access-token validation, including Supabase endpoint construction and sanitized provider diagnostics. The Worker verifier does not expose a refresh operation.
 
 The identity capability owns generic input validation, CAPTCHA requirements, feature flags, guest-ID preservation, the consumer client and Worker session adapter. The Hub owns UI, redirects, cookie encryption and session endpoints. The consumer client owns only app-local session lookup and construction of Hub navigation URLs.
 
@@ -104,9 +104,9 @@ Check that the consumer Worker has the `IDENTITY_HUB` Service Binding and that `
 
 ### Shared session diagnostics
 
-The Identity Hub emits content-free reason codes when a shared session cannot be used: `cookie_absent`, `cookie_undecryptable`, `access_token_rejected`, `refresh_token_rejected` and `provider_unavailable`. Provider-unavailable events may include a bounded stage, failure category and HTTP status. Logs must never include cookie values, access or refresh tokens, or user data.
+The Identity Hub emits content-free reason codes when a shared session cannot be used: `cookie_absent`, `cookie_undecryptable`, `access_token_rejected` and `provider_unavailable`. Provider-unavailable events may include a bounded stage, failure category and HTTP status. Logs must never include cookie values, access or refresh tokens, or user data.
 
 
 ## Identity Hub asset cache contract
 
-The Identity Hub page and its application JavaScript are served with `Cache-Control: no-store`. The page also uses a versioned application-script URL when the session payload contract changes. This prevents a browser from retaining an access-token-only client while the Worker requires both access and refresh tokens.
+The Identity Hub page and its application JavaScript are served with `Cache-Control: no-store`. The page uses a versioned application-script URL when the shared-session contract changes. The Worker continues to read the previous encrypted access/refresh object cookie during rollout but ignores the refresh token and writes access-token-only cookies.

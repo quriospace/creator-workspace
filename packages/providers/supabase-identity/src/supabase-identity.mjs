@@ -17,7 +17,6 @@ function normalizeSession(session) {
   if (!session || typeof session.access_token !== "string") return null;
   return Object.freeze({
     accessToken: session.access_token,
-    refreshToken: session.refresh_token || null,
     expiresAt: session.expires_at || null,
     user: normalizeUser(session.user)
   });
@@ -60,11 +59,6 @@ export function createSupabaseIdentityProvider({
 
   async function getSession() {
     const { session } = unwrap(await auth.getSession());
-    return normalizeSession(session);
-  }
-
-  async function refreshSession() {
-    const { session } = unwrap(await auth.refreshSession());
     return normalizeSession(session);
   }
 
@@ -141,7 +135,6 @@ export function createSupabaseIdentityProvider({
 
   return Object.freeze({
     getSession,
-    refreshSession,
     getUser,
     onAuthStateChange,
     signInAnonymously,

@@ -1,5 +1,5 @@
 function requireProvider(provider) {
-  const methods = ["getSession","refreshSession","getUser","onAuthStateChange","signInAnonymously","signUp","signInWithPassword","resetPasswordForEmail","updatePassword","linkAnonymousEmail","signOut"];
+  const methods = ["getSession","getUser","onAuthStateChange","signInAnonymously","signUp","signInWithPassword","resetPasswordForEmail","updatePassword","linkAnonymousEmail","signOut"];
   if (!provider || methods.some(method => typeof provider[method] !== "function")) throw new TypeError("Identity capability requires a provider implementing the identity auth contract.");
   return provider;
 }
@@ -16,7 +16,6 @@ function requireNewPassword(password) {
 export function createIdentityCapability({ provider, anonymousLogin = false, accountUpgrade = false } = {}) {
   const auth = requireProvider(provider);
   async function getSession() { return auth.getSession(); }
-  async function refreshSession() { return auth.refreshSession(); }
   async function getUser() { return auth.getUser(); }
   function onAuthStateChange(listener) {
     if (typeof listener !== "function") throw new TypeError("An auth-state listener is required.");
@@ -57,7 +56,7 @@ export function createIdentityCapability({ provider, anonymousLogin = false, acc
     return linked;
   }
   async function signOut() { return auth.signOut(); }
-  return Object.freeze({ getSession, refreshSession, getUser, onAuthStateChange, signInAnonymously, signUp, signInWithPassword, resetPasswordForEmail, updatePassword, linkAnonymousEmail, signOut });
+  return Object.freeze({ getSession, getUser, onAuthStateChange, signInAnonymously, signUp, signInWithPassword, resetPasswordForEmail, updatePassword, linkAnonymousEmail, signOut });
 }
 
 export function createIdentityClient({ identityHubUrl, fetcher = fetch, sessionPath = "/api/identity/session" } = {}) {

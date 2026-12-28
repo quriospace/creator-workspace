@@ -36,7 +36,7 @@ function providerError(error, stage, status, hostname, configurationHint = null,
     providerHost: hostname || null,
     ...(configurationHint ? { configurationHint } : {})
   });
-  logger.error?.("[supabase-identity-provider] identity session verification or refresh failed", diagnostic);
+  logger.error?.("[supabase-identity-provider] identity session verification failed", diagnostic);
   const wrapped = new Error("The identity provider could not validate the session.");
   wrapped.diagnostic = diagnostic;
   return wrapped;
@@ -44,7 +44,6 @@ function providerError(error, stage, status, hostname, configurationHint = null,
 
 export function createSupabaseIdentityVerifier({ url, publishableKey, fetcher = fetch, logger = console } = {}) {
   let endpoint = null;
-  let refreshEndpoint = null;
   let origin = "";
   let hostname = null;
   let configurationError = null;
@@ -65,7 +64,6 @@ export function createSupabaseIdentityVerifier({ url, publishableKey, fetcher = 
     origin = base.origin;
     hostname = base.hostname;
     endpoint = new URL("/auth/v1/user", base);
-    refreshEndpoint = new URL("/auth/v1/token?grant_type=refresh_token", base);
   } catch (error) {
     configurationError = error;
     configurationHint = "Configure IDENTITY_PROVIDER_URL as the HTTPS Supabase project URL and IDENTITY_PROVIDER_PUBLISHABLE_KEY as its public key on the Identity Hub Worker.";
@@ -101,30 +99,7 @@ export function createSupabaseIdentityVerifier({ url, publishableKey, fetcher = 
     }
   }
 
-  async function refreshSession(refreshToken) {
-    if (configurationError) throw providerError(configurationError, "configuration", null, hostname, configurationHint, logger);
-    let response;
-    try {
-      response = await fetcher(refreshEndpoint, {
-        method: "POST",
-        headers: { apikey: publishableKey, "content-type": "application/json" },
-        body: JSON.stringify({ refresh_token: refreshToken }),
-        redirect: "manual"
-      });
-    } catch (error) { throw providerError(error, "fetch", null, hostname, null, logger); }
-    if (response.status >= 300 && response.status < 400) {
-      throw providerError(new Error("Identity provider redirected the refresh request."), "redirect", response.status, hostname, null, logger);
-    }
-    if ([400, 401, 403].includes(response.status)) return null;
-    if (!response.ok) throw providerError(new Error("Identity provider returned an unsuccessful refresh response."), "response", response.status, hostname, null, logger);
-    let session;
-    try { session = await response.json(); }
-    catch (error) { throw providerError(error, "response", null, hostname, null, logger); }
-    const user = normalizeUser(session?.user);
-    if (typeof session?.access_token !== "string" || !session.access_token ||
-        typeof session?.refresh_token !== "string" || !session.refresh_token || !user) return null;
-    return Object.freeze({ accessToken: session.access_token, refreshToken: session.refresh_token, user });
-  }
 
-  return Object.freeze({ origin, verifyAccessToken, refreshSession });
+
+  return Object.freeze({ origin, verifyAccessToken });
 }

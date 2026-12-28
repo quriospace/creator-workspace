@@ -72,13 +72,13 @@ async function encryptionKey(secret) {
   return crypto.subtle.importKey("raw", material, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
 }
 
-async function encryptAccessToken(session, secret) {
+async function encryptAccessToken(accessToken, secret) {
   const key = await encryptionKey(secret);
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const ciphertext = await crypto.subtle.encrypt(
     { name: "AES-GCM", iv },
     key,
-    new TextEncoder().encode(JSON.stringify(session))
+    new TextEncoder().encode(accessToken)
   );
   const combined = new Uint8Array(iv.length + ciphertext.byteLength);
   combined.set(iv, 0);
@@ -94,11 +94,13 @@ async function decryptAccessToken(value, secret) {
   const ciphertext = combined.slice(12);
   const plaintext = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, ciphertext);
   const decoded = new TextDecoder().decode(plaintext);
+  // Older PR builds encrypted an object containing both tokens. Continue
+  // reading that cookie format during rollout, but only use its access token.
   try {
-    const session = JSON.parse(decoded);
-    if (session && typeof session.accessToken === "string") return session;
+    const legacySession = JSON.parse(decoded);
+    if (legacySession && typeof legacySession.accessToken === "string") return legacySession.accessToken;
   } catch {}
-  return { accessToken: decoded, refreshToken: null };
+  return decoded;
 }
 
 function securityHeaders(authOrigin) {
@@ -162,23 +164,8 @@ export function createWorker({ fetcher = fetch, verifierFactory = createSupabase
         }
         let user;
         try {
-          user = await verifier.verifyAccessToken(token.accessToken);
-          if (!user && typeof token.refreshToken === "string" && token.refreshToken) {
-            const refreshed = await verifier.refreshSession(token.refreshToken);
-            if (!refreshed) logger.warn?.("[identity-hub] shared session unavailable", { reason: "refresh_token_rejected" });
-            if (refreshed) {
-              user = refreshed.user;
-              const renewedCookie = await encryptAccessToken({
-                accessToken: refreshed.accessToken,
-                refreshToken: refreshed.refreshToken
-              }, env.IDENTITY_COOKIE_SECRET);
-              return respond({ user: safeUser(user) }, 200, {
-                "set-cookie": cookieHeader(renewedCookie, domain, name)
-              });
-            }
-          } else if (!user) {
-            logger.warn?.("[identity-hub] shared session unavailable", { reason: "access_token_rejected" });
-          }
+          user = await verifier.verifyAccessToken(token);
+          if (!user) logger.warn?.("[identity-hub] shared session unavailable", { reason: "access_token_rejected" });
         } catch (error) {
           const diagnostic = error?.diagnostic || { stage: "provider", errorType: "IdentityProviderError" };
           logger.warn?.("[identity-hub] shared session unavailable", {
@@ -211,11 +198,20 @@ export function createWorker({ fetcher = fetch, verifierFactory = createSupabase
         if (rawBody.length > 32768) return respond({ error: "Request body is too large." }, 400);
         let body;
         try { body = JSON.parse(rawBody); } catch { return respond({ error: "Invalid JSON body." }, 400); }
-        if (!body || typeof body.accessToken !== "string" || body.accessToken.length < 20 || body.accessToken.length > 16384 || typeof body.refreshToken !== "string" || body.refreshToken.length < 20 || body.refreshToken.length > 16384) {
-          return respond({ error: "Valid identity access and refresh tokens are required." }, 400);
+        if (!body || typeof body.accessToken !== "string" || body.accessToken.length < 20 || body.accessToken.length > 16384) {
+          return respond({ error: "A valid identity access token is required." }, 400);
         }
         if (typeof env.IDENTITY_COOKIE_SECRET !== "string" || env.IDENTITY_COOKIE_SECRET.length < 32) {
           return respond({ error: "Identity cookie encryption is not configured on the Identity Hub." }, 503);
+        }
+        let encryptedToken;
+        try {
+          encryptedToken = await encryptAccessToken(body.accessToken, env.IDENTITY_COOKIE_SECRET);
+        } catch {
+          return respond({ error: "The shared identity cookie could not be encrypted." }, 503);
+        }
+        if (name.length + 1 + encryptedToken.length > 4096) {
+          return respond({ error: "The identity access token is too large for a browser shared-session cookie." }, 400);
         }
         let user;
         try {
@@ -229,12 +225,7 @@ export function createWorker({ fetcher = fetch, verifierFactory = createSupabase
           }, 503);
         }
         if (!user) return respond({ error: "The identity session is invalid or expired." }, 401, { "set-cookie": expiredCookie(domain, name) });
-        try {
-          const encryptedToken = await encryptAccessToken({ accessToken: body.accessToken, refreshToken: body.refreshToken }, env.IDENTITY_COOKIE_SECRET);
-          return respond({ user: safeUser(user) }, 200, { "set-cookie": cookieHeader(encryptedToken, domain, name) });
-        } catch {
-          return respond({ error: "The shared identity cookie could not be encrypted." }, 503);
-        }
+        return respond({ user: safeUser(user) }, 200, { "set-cookie": cookieHeader(encryptedToken, domain, name) });
       }
 
       if (url.pathname === "/api/session" && request.method === "DELETE") {
@@ -250,8 +241,8 @@ export function createWorker({ fetcher = fetch, verifierFactory = createSupabase
       const headers = new Headers(assetResponse.headers);
       for (const [name, value] of Object.entries(securityHeaders(verifier.origin))) headers.set(name, value);
       headers.set("strict-transport-security", "max-age=31536000");
-      // Identity Hub assets must revalidate so a cached pre-refresh client cannot
-      // keep posting access-token-only sessions to the refresh-token Worker.
+      // Identity Hub assets must revalidate so a cached client cannot keep using
+      // the previous shared-session cookie contract.
       if (url.pathname === "/" || url.pathname === "/index.html" || url.pathname === "/app.js" || url.pathname.endsWith(".html")) {
         headers.set("cache-control", "no-store");
       }

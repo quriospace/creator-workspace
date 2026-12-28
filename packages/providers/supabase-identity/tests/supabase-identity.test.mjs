@@ -9,7 +9,6 @@ function createClientFixture(overrides = {}) {
   const session = { access_token: "access-token", refresh_token: "refresh-token-abcdefghijklmnop", expires_at: 123, user };
   const auth = {
     async getSession() { calls.push(["getSession"]); return { data: { session }, error: null }; },
-    async refreshSession() { calls.push(["refreshSession"]); return { data: { session }, error: null }; },
     async getUser() { calls.push(["getUser"]); return { data: { user }, error: null }; },
     onAuthStateChange(listener) {
       calls.push(["onAuthStateChange", listener]);
@@ -35,7 +34,7 @@ test("constructs the SDK client inside the provider and exposes normalized ident
     clientFactory: (_url, _key, input) => { options = input; return fixture.client; }
   });
   assert.equal((await provider.getSession()).accessToken, "access-token");
-  assert.equal((await provider.getSession()).refreshToken, "refresh-token-abcdefghijklmnop");
+  assert.equal((await provider.getSession()).refreshToken, undefined);
   assert.deepEqual(await provider.getUser(), {
     id: "user-123",
     email: "guest@example.test",
@@ -67,14 +66,18 @@ test("maps auth operations and auth-state sessions to the provider-neutral contr
   await provider.signInWithPassword({ email: "person@example.test", password: "password-123", captchaToken: "captcha" });
   await provider.resetPasswordForEmail("person@example.test", { captchaToken: "captcha", redirectTo: "https://identity.example.test/recovery" });
   await provider.updatePassword("new-password-123", "captcha");
-  await provider.refreshSession();
   await provider.linkAnonymousEmail({ email: "person@example.test", emailRedirectTo: "https://identity.example.test/?mode=upgrade-password" });
   await provider.signOut();
   const events = [];
-  const unsubscribe = provider.onAuthStateChange((event, session) => events.push([event, session?.accessToken]));
+  let normalizedEventSession;
+  const unsubscribe = provider.onAuthStateChange((event, session) => {
+    events.push([event, session?.accessToken]);
+    normalizedEventSession = session;
+  });
   fixture.calls.find(call => call[0] === "onAuthStateChange")[1]("SIGNED_IN", fixture.session);
   unsubscribe();
   assert.deepEqual(events, [["SIGNED_IN", "access-token"]]);
+  assert.equal(normalizedEventSession.refreshToken, undefined);
   assert.deepEqual(fixture.calls.filter(call => call[0] === "signOut").at(-1), ["signOut", { scope: "local" }]);
   assert.deepEqual(fixture.calls.filter(call => call[0] === "updateUser")[0], [
     "updateUser", { password: "new-password-123" }, undefined
@@ -254,31 +257,4 @@ test("worker verifier reports actionable configuration hints for missing or malf
 });
 
 
-test("worker verifier refreshes an expired session using the rotated refresh token", async () => {
-  let request;
-  const verifier = createSupabaseIdentityVerifier({
-    url: "https://project.supabase.co",
-    publishableKey: "publishable-key",
-    fetcher: async (url, options) => {
-      request = { url: String(url), options };
-      return Response.json({
-        access_token: "new-access-token",
-        refresh_token: "new-refresh-token",
-        user: { id: "user-123", email: "person@example.test", is_anonymous: false }
-      });
-    }
-  });
-  const refreshed = await verifier.refreshSession("old-refresh-token");
-  assert.equal(request.url, "https://project.supabase.co/auth/v1/token?grant_type=refresh_token");
-  assert.equal(request.options.method, "POST");
-  assert.equal(request.options.headers.apikey, "publishable-key");
-  assert.deepEqual(JSON.parse(request.options.body), { refresh_token: "old-refresh-token" });
-  assert.deepEqual(refreshed, {
-    accessToken: "new-access-token",
-    refreshToken: "new-refresh-token",
-    user: {
-      id: "user-123", email: "person@example.test", pendingEmail: null,
-      emailConfirmedAt: null, isAnonymous: false, createdAt: null, displayName: null
-    }
-  });
-});
+

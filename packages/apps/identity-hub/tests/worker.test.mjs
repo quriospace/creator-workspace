@@ -21,6 +21,19 @@ function createFetch({ valid = true } = {}) {
   return { fetcher, calls };
 }
 
+async function createLegacySessionCookie(session) {
+  const material = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(env.IDENTITY_COOKIE_SECRET));
+  const key = await crypto.subtle.importKey("raw", material, { name: "AES-GCM" }, false, ["encrypt"]);
+  const iv = new Uint8Array(12).fill(7);
+  const ciphertext = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(JSON.stringify(session)));
+  const combined = new Uint8Array(iv.length + ciphertext.byteLength);
+  combined.set(iv);
+  combined.set(new Uint8Array(ciphertext), iv.length);
+  let binary = "";
+  for (const byte of combined) binary += String.fromCharCode(byte);
+  return "cw_identity=" + btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
+}
+
 test("health remains public", async () => {
   const response = await worker.fetch(new Request("https://identity-hub.quriospace.workers.dev/health"), env);
   assert.deepEqual(await response.json(), { application: "identity-hub", status: "ok" });
@@ -32,7 +45,7 @@ test("validates the central access token and issues an encrypted shared HttpOnly
   const response = await app.fetch(new Request("https://identity-hub.quriospace.workers.dev/api/session", {
     method: "POST",
     headers: { origin: "https://identity-hub.quriospace.workers.dev", "content-type": "application/json" },
-    body: JSON.stringify({ accessToken: validToken, refreshToken: "refresh-token-abcdefghijklmnop" })
+    body: JSON.stringify({ accessToken: validToken })
   }), env);
   assert.equal(response.status, 200);
   assert.equal((await response.json()).user.id, "user-123");
@@ -47,17 +60,17 @@ test("validates the central access token and issues an encrypted shared HttpOnly
 });
 
 
-test("accepts valid access and refresh tokens larger than the former request limits", async () => {
+test("accepts access tokens that fit within the browser cookie limit", async () => {
   const app = createWorker({ fetcher: createFetch().fetcher });
   const accessToken = "a".repeat(3000);
-  const refreshToken = "r".repeat(5000);
   const response = await app.fetch(new Request("https://identity-hub.quriospace.workers.dev/api/session", {
     method: "POST",
     headers: { origin: "https://identity-hub.quriospace.workers.dev", "content-type": "application/json" },
-    body: JSON.stringify({ accessToken, refreshToken })
+    body: JSON.stringify({ accessToken })
   }), env);
   assert.equal(response.status, 200);
   assert.match(response.headers.get("set-cookie"), /HttpOnly/);
+  assert.ok(response.headers.get("set-cookie").split(";")[0].length <= 4096);
 });
 
 test("session creation reports missing cookie encryption configuration before contacting Supabase", async () => {
@@ -66,7 +79,7 @@ test("session creation reports missing cookie encryption configuration before co
   const response = await app.fetch(new Request("https://identity-hub.quriospace.workers.dev/api/session", {
     method: "POST",
     headers: { origin: "https://identity-hub.quriospace.workers.dev", "content-type": "application/json" },
-    body: JSON.stringify({ accessToken: validToken, refreshToken: "refresh-token-abcdefghijklmnop" })
+    body: JSON.stringify({ accessToken: validToken })
   }), { ...env, IDENTITY_COOKIE_SECRET: "" });
   assert.equal(response.status, 503);
   assert.deepEqual(await response.json(), {
@@ -82,7 +95,7 @@ test("invalid identity provider URL is identified before attempting the network 
   const response = await app.fetch(new Request("https://identity-hub.quriospace.workers.dev/api/session", {
     method: "POST",
     headers: { origin: "https://identity-hub.quriospace.workers.dev", "content-type": "application/json" },
-    body: JSON.stringify({ accessToken: validToken, refreshToken: "refresh-token-abcdefghijklmnop" })
+    body: JSON.stringify({ accessToken: validToken })
   }), invalidEnv);
   assert.equal(response.status, 503);
   const result = await response.json();
@@ -101,7 +114,7 @@ test("session creation exposes sanitized identity provider network diagnostics w
   const response = await app.fetch(new Request("https://identity-hub.quriospace.workers.dev/api/session", {
     method: "POST",
     headers: { origin: "https://identity-hub.quriospace.workers.dev", "content-type": "application/json" },
-    body: JSON.stringify({ accessToken: validToken, refreshToken: "refresh-token-abcdefghijklmnop" })
+    body: JSON.stringify({ accessToken: validToken })
   }), env);
   assert.equal(response.status, 503);
   const result = await response.json();
@@ -128,7 +141,7 @@ test("provider HTTP outages preserve the shared cookie and return a diagnostic 5
   const response = await app.fetch(new Request("https://identity-hub.quriospace.workers.dev/api/session", {
     method: "POST",
     headers: { origin: "https://identity-hub.quriospace.workers.dev", "content-type": "application/json" },
-    body: JSON.stringify({ accessToken: validToken, refreshToken: "refresh-token-abcdefghijklmnop" })
+    body: JSON.stringify({ accessToken: validToken })
   }), env);
   assert.equal(response.status, 503);
   const result = await response.json();
@@ -143,7 +156,7 @@ test("reads and validates the encrypted shared cookie; invalid tokens clear it",
   const created = await app.fetch(new Request("https://identity-hub.quriospace.workers.dev/api/session", {
     method: "POST",
     headers: { origin: "https://identity-hub.quriospace.workers.dev", "content-type": "application/json" },
-    body: JSON.stringify({ accessToken: validToken, refreshToken: "refresh-token-abcdefghijklmnop" })
+    body: JSON.stringify({ accessToken: validToken })
   }), env);
   const cookie = created.headers.get("set-cookie").split(";")[0];
 
@@ -165,7 +178,7 @@ test("rejects cross-origin session creation and logout", async () => {
   const create = await app.fetch(new Request("https://identity-hub.quriospace.workers.dev/api/session", {
     method: "POST",
     headers: { origin: "https://attacker.test", "content-type": "application/json" },
-    body: JSON.stringify({ accessToken: validToken, refreshToken: "refresh-token-abcdefghijklmnop" })
+    body: JSON.stringify({ accessToken: validToken })
   }), env);
   assert.equal(create.status, 403);
   const logout = await app.fetch(new Request("https://identity-hub.quriospace.workers.dev/api/session", {
@@ -203,7 +216,7 @@ test("identity provider outages do not invalidate the shared cookie", async () =
   const created = await app.fetch(new Request("https://identity-hub.quriospace.workers.dev/api/session", {
     method: "POST",
     headers: { origin: "https://identity-hub.quriospace.workers.dev", "content-type": "application/json" },
-    body: JSON.stringify({ accessToken: validToken, refreshToken: "refresh-token-abcdefghijklmnop" })
+    body: JSON.stringify({ accessToken: validToken })
   }), env);
   const cookie = created.headers.get("set-cookie").split(";")[0];
   const unavailable = createWorker({ fetcher: async () => { throw new Error("upstream unavailable"); } });
@@ -228,7 +241,7 @@ test("identity provider redirects are reported distinctly without following the 
   const response = await app.fetch(new Request("https://identity-hub.quriospace.workers.dev/api/session", {
     method: "POST",
     headers: { origin: "https://identity-hub.quriospace.workers.dev", "content-type": "application/json" },
-    body: JSON.stringify({ accessToken: validToken, refreshToken: "refresh-token-abcdefghijklmnop" })
+    body: JSON.stringify({ accessToken: validToken })
   }), env);
   assert.equal(response.status, 503);
   assert.equal(requestedOptions.redirect, "manual");
@@ -247,7 +260,7 @@ test("identity provider DNS failures are classified without exposing the underly
   const response = await app.fetch(new Request("https://identity-hub.quriospace.workers.dev/api/session", {
     method: "POST",
     headers: { origin: "https://identity-hub.quriospace.workers.dev", "content-type": "application/json" },
-    body: JSON.stringify({ accessToken: validToken, refreshToken: "refresh-token-abcdefghijklmnop" })
+    body: JSON.stringify({ accessToken: validToken })
   }), env);
   const result = await response.json();
   assert.equal(result.diagnostic.failureKind, "dns");
@@ -262,7 +275,7 @@ test("Preview and Production use separate cookie names on their shared parent do
   const createSession = async (host, environment) => app.fetch(new Request("https://" + host + "/api/session", {
     method: "POST",
     headers: { origin: "https://" + host, "content-type": "application/json" },
-    body: JSON.stringify({ accessToken: validToken, refreshToken: "refresh-token-abcdefghijklmnop" })
+    body: JSON.stringify({ accessToken: validToken })
   }), environment);
   const preview = await createSession("identity-hub-preview.quriospace.workers.dev", previewEnv);
   const production = await createSession("identity-hub.quriospace.workers.dev", productionEnv);
@@ -292,7 +305,7 @@ test("missing Identity Hub provider URL reports the required Worker variable", a
   const response = await app.fetch(new Request("https://identity-hub.quriospace.workers.dev/api/session", {
     method: "POST",
     headers: { origin: "https://identity-hub.quriospace.workers.dev", "content-type": "application/json" },
-    body: JSON.stringify({ accessToken: validToken, refreshToken: "refresh-token-abcdefghijklmnop" })
+    body: JSON.stringify({ accessToken: validToken })
   }), { ...env, IDENTITY_PROVIDER_URL: "" });
 
   assert.equal(response.status, 503);
@@ -303,21 +316,38 @@ test("missing Identity Hub provider URL reports the required Worker variable", a
 });
 
 
-test("expired access tokens are refreshed server-side and rotate the encrypted shared cookie", async () => {
+test("legacy encrypted token-pair cookies remain readable without server-side refresh", async () => {
+  const calls = [];
+  const app = createWorker({
+    fetcher: async url => {
+      calls.push(String(url));
+      return Response.json(user);
+    }
+  });
+  const cookie = await createLegacySessionCookie({
+    accessToken: validToken,
+    refreshToken: "legacy-refresh-token-must-not-be-used"
+  });
+  const response = await app.fetch(new Request("https://identity-hub.quriospace.workers.dev/api/session", {
+    headers: { cookie }
+  }), env);
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).user.id, "user-123");
+  assert.deepEqual(calls, ["https://project.supabase.co/auth/v1/user"]);
+});
+
+test("expired access tokens are rejected without a Worker-side refresh request", async () => {
   const calls = [];
   let initialValidation = true;
   const app = createWorker({
     fetcher: async (url, options) => {
       calls.push({ url: String(url), options });
       if (String(url).endsWith("/auth/v1/user")) {
-        if (options.headers.authorization === "Bearer new-access-token" || initialValidation) {
+        if (initialValidation) {
           initialValidation = false;
           return Response.json(user);
         }
         return Response.json({ message: "expired" }, { status: 401 });
-      }
-      if (String(url).includes("/auth/v1/token?grant_type=refresh_token")) {
-        return Response.json({ access_token: "new-access-token", refresh_token: "new-refresh-token-abcdefghijklmnop", user });
       }
       throw new Error("Unexpected provider request.");
     }
@@ -325,23 +355,15 @@ test("expired access tokens are refreshed server-side and rotate the encrypted s
   const created = await app.fetch(new Request("https://identity-hub.quriospace.workers.dev/api/session", {
     method: "POST",
     headers: { origin: "https://identity-hub.quriospace.workers.dev", "content-type": "application/json" },
-    body: JSON.stringify({ accessToken: validToken, refreshToken: "refresh-token-abcdefghijklmnop" })
+    body: JSON.stringify({ accessToken: validToken })
   }), env);
   const cookie = created.headers.get("set-cookie").split(";")[0];
-  const renewed = await app.fetch(new Request("https://identity-hub.quriospace.workers.dev/api/session", { headers: { cookie } }), env);
-  assert.equal(renewed.status, 200);
-  assert.deepEqual(await renewed.json(), { user: {
-    id: "user-123", email: "guest@example.test", isAnonymous: true,
-    createdAt: "2026-12-18T00:00:00Z", displayName: null
-  } });
-  const rotatedCookie = renewed.headers.get("set-cookie");
-  assert.match(rotatedCookie, /^cw_identity=/);
-  assert.match(rotatedCookie, /Max-Age=2592000/);
-  assert.notEqual(rotatedCookie.split(";")[0], cookie);
-  assert.equal(calls.some(call => call.url.includes("/auth/v1/token?grant_type=refresh_token") &&
-    JSON.parse(call.options.body).refresh_token === "refresh-token-abcdefghijklmnop"), true);
+  const expired = await app.fetch(new Request("https://identity-hub.quriospace.workers.dev/api/session", { headers: { cookie } }), env);
+  assert.equal(expired.status, 401);
+  assert.match(expired.headers.get("set-cookie"), /Max-Age=0/);
+  assert.equal(calls.length, 2);
+  assert.ok(calls.every(call => call.url === "https://project.supabase.co/auth/v1/user"));
 });
-
 
 test("identity page and JavaScript assets are not cached across session contract changes", async () => {
   const app = createWorker();

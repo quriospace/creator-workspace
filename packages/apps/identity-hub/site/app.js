@@ -1,6 +1,6 @@
 import { createSupabaseIdentityProvider } from "@creator-workspace/provider-supabase-identity";
 import { createIdentityCapability } from "@creator-workspace/capability-identity";
-import { createIdentitySessionFlow, ensureRefreshableSession } from "./session-flow.js";
+import { createIdentitySessionFlow } from "./session-flow.js";
 import publicConfig from "./config.js";
 
 const provider = createSupabaseIdentityProvider({
@@ -84,12 +84,11 @@ function takeCaptcha() {
 }
 
 async function publishSession(session) {
-  const renewableSession = await ensureRefreshableSession(session, identity);
-  if (!renewableSession) return;
+  if (!session?.accessToken) return;
   const response = await fetch("/api/session", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ accessToken: renewableSession.accessToken, refreshToken: renewableSession.refreshToken })
+    body: JSON.stringify({ accessToken: session.accessToken })
   });
   if (!response.ok) {
     const result = await response.json().catch(() => null);
@@ -191,13 +190,18 @@ async function initialize() {
       showMode("login");
       setMessage("Your email was confirmed, but this browser could not restore the guest session. Sign in with the confirmed email to continue.", "error");
     } else {
-      const refreshed = await identity.refreshSession();
-      if (refreshed?.user?.id !== session.user?.id) {
+      // Supabase processes the PKCE confirmation callback and manages token
+      // refresh internally. Read the resulting session and authoritative user;
+      // never trigger a second refresh from the Hub application.
+      const currentSession = await identity.getSession();
+      const confirmedUser = await identity.getUser();
+      if (currentSession?.user?.id !== session.user?.id || confirmedUser?.id !== session.user?.id) {
         throw new Error("The confirmed account did not match the guest identity in this browser.");
       }
-      await publishSession(refreshed);
-      renderUser(refreshed.user);
-      if (refreshed.user?.isAnonymous) {
+      const confirmedSession = { ...currentSession, user: confirmedUser };
+      await publishSession(confirmedSession);
+      renderUser(confirmedUser);
+      if (confirmedUser.isAnonymous) {
         upgradePending = true;
         showMode("upgrade-pending");
         setMessage("Your email confirmation is not complete yet. Open the latest confirmation email and follow its link.", "error");
@@ -307,7 +311,7 @@ document.querySelector("#upgrade-password-form").addEventListener("submit", even
   event.preventDefault();
   runAuth(async token => {
     await identity.updatePassword(document.querySelector("#upgrade-new-password").value, token);
-    return { session: await identity.refreshSession() };
+    return { session: await identity.getSession() };
   }, "Your password has been saved.", { captcha: false });
 });
 
@@ -340,7 +344,7 @@ document.querySelector("#recovery-form").addEventListener("submit", event => {
   event.preventDefault();
   runAuth(async token => {
     await identity.updatePassword(document.querySelector("#new-password").value, token);
-    return { session: await identity.refreshSession() };
+    return { session: await identity.getSession() };
   }, "Your password has been updated.", { captcha: false });
 });
 

@@ -8,7 +8,6 @@ function createProvider(overrides = {}) {
   const session = { accessToken: "access-token", user: anonymousUser };
   const provider = {
     async getSession() { calls.push(["getSession"]); return session; },
-    async refreshSession() { calls.push(["refreshSession"]); return session; },
     async getUser() { calls.push(["getUser"]); return anonymousUser; },
     onAuthStateChange(listener) { calls.push(["onAuthStateChange", listener]); return () => calls.push(["unsubscribe"]); },
     async signInAnonymously(input) { calls.push(["signInAnonymously", input]); return { user: anonymousUser, session }; },
@@ -66,7 +65,6 @@ test("exposes normalized sessions, users and removable auth-state subscriptions"
   const { provider, calls, session, anonymousUser } = createProvider();
   const identity = createIdentityCapability({ provider });
   assert.deepEqual(await identity.getSession(), session);
-  assert.deepEqual(await identity.refreshSession(), session);
   assert.deepEqual(await identity.getUser(), anonymousUser);
   const unsubscribe = identity.onAuthStateChange(() => {});
   assert.equal(typeof unsubscribe, "function");
