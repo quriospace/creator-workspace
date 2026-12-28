@@ -99,7 +99,5 @@ export function createSupabaseIdentityVerifier({ url, publishableKey, fetcher = 
     }
   }
 
-
-
   return Object.freeze({ origin, verifyAccessToken });
 }

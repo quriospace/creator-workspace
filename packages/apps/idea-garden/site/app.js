@@ -654,7 +654,6 @@ if (publicConfig.identityHubUrl) {
   refreshIdentity();
   window.addEventListener("focus", refreshIdentity);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") refreshIdentity(); });
-
 } else {
   $("#identity-state").textContent = "Identity service not configured";
   $("#identity-message").textContent = "The shared identity service is not configured for this deployment.";

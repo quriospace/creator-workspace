@@ -101,11 +101,9 @@ The Hub returns a sanitized provider diagnostic containing the stage, error clas
 
 Check that the consumer Worker has the `IDENTITY_HUB` Service Binding and that `IDENTITY_HUB_HOST` matches the Hub hostname under the shared cookie domain. The Service Binding is not replaced by a public `workers.dev` fetch and this failure is unrelated to Supabase Auth redirect settings.
 
-
 ### Shared session diagnostics
 
 The Identity Hub emits content-free reason codes when a shared session cannot be used: `cookie_absent`, `cookie_undecryptable`, `access_token_rejected` and `provider_unavailable`. Provider-unavailable events may include a bounded stage, failure category and HTTP status. Logs must never include cookie values, access or refresh tokens, or user data.
-
 
 ## Identity Hub asset cache contract
 

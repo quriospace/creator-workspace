@@ -255,6 +255,3 @@ test("worker verifier reports actionable configuration hints for missing or malf
     assert.equal(fetchCalled, false);
   }
 });
-
-
-
