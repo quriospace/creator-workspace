@@ -1,6 +1,6 @@
 import { createSupabaseIdentityProvider } from "@creator-workspace/provider-supabase-identity";
 import { createIdentityCapability } from "@creator-workspace/capability-identity";
-import { createIdentitySessionFlow, ensurePublishableSession } from "./session-flow.js";
+import { createIdentitySessionFlow, ensureRefreshableSession } from "./session-flow.js";
 import publicConfig from "./config.js";
 
 const provider = createSupabaseIdentityProvider({
@@ -84,7 +84,7 @@ function takeCaptcha() {
 }
 
 async function publishSession(session) {
-  const renewableSession = await ensurePublishableSession(session, identity);
+  const renewableSession = await ensureRefreshableSession(session, identity);
   if (!renewableSession) return;
   const response = await fetch("/api/session", {
     method: "POST",

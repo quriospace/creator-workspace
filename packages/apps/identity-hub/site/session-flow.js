@@ -1,4 +1,5 @@
 const MAX_SESSION_TOKEN_LENGTH = 16_384;
+let recoveryPromise = null;
 
 function isUsableSession(session) {
   return typeof session?.accessToken === "string" && session.accessToken.length >= 20 &&
@@ -8,27 +9,39 @@ function isUsableSession(session) {
 }
 
 /**
- * Resolve a complete pair for cookie publication without initiating a refresh.
- * Supabase owns browser token refresh (autoRefreshToken). Calling refreshSession
- * here races that rotating-token lifecycle when multiple auth events arrive.
+ * Resolve a complete pair for cookie publication. Supabase serializes auth
+ * operations internally; this additional single-flight guard ensures concurrent
+ * auth events share one recovery attempt and a failed attempt is not retried by
+ * every subsequent event in the same page lifecycle.
  */
 export async function ensurePublishableSession(session, identity) {
   if (!session?.accessToken) return null;
-  if (isUsableSession(session)) return session;
-
-  const persisted = await identity.getSession();
-  if (isUsableSession(persisted)) {
-    if (session.user?.id && persisted.user?.id && session.user.id !== persisted.user.id) {
-      throw new Error("The identity session changed while it was being synchronized. Please retry.");
-    }
-    return persisted;
+  if (isUsableSession(session)) {
+    recoveryPromise = null;
+    return session;
   }
 
-  throw new Error(
-    "The identity provider could not supply a complete access and refresh token pair. " +
-    "The current provider session is incomplete; no additional refresh was attempted. " +
-    "Please retry sign-in. If the problem continues, contact the administrator."
-  );
+  if (!recoveryPromise) {
+    recoveryPromise = (async () => {
+      const persisted = await identity.getSession();
+      if (isUsableSession(persisted)) return persisted;
+
+      const refreshed = await identity.refreshSession();
+      if (isUsableSession(refreshed)) return refreshed;
+
+      throw new Error(
+        "The identity provider could not supply a complete access and refresh token pair. " +
+        "A single recovery attempt was made, but the provider still returned an incomplete session. " +
+        "Sign out and sign in again to establish a new session."
+      );
+    })();
+  }
+
+  const recovered = await recoveryPromise;
+  if (session.user?.id && recovered.user?.id && session.user.id !== recovered.user.id) {
+    throw new Error("The identity session changed while it was being synchronized. Please retry.");
+  }
+  return recovered;
 }
 
 export function createIdentitySessionFlow({
@@ -63,6 +76,7 @@ export function createIdentitySessionFlow({
 
   async function handleAuthStateChange(event, session) {
     try {
+      if (event === "SIGNED_OUT") recoveryPromise = null;
       if (event === "SIGNED_IN" && session) {
         await completeAuthentication(session);
         return;

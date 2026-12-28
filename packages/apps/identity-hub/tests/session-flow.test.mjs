@@ -74,42 +74,79 @@ test("account-management flows publish signed-in sessions without returning to t
   assert.deepEqual(calls, [["publish", session.accessToken], ["render", "confirmed-user"], ["complete"]]);
 });
 
-test("uses the canonical persisted pair when an auth callback omits its refresh token", async () => {
+test("uses persisted provider pair before attempting refresh", async () => {
   const original = { accessToken: "callback-access-token-long-enough", user: { id: "same-user" } };
   const persisted = { accessToken: "persisted-access-token-long-enough", refreshToken: "persisted-refresh-token-long-enough", user: { id: "same-user" } };
   const calls = [];
   const result = await ensurePublishableSession(original, {
     getSession: async () => { calls.push("getSession"); return persisted; },
-    refreshSession: async () => { calls.push("refreshSession"); throw new Error("must not refresh during publication"); }
+    refreshSession: async () => { calls.push("refreshSession"); throw new Error("should not refresh a valid persisted session"); }
   });
   assert.equal(result, persisted);
   assert.deepEqual(calls, ["getSession"]);
 });
 
-test("does not initiate a refresh when callback and persisted sessions both lack a refresh token", async () => {
-  const calls = [];
-  await assert.rejects(
-    ensurePublishableSession({ accessToken: "callback-access-token-long-enough", user: { id: "same-user" } }, {
-      getSession: async () => {
-        calls.push("getSession");
-        return { accessToken: "persisted-access-token-long-enough", user: { id: "same-user" } };
-      },
-      refreshSession: async () => { calls.push("refreshSession"); return null; }
-    }),
-    /no additional refresh was attempted/i
-  );
-  assert.deepEqual(calls, ["getSession"]);
+test("parallel incomplete callbacks share exactly one provider refresh attempt", async () => {
+  const incomplete = { accessToken: "callback-access-token-long-enough", user: { id: "same-user" } };
+  const refreshed = { accessToken: "refreshed-access-token-long-enough", refreshToken: "refreshed-refresh-token-long-enough", user: { id: "same-user" } };
+  let refreshCalls = 0;
+  let releaseRefresh;
+  const refreshGate = new Promise(resolve => { releaseRefresh = resolve; });
+  const identity = {
+    getSession: async () => null,
+    refreshSession: async () => { refreshCalls += 1; await refreshGate; return refreshed; }
+  };
+  const first = ensurePublishableSession(incomplete, identity);
+  const second = ensurePublishableSession(incomplete, identity);
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.equal(refreshCalls, 1);
+  releaseRefresh();
+  assert.equal(await first, refreshed);
+  assert.equal(await second, refreshed);
+  assert.equal(refreshCalls, 1);
 });
 
-test("does not publish a persisted session belonging to a different user", async () => {
+test("a failed recovery is not retried for every subsequent auth event", async () => {
+  const incomplete = { accessToken: "callback-access-token-long-enough", user: { id: "same-user" } };
+  let refreshCalls = 0;
+  const identity = {
+    getSession: async () => null,
+    refreshSession: async () => { refreshCalls += 1; return null; }
+  };
+  await assert.rejects(ensurePublishableSession(incomplete, identity), /single recovery attempt/i);
+  await assert.rejects(ensurePublishableSession(incomplete, identity), /single recovery attempt/i);
+  assert.equal(refreshCalls, 1);
+});
+
+test("a subsequent complete sign-in session resets failed recovery state", async () => {
+  const incomplete = { accessToken: "callback-access-token-long-enough", user: { id: "same-user" } };
+  let refreshCalls = 0;
+  const identity = {
+    getSession: async () => null,
+    refreshSession: async () => { refreshCalls += 1; return null; }
+  };
+  await assert.rejects(ensurePublishableSession(incomplete, identity));
+  assert.equal(await ensurePublishableSession(session, identity), session);
+  assert.equal(await ensurePublishableSession(incomplete, {
+    getSession: async () => null,
+    refreshSession: async () => {
+      refreshCalls += 1;
+      return { accessToken: "next-access-token-long-enough", refreshToken: "next-refresh-token-long-enough", user: { id: "same-user" } };
+    }
+  }).then(value => value.user.id), "same-user");
+  assert.equal(refreshCalls, 2);
+});
+
+test("does not publish a recovered session belonging to a different user", async () => {
   await assert.rejects(
     ensurePublishableSession({ accessToken: "callback-access-token-long-enough", user: { id: "original-user" } }, {
-      getSession: async () => ({
-        accessToken: "persisted-access-token-long-enough",
-        refreshToken: "persisted-refresh-token-long-enough",
+      getSession: async () => null,
+      refreshSession: async () => ({
+        accessToken: "other-access-token-long-enough",
+        refreshToken: "other-refresh-token-long-enough",
         user: { id: "other-user" }
-      }),
-      refreshSession: async () => { throw new Error("must not refresh during publication"); }
+      })
     }),
     /identity session changed/
   );
