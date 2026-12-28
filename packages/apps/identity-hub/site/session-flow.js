@@ -34,6 +34,10 @@ export function createIdentitySessionFlow({
         await completeAuthentication(session);
         return;
       }
+      if (event === "INITIAL_SESSION" && session && returnAfterAuthentication) {
+        await completeAuthentication(session);
+        return;
+      }
 
       // Supabase owns persistence and refresh-token rotation. Publish each
       // current access token, including TOKEN_REFRESHED, without refreshing here.

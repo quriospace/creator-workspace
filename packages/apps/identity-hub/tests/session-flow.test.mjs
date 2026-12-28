@@ -52,14 +52,30 @@ test("TOKEN_REFRESHED publishes the SDK-managed access token without a second re
   ]);
 });
 
-test("auth events publish only the current session supplied by Supabase", async () => {
+test("INITIAL_SESSION completes authentication and returns to the requesting app when a return is expected", async () => {
   const { calls, flow } = setup();
   await flow.handleAuthStateChange("INITIAL_SESSION", session);
-  await flow.handleAuthStateChange("USER_UPDATED", { ...session, accessToken: "latest-access-token" });
   assert.deepEqual(calls, [
     ["publish", "access-token"],
     ["render", "confirmed-user"],
-    ["publish", "latest-access-token"],
+    ["complete"],
+    ["return"]
+  ]);
+});
+
+test("INITIAL_SESSION does not leave account-management screens", async () => {
+  const calls = [];
+  const flow = createIdentitySessionFlow({
+    publishSession: async session => calls.push(["publish", session.accessToken]),
+    clearSharedSession: async () => {},
+    renderUser: user => calls.push(["render", user?.id || null]),
+    returnToApplication: async () => calls.push(["return"]),
+    returnAfterAuthentication: false,
+    onComplete: () => calls.push(["complete"])
+  });
+  await flow.handleAuthStateChange("INITIAL_SESSION", session);
+  assert.deepEqual(calls, [
+    ["publish", "access-token"],
     ["render", "confirmed-user"]
   ]);
 });

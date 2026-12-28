@@ -35,7 +35,8 @@ The browser sends only the selected topic fields or an action and record ID; it 
 
 ## Access and security
 
-- Every `/api/ai/*` route is protected by the shared Turnstile gate and a fresh Identity Hub session check.
+- AI generation routes are protected by the shared Turnstile gate and a fresh Identity Hub session check.
+- The read-only `/api/ai/status` availability check does not require a Turnstile cookie, so an expired access challenge cannot make enabled AI appear disabled in the UI. It still requires a freshly verified permanent shared identity.
 - AI requires a permanent account: the verified Hub profile must contain a string user ID and `isAnonymous === false`. Missing or ambiguous account state is denied. Guest identities and unauthenticated visitors cannot call the AI endpoints.
 - The check is enforced in the Worker, not merely by hiding controls in the browser.
 - AI routes use the trusted user ID for all database reads. A client-supplied user ID is never accepted.

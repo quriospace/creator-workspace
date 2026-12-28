@@ -158,10 +158,6 @@ async function initialize() {
     onError: error => setMessage(error instanceof Error ? error.message : "Unable to synchronize the shared identity.", "error")
   });
 
-  identity.onAuthStateChange((event, session) => {
-    queueMicrotask(() => sessionFlow.handleAuthStateChange(event, session));
-  });
-
   if (returnTo) {
     try {
       approvedReturnUrl = await validatedReturnUrl();
@@ -173,6 +169,13 @@ async function initialize() {
       setMessage(error instanceof Error ? error.message : "The return application is not approved.", "error");
     }
   }
+
+  // Subscribe only after the return URL is validated. Supabase emits
+  // INITIAL_SESSION for an already-authenticated browser; that session must
+  // be published and the user returned to the requesting app as well.
+  identity.onAuthStateChange((event, session) => {
+    queueMicrotask(() => sessionFlow.handleAuthStateChange(event, session));
+  });
 
   const session = await identity.getSession();
   renderUser(session?.user || null);
