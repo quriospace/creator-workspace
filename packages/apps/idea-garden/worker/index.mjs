@@ -27,20 +27,24 @@ function parseAIJson(text) {
     return JSON.parse(normalized.slice(start, end + 1));
   }
 }
-function validateTopics(value) {
-  if (!Array.isArray(value?.topics)) throw Object.assign(new Error("Invalid topic list."), { reason: "invalid_shape" });
+function parseTopicSuggestions(text) {
+  if (typeof text !== "string") throw new Error("AI returned no topic suggestions.");
   const seen = new Set();
   const topics = [];
-  for (const topic of value.topics) {
-    const title = typeof topic?.title === "string" ? topic.title.trim().replace(/\s+/g, " ") : "";
-    const description = typeof topic?.description === "string" ? topic.description.trim().replace(/\s+/g, " ") : "";
+  for (const rawLine of text.split(/\r?\n/)) {
+    const line = rawLine.trim().replace(/^(?:(?:[-*•])|(?:\d+[.)]))\s*/, "");
+    if (!line) continue;
+    const match = line.match(/^(.{3,70}?)\s*(?:—|–|::|\|)\s*(.{20,120})$/);
+    if (!match) continue;
+    const title = match[1].trim().replace(/\s+/g, " ");
+    const description = match[2].trim().replace(/\s+/g, " ");
     const key = title.toLocaleLowerCase();
-    if (title.length < 3 || description.length < 20 || seen.has(key)) continue;
+    if (title.length < 3 || title.length > 70 || description.length < 20 || description.length > 120 || seen.has(key)) continue;
     seen.add(key);
-    topics.push({ title: title.slice(0, 70), description: description.slice(0, 120) });
+    topics.push({ title, description });
     if (topics.length === 6) break;
   }
-  if (topics.length !== 6) throw Object.assign(new Error("Insufficient usable topics."), { reason: "insufficient_topics" });
+  if (topics.length !== 6) throw new Error("AI did not return six usable topic suggestions.");
   return topics;
 }
 async function generateAI(capabilities, request) {
@@ -235,18 +239,16 @@ export function createWorker({ fetcher = fetch, capabilitiesFactory = createCapa
             const request = {
               messages: [
                 { role: "system", content: IDEA_TOPIC_DISCOVERY_PROMPT },
-                { role: "user", content: "Suggest a fresh mix of creative, practical and unexpected topics for a personal idea garden." }
+                { role: "user", content: "Suggest six different topics for a personal idea garden. Return six lines in the exact format: Topic title — one-sentence description. No JSON, numbering, bullets, headings or extra text." }
               ],
-              options: { temperature: 0.65, maxOutputTokens: 768 }
+              options: { temperature: 0.65, maxOutputTokens: 512 }
             };
             try {
-              const { value: topics } = await generateValidatedAI(capabilities, request, validateTopics,
-                "Return exactly six distinct usable topics as compact valid JSON. Titles must be 3-70 characters and descriptions 20-120 characters. Keep descriptions to one short sentence. Do not include markdown or commentary.", url.pathname);
+              const result = await generateAI(capabilities, request);
+              const topics = parseTopicSuggestions(result.text);
               return Response.json({ topics }, { headers: { "cache-control": "no-store" } });
-            } catch (error) {
-              return Response.json({ error: error.finishReason === "length"
-                ? "The AI response was cut off before all topics were ready. Please try again."
-                : "AI could not create a usable topic list. Please try again." }, { status: 502, headers: { "cache-control": "no-store" } });
+            } catch {
+              return Response.json({ error: "AI could not create a usable topic list. Please try again." }, { status: 502, headers: { "cache-control": "no-store" } });
             }
           }
           if (url.pathname === "/api/ai/topics/build") {

@@ -143,15 +143,16 @@ test("collection summaries read only the selected user's collection and ideas", 
   assert.deepEqual(reads[1].input.filters, { collection_id: "collection-1" });
 });
 
-test("topic discovery is restricted to registered users and returns six validated topics", async () => {
+test("topic discovery is restricted to registered users and parses six plain-text suggestions", async () => {
   const generated = [];
+  const topicText = Array.from({ length: 6 }, (_, index) =>
+    "Topic " + (index + 1) + " — A distinct direction for a useful idea garden."
+  ).join("\n");
   const app = createTestApp(async (service, input) => {
     if (service === "ai.status") return { available: true };
     if (service === "ai.generate") {
       generated.push(input);
-      return { text: JSON.stringify({ topics: Array.from({ length: 6 }, (_, index) => ({
-        title: "Topic " + (index + 1), description: "A distinct direction for a useful idea garden."
-      })) }) };
+      return { text: topicText, finishReason: "stop" };
     }
     throw new Error("Unexpected service: " + service);
   });
@@ -165,55 +166,21 @@ test("topic discovery is restricted to registered users and returns six validate
     method: "POST", headers: { cookie: cookie + "; cw_identity=registered" }
   }), identityEnvironment(false));
   assert.equal(response.status, 200);
-  assert.equal((await response.json()).topics.length, 6);
+  const result = await response.json();
+  assert.equal(result.topics.length, 6);
+  assert.deepEqual(result.topics[0], { title: "Topic 1", description: "A distinct direction for a useful idea garden." });
   assert.match(generated[0].messages[0].content, /six fresh, varied, specific topics/);
-  assert.match(generated[0].messages[0].content, /one short sentence of 20-120 characters/);
-  assert.equal(generated[0].options.maxOutputTokens, 768);
+  assert.match(generated[0].messages[0].content, /six lines/);
+  assert.equal(generated[0].options.maxOutputTokens, 512);
 });
 
-test("topic discovery identifies truncated and malformed model output without logging generated content", async () => {
-  const originalWarn = console.warn;
-  const warnings = [];
-  console.warn = (...args) => warnings.push(args);
-  try {
-    const app = createTestApp(async service => {
-      if (service === "ai.status") return { available: true };
-      if (service === "ai.generate") return { text: "{\"topics\":[", finishReason: "length" };
-      throw new Error("Unexpected service: " + service);
-    });
-    const cookie = await gateCookie(app);
-    const response = await app.fetch(new Request("https://example.test/api/ai/topics", {
-      method: "POST", headers: { cookie: cookie + "; cw_identity=registered" }
-    }), identityEnvironment(false));
-    assert.equal(response.status, 502);
-    assert.deepEqual(await response.json(), {
-      error: "The AI response was cut off before all topics were ready. Please try again."
-    });
-  } finally {
-    console.warn = originalWarn;
-  }
-  assert.equal(warnings.length, 2);
-  assert.equal(warnings[0][0], "Idea Garden structured AI response rejected");
-  assert.deepEqual(warnings.map(([, details]) => details), [1, 2].map(attempt => ({
-    route: "/api/ai/topics", attempt, reason: "invalid_json", finishReason: "length", outputLength: 11
-  })));
-  assert.equal(JSON.stringify(warnings).includes('{"topics":['), false);
-});
-
-test("topic discovery recovers from a truncated first response within one request", async () => {
-  const generated = [];
-  const truncatedResponse = JSON.stringify({ topics: [] }).slice(0, 11);
-  const validTopics = JSON.stringify({ topics: Array.from({ length: 6 }, (_, index) => ({
-    title: "Topic " + (index + 1),
-    description: "A concise and distinct direction for a useful idea garden."
-  })) });
-  const app = createTestApp(async (service, input) => {
+test("topic discovery rejects incomplete plain-text output in one model call", async () => {
+  let generated = 0;
+  const app = createTestApp(async service => {
     if (service === "ai.status") return { available: true };
     if (service === "ai.generate") {
-      generated.push(input);
-      return generated.length === 1
-        ? { text: truncatedResponse, finishReason: "length" }
-        : { text: validTopics, finishReason: "stop" };
+      generated += 1;
+      return { text: "Only one — This is not enough topic suggestions." };
     }
     throw new Error("Unexpected service: " + service);
   });
@@ -221,13 +188,35 @@ test("topic discovery recovers from a truncated first response within one reques
   const response = await app.fetch(new Request("https://example.test/api/ai/topics", {
     method: "POST", headers: { cookie: cookie + "; cw_identity=registered" }
   }), identityEnvironment(false));
+  assert.equal(response.status, 502);
+  assert.deepEqual(await response.json(), { error: "AI could not create a usable topic list. Please try again." });
+  assert.equal(generated, 1);
+});
+
+test("topic discovery accepts common line prefixes while filtering duplicate and malformed suggestions", async () => {
+  const topicText = [
+    "1. Urban food forests — A practical direction for exploring shared neighborhood growing spaces.",
+    "2) Repair culture — A useful direction for making everyday objects last longer.",
+    "- Tiny museums — A creative direction for collecting overlooked local stories.",
+    "• Quiet technology — A thoughtful direction for designing calmer digital tools.",
+    "5. Community energy — A practical direction for local renewable projects.",
+    "6. Living archives — A creative direction for preserving community knowledge.",
+    "7. urban food forests — Duplicate suggestions should not displace a unique topic."
+  ].join("\n");
+  const app = createTestApp(async service => {
+    if (service === "ai.status") return { available: true };
+    if (service === "ai.generate") return { text: topicText };
+    throw new Error("Unexpected service: " + service);
+  });
+  const cookie = await gateCookie(app);
+  const response = await app.fetch(new Request("https://example.test/api/ai/topics", {
+    method: "POST", headers: { cookie: cookie + "; cw_identity=registered" }
+  }), identityEnvironment(false));
   assert.equal(response.status, 200);
-  assert.equal((await response.json()).topics.length, 6);
-  assert.equal(generated.length, 2);
-  assert.deepEqual(generated[1].messages.map(message => message.role), ["system", "user", "assistant", "user"]);
-  assert.equal(generated[1].messages[2].content, truncatedResponse);
-  assert.match(generated[1].messages[3].content, /descriptions 20-120 characters/);
-  assert.ok(generated[0].messages[0].content.includes('{"topics":[{"title":"...","description":"..."}]}'));
+  const result = await response.json();
+  assert.equal(result.topics.length, 6);
+  assert.equal(result.topics[0].title, "Urban food forests");
+  assert.equal(result.topics[5].title, "Living archives");
 });
 
 test("choosing a topic creates a user-owned collection and five starter ideas", async () => {
