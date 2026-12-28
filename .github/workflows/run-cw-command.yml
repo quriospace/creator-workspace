@@ -17,6 +17,19 @@ on:
         required: false
         type: string
         default: ""
+    secrets:
+      CLOUDFLARE_API_TOKEN:
+        required: false
+      IDENTITY_COOKIE_SECRET:
+        required: false
+      TURNSTILE_SECRET_KEY:
+        required: false
+      TURNSTILE_SESSION_SECRET:
+        required: false
+      SUPABASE_SERVICE_ROLE_KEY:
+        required: false
+      DATA_DATABASE_URL:
+        required: false
 
     outputs:
       sha:
