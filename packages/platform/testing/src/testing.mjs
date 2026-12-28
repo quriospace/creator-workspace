@@ -53,7 +53,7 @@ async function runLiveTestsInternal({ applicationDirectory = process.cwd(), prof
     for (const name of Object.keys(process.env)) delete process.env[name];
     Object.assign(process.env, previousEnvironment);
   }
-  const operationResult = createOperationResult({ operationId, operation: "test:live", application: app.application, profile, sourceCommit: environment.SOURCE_COMMIT || null, status: "success", startedAt, data: { live: result } });
+  const operationResult = createOperationResult({ operationId, operation: "test:live", application: app.application, profile, sourceCommit, status: "success", startedAt, data: { live: result } });
   await publishPlatformEvent(events, { type: "operation.completed", source: "platform-testing", operationId, data: { operation: "test:live", applicationId: app.application.id, status: "success" } });
   return operationResult;
 }

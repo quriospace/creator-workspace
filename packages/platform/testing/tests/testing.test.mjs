@@ -69,16 +69,18 @@ test("live test modules cannot read deployment secrets from process.env", async 
       }
     };
     await writeFile(path.join(root, "package.json"), JSON.stringify(manifest));
-    await writeFile(path.join(root, "live.mjs"), 'export async function runLiveTests({baseUrl}){return {verified:true,baseUrl,environmentBaseUrl:process.env.APP_BASE_URL??null,secret:process.env.CW_TEST_DEPLOYMENT_SECRET??null,sourceCommit:process.env.SOURCE_COMMIT??null};}');
+    await writeFile(path.join(root, "live.mjs"), 'export async function runLiveTests({baseUrl,sourceCommit}){return {verified:true,baseUrl,environmentBaseUrl:process.env.APP_BASE_URL??null,secret:process.env.CW_TEST_DEPLOYMENT_SECRET??null,sourceCommit:sourceCommit??null};}');
     const result = await runLiveTests({
       applicationDirectory: root,
       profile: "preview",
+      sourceCommit: "abc123",
       environment: { ...process.env, APP_BASE_URL: "https://deployed.example", LIVE_APP_APP_BASE_URL: "https://stale.example", SOURCE_COMMIT: "abc123", [key]: "must-be-hidden" }
     });
     assert.equal(result.data.live.baseUrl, "https://deployed.example");
     assert.equal(result.data.live.environmentBaseUrl, "https://deployed.example");
     assert.equal(result.data.live.secret, null);
     assert.equal(result.data.live.sourceCommit, "abc123");
+    assert.equal(result.sourceCommit, "abc123");
     assert.equal(process.env[key], "must-be-hidden");
   } finally {
     if (previous === undefined) delete process.env[key];
