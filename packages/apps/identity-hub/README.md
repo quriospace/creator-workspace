@@ -1,6 +1,6 @@
 # Creator Workspace Identity Hub
 
-The Identity Hub is the central authentication application for package-based applications. It composes the provider-neutral identity capability with the Supabase identity provider. The Hub owns the browser session, refresh-token persistence, authentication UI and shared-cookie lifecycle.
+The Identity Hub is the central authentication application for package-based applications. It composes the provider-neutral identity capability with the Supabase identity provider. The Hub hosts the browser session and owns the authentication UI and shared-cookie lifecycle; the Supabase browser SDK alone persists and rotates provider refresh tokens.
 
 ## Package boundaries
 
@@ -13,17 +13,17 @@ The Identity Hub is the central authentication application for package-based app
 
 Login, signup and guest authentication return to the requesting application after successful authentication. Manage account and Upgrade guest account remain on the Hub. If a validated `returnTo` URL is present, **Go to app** appears beside **Sign out** so the user can choose when to return.
 
-Guest conversion follows Supabase's two-stage process: the Hub first links an email to the current anonymous user, then waits for email confirmation. When email confirmation is enabled, the confirmation callback refreshes the session, verifies the same user ID is now permanent, and then asks the user to set a password. If the Supabase project has email confirmation disabled, the email link is immediate and the Hub proceeds directly to the password step. The pending state is explicit and does not invite resubmitting the email form. The Hub never creates a replacement user to preserve guest data. Password setup after confirmation is optional for accounts that already received a password during an earlier attempt; those users can skip the step.
+Guest conversion follows Supabase's two-stage process: the Hub first links an email to the current anonymous user, then waits for email confirmation. When email confirmation is enabled, the confirmation callback reads the session managed by the Supabase SDK, verifies the same user ID is now permanent, and then asks the user to set a password. If the Supabase project has email confirmation disabled, the email link is immediate and the Hub proceeds directly to the password step. The pending state is explicit and does not invite resubmitting the email form. The Hub never creates a replacement user to preserve guest data. Password setup after confirmation is optional for accounts that already received a password during an earlier attempt; those users can skip the step.
 
 Password recovery remains separate. Email rate-limit errors explain that the user must wait before requesting another message.
 
 ## Shared session model
 
 - After authentication, the Hub validates the provider access token and sets a short-lived HttpOnly, Secure, SameSite=Lax cookie scoped to the configured parent domain.
-- The cookie value is AES-GCM encrypted with the Hub-only `IDENTITY_COOKIE_SECRET`.
+- The cookie value contains only the access token, AES-GCM encrypted with the Hub-only `IDENTITY_COOKIE_SECRET`.
 - Consumer Workers forward only the opaque cookie to the Hub through a Cloudflare Service Binding.
-- The Hub decrypts and validates the access token through the identity provider and returns a minimal user profile.
-- The provider refresh token remains on the Hub origin. It is never exposed to consumer applications.
+- The Hub decrypts and validates the access token through the identity provider and returns a minimal user profile; the Hub Worker never refreshes provider sessions.
+- The Supabase browser SDK alone owns refresh-token persistence and rotation on the Hub origin. Its `TOKEN_REFRESHED` event causes the Hub to republish the current access token into the shared cookie. The refresh token is never exposed through the provider-neutral contract, sent to the Hub Worker or consumer applications, or placed in a URL.
 - Logout clears the Hub's local provider session and the shared cookie.
 
 All participating app hosts must be HTTPS subdomains of the configured cookie domain. Development uses `quriospace.workers.dev`; Production can use a custom shared domain.

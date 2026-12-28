@@ -169,8 +169,8 @@ Identity is a provider-neutral application capability, even though the current I
 - `@creator-workspace/capability-identity` owns generic authentication operations, input/CAPTCHA validation, guest-account invariants, the browser-facing identity client and the consumer Worker session adapter.
 - All three public methods are exported from the package root. Browser and Worker applications import the same package API without a special identity subpath.
 - `@creator-workspace/provider-supabase-identity` implements the provider-neutral auth contract. Its separate `/worker` subpath is retained because its Worker verifier must not pull the browser Supabase SDK into the Worker bundle.
-- Identity Hub owns authentication UI, provider session persistence, cookie issuance, redirect policy and the Hub session endpoint.
-- Consumer applications forward the opaque shared cookie through the Service Binding and do not receive provider refresh tokens.
+- Identity Hub owns authentication UI, shared-cookie issuance, redirect policy and the Hub session endpoint. The Supabase browser SDK running on the Hub origin exclusively owns provider session persistence and refresh-token rotation.
+- The shared cookie contains only an encrypted access token. Consumer applications forward the opaque cookie through the Service Binding and never receive provider refresh tokens.
 
 The identity capability uses the ordinary `creatorWorkspaceCapability` metadata contract. There is no identity-specific metadata contract or registry because no separate identity metadata consumer requires one.
 
