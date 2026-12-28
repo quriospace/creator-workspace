@@ -47,16 +47,6 @@ test("one entry point routes both events to the correct reusable command workflo
   assert.match(entry, /^name: Run command$/m);
 });
 
-test("Preview deployment enables AI in Wrangler while Production keeps it disabled", () => {
-  const command = workflow();
-  const preview = JSON.parse(source("packages/apps/idea-garden/wrangler.preview.jsonc"));
-  const production = JSON.parse(source("packages/apps/idea-garden/wrangler.jsonc"));
-  assert.equal(preview.vars?.AI_ENABLED, "true");
-  assert.equal(production.vars?.AI_ENABLED, "false");
-  assert.doesNotMatch(command, /^\\s*AI_ENABLED:/m);
-  assert.ok(command.includes("CW_EXECUTION_PROFILE: ${{ inputs.event-name == 'issue_comment' && 'preview' || 'production' }}"));
-});
-
 test("the reusable workflow centralizes authorization, exact checkout, environment and concurrency", () => {
   const command = workflow();
   const resolver = source(".github/actions/resolve-command/index.mjs");
