@@ -49,7 +49,7 @@ test("one entry point routes both events to the correct reusable command workflo
 
 test("Preview defaults AI on while Production defaults it off", () => {
   const command = workflow();
-  assert.ok(command.includes("AI_ENABLED: ${{ vars.AI_ENABLED || (inputs.event-name == 'issue_comment' && 'true' || 'false') }}"));
+  assert.ok(command.includes("AI_ENABLED: ${{ inputs.event-name == 'issue_comment' && 'true' || 'false' }}"));
   assert.ok(command.includes("CW_EXECUTION_PROFILE: ${{ inputs.event-name == 'issue_comment' && 'preview' || 'production' }}"));
 });
 
