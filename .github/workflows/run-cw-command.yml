@@ -137,7 +137,7 @@ jobs:
           DATA_DATABASE_URL: ${{ secrets.DATA_DATABASE_URL }}
           IDENTITY_HUB_URL: ${{ vars.IDENTITY_HUB_URL }}
           IDENTITY_HUB_HOST: ${{ vars.IDENTITY_HUB_HOST }}
-          AI_ENABLED: ${{ inputs.event-name == 'issue_comment' && 'true' || 'false' }}
+          AI_ENABLED: ${{ vars.AI_ENABLED || 'false' }}
           AI_MODEL: ${{ vars.AI_MODEL || '@cf/meta/llama-3.1-8b-instruct-fast' }}
           APP_CONFIG_IDENTITY_PROVIDER_URL: ${{ vars.SUPABASE_URL }}
           APP_CONFIG_IDENTITY_PROVIDER_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
