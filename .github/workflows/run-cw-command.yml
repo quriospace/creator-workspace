@@ -157,22 +157,21 @@ jobs:
           include-hidden-files: true
           retention-days: 14
 
-      - name: Create command report from the caller revision
+      - name: Create command report
         id: report
         if: always()
-        env:
-          REPORT_TYPE: cw
-          REPORT_FILE: ${{ runner.temp }}/cw-command-report.json
-          SHA: ${{ needs.resolve.outputs.sha }}
-          WORKFLOW_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          COMMAND_TEXT: ${{ needs.resolve.outputs.command }}
-          RESULT_FILE: ${{ runner.temp }}/cw-command-result.json
-          PREPARE_OUTCOME: ${{ steps.execute.outputs['prepare-outcome'] }}
-          EXECUTE_OUTCOME: ${{ steps.execute.outputs['execute-outcome'] }}
-          DIAGNOSTICS_OUTCOME: ${{ steps.execute.outputs['diagnostics-outcome'] }}
-          UPLOAD_OUTCOME: ${{ steps.upload.outcome }}
-        run: >-
-          node "${{ github.workspace }}/workspaces/${{ needs.resolve.outputs['repository-name'] }}/.github/actions/create-report/index.mjs"
+        uses: quriospace/creator-workspace/.github/actions/create-report@main
+        with:
+          report-type: cw
+          report-file: ${{ runner.temp }}/cw-command-report.json
+          sha: ${{ needs.resolve.outputs.sha }}
+          workflow-run-url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          command: ${{ needs.resolve.outputs.command }}
+          result-file: ${{ runner.temp }}/cw-command-result.json
+          prepare-outcome: ${{ steps.execute.outputs['prepare-outcome'] }}
+          execute-outcome: ${{ steps.execute.outputs['execute-outcome'] }}
+          diagnostics-outcome: ${{ steps.execute.outputs['diagnostics-outcome'] }}
+          upload-outcome: ${{ steps.upload.outcome }}
 
       - name: Transfer command report to publisher
         if: always()

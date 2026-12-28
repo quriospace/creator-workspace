@@ -212,10 +212,11 @@ test("GitHub tokens are confined to trusted resolution and publishing actions", 
   assert.match(source("packages/platform/registry/src/workspaces.mjs"), /discoverWorkspaceRoots/);
   assert.doesNotMatch(command, /secrets\.inherit/);
 });
-test("CW reports execute from the caller revision while npm uses the shared report action", () => {
-  assert.doesNotMatch(workflow(), /\.github\/actions\/create-report@main/);
-  assert.match(workflow(), /Create command report from the caller revision/);
-  assert.match(workflow(), /\.github\/actions\/create-report\/index\.mjs/);
+test("CW and npm reports both use the shared report action pinned to main", () => {
+  assert.match(workflow(), /\.github\/actions\/create-report@main/);
+  assert.match(workflow(), /Create command report/);
+  assert.doesNotMatch(workflow(), /Create command report from the caller revision/);
+  assert.doesNotMatch(workflow(), /\.github\/actions\/create-report\/index\.mjs/);
   assert.match(npmWorkflow(), /\.github\/actions\/create-report@main/);
   assert.doesNotMatch(workflow(), /create-cw-report/);
   assert.doesNotMatch(npmWorkflow(), /create-cw-report/);
