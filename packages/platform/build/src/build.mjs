@@ -152,7 +152,7 @@ async function buildApplicationInternal(options = {}, lifecycle = {}) {
   const {
   applicationDirectory = process.cwd(),
   environment = process.env,
-  sourceCommit = environment.SOURCE_COMMIT || null,
+  sourceCommit = null,
   runner,
   operationId,
   events

@@ -74,9 +74,9 @@ export async function executeMigrations({ provider, connectionString, schema, mi
   });
 }
 
-async function runMigrationsInternal({ applicationDirectory = process.cwd(), profile, mode, environment = process.env, operationId, events } = {}) {
+async function runMigrationsInternal({ applicationDirectory = process.cwd(), profile, mode, environment = process.env, sourceCommit = null, operationId, events } = {}) {
   if (!["plan", "apply"].includes(mode)) throw new Error("Migration mode must be plan or apply.");
-  const request = createOperationRequest({ operation: mode === "plan" ? "migrate:plan" : "migrate:apply", applicationDirectory: path.resolve(applicationDirectory), profile, mode, sourceCommit: environment.SOURCE_COMMIT || null, environment });
+  const request = createOperationRequest({ operation: mode === "plan" ? "migrate:plan" : "migrate:apply", applicationDirectory: path.resolve(applicationDirectory), profile, mode, sourceCommit, environment });
   const startedAt = new Date().toISOString(), app = await readApplicationManifest(request.applicationDirectory), selected = resolveProfile(app.contract, profile), migration = app.contract.migrations;
   if (!migration) throw new Error("Application does not declare database migrations.");
   const connectionString = environment.DATA_DATABASE_URL;
@@ -92,7 +92,7 @@ async function runMigrationsInternal({ applicationDirectory = process.cwd(), pro
   const operation = mode === "plan" ? "migrate:plan" : "migrate:apply";
   await publishPlatformEvent(events, { type: "operation.started", source: "platform-migrations", operationId, data: { operation, applicationId: app.application.id, profile: selected.name } });
   const data = await executeMigrations({ provider, connectionString, schema: migration.schema, migrations, mode, events, operationId, applicationId: app.application.id });
-  const operationResult = createOperationResult({ operationId, operation, application: app.application, profile: selected.name, sourceCommit: environment.SOURCE_COMMIT || null, status: "success", startedAt, data });
+  const operationResult = createOperationResult({ operationId, operation, application: app.application, profile: selected.name, sourceCommit, status: "success", startedAt, data });
   await publishPlatformEvent(events, { type: "operation.completed", source: "platform-migrations", operationId, data: { operation, applicationId: app.application.id, profile: selected.name, status: "success" } });
   return operationResult;
 }
