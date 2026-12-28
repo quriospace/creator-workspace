@@ -23,7 +23,7 @@ function parseAIJson(text) {
   catch {
     const start = normalized.indexOf("{");
     const end = normalized.lastIndexOf("}");
-    if (start < 0 || end <= start) throw new Error("AI did not return a JSON object.");
+    if (start < 0 || end <= start) throw new SyntaxError("AI did not return a JSON object.");
     return JSON.parse(normalized.slice(start, end + 1));
   }
 }
