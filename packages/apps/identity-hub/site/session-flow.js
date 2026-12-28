@@ -1,3 +1,21 @@
+export async function ensureRefreshableSession(session, identity) {
+  if (!session?.accessToken) return null;
+  if (session.refreshToken) return session;
+
+  // Auth callbacks can race the SDK's persisted-session update. Prefer the
+  // canonical stored session; explicitly refresh once if it is not complete.
+  let current = await identity.getSession();
+  if (!current?.refreshToken) current = await identity.refreshSession();
+
+  if (!current?.accessToken || !current.refreshToken) {
+    throw new Error("The identity provider session has no refresh token. Sign out and sign in again to establish a renewable shared session.");
+  }
+  if (session.user?.id && current.user?.id && session.user.id !== current.user.id) {
+    throw new Error("The identity session changed while it was being synchronized. Please retry.");
+  }
+  return current;
+}
+
 export function createIdentitySessionFlow({
   publishSession,
   clearSharedSession,

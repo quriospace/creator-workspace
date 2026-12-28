@@ -1,6 +1,6 @@
 import { createSupabaseIdentityProvider } from "@creator-workspace/provider-supabase-identity";
 import { createIdentityCapability } from "@creator-workspace/capability-identity";
-import { createIdentitySessionFlow } from "./session-flow.js";
+import { createIdentitySessionFlow, ensureRefreshableSession } from "./session-flow.js";
 import publicConfig from "./config.js";
 
 const provider = createSupabaseIdentityProvider({
@@ -84,12 +84,12 @@ function takeCaptcha() {
 }
 
 async function publishSession(session) {
-  if (!session?.accessToken) return;
-  if (!session?.refreshToken) throw new Error("The identity provider did not return a refresh token. Your shared session could not be established.");
+  const renewableSession = await ensureRefreshableSession(session, identity);
+  if (!renewableSession) return;
   const response = await fetch("/api/session", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ accessToken: session.accessToken, refreshToken: session.refreshToken })
+    body: JSON.stringify({ accessToken: renewableSession.accessToken, refreshToken: renewableSession.refreshToken })
   });
   if (!response.ok) {
     const result = await response.json().catch(() => null);
