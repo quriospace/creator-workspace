@@ -32,8 +32,8 @@ function validateTopics(value) {
   const seen = new Set();
   const topics = [];
   for (const topic of value.topics) {
-    const title = typeof topic?.title === "string" ? topic.title.trim().replace(/\\s+/g, " ") : "";
-    const description = typeof topic?.description === "string" ? topic.description.trim().replace(/\\s+/g, " ") : "";
+    const title = typeof topic?.title === "string" ? topic.title.trim().replace(/\s+/g, " ") : "";
+    const description = typeof topic?.description === "string" ? topic.description.trim().replace(/\s+/g, " ") : "";
     const key = title.toLocaleLowerCase();
     if (title.length < 3 || description.length < 20 || seen.has(key)) continue;
     seen.add(key);
