@@ -24,7 +24,7 @@ function cookieName(env) {
   return name;
 }
 
-function cookieHeader(value, domain, name, maxAge = 3600) {
+function cookieHeader(value, domain, name, maxAge = 2592000) {
   return name + "=" + value + "; Domain=" + domain + "; Path=/; Max-Age=" + maxAge + "; Secure; HttpOnly; SameSite=Lax";
 }
 
@@ -72,13 +72,13 @@ async function encryptionKey(secret) {
   return crypto.subtle.importKey("raw", material, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
 }
 
-async function encryptAccessToken(token, secret) {
+async function encryptAccessToken(accessToken, secret) {
   const key = await encryptionKey(secret);
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const ciphertext = await crypto.subtle.encrypt(
     { name: "AES-GCM", iv },
     key,
-    new TextEncoder().encode(token)
+    new TextEncoder().encode(accessToken)
   );
   const combined = new Uint8Array(iv.length + ciphertext.byteLength);
   combined.set(iv, 0);
@@ -141,7 +141,10 @@ export function createWorker({ fetcher = fetch, verifierFactory = createSupabase
         let domain, name;
         try { domain = cookieDomain(env, url.hostname); name = cookieName(env); } catch { return respond({ error: "Identity cookie configuration is invalid." }, 503); }
         const encryptedToken = readCookie(request, name);
-        if (!encryptedToken) return respond({ user: null });
+        if (!encryptedToken) {
+          logger.warn?.("[identity-hub] shared session unavailable", { reason: "cookie_absent" });
+          return respond({ user: null });
+        }
         let token;
         try {
           token = await decryptAccessToken(encryptedToken, env.IDENTITY_COOKIE_SECRET);
@@ -149,13 +152,21 @@ export function createWorker({ fetcher = fetch, verifierFactory = createSupabase
           if (error instanceof Error && error.message.includes("IDENTITY_COOKIE_SECRET")) {
             return respond({ error: "Identity cookie encryption is not configured." }, 503);
           }
+          logger.warn?.("[identity-hub] shared session unavailable", { reason: "cookie_undecryptable" });
           return respond({ user: null }, 401, { "set-cookie": expiredCookie(domain, name) });
         }
         let user;
         try {
           user = await verifier.verifyAccessToken(token);
+          if (!user) logger.warn?.("[identity-hub] shared session unavailable", { reason: "access_token_rejected" });
         } catch (error) {
           const diagnostic = error?.diagnostic || { stage: "provider", errorType: "IdentityProviderError" };
+          logger.warn?.("[identity-hub] shared session unavailable", {
+            reason: "provider_unavailable",
+            stage: diagnostic.stage || "unknown",
+            failureKind: diagnostic.failureKind || null,
+            httpStatus: Number.isInteger(diagnostic.httpStatus) ? diagnostic.httpStatus : null
+          });
           const detail = [diagnostic.stage, diagnostic.errorType, diagnostic.causeType, diagnostic.causeCode, diagnostic.failureKind, diagnostic.httpStatus, diagnostic.providerHost].filter(Boolean).join("/");
           return respond({
             error: "Identity provider validation is temporarily unavailable (" + detail + ").",
@@ -174,17 +185,26 @@ export function createWorker({ fetcher = fetch, verifierFactory = createSupabase
           return respond({ error: "A same-origin JSON request is required." }, 403);
         }
         const declaredLength = Number(request.headers.get("content-length") || 0);
-        if (declaredLength > 4096) return respond({ error: "Request body is too large." }, 400);
+        if (declaredLength > 32768) return respond({ error: "Request body is too large." }, 400);
         let rawBody;
         try { rawBody = await request.text(); } catch { return respond({ error: "Invalid request body." }, 400); }
-        if (rawBody.length > 4096) return respond({ error: "Request body is too large." }, 400);
+        if (rawBody.length > 32768) return respond({ error: "Request body is too large." }, 400);
         let body;
         try { body = JSON.parse(rawBody); } catch { return respond({ error: "Invalid JSON body." }, 400); }
-        if (!body || typeof body.accessToken !== "string" || body.accessToken.length < 20 || body.accessToken.length > 2600) {
+        if (!body || typeof body.accessToken !== "string" || body.accessToken.length < 20 || body.accessToken.length > 16384) {
           return respond({ error: "A valid identity access token is required." }, 400);
         }
         if (typeof env.IDENTITY_COOKIE_SECRET !== "string" || env.IDENTITY_COOKIE_SECRET.length < 32) {
           return respond({ error: "Identity cookie encryption is not configured on the Identity Hub." }, 503);
+        }
+        let encryptedToken;
+        try {
+          encryptedToken = await encryptAccessToken(body.accessToken, env.IDENTITY_COOKIE_SECRET);
+        } catch {
+          return respond({ error: "The shared identity cookie could not be encrypted." }, 503);
+        }
+        if (name.length + 1 + encryptedToken.length > 4096) {
+          return respond({ error: "The identity access token is too large for a browser shared-session cookie." }, 400);
         }
         let user;
         try {
@@ -198,12 +218,7 @@ export function createWorker({ fetcher = fetch, verifierFactory = createSupabase
           }, 503);
         }
         if (!user) return respond({ error: "The identity session is invalid or expired." }, 401, { "set-cookie": expiredCookie(domain, name) });
-        try {
-          const encryptedToken = await encryptAccessToken(body.accessToken, env.IDENTITY_COOKIE_SECRET);
-          return respond({ user: safeUser(user) }, 200, { "set-cookie": cookieHeader(encryptedToken, domain, name) });
-        } catch {
-          return respond({ error: "The shared identity cookie could not be encrypted." }, 503);
-        }
+        return respond({ user: safeUser(user) }, 200, { "set-cookie": cookieHeader(encryptedToken, domain, name) });
       }
 
       if (url.pathname === "/api/session" && request.method === "DELETE") {
@@ -219,6 +234,11 @@ export function createWorker({ fetcher = fetch, verifierFactory = createSupabase
       const headers = new Headers(assetResponse.headers);
       for (const [name, value] of Object.entries(securityHeaders(verifier.origin))) headers.set(name, value);
       headers.set("strict-transport-security", "max-age=31536000");
+      // Identity Hub assets must revalidate so a cached client cannot keep using
+      // the previous shared-session cookie contract.
+      if (url.pathname === "/" || url.pathname === "/index.html" || url.pathname === "/app.js" || url.pathname.endsWith(".html")) {
+        headers.set("cache-control", "no-store");
+      }
       return new Response(assetResponse.body, {
         status: assetResponse.status,
         statusText: assetResponse.statusText,

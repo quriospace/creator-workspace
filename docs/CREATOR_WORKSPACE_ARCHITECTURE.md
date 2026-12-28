@@ -164,15 +164,15 @@ The committed root `package-lock.json` is the source of exact workspace dependen
 
 ## Identity capability
 
-Identity is a provider-neutral application capability, even though the current Identity Hub instantiates it directly rather than declaring it in the generic request-time runtime manifest. Runtime composition is an implementation mechanism; it does not define whether a service is a capability.
+Identity is a provider-neutral application capability. The Identity Hub composes it directly; it is not part of the generic request-time runtime manifest.
 
-- `@creator-workspace/capability-identity` owns generic authentication operations, input/CAPTCHA validation, guest-account invariants, the browser-facing identity client and the consumer Worker session adapter.
-- All three public methods are exported from the package root. Browser and Worker applications import the same package API without a special identity subpath.
-- `@creator-workspace/provider-supabase-identity` implements the provider-neutral auth contract. Its separate `/worker` subpath is retained because its Worker verifier must not pull the browser Supabase SDK into the Worker bundle.
-- Identity Hub owns authentication UI, provider session persistence, cookie issuance, redirect policy and the Hub session endpoint.
-- Consumer applications forward the opaque shared cookie through the Service Binding and do not receive provider refresh tokens.
+- `@creator-workspace/capability-identity` owns provider-neutral authentication operations, input/CAPTCHA validation, guest-account invariants, the browser-facing client and consumer Worker adapter.
+- `@creator-workspace/provider-supabase-identity` implements the provider contract. Its `/worker` entry point keeps the browser Supabase SDK out of Worker bundles.
+- Identity Hub composes the capability with the provider. Consumer apps use the capability API and communicate with the Hub through the shared-session cookie.
 
-The identity capability uses the ordinary `creatorWorkspaceCapability` metadata contract. There is no identity-specific metadata contract or registry because no separate identity metadata consumer requires one.
+See [Identity lifecycle and security](IDENTITY.md) for the authoritative description of authentication, session ownership, cookie handling, redirects and provider boundaries.
+
+The identity capability uses the ordinary `creatorWorkspaceCapability` metadata contract; no identity-specific registry or metadata contract is required.
 
 ## Small platform contracts
 

@@ -33,7 +33,14 @@ let redirecting = false;
 let sessionFlow;
 let approvedReturnUrl = null;
 let upgradePending = false;
+let appReady = false;
+let authBusy = false;
 const goToAppLink = document.querySelector("#go-to-app");
+
+function updateControls() {
+  for (const button of document.querySelectorAll("button")) button.disabled = !appReady || authBusy;
+  document.body.dataset.ready = String(appReady);
+}
 
 function setMessage(value, kind = "info") {
   message.textContent = value;
@@ -152,14 +159,10 @@ async function initialize() {
     clearSharedSession,
     renderUser,
     returnToApplication,
-    returnAfterAuthentication: !["account", "upgrade", "upgrade-pending", "upgrade-password"].includes(requestedMode),
+    returnAfterAuthentication: action !== "logout" && !["account", "upgrade", "upgrade-pending", "upgrade-password"].includes(requestedMode),
     showRecovery: () => showMode("recovery"),
     onComplete: () => setMessage("Your identity is ready across Creator Workspace apps.", "success"),
     onError: error => setMessage(error instanceof Error ? error.message : "Unable to synchronize the shared identity.", "error")
-  });
-
-  identity.onAuthStateChange((event, session) => {
-    queueMicrotask(() => sessionFlow.handleAuthStateChange(event, session));
   });
 
   if (returnTo) {
@@ -174,14 +177,29 @@ async function initialize() {
     }
   }
 
+  // Subscribe only after the return URL is validated. Supabase emits
+  // INITIAL_SESSION for an already-authenticated browser. Ordinary auth flows
+  // return to the app; logout explicitly disables that automatic return path.
+  let resolveInitialAuthState;
+  const initialAuthState = new Promise(resolve => { resolveInitialAuthState = resolve; });
+  identity.onAuthStateChange((event, session) => {
+    queueMicrotask(async () => {
+      await sessionFlow.handleAuthStateChange(event, session);
+      if (event === "INITIAL_SESSION") resolveInitialAuthState();
+    });
+  });
+  await initialAuthState;
+
   const session = await identity.getSession();
   renderUser(session?.user || null);
 
   if (action === "logout") {
-    await identity.signOut();
-    await clearSharedSession();
-    setMessage("You have signed out of Creator Workspace.", "success");
-    await returnToApplication();
+    await sessionFlow.completeLogout(
+      () => identity.signOut(),
+      () => setMessage("You have signed out of Creator Workspace.", "success")
+    );
+    appReady = true;
+    updateControls();
     return;
   }
 
@@ -190,13 +208,18 @@ async function initialize() {
       showMode("login");
       setMessage("Your email was confirmed, but this browser could not restore the guest session. Sign in with the confirmed email to continue.", "error");
     } else {
-      const refreshed = await identity.refreshSession();
-      if (refreshed?.user?.id !== session.user?.id) {
+      // Supabase processes the PKCE confirmation callback and manages token
+      // refresh internally. Read the resulting session and authoritative user;
+      // never trigger a second refresh from the Hub application.
+      const currentSession = await identity.getSession();
+      const confirmedUser = await identity.getUser();
+      if (currentSession?.user?.id !== session.user?.id || confirmedUser?.id !== session.user?.id) {
         throw new Error("The confirmed account did not match the guest identity in this browser.");
       }
-      await publishSession(refreshed);
-      renderUser(refreshed.user);
-      if (refreshed.user?.isAnonymous) {
+      const confirmedSession = { ...currentSession, user: confirmedUser };
+      await publishSession(confirmedSession);
+      renderUser(confirmedUser);
+      if (confirmedUser.isAnonymous) {
         upgradePending = true;
         showMode("upgrade-pending");
         setMessage("Your email confirmation is not complete yet. Open the latest confirmation email and follow its link.", "error");
@@ -228,9 +251,13 @@ async function initialize() {
   returnNote.textContent = ["account", "upgrade", "upgrade-pending", "upgrade-password"].includes(requestedMode)
     ? "Your app is ready when you are. Use Go to app whenever you want to return."
     : "After authentication, you will return to the app that brought you here.";
+  appReady = true;
+  updateControls();
 }
 
 async function runAuth(operation, successMessage, { captcha = true } = {}) {
+  authBusy = true;
+  updateControls();
   setMessage("Working…");
   try {
     const result = await operation(captcha ? takeCaptcha() : null);
@@ -245,6 +272,9 @@ async function runAuth(operation, successMessage, { captcha = true } = {}) {
     } else setMessage(successMessage, "success");
   } catch (error) {
     setMessage(error instanceof Error ? error.message : "The identity request failed.", "error");
+  } finally {
+    authBusy = false;
+    updateControls();
   }
 }
 
@@ -306,7 +336,7 @@ document.querySelector("#upgrade-password-form").addEventListener("submit", even
   event.preventDefault();
   runAuth(async token => {
     await identity.updatePassword(document.querySelector("#upgrade-new-password").value, token);
-    return { session: await identity.refreshSession() };
+    return { session: await identity.getSession() };
   }, "Your password has been saved.", { captcha: false });
 });
 
@@ -339,12 +369,13 @@ document.querySelector("#recovery-form").addEventListener("submit", event => {
   event.preventDefault();
   runAuth(async token => {
     await identity.updatePassword(document.querySelector("#new-password").value, token);
-    return { session: await identity.refreshSession() };
+    return { session: await identity.getSession() };
   }, "Your password has been updated.", { captcha: false });
 });
 
 signOutButton.addEventListener("click", async () => {
-  signOutButton.disabled = true;
+  authBusy = true;
+  updateControls();
   try {
     await identity.signOut();
     await clearSharedSession();
@@ -354,7 +385,8 @@ signOutButton.addEventListener("click", async () => {
   } catch (error) {
     setMessage(error instanceof Error ? error.message : "Unable to sign out.", "error");
   } finally {
-    signOutButton.disabled = false;
+    authBusy = false;
+    updateControls();
   }
 });
 
@@ -364,4 +396,8 @@ document.querySelector("[data-mode='anonymous']").addEventListener("click", () =
 
 initialize().catch(error => {
   setMessage(error instanceof Error ? error.message : "Unable to initialize identity.", "error");
+  appReady = false;
+  updateControls();
 });
+
+updateControls();

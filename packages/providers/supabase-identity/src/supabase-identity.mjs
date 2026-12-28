@@ -62,11 +62,6 @@ export function createSupabaseIdentityProvider({
     return normalizeSession(session);
   }
 
-  async function refreshSession() {
-    const { session } = unwrap(await auth.refreshSession());
-    return normalizeSession(session);
-  }
-
   async function getUser() {
     const { user } = unwrap(await auth.getUser());
     return normalizeUser(user);
@@ -140,7 +135,6 @@ export function createSupabaseIdentityProvider({
 
   return Object.freeze({
     getSession,
-    refreshSession,
     getUser,
     onAuthStateChange,
     signInAnonymously,

@@ -58,6 +58,23 @@ test("idea editor and AI panels use full available width",()=>{assert.ok(css.inc
 test("identity refresh is serialized and signed-out state is explicit",()=>{assert.ok(app.includes("identityRefreshing"));assert.ok(app.includes("Not signed in"))});
 
 
+test("AI status distinguishes disabled environments from availability-check failures", () => {
+  const refresh = app.slice(app.indexOf("async function refreshAIStatus"), app.indexOf("function clearIdentityReconnectMarker"));
+  assert.match(refresh, /AI is currently unavailable in this environment/);
+  assert.match(refresh, /AI availability could not be checked/);
+  assert.match(refresh, /error\.gateRedirect \|\| error\.authRedirect/);
+  assert.match(app, /esc\(state\.aiStatusMessage \|\| "AI is currently unavailable in this environment\."\)/);
+});
+
+test("expired shared identity reconnects through Identity Hub and prevents redirect loops", () => {
+  assert.match(app, /function reconnectExpiredIdentity\(\)/);
+  assert.match(app, /if \(result\.expired\)[\s\S]*?reconnectExpiredIdentity\(\)/);
+  assert.match(app, /cw_identity_reconnect/);
+  assert.match(app, /state\.identity\.getAuthUrl\(\{ mode: "login", returnTo: returnUrl\.href \}\)/);
+  assert.match(app, /Your shared identity could not be restored\. Please sign in again\./);
+  assert.match(app, /clearIdentityReconnectMarker\(\)/);
+});
+
 test("idea forms bind submit handlers directly and recover protected mutations after Turnstile expiry",()=>{assert.ok(app.includes("function bindIdeaForms"));assert.ok(app.includes('createForm.addEventListener("submit", createIdea)'));assert.ok(app.includes('editForm.addEventListener("submit", saveIdea)'));assert.ok(app.includes("redirectForGate"));assert.ok(app.includes("resumePendingMutation"));assert.ok(app.includes("pendingMutationKey"));assert.ok(app.includes("redirectForIdentity"));assert.ok(app.includes("response.status === 401 && path.startsWith(\"/api/garden/\")"))});
 test("idea composer uses a distinct capture heading and a visibly labelled tags field",()=>{assert.ok(app.includes("Start with a thought"));assert.ok(app.includes("NEW IDEA"));assert.ok(app.includes('for="\' + tagInputId + \'">Tags</label>'))});
 test("breadcrumbs remain left-aligned and vertically centered while resource cards separate actions",()=>{assert.ok(css.includes(".breadcrumbs{justify-content:flex-start;text-align:left;align-items:center}"));assert.ok(css.includes(".breadcrumbs .crumb-type{font-size:.58rem"));assert.ok(css.includes(".resource-card ul{border-bottom:0"))});
@@ -101,4 +118,15 @@ test("AI-created and applied changes require a successful garden refresh before 
   assert.ok(applyAI.includes("The improved note was saved, but the workspace could not refresh"));
   assert.ok(buildTopic.includes("await loadGarden({ throwOnError: true })"));
   assert.ok(buildTopic.includes("The starter garden was created, but the workspace could not refresh"));
+});
+
+
+test("topic discovery shares the white AI output surface and standard AI error presentation", () => {
+  assert.match(app, /id="topic-results" class="topic-results ai-output" hidden aria-live="polite"/);
+  const discoverTopics = app.slice(app.indexOf("async function discoverTopics"), app.indexOf("async function buildTopic"));
+  assert.match(discoverTopics, /AI COULDN’T COMPLETE THIS/);
+  assert.match(discoverTopics, /data-action="discover-topics">Try again/);
+  assert.match(discoverTopics, /discoverButton\.disabled = true/);
+  assert.match(discoverTopics, /await api\("\/api\/ai\/topics"[\s\S]*?results = \$\("#topic-results"\)/);
+  assert.match(discoverTopics, /currentButton\.disabled = !state\.aiAvailable/);
 });

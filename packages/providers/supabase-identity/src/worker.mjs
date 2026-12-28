@@ -36,7 +36,7 @@ function providerError(error, stage, status, hostname, configurationHint = null,
     providerHost: hostname || null,
     ...(configurationHint ? { configurationHint } : {})
   });
-  logger.error?.("[supabase-identity-provider] access-token validation failed", diagnostic);
+  logger.error?.("[supabase-identity-provider] identity session verification failed", diagnostic);
   const wrapped = new Error("The identity provider could not validate the session.");
   wrapped.diagnostic = diagnostic;
   return wrapped;
