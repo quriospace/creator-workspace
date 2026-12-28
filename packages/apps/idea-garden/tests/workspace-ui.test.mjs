@@ -58,6 +58,13 @@ test("idea editor and AI panels use full available width",()=>{assert.ok(css.inc
 test("identity refresh is serialized and signed-out state is explicit",()=>{assert.ok(app.includes("identityRefreshing"));assert.ok(app.includes("Not signed in"))});
 
 
+test("registered users see why AI controls are unavailable instead of a silent disabled state", () => {
+  assert.match(app, /state\.aiStatusMessage = "AI is unavailable in this environment/);
+  assert.match(app, /AI availability check failed: " \+ error\.message/);
+  assert.match(app, /function aiStatusHint\(\)/);
+  assert.equal((app.match(/aiStatusHint\(\)/g) || []).length >= 4, true);
+});
+
 test("expired shared identity reconnects through Identity Hub and prevents redirect loops", () => {
   assert.match(app, /function reconnectExpiredIdentity\(\)/);
   assert.match(app, /if \(result\.expired\)[\s\S]*?reconnectExpiredIdentity\(\)/);
