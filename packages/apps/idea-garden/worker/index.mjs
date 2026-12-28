@@ -215,7 +215,8 @@ export function createWorker({ fetcher = fetch, capabilitiesFactory = createCapa
     return 500;
   }
   async function handleRequest(request, env, sessionContext) {
-      const url = new URL(request.url);   const capabilities = await getCapabilities(env);
+      const url = new URL(request.url);
+    const capabilities = await getCapabilities(env);
     if (url.pathname === "/health" && request.method === "GET") {
       const sourceCommit = typeof env.SOURCE_COMMIT === "string" && env.SOURCE_COMMIT ? env.SOURCE_COMMIT : null;
       return Response.json({ application: "idea-garden", status: "ok", sourceCommit, capabilities: capabilities.capabilities.map(item => item.id) }, { headers: { "cache-control": "no-store" } });
@@ -626,9 +627,19 @@ export function createWorker({ fetcher = fetch, capabilitiesFactory = createCapa
                 createdIdeas.push(rows[0]);
               }
             } catch {
-              await Promise.all(createdIdeas.map(idea => capabilities.invoke("data.delete", { table: "ideas", id: idea.id, userId: auth.userId }).catch(() => {})));
-              if (collection?.id) await capabilities.invoke("data.delete", { table: "collections", id: collection.id, userId: auth.userId }).catch(() => {});
-              return Response.json({ error: "The starter garden could not be saved completely. Cleanup was attempted; refresh the garden and check before retrying." }, { status: 503, headers: { "cache-control": "no-store" } });
+              const cleanupResults = await Promise.all(createdIdeas.map(idea =>
+                capabilities.invoke("data.delete", { table: "ideas", id: idea.id, userId: auth.userId }).then(() => true, () => false)
+              ));
+              if (collection?.id) {
+                cleanupResults.push(await capabilities.invoke("data.delete", {
+                  table: "collections", id: collection.id, userId: auth.userId
+                }).then(() => true, () => false));
+              }
+              const cleanupIncomplete = cleanupResults.some(result => !result);
+              const error = cleanupIncomplete
+                ? "The starter garden could not be saved completely. Cleanup was incomplete; partial data may remain. Refresh the garden and check before retrying."
+                : "The starter garden could not be saved completely. Cleanup completed; refresh the garden before retrying.";
+              return Response.json({ error }, { status: 503, headers: { "cache-control": "no-store" } });
             }
             return Response.json({ topic: { title, description }, collection, ideas: createdIdeas }, { status: 201, headers: { "cache-control": "no-store" } });
           }

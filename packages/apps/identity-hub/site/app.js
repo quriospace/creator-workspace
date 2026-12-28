@@ -198,6 +198,8 @@ async function initialize() {
     await clearSharedSession();
     setMessage("You have signed out of Creator Workspace.", "success");
     await returnToApplication();
+    appReady = true;
+    updateControls();
     return;
   }
 
