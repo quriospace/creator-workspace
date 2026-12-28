@@ -125,7 +125,7 @@ test("fails clearly when the provider cannot supply a refresh token", async () =
       getSession: async () => ({ accessToken: "access-token", user: { id: "same-user" } }),
       refreshSession: async () => null
     }),
-    /no refresh token/
+    /could not supply valid access and refresh tokens/
   );
 });
 
