@@ -71,11 +71,15 @@ test("the reusable workflow centralizes authorization, exact checkout, environme
 
 test("composite actions provide orchestration without a separate platform-script checkout", () => {
   const command = workflow();
-  for (const action of ["resolve-command", "prepare-workspaces", "create-report"]) {
+  for (const action of ["resolve-command", "prepare-workspaces"]) {
     assert.match(command, new RegExp("\\.github/actions/" + action + "@main"));
     assert.ok(source(".github/actions/" + action + "/action.yml").includes("using: composite"));
     assert.ok(source(".github/actions/" + action + "/index.mjs").length > 0);
   }
+  assert.ok(source(".github/actions/create-report/action.yml").includes("using: composite"));
+  assert.ok(source(".github/actions/create-report/index.mjs").length > 0);
+  assert.match(command, /Create command report from the caller revision/);
+  assert.match(command, /workspaces\/\$\{\{ needs\.resolve\.outputs\['repository-name'\] \}\}\/\.github\/actions\/create-report\/index\.mjs/);
   assert.match(source(".github/workflows/run-command.yml"), /\.github\/actions\/publish-report@main/);
   assert.doesNotMatch(command, /Check out workflow scripts|github\.job_workflow_sha|\.cw-platform|\.github\/scripts/);
   const preparation = source(".github/actions/prepare-workspaces/index.mjs");
@@ -208,8 +212,10 @@ test("GitHub tokens are confined to trusted resolution and publishing actions", 
   assert.match(source("packages/platform/registry/src/workspaces.mjs"), /discoverWorkspaceRoots/);
   assert.doesNotMatch(command, /secrets\.inherit/);
 });
-test("both command families use the same report action and publisher", () => {
-  assert.match(workflow(), /\.github\/actions\/create-report@main/);
+test("CW reports execute from the caller revision while npm uses the shared report action", () => {
+  assert.doesNotMatch(workflow(), /\.github\/actions\/create-report@main/);
+  assert.match(workflow(), /Create command report from the caller revision/);
+  assert.match(workflow(), /\.github\/actions\/create-report\/index\.mjs/);
   assert.match(npmWorkflow(), /\.github\/actions\/create-report@main/);
   assert.doesNotMatch(workflow(), /create-cw-report/);
   assert.doesNotMatch(npmWorkflow(), /create-cw-report/);
