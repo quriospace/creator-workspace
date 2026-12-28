@@ -180,17 +180,6 @@ export function createWorker({ fetcher = fetch, capabilitiesFactory = createCapa
           return Response.json({ error: "AI availability could not be checked." }, { status: 503, headers: { "cache-control": "no-store" } });
         }
       }
-      const turnstileConfig = applicationManifest.creatorWorkspaceApp.capabilities.turnstile.config || {};
-      const gate = createTurnstileGate({
-        applicationId: applicationManifest.creatorWorkspaceApp.id,
-        enabled: turnstileConfig.enabled !== false,
-        siteKey: env.TURNSTILE_SITE_KEY,
-        siteverifyConfigured: Boolean(env.TURNSTILE_SECRET_KEY),
-        sessionSecret: env.TURNSTILE_SESSION_SECRET,
-        verify: input => capabilities.invoke("turnstile.verify", input)
-      });
-      const securityResponse = await gate(request);
-      if (securityResponse) return securityResponse;
       if (url.pathname.startsWith("/api/ai/")) {
         if (request.method !== "POST") return Response.json({ error: "Method not allowed." }, { status: 405, headers: { "cache-control": "no-store" } });
         const auth = await requirePermanentUser(request, env, sessionContext);
