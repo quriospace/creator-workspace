@@ -252,7 +252,7 @@ export function createWorker({ fetcher = fetch, capabilitiesFactory = createCapa
             if (title.length < 3 || title.length > 70 || description.length < 20 || description.length > 180) {
               return Response.json({ error: "Choose a valid suggested topic before building a garden." }, { status: 400, headers: { "cache-control": "no-store" } });
             }
-            const request = {
+            const generationRequest = {
               messages: [
                 { role: "system", content: IDEA_GARDEN_SEED_PROMPT },
                 { role: "user", content: JSON.stringify({ selectedTopic: { title, description } }) }
@@ -261,7 +261,7 @@ export function createWorker({ fetcher = fetch, capabilitiesFactory = createCapa
             };
             let seed;
             try {
-              ({ value: seed } = await generateValidatedAI(capabilities, request, validateGardenSeed,
+              ({ value: seed } = await generateValidatedAI(capabilities, generationRequest, validateGardenSeed,
                 "Return exactly five distinct ideas and a 3-80 character collection name as compact valid JSON. Keep each note 20-500 characters. No markdown or commentary.", url.pathname));
             } catch { return Response.json({ error: "AI could not create a usable starter garden. Please choose another topic or try again." }, { status: 502, headers: { "cache-control": "no-store" } }); }
             let collection;

@@ -197,7 +197,7 @@ test("topic discovery identifies truncated and malformed model output without lo
   assert.deepEqual(warnings.map(([, details]) => details), [1, 2].map(attempt => ({
     route: "/api/ai/topics", attempt, reason: "invalid_json", finishReason: "length", outputLength: 11
   })));
-  assert.equal(JSON.stringify(warnings).includes("topics"), false);
+  assert.equal(JSON.stringify(warnings).includes('{"topics":['), false);
 });
 
 test("choosing a topic creates a user-owned collection and five starter ideas", async () => {
