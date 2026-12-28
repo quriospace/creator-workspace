@@ -37,7 +37,7 @@ function validateTopics(value) {
     const key = title.toLocaleLowerCase();
     if (title.length < 3 || description.length < 20 || seen.has(key)) continue;
     seen.add(key);
-    topics.push({ title: title.slice(0, 70), description: description.slice(0, 180) });
+    topics.push({ title: title.slice(0, 70), description: description.slice(0, 120) });
     if (topics.length === 6) break;
   }
   if (topics.length !== 6) throw Object.assign(new Error("Insufficient usable topics."), { reason: "insufficient_topics" });
@@ -237,7 +237,7 @@ export function createWorker({ fetcher = fetch, capabilitiesFactory = createCapa
             };
             try {
               const { value: topics } = await generateValidatedAI(capabilities, request, validateTopics,
-                "Return exactly six distinct usable topics as compact valid JSON. Titles must be 3-70 characters and descriptions 20-180 characters. Do not include markdown or commentary.", url.pathname);
+                "Return exactly six distinct usable topics as compact valid JSON. Titles must be 3-70 characters and descriptions 20-120 characters. Keep descriptions to one short sentence. Do not include markdown or commentary.", url.pathname);
               return Response.json({ topics }, { headers: { "cache-control": "no-store" } });
             } catch (error) {
               return Response.json({ error: error.finishReason === "length"

@@ -167,7 +167,7 @@ test("topic discovery is restricted to registered users and returns six validate
   assert.equal(response.status, 200);
   assert.equal((await response.json()).topics.length, 6);
   assert.match(generated[0].messages[0].content, /six fresh, varied, specific topics/);
-  assert.match(generated[0].messages[0].content, /one concise sentence of 20-180 characters/);
+  assert.match(generated[0].messages[0].content, /one short sentence of 20-120 characters/);
   assert.equal(generated[0].options.maxOutputTokens, 768);
 });
 
@@ -198,6 +198,32 @@ test("topic discovery identifies truncated and malformed model output without lo
     route: "/api/ai/topics", attempt, reason: "invalid_json", finishReason: "length", outputLength: 11
   })));
   assert.equal(JSON.stringify(warnings).includes('{"topics":['), false);
+});
+
+test("topic discovery recovers from a truncated first response within one request", async () => {
+  const generated = [];
+  const validTopics = JSON.stringify({ topics: Array.from({ length: 6 }, (_, index) => ({
+    title: "Topic " + (index + 1),
+    description: "A concise and distinct direction for a useful idea garden."
+  })) });
+  const app = createTestApp(async (service, input) => {
+    if (service === "ai.status") return { available: true };
+    if (service === "ai.generate") {
+      generated.push(input);
+      return generated.length === 1
+        ? { text: "{\\"topics\\":[", finishReason: "length" }
+        : { text: validTopics, finishReason: "stop" };
+    }
+    throw new Error("Unexpected service: " + service);
+  });
+  const cookie = await gateCookie(app);
+  const response = await app.fetch(new Request("https://example.test/api/ai/topics", {
+    method: "POST", headers: { cookie: cookie + "; cw_identity=registered" }
+  }), identityEnvironment(false));
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).topics.length, 6);
+  assert.equal(generated.length, 2);
+  assert.match(generated[1].messages.at(-1).content, /descriptions 20-120 characters/);
 });
 
 test("choosing a topic creates a user-owned collection and five starter ideas", async () => {
