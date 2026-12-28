@@ -16,5 +16,5 @@ test("Idea Garden AI enablement is fixed by deployment profile, not deploy envir
   for (const profile of Object.values(manifest.creatorWorkspaceApp.deployment.profiles)) {
     assert.equal(profile.runtimeBindings.variables.includes("AI_ENABLED"), false);
   }
-  assert.doesNotMatch(workflow, /^\\s*AI_ENABLED:/m);
+  assert.doesNotMatch(workflow, /^\s*AI_ENABLED:/m);
 });
