@@ -381,17 +381,15 @@ test("idea updates can move an idea only into a collection owned by the same ide
   assert.equal(calls[2].input.userId, "11111111-1111-4111-8111-111111111111");
 });
 
-test("topic discovery repairs an incomplete list and accepts descriptions up to the build limit", async () => {
+test("topic discovery returns six plain-text suggestions in a single model call", async () => {
   let calls = 0;
   const app = createTestApp(async service => {
     if (service === "ai.status") return { available: true };
     if (service === "ai.generate") {
       calls += 1;
-      const topics = Array.from({ length: calls === 1 ? 5 : 6 }, (_, index) => ({
-        title: "Recovered topic " + (index + 1),
-        description: "A distinct and useful topic description that comfortably fits the topic selection limit " + (calls === 2 && index === 0 ? "with additional context ".repeat(3) : "")
-      }));
-      return { text: JSON.stringify({ topics }) };
+      return { text: Array.from({ length: 6 }, (_, index) =>
+        "Recovered topic " + (index + 1) + " — A distinct and useful topic description that comfortably fits the discovery limit."
+      ).join("\n") };
     }
     throw new Error("Unexpected service: " + service);
   });
@@ -402,8 +400,8 @@ test("topic discovery repairs an incomplete list and accepts descriptions up to 
   assert.equal(response.status, 200);
   const topics = (await response.json()).topics;
   assert.equal(topics.length, 6);
-  assert.equal(calls, 2);
-  assert.ok(topics.every(topic => topic.description.length <= 180));
+  assert.equal(calls, 1);
+  assert.ok(topics.every(topic => topic.description.length >= 20 && topic.description.length <= 120));
 });
 test("transient AI provider failures retry once for plain-text actions", async () => {
   let calls = 0;
