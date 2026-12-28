@@ -202,6 +202,7 @@ test("topic discovery identifies truncated and malformed model output without lo
 
 test("topic discovery recovers from a truncated first response within one request", async () => {
   const generated = [];
+  const truncatedResponse = JSON.stringify({ topics: [] }).slice(0, 11);
   const validTopics = JSON.stringify({ topics: Array.from({ length: 6 }, (_, index) => ({
     title: "Topic " + (index + 1),
     description: "A concise and distinct direction for a useful idea garden."
@@ -211,7 +212,7 @@ test("topic discovery recovers from a truncated first response within one reques
     if (service === "ai.generate") {
       generated.push(input);
       return generated.length === 1
-        ? { text: JSON.stringify({ topics: [] }).slice(0, 11), finishReason: "length" }
+        ? { text: truncatedResponse, finishReason: "length" }
         : { text: validTopics, finishReason: "stop" };
     }
     throw new Error("Unexpected service: " + service);
@@ -223,7 +224,10 @@ test("topic discovery recovers from a truncated first response within one reques
   assert.equal(response.status, 200);
   assert.equal((await response.json()).topics.length, 6);
   assert.equal(generated.length, 2);
-  assert.match(generated[1].messages.at(-1).content, /descriptions 20-120 characters/);
+  assert.deepEqual(generated[1].messages.map(message => message.role), ["system", "user", "assistant", "user"]);
+  assert.equal(generated[1].messages[2].content, truncatedResponse);
+  assert.match(generated[1].messages[3].content, /descriptions 20-120 characters/);
+  assert.ok(generated[0].messages[0].content.includes('{"topics":[{"title":"...","description":"..."}]}'));
 });
 
 test("choosing a topic creates a user-owned collection and five starter ideas", async () => {

@@ -58,7 +58,11 @@ async function generateValidatedAI(capabilities, request, validate, repairInstru
   for (let attempt = 1; attempt <= 2; attempt += 1) {
     const attemptRequest = attempt === 1 ? request : {
       ...request,
-      messages: [...request.messages, { role: "user", content: repairInstruction }]
+      messages: [
+        ...request.messages,
+        ...(lastResult?.text ? [{ role: "assistant", content: lastResult.text }] : []),
+        { role: "user", content: repairInstruction }
+      ]
     };
     const result = await generateAI(capabilities, attemptRequest);
     try {

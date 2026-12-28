@@ -126,4 +126,7 @@ test("topic discovery shares the white AI output surface and standard AI error p
   const discoverTopics = app.slice(app.indexOf("async function discoverTopics"), app.indexOf("async function buildTopic"));
   assert.match(discoverTopics, /AI COULDN’T COMPLETE THIS/);
   assert.match(discoverTopics, /data-action="discover-topics">Try again/);
+  assert.match(discoverTopics, /discoverButton\.disabled = true/);
+  assert.match(discoverTopics, /await api\("\/api\/ai\/topics"[\s\S]*?results = \$\("#topic-results"\)/);
+  assert.match(discoverTopics, /currentButton\.disabled = !state\.aiAvailable/);
 });

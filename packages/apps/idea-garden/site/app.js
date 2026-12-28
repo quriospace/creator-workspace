@@ -548,14 +548,38 @@ async function applyAI(button) {
 async function discoverTopics() {
   if (!state.aiAvailable || state.aiBusy) return;
   state.aiBusy = true;
-  const results = $("#topic-results");
-  results.hidden = false;
-  results.innerHTML = aiLoadingMarkup("FINDING FRESH DIRECTIONS");
+  const discoverButton = page.querySelector('[data-action="discover-topics"]');
+  if (discoverButton) {
+    discoverButton.disabled = true;
+    discoverButton.setAttribute("aria-busy", "true");
+    discoverButton.textContent = "Finding topics…";
+  }
+  let results = $("#topic-results");
+  if (results) {
+    results.hidden = false;
+    results.innerHTML = aiLoadingMarkup("FINDING FRESH DIRECTIONS");
+  }
   try {
     const result = await api("/api/ai/topics", { method: "POST" });
+    results = $("#topic-results");
+    if (!results) return;
+    results.hidden = false;
     results.innerHTML = '<div class="section-heading"><div><p class="eyebrow">SIX NEW PATHS</p><h2>What catches your curiosity?</h2><p>Choose a direction to create a collection and five starter ideas.</p></div></div><div class="topic-grid">' + result.topics.map((topic,index) => '<article class="topic-card"><span class="topic-index">0' + (index+1) + '</span><h3>' + esc(topic.title) + '</h3><p>' + esc(topic.description) + '</p><button class="button button-secondary" data-action="build-topic" data-title="' + esc(topic.title) + '" data-description="' + esc(topic.description) + '">Build this garden →</button></article>').join("") + '</div>';
-  } catch (error) { results.innerHTML = '<div class="ai-output-head"><span class="eyebrow">AI COULDN’T COMPLETE THIS</span></div><p>' + esc(error.message) + '</p><button class="button button-secondary" data-action="discover-topics">Try again</button>'; }
-  finally { state.aiBusy = false; }
+  } catch (error) {
+    results = $("#topic-results");
+    if (results) {
+      results.hidden = false;
+      results.innerHTML = '<div class="ai-output-head"><span class="eyebrow">AI COULDN’T COMPLETE THIS</span></div><p>' + esc(error.message) + '</p><button class="button button-secondary" data-action="discover-topics">Try again</button>';
+    }
+  } finally {
+    state.aiBusy = false;
+    const currentButton = page.querySelector('[data-action="discover-topics"]');
+    if (currentButton) {
+      currentButton.disabled = !state.aiAvailable;
+      currentButton.removeAttribute("aria-busy");
+      currentButton.innerHTML = 'Discover topics <span>→</span>';
+    }
+  }
 }
 async function buildTopic(button) {
   const topic = { title: button.dataset.title, description: button.dataset.description };
