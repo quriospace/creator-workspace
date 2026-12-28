@@ -158,9 +158,17 @@ export function createWorker({ fetcher = fetch, capabilitiesFactory = createCapa
         return Response.json({ application: "idea-garden", status: "ok", sourceCommit, capabilities: capabilities.capabilities.map(item => item.id) }, { headers: { "cache-control": "no-store" } });
       }
       if (url.pathname === "/api/identity/session") return handleIdentitySession(request, env);
-      // Availability is a read-only capability check. Keep it independent of the
-      // Turnstile challenge so an expired gate cannot make enabled AI look disabled.
-      // It still requires a freshly verified, permanent shared identity.
+      const turnstileConfig = applicationManifest.creatorWorkspaceApp.capabilities.turnstile.config || {};
+      const gate = createTurnstileGate({
+        applicationId: applicationManifest.creatorWorkspaceApp.id,
+        enabled: turnstileConfig.enabled !== false,
+        siteKey: env.TURNSTILE_SITE_KEY,
+        siteverifyConfigured: Boolean(env.TURNSTILE_SECRET_KEY),
+        sessionSecret: env.TURNSTILE_SESSION_SECRET,
+        verify: input => capabilities.invoke("turnstile.verify", input)
+      });
+      const securityResponse = await gate(request);
+      if (securityResponse) return securityResponse;
       if (url.pathname === "/api/ai/status" && request.method !== "GET") return Response.json({ error: "Method not allowed." }, { status: 405, headers: { allow: "GET", "cache-control": "no-store" } });
       if (url.pathname === "/api/ai/status" && request.method === "GET") {
         const auth = await requirePermanentUser(request, env, sessionContext);

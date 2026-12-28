@@ -35,8 +35,7 @@ The browser sends only the selected topic fields or an action and record ID; it 
 
 ## Access and security
 
-- AI generation routes are protected by the shared Turnstile gate and a fresh Identity Hub session check.
-- The read-only `/api/ai/status` availability check does not require a Turnstile cookie, so an expired access challenge cannot make enabled AI appear disabled in the UI. It still requires a freshly verified permanent shared identity.
+- Every `/api/ai/*` route is protected by the shared Turnstile gate and a fresh Identity Hub session check.
 - AI requires a permanent account: the verified Hub profile must contain a string user ID and `isAnonymous === false`. Missing or ambiguous account state is denied. Guest identities and unauthenticated visitors cannot call the AI endpoints.
 - The check is enforced in the Worker, not merely by hiding controls in the browser.
 - AI routes use the trusted user ID for all database reads. A client-supplied user ID is never accepted.
@@ -46,7 +45,7 @@ The browser sends only the selected topic fields or an action and record ID; it 
 
 ## Environments and operating limits
 
-- The command workflow sets `AI_ENABLED=true` for Development Preview deployments and `AI_ENABLED=false` for Production deployments; both profiles bind the native Workers AI service.
+- AI availability is controlled by the deployment environment's `AI_ENABLED` setting; the Worker uses the native Workers AI binding.
 - Production defaults `AI_ENABLED=false`; do not set it to `true` for Production without a separate review and explicit rollout decision.
 - This initial demonstration does not implement per-user rate limiting, usage accounting, aggregate spend controls or an operator kill switch. Turnstile and request-size limits are not cost controls. Keep the feature limited to the authenticated Development Preview while these controls are absent. Do not broadly enable or publish AI access until those controls are designed and implemented.
 - Workers AI usage and account limits are subject to the Cloudflare account's current plan and pricing. Review current Cloudflare limits and pricing before enabling any additional environment.
