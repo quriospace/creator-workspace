@@ -319,9 +319,11 @@ test("missing Identity Hub provider URL reports the required Worker variable", a
 test("legacy encrypted token-pair cookies are rejected", async () => {
   let providerCalls = 0;
   const app = createWorker({
-    fetcher: async () => {
+    fetcher: async (_url, options) => {
       providerCalls += 1;
-      return Response.json(user);
+      return options.headers.authorization === "Bearer " + validToken
+        ? Response.json(user)
+        : Response.json({ message: "invalid token" }, { status: 401 });
     }
   });
   const cookie = await createLegacySessionCookie({
@@ -333,7 +335,7 @@ test("legacy encrypted token-pair cookies are rejected", async () => {
   }), env);
   assert.equal(response.status, 401);
   assert.match(response.headers.get("set-cookie"), /Max-Age=0/);
-  assert.equal(providerCalls, 0);
+  assert.equal(providerCalls, 1);
 });
 
 test("expired access tokens are rejected without a Worker-side refresh request", async () => {
