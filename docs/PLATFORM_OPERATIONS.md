@@ -147,8 +147,12 @@ is not rotated or pruned automatically.
 
 The sibling `.creator-workspace/artifact.json` is different: each successful build replaces it with
 a manifest containing hashes for the built `dist/` files and declared deployment source files.
-Deployment verifies those hashes and the source revision against this manifest before invoking the
-provider.
+Deployment verifies those hashes and the source revision recorded in the manifest before invoking the
+provider. CI supplies its already-resolved checkout SHA. For local commands, the platform resolves the
+Git revision from the selected application\u2019s owning repository, not the consumer workspace root. If
+that checkout has no Git metadata, the revision remains null; `SOURCE_COMMIT` is optional observability
+metadata and does not block deployment. Other declared runtime variables and all declared runtime
+secrets remain mandatory.
 
 ## Root project commands
 
@@ -176,7 +180,7 @@ npm run deploy:identity-hub
   they should complete substantially faster than a real deployment.
 - Each deployment command invokes `cw workflow deploy` for only the selected app's Preview `prepare
   -> deploy -> live verify` workflow. The Preview profile and `.env.preview` file are explicit in
-  the corresponding script; `SOURCE_COMMIT` is pinned before execution.
+  the corresponding script; the platform resolves source provenance for the selected app.
 - The Cloudflare provider validates declared runtime secrets before deployment, writes them to a
   short-lived owner-only JSON file, and passes it to the same `wrangler deploy` command through
   `--secrets-file`. Wrangler uploads the Worker version and its secrets together, producing one

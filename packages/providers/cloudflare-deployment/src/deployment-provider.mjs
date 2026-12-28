@@ -224,12 +224,13 @@ export async function createDeploymentProvider({ wranglerEntry, run } = {}) {
       if (new Set([...variables, ...secrets]).size !== variables.length + secrets.length) {
         throw new Error("Cloudflare runtime binding names must be unique.");
       }
-      const resolvedVariables = variables.map(name => {
+      const resolvedVariables = variables.flatMap(name => {
         const value = name === "SOURCE_COMMIT" ? (sourceCommit || environment.SOURCE_COMMIT) : name === "APP_ID" ? application.id : environment[name];
+        if ((typeof value !== "string" || !value) && name === "SOURCE_COMMIT") return [];
         if (typeof value !== "string" || !value) {
           throw new Error("Cloudflare deployment requires runtime variable " + name + ".");
         }
-        return [name, value];
+        return [[name, value]];
       });
       const resolvedSecrets = secrets.map(name => {
         const value = environment[name];

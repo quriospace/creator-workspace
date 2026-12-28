@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { lstat, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -77,19 +76,6 @@ export function createTestEnvironment(environment = process.env) {
     .map(name => [name, environment[name]]));
   safe.NODE_ENV = "test";
   return safe;
-}
-
-export function resolveSourceCommit(environment = process.env, workspaceRoot = ROOT, execute = spawnSync) {
-  if (environment.SOURCE_COMMIT) return environment.SOURCE_COMMIT;
-  if (environment.GITHUB_SHA) return environment.GITHUB_SHA;
-  const result = execute("git", ["rev-parse", "HEAD"], {
-    cwd: workspaceRoot,
-    encoding: "utf8"
-  });
-  if (result.error || result.status !== 0 || !result.stdout?.trim()) {
-    throw new Error("Could not resolve the source revision for the Preview operation.");
-  }
-  return result.stdout.trim();
 }
 
 async function directoryNames(directory) {
