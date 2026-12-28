@@ -9,7 +9,7 @@
     <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" defer></script>
     <script type="module" src="/app.js?v=shared-session-access-v2"></script>
   </head>
-  <body>
+  <body aria-busy="true">
     <main class="shell">
       <header>
         <p class="eyebrow">One identity across your workspace</p>
@@ -25,7 +25,7 @@
           </div>
           <div class="account-actions">
             <a id="go-to-app" class="quiet-button" href="#" hidden>Go to app</a>
-            <button id="sign-out" class="quiet-button" type="button" hidden>Sign out</button>
+            <button disabled id="sign-out" class="quiet-button" type="button" hidden>Sign out</button>
           </div>
         </div>
         <section id="account-panel" class="account-panel" hidden>
@@ -40,9 +40,9 @@
         </section>
         <div id="captcha" class="captcha"></div>
         <nav class="tabs" aria-label="Identity options">
-          <button type="button" data-mode="anonymous">Continue as guest</button>
-          <button type="button" data-mode="signup">Create account</button>
-          <button type="button" data-mode="login">Log in</button>
+          <button disabled type="button" data-mode="anonymous">Continue as guest</button>
+          <button disabled type="button" data-mode="signup">Create account</button>
+          <button disabled type="button" data-mode="login">Log in</button>
         </nav>
         <form id="signup-form" hidden>
           <h3>Create your account</h3>
@@ -50,7 +50,7 @@
           <input id="signup-email" type="email" autocomplete="email" required>
           <label for="signup-password">Password</label>
           <input id="signup-password" type="password" autocomplete="new-password" minlength="8" required>
-          <button type="submit">Create account</button>
+          <button disabled type="submit">Create account</button>
         </form>
         <form id="login-form" hidden>
           <h3>Welcome back</h3>
@@ -58,35 +58,35 @@
           <input id="login-email" type="email" autocomplete="email" required>
           <label for="login-password">Password</label>
           <input id="login-password" type="password" autocomplete="current-password" required>
-          <button type="submit">Log in</button>
-          <button id="forgot-password" class="text-button" type="button">Forgot password?</button>
+          <button disabled type="submit">Log in</button>
+          <button disabled id="forgot-password" class="text-button" type="button">Forgot password?</button>
         </form>
         <form id="upgrade-form" hidden>
           <h3>Keep your guest identity</h3>
           <p>Add an email address to this guest identity. After you confirm it, you will choose a password. Your existing ideas and identity stay with the same account.</p>
           <label for="upgrade-email">Email</label>
           <input id="upgrade-email" type="email" autocomplete="email" required>
-          <button type="submit">Save account details</button>
+          <button disabled type="submit">Save account details</button>
         </form>
         <form id="upgrade-password-form" hidden>
           <h3>Add a password (optional)</h3>
           <p>Your email is confirmed and your guest identity is now permanent. If you already chose a password during an earlier attempt, you do not need to set it again. Otherwise, choose one now.</p>
           <label for="upgrade-new-password">Password</label>
           <input id="upgrade-new-password" type="password" autocomplete="new-password" minlength="8" required>
-          <button type="submit">Set password</button>
-          <button id="skip-password-setup" class="text-button" type="button">Skip — I already have a password</button>
+          <button disabled type="submit">Set password</button>
+          <button disabled id="skip-password-setup" class="text-button" type="button">Skip — I already have a password</button>
         </form>
         <form id="recovery-form" hidden>
           <h3>Choose a new password</h3>
           <label for="new-password">New password</label>
           <input id="new-password" type="password" autocomplete="new-password" minlength="8" required>
-          <button type="submit">Update password</button>
+          <button disabled type="submit">Update password</button>
         </form>
         <form id="reset-form" hidden>
           <h3>Reset your password</h3>
           <label for="reset-email">Email</label>
           <input id="reset-email" type="email" autocomplete="email" required>
-          <button type="submit">Send reset link</button>
+          <button disabled type="submit">Send reset link</button>
         </form>
         <p id="message" class="message" role="status" aria-live="polite">Complete the security check before continuing.</p>
         <p id="return-note" class="return-note" hidden>After authentication, you'll return to the app that brought you here.</p>

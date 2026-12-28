@@ -108,3 +108,6 @@ The Identity Hub emits content-free reason codes when a shared session cannot be
 ## Identity Hub asset cache contract
 
 The Identity Hub page and its application JavaScript are served with `Cache-Control: no-store`. Use a versioned application-script URL when changing the shared-session contract. The shared-cookie format is access-token-only; there is no legacy token-pair compatibility path.
+
+
+The Hub keeps its interactive controls disabled while configuration, the approved return URL, and the Supabase initial browser session are being resolved. Controls become available only after the initial session has been processed and the current shared-session publication or clearing operation has completed. If initialization fails, controls remain disabled rather than exposing actions against an unready identity state.

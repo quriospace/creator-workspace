@@ -58,3 +58,8 @@ Idea creation resolves the submitted element to an actual form before reading `F
 ## Idea detail actions
 
 The Idea page keeps its edit form focused on editing and saving. The destructive Delete idea action is in the page header, separated visually from the edit card. The header and editor have breathing room, and applying an AI-improved note exposes a disabled Applying spinner state until the request completes.
+
+
+### Starter-garden persistence
+
+Starter-garden creation writes the collection and its five ideas as separate database operations. If a write fails, the Worker attempts best-effort compensating deletes for rows already created. This is not an atomic transaction: if cleanup also fails, partial data may remain. The API reports that possibility so users can refresh and inspect the garden before retrying. Strict all-or-nothing persistence would require a database transaction or RPC and is not currently part of this application contract.

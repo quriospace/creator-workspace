@@ -249,7 +249,7 @@ test("choosing a topic creates a user-owned collection and five starter ideas", 
   assert.match(calls.find(call => call.service === "ai.generate").input.messages[0].content, /starter idea garden/);
 });
 
-test("failed starter-garden persistence rolls back created rows", async () => {
+test("failed starter-garden persistence attempts compensating cleanup", async () => {
   const deleted = [];
   let ideaNumber = 0;
   const app = createTestApp(async (service, input) => {
@@ -278,6 +278,39 @@ test("failed starter-garden persistence rolls back created rows", async () => {
   assert.equal(deleted.length, 2);
   assert.ok(deleted.some(item => item.table === "ideas"));
   assert.ok(deleted.some(item => item.table === "collections"));
+});
+
+test("starter-garden failure reports possible partial data when compensating cleanup also fails", async () => {
+  const attemptedDeletes = [];
+  let ideaNumber = 0;
+  const app = createTestApp(async (service, input) => {
+    if (service === "ai.status") return { available: true };
+    if (service === "ai.generate") return { text: JSON.stringify({
+      collectionName: "Community experiments",
+      ideas: Array.from({ length: 5 }, (_, index) => ({
+        title: "Experiment " + (index + 1), note: "A practical experiment that can be explored with a small group."
+      }))
+    }) };
+    if (service === "data.insert" && input.table === "collections") return [{ id: "collection-partial", name: input.values.name }];
+    if (service === "data.insert" && input.table === "ideas") {
+      ideaNumber += 1;
+      if (ideaNumber === 2) throw new Error("database unavailable");
+      return [{ id: "idea-partial", ...input.values }];
+    }
+    if (service === "data.delete") {
+      attemptedDeletes.push(input);
+      throw new Error("cleanup unavailable");
+    }
+    throw new Error("Unexpected service: " + service);
+  });
+  const cookie = await gateCookie(app);
+  const response = await app.fetch(new Request("https://example.test/api/ai/topics/build", {
+    method: "POST", headers: { cookie: cookie + "; cw_identity=registered", "content-type": "application/json" },
+    body: JSON.stringify({ topic: { title: "Community experiments", description: "Small collaborative experiments to improve everyday life." } })
+  }), identityEnvironment(false));
+  assert.equal(response.status, 503);
+  assert.match((await response.json()).error, /partial data may remain/i);
+  assert.equal(attemptedDeletes.length, 2);
 });
 
 test("collection rename updates only the authenticated user's collection", async () => {

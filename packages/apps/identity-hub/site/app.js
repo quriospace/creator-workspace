@@ -33,7 +33,14 @@ let redirecting = false;
 let sessionFlow;
 let approvedReturnUrl = null;
 let upgradePending = false;
+let appReady = false;
+let authBusy = false;
 const goToAppLink = document.querySelector("#go-to-app");
+
+function updateControls() {
+  for (const button of document.querySelectorAll("button")) button.disabled = !appReady || authBusy;
+  document.body.dataset.ready = String(appReady);
+}
 
 function setMessage(value, kind = "info") {
   message.textContent = value;
@@ -173,9 +180,15 @@ async function initialize() {
   // Subscribe only after the return URL is validated. Supabase emits
   // INITIAL_SESSION for an already-authenticated browser; that session must
   // be published and the user returned to the requesting app as well.
+  let resolveInitialAuthState;
+  const initialAuthState = new Promise(resolve => { resolveInitialAuthState = resolve; });
   identity.onAuthStateChange((event, session) => {
-    queueMicrotask(() => sessionFlow.handleAuthStateChange(event, session));
+    queueMicrotask(async () => {
+      await sessionFlow.handleAuthStateChange(event, session);
+      if (event === "INITIAL_SESSION") resolveInitialAuthState();
+    });
   });
+  await initialAuthState;
 
   const session = await identity.getSession();
   renderUser(session?.user || null);
@@ -236,9 +249,13 @@ async function initialize() {
   returnNote.textContent = ["account", "upgrade", "upgrade-pending", "upgrade-password"].includes(requestedMode)
     ? "Your app is ready when you are. Use Go to app whenever you want to return."
     : "After authentication, you will return to the app that brought you here.";
+  appReady = true;
+  updateControls();
 }
 
 async function runAuth(operation, successMessage, { captcha = true } = {}) {
+  authBusy = true;
+  updateControls();
   setMessage("Working…");
   try {
     const result = await operation(captcha ? takeCaptcha() : null);
@@ -253,6 +270,9 @@ async function runAuth(operation, successMessage, { captcha = true } = {}) {
     } else setMessage(successMessage, "success");
   } catch (error) {
     setMessage(error instanceof Error ? error.message : "The identity request failed.", "error");
+  } finally {
+    authBusy = false;
+    updateControls();
   }
 }
 
@@ -352,7 +372,8 @@ document.querySelector("#recovery-form").addEventListener("submit", event => {
 });
 
 signOutButton.addEventListener("click", async () => {
-  signOutButton.disabled = true;
+  authBusy = true;
+  updateControls();
   try {
     await identity.signOut();
     await clearSharedSession();
@@ -362,7 +383,8 @@ signOutButton.addEventListener("click", async () => {
   } catch (error) {
     setMessage(error instanceof Error ? error.message : "Unable to sign out.", "error");
   } finally {
-    signOutButton.disabled = false;
+    authBusy = false;
+    updateControls();
   }
 });
 
@@ -372,4 +394,8 @@ document.querySelector("[data-mode='anonymous']").addEventListener("click", () =
 
 initialize().catch(error => {
   setMessage(error instanceof Error ? error.message : "Unable to initialize identity.", "error");
+  appReady = false;
+  updateControls();
 });
+
+updateControls();
