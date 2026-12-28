@@ -9,7 +9,7 @@ const confirmDialog = $("#confirm-dialog");
 const dialogForm = $("#resource-dialog-form");
 const dialogName = $("#dialog-name");
 const dialogError = $("#dialog-error");
-const state = { identity: null, user: null, garden: { collections: [], ideas: [], tags: [], links: [] }, aiAvailable: false, aiBusy: false, pendingAI: null, dialogAction: null, confirmResolve: null, identityRefreshing: false, pendingMutationRunning: false, gateRedirecting: false, identityRedirecting: false, toastTimer: null };
+const state = { identity: null, user: null, garden: { collections: [], ideas: [], tags: [], links: [] }, aiAvailable: false, aiStatusMessage: "", aiBusy: false, pendingAI: null, dialogAction: null, confirmResolve: null, identityRefreshing: false, pendingMutationRunning: false, gateRedirecting: false, identityRedirecting: false, toastTimer: null };
 const pendingMutationKey = "idea-garden:pending-mutation:v1";
 const identityReconnectParam = "cw_identity_reconnect";
 const route = () => {
@@ -175,7 +175,7 @@ function renderHome() {
     '<section class="metric-strip"><div><strong>' + collections.length + '</strong><span>Collections</span></div><div><strong>' + state.garden.ideas.length + '</strong><span>Ideas planted</span></div><div><strong>' + collections.filter(item => ideasFor(item.id).length).length + '</strong><span>Growing spaces</span></div></section>' +
     '<section class="section-block"><div class="section-heading"><div><p class="eyebrow">YOUR THINKING SPACES</p><h2>Collections</h2><p>Each collection is a focused space for a line of thought.</p></div><button class="button button-secondary" data-action="new-collection">＋ New collection</button></div>' +
     (collections.length ? '<div class="collection-grid">' + collections.map(collectionCard).join("") + '</div>' : '<div class="empty-panel"><span class="empty-illustration">✳</span><h3>Start with a collection</h3><p>Give a subject its own space. You can add ideas one at a time or ask AI to help you get started.</p><button class="button button-primary" data-action="new-collection">Create your first collection →</button></div>') + '</section>' +
-    '<section class="discovery-panel"><div class="discovery-copy"><p class="eyebrow">A LITTLE CREATIVE SERENDIPITY</p><h2>Not sure what to explore?</h2><p>Discover six unexpected topics. Choose one and AI will build a collection with five starter ideas for you.</p><p class="ai-note">' + (registered ? 'AI suggestions are generated on request and are never saved until you choose to build.' : 'Topic discovery is available to registered accounts. Your manual workspace remains available as a guest.') + '</p></div><div class="discovery-action"><span class="sparkle">✧</span><button class="button button-primary" data-action="discover-topics" ' + (!registered || !state.aiAvailable || state.aiBusy ? 'disabled' : '') + '>Discover topics <span>→</span></button></div></section>' +
+    '<section class="discovery-panel"><div class="discovery-copy"><p class="eyebrow">A LITTLE CREATIVE SERENDIPITY</p><h2>Not sure what to explore?</h2><p>Discover six unexpected topics. Choose one and AI will build a collection with five starter ideas for you.</p><p class="ai-note">' + (registered ? 'AI suggestions are generated on request and are never saved until you choose to build.' : 'Topic discovery is available to registered accounts. Your manual workspace remains available as a guest.') + (registered ? aiStatusHint() : '') + '</p></div><div class="discovery-action"><span class="sparkle">✧</span><button class="button button-primary" data-action="discover-topics" ' + (!registered || !state.aiAvailable || state.aiBusy ? 'disabled' : '') + '>Discover topics <span>→</span></button></div></section>' +
     '<section id="topic-results" class="topic-results ai-output" hidden aria-live="polite"></section>';
 }
 function renderCollection(id) {
@@ -188,7 +188,7 @@ function renderCollection(id) {
     '<section class="section-block">' + ideaComposer({}) +
     '<div class="section-heading ideas-section-heading"><div><p class="eyebrow">IN THIS COLLECTION</p><h2>Ideas in this collection</h2><p>Open an idea to continue developing it.</p></div><span class="count-pill">' + ideas.length + ' TOTAL</span></div>' +
     (ideas.length ? '<div class="idea-grid">' + ideas.map(ideaCard).join("") + '</div>' : '<div class="empty-panel compact-empty"><h3>A fresh page</h3><p>Your first idea will appear here. You can also generate a starting set with AI.</p></div>') + '</section>' +
-    '<section class="collection-ai-panel"><div><p class="eyebrow">THINK WITH AI</p><h2>Find the next thread.</h2><p>Generate new ideas to expand this collection, or step back and see what connects.</p><p class="ai-note">' + (registered ? 'AI works with this collection’s content and saves generated ideas only to this collection.' : 'AI actions are available to registered accounts.') + '</p></div><div class="ai-action-stack"><button class="button button-primary" data-action="generate-ideas" data-id="' + esc(id) + '" ' + (!registered || !state.aiAvailable || state.aiBusy ? 'disabled' : '') + '>✧ Generate ideas</button><button class="button button-secondary" data-action="summarize" data-id="' + esc(id) + '" ' + (!registered || !state.aiAvailable || state.aiBusy || !ideas.length ? 'disabled' : '') + '>Summarise collection</button></div></section><section id="collection-ai-result" class="ai-output" hidden aria-live="polite"></section>';
+    '<section class="collection-ai-panel"><div><p class="eyebrow">THINK WITH AI</p><h2>Find the next thread.</h2><p>Generate new ideas to expand this collection, or step back and see what connects.</p><p class="ai-note">' + (registered ? 'AI works with this collection’s content and saves generated ideas only to this collection.' : 'AI actions are available to registered accounts.') + (registered ? aiStatusHint() : '') + '</p></div><div class="ai-action-stack"><button class="button button-primary" data-action="generate-ideas" data-id="' + esc(id) + '" ' + (!registered || !state.aiAvailable || state.aiBusy ? 'disabled' : '') + '>✧ Generate ideas</button><button class="button button-secondary" data-action="summarize" data-id="' + esc(id) + '" ' + (!registered || !state.aiAvailable || state.aiBusy || !ideas.length ? 'disabled' : '') + '>Summarise collection</button></div></section><section id="collection-ai-result" class="ai-output" hidden aria-live="polite"></section>';
 }
 function renderIdea(id) {
   const idea = ideaById(id);
@@ -198,7 +198,7 @@ function renderIdea(id) {
   page.innerHTML = breadcrumbs([{label:"Home",href:"#/"},{type:"COLLECTION",label:collection?.name || "Collection",href:collection ? "#/collections/" + encodeURIComponent(collection.id) : "#/"},{type:"IDEA",label:idea.title}]) +
     '<section class="resource-hero"><div class="resource-icon idea-detail-icon">✳</div><div class="resource-title"><p class="eyebrow">IDEA</p><h1>' + esc(idea.title) + '</h1><p>' + (collection ? 'In ' + esc(collection.name) + ' · ' : '') + 'Planted ' + new Date(idea.created_at).toLocaleDateString() + '</p></div><div class="resource-actions"><button class="button button-quiet danger-text" data-action="delete-idea" data-id="' + esc(id) + '">Delete idea</button></div></section>' +
     '<section class="idea-detail">' + ideaComposer({ editing: true, idea }) + '</section>' +
-    '<section class="idea-ai-panel"><div class="idea-ai-heading"><p class="eyebrow">DEVELOP THE THOUGHT</p><h2>Where could this go?</h2><p>Use AI as a creative collaborator. Your original idea stays untouched until you apply an improvement.</p></div><div class="ai-action-row"><button class="button button-primary" data-action="improve" data-id="' + esc(id) + '" ' + (!registered || !state.aiAvailable || state.aiBusy ? 'disabled' : '') + '>✧ Improve idea</button><button class="button button-secondary" data-action="explore" data-id="' + esc(id) + '" ' + (!registered || !state.aiAvailable || state.aiBusy ? 'disabled' : '') + '>Explore directions</button></div><p class="ai-note">' + (registered ? 'AI suggestions are generated on demand and are not stored as conversation history.' : 'AI actions are available to registered accounts.') + '</p></section><section id="idea-ai-result" class="ai-output" hidden aria-live="polite"></section>';
+    '<section class="idea-ai-panel"><div class="idea-ai-heading"><p class="eyebrow">DEVELOP THE THOUGHT</p><h2>Where could this go?</h2><p>Use AI as a creative collaborator. Your original idea stays untouched until you apply an improvement.</p></div><div class="ai-action-row"><button class="button button-primary" data-action="improve" data-id="' + esc(id) + '" ' + (!registered || !state.aiAvailable || state.aiBusy ? 'disabled' : '') + '>✧ Improve idea</button><button class="button button-secondary" data-action="explore" data-id="' + esc(id) + '" ' + (!registered || !state.aiAvailable || state.aiBusy ? 'disabled' : '') + '>Explore directions</button></div><p class="ai-note">' + (registered ? 'AI suggestions are generated on demand and are not stored as conversation history.' : 'AI actions are available to registered accounts.') + (registered ? aiStatusHint() : '') + '</p></section><section id="idea-ai-result" class="ai-output" hidden aria-live="polite"></section>';
 }
 function aiLoadingMarkup(label = "AI WORKING") {
   return '<div class="ai-output-head"><span class="eyebrow">' + esc(label) + '</span><span class="loading-dots">Thinking…</span></div><div class="ai-loading-bar" aria-hidden="true"><span></span></div>';
@@ -230,9 +230,17 @@ async function loadGarden({ throwOnError = false } = {}) {
 }
 async function refreshAIStatus() {
   state.aiAvailable = false;
+  state.aiStatusMessage = "";
   if (!state.user || state.user.isAnonymous !== false) return;
-  try { state.aiAvailable = (await api("/api/ai/status")).available === true; }
-  catch { state.aiAvailable = false; }
+  try {
+    state.aiAvailable = (await api("/api/ai/status")).available === true;
+    if (!state.aiAvailable) state.aiStatusMessage = "AI is unavailable in this environment. Check AI_ENABLED and the native AI binding.";
+  } catch (error) {
+    state.aiStatusMessage = "AI availability check failed: " + error.message;
+  }
+}
+function aiStatusHint() {
+  return state.aiStatusMessage ? " " + esc(state.aiStatusMessage) : "";
 }
 function clearIdentityReconnectMarker() {
   const currentUrl = new URL(location.href);
