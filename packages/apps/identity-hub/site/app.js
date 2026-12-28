@@ -178,8 +178,8 @@ async function initialize() {
   }
 
   // Subscribe only after the return URL is validated. Supabase emits
-  // INITIAL_SESSION for an already-authenticated browser; that session must
-  // be published and the user returned to the requesting app as well.
+  // INITIAL_SESSION for an already-authenticated browser. Ordinary auth flows
+  // return to the app; logout explicitly disables that automatic return path.
   let resolveInitialAuthState;
   const initialAuthState = new Promise(resolve => { resolveInitialAuthState = resolve; });
   identity.onAuthStateChange((event, session) => {
@@ -194,10 +194,10 @@ async function initialize() {
   renderUser(session?.user || null);
 
   if (action === "logout") {
-    await identity.signOut();
-    await clearSharedSession();
-    setMessage("You have signed out of Creator Workspace.", "success");
-    await returnToApplication();
+    await sessionFlow.completeLogout(
+      () => identity.signOut(),
+      () => setMessage("You have signed out of Creator Workspace.", "success")
+    );
     appReady = true;
     updateControls();
     return;
