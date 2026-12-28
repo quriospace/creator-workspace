@@ -327,3 +327,15 @@ test("expired access tokens are refreshed server-side and rotate the encrypted s
   assert.equal(calls.some(call => call.url.includes("/auth/v1/token?grant_type=refresh_token") &&
     JSON.parse(call.options.body).refresh_token === "refresh-token-abcdefghijklmnop"), true);
 });
+
+
+test("identity page and JavaScript assets are not cached across session contract changes", async () => {
+  const app = createWorker();
+  const assets = { fetch: async request => new Response(new URL(request.url).pathname === "/app.js" ? "export {};" : "<html></html>", {
+    headers: { "content-type": new URL(request.url).pathname === "/app.js" ? "text/javascript" : "text/html", "cache-control": "public, max-age=86400" }
+  }) };
+  for (const pathname of ["/", "/index.html", "/app.js"]) {
+    const response = await app.fetch(new Request("https://identity-hub.quriospace.workers.dev" + pathname), { ...env, ASSETS: assets });
+    assert.equal(response.headers.get("cache-control"), "no-store");
+  }
+});

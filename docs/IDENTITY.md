@@ -105,3 +105,8 @@ Check that the consumer Worker has the `IDENTITY_HUB` Service Binding and that `
 ### Shared session diagnostics
 
 The Identity Hub emits content-free reason codes when a shared session cannot be used: `cookie_absent`, `cookie_undecryptable`, `access_token_rejected`, `refresh_token_rejected` and `provider_unavailable`. Provider-unavailable events may include a bounded stage, failure category and HTTP status. Logs must never include cookie values, access or refresh tokens, or user data.
+
+
+## Identity Hub asset cache contract
+
+The Identity Hub page and its application JavaScript are served with `Cache-Control: no-store`. The page also uses a versioned application-script URL when the session payload contract changes. This prevents a browser from retaining an access-token-only client while the Worker requires both access and refresh tokens.

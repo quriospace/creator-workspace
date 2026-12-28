@@ -250,6 +250,11 @@ export function createWorker({ fetcher = fetch, verifierFactory = createSupabase
       const headers = new Headers(assetResponse.headers);
       for (const [name, value] of Object.entries(securityHeaders(verifier.origin))) headers.set(name, value);
       headers.set("strict-transport-security", "max-age=31536000");
+      // Identity Hub assets must revalidate so a cached pre-refresh client cannot
+      // keep posting access-token-only sessions to the refresh-token Worker.
+      if (url.pathname === "/" || url.pathname === "/index.html" || url.pathname === "/app.js" || url.pathname.endsWith(".html")) {
+        headers.set("cache-control", "no-store");
+      }
       return new Response(assetResponse.body, {
         status: assetResponse.status,
         statusText: assetResponse.statusText,
