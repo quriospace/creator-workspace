@@ -5,6 +5,11 @@ function isUsableSession(session) {
     typeof session.refreshToken === "string" && session.refreshToken.length >= 20 && session.refreshToken.length <= MAX_SESSION_TOKEN_LENGTH;
 }
 
+function describeTokenPair(session) {
+  const length = value => typeof value === "string" ? String(value.length) : "missing";
+  return `access=${length(session?.accessToken)}, refresh=${length(session?.refreshToken)}`;
+}
+
 export async function ensureRefreshableSession(session, identity) {
   if (!session?.accessToken) return null;
   if (isUsableSession(session)) return session;
@@ -12,11 +17,23 @@ export async function ensureRefreshableSession(session, identity) {
   // Auth callbacks may contain a partial or malformed token pair. Never send
   // that pair to the Worker: resolve the canonical persisted pair, then force
   // a refresh if either token still fails the Worker contract.
-  let current = await identity.getSession();
-  if (!isUsableSession(current)) current = await identity.refreshSession();
+  const callbackPair = describeTokenPair(session);
+  const persisted = await identity.getSession();
+  let current = persisted;
+  let refreshed = null;
+  if (!isUsableSession(current)) {
+    refreshed = await identity.refreshSession();
+    current = refreshed;
+  }
 
   if (!isUsableSession(current)) {
-    throw new Error("The identity provider could not supply valid access and refresh tokens. Sign out and sign in again to establish a renewable shared session.");
+    throw new Error(
+      "The identity provider could not supply valid access and refresh tokens. " +
+      "Token lengths (callback: " + callbackPair +
+      "; persisted: " + describeTokenPair(persisted) +
+      "; refreshed: " + describeTokenPair(refreshed) +
+      "). No token values were logged. Sign out and sign in again to establish a renewable shared session."
+    );
   }
   if (session.user?.id && current.user?.id && session.user.id !== current.user.id) {
     throw new Error("The identity session changed while it was being synchronized. Please retry.");

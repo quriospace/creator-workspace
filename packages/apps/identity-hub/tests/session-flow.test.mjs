@@ -119,13 +119,20 @@ test("does not publish a refreshed session belonging to a different user", async
   );
 });
 
-test("fails clearly when the provider cannot supply a refresh token", async () => {
+test("reports only token lengths when neither persisted nor refreshed session is usable", async () => {
   await assert.rejects(
-    ensureRefreshableSession({ accessToken: "access-token", user: { id: "same-user" } }, {
-      getSession: async () => ({ accessToken: "access-token", user: { id: "same-user" } }),
+    ensureRefreshableSession({ accessToken: "callback-access-token-long-enough", user: { id: "same-user" } }, {
+      getSession: async () => ({ accessToken: "persisted-access-token-long-enough", user: { id: "same-user" } }),
       refreshSession: async () => null
     }),
-    /could not supply valid access and refresh tokens/
+    error => {
+      assert.match(error.message, /callback: access=35, refresh=missing/);
+      assert.match(error.message, /persisted: access=36, refresh=missing/);
+      assert.match(error.message, /refreshed: access=missing, refresh=missing/);
+      assert.equal(error.message.includes("callback-access-token-long-enough"), false);
+      assert.equal(error.message.includes("persisted-access-token-long-enough"), false);
+      return true;
+    }
   );
 });
 
