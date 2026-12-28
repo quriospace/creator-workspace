@@ -99,7 +99,7 @@ test("uses the latest persisted provider session when an auth callback omits its
 });
 
 test("refreshes the provider session when persisted state also lacks a refresh token", async () => {
-  const refreshed = { accessToken: "new-access-token", refreshToken: "new-refresh-token", user: { id: "same-user" } };
+  const refreshed = { accessToken: "new-access-token-long-enough", refreshToken: "new-refresh-token-long-enough", user: { id: "same-user" } };
   const calls = [];
   const result = await ensureRefreshableSession({ accessToken: "old-access-token", user: { id: "same-user" } }, {
     getSession: async () => { calls.push("getSession"); return { accessToken: "old-access-token", user: { id: "same-user" } }; },
@@ -112,7 +112,7 @@ test("refreshes the provider session when persisted state also lacks a refresh t
 test("does not publish a refreshed session belonging to a different user", async () => {
   await assert.rejects(
     ensureRefreshableSession({ accessToken: "old-access-token", user: { id: "original-user" } }, {
-      getSession: async () => ({ accessToken: "new-access-token", refreshToken: "new-refresh-token", user: { id: "other-user" } }),
+      getSession: async () => ({ accessToken: "new-access-token-long-enough", refreshToken: "new-refresh-token-long-enough", user: { id: "other-user" } }),
       refreshSession: async () => { throw new Error("should not refresh"); }
     }),
     /identity session changed/
