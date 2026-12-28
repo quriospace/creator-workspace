@@ -126,8 +126,8 @@ test("reports only token lengths when neither persisted nor refreshed session is
       refreshSession: async () => null
     }),
     error => {
-      assert.match(error.message, /callback: access=35, refresh=missing/);
-      assert.match(error.message, /persisted: access=36, refresh=missing/);
+      assert.match(error.message, /callback: access=33, refresh=missing/);
+      assert.match(error.message, /persisted: access=34, refresh=missing/);
       assert.match(error.message, /refreshed: access=missing, refresh=missing/);
       assert.equal(error.message.includes("callback-access-token-long-enough"), false);
       assert.equal(error.message.includes("persisted-access-token-long-enough"), false);
