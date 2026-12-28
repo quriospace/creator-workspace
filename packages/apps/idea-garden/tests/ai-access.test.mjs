@@ -53,6 +53,19 @@ test("AI endpoints reject unauthenticated requests before checking AI availabili
   assert.equal(response.status, 401);
 });
 
+test("registered users can read an enabled AI availability status", async () => {
+  const app = createTestApp(async service => {
+    if (service === "ai.status") return { available: true };
+    throw new Error("Unexpected service: " + service);
+  });
+  const cookie = await gateCookie(app);
+  const response = await app.fetch(new Request("https://example.test/api/ai/status", {
+    headers: { cookie: cookie + "; cw_identity=registered" }
+  }), identityEnvironment(false));
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { available: true });
+});
+
 test("AI availability status remains behind the shared Turnstile gate", async () => {
   const app = createTestApp(async () => ({ available: true }));
   const response = await app.fetch(new Request("https://example.test/api/ai/status"), env);

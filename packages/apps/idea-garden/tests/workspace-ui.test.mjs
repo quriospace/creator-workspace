@@ -58,10 +58,12 @@ test("idea editor and AI panels use full available width",()=>{assert.ok(css.inc
 test("identity refresh is serialized and signed-out state is explicit",()=>{assert.ok(app.includes("identityRefreshing"));assert.ok(app.includes("Not signed in"))});
 
 
-test("AI status failures keep AI unavailable without exposing environment diagnostics", () => {
-  assert.match(app, /async function refreshAIStatus\(\)[\s\S]*?state\.aiAvailable = false/);
-  assert.match(app, /async function refreshAIStatus\(\)[\s\S]*?catch \{ state\.aiAvailable = false; \}/);
-  assert.doesNotMatch(app, /aiStatusMessage|aiStatusHint|AI availability check failed/);
+test("AI status distinguishes disabled environments from availability-check failures", () => {
+  const refresh = app.slice(app.indexOf("async function refreshAIStatus"), app.indexOf("function clearIdentityReconnectMarker"));
+  assert.match(refresh, /AI is currently unavailable in this environment/);
+  assert.match(refresh, /AI availability could not be checked/);
+  assert.match(refresh, /error\.gateRedirect \|\| error\.authRedirect/);
+  assert.match(app, /esc\(state\.aiStatusMessage \|\| "AI is currently unavailable in this environment\."\)/);
 });
 
 test("expired shared identity reconnects through Identity Hub and prevents redirect loops", () => {

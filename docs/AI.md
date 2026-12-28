@@ -45,8 +45,9 @@ The browser sends only the selected topic fields or an action and record ID; it 
 
 ## Environments and operating limits
 
-- AI availability is controlled by the deployment environment's `AI_ENABLED` setting; the Worker uses the native Workers AI binding.
-- Production defaults `AI_ENABLED=false`; do not set it to `true` for Production without a separate review and explicit rollout decision.
+- The Idea Garden Preview Wrangler profile sets `AI_ENABLED=true` and binds the native Workers AI service. This applies to local and GitHub-driven Preview deployments.
+- The Production Wrangler profile sets `AI_ENABLED=false`. Production AI remains disabled; do not change it to `true` without a separate review and explicit rollout decision.
+- `AI_ENABLED` is owned by the Wrangler profile rather than the deploy command's environment. This prevents a local `.env` default or a GitHub Environment variable from silently overriding the Preview/Production policy.
 - This initial demonstration does not implement per-user rate limiting, usage accounting, aggregate spend controls or an operator kill switch. Turnstile and request-size limits are not cost controls. Keep the feature limited to the authenticated Development Preview while these controls are absent. Do not broadly enable or publish AI access until those controls are designed and implemented.
 - Workers AI usage and account limits are subject to the Cloudflare account's current plan and pricing. Review current Cloudflare limits and pricing before enabling any additional environment.
 

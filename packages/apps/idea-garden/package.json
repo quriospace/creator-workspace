@@ -67,7 +67,6 @@
               "IDENTITY_HUB_HOST",
               "IDENTITY_COOKIE_NAME",
               "SUPABASE_URL",
-              "AI_ENABLED",
               "AI_MODEL"
             ],
             "secrets": [
@@ -85,7 +84,6 @@
               "SOURCE_COMMIT",
               "IDENTITY_HUB_HOST",
               "SUPABASE_URL",
-              "AI_ENABLED",
               "AI_MODEL"
             ],
             "secrets": [
