@@ -56,7 +56,8 @@ test("AI endpoints reject unauthenticated requests before checking AI availabili
 test("AI availability status remains behind the shared Turnstile gate", async () => {
   const app = createTestApp(async () => ({ available: true }));
   const response = await app.fetch(new Request("https://example.test/api/ai/status"), env);
-  assert.equal(response.status, 302);
+  assert.equal(response.status, 403);
+  assert.deepEqual(await response.json(), { error: "Turnstile verification required." });
 });
 
 test("AI endpoints reject guest sessions before any AI or data capability call", async () => {
