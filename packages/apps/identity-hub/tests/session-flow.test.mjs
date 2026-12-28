@@ -80,6 +80,39 @@ test("INITIAL_SESSION does not leave account-management screens", async () => {
   ]);
 });
 
+test("logout with an existing session and valid returnTo ignores INITIAL_SESSION auto-return and completes sign-out first", async () => {
+  const calls = [];
+  const flow = createIdentitySessionFlow({
+    publishSession: async current => calls.push(["publish", current.accessToken]),
+    clearSharedSession: async () => calls.push(["clear"]),
+    renderUser: user => calls.push(["render", user?.id || null]),
+    returnToApplication: async () => calls.push(["return"]),
+    returnAfterAuthentication: false,
+    onComplete: () => calls.push(["complete"])
+  });
+
+  // action=logout disables the INITIAL_SESSION authentication-return path,
+  // even when an existing session and a validated returnTo are present.
+  await flow.handleAuthStateChange("INITIAL_SESSION", session);
+  assert.deepEqual(calls, [
+    ["publish", "access-token"],
+    ["render", "confirmed-user"]
+  ]);
+
+  await flow.completeLogout(
+    async () => calls.push(["signOut"]),
+    () => calls.push(["message", "signed out"])
+  );
+  assert.deepEqual(calls, [
+    ["publish", "access-token"],
+    ["render", "confirmed-user"],
+    ["signOut"],
+    ["clear"],
+    ["message", "signed out"],
+    ["return"]
+  ]);
+});
+
 test("signed-out auth events clear the shared session without redirecting", async () => {
   const { calls, flow } = setup();
   await flow.handleAuthStateChange("SIGNED_OUT", null);

@@ -159,7 +159,7 @@ async function initialize() {
     clearSharedSession,
     renderUser,
     returnToApplication,
-    returnAfterAuthentication: !["account", "upgrade", "upgrade-pending", "upgrade-password"].includes(requestedMode),
+    returnAfterAuthentication: action !== "logout" && !["account", "upgrade", "upgrade-pending", "upgrade-password"].includes(requestedMode),
     showRecovery: () => showMode("recovery"),
     onComplete: () => setMessage("Your identity is ready across Creator Workspace apps.", "success"),
     onError: error => setMessage(error instanceof Error ? error.message : "Unable to synchronize the shared identity.", "error")

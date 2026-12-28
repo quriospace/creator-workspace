@@ -28,6 +28,13 @@ export function createIdentitySessionFlow({
     }
   }
 
+  async function completeLogout(signOut, onSignedOut = () => {}) {
+    await signOut();
+    await clearSharedSession();
+    onSignedOut();
+    await returnToApplication();
+  }
+
   async function handleAuthStateChange(event, session) {
     try {
       if (event === "SIGNED_IN" && session) {
@@ -51,5 +58,5 @@ export function createIdentitySessionFlow({
     }
   }
 
-  return Object.freeze({ completeAuthentication, handleAuthStateChange });
+  return Object.freeze({ completeAuthentication, completeLogout, handleAuthStateChange });
 }
