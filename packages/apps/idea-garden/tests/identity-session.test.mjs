@@ -67,7 +67,9 @@ test("identity session endpoint reports no user without contacting the hub when 
 
 test("read-only identity session renewal is available without a Turnstile challenge", async () => {
   const app = createWorker();
-  const response = await app.fetch(new Request("https://example.test/api/identity/session"), {
+  const response = await app.fetch(new Request("https://example.test/api/identity/session", {
+    headers: { cookie: "cw_identity=opaque-encrypted-cookie" }
+  }), {
     ...env,
     IDENTITY_HUB_HOST: "identity-hub.quriospace.workers.dev",
     IDENTITY_HUB: { fetch: async () => Response.json({ user: { id: "user-123" } }) }

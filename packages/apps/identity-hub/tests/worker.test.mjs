@@ -291,13 +291,16 @@ test("missing Identity Hub provider URL reports the required Worker variable", a
 
 test("expired access tokens are refreshed server-side and rotate the encrypted shared cookie", async () => {
   const calls = [];
+  let initialValidation = true;
   const app = createWorker({
     fetcher: async (url, options) => {
       calls.push({ url: String(url), options });
       if (String(url).endsWith("/auth/v1/user")) {
-        return options.headers.authorization === "Bearer new-access-token"
-          ? Response.json(user)
-          : Response.json({ message: "expired" }, { status: 401 });
+        if (options.headers.authorization === "Bearer new-access-token" || initialValidation) {
+          initialValidation = false;
+          return Response.json(user);
+        }
+        return Response.json({ message: "expired" }, { status: 401 });
       }
       if (String(url).includes("/auth/v1/token?grant_type=refresh_token")) {
         return Response.json({ access_token: "new-access-token", refresh_token: "new-refresh-token-abcdefghijklmnop", user });
