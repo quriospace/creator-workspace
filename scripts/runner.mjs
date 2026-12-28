@@ -79,19 +79,6 @@ export function createTestEnvironment(environment = process.env) {
   return safe;
 }
 
-export function resolveSourceCommit(environment = process.env, workspaceRoot = ROOT, execute = spawnSync) {
-  if (environment.SOURCE_COMMIT) return environment.SOURCE_COMMIT;
-  if (environment.GITHUB_SHA) return environment.GITHUB_SHA;
-  const result = execute("git", ["rev-parse", "HEAD"], {
-    cwd: workspaceRoot,
-    encoding: "utf8"
-  });
-  if (result.error || result.status !== 0 || !result.stdout?.trim()) {
-    throw new Error("Could not resolve the source revision for the Preview operation.");
-  }
-  return result.stdout.trim();
-}
-
 async function directoryNames(directory) {
   try {
     const stat = await lstat(directory);

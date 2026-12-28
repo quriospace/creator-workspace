@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
+import { runApplicationWorkflow } from "../src/orchestration.mjs";
 import * as orchestrationApi from "../src/index.mjs";
 import { applyDeploymentUrl, planWorkflowStages, resolveWorkflowArtifactDirectory } from "../src/orchestration.mjs";
 
@@ -72,4 +74,43 @@ test("workflow artifact paths resolve from the selected application root", () =>
     "/mnt/artifacts/identity-hub"
   );
   assert.equal(resolveWorkflowArtifactDirectory(applicationRoot, undefined), undefined);
+});
+
+
+test("workflow preserves explicit source provenance and resolves it only when absent", async () => {
+  const workspaceRoot = fileURLToPath(new URL("../../../../", import.meta.url));
+  const explicitSourceCommit = "explicit-source-commit";
+  const environmentSourceCommit = "environment-source-commit";
+
+  async function observeSourceCommit(options) {
+    let observed;
+    const stop = new Error("stop after observing workflow provenance");
+    await assert.rejects(
+      runApplicationWorkflow({
+        workflow: "deploy",
+        stage: "deploy",
+        workspaceRoot,
+        selector: "idea-garden",
+        environment: { SOURCE_COMMIT: environmentSourceCommit },
+        onEvent(event) {
+          if (event.phase === "started") {
+            observed = event.sourceCommit;
+            throw stop;
+          }
+        },
+        ...options
+      }),
+      error => error === stop
+    );
+    return observed;
+  }
+
+  assert.equal(
+    await observeSourceCommit({ sourceCommit: explicitSourceCommit }),
+    explicitSourceCommit
+  );
+  assert.equal(
+    await observeSourceCommit({ sourceCommit: null }),
+    environmentSourceCommit
+  );
 });

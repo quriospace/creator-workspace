@@ -135,13 +135,13 @@ test("workspace validation runs sanitized root tests before package validation",
 });
 
 test("shared deployment shortcut configures each application through --app", () => {
-  const environment = { SOURCE_COMMIT: "abc123", CLOUDFLARE_API_TOKEN: "deployment-secret" };
+  const environment = { CLOUDFLARE_API_TOKEN: "deployment-secret" };
   const options = { envFile: ".env.preview", outputDirectory: ".output" };
   for (const app of ["idea-garden", "identity-hub"]) {
     const step = createDeploymentStep(environment, { ...options, app });
     assert.equal(step.command, process.execPath);
     assert.deepEqual(step.args, ["node_modules/@creator-workspace/platform-cli/bin/cw.mjs", "workflow", "deploy", "--app", app, "--profile", "preview", "--env-file", ".env.preview", "--output-dir", ".output"]);
-    assert.equal(step.environment.SOURCE_COMMIT, "abc123");
+    assert.equal(step.environment.SOURCE_COMMIT, undefined);
     assert.equal(step.environment.CW_OUTPUT_DIR, ".output");
     assert.equal(step.observability, true);
     assert.ok(createDeploymentStep(environment, { ...options, app, dryRun: true }).args.includes("--dry-run"));

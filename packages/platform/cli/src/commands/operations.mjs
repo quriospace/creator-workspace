@@ -6,6 +6,7 @@ import { buildApplication } from "@creator-workspace/platform-build";
 import { deployApplication } from "@creator-workspace/platform-deployment";
 import { runLocalTests, runLiveTests } from "@creator-workspace/platform-testing";
 import { runMigrations } from "@creator-workspace/platform-migrations";
+import { resolveSourceCommit } from "@creator-workspace/platform-foundation";
 import { appendOperationEvent } from "../operation-journal.mjs";
 import { output, outputOperationSummary, safeMessage, writeResult } from "../runtime.mjs";
 
@@ -66,7 +67,7 @@ async function runJournaledOperation({
 }
 
 export async function runOperationCommand({ parsed, workspaceRoot, environment, state, events, outputManager }) {
-  const sourceCommit = environment.SOURCE_COMMIT || null;
+  let sourceCommit = null;
   const profile = parsed.options.profile || null;
   state.sourceCommit = sourceCommit;
   state.profile = profile;
@@ -98,10 +99,11 @@ export async function runOperationCommand({ parsed, workspaceRoot, environment, 
           result: event.result,
           error: event.error,
           profile,
-          sourceCommit,
+          sourceCommit: event.sourceCommit ?? sourceCommit,
           environment,
           state
         });
+        if (event.sourceCommit) state.sourceCommit = event.sourceCommit;
         if (event.phase === "completed") {
           await outputManager?.writeOperationResult(event.operationId, event.result);
         }
@@ -128,11 +130,13 @@ export async function runOperationCommand({ parsed, workspaceRoot, environment, 
     if (!applications.length) throw new Error("No applications were discovered for --all.");
     const results = [];
     for (const app of applications) {
+      const appSourceCommit = resolveSourceCommit({ applicationRoot: app.root, environment });
+      state.sourceCommit = appSourceCommit;
       const result = await runJournaledOperation({
         application: app,
         operation: state.operation,
         profile,
-        sourceCommit,
+        sourceCommit: appSourceCommit,
         environment,
         state,
         outputManager,
@@ -141,7 +145,7 @@ export async function runOperationCommand({ parsed, workspaceRoot, environment, 
           artifactDirectory: app.artifactDirectory,
           profile,
           environment,
-          sourceCommit,
+          sourceCommit: appSourceCommit,
           operationId,
           events
         })
@@ -164,6 +168,8 @@ export async function runOperationCommand({ parsed, workspaceRoot, environment, 
   }
 
   const app = await resolveApplication({ workspaceRoot, selector: parsed.options.app });
+  sourceCommit = resolveSourceCommit({ applicationRoot: app.root, environment });
+  state.sourceCommit = sourceCommit;
   const options = {
     applicationDirectory: app.root,
     profile,

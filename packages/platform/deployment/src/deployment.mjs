@@ -19,7 +19,7 @@ async function deployApplicationInternal({
   profile,
   artifactDirectory,
   environment = process.env,
-  sourceCommit = environment.SOURCE_COMMIT || null,
+  sourceCommit = null,
   operationId,
   events,
   dryRun = false

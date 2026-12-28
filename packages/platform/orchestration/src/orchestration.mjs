@@ -5,7 +5,7 @@ import { buildApplication } from "@creator-workspace/platform-build";
 import { deployApplication } from "@creator-workspace/platform-deployment";
 import { runLocalTests, runLiveTests } from "@creator-workspace/platform-testing";
 import { runMigrations } from "@creator-workspace/platform-migrations";
-import { publishPlatformEvent } from "@creator-workspace/platform-foundation";
+import { publishPlatformEvent, resolveSourceCommit } from "@creator-workspace/platform-foundation";
 
 const OPERATIONS = Object.freeze({
   test: runLocalTests, build: buildApplication, deploy: deployApplication, "test:live": runLiveTests,
@@ -57,9 +57,10 @@ export function planWorkflowStages({ workflow, stage = "all", operation, dryRun 
 /** Coordinate a named workflow while publishing events through the caller-owned platform event bus. */
 export async function runApplicationWorkflow({
   workflow, stage = "all", operation, dryRun = false, workspaceRoot = process.cwd(), selector, profile, artifactDirectory,
-  environment = process.env, sourceCommit = environment.SOURCE_COMMIT || null, onEvent, events
+  environment = process.env, sourceCommit = null, onEvent, events
 } = {}) {
   const application = await resolveApplication({ workspaceRoot, selector });
+  sourceCommit ??= resolveSourceCommit({ applicationRoot: application.root, environment });
   if (workflow === "migrate" && !application.contract.migrations) throw new Error("Selected application does not declare database migrations.");
   const plan = planWorkflowStages({ workflow, stage, operation, dryRun }), results = [], operationEnvironment = { ...environment };
   await publishPlatformEvent(events, { type: "workflow.started", source: "platform-orchestration", data: { workflow, stage, dryRun: Boolean(dryRun), applicationId: application.application.id, operations: plan } });
@@ -68,16 +69,16 @@ export async function runApplicationWorkflow({
       const operationId = randomUUID();
       const options = { applicationDirectory: application.root, profile, artifactDirectory: resolveWorkflowArtifactDirectory(application.root, artifactDirectory) || application.artifactDirectory, environment: operationEnvironment, sourceCommit, operationId, events, ...(name === "deploy" ? { dryRun: Boolean(dryRun) } : {}) };
       await publishPlatformEvent(events, { type: "workflow.operation.started", source: "platform-orchestration", operationId, data: { workflow, stage, operation: name, applicationId: application.application.id } });
-      await onEvent?.({ phase: "started", application, workflow, stage, operation: name, operationId });
+      await onEvent?.({ phase: "started", application, workflow, stage, operation: name, operationId, sourceCommit });
       try {
         const result = await OPERATIONS[name](options);
         if (name === "deploy") applyDeploymentUrl(operationEnvironment, application, result);
         await publishPlatformEvent(events, { type: "workflow.operation.completed", source: "platform-orchestration", operationId, data: { workflow, stage, operation: name, applicationId: application.application.id, status: result.status } });
-        await onEvent?.({ phase: "completed", application, workflow, stage, operation: name, operationId, result });
+        await onEvent?.({ phase: "completed", application, workflow, stage, operation: name, operationId, result, sourceCommit });
         results.push(Object.freeze({ operation: name, operationId, result }));
       } catch (error) {
         await publishFailureEvent(events, { type: "workflow.operation.failed", source: "platform-orchestration", operationId, data: { workflow, stage, operation: name, applicationId: application.application.id, message: error?.message || String(error) } });
-        try { await onEvent?.({ phase: "failed", application, workflow, stage, operation: name, operationId, error }); } catch {}
+        try { await onEvent?.({ phase: "failed", application, workflow, stage, operation: name, operationId, error, sourceCommit }); } catch {}
         throw error;
       }
     }
