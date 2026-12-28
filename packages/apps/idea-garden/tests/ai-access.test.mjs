@@ -211,7 +211,7 @@ test("topic discovery recovers from a truncated first response within one reques
     if (service === "ai.generate") {
       generated.push(input);
       return generated.length === 1
-        ? { text: "{\\"topics\\":[", finishReason: "length" }
+        ? { text: JSON.stringify({ topics: [] }).slice(0, 11), finishReason: "length" }
         : { text: validTopics, finishReason: "stop" };
     }
     throw new Error("Unexpected service: " + service);
