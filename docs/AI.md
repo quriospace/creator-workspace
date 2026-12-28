@@ -46,8 +46,8 @@ The browser sends only the selected topic fields or an action and record ID; it 
 
 ## Environments and operating limits
 
-- The Idea Garden Preview deployment explicitly sets `AI_ENABLED=true` and binds the native Workers AI service.
-- Production AI remains disabled; do not set `AI_ENABLED=true` for Production without a separate review and explicit rollout decision.
+- The Idea Garden Preview deployment defaults `AI_ENABLED=true` in the Development GitHub Environment and binds the native Workers AI service. An explicit Development Environment variable can override the default.
+- Production defaults `AI_ENABLED=false`; do not set it to `true` for Production without a separate review and explicit rollout decision.
 - This initial demonstration does not implement per-user rate limiting, usage accounting, aggregate spend controls or an operator kill switch. Turnstile and request-size limits are not cost controls. Keep the feature limited to the authenticated Development Preview while these controls are absent. Do not broadly enable or publish AI access until those controls are designed and implemented.
 - Workers AI usage and account limits are subject to the Cloudflare account's current plan and pricing. Review current Cloudflare limits and pricing before enabling any additional environment.
 
