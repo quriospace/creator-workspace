@@ -17,6 +17,25 @@ import dataPackageManifest from "@creator-workspace/capability-data/package.json
 import aiPackageManifest from "@creator-workspace/capability-ai/package.json" with { type: "json" };
 import { COLLECTION_SUMMARY_PROMPT, IDEA_EXPLORATION_PROMPT, IDEA_IMPROVEMENT_PROMPT, IDEA_TOPIC_DISCOVERY_PROMPT, IDEA_GARDEN_SEED_PROMPT, COLLECTION_IDEA_GENERATION_PROMPT } from "./ai-prompts.mjs";
 
+function responseSetCookies(headers) {
+  if (typeof headers.getSetCookie === "function") return headers.getSetCookie();
+  const cookie = headers.get("set-cookie");
+  return cookie ? [cookie] : [];
+}
+
+function finalizeResponse(response, setCookies = []) {
+  if (!setCookies.length) return response;
+  const existingCookies = responseSetCookies(response.headers);
+  const headers = new Headers(response.headers);
+  headers.delete("set-cookie");
+  for (const cookie of [...existingCookies, ...setCookies]) headers.append("set-cookie", cookie);
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers
+  });
+}
+
 function parseAIJson(text) {
   const normalized = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
   try { return JSON.parse(normalized); }
@@ -146,8 +165,8 @@ export function createWorker({ fetcher = fetch, capabilitiesFactory = createCapa
   async function getIdentitySession(request, env, sessionContext) {
     const sessionRequest = new Request(request.url, { method: "GET", headers: { cookie: request.headers.get("cookie") || "" } });
     const response = await handleIdentitySession(sessionRequest, env);
-    const rotatedCookie = response.headers.get("set-cookie");
-    if (rotatedCookie && sessionContext) sessionContext.setCookie = rotatedCookie;
+    const rotatedCookies = responseSetCookies(response.headers);
+    if (rotatedCookies.length && sessionContext) sessionContext.setCookies.push(...rotatedCookies);
     if (!response.ok) return { response };
     let session;
     try { session = await response.json(); }
@@ -197,7 +216,7 @@ export function createWorker({ fetcher = fetch, capabilitiesFactory = createCapa
   }
   return {
     async fetch(request, env) {
-      const sessionContext = {};
+      const sessionContext = { setCookies: [] };
       const response = await (async () => {
       const url = new URL(request.url);
       const capabilities = await getCapabilities(env);
@@ -528,14 +547,7 @@ export function createWorker({ fetcher = fetch, capabilitiesFactory = createCapa
       }
       return env.ASSETS.fetch(request);
       })();
-      if (!sessionContext.setCookie) return response;
-      const headers = new Headers(response.headers);
-      headers.set("set-cookie", sessionContext.setCookie);
-      return new Response(response.body, {
-        status: response.status,
-        statusText: response.statusText,
-        headers
-      });
+      return finalizeResponse(response, sessionContext.setCookies);
     }
   };
 }

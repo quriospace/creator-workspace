@@ -105,6 +105,23 @@ test("publication failures are surfaced instead of silently stalling the auth fl
   assert.deepEqual(calls, ["cookie publish failed"]);
 });
 
+test("initialization, SDK token renewal and sign-out keep the shared session in sync", async () => {
+  const { calls, flow } = setup();
+  await flow.handleAuthStateChange("INITIAL_SESSION", session);
+  await flow.handleAuthStateChange("TOKEN_REFRESHED", { ...session, accessToken: "renewed-access-token" });
+  await flow.handleAuthStateChange("SIGNED_OUT", null);
+  assert.deepEqual(calls, [
+    ["publish", "access-token"],
+    ["render", "confirmed-user"],
+    ["complete"],
+    ["return"],
+    ["publish", "renewed-access-token"],
+    ["render", "confirmed-user"],
+    ["clear"],
+    ["render", null]
+  ]);
+});
+
 test("account-management flows publish signed-in sessions without returning to the app", async () => {
   const calls = [];
   const flow = createIdentitySessionFlow({

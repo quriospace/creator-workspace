@@ -125,7 +125,7 @@ test("Preview forwards only the Preview Identity Hub cookie name", async () => {
 });
 
 
-test("protected API responses forward a rotated shared identity cookie on success and application errors", async () => {
+test("protected API responses preserve every Hub Set-Cookie header on success and application errors", async () => {
   for (const shouldFail of [false, true]) {
     const app = createWorker({
       fetcher: async () => successfulSiteverify(),
@@ -140,20 +140,26 @@ test("protected API responses forward a rotated shared identity cookie on succes
     });
     const gateCookie = await getGateCookie(app);
     const rotatedCookie = "cw_identity=rotated-encrypted-session; Domain=quriospace.workers.dev; Path=/; Max-Age=2592000; Secure; HttpOnly; SameSite=Lax";
+    const clearedCookie = "other_session=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax";
     const identityEnv = {
       ...env,
       IDENTITY_HUB_HOST: "identity-hub.quriospace.workers.dev",
       IDENTITY_HUB: {
-        fetch: async () => Response.json(
-          { user: { id: "user-123", email: "user@example.test", isAnonymous: false } },
-          { headers: { "set-cookie": rotatedCookie } }
-        )
+        fetch: async () => {
+          const headers = new Headers();
+          headers.append("set-cookie", rotatedCookie);
+          headers.append("set-cookie", clearedCookie);
+          return Response.json(
+            { user: { id: "user-123", email: "user@example.test", isAnonymous: false } },
+            { headers }
+          );
+        }
       }
     };
     const response = await app.fetch(new Request("https://example.test/api/garden", {
       headers: { cookie: gateCookie + "; cw_identity=old-encrypted-session" }
     }), identityEnv);
     assert.equal(response.status, shouldFail ? 503 : 200);
-    assert.equal(response.headers.get("set-cookie"), rotatedCookie);
+    assert.deepEqual(response.headers.getSetCookie(), [rotatedCookie, clearedCookie]);
   }
 });

@@ -107,4 +107,4 @@ The Identity Hub emits content-free reason codes when a shared session cannot be
 
 ## Identity Hub asset cache contract
 
-The Identity Hub page and its application JavaScript are served with `Cache-Control: no-store`. The page uses a versioned application-script URL when the shared-session contract changes. The Worker continues to read the previous encrypted access/refresh object cookie during rollout but ignores the refresh token and writes access-token-only cookies.
+The Identity Hub page and its application JavaScript are served with `Cache-Control: no-store`. Use a versioned application-script URL when changing the shared-session contract. The shared-cookie format is access-token-only; there is no legacy token-pair compatibility path.

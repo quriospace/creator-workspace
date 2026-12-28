@@ -316,11 +316,11 @@ test("missing Identity Hub provider URL reports the required Worker variable", a
 });
 
 
-test("legacy encrypted token-pair cookies remain readable without server-side refresh", async () => {
-  const calls = [];
+test("legacy encrypted token-pair cookies are rejected", async () => {
+  let providerCalls = 0;
   const app = createWorker({
-    fetcher: async url => {
-      calls.push(String(url));
+    fetcher: async () => {
+      providerCalls += 1;
       return Response.json(user);
     }
   });
@@ -331,9 +331,9 @@ test("legacy encrypted token-pair cookies remain readable without server-side re
   const response = await app.fetch(new Request("https://identity-hub.quriospace.workers.dev/api/session", {
     headers: { cookie }
   }), env);
-  assert.equal(response.status, 200);
-  assert.equal((await response.json()).user.id, "user-123");
-  assert.deepEqual(calls, ["https://project.supabase.co/auth/v1/user"]);
+  assert.equal(response.status, 401);
+  assert.match(response.headers.get("set-cookie"), /Max-Age=0/);
+  assert.equal(providerCalls, 0);
 });
 
 test("expired access tokens are rejected without a Worker-side refresh request", async () => {

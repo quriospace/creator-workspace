@@ -93,14 +93,7 @@ async function decryptAccessToken(value, secret) {
   const iv = combined.slice(0, 12);
   const ciphertext = combined.slice(12);
   const plaintext = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, ciphertext);
-  const decoded = new TextDecoder().decode(plaintext);
-  // Older PR builds encrypted an object containing both tokens. Continue
-  // reading that cookie format during rollout, but only use its access token.
-  try {
-    const legacySession = JSON.parse(decoded);
-    if (legacySession && typeof legacySession.accessToken === "string") return legacySession.accessToken;
-  } catch {}
-  return decoded;
+  return new TextDecoder().decode(plaintext);
 }
 
 function securityHeaders(authOrigin) {
