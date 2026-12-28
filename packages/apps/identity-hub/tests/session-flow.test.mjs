@@ -128,3 +128,27 @@ test("fails clearly when the provider cannot supply a refresh token", async () =
     /no refresh token/
   );
 });
+
+
+test("replaces a present but invalid short refresh token before publishing", async () => {
+  const original = { accessToken: "callback-access-token-long-enough", refreshToken: "short", user: { id: "same-user" } };
+  const persisted = { accessToken: "persisted-access-token-long-enough", refreshToken: "persisted-refresh-token-long-enough", user: { id: "same-user" } };
+  const calls = [];
+  const result = await ensureRefreshableSession(original, {
+    getSession: async () => { calls.push("getSession"); return persisted; },
+    refreshSession: async () => { calls.push("refreshSession"); throw new Error("should not refresh"); }
+  });
+  assert.equal(result, persisted);
+  assert.deepEqual(calls, ["getSession"]);
+});
+
+test("refreshes persisted tokens when either token is outside the Worker contract", async () => {
+  const refreshed = { accessToken: "refreshed-access-token-long-enough", refreshToken: "refreshed-refresh-token-long-enough", user: { id: "same-user" } };
+  const calls = [];
+  const result = await ensureRefreshableSession({ accessToken: "callback-access-token-long-enough", refreshToken: "short", user: { id: "same-user" } }, {
+    getSession: async () => { calls.push("getSession"); return { accessToken: "persisted-access-token-long-enough", refreshToken: "short", user: { id: "same-user" } }; },
+    refreshSession: async () => { calls.push("refreshSession"); return refreshed; }
+  });
+  assert.equal(result, refreshed);
+  assert.deepEqual(calls, ["getSession", "refreshSession"]);
+});
