@@ -47,6 +47,12 @@ test("one entry point routes both events to the correct reusable command workflo
   assert.match(entry, /^name: Run command$/m);
 });
 
+test("Preview defaults AI on while Production defaults it off", () => {
+  const command = workflow();
+  assert.ok(command.includes("AI_ENABLED: ${{ vars.AI_ENABLED || (inputs.event-name == 'issue_comment' && 'true' || 'false') }}"));
+  assert.ok(command.includes("CW_EXECUTION_PROFILE: ${{ inputs.event-name == 'issue_comment' && 'preview' || 'production' }}"));
+});
+
 test("the reusable workflow centralizes authorization, exact checkout, environment and concurrency", () => {
   const command = workflow();
   const resolver = source(".github/actions/resolve-command/index.mjs");
