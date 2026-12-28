@@ -205,13 +205,13 @@ export function createWorker({ fetcher = fetch, verifierFactory = createSupabase
           return respond({ error: "A same-origin JSON request is required." }, 403);
         }
         const declaredLength = Number(request.headers.get("content-length") || 0);
-        if (declaredLength > 4096) return respond({ error: "Request body is too large." }, 400);
+        if (declaredLength > 32768) return respond({ error: "Request body is too large." }, 400);
         let rawBody;
         try { rawBody = await request.text(); } catch { return respond({ error: "Invalid request body." }, 400); }
-        if (rawBody.length > 4096) return respond({ error: "Request body is too large." }, 400);
+        if (rawBody.length > 32768) return respond({ error: "Request body is too large." }, 400);
         let body;
         try { body = JSON.parse(rawBody); } catch { return respond({ error: "Invalid JSON body." }, 400); }
-        if (!body || typeof body.accessToken !== "string" || body.accessToken.length < 20 || body.accessToken.length > 2600 || typeof body.refreshToken !== "string" || body.refreshToken.length < 20 || body.refreshToken.length > 4096) {
+        if (!body || typeof body.accessToken !== "string" || body.accessToken.length < 20 || body.accessToken.length > 16384 || typeof body.refreshToken !== "string" || body.refreshToken.length < 20 || body.refreshToken.length > 16384) {
           return respond({ error: "Valid identity access and refresh tokens are required." }, 400);
         }
         if (typeof env.IDENTITY_COOKIE_SECRET !== "string" || env.IDENTITY_COOKIE_SECRET.length < 32) {

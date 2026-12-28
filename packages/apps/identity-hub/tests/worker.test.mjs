@@ -46,6 +46,20 @@ test("validates the central access token and issues an encrypted shared HttpOnly
   assert.equal(calls[0].options.redirect, "manual");
 });
 
+
+test("accepts valid access and refresh tokens larger than the former request limits", async () => {
+  const app = createWorker({ fetcher: createFetch().fetcher });
+  const accessToken = "a".repeat(3000);
+  const refreshToken = "r".repeat(5000);
+  const response = await app.fetch(new Request("https://identity-hub.quriospace.workers.dev/api/session", {
+    method: "POST",
+    headers: { origin: "https://identity-hub.quriospace.workers.dev", "content-type": "application/json" },
+    body: JSON.stringify({ accessToken, refreshToken })
+  }), env);
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("set-cookie"), /HttpOnly/);
+});
+
 test("session creation reports missing cookie encryption configuration before contacting Supabase", async () => {
   const { fetcher, calls } = createFetch();
   const app = createWorker({ fetcher });

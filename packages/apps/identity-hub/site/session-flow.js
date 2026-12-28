@@ -1,6 +1,8 @@
+const MAX_SESSION_TOKEN_LENGTH = 16_384;
+
 function isUsableSession(session) {
-  return typeof session?.accessToken === "string" && session.accessToken.length >= 20 && session.accessToken.length <= 2600 &&
-    typeof session.refreshToken === "string" && session.refreshToken.length >= 20 && session.refreshToken.length <= 4096;
+  return typeof session?.accessToken === "string" && session.accessToken.length >= 20 && session.accessToken.length <= MAX_SESSION_TOKEN_LENGTH &&
+    typeof session.refreshToken === "string" && session.refreshToken.length >= 20 && session.refreshToken.length <= MAX_SESSION_TOKEN_LENGTH;
 }
 
 export async function ensureRefreshableSession(session, identity) {

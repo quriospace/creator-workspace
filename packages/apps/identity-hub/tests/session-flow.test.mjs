@@ -152,3 +152,17 @@ test("refreshes persisted tokens when either token is outside the Worker contrac
   assert.equal(result, refreshed);
   assert.deepEqual(calls, ["getSession", "refreshSession"]);
 });
+
+
+test("accepts valid provider token pairs larger than the previous arbitrary limits", async () => {
+  const largeSession = {
+    accessToken: "a".repeat(3000),
+    refreshToken: "r".repeat(5000),
+    user: { id: "same-user" }
+  };
+  const result = await ensureRefreshableSession(largeSession, {
+    getSession: async () => { throw new Error("a valid callback session should not need recovery"); },
+    refreshSession: async () => { throw new Error("a valid callback session should not need refresh"); }
+  });
+  assert.equal(result, largeSession);
+});
