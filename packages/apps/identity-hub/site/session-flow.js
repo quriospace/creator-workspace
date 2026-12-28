@@ -1,44 +1,34 @@
 const MAX_SESSION_TOKEN_LENGTH = 16_384;
 
 function isUsableSession(session) {
-  return typeof session?.accessToken === "string" && session.accessToken.length >= 20 && session.accessToken.length <= MAX_SESSION_TOKEN_LENGTH &&
-    typeof session.refreshToken === "string" && session.refreshToken.length >= 20 && session.refreshToken.length <= MAX_SESSION_TOKEN_LENGTH;
+  return typeof session?.accessToken === "string" && session.accessToken.length >= 20 &&
+    session.accessToken.length <= MAX_SESSION_TOKEN_LENGTH &&
+    typeof session.refreshToken === "string" && session.refreshToken.length >= 20 &&
+    session.refreshToken.length <= MAX_SESSION_TOKEN_LENGTH;
 }
 
-function describeTokenPair(session) {
-  const length = value => typeof value === "string" ? String(value.length) : "missing";
-  return `access=${length(session?.accessToken)}, refresh=${length(session?.refreshToken)}`;
-}
-
-export async function ensureRefreshableSession(session, identity) {
+/**
+ * Resolve a complete pair for cookie publication without initiating a refresh.
+ * Supabase owns browser token refresh (autoRefreshToken). Calling refreshSession
+ * here races that rotating-token lifecycle when multiple auth events arrive.
+ */
+export async function ensurePublishableSession(session, identity) {
   if (!session?.accessToken) return null;
   if (isUsableSession(session)) return session;
 
-  // Auth callbacks may contain a partial or malformed token pair. Never send
-  // that pair to the Worker: resolve the canonical persisted pair, then force
-  // a refresh if either token still fails the Worker contract.
-  const callbackPair = describeTokenPair(session);
   const persisted = await identity.getSession();
-  let current = persisted;
-  let refreshed = null;
-  if (!isUsableSession(current)) {
-    refreshed = await identity.refreshSession();
-    current = refreshed;
+  if (isUsableSession(persisted)) {
+    if (session.user?.id && persisted.user?.id && session.user.id !== persisted.user.id) {
+      throw new Error("The identity session changed while it was being synchronized. Please retry.");
+    }
+    return persisted;
   }
 
-  if (!isUsableSession(current)) {
-    throw new Error(
-      "The identity provider could not supply valid access and refresh tokens. " +
-      "Token lengths (callback: " + callbackPair +
-      "; persisted: " + describeTokenPair(persisted) +
-      "; refreshed: " + describeTokenPair(refreshed) +
-      "). No token values were logged. Sign out and sign in again to establish a renewable shared session."
-    );
-  }
-  if (session.user?.id && current.user?.id && session.user.id !== current.user.id) {
-    throw new Error("The identity session changed while it was being synchronized. Please retry.");
-  }
-  return current;
+  throw new Error(
+    "The identity provider could not supply a complete access and refresh token pair. " +
+    "The current provider session is incomplete; no additional refresh was attempted. " +
+    "Please retry sign-in. If the problem continues, contact the administrator."
+  );
 }
 
 export function createIdentitySessionFlow({
@@ -77,10 +67,8 @@ export function createIdentitySessionFlow({
         await completeAuthentication(session);
         return;
       }
-
       if (session) await publishSession(session);
       else await clearSharedSession();
-
       renderUser(session?.user || null);
       if (event === "PASSWORD_RECOVERY") showRecovery();
     } catch (error) {
