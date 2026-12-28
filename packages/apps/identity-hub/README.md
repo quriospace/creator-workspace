@@ -19,7 +19,7 @@ Password recovery remains separate. Email rate-limit errors explain that the use
 
 ## Shared session model
 
-- After authentication, the Hub validates the provider access token and sets a short-lived HttpOnly, Secure, SameSite=Lax cookie scoped to the configured parent domain.
+- After authentication, the Hub validates the provider access token and sets an HttpOnly, Secure, SameSite=Lax cookie scoped to the configured parent domain. The cookie persists for up to 30 days, while the embedded access token expires independently and is validated on every Hub request.
 - The cookie value contains only the access token, AES-GCM encrypted with the Hub-only `IDENTITY_COOKIE_SECRET`.
 - Consumer Workers forward only the opaque cookie to the Hub through a Cloudflare Service Binding.
 - The Hub decrypts and validates the access token through the identity provider and returns a minimal user profile; the Hub Worker never refreshes provider sessions.

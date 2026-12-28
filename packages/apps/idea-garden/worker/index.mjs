@@ -28,16 +28,56 @@ function parseAIJson(text) {
   }
 }
 function validateTopics(value) {
-  if (!Array.isArray(value?.topics) || value.topics.length !== 6) throw new Error("AI returned an invalid topic list.");
+  if (!Array.isArray(value?.topics)) throw Object.assign(new Error("Invalid topic list."), { reason: "invalid_shape" });
   const seen = new Set();
-  return value.topics.map(topic => {
-    const title = typeof topic?.title === "string" ? topic.title.trim() : "";
-    const description = typeof topic?.description === "string" ? topic.description.trim() : "";
+  const topics = [];
+  for (const topic of value.topics) {
+    const title = typeof topic?.title === "string" ? topic.title.trim().replace(/\\s+/g, " ") : "";
+    const description = typeof topic?.description === "string" ? topic.description.trim().replace(/\\s+/g, " ") : "";
     const key = title.toLocaleLowerCase();
-    if (title.length < 3 || title.length > 70 || description.length < 20 || description.length > 140 || seen.has(key)) throw new Error("AI returned an invalid topic list.");
+    if (title.length < 3 || description.length < 20 || seen.has(key)) continue;
     seen.add(key);
-    return { title, description };
-  });
+    topics.push({ title: title.slice(0, 70), description: description.slice(0, 180) });
+    if (topics.length === 6) break;
+  }
+  if (topics.length !== 6) throw Object.assign(new Error("Insufficient usable topics."), { reason: "insufficient_topics" });
+  return topics;
+}
+async function generateAI(capabilities, request) {
+  try {
+    return await capabilities.invoke("ai.generate", request);
+  } catch (error) {
+    if (error?.retryable !== true) throw error;
+    await new Promise(resolve => setTimeout(resolve, 200));
+    return capabilities.invoke("ai.generate", request);
+  }
+}
+async function generateValidatedAI(capabilities, request, validate, repairInstruction, route) {
+  let lastError;
+  let lastResult;
+  for (let attempt = 1; attempt <= 2; attempt += 1) {
+    const attemptRequest = attempt === 1 ? request : {
+      ...request,
+      messages: [...request.messages, { role: "user", content: repairInstruction }]
+    };
+    const result = await generateAI(capabilities, attemptRequest);
+    try {
+      return { value: validate(parseAIJson(result.text)), result };
+    } catch (error) {
+      lastError = error;
+      lastResult = result;
+      console.warn("Idea Garden structured AI response rejected", {
+        route, attempt,
+        reason: error instanceof SyntaxError ? "invalid_json" : error.reason || "invalid_shape",
+        finishReason: result.finishReason || "unknown",
+        outputLength: typeof result.text === "string" ? result.text.length : 0
+      });
+    }
+  }
+  const error = new Error("AI returned an unusable structured response.");
+  error.finishReason = lastResult?.finishReason;
+  error.reason = lastError instanceof SyntaxError ? "invalid_json" : lastError?.reason || "invalid_shape";
+  throw error;
 }
 function validateGardenSeed(value) {
   const collectionName = typeof value?.collectionName === "string" ? value.collectionName.trim() : "";
@@ -188,27 +228,22 @@ export function createWorker({ fetcher = fetch, capabilitiesFactory = createCapa
           const status = await capabilities.invoke("ai.status");
           if (!status.available) return Response.json({ error: "AI tools are not enabled in this environment." }, { status: 503, headers: { "cache-control": "no-store" } });
           if (url.pathname === "/api/ai/topics") {
-            const result = await capabilities.invoke("ai.generate", {
+            const request = {
               messages: [
                 { role: "system", content: IDEA_TOPIC_DISCOVERY_PROMPT },
                 { role: "user", content: "Suggest a fresh mix of creative, practical and unexpected topics for a personal idea garden." }
               ],
               options: { temperature: 0.65, maxOutputTokens: 768 }
-            });
-            let topics;
-            try { topics = validateTopics(parseAIJson(result.text)); }
-            catch (error) {
-              const truncated = result.finishReason === "length";
-              console.warn("Idea Garden topic discovery response rejected", {
-                reason: error instanceof SyntaxError ? "invalid_json" : "invalid_topic_list",
-                finishReason: result.finishReason || "unknown",
-                outputLength: typeof result.text === "string" ? result.text.length : 0
-              });
-              return Response.json({ error: truncated
+            };
+            try {
+              const { value: topics } = await generateValidatedAI(capabilities, request, validateTopics,
+                "Return exactly six distinct usable topics as compact valid JSON. Titles must be 3-70 characters and descriptions 20-180 characters. Do not include markdown or commentary.", url.pathname);
+              return Response.json({ topics }, { headers: { "cache-control": "no-store" } });
+            } catch (error) {
+              return Response.json({ error: error.finishReason === "length"
                 ? "The AI response was cut off before all topics were ready. Please try again."
                 : "AI could not create a usable topic list. Please try again." }, { status: 502, headers: { "cache-control": "no-store" } });
             }
-            return Response.json({ topics }, { headers: { "cache-control": "no-store" } });
           }
           if (url.pathname === "/api/ai/topics/build") {
             const input = await readJson(request);
@@ -217,16 +252,18 @@ export function createWorker({ fetcher = fetch, capabilitiesFactory = createCapa
             if (title.length < 3 || title.length > 70 || description.length < 20 || description.length > 180) {
               return Response.json({ error: "Choose a valid suggested topic before building a garden." }, { status: 400, headers: { "cache-control": "no-store" } });
             }
-            const result = await capabilities.invoke("ai.generate", {
+            const request = {
               messages: [
                 { role: "system", content: IDEA_GARDEN_SEED_PROMPT },
                 { role: "user", content: JSON.stringify({ selectedTopic: { title, description } }) }
               ],
               options: { temperature: 0.75, maxOutputTokens: 768 }
-            });
+            };
             let seed;
-            try { seed = validateGardenSeed(parseAIJson(result.text)); }
-            catch { return Response.json({ error: "AI could not create a usable starter garden. Please choose another topic or try again." }, { status: 502, headers: { "cache-control": "no-store" } }); }
+            try {
+              ({ value: seed } = await generateValidatedAI(capabilities, request, validateGardenSeed,
+                "Return exactly five distinct ideas and a 3-80 character collection name as compact valid JSON. Keep each note 20-500 characters. No markdown or commentary.", url.pathname));
+            } catch { return Response.json({ error: "AI could not create a usable starter garden. Please choose another topic or try again." }, { status: 502, headers: { "cache-control": "no-store" } }); }
             let collection;
             const createdIdeas = [];
             try {
@@ -253,16 +290,18 @@ export function createWorker({ fetcher = fetch, capabilitiesFactory = createCapa
             const collections = await capabilities.invoke("data.select", { table: "collections", filters: { id: collectionId }, limit: 1, userId: auth.userId });
             const collection = collections[0];
             if (!collection) return Response.json({ error: "Collection not found." }, { status: 404, headers: { "cache-control": "no-store" } });
-            const result = await capabilities.invoke("ai.generate", {
+            const request = {
               messages: [
                 { role: "system", content: COLLECTION_IDEA_GENERATION_PROMPT },
                 { role: "user", content: JSON.stringify({ collection: collection.name }) }
               ],
               options: { temperature: 0.72, maxOutputTokens: 768 }
-            });
+            };
             let ideas;
-            try { ideas = validateGeneratedIdeas(parseAIJson(result.text)); }
-            catch { return Response.json({ error: "AI could not create a usable set of ideas. Please try again." }, { status: 502, headers: { "cache-control": "no-store" } }); }
+            try {
+              ({ value: ideas } = await generateValidatedAI(capabilities, request, validateGeneratedIdeas,
+                "Return exactly five distinct ideas as compact valid JSON. Each title must be 3-120 characters and each note 20-500 characters. No markdown or commentary.", url.pathname));
+            } catch { return Response.json({ error: "AI could not create a usable set of ideas. Please try again." }, { status: 502, headers: { "cache-control": "no-store" } }); }
             const createdIdeas = [];
             try {
               for (const idea of ideas) {
@@ -286,7 +325,7 @@ export function createWorker({ fetcher = fetch, capabilitiesFactory = createCapa
             const idea = rows[0];
             if (!idea) return Response.json({ error: "Idea not found." }, { status: 404, headers: { "cache-control": "no-store" } });
             const system = action === "improve" ? IDEA_IMPROVEMENT_PROMPT : IDEA_EXPLORATION_PROMPT;
-            const result = await capabilities.invoke("ai.generate", {
+            const result = await generateAI(capabilities, {
               messages: [
                 { role: "system", content: system },
                 { role: "user", content: JSON.stringify({ title: idea.title, note: idea.note || "" }) }

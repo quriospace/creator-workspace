@@ -167,7 +167,7 @@ test("topic discovery is restricted to registered users and returns six validate
   assert.equal(response.status, 200);
   assert.equal((await response.json()).topics.length, 6);
   assert.match(generated[0].messages[0].content, /six fresh, varied, specific topics/);
-  assert.match(generated[0].messages[0].content, /one concise sentence of 20-140 characters/);
+  assert.match(generated[0].messages[0].content, /one concise sentence of 20-180 characters/);
   assert.equal(generated[0].options.maxOutputTokens, 768);
 });
 
@@ -360,4 +360,49 @@ test("idea updates can move an idea only into a collection owned by the same ide
   assert.equal(calls[2].service, "data.update");
   assert.equal(calls[2].input.values.collection_id, "collection-2");
   assert.equal(calls[2].input.userId, "11111111-1111-4111-8111-111111111111");
+});
+
+test("topic discovery repairs an incomplete list and accepts descriptions up to the build limit", async () => {
+  let calls = 0;
+  const app = createTestApp(async service => {
+    if (service === "ai.status") return { available: true };
+    if (service === "ai.generate") {
+      calls += 1;
+      const topics = Array.from({ length: calls === 1 ? 5 : 6 }, (_, index) => ({
+        title: "Recovered topic " + (index + 1),
+        description: "A distinct and useful topic description that comfortably fits the topic selection limit " + (calls === 2 && index === 0 ? "with additional context ".repeat(3) : "")
+      }));
+      return { text: JSON.stringify({ topics }) };
+    }
+    throw new Error("Unexpected service: " + service);
+  });
+  const cookie = await gateCookie(app);
+  const response = await app.fetch(new Request("https://example.test/api/ai/topics", {
+    method: "POST", headers: { cookie: cookie + "; cw_identity=registered" }
+  }), identityEnvironment(false));
+  assert.equal(response.status, 200);
+  const topics = (await response.json()).topics;
+  assert.equal(topics.length, 6);
+  assert.equal(calls, 2);
+  assert.ok(topics.every(topic => topic.description.length <= 180));
+});
+test("transient AI provider failures retry once for plain-text actions", async () => {
+  let calls = 0;
+  const app = createTestApp(async service => {
+    if (service === "ai.status") return { available: true };
+    if (service === "data.select") return [{ id: "idea-1", title: "Garden", note: "A shared place to grow food." }];
+    if (service === "ai.generate") {
+      calls += 1;
+      if (calls === 1) throw Object.assign(new Error("temporary"), { retryable: true });
+      return { text: "A clearer garden idea." };
+    }
+    throw new Error("Unexpected service: " + service);
+  });
+  const cookie = await gateCookie(app);
+  const response = await app.fetch(new Request("https://example.test/api/ai/ideas/idea-1/improve", {
+    method: "POST", headers: { cookie: cookie + "; cw_identity=registered" }
+  }), identityEnvironment(false));
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).text, "A clearer garden idea.");
+  assert.equal(calls, 2);
 });

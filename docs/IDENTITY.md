@@ -36,7 +36,7 @@ Password recovery is a separate flow. An email rate-limit response is shown as a
 
 ## Cross-app session
 
-The Supabase browser SDK stores the provider session on the Identity Hub origin and exclusively owns refresh-token rotation. After authentication, the Hub validates the current access token and sets a short-lived HttpOnly, Secure, SameSite=Lax cookie scoped to the shared parent domain. The cookie value contains only the access token, encrypted with a Hub-only AES-GCM secret. Consumer apps can forward the opaque cookie but cannot read the access token or receive the refresh token.
+The Supabase browser SDK stores the provider session on the Identity Hub origin and exclusively owns refresh-token rotation. After authentication, the Hub validates the current access token and sets an HttpOnly, Secure, SameSite=Lax cookie scoped to the shared parent domain. The browser cookie persists for up to 30 days; the embedded access token's own expiry is enforced on every Hub validation, and a stale cookie never extends token validity. The cookie value contains only the access token, encrypted with a Hub-only AES-GCM secret. Consumer apps can forward the opaque cookie but cannot read the access token or receive the refresh token.
 
 Each consumer Worker forwards the cookie to the Hub through a Cloudflare Worker Service Binding. The synthetic request hostname is configured as `IDENTITY_HUB_HOST` so the Hub validates the request against the correct cookie parent domain. The Service Binding is the network route; the hostname is request context, not a public URL fetch.
 
