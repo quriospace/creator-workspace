@@ -153,6 +153,7 @@ export function createWorker({ fetcher = fetch, capabilitiesFactory = createCapa
         const sourceCommit = typeof env.SOURCE_COMMIT === "string" && env.SOURCE_COMMIT ? env.SOURCE_COMMIT : null;
         return Response.json({ application: "idea-garden", status: "ok", sourceCommit, capabilities: capabilities.capabilities.map(item => item.id) }, { headers: { "cache-control": "no-store" } });
       }
+      if (url.pathname === "/api/identity/session") return handleIdentitySession(request, env);
       const turnstileConfig = applicationManifest.creatorWorkspaceApp.capabilities.turnstile.config || {};
       const gate = createTurnstileGate({
         applicationId: applicationManifest.creatorWorkspaceApp.id,
@@ -164,7 +165,6 @@ export function createWorker({ fetcher = fetch, capabilitiesFactory = createCapa
       });
       const securityResponse = await gate(request);
       if (securityResponse) return securityResponse;
-      if (url.pathname === "/api/identity/session") return handleIdentitySession(request, env);
       if (url.pathname === "/api/ai/status" && request.method !== "GET") return Response.json({ error: "Method not allowed." }, { status: 405, headers: { allow: "GET", "cache-control": "no-store" } });
       if (url.pathname === "/api/ai/status" && request.method === "GET") {
         const auth = await requirePermanentUser(request, env);

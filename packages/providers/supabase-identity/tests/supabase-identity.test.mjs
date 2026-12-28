@@ -6,7 +6,7 @@ import { createSupabaseIdentityVerifier } from "../src/worker.mjs";
 function createClientFixture(overrides = {}) {
   const calls = [];
   const user = { id: "user-123", email: "guest@example.test", is_anonymous: true, created_at: "2026-12-18T00:00:00Z" };
-  const session = { access_token: "access-token", expires_at: 123, user };
+  const session = { access_token: "access-token", refresh_token: "refresh-token-abcdefghijklmnop", expires_at: 123, user };
   const auth = {
     async getSession() { calls.push(["getSession"]); return { data: { session }, error: null }; },
     async refreshSession() { calls.push(["refreshSession"]); return { data: { session }, error: null }; },
@@ -35,6 +35,7 @@ test("constructs the SDK client inside the provider and exposes normalized ident
     clientFactory: (_url, _key, input) => { options = input; return fixture.client; }
   });
   assert.equal((await provider.getSession()).accessToken, "access-token");
+  assert.equal((await provider.getSession()).refreshToken, "refresh-token-abcdefghijklmnop");
   assert.deepEqual(await provider.getUser(), {
     id: "user-123",
     email: "guest@example.test",
@@ -250,4 +251,34 @@ test("worker verifier reports actionable configuration hints for missing or malf
     });
     assert.equal(fetchCalled, false);
   }
+});
+
+
+test("worker verifier refreshes an expired session using the rotated refresh token", async () => {
+  let request;
+  const verifier = createSupabaseIdentityVerifier({
+    url: "https://project.supabase.co",
+    publishableKey: "publishable-key",
+    fetcher: async (url, options) => {
+      request = { url: String(url), options };
+      return Response.json({
+        access_token: "new-access-token",
+        refresh_token: "new-refresh-token",
+        user: { id: "user-123", email: "person@example.test", is_anonymous: false }
+      });
+    }
+  });
+  const refreshed = await verifier.refreshSession("old-refresh-token");
+  assert.equal(request.url, "https://project.supabase.co/auth/v1/token?grant_type=refresh_token");
+  assert.equal(request.options.method, "POST");
+  assert.equal(request.options.headers.apikey, "publishable-key");
+  assert.deepEqual(JSON.parse(request.options.body), { refresh_token: "old-refresh-token" });
+  assert.deepEqual(refreshed, {
+    accessToken: "new-access-token",
+    refreshToken: "new-refresh-token",
+    user: {
+      id: "user-123", email: "person@example.test", pendingEmail: null,
+      emailConfirmedAt: null, isAnonymous: false, createdAt: null, displayName: null
+    }
+  });
 });

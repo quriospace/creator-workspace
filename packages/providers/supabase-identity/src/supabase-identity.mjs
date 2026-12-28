@@ -17,6 +17,7 @@ function normalizeSession(session) {
   if (!session || typeof session.access_token !== "string") return null;
   return Object.freeze({
     accessToken: session.access_token,
+    refreshToken: session.refresh_token || null,
     expiresAt: session.expires_at || null,
     user: normalizeUser(session.user)
   });

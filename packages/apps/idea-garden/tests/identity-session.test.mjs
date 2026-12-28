@@ -65,10 +65,15 @@ test("identity session endpoint reports no user without contacting the hub when 
 });
 
 
-test("Turnstile gate blocks the identity session route before its handler", async () => {
+test("read-only identity session renewal is available without a Turnstile challenge", async () => {
   const app = createWorker();
-  const response = await app.fetch(new Request("https://example.test/api/identity/session"), env);
-  assert.equal(response.status, 403);
+  const response = await app.fetch(new Request("https://example.test/api/identity/session"), {
+    ...env,
+    IDENTITY_HUB_HOST: "identity-hub.quriospace.workers.dev",
+    IDENTITY_HUB: { fetch: async () => Response.json({ user: { id: "user-123" } }) }
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { user: { id: "user-123" } });
 });
 
 test("identity route identifies an upstream Hub 404 without masking its response", async () => {

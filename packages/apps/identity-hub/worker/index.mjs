@@ -24,7 +24,7 @@ function cookieName(env) {
   return name;
 }
 
-function cookieHeader(value, domain, name, maxAge = 3600) {
+function cookieHeader(value, domain, name, maxAge = 2592000) {
   return name + "=" + value + "; Domain=" + domain + "; Path=/; Max-Age=" + maxAge + "; Secure; HttpOnly; SameSite=Lax";
 }
 
@@ -72,13 +72,13 @@ async function encryptionKey(secret) {
   return crypto.subtle.importKey("raw", material, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
 }
 
-async function encryptAccessToken(token, secret) {
+async function encryptAccessToken(session, secret) {
   const key = await encryptionKey(secret);
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const ciphertext = await crypto.subtle.encrypt(
     { name: "AES-GCM", iv },
     key,
-    new TextEncoder().encode(token)
+    new TextEncoder().encode(JSON.stringify(session))
   );
   const combined = new Uint8Array(iv.length + ciphertext.byteLength);
   combined.set(iv, 0);
@@ -93,7 +93,12 @@ async function decryptAccessToken(value, secret) {
   const iv = combined.slice(0, 12);
   const ciphertext = combined.slice(12);
   const plaintext = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, ciphertext);
-  return new TextDecoder().decode(plaintext);
+  const decoded = new TextDecoder().decode(plaintext);
+  try {
+    const session = JSON.parse(decoded);
+    if (session && typeof session.accessToken === "string") return session;
+  } catch {}
+  return { accessToken: decoded, refreshToken: null };
 }
 
 function securityHeaders(authOrigin) {
@@ -153,7 +158,20 @@ export function createWorker({ fetcher = fetch, verifierFactory = createSupabase
         }
         let user;
         try {
-          user = await verifier.verifyAccessToken(token);
+          user = await verifier.verifyAccessToken(token.accessToken);
+          if (!user && typeof token.refreshToken === "string" && token.refreshToken) {
+            const refreshed = await verifier.refreshSession(token.refreshToken);
+            if (refreshed) {
+              user = refreshed.user;
+              const renewedCookie = await encryptAccessToken({
+                accessToken: refreshed.accessToken,
+                refreshToken: refreshed.refreshToken
+              }, env.IDENTITY_COOKIE_SECRET);
+              return respond({ user: safeUser(user) }, 200, {
+                "set-cookie": cookieHeader(renewedCookie, domain, name)
+              });
+            }
+          }
         } catch (error) {
           const diagnostic = error?.diagnostic || { stage: "provider", errorType: "IdentityProviderError" };
           const detail = [diagnostic.stage, diagnostic.errorType, diagnostic.causeType, diagnostic.causeCode, diagnostic.failureKind, diagnostic.httpStatus, diagnostic.providerHost].filter(Boolean).join("/");
@@ -180,8 +198,8 @@ export function createWorker({ fetcher = fetch, verifierFactory = createSupabase
         if (rawBody.length > 4096) return respond({ error: "Request body is too large." }, 400);
         let body;
         try { body = JSON.parse(rawBody); } catch { return respond({ error: "Invalid JSON body." }, 400); }
-        if (!body || typeof body.accessToken !== "string" || body.accessToken.length < 20 || body.accessToken.length > 2600) {
-          return respond({ error: "A valid identity access token is required." }, 400);
+        if (!body || typeof body.accessToken !== "string" || body.accessToken.length < 20 || body.accessToken.length > 2600 || typeof body.refreshToken !== "string" || body.refreshToken.length < 20 || body.refreshToken.length > 4096) {
+          return respond({ error: "Valid identity access and refresh tokens are required." }, 400);
         }
         if (typeof env.IDENTITY_COOKIE_SECRET !== "string" || env.IDENTITY_COOKIE_SECRET.length < 32) {
           return respond({ error: "Identity cookie encryption is not configured on the Identity Hub." }, 503);
@@ -199,7 +217,7 @@ export function createWorker({ fetcher = fetch, verifierFactory = createSupabase
         }
         if (!user) return respond({ error: "The identity session is invalid or expired." }, 401, { "set-cookie": expiredCookie(domain, name) });
         try {
-          const encryptedToken = await encryptAccessToken(body.accessToken, env.IDENTITY_COOKIE_SECRET);
+          const encryptedToken = await encryptAccessToken({ accessToken: body.accessToken, refreshToken: body.refreshToken }, env.IDENTITY_COOKIE_SECRET);
           return respond({ user: safeUser(user) }, 200, { "set-cookie": cookieHeader(encryptedToken, domain, name) });
         } catch {
           return respond({ error: "The shared identity cookie could not be encrypted." }, 503);

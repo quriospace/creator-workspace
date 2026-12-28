@@ -593,6 +593,23 @@ if (publicConfig.identityHubUrl) {
   refreshIdentity();
   window.addEventListener("focus", refreshIdentity);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") refreshIdentity(); });
+  // Keep the HttpOnly shared cookie current while the app remains open. The
+  // Hub rotates expired access tokens using the refresh token sealed in that cookie.
+  window.setInterval(async () => {
+    if (document.visibilityState !== "visible" || state.identityRefreshing) return;
+    try {
+      const session = await state.identity.getSession();
+      if (session.expired) {
+        state.user = null;
+        updateIdentityUI();
+        render();
+      } else if (session.user?.id && session.user.id !== state.user?.id) {
+        await refreshIdentity();
+      }
+    } catch {
+      // A transient identity-provider outage must not discard the current UI session.
+    }
+  }, 2 * 60 * 1000);
 } else {
   $("#identity-state").textContent = "Identity service not configured";
   $("#identity-message").textContent = "The shared identity service is not configured for this deployment.";
