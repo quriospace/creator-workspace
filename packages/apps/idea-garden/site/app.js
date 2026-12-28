@@ -11,6 +11,7 @@ const dialogName = $("#dialog-name");
 const dialogError = $("#dialog-error");
 const state = { identity: null, user: null, garden: { collections: [], ideas: [], tags: [], links: [] }, aiAvailable: false, aiBusy: false, pendingAI: null, dialogAction: null, confirmResolve: null, identityRefreshing: false, pendingMutationRunning: false, gateRedirecting: false, identityRedirecting: false, toastTimer: null };
 const pendingMutationKey = "idea-garden:pending-mutation:v1";
+const identityReconnectParam = "cw_identity_reconnect";
 const route = () => {
   const parts = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
   if (parts[0] === "collections" && parts[1]) return { name: "collection", id: parts[1] };
@@ -233,12 +234,38 @@ async function refreshAIStatus() {
   try { state.aiAvailable = (await api("/api/ai/status")).available === true; }
   catch { state.aiAvailable = false; }
 }
+function clearIdentityReconnectMarker() {
+  const currentUrl = new URL(location.href);
+  if (!currentUrl.searchParams.has(identityReconnectParam)) return;
+  currentUrl.searchParams.delete(identityReconnectParam);
+  history.replaceState(history.state, "", currentUrl.pathname + currentUrl.search + currentUrl.hash);
+}
+function reconnectExpiredIdentity() {
+  const returnUrl = new URL(location.href);
+  if (returnUrl.searchParams.get(identityReconnectParam) === "1") {
+    clearIdentityReconnectMarker();
+    showStatus("Your shared identity could not be restored. Please sign in again.", true);
+    return false;
+  }
+  returnUrl.searchParams.set(identityReconnectParam, "1");
+  state.identityRedirecting = true;
+  location.assign(state.identity.getAuthUrl({ mode: "login", returnTo: returnUrl.href }));
+  return true;
+}
 async function refreshIdentity() {
   if (!state.identity || state.identityRefreshing) return;
   state.identityRefreshing = true;
   try {
     const result = await state.identity.getSession();
-    state.user = result.expired ? null : result.user || null;
+    if (result.expired) {
+      state.user = null;
+      updateIdentityUI();
+      if (reconnectExpiredIdentity()) return;
+      render();
+      return;
+    }
+    clearIdentityReconnectMarker();
+    state.user = result.user || null;
     updateIdentityUI();
     await loadGarden();
     await refreshAIStatus();

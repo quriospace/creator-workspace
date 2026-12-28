@@ -58,6 +58,15 @@ test("idea editor and AI panels use full available width",()=>{assert.ok(css.inc
 test("identity refresh is serialized and signed-out state is explicit",()=>{assert.ok(app.includes("identityRefreshing"));assert.ok(app.includes("Not signed in"))});
 
 
+test("expired shared identity reconnects through Identity Hub and prevents redirect loops", () => {
+  assert.match(app, /function reconnectExpiredIdentity\(\)/);
+  assert.match(app, /if \(result\.expired\)[\s\S]*?reconnectExpiredIdentity\(\)/);
+  assert.match(app, /cw_identity_reconnect/);
+  assert.match(app, /state\.identity\.getAuthUrl\(\{ mode: "login", returnTo: returnUrl\.href \}\)/);
+  assert.match(app, /Your shared identity could not be restored\. Please sign in again\./);
+  assert.match(app, /clearIdentityReconnectMarker\(\)/);
+});
+
 test("idea forms bind submit handlers directly and recover protected mutations after Turnstile expiry",()=>{assert.ok(app.includes("function bindIdeaForms"));assert.ok(app.includes('createForm.addEventListener("submit", createIdea)'));assert.ok(app.includes('editForm.addEventListener("submit", saveIdea)'));assert.ok(app.includes("redirectForGate"));assert.ok(app.includes("resumePendingMutation"));assert.ok(app.includes("pendingMutationKey"));assert.ok(app.includes("redirectForIdentity"));assert.ok(app.includes("response.status === 401 && path.startsWith(\"/api/garden/\")"))});
 test("idea composer uses a distinct capture heading and a visibly labelled tags field",()=>{assert.ok(app.includes("Start with a thought"));assert.ok(app.includes("NEW IDEA"));assert.ok(app.includes('for="\' + tagInputId + \'">Tags</label>'))});
 test("breadcrumbs remain left-aligned and vertically centered while resource cards separate actions",()=>{assert.ok(css.includes(".breadcrumbs{justify-content:flex-start;text-align:left;align-items:center}"));assert.ok(css.includes(".breadcrumbs .crumb-type{font-size:.58rem"));assert.ok(css.includes(".resource-card ul{border-bottom:0"))});
