@@ -348,7 +348,7 @@ export function createWorker({ fetcher = fetch, capabilitiesFactory = createCapa
               ascending: false, limit: 20, userId: auth.userId
             });
             if (!ideas.length) return Response.json({ error: "Add at least one idea to this collection before summarizing it." }, { status: 400, headers: { "cache-control": "no-store" } });
-            const result = await capabilities.invoke("ai.generate", {
+            const result = await generateAI(capabilities, {
               messages: [
                 { role: "system", content: COLLECTION_SUMMARY_PROMPT },
                 { role: "user", content: JSON.stringify({

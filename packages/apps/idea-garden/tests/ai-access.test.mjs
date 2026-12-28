@@ -193,7 +193,7 @@ test("topic discovery identifies truncated and malformed model output without lo
     console.warn = originalWarn;
   }
   assert.equal(warnings.length, 2);
-  assert.equal(warnings[0][0], "Idea Garden topic discovery response rejected");
+  assert.equal(warnings[0][0], "Idea Garden structured AI response rejected");
   assert.deepEqual(warnings.map(([, details]) => details), [1, 2].map(attempt => ({
     route: "/api/ai/topics", attempt, reason: "invalid_json", finishReason: "length", outputLength: 11
   })));
