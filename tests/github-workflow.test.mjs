@@ -222,7 +222,7 @@ test("CW reports execute from the caller revision while npm uses the shared repo
   assert.match(source(".github/workflows/run-command.yml"), /\.github\/actions\/publish-report@main/);
   assert.doesNotMatch(workflow(), /\.github\/actions\/publish-report@main/);
   assert.doesNotMatch(npmWorkflow(), /\.github\/actions\/publish-report@main/);
-  assert.match(workflow(), /report-type: cw/);
+  assert.match(workflow(), /REPORT_TYPE: cw/);
   assert.match(npmWorkflow(), /report-type: npm/);
   assert.match(npmWorkflow(), /input-report-file:/);
 });
