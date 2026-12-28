@@ -95,25 +95,27 @@ export function createWorker({ fetcher = fetch, capabilitiesFactory = createCapa
     }
     return capabilitiesPromise;
   }
-  async function getIdentitySession(request, env) {
+  async function getIdentitySession(request, env, sessionContext) {
     const sessionRequest = new Request(request.url, { method: "GET", headers: { cookie: request.headers.get("cookie") || "" } });
     const response = await handleIdentitySession(sessionRequest, env);
+    const rotatedCookie = response.headers.get("set-cookie");
+    if (rotatedCookie && sessionContext) sessionContext.setCookie = rotatedCookie;
     if (!response.ok) return { response };
     let session;
     try { session = await response.json(); }
     catch { return { response: Response.json({ error: "Unable to verify the shared identity session." }, { status: 503, headers: { "cache-control": "no-store" } }) }; }
     return { session };
   }
-  async function requireUser(request, env) {
-    const auth = await getIdentitySession(request, env);
+  async function requireUser(request, env, sessionContext) {
+    const auth = await getIdentitySession(request, env, sessionContext);
     if (auth.response) return { response: auth.response };
     if (!auth.session?.user || typeof auth.session.user.id !== "string") {
       return { response: Response.json({ error: "Continue as guest or sign in to save garden data." }, { status: 401, headers: { "cache-control": "no-store" } }) };
     }
     return { userId: auth.session.user.id };
   }
-  async function requirePermanentUser(request, env) {
-    const auth = await getIdentitySession(request, env);
+  async function requirePermanentUser(request, env, sessionContext) {
+    const auth = await getIdentitySession(request, env, sessionContext);
     if (auth.response) return { response: auth.response };
     const user = auth.session?.user;
     if (!user || typeof user.id !== "string") {
@@ -147,6 +149,8 @@ export function createWorker({ fetcher = fetch, capabilitiesFactory = createCapa
   }
   return {
     async fetch(request, env) {
+      const sessionContext = {};
+      const response = await (async () => {
       const url = new URL(request.url);
       const capabilities = await getCapabilities(env);
       if (url.pathname === "/health" && request.method === "GET") {
@@ -167,7 +171,7 @@ export function createWorker({ fetcher = fetch, capabilitiesFactory = createCapa
       if (securityResponse) return securityResponse;
       if (url.pathname === "/api/ai/status" && request.method !== "GET") return Response.json({ error: "Method not allowed." }, { status: 405, headers: { allow: "GET", "cache-control": "no-store" } });
       if (url.pathname === "/api/ai/status" && request.method === "GET") {
-        const auth = await requirePermanentUser(request, env);
+        const auth = await requirePermanentUser(request, env, sessionContext);
         if (auth.response) return auth.response;
         try {
           const status = await capabilities.invoke("ai.status");
@@ -178,7 +182,7 @@ export function createWorker({ fetcher = fetch, capabilitiesFactory = createCapa
       }
       if (url.pathname.startsWith("/api/ai/")) {
         if (request.method !== "POST") return Response.json({ error: "Method not allowed." }, { status: 405, headers: { "cache-control": "no-store" } });
-        const auth = await requirePermanentUser(request, env);
+        const auth = await requirePermanentUser(request, env, sessionContext);
         if (auth.response) return auth.response;
         try {
           const status = await capabilities.invoke("ai.status");
@@ -344,7 +348,7 @@ export function createWorker({ fetcher = fetch, capabilitiesFactory = createCapa
         }
       }
       if (url.pathname.startsWith("/api/garden")) {
-        const auth = await requireUser(request, env);
+        const auth = await requireUser(request, env, sessionContext);
         if (auth.response) return auth.response;
         const userId = auth.userId;
         const invoke = (operation, input) => capabilities.invoke("data." + operation, { ...input, userId });
@@ -478,6 +482,15 @@ export function createWorker({ fetcher = fetch, capabilitiesFactory = createCapa
         }
       }
       return env.ASSETS.fetch(request);
+      })();
+      if (!sessionContext.setCookie) return response;
+      const headers = new Headers(response.headers);
+      headers.set("set-cookie", sessionContext.setCookie);
+      return new Response(response.body, {
+        status: response.status,
+        statusText: response.statusText,
+        headers
+      });
     }
   };
 }

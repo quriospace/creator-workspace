@@ -146,7 +146,10 @@ export function createWorker({ fetcher = fetch, verifierFactory = createSupabase
         let domain, name;
         try { domain = cookieDomain(env, url.hostname); name = cookieName(env); } catch { return respond({ error: "Identity cookie configuration is invalid." }, 503); }
         const encryptedToken = readCookie(request, name);
-        if (!encryptedToken) return respond({ user: null });
+        if (!encryptedToken) {
+          logger.warn?.("[identity-hub] shared session unavailable", { reason: "cookie_absent" });
+          return respond({ user: null });
+        }
         let token;
         try {
           token = await decryptAccessToken(encryptedToken, env.IDENTITY_COOKIE_SECRET);
@@ -154,6 +157,7 @@ export function createWorker({ fetcher = fetch, verifierFactory = createSupabase
           if (error instanceof Error && error.message.includes("IDENTITY_COOKIE_SECRET")) {
             return respond({ error: "Identity cookie encryption is not configured." }, 503);
           }
+          logger.warn?.("[identity-hub] shared session unavailable", { reason: "cookie_undecryptable" });
           return respond({ user: null }, 401, { "set-cookie": expiredCookie(domain, name) });
         }
         let user;
@@ -161,6 +165,7 @@ export function createWorker({ fetcher = fetch, verifierFactory = createSupabase
           user = await verifier.verifyAccessToken(token.accessToken);
           if (!user && typeof token.refreshToken === "string" && token.refreshToken) {
             const refreshed = await verifier.refreshSession(token.refreshToken);
+            if (!refreshed) logger.warn?.("[identity-hub] shared session unavailable", { reason: "refresh_token_rejected" });
             if (refreshed) {
               user = refreshed.user;
               const renewedCookie = await encryptAccessToken({
@@ -171,9 +176,17 @@ export function createWorker({ fetcher = fetch, verifierFactory = createSupabase
                 "set-cookie": cookieHeader(renewedCookie, domain, name)
               });
             }
+          } else if (!user) {
+            logger.warn?.("[identity-hub] shared session unavailable", { reason: "access_token_rejected" });
           }
         } catch (error) {
           const diagnostic = error?.diagnostic || { stage: "provider", errorType: "IdentityProviderError" };
+          logger.warn?.("[identity-hub] shared session unavailable", {
+            reason: "provider_unavailable",
+            stage: diagnostic.stage || "unknown",
+            failureKind: diagnostic.failureKind || null,
+            httpStatus: Number.isInteger(diagnostic.httpStatus) ? diagnostic.httpStatus : null
+          });
           const detail = [diagnostic.stage, diagnostic.errorType, diagnostic.causeType, diagnostic.causeCode, diagnostic.failureKind, diagnostic.httpStatus, diagnostic.providerHost].filter(Boolean).join("/");
           return respond({
             error: "Identity provider validation is temporarily unavailable (" + detail + ").",
