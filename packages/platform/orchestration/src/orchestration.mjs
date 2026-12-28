@@ -60,7 +60,7 @@ export async function runApplicationWorkflow({
   environment = process.env, sourceCommit = null, onEvent, events
 } = {}) {
   const application = await resolveApplication({ workspaceRoot, selector });
-  sourceCommit = resolveSourceCommit({ applicationRoot: application.root, environment });
+  sourceCommit ??= resolveSourceCommit({ applicationRoot: application.root, environment });
   if (workflow === "migrate" && !application.contract.migrations) throw new Error("Selected application does not declare database migrations.");
   const plan = planWorkflowStages({ workflow, stage, operation, dryRun }), results = [], operationEnvironment = { ...environment };
   await publishPlatformEvent(events, { type: "workflow.started", source: "platform-orchestration", data: { workflow, stage, dryRun: Boolean(dryRun), applicationId: application.application.id, operations: plan } });
