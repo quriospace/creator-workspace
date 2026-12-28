@@ -110,13 +110,3 @@ The Identity Hub emits content-free reason codes when a shared session cannot be
 ## Identity Hub asset cache contract
 
 The Identity Hub page and its application JavaScript are served with `Cache-Control: no-store`. The page also uses a versioned application-script URL when the session payload contract changes. This prevents a browser from retaining an access-token-only client while the Worker requires both access and refresh tokens.
-
-
-## Browser refresh ownership and shared-cookie publication
-
-The Supabase browser SDK is the sole owner of browser-session refresh (`autoRefreshToken`). Ordinary Identity Hub auth-state events publish the callback's complete access/refresh pair. If the callback is incomplete, the Hub reads the provider's canonical persisted session once and publishes that pair only when it is complete and belongs to the same user.
-
-The ordinary publication path must never call `refreshSession()`. Auth-state events can overlap with SDK-managed refresh events; manually refreshing from each publication can race Supabase's rotating refresh token and trigger repeated `/auth/v1/token?grant_type=refresh_token` requests and provider rate limits. If neither callback nor persisted state has a complete pair, publication fails without another refresh attempt. Explicit refresh remains limited to deliberate account-confirmation/password flows. Server-side refresh remains limited to an expired shared-cookie access token, with the rotated pair written back to the cookie.
-
-
-The browser publication path performs a single-flight recovery only when both the auth callback and persisted provider session lack a complete pair. Concurrent auth events share one refresh attempt; a failed attempt is cached for the page lifecycle to avoid repeatedly consuming rotating refresh tokens. A complete subsequent sign-in resets that failure state. Supabase's SDK remains responsible for automatic refresh and serializes its own auth operations.

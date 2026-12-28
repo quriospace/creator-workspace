@@ -1,5 +1,6 @@
 const MAX_SESSION_TOKEN_LENGTH = 16_384;
 let recoveryPromise = null;
+let recoveryIdentity = null;
 
 function isUsableSession(session) {
   return typeof session?.accessToken === "string" && session.accessToken.length >= 20 &&
@@ -18,9 +19,14 @@ export async function ensurePublishableSession(session, identity) {
   if (!session?.accessToken) return null;
   if (isUsableSession(session)) {
     recoveryPromise = null;
+    recoveryIdentity = null;
     return session;
   }
 
+  if (recoveryIdentity !== identity) {
+    recoveryIdentity = identity;
+    recoveryPromise = null;
+  }
   if (!recoveryPromise) {
     recoveryPromise = (async () => {
       const persisted = await identity.getSession();
@@ -76,7 +82,7 @@ export function createIdentitySessionFlow({
 
   async function handleAuthStateChange(event, session) {
     try {
-      if (event === "SIGNED_OUT") recoveryPromise = null;
+      if (event === "SIGNED_OUT") { recoveryPromise = null; recoveryIdentity = null; }
       if (event === "SIGNED_IN" && session) {
         await completeAuthentication(session);
         return;
