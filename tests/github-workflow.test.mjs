@@ -78,8 +78,7 @@ test("composite actions provide orchestration without a separate platform-script
   }
   assert.ok(source(".github/actions/create-report/action.yml").includes("using: composite"));
   assert.ok(source(".github/actions/create-report/index.mjs").length > 0);
-  assert.match(command, /Create command report from the caller revision/);
-  assert.match(command, /workspaces\/\$\{\{ needs\.resolve\.outputs\['repository-name'\] \}\}\/\.github\/actions\/create-report\/index\.mjs/);
+  assert.match(command, /\.github\/actions\/create-report@main/);
   assert.match(source(".github/workflows/run-command.yml"), /\.github\/actions\/publish-report@main/);
   assert.doesNotMatch(command, /Check out workflow scripts|github\.job_workflow_sha|\.cw-platform|\.github\/scripts/);
   const preparation = source(".github/actions/prepare-workspaces/index.mjs");
