@@ -132,7 +132,7 @@ test("protected API responses forward a rotated shared identity cookie on succes
       capabilitiesFactory: async () => ({
         capabilities: [{ id: "idea-tags" }, { id: "turnstile" }, { id: "data" }, { id: "ai" }],
         invoke: async name => {
-          if (name === "turnstile.verify") return { success: true, action: "project_access", hostname: "example.test" };
+          if (name === "turnstile.verify") return { status: "verified" };
           if (name === "data.select" && shouldFail) throw new Error("Database read failed.");
           return [];
         }
