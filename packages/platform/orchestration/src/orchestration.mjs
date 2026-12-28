@@ -57,7 +57,7 @@ export function planWorkflowStages({ workflow, stage = "all", operation, dryRun 
 /** Coordinate a named workflow while publishing events through the caller-owned platform event bus. */
 export async function runApplicationWorkflow({
   workflow, stage = "all", operation, dryRun = false, workspaceRoot = process.cwd(), selector, profile, artifactDirectory,
-  environment = process.env, sourceCommit = environment.SOURCE_COMMIT || null, onEvent, events
+  environment = process.env, sourceCommit = null, onEvent, events
 } = {}) {
   const application = await resolveApplication({ workspaceRoot, selector });
   sourceCommit = resolveSourceCommit({ applicationRoot: application.root, environment });

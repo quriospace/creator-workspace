@@ -135,7 +135,6 @@ async function createCommandEvents(parsed, workspaceRoot, environment) {
         metadata: {
           applicationId: parsed.options.app || null,
           profile: parsed.options.profile || null,
-          sourceCommit: environment.SOURCE_COMMIT || null
         },
         environment
       });
@@ -162,7 +161,7 @@ export async function runCli(argv = process.argv.slice(2), { cwd = process.cwd()
     operation: null,
     applicationDirectory: cwd,
     profile: null,
-    sourceCommit: baseEnvironment.SOURCE_COMMIT || null,
+    sourceCommit: null,
     activeJournalPath: null,
     activeOperationId: null,
     activeApplicationId: null

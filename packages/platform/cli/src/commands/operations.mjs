@@ -67,7 +67,7 @@ async function runJournaledOperation({
 }
 
 export async function runOperationCommand({ parsed, workspaceRoot, environment, state, events, outputManager }) {
-  let sourceCommit = environment.SOURCE_COMMIT || environment.GITHUB_SHA || null;
+  let sourceCommit = null;
   const profile = parsed.options.profile || null;
   state.sourceCommit = sourceCommit;
   state.profile = profile;
