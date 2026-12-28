@@ -31,7 +31,7 @@ Idea Garden offers an AI-led way to start and develop a garden:
 
 Collections can be renamed or deleted through owner-scoped Worker routes. Deleting a collection uses the schema's foreign-key cascade to delete its ideas and associated idea-tag links; the UI warns about the number of affected ideas and requires confirmation.
 
-The browser sends only the selected topic fields or an action and record ID; it does not send prompts, model names, user IDs or system instructions. Topic and starter-garden outputs are parsed and validated server-side before being used. Generated starter ideas are saved only after the user explicitly chooses a topic and presses **Build this garden**. The existing manual collection and idea forms remain available to guest identities; AI controls and endpoints remain restricted to registered accounts. The Worker uses the trusted Identity Hub user ID for every insert and read.
+The browser sends only the selected topic fields or an action and record ID; it does not send prompts, model names, user IDs or system instructions. Topic and starter-garden outputs are parsed and validated server-side before being used. Topic discovery keeps descriptions deliberately concise to fit the model's bounded output budget; incomplete model responses are identified separately from invalid JSON/topic shapes using content-free Worker diagnostics. Generated starter ideas are saved only after the user explicitly chooses a topic and presses **Build this garden**. The existing manual collection and idea forms remain available to guest identities; AI controls and endpoints remain restricted to registered accounts. The Worker uses the trusted Identity Hub user ID for every insert and read.
 
 ## Access and security
 

@@ -102,3 +102,11 @@ test("AI-created and applied changes require a successful garden refresh before 
   assert.ok(buildTopic.includes("await loadGarden({ throwOnError: true })"));
   assert.ok(buildTopic.includes("The starter garden was created, but the workspace could not refresh"));
 });
+
+
+test("topic discovery shares the white AI output surface and standard AI error presentation", () => {
+  assert.match(app, /id="topic-results" class="topic-results ai-output" hidden aria-live="polite"/);
+  const discoverTopics = app.slice(app.indexOf("async function discoverTopics"), app.indexOf("async function buildTopic"));
+  assert.match(discoverTopics, /AI COULDN’T COMPLETE THIS/);
+  assert.match(discoverTopics, /data-action="discover-topics">Try again/);
+});

@@ -34,7 +34,7 @@ function validateTopics(value) {
     const title = typeof topic?.title === "string" ? topic.title.trim() : "";
     const description = typeof topic?.description === "string" ? topic.description.trim() : "";
     const key = title.toLocaleLowerCase();
-    if (title.length < 3 || title.length > 70 || description.length < 20 || description.length > 180 || seen.has(key)) throw new Error("AI returned an invalid topic list.");
+    if (title.length < 3 || title.length > 70 || description.length < 20 || description.length > 140 || seen.has(key)) throw new Error("AI returned an invalid topic list.");
     seen.add(key);
     return { title, description };
   });
@@ -193,7 +193,17 @@ export function createWorker({ fetcher = fetch, capabilitiesFactory = createCapa
             });
             let topics;
             try { topics = validateTopics(parseAIJson(result.text)); }
-            catch { return Response.json({ error: "AI could not create a usable topic list. Please try again." }, { status: 502, headers: { "cache-control": "no-store" } }); }
+            catch (error) {
+              const truncated = result.finishReason === "length";
+              console.warn("Idea Garden topic discovery response rejected", {
+                reason: error instanceof SyntaxError ? "invalid_json" : "invalid_topic_list",
+                finishReason: result.finishReason || "unknown",
+                outputLength: typeof result.text === "string" ? result.text.length : 0
+              });
+              return Response.json({ error: truncated
+                ? "The AI response was cut off before all topics were ready. Please try again."
+                : "AI could not create a usable topic list. Please try again." }, { status: 502, headers: { "cache-control": "no-store" } });
+            }
             return Response.json({ topics }, { headers: { "cache-control": "no-store" } });
           }
           if (url.pathname === "/api/ai/topics/build") {

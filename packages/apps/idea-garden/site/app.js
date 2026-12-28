@@ -175,7 +175,7 @@ function renderHome() {
     '<section class="section-block"><div class="section-heading"><div><p class="eyebrow">YOUR THINKING SPACES</p><h2>Collections</h2><p>Each collection is a focused space for a line of thought.</p></div><button class="button button-secondary" data-action="new-collection">＋ New collection</button></div>' +
     (collections.length ? '<div class="collection-grid">' + collections.map(collectionCard).join("") + '</div>' : '<div class="empty-panel"><span class="empty-illustration">✳</span><h3>Start with a collection</h3><p>Give a subject its own space. You can add ideas one at a time or ask AI to help you get started.</p><button class="button button-primary" data-action="new-collection">Create your first collection →</button></div>') + '</section>' +
     '<section class="discovery-panel"><div class="discovery-copy"><p class="eyebrow">A LITTLE CREATIVE SERENDIPITY</p><h2>Not sure what to explore?</h2><p>Discover six unexpected topics. Choose one and AI will build a collection with five starter ideas for you.</p><p class="ai-note">' + (registered ? 'AI suggestions are generated on request and are never saved until you choose to build.' : 'Topic discovery is available to registered accounts. Your manual workspace remains available as a guest.') + '</p></div><div class="discovery-action"><span class="sparkle">✧</span><button class="button button-primary" data-action="discover-topics" ' + (!registered || !state.aiAvailable || state.aiBusy ? 'disabled' : '') + '>Discover topics <span>→</span></button></div></section>' +
-    '<section id="topic-results" class="topic-results" hidden></section>';
+    '<section id="topic-results" class="topic-results ai-output" hidden aria-live="polite"></section>';
 }
 function renderCollection(id) {
   const collection = collectionById(id);
@@ -517,7 +517,7 @@ async function discoverTopics() {
   try {
     const result = await api("/api/ai/topics", { method: "POST" });
     results.innerHTML = '<div class="section-heading"><div><p class="eyebrow">SIX NEW PATHS</p><h2>What catches your curiosity?</h2><p>Choose a direction to create a collection and five starter ideas.</p></div></div><div class="topic-grid">' + result.topics.map((topic,index) => '<article class="topic-card"><span class="topic-index">0' + (index+1) + '</span><h3>' + esc(topic.title) + '</h3><p>' + esc(topic.description) + '</p><button class="button button-secondary" data-action="build-topic" data-title="' + esc(topic.title) + '" data-description="' + esc(topic.description) + '">Build this garden →</button></article>').join("") + '</div>';
-  } catch (error) { results.innerHTML = '<p class="form-error">' + esc(error.message) + '</p><button class="button button-secondary" data-action="discover-topics">Try again</button>'; }
+  } catch (error) { results.innerHTML = '<div class="ai-output-head"><span class="eyebrow">AI COULDN’T COMPLETE THIS</span></div><p>' + esc(error.message) + '</p><button class="button button-secondary" data-action="discover-topics">Try again</button>'; }
   finally { state.aiBusy = false; }
 }
 async function buildTopic(button) {

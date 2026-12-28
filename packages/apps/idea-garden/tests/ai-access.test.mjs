@@ -147,6 +147,37 @@ test("topic discovery is restricted to registered users and returns six validate
   assert.equal(response.status, 200);
   assert.equal((await response.json()).topics.length, 6);
   assert.match(generated[0].messages[0].content, /six fresh, varied, specific topics/);
+  assert.match(generated[0].messages[0].content, /one concise sentence of 20-140 characters/);
+  assert.equal(generated[0].options.maxOutputTokens, 768);
+});
+
+test("topic discovery identifies truncated and malformed model output without logging generated content", async () => {
+  const originalWarn = console.warn;
+  const warnings = [];
+  console.warn = (...args) => warnings.push(args);
+  try {
+    const app = createTestApp(async service => {
+      if (service === "ai.status") return { available: true };
+      if (service === "ai.generate") return { text: "{\"topics\":[", finishReason: "length" };
+      throw new Error("Unexpected service: " + service);
+    });
+    const cookie = await gateCookie(app);
+    const response = await app.fetch(new Request("https://example.test/api/ai/topics", {
+      method: "POST", headers: { cookie: cookie + "; cw_identity=registered" }
+    }), identityEnvironment(false));
+    assert.equal(response.status, 502);
+    assert.deepEqual(await response.json(), {
+      error: "The AI response was cut off before all topics were ready. Please try again."
+    });
+  } finally {
+    console.warn = originalWarn;
+  }
+  assert.equal(warnings.length, 1);
+  assert.equal(warnings[0][0], "Idea Garden topic discovery response rejected");
+  assert.deepEqual(warnings[0][1], {
+    reason: "invalid_json", finishReason: "length", outputLength: 11
+  });
+  assert.equal(JSON.stringify(warnings).includes("topics"), false);
 });
 
 test("choosing a topic creates a user-owned collection and five starter ideas", async () => {
