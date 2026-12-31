@@ -54,6 +54,7 @@ test("platform package dependencies preserve the workspace's one-way architectur
   const forbiddenForRegistry = [
     "@creator-workspace/platform-build",
     "@creator-workspace/platform-testing",
+    "@creator-workspace/platform-validation",
     "@creator-workspace/platform-deployment",
     "@creator-workspace/platform-migrations",
     "@creator-workspace/platform-orchestration",
@@ -65,14 +66,21 @@ test("platform package dependencies preserve the workspace's one-way architectur
   const orchestrationDependencies = dependencies("@creator-workspace/platform-orchestration");
   for (const required of [
     "@creator-workspace/platform-registry",
-    "@creator-workspace/platform-build",
-    "@creator-workspace/platform-testing",
     "@creator-workspace/platform-deployment",
-    "@creator-workspace/platform-migrations"
+    "@creator-workspace/platform-migrations",
+    "@creator-workspace/platform-validation"
   ]) {
     assert.ok(orchestrationDependencies.includes(required), "orchestration must depend on " + required);
   }
   assert.ok(!orchestrationDependencies.includes("@creator-workspace/platform-cli"));
+  const validationDependencies = dependencies("@creator-workspace/platform-validation");
+  for (const required of ["@creator-workspace/platform-registry", "@creator-workspace/platform-build", "@creator-workspace/platform-testing", "@creator-workspace/platform-foundation"]) {
+    assert.ok(validationDependencies.includes(required), "validation must depend on " + required);
+  }
+  for (const forbidden of ["@creator-workspace/platform-orchestration", "@creator-workspace/platform-cli"]) {
+    assert.ok(!validationDependencies.includes(forbidden), "validation must not depend on " + forbidden);
+  }
+
 
   for (const packageName of [
     "@creator-workspace/platform-build",

@@ -1,7 +1,6 @@
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { resolveApplication } from "@creator-workspace/platform-registry";
-import { buildApplication } from "@creator-workspace/platform-build";
 import { deployApplication } from "@creator-workspace/platform-deployment";
 import { runLiveValidation, runValidationStage } from "@creator-workspace/platform-validation";
 import { runMigrations } from "@creator-workspace/platform-migrations";

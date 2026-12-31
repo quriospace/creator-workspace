@@ -1,6 +1,5 @@
 import path from "node:path";
 import { lstat, readFile, readdir } from "node:fs/promises";
-import { parseValidationChecks } from "./validation.mjs";
 
 async function packageManifestFiles(directory) {
   let entries;
@@ -31,9 +30,8 @@ export async function discoverPackages({ workspaceRoot = process.cwd() } = {}) {
     if (!manifest || typeof manifest !== "object" || Array.isArray(manifest) ||
         typeof manifest.name !== "string" || !manifest.name.trim() ||
         typeof manifest.version !== "string" || !manifest.version.trim()) throw new Error(relative + ": package.json must declare package name and version.");
-    const validation = parseValidationChecks(manifest, relative);
     const entityType = manifest.creatorWorkspaceApp ? "app" : "package";
-    const record = Object.freeze({ dir: directory, relative, manifest, id: manifest.name, entityType, validation });
+    const record = Object.freeze({ dir: directory, relative, manifest, id: manifest.name, entityType });
     if (ids.has(record.id)) throw new Error("Duplicate package ID discovered: " + record.id);
     ids.set(record.id, record);
     packages.push(record);

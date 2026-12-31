@@ -1,5 +1,9 @@
-# Platform testing
+# Platform testing adapter
 
-Executes local and live tests declared by an application manifest. Test scripts and fixtures remain owned by each application.
+This package implements the mechanics for application-local and profile-specific live assertions. It is an executor adapter called by `@creator-workspace/platform-validation`, not an independent validation policy, selection or workflow layer.
 
-Import from `@creator-workspace/platform-testing`. This package does not install application or provider dependencies.
+- Local application tests execute the app's conventional `scripts.test`.
+- Live assertions load the profile-specific entry point declared by `creatorWorkspaceApp.tests.live`, require an explicit preview/production profile, and require an HTTPS deployment URL.
+- The validation package owns when these operations run, their check IDs/phases, and aggregate check reporting.
+
+Applications own their test implementation and fixtures. The adapter does not install app/provider dependencies.

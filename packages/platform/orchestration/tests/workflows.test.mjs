@@ -11,7 +11,7 @@ test("deploy workflow has one canonical E2E sequence", () => {
   assert.deepEqual(planWorkflowStages({ workflow: "deploy", stage: "prepare" }), ["validation:pre"]);
   assert.deepEqual(planWorkflowStages({ workflow: "deploy", stage: "deploy" }), ["deploy"]);
   assert.deepEqual(planWorkflowStages({ workflow: "deploy", stage: "verify" }), ["validation:live"]);
-  assert.deepEqual(planWorkflowStages({ workflow: "deploy", dryRun: true }), ["test", "build", "deploy"]);
+  assert.deepEqual(planWorkflowStages({ workflow: "deploy", dryRun: true }), ["validation:pre", "deploy"]);
   assert.deepEqual(planWorkflowStages({ workflow: "deploy", stage: "deploy", dryRun: true }), ["deploy"]);
   assert.throws(() => planWorkflowStages({ workflow: "deploy", stage: "verify", dryRun: true }), /cannot run live verification/);
 });

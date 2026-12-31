@@ -2,7 +2,6 @@ import path from "node:path";
 import { lstat, readFile, readdir, realpath } from "node:fs/promises";
 import { readApplicationManifest, resolveWithin } from "@creator-workspace/platform-contracts";
 import { discoverWorkspaceRoots, inspectWorkspaceReference } from "./workspaces.mjs";
-import { parseValidationChecks } from "./validation.mjs";
 
 async function isRealDirectory(directory) {
   try {
@@ -37,7 +36,6 @@ export async function discoverApplications({ workspaceRoot = process.cwd(), appl
     if (!app) return;
     const record = Object.freeze({
       ...app,
-      validation: parseValidationChecks(app.manifest, path.relative(workspace.root, app.root)),
       workspaceRoot: workspace.root,
       workspacePath: path.relative(primaryRoot, workspace.root) || "."
     });

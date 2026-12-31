@@ -138,6 +138,8 @@ export async function runOperationCommand({ parsed, workspaceRoot, environment, 
         outputManager,
         execute: operationId => handlers[parsed.command]({
           applicationDirectory: app.root,
+          applicationId: app.application.id,
+          workspaceRoot,
           artifactDirectory: app.artifactDirectory,
           profile,
           environment,
@@ -166,6 +168,8 @@ export async function runOperationCommand({ parsed, workspaceRoot, environment, 
   const app = await resolveApplication({ workspaceRoot, selector: parsed.options.app });
   const options = {
     applicationDirectory: app.root,
+    applicationId: app.application.id,
+    workspaceRoot,
     profile,
     artifactDirectory: parsed.options.artifact
       ? resolveArtifactDirectory(app.root, parsed.options.artifact)

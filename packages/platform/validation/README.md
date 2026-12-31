@@ -1,10 +1,13 @@
 # Platform validation
 
-This package is the platform's validation entry point. It owns validation planning, check selection, execution coordination and aggregate reporting. Registry supplies discovered package and application records. Build and testing packages remain execution adapters; deployment and migration workflows invoke validation at explicit lifecycle boundaries.
+This package is the only validation policy and coordination entry point. It owns declaration parsing, conventional check inference, phase/tag selection, execution dispatch, check events and aggregate reporting.
 
-The package exposes:
-- `createValidationPlan` and `runValidation` for package, application and workspace scopes.
-- `runLocalValidation` and `runLiveValidation` for compatibility operations routed through the validation boundary.
-- `runValidationStage` for pre/post operational workflow validation.
+Executors:
+- `script`: runs a declared package.json script.
+- `build`: invokes the platform build package for an application pre-check.
+- `live`: invokes the platform testing adapter using the selected profile and deployed HTTPS URL.
+- `contract`: records successful application contract validation already performed by registry/contracts discovery.
 
-Live validation requires an explicit supported profile and an HTTPS URL supplied by the deployment result or caller. A dry-run deployment does not invoke post-deployment live validation.
+The conventional `scripts.test` is inferred as required `unit-tests`. Other declarations support `phase: "pre" | "post" | "both"` (default `pre`) and optional tags for selection.
+
+Workflow orchestration calls this package at lifecycle boundaries. The testing package remains an executor adapter and does not own validation policy.

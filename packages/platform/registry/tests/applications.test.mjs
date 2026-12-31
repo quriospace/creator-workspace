@@ -49,7 +49,9 @@ test("discovers direct applications from default roots and sorts by ID", async (
     await createApp(root, "packages/apps/zeta", "zeta");
     await createApp(root, "packages/apps/alpha", "alpha");
     await mkdir(path.join(root, "packages/apps/not-an-app"), { recursive: true });
-    assert.deepEqual((await discoverApplications({ workspaceRoot: root })).map(app => app.application.id), ["alpha", "zeta"]);
+    const discovered = await discoverApplications({ workspaceRoot: root });
+    assert.deepEqual(discovered.map(app => app.application.id), ["alpha", "zeta"]);
+    assert.equal("validation" in discovered[0], false);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
