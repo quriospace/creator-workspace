@@ -5,8 +5,9 @@ import path from "node:path";
 import test from "node:test";
 import { createTestEnvironment, parseShortcutOptions, runSteps } from "../scripts/runner.mjs";
 import { cleanWorkspaceArtifacts } from "../scripts/clean.mjs";
-import { createValidationSteps } from "../scripts/validate.mjs";
+import { createValidationSteps, parseValidationOptions } from "../scripts/validate.mjs";
 import { createDeploymentStep } from "../scripts/deploy.mjs";
+import { runCli } from "../packages/platform/cli/src/main.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
 const read = file => readFile(path.join(root, file), "utf8");
@@ -15,27 +16,28 @@ test("root commands use the installed platform CLI package through flat operatio
   const manifest = JSON.parse(await read("package.json"));
   assert.equal(manifest.devDependencies["@creator-workspace/platform-cli"], "^0.2.0");
   assert.equal(manifest.scripts.cw, "node node_modules/@creator-workspace/platform-cli/bin/cw.mjs");
-  for (const [name, command] of Object.entries({
-    "cw:apps": "npm run cw -- apps",
-    "cw:validate": "npm run cw -- validate workspaces",
-    "cw:build": "npm run cw -- build",
-    "cw:test": "npm run cw -- test",
-    "cw:test:live": "npm run cw -- test:live",
-    "cw:deploy": "npm run cw -- deploy",
-    "cw:migrate": "npm run cw -- migrate",
-    "cw:workflow": "npm run cw -- workflow"
-  })) assert.equal(manifest.scripts[name], command, name);
+  assert.deepEqual(Object.keys(manifest.scripts).sort(), [
+    "clean",
+    "cw",
+    "deploy:idea-garden",
+    "deploy:idea-garden:dry-run",
+    "deploy:identity-hub",
+    "deploy:identity-hub:dry-run",
+    "test",
+    "validate"
+  ]);
+  assert.equal(manifest.scripts["cw:workspaces:prepare"], undefined);
   assert.equal(manifest.scripts.validate, "node scripts/validate.mjs --output-dir .output");
   assert.equal(manifest.scripts["validate:workspace"], undefined);
   assert.equal(manifest.scripts.integrity, undefined);
   assert.equal(
     manifest.scripts["deploy:idea-garden"],
-    "node scripts/deploy.mjs --app idea-garden --env-file .env.preview --output-dir .output"
+    "node scripts/deploy.mjs --app idea-garden --env-file-if-present .env.preview --output-dir .output"
   );
   assert.equal(manifest.scripts["deploy:idea-garden:dry-run"], "npm run deploy:idea-garden -- --dry-run");
   assert.equal(
     manifest.scripts["deploy:identity-hub"],
-    "node scripts/deploy.mjs --app identity-hub --env-file .env.preview --output-dir .output"
+    "node scripts/deploy.mjs --app identity-hub --env-file-if-present .env.preview --output-dir .output"
   );
   assert.equal(manifest.scripts["deploy:identity-hub:dry-run"], "npm run deploy:identity-hub -- --dry-run");
   for (const obsolete of ["validate:workspace", "integrity", "cw:validate:integrity", "test:package-contracts"]) {
@@ -47,8 +49,9 @@ test("root commands use the installed platform CLI package through flat operatio
   ]) {
     const source = await read(file);
     if (file === "scripts/validate.mjs") {
-      assert.ok(source.includes('args: ["run", "cw:validate", "--", "--output-dir", outputDirectory]'));
+      assert.ok(source.includes('args: ["run", "cw", "--", "validate", "workspaces", "--output-dir", outputDirectory]'));
       assert.ok(source.includes("workspace-validation"));
+      assert.ok(source.includes("options.envFileIfPresent"));
     } else {
       assert.ok(source.includes("command: process.execPath"));
       assert.ok(source.includes("node_modules/@creator-workspace/platform-cli/bin/cw.mjs"));
@@ -104,6 +107,42 @@ test("root scripts and root tests remain flat", async () => {
   assert.ok(tests.every(entry => entry.isFile() && entry.name.endsWith(".test.mjs")));
 });
 
+test("root validation runner rejects environment-file options by design", () => {
+  assert.deepEqual(parseValidationOptions(["--output-dir", ".output"]), {
+    outputDirectory: ".output",
+    envFile: undefined,
+    envFileIfPresent: undefined,
+    app: undefined,
+    dryRun: false
+  });
+  assert.throws(
+    () => parseValidationOptions(["--env-file-if-present", ".env.preview"]),
+    /does not load environment files/
+  );
+});
+
+test("root validation subprocess cannot load values from the root .env file", async () => {
+  const workspaceRoot = await mkdtemp(path.join(os.tmpdir(), "cw-root-validation-env-"));
+  const previous = process.exitCode;
+  try {
+    await writeFile(path.join(workspaceRoot, "package.json"), JSON.stringify({
+      name: "root-validation-workspace", version: "1.0.0",
+      creatorWorkspace: { contractVersion: 1, workspaces: [], applications: { roots: [] } }
+    }));
+    await writeFile(path.join(workspaceRoot, ".env"), "CW_RESULT_FILE=from-root-env.json\n");
+    const validationStep = createValidationSteps({}, { outputDirectory: ".output" })[1];
+    assert.equal(validationStep.environment.CW_SKIP_DEFAULT_ENV_FILE, "1");
+    await runCli(["validate", "workspaces", "--output-dir", ".output"], {
+      cwd: workspaceRoot,
+      environment: validationStep.environment
+    });
+    await assert.rejects(readFile(path.join(workspaceRoot, "from-root-env.json")), { code: "ENOENT" });
+  } finally {
+    process.exitCode = previous;
+    await rm(workspaceRoot, { recursive: true, force: true });
+  }
+});
+
 test("workspace validation runs only root tests and platform workspace validation", () => {
   const steps = createValidationSteps({
     PATH: "/bin",
@@ -115,9 +154,10 @@ test("workspace validation runs only root tests and platform workspace validatio
   assert.deepEqual(steps.map(step => step.id), ["root-tests", "workspace-validation"]);
   assert.deepEqual(steps[0].args, ["test"]);
   assert.equal(steps[0].environment.NODE_ENV, "test");
+  assert.equal(steps[0].environment.CW_SKIP_DEFAULT_ENV_FILE, undefined);
   assert.equal(steps[0].environment.CLOUDFLARE_API_TOKEN, undefined);
   assert.equal(steps[0].environment.CW_EXECUTION_PROFILE, undefined);
-  assert.deepEqual(steps[1].args, ["run", "cw:validate", "--", "--output-dir", ".output"]);
+  assert.deepEqual(steps[1].args, ["run", "cw", "--", "validate", "workspaces", "--output-dir", ".output"]);
   assert.equal(steps[1].observability, true);
   assert.equal(steps[1].environment.CLOUDFLARE_API_TOKEN, undefined);
 
@@ -130,11 +170,11 @@ test("workspace validation runs only root tests and platform workspace validatio
 
 test("shared deployment shortcut configures each application through --app", () => {
   const environment = { SOURCE_COMMIT: "abc123", CLOUDFLARE_API_TOKEN: "deployment-secret" };
-  const options = { envFile: ".env.preview", outputDirectory: ".output" };
+  const options = { envFileIfPresent: ".env.preview", outputDirectory: ".output" };
   for (const app of ["idea-garden", "identity-hub"]) {
     const step = createDeploymentStep(environment, { ...options, app });
     assert.equal(step.command, process.execPath);
-    assert.deepEqual(step.args, ["node_modules/@creator-workspace/platform-cli/bin/cw.mjs", "workflow", "deploy", "--app", app, "--profile", "preview", "--env-file", ".env.preview", "--output-dir", ".output"]);
+    assert.deepEqual(step.args, ["node_modules/@creator-workspace/platform-cli/bin/cw.mjs", "workflow", "deploy", "--app", app, "--profile", "preview", "--env-file-if-present", ".env.preview", "--output-dir", ".output"]);
     assert.equal(step.environment.SOURCE_COMMIT, "abc123");
     assert.equal(step.environment.CW_OUTPUT_DIR, ".output");
     assert.equal(step.observability, true);
@@ -146,32 +186,33 @@ test("shared deployment shortcut configures each application through --app", () 
 test("shortcut options support package defaults and command-line overrides", () => {
   assert.deepEqual(
     parseShortcutOptions(
-      ["--env-file", ".env.preview", "--output-dir", ".output", "--dry-run"],
+      ["--env-file-if-present", ".env.preview", "--output-dir", ".output", "--dry-run"],
       { allowDryRun: true }
     ),
     {
       outputDirectory: ".output",
-      envFile: ".env.preview",
+      envFile: undefined, envFileIfPresent: ".env.preview",
       app: undefined,
       dryRun: true
     }
   );
   assert.deepEqual(
     parseShortcutOptions([
-      "--env-file", ".env.preview",
+      "--env-file-if-present", ".env.preview",
       "--output-dir", ".output",
       "--output-dir", ".output/custom"
     ]),
     {
       outputDirectory: ".output/custom",
-      envFile: ".env.preview",
+      envFile: undefined, envFileIfPresent: ".env.preview",
       app: undefined,
       dryRun: false
     }
   );
   assert.throws(() => parseShortcutOptions(["--dry-run"]), /Unknown shortcut option/);
+  assert.throws(() => parseShortcutOptions(["--env-file", ".env", "--env-file-if-present", ".env.preview"]), /either --env-file or --env-file-if-present/);
   assert.throws(() => parseShortcutOptions(["--output-dir"]), /requires a value/);
-  assert.deepEqual(parseShortcutOptions(["--app", "idea-garden", "--env-file", ".env.preview"], { requireApp: true }), { outputDirectory: ".output", envFile: ".env.preview", app: "idea-garden", dryRun: false });
+  assert.deepEqual(parseShortcutOptions(["--app", "idea-garden", "--env-file-if-present", ".env.preview"], { requireApp: true }), { outputDirectory: ".output", envFile: undefined, envFileIfPresent: ".env.preview", app: "idea-garden", dryRun: false });
 });
 
 test("test subprocess environments are allowlisted", () => {

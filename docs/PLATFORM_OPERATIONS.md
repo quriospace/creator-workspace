@@ -45,9 +45,22 @@ reads the latter.
 
 Platform validation loads live-test modules in-process with a temporarily restricted `process.env`. Because environment variables are process-global, live validation must remain sequential. Do not run concurrent live checks in one process; isolated subprocess execution is the appropriate prerequisite before introducing concurrency.
 
-The CLI loads `.env` by default or a selected file with `--env-file`. Preview deployment commands
-explicitly select `.env.preview`. Shell variables take precedence over file values. Environment
-files must be regular, non-symlink files and must not be committed.
+The CLI loads `.env` by default for operations and validation execution commands that may consume environment
+configuration; the read-only `cw validate plan` command and registry-only commands do not load it. The repository-level `npm run validate` runner
+is an intentional exception: it supplies an allowlisted test environment and tells its validation
+subprocess to skip the default `.env`, so root validation cannot be influenced by local environment
+files. Direct `cw validate` continues to load `.env` by default. The global `--env-file` option selects
+a required file; `--env-file-if-present` selects a file that may be absent in CI. Both are accepted
+before or after any command. Preview deployment shortcuts select `.env.preview` with the optional
+form. Shell variables take precedence over file values. `CW_ENV_FILE` is used only when neither CLI
+option is supplied and remains strict when set. All selected files must be regular, non-symlink files
+and must not be committed.
+
+The root `cw` npm script remains a thin pass-through to the platform CLI. Common options such as
+`--env-file-if-present`, `--output-dir` and `--result-file` are parsed centrally by the CLI, so
+they work consistently with direct `cw` invocations and `npm run cw -- ...` commands.
+Diagnostics verification is a reader of an existing output directory, so it is not itself captured
+inside the directory it is checking.
 
 ```sh
 cw workflow deploy --app idea-garden --profile preview
@@ -113,8 +126,8 @@ No migration is silently included in deployment.
 ## Run output and operation journal
 
 Run output is an optional observability layer, separate from the operation journal. Set
-`CW_OUTPUT_DIR=.output` or pass `--output-dir .output` to capture the command and its internal
-operations. The output manager writes a run manifest, ordered events, command-level logs/results,
+`CW_OUTPUT_DIR=.output` or pass the global `--output-dir .output` to commands that produce operational runs to capture
+the command and its internal operations. The output manager writes a run manifest, ordered events, command-level logs/results,
 per-operation logs/events/results, and explicitly registered artifacts. When capture is enabled,
 storage errors fail the CLI command. The GitHub command lifecycle requires an empty manifest
 storage-error list and an event count matching the persisted JSONL stream before uploading the

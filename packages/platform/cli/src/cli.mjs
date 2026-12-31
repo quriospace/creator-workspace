@@ -1,58 +1,77 @@
 // Declarative command definitions keep parsing, supported modes and option validation in one place.
+const GLOBAL_VALUE_OPTIONS = new Set(["env-file", "env-file-if-present", "output-dir", "result-file"]);
+
 const COMMANDS = Object.freeze({
-  apps: { modes: {
-    list: { flags: ["json"], values: ["output-dir"] },
-    resolve: { flags: ["json", "require-migrations"], values: ["app", "output-dir"] }
-  } },
-  packages: { modes: {
-    list: { flags: ["json"], values: [] },
-    resolve: { flags: ["json"], values: ["package"] }
-  } },
-  diagnostics: { modes: { verify: { flags: [], values: ["directory", "report"] } } },
-  workspaces: { modes: {
-    prepare: { flags: [], values: [] },
-    list: { flags: ["json"], values: [] },
-    resolve: { flags: ["json"], values: ["workspace"] }
-  } },
-  validate: { modes: {
-    packages: {
-      flags: ["all", "json"],
-      values: ["package", "workspace", "tag", "result-file", "env-file", "output-dir"]
-    },
-    apps: {
-      flags: ["all", "json"],
-      values: ["app", "workspace", "tag", "result-file", "env-file", "output-dir"]
-    },
-    workspaces: {
-      flags: ["all", "json"],
-      values: ["workspace", "tag", "result-file", "env-file", "output-dir"]
-    },
-    plan: {
-      flags: ["all", "json"],
-      values: ["scope", "package", "app", "workspace", "tag", "result-file", "env-file", "output-dir"]
+  apps: {
+    modes: {
+      list: { flags: ["json"], values: [] },
+      resolve: { flags: ["json", "require-migrations"], values: ["app"] }
     }
-  } },
-  build: { flags: ["all", "json"], values: ["app", "result-file", "env-file", "output-dir"] },
-  test: { flags: ["all", "json"], values: ["app", "result-file", "env-file", "output-dir"] },
-  "test:live": { flags: ["json"], values: ["app", "profile", "result-file", "env-file", "output-dir"] },
-  deploy: {
-    flags: ["dry-run", "json"],
-    values: ["app", "profile", "artifact", "result-file", "env-file", "output-dir"]
   },
-  migrate: { modes: {
-    plan: { flags: ["json"], values: ["app", "profile", "result-file", "env-file", "output-dir"] },
-    apply: { flags: ["json"], values: ["app", "profile", "result-file", "env-file", "output-dir"] }
-  } },
-  workflow: { modes: {
-    deploy: {
-      flags: ["dry-run", "json"],
-      values: ["app", "profile", "stage", "artifact", "result-file", "env-file", "output-dir"]
-    },
-    "migrate:plan": { flags: ["json"], values: ["app", "profile", "result-file", "env-file", "output-dir"] },
-    "migrate:apply": { flags: ["json"], values: ["app", "profile", "result-file", "env-file", "output-dir"] }
-  } }
+  packages: {
+    modes: {
+      list: { flags: ["json"], values: [] },
+      resolve: { flags: ["json"], values: ["package"] }
+    }
+  },
+  diagnostics: {
+    modes: {
+      verify: { flags: [], values: ["directory", "report"] }
+    }
+  },
+  workspaces: {
+    modes: {
+      prepare: { flags: [], values: [] },
+      list: { flags: ["json"], values: [] },
+      resolve: { flags: ["json"], values: ["workspace"] }
+    }
+  },
+  validate: {
+    modes: {
+      packages: { flags: ["all", "json"], values: ["package", "workspace", "tag"] },
+      apps: { flags: ["all", "json"], values: ["app", "workspace", "tag"] },
+      workspaces: { flags: ["all", "json"], values: ["workspace", "tag"] },
+      plan: {
+        flags: ["all", "json"],
+        values: ["scope", "package", "app", "workspace", "tag"]
+      }
+    }
+  },
+  build: { flags: ["all", "json"], values: ["app"] },
+  test: { flags: ["all", "json"], values: ["app"] },
+  "test:live": { flags: ["json"], values: ["app", "profile"] },
+  deploy: { flags: ["dry-run", "json"], values: ["app", "profile", "artifact"] },
+  migrate: {
+    modes: {
+      plan: { flags: ["json"], values: ["app", "profile"] },
+      apply: { flags: ["json"], values: ["app", "profile"] }
+    }
+  },
+  workflow: {
+    modes: {
+      deploy: {
+        flags: ["dry-run", "json"],
+        values: ["app", "profile", "stage", "artifact"]
+      },
+      "migrate:plan": { flags: ["json"], values: ["app", "profile"] },
+      "migrate:apply": { flags: ["json"], values: ["app", "profile"] }
+    }
+  }
 });
 
+function extractGlobalOptions(argv) {
+  const values = [], options = {};
+  for (let index = 0; index < argv.length; index += 1) {
+    const item = argv[index], key = item.startsWith("--") ? item.slice(2) : "";
+    if (!GLOBAL_VALUE_OPTIONS.has(key)) { values.push(item); continue; }
+    if (Object.hasOwn(options, key)) throw new Error("Option --" + key + " may be specified only once.");
+    const value = argv[index + 1];
+    if (!value || value.startsWith("--")) throw new Error("Option --" + key + " requires a value.");
+    options[key] = value; index += 1;
+  }
+  if (options["env-file"] && options["env-file-if-present"]) throw new Error("Use either --env-file or --env-file-if-present, not both.");
+  return { values, options };
+}
 function resolveCommand(command, values) {
   let mode;
   if (command === "workflow") {
@@ -101,10 +120,11 @@ function parseOptions(values, definition, command) {
 }
 
 export function parseArguments(argv) {
-  const values = [...argv];
+  const extracted = extractGlobalOptions(argv);
+  const values = extracted.values;
   const command = values.shift();
   const { mode, definition } = resolveCommand(command, values);
-  const options = parseOptions(values, definition, command);
+  const options = { ...extracted.options, ...parseOptions(values, definition, command) };
 
   if (command === "apps" && mode === "resolve" && !options.app) throw new Error("Application resolution requires --app.");
   if (command === "packages" && mode === "resolve" && !options.package) throw new Error("Package resolution requires --package.");

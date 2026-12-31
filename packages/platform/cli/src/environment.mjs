@@ -34,8 +34,9 @@ export function parseEnvironmentFile(content) {
   return Object.freeze({ ...values });
 }
 
-export async function loadEnvironment({ envFile, cwd = process.cwd(), baseEnvironment = process.env } = {}) {
-  const selected = envFile || baseEnvironment.CW_ENV_FILE || ".env";
+export async function loadEnvironment({ envFile, envFileIfPresent, cwd = process.cwd(), baseEnvironment = process.env } = {}) {
+  if (envFile && envFileIfPresent) throw new Error("Use either envFile or envFileIfPresent, not both.");
+  const selected = envFile || envFileIfPresent || baseEnvironment.CW_ENV_FILE || ".env";
   const file = path.resolve(cwd, selected);
   let fileValues = {};
   try {
@@ -43,7 +44,7 @@ export async function loadEnvironment({ envFile, cwd = process.cwd(), baseEnviro
     if (stat.isSymbolicLink() || !stat.isFile()) throw new Error("Environment file must be a regular, non-symlink file: " + file);
     fileValues = parseEnvironmentFile(await readFile(file, "utf8"));
   } catch (error) {
-    if (error?.code !== "ENOENT" || envFile || baseEnvironment.CW_ENV_FILE) throw error;
+    if (error?.code !== "ENOENT" || (envFile && !envFileIfPresent) || (!envFileIfPresent && baseEnvironment.CW_ENV_FILE)) throw error;
   }
   return Object.freeze({ ...fileValues, ...baseEnvironment });
 }
