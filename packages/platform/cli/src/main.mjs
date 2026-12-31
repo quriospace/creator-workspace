@@ -219,15 +219,8 @@ export async function runCli(
     resultFile = parsed.options["result-file"] || environment.CW_RESULT_FILE;
     if (resultFile && !parsed.options["result-file"]) parsed = { ...parsed, options: { ...parsed.options, "result-file": resultFile } };
     if (parsed.command === "diagnostics") {
-      const context = await createCommandEvents(parsed, cwd, environment);
-      try {
-        const result = await runDiagnosticsCommand({ options: parsed.options });
-        await writeResult(resultFile, result, cwd);
-        await context.manager?.finalize({ status: "success", result });
-      } catch (error) {
-        try { await context.manager?.finalize({ status: "failure", error }); } catch {}
-        throw error;
-      } finally { await closeCommandEvents(context); }
+      const result = await runDiagnosticsCommand({ options: parsed.options });
+      await writeResult(resultFile, result, cwd);
       return;
     }
     if (parsed.command === "workspaces") {

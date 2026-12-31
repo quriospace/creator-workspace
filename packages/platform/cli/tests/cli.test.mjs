@@ -270,7 +270,7 @@ test("global CLI options apply before and after commands and load environment fo
       name: "global-options-workspace", version: "1.0.0",
       creatorWorkspace: { contractVersion: 1, workspaces: [], applications: { roots: [] } }
     }));
-    await writeFile(path.join(workspaceRoot, ".env.local"), "CW_OUTPUT_DIR=capture\\n");
+    await writeFile(path.join(workspaceRoot, ".env.local"), "CW_OUTPUT_DIR=capture");
     await runCli([
       "--env-file-if-present", ".env.local",
       "workspaces", "list", "--json",

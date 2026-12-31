@@ -55,6 +55,8 @@ and must not be committed.
 The root `cw` npm script remains a thin pass-through to the platform CLI. Common options such as
 `--env-file-if-present`, `--output-dir` and `--result-file` are parsed centrally by the CLI, so
 they work consistently with direct `cw` invocations and `npm run cw -- ...` commands.
+Diagnostics verification is a reader of an existing output directory, so it is not itself captured
+inside the directory it is checking.
 
 ```sh
 cw workflow deploy --app idea-garden --profile preview
@@ -120,7 +122,7 @@ No migration is silently included in deployment.
 ## Run output and operation journal
 
 Run output is an optional observability layer, separate from the operation journal. Set
-`CW_OUTPUT_DIR=.output` or pass the global `--output-dir .output` to any `cw` command to capture
+`CW_OUTPUT_DIR=.output` or pass the global `--output-dir .output` to commands that produce operational runs to capture
 the command and its internal operations. The output manager writes a run manifest, ordered events, command-level logs/results,
 per-operation logs/events/results, and explicitly registered artifacts. When capture is enabled,
 storage errors fail the CLI command. The GitHub command lifecycle requires an empty manifest
