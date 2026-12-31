@@ -286,8 +286,13 @@ test("common reports reject malformed structured results and unexpected statuses
       await writeFile(resultFile, JSON.stringify(value));
       const report = await createCommandReport(environment);
       assert.equal(report.success, false, JSON.stringify(value));
-      assert.match(report.resultError, /JSON object|status must be success or failure/);
+      assert.match(report.resultError, /JSON object|does not match|status must be success or failure/);
     }
+
+    await writeFile(resultFile, "{ malformed JSON");
+    const malformedJson = await createCommandReport(environment);
+    assert.equal(malformedJson.success, false);
+    assert.match(malformedJson.resultError, /not valid JSON/);
 
     await writeFile(resultFile, JSON.stringify({
       command: "npm run validate", status: "success"

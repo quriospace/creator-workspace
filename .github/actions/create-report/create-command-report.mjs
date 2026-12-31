@@ -49,7 +49,7 @@ function resultContractError(result, commandType, commandText) {
     return null;
   }
 
-  if (/^cw\\s+validate\\s+plan(?:\\s|$)/.test(commandText)) {
+  if (/^cw\s+validate\s+plan(?:\s|$)/.test(commandText)) {
     if (Object.hasOwn(result, "status")) return "validation plan must not contain an operation status";
     if (!["packages", "apps", "workspaces"].includes(result.scope) ||
         !["pre", "live"].includes(result.phase) ||
@@ -66,7 +66,7 @@ function resultContractError(result, commandType, commandText) {
     return "structured result status must be success or failure";
   }
 
-  if (/^cw\\s+validate\\s+(?:packages|apps|workspaces)(?:\\s|$)/.test(commandText)) {
+  if (/^cw\s+validate\s+(?:packages|apps|workspaces)(?:\s|$)/.test(commandText)) {
     if (!["packages", "apps", "workspaces"].includes(result.scope) ||
         !["pre", "live"].includes(result.phase) ||
         !isRecord(result.counts) ||
@@ -80,7 +80,7 @@ function resultContractError(result, commandType, commandText) {
     }
   }
 
-  if (/^cw\\s+(?:apps|packages|workspaces)(?:\\s|$)/.test(commandText) && !Array.isArray(result.result)) {
+  if (/^cw\s+(?:apps|packages|workspaces)(?:\s|$)/.test(commandText) && !Array.isArray(result.result)) {
     return "discovery result must contain a result array";
   }
 
