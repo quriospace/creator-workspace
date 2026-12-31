@@ -131,7 +131,7 @@ async function validatePackageScope({ workspace, packageId, includeDependents = 
 
 async function recordCheck(results, item, events) {
   results.push(Object.freeze(item));
-  await publishPlatformEvent(events, { type: "validation.check.completed", source: "platform-validation", data: item });
+  await publishPlatformEvent(events, { type: "validation.check." + (item.status === "passed" ? "completed" : item.status), source: "platform-validation", data: item });
 }
 
 async function validateAppScope({ workspace, appId, tags = [], all = false, phase = "pre", includeBuild = true, profile, environment = process.env, npmCommand = "npm", runner, platform = process.platform, events } = {}) {
@@ -163,7 +163,7 @@ async function validateAppScope({ workspace, appId, tags = [], all = false, phas
 
 async function validateWorkspaceScope(options) {
   const { workspace, events } = options, results = [];
-  await recordCheck(results, { scope: "workspaces", ownerId: workspace.id, ownerPath: workspace.workspacePath, checkId: "workspace-contract", status: "passed" }, events);
+  await recordCheck(results, { scope: "workspaces", ownerId: workspace.id, ownerPath: workspace.workspacePath, checkId: "workspace-contract", executor: "contract", status: "passed" }, events);
   for (const [scope, execute, checkId] of [
     ["packages", () => validatePackageScope(options), "package-discovery"],
     ["apps", () => validateAppScope(options), "app-discovery"]
@@ -180,7 +180,7 @@ export async function createValidationPlan({ scope = "workspaces", workspaceRoot
   const owners = scope === "workspaces" ? (workspaceId ? [await resolveWorkspace({ workspaceRoot, selector: workspaceId, workspaces })] : workspaces) : [await resolveWorkspace({ workspaceRoot, selector: workspaceId, workspaces })];
   const checks = [];
   for (const workspace of owners) {
-    if (scope === "workspaces") checks.push({ scope, workspace: workspace.name, checkId: "workspace-contract", required: true });
+    if (scope === "workspaces") checks.push({ scope, workspace: workspace.name, checkId: "workspace-contract", executor: "contract", required: true });
     if (scope === "packages" || scope === "workspaces") {
       const packages = await discoverPackages({ workspaceRoot: workspace.root });
       for (const owner of selectPackages(packages, { packageId, includeDependents })) {
