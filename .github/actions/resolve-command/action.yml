@@ -28,6 +28,9 @@ outputs:
   command:
     description: Normalized command to execute.
     value: ${{ steps.resolve.outputs.command }}
+  command-type:
+    description: Command family selected by the shared runner.
+    value: ${{ steps.resolve.outputs['command-type'] }}
 runs:
   using: composite
   steps:

@@ -146,6 +146,46 @@ test("prints concise validation summaries without exposing manifests", () => {
 });
 
 
+test("validation summaries expose the exact inventory and planned/executed checks", () => {
+  const original = process.stdout.write;
+  let printed = "";
+  const result = {
+    scope: "packages",
+    status: "success",
+    counts: { passed: 1, failed: 0, blocked: 0, skipped: 1 },
+    inventory: {
+      workspaces: { discovered: [{ id: "workspace", path: "." }], selected: [{ id: "workspace", path: "." }] },
+      packages: {
+        discovered: [{ id: "opted", path: "packages/opted" }, { id: "ordinary", path: "packages/ordinary" }],
+        selected: [{ id: "opted", path: "packages/opted", optedIn: true }, { id: "ordinary", path: "packages/ordinary", optedIn: false }],
+        eligible: [{ id: "opted" }],
+        excluded: [{ id: "ordinary", reason: "not opted in" }]
+      },
+      applications: { discovered: [], selected: [], eligible: [] },
+      checks: {
+        planned: [{ ownerId: "@example/opted", ownerPath: "packages/opted", checkId: "unit-tests", executor: "script", script: "test", required: true }],
+        executed: [{ ownerId: "@example/opted", checkId: "unit-tests" }]
+      }
+    },
+    results: [{ scope: "packages", ownerId: "@example/opted", ownerPath: "packages/opted", checkId: "unit-tests", executor: "script", script: "test", status: "passed", durationMs: 12, exitCode: 0 }]
+  };
+  process.stdout.write = value => { printed += String(value); return true; };
+  try {
+    outputValidationSummary(result, false);
+    assert.match(printed, /PACKAGE ordinary \(packages\/ordinary\) — excluded: not opted in/);
+    assert.match(printed, /PLAN @example\/opted \[packages\/opted\] \/ unit-tests — script \(test\) required/);
+    assert.match(printed, /Checks: 1 planned, 1 executed/);
+    printed = "";
+    outputValidationSummary(result, true);
+    const json = JSON.parse(printed);
+    assert.deepEqual(json.inventory, result.inventory);
+    assert.equal(json.results[0].durationMs, 12);
+    assert.equal(json.results[0].exitCode, 0);
+  } finally {
+    process.stdout.write = original;
+  }
+});
+
 test("parses standalone operation commands", () => {
   assert.deepEqual(parseArguments(["deploy", "--profile", "preview", "--artifact", "dist", "--dry-run"]), {
     command: "deploy", mode: undefined, options: { profile: "preview", artifact: "dist", "dry-run": true }
@@ -268,6 +308,37 @@ test("workspace package validation loads CW_OUTPUT_DIR and records check events"
   } finally { await rm(workspaceRoot, { recursive: true, force: true }); }
 });
 
+test("direct local validation persists the same structured result by default", async () => {
+  const workspaceRoot = await mkdtemp(path.join(tmpdir(), "cw-validation-default-output-"));
+  try {
+    await mkdir(path.join(workspaceRoot, "packages", "example"), { recursive: true });
+    await writeFile(path.join(workspaceRoot, "package.json"), JSON.stringify({
+      name: "example-workspace",
+      version: "1.0.0",
+      creatorWorkspace: { contractVersion: 1, workspaces: [], applications: { roots: [] } }
+    }));
+    await writeFile(path.join(workspaceRoot, "packages", "example", "package.json"), JSON.stringify({
+      name: "@example/package",
+      version: "1.0.0",
+      scripts: { test: 'node -e "process.exit(0)"' },
+      creatorWorkspaceValidation: {}
+    }));
+    await runCli(["validate", "packages"], {
+      cwd: workspaceRoot,
+      environment: { PATH: process.env.PATH, HOME: process.env.HOME }
+    });
+    const runs = await readdir(path.join(workspaceRoot, ".output", "runs"));
+    assert.equal(runs.length, 1);
+    const runDirectory = path.join(workspaceRoot, ".output", "runs", runs[0]);
+    const result = JSON.parse(await readFile(path.join(runDirectory, "command", "result.json"), "utf8"));
+    assert.equal(result.scope, "packages");
+    assert.ok(result.inventory.packages.discovered.some(item => item.id === "@example/package"));
+  } finally {
+    await rm(workspaceRoot, { recursive: true, force: true });
+  }
+});
+
+
 test("global CLI options apply before and after commands and load environment for discovery", async () => {
   const workspaceRoot = await mkdtemp(path.join(tmpdir(), "cw-global-options-"));
   const previous = process.exitCode;
@@ -288,6 +359,41 @@ test("global CLI options apply before and after commands and load environment fo
     const runs = await readdir(path.join(workspaceRoot, "capture", "runs"));
     assert.equal(runs.length, 1);
     const manifest = JSON.parse(await readFile(path.join(workspaceRoot, "capture", "runs", runs[0], "manifest.json"), "utf8"));
+    assert.equal(manifest.status, "success");
+  } finally {
+    process.exitCode = previous;
+    await rm(workspaceRoot, { recursive: true, force: true });
+  }
+});
+
+test("command lifecycle captures local output by default using platform observability", async () => {
+  const previous = process.exitCode;
+  const workspaceRoot = await mkdtemp(path.join(tmpdir(), "cw-command-output-default-"));
+  try {
+    await mkdir(path.join(workspaceRoot, "packages", "example"), { recursive: true });
+    await writeFile(path.join(workspaceRoot, "package.json"), JSON.stringify({
+      name: "example-workspace",
+      version: "1.0.0",
+      creatorWorkspace: { contractVersion: 1, workspaces: [], applications: { roots: [] } }
+    }));
+    await writeFile(path.join(workspaceRoot, "packages", "example", "package.json"), JSON.stringify({
+      name: "@example/package",
+      version: "1.0.0",
+      scripts: { test: 'node -e "process.exit(0)"' },
+      creatorWorkspaceValidation: {}
+    }));
+    await runCli(["command", "run", "--text", "cw validate packages"], {
+      cwd: workspaceRoot,
+      environment: { PATH: process.env.PATH, HOME: process.env.HOME }
+    });
+    assert.equal(process.exitCode, previous);
+    const runs = await readdir(path.join(workspaceRoot, ".output", "runs"));
+    assert.equal(runs.length, 1);
+    const runDirectory = path.join(workspaceRoot, ".output", "runs", runs[0]);
+    const result = JSON.parse(await readFile(path.join(runDirectory, "command", "result.json"), "utf8"));
+    assert.equal(result.scope, "packages");
+    assert.ok(result.inventory.packages.discovered.some(item => item.id === "@example/package"));
+    const manifest = JSON.parse(await readFile(path.join(runDirectory, "manifest.json"), "utf8"));
     assert.equal(manifest.status, "success");
   } finally {
     process.exitCode = previous;

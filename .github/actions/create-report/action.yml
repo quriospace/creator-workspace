@@ -1,9 +1,9 @@
 name: Create command report
-description: Create a command report for the selected execution type.
+description: Render the canonical command result for workflow summaries and PR comments.
 inputs:
-  report-type:
+  command-type:
     required: true
-    description: Execution type (cw or npm).
+    description: Resolved command family (cw or npm).
   report-file:
     required: true
     description: Output report JSON path.
@@ -14,26 +14,26 @@ inputs:
     required: true
     description: Workflow run URL.
   command:
-    required: false
-    description: Requested Creator Workspace command.
+    required: true
+    description: Original command text.
   result-file:
-    required: false
-    description: Creator Workspace operation result JSON path.
+    required: true
+    description: Canonical structured command result path.
   prepare-outcome:
     required: false
-    description: Creator Workspace preparation step outcome.
+    description: Preparation outcome.
   execute-outcome:
     required: false
-    description: Creator Workspace execution step outcome.
+    description: Execution outcome.
   diagnostics-outcome:
     required: false
-    description: Creator Workspace diagnostics verification outcome.
+    description: Diagnostics verification outcome.
   upload-outcome:
     required: false
-    description: Creator Workspace output artifact upload outcome.
-  input-report-file:
+    description: Output artifact upload outcome.
+  output-artifact-url:
     required: false
-    description: Report JSON produced by the npm command runner.
+    description: URL of the complete command output artifact.
 outputs:
   success:
     description: Whether the command succeeded.
@@ -44,7 +44,7 @@ runs:
     - id: report
       shell: bash
       env:
-        REPORT_TYPE: ${{ inputs.report-type }}
+        COMMAND_TYPE: ${{ inputs.command-type }}
         REPORT_FILE: ${{ inputs.report-file }}
         SHA: ${{ inputs.sha }}
         WORKFLOW_RUN_URL: ${{ inputs.workflow-run-url }}
@@ -54,5 +54,5 @@ runs:
         EXECUTE_OUTCOME: ${{ inputs.execute-outcome }}
         DIAGNOSTICS_OUTCOME: ${{ inputs.diagnostics-outcome }}
         UPLOAD_OUTCOME: ${{ inputs.upload-outcome }}
-        INPUT_REPORT_FILE: ${{ inputs.input-report-file }}
+        OUTPUT_ARTIFACT_URL: ${{ inputs.output-artifact-url }}
       run: node "${{ github.action_path }}/index.mjs"
