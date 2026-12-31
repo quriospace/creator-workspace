@@ -2,16 +2,16 @@
 
 This package is the only validation policy, coordination and execution entry point. It owns declaration parsing, conventional check inference, selection, script and live-test execution, check events and aggregate reporting.
 
-Executors:
-- `script`: runs a declared package.json script.
-- `build`: invokes the platform build package for an application pre-check.
-- `live`: loads the application-owned profile entry point declared by `creatorWorkspaceApp.tests.live`, requires an explicit preview/production profile and an HTTPS deployment URL, and preserves the application-facing `runLiveTests({ application, profile, baseUrl, sourceCommit, events })` contract.
+Check types:
+- `script`: an owner-declared optional or required `package.json` script check. Tags apply only to these declared script checks.
+- `build`: a native, required application pre-check delegated to platform-build.
+- `live`: a native, required application live check that loads the profile entry point declared by `creatorWorkspaceApp.tests.live`, requires an explicit preview/production profile and an HTTPS deployment URL, and preserves the application-facing `runLiveTests({ application, profile, baseUrl, sourceCommit, events })` contract. It is selected by the live validation phase, not by script tags.
 
 Package discovery enforces npm package identity and complete semantic-version syntax. It does not add a second package-contract executor for scripts or dependency maps that npm already consumes. Workspace and application contracts are checked by their registry discovery paths.
 
 Every script check, required or optional, receives the same restricted environment (`PATH`, platform temp/home variables and CI flags). No script inherits arbitrary process variables, and npm user/global configuration files are disabled for validation subprocesses. There is intentionally no workspace-owned script-check declaration surface: workspaces own graph and application-root configuration, while executable script checks belong to packages and applications. Workspace validation composes workspace, package and app results.
 
-The conventional `scripts.test` is inferred as required `unit-tests`. Other declarations contain only `id`, `script`, `required`, and optional `tags`; every declared script runs during pre-validation. Live checks are platform-owned application checks, not user-declared script phases.
+The conventional `scripts.test` is inferred as required `unit-tests`. Other declarations contain only `id`, `script`, `required`, and optional `tags`. Required script checks run by default; an optional script check runs when all tags supplied through `--tag` are present on that check, or when `--all` is set. Multiple requested tags are conjunctive. Native build and live checks are not user-declared script checks and are not controlled by script tags.
 
 Live-test modules currently execute in-process with a temporarily restricted `process.env`. Since environment variables are process-global, live validation must remain sequential; move execution to isolated subprocesses before introducing concurrent live checks.
 

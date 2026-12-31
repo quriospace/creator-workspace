@@ -24,7 +24,7 @@ The conventional `scripts.test` is inherently understood as the required `unit-t
 }
 ```
 
-Optional checks require tags and are selected only when requested (or with `--all`). Every declared script runs during pre-validation. Declarations name scripts; the script executor is fixed by the platform. Platform-owned checks use native executors and are not disguised as package scripts.
+Optional script checks require tags. A check runs when all tags requested with `--tag` are present on its declaration; multiple requested tags are conjunctive. `--all` includes every declared script check. Required script checks run regardless of tags. These tag rules apply only to owner-declared scripts: native application build checks run in pre-validation, while native live checks run in the live phase with an explicit profile. Neither native check is represented as an optional script declaration.
 
 ## Native application checks
 

@@ -14,11 +14,11 @@ The primary workspace remains the development and integration environment. Packa
 - **Providers** implement concrete infrastructure or host-service interfaces.
 - **Runtime** composes declared capabilities and request-time providers for Worker requests only.
 - **Platform contracts** define small, stable application/provider declarations and operation request/context/result shapes.
-- **Registry** discovers and indexes the workspace graph, applications and packages; validates declarations; resolves selectors and package dependencies; and selects affected validation packages.
-- **Platform validation** owns script and live-test execution; build, deployment and migration retain dedicated operation packages.
-- **Orchestration** coordinates named workflows and package validation; it owns sequencing, not provider installation.
+- **Registry** discovers and indexes the workspace graph, applications and packages; validates workspace/application/package declarations; and resolves selectors and package dependencies. It does not own validation policy, check selection or dependent-package expansion.
+- **Platform validation** owns validation policy, target coordination, check selection, script and native live-test execution, and aggregate results. Build, deployment and migration retain dedicated operation packages.
+- **Orchestration** sequences named workflows and forwards execution context; validation coordination and results belong to platform-validation.
 - **CLI** parses commands, loads environment files, resolves applications and delegates to registry/orchestration/operation packages.
-- **GitHub Actions** selects the exact caller source revision and GitHub Environment, performs the unavoidable initial platform bootstrap and invokes the CLI. The registry owns workspace graph interpretation and validation; the workspaces capability materializes registered workspace sources through Git and installs dependencies independently.
+- **GitHub Actions** selects the exact caller source revision and GitHub Environment, performs the unavoidable initial platform bootstrap and invokes the CLI. The registry owns workspace graph interpretation and declaration discovery; platform-validation owns validation policy and execution. The workspaces capability materializes registered workspace sources through Git and installs dependencies independently.
 
 Runtime does not depend on platform operation executors. Platform operations do not import runtime. GitHub authorization and workflow orchestration remain in `.github`; ordinary Git operations for registered workspaces belong to the platform workspaces package.
 
@@ -34,10 +34,10 @@ Use this decision guide before creating a package or moving code. The owning lay
 | A concrete implementation of an infrastructure or host-service contract (Cloudflare, Supabase, etc.) | `packages/providers/<name>` | Application policy, product behavior or workflow sequencing |
 | Request-time assembly of an app's declared capabilities and host-service providers for Worker requests | `packages/runtime` | Build/deploy/migration orchestration or a general CLI |
 | Stable manifest, provider, operation, result or artifact shapes shared across packages | `packages/platform/contracts` | Discovery, persistence, provider loading or workflow execution |
-| Discovering workspaces, applications and packages; resolving declarations/dependencies; selecting validation targets | `packages/platform/registry` | Git checkout, dependency installation or running GitHub-specific policy |
-| Validation policy, script checks and profile-specific live-test execution | `packages/platform/validation` | A second testing executor package or app-specific assertions in platform code |
+| Discovering workspaces, applications and packages; validating structural declarations; resolving selectors and package dependencies | `packages/platform/registry` | Validation policy, check selection, dependent-package expansion, Git checkout or dependency installation |
+| Validation policy, validation target coordination, tag selection, script checks, native profile-specific live-test execution and aggregate results | `packages/platform/validation` | Registry-owned validation selection, workflow sequencing or app-specific assertions in platform code |
 | Generic build, deploy or migration execution | The matching `packages/platform/<operation>` package | App-specific business rules or provider-specific SDK mechanics |
-| Sequencing operations into named workflows and forwarding shared execution context/events | `packages/platform/orchestration` | Installing dependencies, choosing GitHub permissions or owning provider implementations |
+| Sequencing operations into named workflows and forwarding shared execution context/events | `packages/platform/orchestration` | Validation policy/selection/results, installing dependencies, choosing GitHub permissions or owning provider implementations |
 | Public command parsing, environment-file loading and delegation to platform services | `packages/platform/cli` | Reimplementing operation logic in root scripts |
 | Run event/output capture, manifests, artifacts and diagnostics integrity | `packages/platform/observability` | GitHub Actions job sequencing, artifact transport or UI presentation |
 | Registered workspace Git checkout, safe materialization and independent dependency preparation | `packages/platform/workspaces` | Workspace graph interpretation or GitHub authorization policy |
@@ -202,7 +202,7 @@ cw validate workspaces --workspace creator-workspace-kit
 cw validate plan --scope apps --tag live,preview
 ```
 
-Packages and applications may declare flat `creatorWorkspaceValidation.checks` arrays. Each check references a same-manifest script and has a boolean `required` flag plus optional tags. Required checks run by default; optional checks require a matching tag or `--all`. Registry ownership classifies each declaration as package- or app-owned. Package, application and workspace contracts are validated automatically, even when no checks are declared. No validation runs automatically on every commit; see [testing governance](../governance/TESTING.md).
+Packages and applications may declare flat `creatorWorkspaceValidation.checks` arrays. Each check references a same-manifest script and has a boolean `required` flag plus optional tags. Required checks run by default. An optional check runs when every tag requested with `--tag` is present on that check, or when `--all` is used. Tags are conjunctive, not alternatives. Tag selection and validation target coordination belong to platform-validation; registry supplies discovered records and structural declaration guarantees. Package, application and workspace contracts are validated automatically, even when no script checks are declared. No validation runs automatically on every commit; see [testing governance](../governance/TESTING.md).
 
 
 ## Platform observability

@@ -8,7 +8,7 @@ A package-based platform for independently built and deployed applications.
 - `packages/capabilities/` — reusable, provider-neutral application capabilities.
 - `packages/integrations/` — cross-application integration libraries such as identity.
 - `packages/providers/` — infrastructure-specific and host-service implementations.
-- `packages/platform/` — contracts, registry, orchestration, build, testing, deployment, migrations and the `cw` CLI.
+- `packages/platform/` — contracts, registry, validation, orchestration, build, deployment, migrations and the `cw` CLI.
 - `packages/runtime/` — request-time composition of application capabilities and host services.
 
 Applications own product behavior, dependencies, builds, tests, deployment declarations and migrations. Platform packages execute declared operations; providers implement infrastructure behavior. Runtime request composition remains separate from platform operations.
