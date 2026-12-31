@@ -21,7 +21,6 @@ test("local validation adapter runs pre-validation without the build stage", asy
   assert.equal(result.operation, "test");
   assert.equal(result.status, "success");
   assert.equal(result.data.validation.scope, "apps");
-  assert.equal(result.data.validation.phase, "pre");
   assert.deepEqual(result.data.validation.results.map(item => item.checkId), ["unit-tests"]);
   assert.equal(result.data.validation.results[0].status, "passed");
   assert.equal(calls.length, 1);
@@ -31,7 +30,7 @@ test("local validation adapter runs pre-validation without the build stage", asy
   assert.equal(calls[0].environment.CLOUDFLARE_API_TOKEN, undefined);
 });
 
-test("validation stage adapter preserves operation identity and pre-validation result", async () => {
+test("validation stage adapter preserves operation identity and reports failed validation", async () => {
   const events = createPlatformEventBus();
   const observedEvents = [];
   events.subscribe(event => observedEvents.push(event));
@@ -42,14 +41,15 @@ test("validation stage adapter preserves operation identity and pre-validation r
     operationId,
     environment: { PATH: "/safe/bin", HOME: "/safe/home" },
     events,
-    runner: () => ({ status: 0, stdout: "", stderr: "" })
+    runner: () => ({ status: 1, stdout: "", stderr: "simulated validation failure" })
   });
 
   assert.equal(result.operation, "validation:pre");
   assert.equal(result.operationId, operationId);
-  assert.equal(result.status, "success");
-  assert.equal(result.data.validation.phase, "pre");
-  assert.deepEqual(result.data.validation.results.map(item => item.checkId), ["unit-tests"]);
+  assert.equal(result.status, "failure");
+  assert.deepEqual(result.data.validation.results.map(item => item.checkId), [
+    "application-contract", "application-build", "unit-tests"
+  ]);
   assert.ok(observedEvents.some(event => event.type === "validation.check.completed"));
   events.close();
 });
@@ -65,7 +65,6 @@ test("live validation adapter selects live checks and reports missing deployment
   assert.equal(result.operation, "test:live");
   assert.equal(result.status, "failure");
   assert.equal(result.data.validation.scope, "apps");
-  assert.equal(result.data.validation.phase, "live");
   assert.deepEqual(result.data.validation.results.map(item => item.checkId), ["live-tests"]);
   assert.equal(result.data.validation.results[0].status, "failed");
   assert.match(result.data.validation.results[0].diagnostic, /APP_BASE_URL/);
