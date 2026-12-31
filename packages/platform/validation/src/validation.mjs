@@ -189,34 +189,13 @@ export async function createValidationPlan({ scope = "workspaces", workspaceRoot
         id: owner.id,
         name: owner.manifest.name,
         path: owner.relative,
-        workspaceId: workspace.id,
-        optedIn: owner.manifest.creatorWorkspaceValidation !== undefined
+        workspaceId: workspace.id
       }));
       const selectedPackageIds = new Set(selectedPackages.map(owner => owner.id));
       inventory.packages.discovered.push(...packageInventory);
       inventory.packages.selected.push(...packageInventory.filter(item => selectedPackageIds.has(item.id)));
-      for (const item of packageInventory.filter(item => selectedPackageIds.has(item.id))) {
-        if (item.optedIn) inventory.packages.eligible.push(item);
-        else inventory.packages.excluded.push({
-          ...item,
-          reason: "Package has no creatorWorkspaceValidation declaration and is not opted in."
-        });
-      }
+      inventory.packages.eligible.push(...packageInventory.filter(item => selectedPackageIds.has(item.id)));
       for (const owner of selectedPackages) {
-        if (owner.manifest.creatorWorkspaceValidation === undefined) {
-          if (packageId) {
-            checks.push({
-              scope: "packages",
-              workspaceId: workspace.id,
-              ownerId: owner.id,
-              ownerPath: owner.relative,
-              checkId: "validation-opt-in",
-              status: "skipped",
-              reason: "Package has no creatorWorkspaceValidation declaration and is not opted in."
-            });
-          }
-          continue;
-        }
         resolvedOwners.set(ownerKey("packages", workspace.id, owner.relative), owner);
         try {
           const declaredChecks = parseValidationChecks(owner.manifest, owner.relative);
