@@ -38,12 +38,16 @@ The same command runs locally and through GitHub:
 cw workflow deploy --app idea-garden --profile preview
 ```
 
-Migration is separate and always requires explicit plan or apply intent:
+Migration is a separate operation family with explicit source validation, ledger status, read-only planning and apply:
 
 ```sh
-cw workflow migrate plan --app idea-garden --profile preview
-cw workflow migrate apply --app idea-garden --profile preview
+cw workflow migrate validate --app idea-garden
+cw workflow migrate status --app idea-garden
+cw workflow migrate plan --app idea-garden
+cw workflow migrate apply --app idea-garden
 ```
+
+The migration engine is independent of deployment profiles and GitHub. The caller supplies the connection environment variable declared by the application. GitHub Environment selection and credential policy remain adapter responsibilities; source validation requires no database connection, and apply is never implicit.
 
 ## GitHub command adapter
 
@@ -53,7 +57,7 @@ The only workflow entry point for platform commands is `.github/workflows/cw-com
 - A direct dispatch from `main` checks out the dispatched main commit and uses Production.
 - A direct dispatch from any other branch checks out that exact branch commit and uses Development.
 
-The workflow installs workspace dependencies before execution and passes the selected GitHub Environment's configured values to the CLI execution step. It does not classify commands or decide provider credential requirements. The CLI and operation packages own credential use and subprocess environment isolation; package validation, repository tests, builds and tests use allowlisted environments. The CLI selects the operation profile from `CW_EXECUTION_PROFILE` and rejects conflicting explicit profiles.
+The workflow installs workspace dependencies before execution and passes the selected GitHub Environment's configured values to the CLI execution step. It does not classify commands or decide provider credential requirements. The CLI and operation packages own credential use and subprocess environment isolation; package validation, repository tests, builds and tests use allowlisted environments. The CLI applies `CW_EXECUTION_PROFILE` only to profile-sensitive live-test and deployment operations. Migration commands do not accept or infer deployment profiles; they consume only the application-declared connection variable.
 
 PR comment commands require a repository owner, member or collaborator and a same-repository PR head; fork PRs and untrusted commenters are rejected before checkout. No package validation is implicitly added before a requested command. Development/Production GitHub Environment separation remains the environment boundary, and Production can only be selected by dispatching from `main`.
 

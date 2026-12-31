@@ -85,7 +85,10 @@ export function validateApplicationManifest(manifest) {
   }
   if (app.migrations !== undefined) {
     const migration = record(app.migrations, "creatorWorkspaceApp.migrations");
-    if (typeof migration.provider !== "string" || typeof migration.schema !== "string" || !/^[a-z][a-z0-9_]{0,62}$/.test(migration.schema) || typeof migration.directory !== "string") throw new TypeError("Migration provider, schema and directory are required.");
+    if (typeof migration.provider !== "string" || !migration.provider || typeof migration.directory !== "string" || !migration.directory) throw new TypeError("Migration provider and directory are required.");
+    if (migration.schema !== undefined && (typeof migration.schema !== "string" || !/^[a-z][a-z0-9_]{0,62}$/.test(migration.schema))) throw new TypeError("Migration schema must be a lowercase database identifier when supplied.");
+    if (migration.connectionEnv !== undefined && (typeof migration.connectionEnv !== "string" || !ENV_NAME.test(migration.connectionEnv))) throw new TypeError("Migration connectionEnv must be an uppercase environment variable name.");
+    if (migration.config !== undefined) record(migration.config, "creatorWorkspaceApp.migrations.config");
     requireDeclaredPackage(migration.provider, "Migration provider");
   }
   if (deployment.sourceDirectories !== undefined && (!Array.isArray(deployment.sourceDirectories) || !deployment.sourceDirectories.every(item => typeof item === "string" && item.length) || new Set(deployment.sourceDirectories).size !== deployment.sourceDirectories.length)) throw new TypeError("Deployment sourceDirectories must be unique relative paths.");
