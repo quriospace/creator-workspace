@@ -111,65 +111,6 @@ function appChecks(phase, includeBuild = true) {
   return checks;
 }
 
-async function validatePackageScope({ workspace, packageId, tags = [], all = false, phase = "pre", environment = process.env, npmCommand = "npm", runner, platform = process.platform, events } = {}) {
-  const results = [];
-  if (phase !== "pre") return { scope: "packages", workspace: workspace.name, selected: [], ...summarize(results) };
-  const packages = await discoverPackages({ workspaceRoot: workspace.root });
-  const selected = selectPackages(packages, { packageId });
-  for (const record of selected) {
-    let validation;
-    try { validation = parseValidationChecks(record.manifest, record.relative); }
-    catch (error) {
-      await recordResult(results, { scope: "packages", ownerId: record.id, ownerPath: record.relative, checkId: "validation-declaration", status: "failed", diagnostic: error?.message || String(error) }, events);
-      continue;
-    }
-    const owner = { ...record, validation };
-    for (const check of selectValidationChecks(owner, { tags, all })) await runScriptCheck({ owner, check, environment, npmCommand, runner, platform, events, results, scope: "packages" });
-  }
-  return { scope: "packages", workspace: workspace.name, selected: selected.map(item => item.id), ...summarize(results) };
-}
-
-async function validateAppScope({ workspace, appId, tags = [], all = false, phase = "pre", includeBuild = true, profile, sourceCommit, environment = process.env, npmCommand = "npm", runner, platform = process.platform, events } = {}) {
-  const available = await discoverApplications({ workspace });
-  const selected = appId ? [await resolveApplication({ workspace, selector: appId })] : available;
-  if (appId && !selected.length) throw new Error("No applications were discovered in workspace " + workspace.name + ".");
-  const results = [];
-  for (const app of selected) {
-    const owner = { id: app.application.id, dir: app.root, root: app.root, relative: path.relative(workspace.root, app.root).split(path.sep).join("/"), manifest: app.manifest };
-    for (const check of appChecks(phase, includeBuild)) {
-      if (check.executor === "contract") {
-        await recordResult(results, { scope: "apps", ownerId: owner.id, ownerPath: owner.relative, checkId: check.id, executor: check.executor, phase, required: true, status: "passed" }, events);
-      } else if (check.executor === "build") {
-        await runNativeCheck({ owner, check, events, results, scope: "apps", execute: () => buildApplication({ applicationDirectory: app.root, environment, sourceCommit: sourceCommit ?? environment.SOURCE_COMMIT ?? null, runner, events }) });
-      } else if (check.executor === "live") {
-        await runNativeCheck({ owner, check, events, results, scope: "apps", execute: () => runLiveTests({ applicationDirectory: app.root, profile, environment, sourceCommit: sourceCommit ?? environment.SOURCE_COMMIT ?? null, events }) });
-      }
-    }
-    if (phase !== "pre") continue;
-    let validation;
-    try { validation = { ...owner, validation: parseValidationChecks(app.manifest, owner.relative) }; }
-    catch (error) {
-      await recordResult(results, { scope: "apps", ownerId: owner.id, ownerPath: owner.relative, checkId: "validation-declaration", status: "failed", diagnostic: error?.message || String(error) }, events);
-      continue;
-    }
-    for (const check of selectValidationChecks(validation, { tags, all })) await runScriptCheck({ owner: validation, check, environment, npmCommand, runner, platform, events, results, scope: "apps" });
-  }
-  return { scope: "apps", workspace: workspace.name, selected: selected.map(item => item.application.id), ...summarize(results) };
-}
-
-async function validateWorkspaceScope(options) {
-  const { workspace, events } = options, results = [];
-  await recordResult(results, { scope: "workspaces", ownerId: workspace.id, ownerPath: workspace.workspacePath, checkId: "workspace-contract", executor: "contract", required: true, status: "passed" }, events);
-  for (const [scope, execute, checkId] of [
-    ["packages", () => validatePackageScope(options), "package-discovery"],
-    ["apps", () => validateAppScope(options), "app-discovery"]
-  ]) {
-    try { const result = await execute(); results.push(...result.results); }
-    catch (error) { await recordResult(results, { scope, ownerId: workspace.id, ownerPath: workspace.workspacePath, checkId, status: "failed", diagnostic: error.message }, events); }
-  }
-  return { scope: "workspaces", workspace: workspace.name, ...summarize(results) };
-}
-
 export async function createValidationPlan({ scope = "workspaces", workspaceRoot = process.cwd(), workspaceId, packageId, appId, tags = [], all = false, includeBuild = true, phase = "pre" } = {}) {
   if (!["packages", "apps", "workspaces"].includes(scope)) throw new Error("Validation plan scope must be packages, apps or workspaces.");
   if (!PHASES.has(phase) || (phase === "live" && scope === "packages")) throw new Error("Validation plan phase must be pre, or live for apps and workspaces.");
