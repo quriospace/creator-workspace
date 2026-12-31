@@ -517,6 +517,7 @@ test("explicit artifact paths resolve against the selected application root", ()
 
 
 test("preparation and diagnostics subprocesses receive only the explicit runtime environment allowlist", async () => {
+  const previous = process.exitCode;
   const directory = await mkdtemp(path.join(tmpdir(), "cw-subprocess-env-"));
   const envFile = path.join(directory, ".env.preview");
   const outputFile = path.join(directory, "github-output");
