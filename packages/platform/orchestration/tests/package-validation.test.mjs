@@ -68,7 +68,7 @@ test("workspace plan composes workspace, package and app scopes", async () => {
 test("validation continues through independent package check failures and aggregates the result", async () => {
   const result = await runValidation({
     scope: "packages", workspaceRoot,
-    runner: (_command, args) => ({ status: args.includes("test") ? 1 : 0, stdout: "", stderr: "failure" })
+    runner: (_command, _args, options) => ({ status: options.cwd.endsWith("platform-validation") ? 1 : 0, stdout: "", stderr: "failure" })
   });
   assert.equal(result.status, "failure");
   assert.ok(result.counts.failed > 0);

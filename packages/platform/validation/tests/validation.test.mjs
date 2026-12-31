@@ -90,7 +90,7 @@ test("script checks use a restricted environment and isolate owner failures", as
     assert.deepEqual(result.results.map(item => item.checkId), plan.checks.map(check => check.checkId || check.id));
     assert.ok(plan.checks.every(check => check.executor === "script"));
     assert.deepEqual(result.results.map(item => item.ownerId), [
-      "@fixture/a-package", "@fixture/a-package", "@fixture/b-package", "@fixture/b-package"
+      "@fixture/a-package", "@fixture/b-package"
     ]);
     assert.deepEqual(result.results.map(item => item.status), ["failed", "passed"]);
     assert.equal(calls.length, 2);
