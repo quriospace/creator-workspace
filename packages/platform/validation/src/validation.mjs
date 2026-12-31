@@ -1,4 +1,6 @@
 import path from "node:path";
+import os from "node:os";
+import { randomUUID } from "node:crypto";
 import {
   discoverPackages, selectPackages, discoverApplications, resolveApplication,
   discoverWorkspaces, resolveWorkspace
@@ -53,7 +55,7 @@ function environmentFor(environment, platform) {
   const emptyConfig = platform === "win32" ? "NUL" : "/dev/null";
   safe.NODE_ENV = "test";
   safe.NPM_CONFIG_USERCONFIG = emptyConfig;
-  safe.NPM_CONFIG_GLOBALCONFIG = emptyConfig;
+  safe.NPM_CONFIG_GLOBALCONFIG = path.join(os.tmpdir(), "cw-validation-global-" + randomUUID() + ".npmrc");
   return safe;
 }
 

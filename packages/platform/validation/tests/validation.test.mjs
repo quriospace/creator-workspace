@@ -85,7 +85,8 @@ test("script checks use a restricted environment and isolate owner failures", as
       assert.equal(environment.CUSTOM_SECRET, undefined);
       assert.equal(environment.NODE_ENV, "test");
       assert.equal(environment.NPM_CONFIG_USERCONFIG, "/dev/null");
-      assert.equal(environment.NPM_CONFIG_GLOBALCONFIG, "/dev/null");
+      assert.match(environment.NPM_CONFIG_GLOBALCONFIG, /cw-validation-global-.*\.npmrc$/);
+      assert.notEqual(environment.NPM_CONFIG_GLOBALCONFIG, environment.NPM_CONFIG_USERCONFIG);
     }
   } finally {
     await rm(root, { recursive: true, force: true });
