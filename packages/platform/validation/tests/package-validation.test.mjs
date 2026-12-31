@@ -78,7 +78,8 @@ test("newly discovered packages stay out of validation until explicitly opted in
     const plan = await createValidationPlan({ scope: "packages", workspaceRoot: root });
     assert.equal(plan.checks.length, 1);
     assert.equal(plan.checks[0].checkId, "validation-opt-in");
-    assert.equal(plan.checks[0].status, "skipped");
+    assert.equal(plan.checks[0].status, "blocked");
+    assert.match(plan.checks[0].reason, /explicit validation target is not opted in/);
 
     const calls = [];
     const result = await runValidation({
@@ -87,9 +88,9 @@ test("newly discovered packages stay out of validation until explicitly opted in
       packageId: "@example/next-state",
       runner: (...args) => { calls.push(args); return { status: 0, stdout: "", stderr: "" }; }
     });
-    assert.equal(result.status, "success");
-    assert.deepEqual(result.selected, []);
-    assert.deepEqual(result.counts, { passed: 0, failed: 0, blocked: 0, skipped: 1 });
+    assert.equal(result.status, "failure");
+    assert.deepEqual(result.selected, ["@example/next-state"]);
+    assert.deepEqual(result.counts, { passed: 0, failed: 0, blocked: 1, skipped: 0 });
     assert.equal(calls.length, 0);
   } finally {
     await rm(root, { recursive: true, force: true });

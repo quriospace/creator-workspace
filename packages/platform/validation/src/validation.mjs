@@ -146,8 +146,10 @@ export async function createValidationPlan({ scope = "workspaces", workspaceRoot
             ownerId: owner.id,
             ownerPath: owner.relative,
             checkId: "validation-opt-in",
-            status: "skipped",
-            reason: "Package has no creatorWorkspaceValidation declaration; package scripts were not executed."
+            status: packageId ? "blocked" : "skipped",
+            reason: packageId
+              ? "Package has no creatorWorkspaceValidation declaration; explicit validation target is not opted in and no checks were executed."
+              : "Package has no creatorWorkspaceValidation declaration; package scripts were not executed."
           });
           continue;
         }
@@ -239,6 +241,10 @@ export async function runValidation({
       await recordResult(results, { ...check, status: "skipped" }, events);
       continue;
     }
+    if (check.status === "blocked") {
+      await recordResult(results, { ...check, status: "blocked" }, events);
+      continue;
+    }
     if (check.status === "failed") {
       await recordResult(results, { ...check, status: "failed" }, events);
       continue;
@@ -308,8 +314,10 @@ export async function runValidation({
     ? [...new Set(plan.checks
       .filter(check => check.scope === "apps" && check.checkId !== "app-discovery")
       .map(check => check.ownerId))]
-    : [...new Set([...owners.entries()]
-      .filter(([key]) => key.startsWith(plan.workspaces[0]?.id + ":" + scope + ":"))
-      .map(([, owner]) => owner.id))];
+    : packageId
+      ? [packageId]
+      : [...new Set([...owners.entries()]
+        .filter(([key]) => key.startsWith(plan.workspaces[0]?.id + ":" + scope + ":"))
+        .map(([, owner]) => owner.id))];
   return { scope, phase, workspace: plan.workspaces[0]?.name, selected, ...summarize(results) };
 }

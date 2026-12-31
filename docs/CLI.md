@@ -100,7 +100,7 @@ The repository-level `npm run validate` shortcut is deliberately different from 
 
 ## Declaring checks
 
-Package validation is explicitly opt-in. A package without `creatorWorkspaceValidation` remains discoverable and resolvable as an ordinary npm package, but is excluded from package validation planning and execution. An empty `checks` array opts the package in and enables the conventional `scripts.test` inference:
+Package validation is explicitly opt-in. A package without `creatorWorkspaceValidation` remains discoverable and resolvable as an ordinary npm package. Broad package validation keeps it visible as a skipped `validation-opt-in` result without executing scripts. Explicitly targeting that package with `--package` produces a blocked `validation-opt-in` result and a nonzero command exit status; a targeted command must not report success when it ran no checks. An empty `checks` array opts the package in and enables the conventional `scripts.test` inference:
 
 ```json
 {
@@ -138,7 +138,7 @@ Native live validation is not an optional script check and is not selected by `-
 
 `cw validate plan` uses the same registry discovery and selection rules but does not execute checks. It reports the selected workspaces, automatic contract/app checks and declared scripts.
 
-Independent checks continue after failures. The result records each check as passed or failed and provides one aggregate status and report. A prerequisite failure should be treated as a failure of that check; validation does not silently claim a complete pass.
+Independent checks continue after failures. The result records each check as passed, failed, blocked or skipped and provides one aggregate status and report. A blocked explicitly targeted package is an unsuccessful validation outcome and produces a nonzero exit status. Broad-scope skips for packages that have not opted in remain informational and do not fail otherwise successful validation. A prerequisite failure should be treated as a failure of that check; validation does not silently claim a complete pass.
 
 ## Registry discovery and resolution
 
@@ -177,7 +177,7 @@ The registry owns workspace graph discovery, validation and selector resolution.
 
 ## Environment files
 
-Every `cw` command loads `.env` when present by default. Use the global `--env-file <path>` when the selected file is required; a missing file is an error. Use `--env-file-if-present <path>` when a local file should be loaded if available but may be absent in CI. Both modes reject symlinks, non-regular files and malformed content, and shell environment variables take precedence over file values. The two options are mutually exclusive. `CW_ENV_FILE` is used only when neither CLI option is supplied and remains a required selection when set.
+The CLI loads the default `.env` file for operations and validation commands that may consume environment configuration (build, test, live test, deploy, migrate, workflow and validate). Registry-only commands (`apps`, `packages`, `workspaces` and `diagnostics`) do not load the default file. Supplying `--env-file`, `--env-file-if-present` or `CW_ENV_FILE` explicitly opts any command into environment loading, including registry-only commands. Use the global `--env-file <path>` when the selected file is required; a missing file is an error. Use `--env-file-if-present <path>` when a local file should be loaded if available but may be absent in CI. Both modes reject symlinks, non-regular files and malformed content, and shell environment variables take precedence over file values. The two CLI options are mutually exclusive. `CW_ENV_FILE` is used only when neither CLI option is supplied and remains a required selection when set.
 
 ## Optional run output
 

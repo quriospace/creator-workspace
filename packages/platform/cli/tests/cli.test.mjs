@@ -246,6 +246,37 @@ test("rejects unsupported selectors, flags and missing values", () => {
   assert.throws(() => parseArguments(["workflow", "deploy", "--unknown", "x"]), /Unsupported option/);
 });
 
+test("explicitly targeting a package without validation opt-in exits unsuccessfully", async () => {
+  const workspaceRoot = await mkdtemp(path.join(tmpdir(), "cw-validation-not-opted-in-"));
+  const previous = process.exitCode;
+  try {
+    await mkdir(path.join(workspaceRoot, "packages", "example"), { recursive: true });
+    await writeFile(path.join(workspaceRoot, "package.json"), JSON.stringify({
+      name: "example-workspace", version: "1.0.0",
+      creatorWorkspace: { contractVersion: 1, workspaces: [], applications: { roots: [] } }
+    }));
+    await writeFile(path.join(workspaceRoot, "packages", "example", "package.json"), JSON.stringify({
+      name: "@example/not-opted-in", version: "1.0.0",
+      scripts: { test: "node -e 'process.exit(0)'" }
+    }));
+    const resultFile = path.join(workspaceRoot, "validation-result.json");
+    await runCli(["validate", "packages", "--package", "@example/not-opted-in", "--result-file", resultFile], {
+      cwd: workspaceRoot,
+      environment: { PATH: process.env.PATH, HOME: process.env.HOME }
+    });
+    assert.equal(process.exitCode, 1);
+    const result = JSON.parse(await readFile(resultFile, "utf8"));
+    assert.equal(result.status, "failure");
+    assert.deepEqual(result.selected, ["@example/not-opted-in"]);
+    assert.deepEqual(result.counts, { passed: 0, failed: 0, blocked: 1, skipped: 0 });
+    assert.equal(result.results[0].checkId, "validation-opt-in");
+    assert.equal(result.results[0].status, "blocked");
+  } finally {
+    process.exitCode = previous;
+    await rm(workspaceRoot, { recursive: true, force: true });
+  }
+});
+
 test("workspace package validation loads CW_OUTPUT_DIR and records check events", async () => {
   const workspaceRoot = await mkdtemp(path.join(tmpdir(), "cw-validation-output-"));
   try {
