@@ -24,6 +24,14 @@ export function parseValidationChecks(manifest, relative = "package.json") {
   if (!declared || typeof declared !== "object" || Array.isArray(declared)) {
     throw new Error(relative + ": creatorWorkspaceValidation must be an object.");
   }
+  const unsupportedProperties = Object.keys(declared).filter(key => key !== "checks");
+  if (unsupportedProperties.length) {
+    throw new Error(
+      relative + ": unsupported creatorWorkspaceValidation properties: " +
+      unsupportedProperties.map(key => JSON.stringify(key)).join(", ") +
+      "; only checks is supported."
+    );
+  }
   if (declared.checks !== undefined && !Array.isArray(declared.checks)) {
     throw new Error(relative + ": creatorWorkspaceValidation.checks must be an array when provided.");
   }

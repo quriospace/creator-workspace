@@ -28,6 +28,12 @@ test("package scripts opt into platform validation through creatorWorkspaceValid
   assert.throws(() => parseValidationChecks({ creatorWorkspaceValidation: false }), /must be an object/);
   assert.throws(() => parseValidationChecks({ creatorWorkspaceValidation: [] }), /must be an object/);
   assert.throws(() => parseValidationChecks({ creatorWorkspaceValidation: { checks: {} } }), /checks must be an array/);
+  assert.throws(() => parseValidationChecks({
+    creatorWorkspaceValidation: { check: [] }
+  }), /unsupported creatorWorkspaceValidation properties: "check"; only checks is supported/);
+  assert.throws(() => parseValidationChecks({
+    creatorWorkspaceValidation: { checks: [], enabled: true }
+  }), /unsupported creatorWorkspaceValidation properties: "enabled"; only checks is supported/);
 });
 
 test("validates the narrow declared-check shape and optional selection policy", () => {
