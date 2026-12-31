@@ -199,10 +199,10 @@ cw validate packages
 cw validate apps --app idea-garden
 cw validate workspaces
 cw validate workspaces --workspace creator-workspace-kit
-cw validate plan --scope apps --tag live,preview
+cw validate plan --scope apps --tag browser,preview
 ```
 
-Packages and applications may declare flat `creatorWorkspaceValidation.checks` arrays. Each check references a same-manifest script and has a boolean `required` flag plus optional tags. Required checks run by default. An optional check runs when every tag requested with `--tag` is present on that check, or when `--all` is used. Tags are conjunctive, not alternatives. Tag selection and validation target coordination belong to platform-validation; registry supplies discovered records and structural declaration guarantees. Package, application and workspace contracts are validated automatically, even when no script checks are declared. No validation runs automatically on every commit; see [testing governance](../governance/TESTING.md).
+Packages and applications may declare flat `creatorWorkspaceValidation.checks` arrays. Each check references a same-manifest script and has a boolean `required` flag plus optional tags. Required checks run by default. An optional check runs when every tag requested with `--tag` is present on that check, or when `--all` is used. Tags are conjunctive, not alternatives. Tag selection and validation target coordination belong to platform-validation; registry supplies discovered records and structural declaration guarantees. Package, application and workspace contracts are validated automatically, even when no script checks are declared. Native live validation is separate from tagged script checks and runs through `cw test:live --profile preview --app idea-garden` or the deploy workflow's verify stage. No validation runs automatically on every commit; see [testing governance](../governance/TESTING.md).
 
 
 ## Platform observability
