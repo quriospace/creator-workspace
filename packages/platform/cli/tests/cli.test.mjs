@@ -4,7 +4,9 @@ import path from "node:path";
 import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { parseArguments } from "../src/cli.mjs";
-import { runCli } from "../src/main.mjs";
+import { runCli, runCommandLifecycle } from "../src/main.mjs";
+import { createRestrictedSubprocessEnvironment } from "../src/subprocess-environment.mjs";
+import { loadEnvironment } from "../src/environment.mjs";
 import { outputOperationSummary, outputValidationSummary } from "../src/runtime.mjs";
 import { resolveArtifactDirectory } from "../src/commands/operations.mjs";
 
@@ -466,4 +468,87 @@ test("explicit artifact paths resolve against the selected application root", ()
   assert.equal(resolveArtifactDirectory(appRoot, "artifacts/site"), path.join(appRoot, "artifacts/site"));
   assert.equal(resolveArtifactDirectory(appRoot, "/tmp/shared/artifact"), path.resolve("/tmp/shared/artifact"));
   assert.equal(resolveArtifactDirectory(appRoot, undefined), undefined);
+});
+
+
+test("preparation and diagnostics subprocesses receive only the explicit runtime environment allowlist", async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), "cw-subprocess-env-"));
+  const envFile = path.join(directory, ".env.preview");
+  const outputFile = path.join(directory, "github-output");
+  try {
+    await writeFile(envFile, [
+      "CLOUDFLARE_API_TOKEN=environment-file-cloudflare-secret",
+      "CUSTOM_ENV_FILE_SECRET=environment-file-custom-secret",
+      "CW_ENV_FILE=environment-file-path",
+      ""
+    ].join("\n"));
+    const environment = await loadEnvironment({
+      envFile,
+      cwd: directory,
+      baseEnvironment: {
+        PATH: process.env.PATH || "",
+        HOME: process.env.HOME || "",
+        GITHUB_OUTPUT: outputFile,
+        CW_RESULT_FILE: path.join(directory, "result.json"),
+        CW_DIAGNOSTICS_REPORT: path.join(directory, "diagnostics.json"),
+        WORKFLOW_PRIVATE_VALUE: "workflow-secret"
+      }
+    });
+    const restricted = createRestrictedSubprocessEnvironment(environment);
+    assert.equal(restricted.PATH, environment.PATH);
+    assert.equal(restricted.HOME, environment.HOME);
+    for (const key of [
+      "CLOUDFLARE_API_TOKEN",
+      "CUSTOM_ENV_FILE_SECRET",
+      "CW_ENV_FILE",
+      "CW_RESULT_FILE",
+      "CW_DIAGNOSTICS_REPORT",
+      "WORKFLOW_PRIVATE_VALUE",
+      "GITHUB_OUTPUT"
+    ]) assert.equal(restricted[key], undefined, key);
+
+    const invocations = [];
+    const outcomes = await runCommandLifecycle({
+      commandText: "cw validate packages",
+      cwd: directory,
+      environment,
+      outputDirectory: ".output",
+      execute(command, args, options) {
+        invocations.push({ command, args, environment: options.env });
+        return { status: 0, error: undefined };
+      }
+    });
+    assert.deepEqual(outcomes, { prepare: "success", execute: "success", diagnostics: "success" });
+    assert.equal(invocations.length, 3);
+    for (const index of [0, 2]) {
+      assert.equal(invocations[index].environment.CLOUDFLARE_API_TOKEN, undefined);
+      assert.equal(invocations[index].environment.CUSTOM_ENV_FILE_SECRET, undefined);
+      assert.equal(invocations[index].environment.WORKFLOW_PRIVATE_VALUE, undefined);
+      assert.equal(invocations[index].environment.CW_ENV_FILE, undefined);
+    }
+    assert.equal(invocations[1].environment.CLOUDFLARE_API_TOKEN, "environment-file-cloudflare-secret");
+    assert.equal(invocations[1].environment.CUSTOM_ENV_FILE_SECRET, "environment-file-custom-secret");
+    assert.equal(invocations[2].environment.CW_RESULT_FILE, undefined);
+    assert.match(invocations[2].args.join(" "), /diagnostics verify --directory \.output/);
+    assert.match(await readFile(outputFile, "utf8"), /diagnostics-outcome=success/);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("command preparation does not load environment files", async () => {
+  const workspaceRoot = path.resolve(process.cwd(), "../../..");
+  const directory = await mkdtemp(path.join(tmpdir(), "cw-prepare-env-"));
+  const envFile = path.join(directory, ".env.preview");
+  try {
+    await writeFile(envFile, "CW_EXECUTION_PROFILE=invalid-profile\n");
+    await runCli([
+      "command",
+      "prepare",
+      "--text",
+      "cw deploy --app idea-garden --env-file " + envFile
+    ], { cwd: workspaceRoot, environment: { PATH: process.env.PATH || "" } });
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });

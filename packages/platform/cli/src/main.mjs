@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { appendFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
+import { createRestrictedSubprocessEnvironment } from "./subprocess-environment.mjs";
 import { fileURLToPath } from "node:url";
 import { discoverApplications, resolveApplication } from "@creator-workspace/platform-registry";
 import { parseArguments } from "./cli.mjs";
@@ -88,19 +89,11 @@ async function prepareCommand({ parsed, workspaceRoot }) {
 }
 
 
-async function runCommandLifecycle({ commandText, cwd, environment, outputDirectory }) {
+export async function runCommandLifecycle({ commandText, cwd, environment, outputDirectory, execute = spawnSync }) {
   const cliPath = fileURLToPath(new URL("../bin/cw.mjs", import.meta.url));
-  const nonSecretEnvironment = { ...environment };
-  for (const key of [
-    "CLOUDFLARE_API_TOKEN",
-    "IDENTITY_COOKIE_SECRET",
-    "TURNSTILE_SECRET_KEY",
-    "TURNSTILE_SESSION_SECRET",
-    "SUPABASE_SERVICE_ROLE_KEY",
-    "DATA_DATABASE_URL"
-  ]) delete nonSecretEnvironment[key];
-  const invoke = (args, env = nonSecretEnvironment) => {
-    const result = spawnSync(process.execPath, [cliPath, ...args], {
+  const restrictedEnvironment = createRestrictedSubprocessEnvironment(environment);
+  const invoke = (args, env = restrictedEnvironment) => {
+    const result = execute(process.execPath, [cliPath, ...args], {
       cwd,
       env,
       stdio: "inherit"
@@ -121,9 +114,7 @@ async function runCommandLifecycle({ commandText, cwd, environment, outputDirect
       if (environment.CW_DIAGNOSTICS_REPORT) {
         diagnosticsArgs.push("--report", environment.CW_DIAGNOSTICS_REPORT);
       }
-      const diagnosticsEnvironment = { ...nonSecretEnvironment };
-      delete diagnosticsEnvironment.CW_RESULT_FILE;
-      outcomes.diagnostics = invoke(diagnosticsArgs, diagnosticsEnvironment);
+      outcomes.diagnostics = invoke(diagnosticsArgs);
     }
   } finally {
     if (environment.GITHUB_OUTPUT) {
@@ -190,12 +181,14 @@ export async function runCli(
     if (argv[0] === "command") {
       const invocation = parseCommandInvocation(argv.slice(1));
       const preliminary = parseArguments(parseCommandText(invocation.text));
-      const commandEnvironment = await loadEnvironment({
-        envFile: preliminary.options["env-file"],
-        envFileIfPresent: preliminary.options["env-file-if-present"],
-        cwd,
-        baseEnvironment
-      });
+      const commandEnvironment = invocation.mode === "prepare"
+        ? baseEnvironment
+        : await loadEnvironment({
+          envFile: preliminary.options["env-file"],
+          envFileIfPresent: preliminary.options["env-file-if-present"],
+          cwd,
+          baseEnvironment
+        });
       const normalized = normalizeCommandArguments(invocation.text, commandEnvironment);
       if (invocation.mode === "prepare") {
         await prepareCommand({ parsed: normalized.parsed, workspaceRoot: cwd });
@@ -215,12 +208,16 @@ export async function runCli(
     }
     parsed = parseArguments(argv);
     state.applicationDirectory = cwd;
-    const environment = await loadEnvironment({
-      envFile: parsed.options["env-file"],
-      envFileIfPresent: parsed.options["env-file-if-present"],
-      cwd,
-      baseEnvironment
-    });
+    const shouldLoadEnvironment = parsed.command !== "diagnostics" ||
+      parsed.options["env-file"] || parsed.options["env-file-if-present"] || baseEnvironment.CW_ENV_FILE;
+    const environment = shouldLoadEnvironment
+      ? await loadEnvironment({
+        envFile: parsed.options["env-file"],
+        envFileIfPresent: parsed.options["env-file-if-present"],
+        cwd,
+        baseEnvironment
+      })
+      : baseEnvironment;
     resultFile = parsed.options["result-file"] || environment.CW_RESULT_FILE;
     if (resultFile && !parsed.options["result-file"]) parsed = { ...parsed, options: { ...parsed.options, "result-file": resultFile } };
     if (parsed.command === "diagnostics") {
