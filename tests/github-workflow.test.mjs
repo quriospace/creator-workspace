@@ -173,7 +173,6 @@ test("CW and npm keep independent workflow execution paths over the shared runne
   assert.match(workflow(), /command-type: cw/);
   assert.ok(workflow().includes("command: ${{ needs.resolve.outputs.command }}"));
   assert.ok(source(".github/actions/run-command/index.mjs").includes('"command", "run", "--text", command'));
-      "command", "run", "--text", command'));
   assert.doesNotMatch(workflow(), /root-tests|ROOT_TEST_OUTCOME|npm test/);
   assert.match(npmWorkflow(), /command-type: npm/);
   assert.match(npmWorkflow(), /actions\/run-command@main/);
