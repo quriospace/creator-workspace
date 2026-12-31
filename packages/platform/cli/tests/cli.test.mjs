@@ -150,7 +150,8 @@ test("parses standalone operation commands", () => {
   assert.deepEqual(parseArguments(["deploy", "--profile", "preview", "--artifact", "dist", "--dry-run"]), {
     command: "deploy", mode: undefined, options: { profile: "preview", artifact: "dist", "dry-run": true }
   });
-  assert.equal(parseArguments(["migrate", "plan", "--profile", "preview"]).mode, "plan");
+  assert.equal(parseArguments(["migrate", "plan"]).mode, "plan");
+  assert.throws(() => parseArguments(["migrate", "plan", "--profile", "preview"]), /Unsupported option/);
 });
 
 test("parses application registry commands and workspace selectors", () => {
@@ -308,8 +309,38 @@ test("rejects unsupported command modes and option combinations", () => {
 });
 
 test("rejects commands when their required subcommand is omitted", () => {
-  assert.throws(() => parseArguments(["migrate"]), /Migration command must be plan or apply/);
+  assert.throws(() => parseArguments(["migrate"]), /Migration command must be validate, status, plan or apply/);
   assert.throws(() => parseArguments(["validate"]), /Validation command must be packages/);
   assert.throws(() => parseArguments(["diagnostics"]), /Diagnostics command must be verify/);
   assert.throws(() => parseArguments(["workspaces"]), /Workspace command must be prepare/);
+});
+
+test("parses provider-neutral migration lifecycle commands without a deployment profile", () => {
+  assert.deepEqual(parseArguments(["migrate", "validate", "--app", "idea-garden"]), { command: "migrate", mode: "validate", options: { app: "idea-garden" } });
+  assert.equal(parseArguments(["migrate", "status", "--app", "idea-garden"]).mode, "status");
+  assert.deepEqual(parseArguments(["migrate", "plan", "--app", "idea-garden", "--target", "003_add_tags.sql", "--steps", "2"]), { command: "migrate", mode: "plan", options: { app: "idea-garden", target: "003_add_tags.sql", steps: "2" } });
+  assert.throws(() => parseArguments(["migrate", "apply", "--profile", "preview"]), /Unsupported option/);
+  assert.equal(parseArguments(["workflow", "migrate", "status", "--app", "idea-garden"]).mode, "migrate:status");
+  assert.throws(() => parseArguments(["migrate", "plan", "--steps", "0"]), /positive safe integer/);
+  assert.throws(() => parseArguments(["migrate", "plan", "--target", "../bad.sql"]), /migration filename/);
+});
+
+test("CLI executes profile-free migration source validation directly and through workflow orchestration", async () => {
+  const workspaceRoot = path.resolve(process.cwd(), "../../..");
+  const directory = await mkdtemp(path.join(tmpdir(), "cw-migrate-cli-"));
+  const original = process.stdout.write;
+  let printed = "";
+  process.stdout.write = value => { printed += String(value); return true; };
+  try {
+    const environment = { CW_OPERATION_JOURNAL: path.join(directory, "operations.jsonl") };
+    await runCli(["migrate", "validate", "--app", "idea-garden"], { cwd: workspaceRoot, environment });
+    assert.match(printed, /migrate:validate/);
+    printed = "";
+    await runCli(["workflow", "migrate", "validate", "--app", "idea-garden"], { cwd: workspaceRoot, environment });
+    assert.match(printed, /migrate workflow.*success/);
+    assert.match(await readFile(environment.CW_OPERATION_JOURNAL, "utf8"), /migrate:validate/);
+  } finally {
+    process.stdout.write = original;
+    await rm(directory, { recursive: true, force: true });
+  }
 });

@@ -1,1 +1,10 @@
-export { runMigrations } from "./migrations.mjs";
+export {
+  runMigrations,
+  validateMigrations,
+  getMigrationStatus,
+  planMigrations,
+  applyMigrations,
+  discoverMigrations,
+  validateMigrationSource,
+  executeMigrations
+} from "./migrations.mjs";

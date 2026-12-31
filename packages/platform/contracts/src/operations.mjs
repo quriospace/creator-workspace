@@ -2,7 +2,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 
 export const PLATFORM_CONTRACT_VERSION = 2;
-export const OPERATION_KINDS = Object.freeze(["build", "test", "test:live", "deploy", "migrate:plan", "migrate:apply"]);
+export const OPERATION_KINDS = Object.freeze(["build", "test", "test:live", "deploy", "migrate:validate", "migrate:status", "migrate:plan", "migrate:apply"]);
 export const OPERATION_PROFILES = Object.freeze(["preview", "production"]);
 
 function object(value, label) {
@@ -40,10 +40,8 @@ export function validateOperationRequest(value) {
   if (typeof request.applicationDirectory !== "string" || !request.applicationDirectory || !path.isAbsolute(request.applicationDirectory)) throw new TypeError("Operation request requires an absolute applicationDirectory.");
   optionalString(request.sourceCommit, "Operation request sourceCommit");
   if (request.environment !== undefined) object(request.environment, "Operation request environment");
-  if (["test:live", "deploy", "migrate:plan", "migrate:apply"].includes(request.operation) && !OPERATION_PROFILES.includes(request.profile)) throw new TypeError("Operation request requires an explicit preview or production profile.");
+  if (["test:live", "deploy"].includes(request.operation) && !OPERATION_PROFILES.includes(request.profile)) throw new TypeError("Operation request requires an explicit preview or production profile.");
   if (request.operation === "deploy" && (typeof request.artifactDirectory !== "string" || !path.isAbsolute(request.artifactDirectory))) throw new TypeError("Deployment request requires an absolute artifactDirectory.");
-  if (request.operation === "migrate:plan" && request.mode !== undefined && request.mode !== "plan") throw new TypeError("Migration plan request has an invalid mode.");
-  if (request.operation === "migrate:apply" && request.mode !== undefined && request.mode !== "apply") throw new TypeError("Migration apply request has an invalid mode.");
   return request;
 }
 export function createOperationRequest(input) {
@@ -87,7 +85,7 @@ export function validateOperationResult(value) {
   optionalString(result.sourceCommit, "Operation result sourceCommit");
   if (typeof result.startedAt !== "string" || Number.isNaN(Date.parse(result.startedAt)) || typeof result.completedAt !== "string" || Number.isNaN(Date.parse(result.completedAt))) throw new TypeError("Operation result timestamps must be valid date strings.");
   object(result.data, "Operation result data");
-  if (!Array.isArray(result.diagnostics)) throw new TypeError("Operation result diagnostics must be an array.");
+  if (!Array.isArray(result.diagnostics)) throw new TypeError("Operation diagnostics must be an array.");
   for (const diagnostic of result.diagnostics) {
     object(diagnostic, "Operation diagnostic");
     if (typeof diagnostic.code !== "string" || !diagnostic.code || typeof diagnostic.message !== "string" || !diagnostic.message) throw new TypeError("Operation diagnostics require code and message.");

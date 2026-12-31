@@ -9,42 +9,39 @@ import { publishPlatformEvent, resolveSourceCommit } from "@creator-workspace/pl
 
 const OPERATIONS = Object.freeze({
   test: runLocalTests, build: buildApplication, deploy: deployApplication, "test:live": runLiveTests,
+  "migrate:validate": options => runMigrations({ ...options, mode: "validate" }),
+  "migrate:status": options => runMigrations({ ...options, mode: "status" }),
   "migrate:plan": options => runMigrations({ ...options, mode: "plan" }),
   "migrate:apply": options => runMigrations({ ...options, mode: "apply" })
 });
 async function publishFailureEvent(events, input) {
   try { await publishPlatformEvent(events, input); } catch {}
 }
-
 export function resolveWorkflowArtifactDirectory(applicationRoot, artifactDirectory) {
-  return artifactDirectory
-    ? path.resolve(applicationRoot, artifactDirectory)
-    : undefined;
+  return artifactDirectory ? path.resolve(applicationRoot, artifactDirectory) : undefined;
 }
-
 export function applyDeploymentUrl(environment, application, result) {
   const deployedUrl = result?.data?.deployment?.url;
   if (!deployedUrl) return;
   environment.APP_BASE_URL = deployedUrl;
   environment[application.application.id.toUpperCase().replace(/-/g, "_") + "_APP_BASE_URL"] = deployedUrl;
 }
-
 const WORKFLOWS = Object.freeze({
   deploy: Object.freeze({ stages: Object.freeze({ prepare: Object.freeze(["test", "build"]), deploy: Object.freeze(["deploy"]), verify: Object.freeze(["test:live"]) }), order: Object.freeze(["prepare", "deploy", "verify"]) }),
-  migrate: Object.freeze({ stages: Object.freeze({ plan: Object.freeze(["migrate:plan"]), apply: Object.freeze(["migrate:apply"]) }), order: Object.freeze(["plan", "apply"]) })
+  migrate: Object.freeze({ stages: Object.freeze({
+    validate: Object.freeze(["migrate:validate"]), status: Object.freeze(["migrate:status"]),
+    plan: Object.freeze(["migrate:plan"]), apply: Object.freeze(["migrate:apply"])
+  }), order: Object.freeze(["validate", "status", "plan", "apply"]) })
 });
-
 export function planWorkflowStages({ workflow, stage = "all", operation, dryRun = false } = {}) {
   const definition = WORKFLOWS[workflow];
   if (!definition) throw new Error("Unsupported application workflow: " + String(workflow));
   if (workflow === "migrate") {
-    if (!["plan", "apply"].includes(operation)) throw new Error("Migration workflow requires an explicit plan or apply operation.");
+    if (!["validate", "status", "plan", "apply"].includes(operation)) throw new Error("Migration workflow requires an explicit validate, status, plan or apply operation.");
     if (stage !== "all" && stage !== operation) throw new Error("Migration workflow stage must match the explicit " + operation + " operation.");
     return definition.stages[operation];
   }
-  if (dryRun && workflow === "deploy" && stage === "verify") {
-    throw new Error("A dry-run deployment cannot run live verification because no deployment is uploaded.");
-  }
+  if (dryRun && workflow === "deploy" && stage === "verify") throw new Error("A dry-run deployment cannot run live verification because no deployment is uploaded.");
   if (stage === "all") {
     const order = dryRun && workflow === "deploy" ? ["prepare", "deploy"] : definition.order;
     return Object.freeze(order.flatMap(name => definition.stages[name]));
@@ -53,11 +50,10 @@ export function planWorkflowStages({ workflow, stage = "all", operation, dryRun 
   if (!selected) throw new Error("Unsupported " + workflow + " workflow stage: " + stage);
   return selected;
 }
-
 /** Coordinate a named workflow while publishing events through the caller-owned platform event bus. */
 export async function runApplicationWorkflow({
   workflow, stage = "all", operation, dryRun = false, workspaceRoot = process.cwd(), selector, profile, artifactDirectory,
-  environment = process.env, sourceCommit = null, onEvent, events
+  migrationTarget, migrationSteps, environment = process.env, sourceCommit = null, onEvent, events
 } = {}) {
   const application = await resolveApplication({ workspaceRoot, selector });
   sourceCommit ??= resolveSourceCommit({ applicationRoot: application.root, environment });
@@ -67,7 +63,13 @@ export async function runApplicationWorkflow({
   try {
     for (const name of plan) {
       const operationId = randomUUID();
-      const options = { applicationDirectory: application.root, profile, artifactDirectory: resolveWorkflowArtifactDirectory(application.root, artifactDirectory) || application.artifactDirectory, environment: operationEnvironment, sourceCommit, operationId, events, ...(name === "deploy" ? { dryRun: Boolean(dryRun) } : {}) };
+      const options = {
+        applicationDirectory: application.root, profile,
+        artifactDirectory: resolveWorkflowArtifactDirectory(application.root, artifactDirectory) || application.artifactDirectory,
+        environment: operationEnvironment, sourceCommit, operationId, events,
+        ...(name === "deploy" ? { dryRun: Boolean(dryRun) } : {}),
+        ...(name.startsWith("migrate:") ? { target: migrationTarget, steps: migrationSteps } : {})
+      };
       await publishPlatformEvent(events, { type: "workflow.operation.started", source: "platform-orchestration", operationId, data: { workflow, stage, operation: name, applicationId: application.application.id } });
       await onEvent?.({ phase: "started", application, workflow, stage, operation: name, operationId, sourceCommit });
       try {

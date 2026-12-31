@@ -12,14 +12,14 @@ export async function createMigrationProvider({ clientFactory = options => new C
     async withLock({ connectionString, schema, mode }, operation) {
       if (typeof connectionString !== "string" || !(connectionString.startsWith("postgres://") || connectionString.startsWith("postgresql://"))) throw new TypeError("A PostgreSQL connection string is required.");
       assertSchema(schema);
-      if (!["plan", "apply"].includes(mode) || typeof operation !== "function") throw new TypeError("A valid migration mode and operation callback are required.");
+      if (!["status", "plan", "apply"].includes(mode) || typeof operation !== "function") throw new TypeError("A valid migration mode and operation callback are required.");
       const quotedSchema = quoteSchema(schema), ledger = quotedSchema + '."cw_schema_migrations"';
       const client = clientFactory({ connectionString, connectionTimeoutMillis: 10000, query_timeout: 60000, statement_timeout: 60000, application_name: "creator-workspace-migrate" });
       try { await client.connect(); }
       catch (error) {
         const code = typeof error?.code === "string" ? error.code : "connection-error";
         try { await client.end(); } catch {}
-        throw new Error("Unable to reach the configured PostgreSQL endpoint (" + code + "). Verify that DATA_DATABASE_URL is reachable from this runner. For Supabase projects where the direct database host is not reachable (including IPv4-only runners), use the Session pooler connection string from the project Connect panel. Confirm the selected environment has outbound PostgreSQL access and that the endpoint, port and credentials are current.");
+        throw new Error("Unable to reach the configured PostgreSQL endpoint (" + code + "). Verify the endpoint, port, credentials and outbound database access. For Supabase projects where the direct database host is not reachable, use the Session pooler connection string from the project Connect panel.");
       }
       const lockKey = "creator-workspace-migrations:" + schema;
       let locked = false;

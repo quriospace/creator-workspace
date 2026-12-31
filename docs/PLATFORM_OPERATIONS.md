@@ -99,14 +99,16 @@ Run the full workflow locally or through GitHub with the same command:
 cw workflow deploy --app idea-garden --profile preview
 ```
 
-Migrations remain explicit plan/apply operations:
+Migrations are independent platform operations; source validation needs no database connection, status/plan are read-only, and apply is explicit:
 
 ```sh
-cw workflow migrate plan --app idea-garden --profile preview
-cw workflow migrate apply --app idea-garden --profile preview
+cw migrate validate --app idea-garden
+cw migrate status --app idea-garden
+cw migrate plan --app idea-garden
+cw migrate apply --app idea-garden
 ```
 
-No migration is silently included in deployment.
+Migration commands do not require deployment profiles. A caller supplies the provider's connection variable; GitHub Environment selection and credential approvals remain workflow concerns. No migration is silently included in deployment.
 
 ## Run output and operation journal
 

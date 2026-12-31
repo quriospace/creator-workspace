@@ -50,7 +50,7 @@ The single `.github/workflows/cw-command.yml` workflow supports PR comments and 
 
 ## Security
 
-Dependency installation and command preparation must not receive deployment credentials. Secrets are scoped to the CLI execution step. Preview and Production resources and credentials must remain isolated. Production is available only through a direct workflow dispatch from `main` and the protected Production GitHub Environment. The workflow does not add PR author, validation or freshness gates; Development/Production GitHub Environments are the security boundary. Migrations are explicit plan/apply operations and are never run automatically.
+Dependency installation and command preparation must not receive deployment credentials. Secrets are scoped to the CLI execution step. Preview and Production resources and credentials must remain isolated. Production is available only through a direct workflow dispatch from `main` and the protected Production GitHub Environment. The workflow does not add PR author, validation or freshness gates; Development/Production GitHub Environments are the security boundary. Migration validation, status and planning are explicit CLI operations; apply is always explicit and never runs automatically. The migration engine is profile- and GitHub-independent; adapters supply connection configuration and enforce their own environment policy.
 
 ## Commit discipline
 

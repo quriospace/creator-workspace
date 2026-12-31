@@ -23,15 +23,17 @@ test("validates PostgreSQL URL and schema before connecting", async () => {
   await assert.rejects(() => provider.withLock({ connectionString: "https://example.test", schema: "fixture", mode: "plan" }, async () => {}), /connection string/);
   await assert.rejects(() => provider.withLock({ connectionString: "postgresql://localhost/db", schema: "bad-schema", mode: "plan" }, async () => {}), /schema/);
 });
-test("plan mode takes a lock but does not create schema or ledger tables", async () => {
-  const fixture = fixtureClient(), provider = await createMigrationProvider({ clientFactory: () => fixture.client });
-  const result = await provider.withLock({ connectionString: "postgresql://localhost/db", schema: "fixture", mode: "plan" }, async session => session.readApplied());
-  assert.deepEqual(result, []);
-  const sql = fixture.calls.filter(item => typeof item === "object").map(item => item.sql);
-  assert.ok(sql.some(item => item.includes("pg_advisory_lock")));
-  assert.ok(sql.some(item => item.includes("to_regclass")));
-  assert.equal(sql.some(item => item.startsWith("CREATE SCHEMA") || item.startsWith("CREATE TABLE")), false);
-  assert.equal(fixture.ended(), true);
+test("status and plan take a lock but do not create schema or ledger tables", async () => {
+  for (const mode of ["status", "plan"]) {
+    const fixture = fixtureClient(), provider = await createMigrationProvider({ clientFactory: () => fixture.client });
+    const result = await provider.withLock({ connectionString: "postgresql://localhost/db", schema: "fixture", mode }, async session => session.readApplied());
+    assert.deepEqual(result, []);
+    const sql = fixture.calls.filter(item => typeof item === "object").map(item => item.sql);
+    assert.ok(sql.some(item => item.includes("pg_advisory_lock")));
+    assert.ok(sql.some(item => item.includes("to_regclass")));
+    assert.equal(sql.some(item => item.startsWith("CREATE SCHEMA") || item.startsWith("CREATE TABLE")), false);
+    assert.equal(fixture.ended(), true);
+  }
 });
 test("apply mode prepares the ledger and applies each migration transactionally", async () => {
   const fixture = fixtureClient(), provider = await createMigrationProvider({ clientFactory: () => fixture.client });
@@ -55,8 +57,7 @@ test("releases advisory lock and closes the connection when operation fails", as
   assert.ok(sql.some(item => item.includes("pg_advisory_unlock")));
   assert.equal(fixture.ended(), true);
 });
-
-test("connection failures include actionable Supabase Session pooler guidance without exposing credentials", async () => {
+test("connection failures include actionable pooler guidance without exposing credentials", async () => {
   const provider = await createMigrationProvider({ clientFactory: () => ({ async connect() { const error = new Error("password=do-not-leak"); error.code = "ENETUNREACH"; throw error; }, async end() {} }) });
   await assert.rejects(
     () => provider.withLock({ connectionString: "postgresql://user:secret@db.example.supabase.co:5432/postgres", schema: "fixture", mode: "plan" }, async () => {}),

@@ -29,12 +29,12 @@ cw build [--app <id-or-path> | --all] [--json] [--result-file <path>] [--env-fil
 cw test [--app <id-or-path> | --all] [--json] [--result-file <path>] [--env-file <path>] [--output-dir <path>]
 cw test:live --profile <preview|production> [--app <id-or-path>] [--json] [--result-file <path>] [--env-file <path>] [--output-dir <path>]
 cw deploy --profile <preview|production> [--app <id-or-path>] [--artifact <path>] [--dry-run] [--json] [--result-file <path>] [--env-file <path>] [--output-dir <path>]
-cw migrate <plan|apply> --profile <preview|production> [--app <id-or-path>] [--json] [--result-file <path>] [--env-file <path>] [--output-dir <path>]
+cw migrate <validate|status|plan|apply> [--app <id-or-path>] [--target <migration.sql>] [--steps <count>] [--json] [--result-file <path>] [--env-file <path>] [--output-dir <path>]
 
 cw workflow deploy [--app <id-or-path>] [--profile <preview|production>]
   [--stage <prepare|deploy|verify|all>] [--artifact <path>] [--dry-run]
   [--json] [--result-file <path>] [--env-file <path>] [--output-dir <path>]
-cw workflow migrate <plan|apply> [--app <id-or-path>] [--profile <preview|production>]
+cw workflow migrate <validate|status|plan|apply> [--app <id-or-path>] [--target <migration.sql>] [--steps <count>]
   [--json] [--result-file <path>] [--env-file <path>] [--output-dir <path>]
 ```
 
@@ -111,7 +111,7 @@ npm run cw:apps -- list --json
 npm run cw:validate -- --group browser
 npm run cw:test:live -- --app idea-garden --profile preview
 npm run cw:workflow -- deploy --app idea-garden --profile preview
-npm run cw:migrate -- plan --app idea-garden --profile preview
+npm run cw:migrate -- validate --app idea-garden\nnpm run cw:migrate -- status --app idea-garden\nnpm run cw:migrate -- plan --app idea-garden --target 003_add_tags.sql --steps 2\nnpm run cw:migrate -- apply --app idea-garden --steps 2
 ```
 
 - `npm test` runs the root-level test files directly under `tests/`.
@@ -195,13 +195,25 @@ Deployment requires an explicit profile. The artifact must already exist at the 
 ## Migrations
 
 ```sh
-cw migrate plan --app idea-garden --profile preview
-cw migrate apply --app idea-garden --profile preview
-cw migrate plan --app idea-garden --profile production
-cw migrate apply --app idea-garden --profile production
+cw migrate validate --app idea-garden
+cw migrate status --app idea-garden
+cw migrate plan --app idea-garden
+cw migrate apply --app idea-garden
+cw migrate plan --app idea-garden --target 003_add_tags.sql
+cw migrate apply --app idea-garden --steps 2
 ```
 
-Migration intent is always explicit. Plan reports pending migrations without applying them. Apply executes pending migrations through the provider declared by the application. Both operations require an explicit profile and configured database connection.
+Migration commands are provider-neutral at the platform/CLI boundary and do not accept deployment profiles. The application declares its migration provider, directory, optional provider schema/configuration and connection environment-variable name (`connectionEnv`, default `DATA_DATABASE_URL`).
+
+- `validate` checks migration filenames, ordering, file safety and checksums without connecting to a database or loading the provider.
+- `status` compares source migrations with the provider ledger and reports applied and pending migrations.
+- `plan` is read-only and reports the selected pending migrations.
+- `apply` executes pending migrations through the declared provider.
+- `--target` limits plan/apply to migrations through the named source file. `--steps` limits the number of pending migrations. Both may be combined.
+- Applied migration source is immutable. Changed checksums, missing source files and out-of-order ledgers fail closed.
+- Apply is explicit and never runs during build, deployment, Worker startup or a generic deploy workflow. Providers own transaction and locking mechanics.
+
+The current migration file format is ordered SQL (`NNN_description.sql`). Rollback is not inferred from arbitrary SQL; reverse operations must be authored as new forward migrations. A database provider can implement its own safe recovery capabilities in a future compatible contract extension.
 
 ## Named workflows
 
@@ -231,8 +243,8 @@ all:     prepare -> deploy -> verify
 Migration workflows accept only explicit `plan` or `apply` operations:
 
 ```sh
-cw workflow migrate plan --app idea-garden --profile preview
-cw workflow migrate apply --app idea-garden --profile preview
+cw workflow migrate plan --app idea-garden
+cw workflow migrate apply --app idea-garden
 ```
 
 They do not accept deployment stages.
@@ -248,7 +260,7 @@ The command surface is validated in layers so that safe local checks do not acci
 | `build`, `test` | Application-owned build and test suites, plus CLI adapter command coverage | `cw build --all`; `cw test --all` |
 | `test:live` | Application-owned live-test suites and platform testing package tests | `cw test:live --app idea-garden --profile preview` |
 | `deploy`, deploy workflow | Deployment/provider tests and orchestration stage tests | `cw workflow deploy --app idea-garden --profile preview --dry-run` |
-| `migrate plan`, `migrate apply` | Migration/provider tests and orchestration plan/apply tests | `cw workflow migrate plan --app idea-garden --profile preview` |
+| `migrate validate`, `migrate status`, `migrate plan`, `migrate apply` | Migration/provider tests and orchestration lifecycle tests | `cw migrate validate --app idea-garden`; `cw migrate status --app idea-garden` |
 | Named workflow stages | Orchestration tests cover prepare, deploy, verify, plan and apply sequencing | `cw workflow deploy --app idea-garden --profile preview --stage prepare` |
 
 The root CLI adapter tests prepare every documented command family and execute the application-list commands through the same prepare/execute entry points used by GitHub. Package tests exercise the owning operation implementations. These checks are complementary: parsing a command does not prove its provider works, and a provider unit test does not prove the public CLI routes to it correctly.
@@ -264,7 +276,7 @@ cw test --all
 cw workflow deploy --app idea-garden --profile preview --dry-run
 ```
 
-`npm run validate` runs root integration tests followed by every package's required `must` checks. `--group all` additionally selects optional declared groups such as browser checks. Live tests require a deployed HTTPS target. Migration planning requires a configured database connection. Deployment without `--dry-run` and migration apply have external side effects and are intentionally not part of the default local validation sequence; run them explicitly against the intended profile and resources.
+`npm run validate` runs root integration tests followed by every package's required `must` checks. `--group all` additionally selects optional declared groups such as browser checks. Live tests require a deployed HTTPS target. Migration source validation requires no database connection; status and planning require a configured connection. Deployment without `--dry-run` and migration apply have external side effects and are intentionally not part of the default local validation sequence; run them explicitly against the intended database endpoint.
 
 ## Environment and output options
 
@@ -272,7 +284,7 @@ Validation and operation commands load `.env` by default. Select another file wi
 
 ```sh
 cw build --app idea-garden --env-file .env.development
-cw migrate plan --app idea-garden --profile preview --env-file .env.preview
+cw migrate plan --app idea-garden --env-file .env.development
 cw validate packages --env-file .env.preview
 ```
 
@@ -289,7 +301,7 @@ When `CW_EXECUTION_PROFILE` is set, the CLI uses it as the default for profile-s
 | `--app` | `apps resolve`, build, test, test:live, deploy, migrate, workflow |
 | `--all` | build, test only |
 | `--group`, `--package`, `--skip-dependents`, `--contracts-only` | `validate packages` only |
-| `--profile` | test:live, deploy, migrate, workflow |
+| `--profile` | test:live, deploy, workflow deploy |
 | `--stage` | `workflow deploy` only |
 | `--artifact` | deploy, `workflow deploy` |
 | `--dry-run` | deploy, `workflow deploy`; no Worker upload or secret writes |
@@ -308,7 +320,7 @@ PR comments and manual workflow dispatch accept one command line prefixed by `cw
 cw validate packages --group must
 cw test --app idea-garden
 cw workflow deploy --app idea-garden --profile preview
-cw workflow migrate plan --app idea-garden --profile preview
+cw workflow migrate plan --app idea-garden
 ```
 
 The workflow checks out the exact PR head revision and uses Development for PR comments. A manual dispatch from `main` uses Production and the exact dispatched main revision; other branches use Development. See [GitHub Actions operations](../governance/GITHUB_WORKFLOW.md).
