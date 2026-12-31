@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import path from "node:path";
 import test from "node:test";
+import os from "node:os";
+import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { createValidationPlan, runValidation } from "../src/index.mjs";
+import { discoverPackages } from "@creator-workspace/platform-registry";
 import { createPlatformEventBus } from "@creator-workspace/platform-foundation";
 
 const workspaceRoot = path.resolve(import.meta.dirname, "../../../..");
@@ -46,6 +49,49 @@ test("package targeting selects exactly one package", async () => {
   });
   assert.deepEqual(result.selected, ["@creator-workspace/platform-contracts"]);
   assert.ok(calls.length > 0);
+});
+
+test("newly discovered packages stay out of validation until explicitly opted in", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "cw-validation-opt-in-"));
+  const packageDirectory = path.join(root, "packages", "next-state");
+  try {
+    await mkdir(packageDirectory, { recursive: true });
+    await writeFile(path.join(root, "package.json"), JSON.stringify({
+      name: "example-workspace",
+      version: "1.0.0",
+      private: true,
+      creatorWorkspace: {
+        contractVersion: 1,
+        workspaces: [],
+        applications: { roots: ["packages/apps", "apps"] }
+      }
+    }));
+    await writeFile(path.join(packageDirectory, "package.json"), JSON.stringify({
+      name: "@example/next-state",
+      version: "1.0.0",
+      scripts: { test: "node -e \"process.exit(0)\"" }
+    }));
+
+    const discovered = await discoverPackages({ workspaceRoot: root });
+    assert.deepEqual(discovered.map(item => item.id), ["@example/next-state"]);
+
+    const plan = await createValidationPlan({ scope: "packages", workspaceRoot: root });
+    assert.deepEqual(plan.checks, []);
+
+    const calls = [];
+    const result = await runValidation({
+      scope: "packages",
+      workspaceRoot: root,
+      packageId: "@example/next-state",
+      runner: (...args) => { calls.push(args); return { status: 0, stdout: "", stderr: "" }; }
+    });
+    assert.equal(result.status, "success");
+    assert.deepEqual(result.selected, []);
+    assert.deepEqual(result.counts, { passed: 0, failed: 0, blocked: 0, skipped: 1 });
+    assert.equal(calls.length, 0);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });
 
 test("app plan composes inferred unit tests and builds with explicitly tagged live checks", async () => {
