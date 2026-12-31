@@ -112,7 +112,11 @@ async function runCommandLifecycle({ commandText, cwd, environment, outputDirect
   try {
     outcomes.prepare = invoke(["command", "prepare", "--text", commandText]);
     if (outcomes.prepare === "success") {
-      outcomes.execute = invoke(["command", "execute", "--text", commandText], environment);
+      const executionEnvironment = {
+        ...environment,
+        CW_OUTPUT_DIR: environment.CW_OUTPUT_DIR || outputDirectory
+      };
+      outcomes.execute = invoke(["command", "execute", "--text", commandText], executionEnvironment);
       const diagnosticsArgs = ["diagnostics", "verify", "--directory", outputDirectory];
       if (environment.CW_DIAGNOSTICS_REPORT) {
         diagnosticsArgs.push("--report", environment.CW_DIAGNOSTICS_REPORT);
@@ -134,7 +138,8 @@ async function runCommandLifecycle({ commandText, cwd, environment, outputDirect
 }
 
 async function createCommandEvents(parsed, workspaceRoot, environment) {
-  const outputDirectory = parsed.options["output-dir"] || environment.CW_OUTPUT_DIR;
+  const outputDirectory = parsed.options["output-dir"] || environment.CW_OUTPUT_DIR ||
+    (parsed.command === "validate" ? ".output" : undefined);
   if (outputDirectory) {
     try {
       const manager = await createPlatformObservability({
