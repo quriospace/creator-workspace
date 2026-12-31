@@ -17,7 +17,7 @@ The primary workspace remains the development and integration environment. Packa
 - **Registry** discovers and indexes the workspace graph, applications and packages; validates workspace/application/package declarations; and resolves selectors and package dependencies. It does not own validation policy, check selection or dependent-package expansion.
 - **Platform validation** owns validation policy, target coordination, check selection, script and native live-test execution, and aggregate results. Build, deployment and migration retain dedicated operation packages.
 - **Orchestration** sequences named workflows and forwards execution context; validation coordination and results belong to platform-validation.
-- **CLI** parses commands, loads environment files, resolves applications and delegates to registry/orchestration/operation packages.
+- **CLI** parses commands, loads environment files, resolves applications and delegates to registry, platform-validation, orchestration and operation packages.
 - **GitHub Actions** selects the exact caller source revision and GitHub Environment, performs the unavoidable initial platform bootstrap and invokes the CLI. The registry owns workspace graph interpretation and declaration discovery; platform-validation owns validation policy and execution. The workspaces capability materializes registered workspace sources through Git and installs dependencies independently.
 
 Runtime does not depend on platform operation executors. Platform operations do not import runtime. GitHub authorization and workflow orchestration remain in `.github`; ordinary Git operations for registered workspaces belong to the platform workspaces package.
