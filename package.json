@@ -39,6 +39,7 @@
     "deploy:identity-hub": "node scripts/deploy.mjs --app identity-hub --env-file .env.preview --output-dir .output",
     "deploy:identity-hub:dry-run": "npm run deploy:identity-hub -- --dry-run",
     "test": "node --test tests/*.test.mjs",
+    "validate": "npm run validate:workspace",
     "validate:workspace": "node scripts/validate.mjs --output-dir .output"
   },
   "devDependencies": {

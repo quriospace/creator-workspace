@@ -54,6 +54,7 @@ cw workflow deploy --app idea-garden --profile preview
 cw workflow migrate plan --app idea-garden --profile preview
 cw validate workspaces
 npm test
+npm run validate
 ```
 
 See [CLI reference](CLI.md) for every supported command combination.
@@ -78,8 +79,8 @@ sandbox. The separate npm reusable workflow has no GitHub Environment or deploym
 and its execution job has `permissions: {}`. It accepts only a named script declared in the caller's
 root `package.json` and invokes it as `npm run <name>` without a shell.
 
-Neither command workflow injects root tests into a `cw` command. Use `npm run test` or
-`npm run validate:workspace` when repository-root integration tests and complete workspace validation are both required. There are no automatic
+Neither command workflow injects root tests into a `cw` command. Use `npm run validate` when both
+repository-root integration tests and complete workspace validation are required. There are no automatic
 package-validation triggers. If the PR head advances during a command, the report records that fact
 alongside the starting SHA; it does not fail, cancel or retry solely because the PR head changed.
 
@@ -153,8 +154,8 @@ provider. `platform-foundation` normalizes the workflow-provided revision (`SOUR
 to `GITHUB_SHA`) or resolves the Git revision from the selected application's owning repository for
 local commands. It passes one `sourceCommit` value through the operation context. CLI commands,
 orchestration, build, deployment, migrations, tests and providers do not read either provenance
-environment variable. If the selected checkout has no Git metadata, the revision remains null; it is
-optional observability metadata and does not block deployment. Other declared runtime variables and all declared runtime
+environment variable. If the selected checkout has no Git metadata, the revision remains null; the
+revision is optional observability metadata and does not block deployment. Other declared runtime variables and all declared runtime
 secrets remain mandatory.
 
 ## Root project commands
