@@ -9,7 +9,7 @@ import { createRestrictedSubprocessEnvironment } from "../src/subprocess-environ
 import { loadEnvironment } from "../src/environment.mjs";
 import { outputOperationSummary, outputValidationSummary } from "../src/runtime.mjs";
 import { resolveArtifactDirectory } from "../src/commands/operations.mjs";
-import { createRestrictedSubprocessEnvironment } from "../src/subprocess-environment.mjs";
+
 
 test("subprocess preparation and diagnostics environments use an explicit allowlist", () => {
   const restricted = createRestrictedSubprocessEnvironment({
