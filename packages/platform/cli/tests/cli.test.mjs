@@ -330,6 +330,30 @@ test("direct cw validate still loads the default .env and records check events",
   } finally { await rm(workspaceRoot, { recursive: true, force: true }); }
 });
 
+test("read-only validation plans do not load the default environment file", async () => {
+  const workspaceRoot = await mkdtemp(path.join(tmpdir(), "cw-validation-plan-no-env-"));
+  const previous = process.exitCode;
+  const originalWrite = process.stdout.write;
+  let printed = "";
+  try {
+    await writeFile(path.join(workspaceRoot, "package.json"), JSON.stringify({
+      name: "validation-plan-workspace", version: "1.0.0",
+      creatorWorkspace: { contractVersion: 1, workspaces: [], applications: { roots: [] } }
+    }));
+    await writeFile(path.join(workspaceRoot, ".env"), "INVALID_ASSIGNMENT\\n");
+    process.stdout.write = value => { printed += String(value); return true; };
+    await runCli(["validate", "plan", "--scope", "packages", "--json"], {
+      cwd: workspaceRoot, environment: {}
+    });
+    assert.equal(process.exitCode, previous);
+    assert.deepEqual(JSON.parse(printed).checks, []);
+  } finally {
+    process.stdout.write = originalWrite;
+    process.exitCode = previous;
+    await rm(workspaceRoot, { recursive: true, force: true });
+  }
+});
+
 test("registry-only commands do not load the default environment file", async () => {
   const workspaceRoot = await mkdtemp(path.join(tmpdir(), "cw-registry-no-env-"));
   const previous = process.exitCode;

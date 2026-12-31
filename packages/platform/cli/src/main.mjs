@@ -26,6 +26,7 @@ function shouldLoadEnvironment(parsed, baseEnvironment) {
     return true;
   }
   if (baseEnvironment.CW_SKIP_DEFAULT_ENV_FILE === "1") return false;
+  if (parsed.command === "validate" && parsed.mode === "plan") return false;
   return ["build", "test", "test:live", "deploy", "migrate", "workflow", "validate"].includes(parsed.command);
 }
 
