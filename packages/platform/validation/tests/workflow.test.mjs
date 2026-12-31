@@ -50,7 +50,7 @@ test("validation stage adapter preserves operation identity and reports failed v
   assert.equal(result.operationId, operationId);
   assert.equal(result.status, "failure");
   assert.deepEqual(result.data.validation.results.map(item => item.checkId), [
-    "application-contract", "application-build", "unit-tests"
+    "application-contract", "unit-tests", "application-build"
   ]);
   assert.ok(observedEvents.some(event => event.type === "validation.check.completed"));
   events.close();

@@ -111,7 +111,6 @@ async function runNativeCheck({ owner, check, execute, events, results, scope })
 function appChecks(phase, includeBuild = true) {
   const checks = [];
   if (phase === "pre") checks.push({ id: "application-contract", executor: "contract", phase: "pre", required: true });
-  if (phase === "pre" && includeBuild) checks.push({ id: "application-build", executor: "build", phase: "pre", required: true });
   if (phase === "live") checks.push({ id: "live-tests", executor: "live", phase: "live", required: true });
   return checks;
 }
@@ -159,6 +158,9 @@ export async function createValidationPlan({ scope = "workspaces", workspaceRoot
             for (const check of selectValidationChecks({ validation: parseValidationChecks(app.manifest, app.application.id) }, { tags, all })) checks.push({ scope: "apps", workspaceId: workspace.id, ownerId: app.application.id, ownerPath, checkId: check.id, executor: "script", script: check.script, required: check.required, tags: check.tags });
           } catch (error) {
             checks.push({ scope: "apps", workspaceId: workspace.id, ownerId: app.application.id, ownerPath, checkId: "validation-declaration", status: "failed", diagnostic: error?.message || String(error) });
+          }
+          if (phase === "pre" && includeBuild) {
+            checks.push({ scope: "apps", workspaceId: workspace.id, ownerId: app.application.id, ownerPath, checkId: "application-build", executor: "build", required: true, phase: "pre" });
           }
         }
       } catch (error) {

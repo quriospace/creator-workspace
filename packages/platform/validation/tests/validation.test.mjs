@@ -50,8 +50,9 @@ test("application validation plans contain only executable pre and live checks",
   const pre = await createValidationPlan({ scope: "apps", workspaceRoot, appId: "idea-garden", phase: "pre" });
   const noBuild = await createValidationPlan({ scope: "apps", workspaceRoot, appId: "idea-garden", phase: "pre", includeBuild: false });
   const live = await createValidationPlan({ scope: "apps", workspaceRoot, appId: "idea-garden", phase: "live" });
-  assert.ok(pre.checks.some(check => check.checkId === "application-contract"));
-  assert.ok(pre.checks.some(check => check.checkId === "application-build"));
+  assert.deepEqual(pre.checks.map(check => check.checkId), [
+    "application-contract", "unit-tests", "application-build"
+  ]);
   assert.ok(!noBuild.checks.some(check => check.checkId === "application-build"));
   assert.ok(noBuild.checks.some(check => check.checkId === "application-contract"));
   assert.ok(pre.checks.some(check => check.checkId === "unit-tests" && check.executor === "script"));
@@ -68,6 +69,15 @@ test("application validation plans contain only executable pre and live checks",
   );
   assert.deepEqual(execution.results.map(check => check.status), ["passed", "passed"]);
   assert.deepEqual(execution.selected, ["idea-garden"]);
+  const orderedExecution = await runValidation({
+    scope: "apps", workspaceRoot, appId: "idea-garden", phase: "pre",
+    environment: { PATH: "/safe/bin", HOME: "/safe/home" },
+    runner: () => ({ status: 0, stdout: "", stderr: "" })
+  });
+  assert.deepEqual(orderedExecution.results.map(check => check.checkId), [
+    "application-contract", "unit-tests", "application-build"
+  ]);
+  assert.deepEqual(orderedExecution.results.map(check => check.status), ["passed", "passed", "passed"]);
   const pathExecution = await runValidation({
     scope: "apps", workspaceRoot, appId: "packages/apps/idea-garden", phase: "pre", includeBuild: false,
     environment: { PATH: "/safe/bin", HOME: "/safe/home" },
