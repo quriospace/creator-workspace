@@ -19,8 +19,8 @@ packages own reusable operation contracts and execution.
 GitHub Actions owns the command trigger trust boundary and GitHub Environment selection; the CLI and
 platform packages own command behavior and credential use. The workflow does not classify commands
 or decide which provider secrets are needed. It passes the selected Environment's values to the CLI
-execution step. Operation packages keep secrets out of application-owned build, validation and test
-subprocesses through explicit environment allowlists. Runtime request composition remains separate
+execution step. Platform executors restrict the environment exposed to application-owned build scripts, validation
+scripts and in-process live-test modules through explicit allowlists. Runtime request composition remains separate
 from platform operations.
 
 ## Install dependencies

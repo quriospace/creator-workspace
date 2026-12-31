@@ -92,7 +92,12 @@ async function runNativeCheck({ owner, check, execute, events, results, scope })
   await publishPlatformEvent(events, { type: "validation.check.started", source: "platform-validation", data: context });
   try {
     const result = await execute();
-    await recordResult(results, { ...context, status: "passed", ...(result?.sourceCommit ? { sourceCommit: result.sourceCommit } : {}), ...(result?.data ? { data: result.data } : {}) }, events);
+    await recordResult(results, {
+      ...context,
+      status: "passed",
+      ...(result?.sourceCommit ? { sourceCommit: result.sourceCommit } : {}),
+      ...(result?.data ? { data: result.data } : {})
+    }, events);
   } catch (error) {
     await recordResult(results, { ...context, status: "failed", diagnostic: error?.message || String(error) }, events);
   }

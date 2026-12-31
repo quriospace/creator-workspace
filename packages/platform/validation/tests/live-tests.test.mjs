@@ -53,6 +53,38 @@ async function createLiveApplication() {
   return workspaceRoot;
 }
 
+test("live validation rejects unsupported profiles", async () => {
+  const workspaceRoot = await createLiveApplication();
+  try {
+    const operation = await runLiveValidation({
+      applicationId: "live-app",
+      workspaceRoot,
+      profile: "development",
+      environment: { APP_BASE_URL: "https://deployed.example" }
+    });
+    assert.equal(operation.status, "failure");
+    assert.match(operation.data.validation.results[0].diagnostic, /explicit preview or production/);
+  } finally {
+    await rm(workspaceRoot, { recursive: true, force: true });
+  }
+});
+
+test("standalone live validation explains how to deploy when no URL is configured", async () => {
+  const workspaceRoot = await createLiveApplication();
+  try {
+    const operation = await runLiveValidation({
+      applicationId: "live-app",
+      workspaceRoot,
+      profile: "preview",
+      environment: {}
+    });
+    assert.equal(operation.status, "failure");
+    assert.match(operation.data.validation.results[0].diagnostic, /run cw workflow deploy --app live-app --profile preview/);
+  } finally {
+    await rm(workspaceRoot, { recursive: true, force: true });
+  }
+});
+
 test("live validation preserves the application contract and propagates the resolved source revision", async () => {
   const workspaceRoot = await createLiveApplication();
   const secretName = "CW_TEST_DEPLOYMENT_SECRET";
