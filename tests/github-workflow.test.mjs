@@ -397,9 +397,9 @@ test("the CLI diagnostics command verifies captured output without GitHub creden
     CW_DIAGNOSTICS_REPORT: reportFile,
     CW_OUTPUT_DIR: outputDirectory
   };
-  const invoke = args => {
+  const invoke = (args, env = environment) => {
     const result = spawnSync(process.execPath, [cli, ...args], {
-      cwd: root, env: environment, encoding: "utf8", timeout: 120000
+      cwd: root, env, encoding: "utf8", timeout: 120000
     });
     assert.equal(result.error, undefined, result.error?.message);
     assert.equal(result.status, 0, [result.stdout, result.stderr].filter(Boolean).join("\n"));
@@ -410,7 +410,9 @@ test("the CLI diagnostics command verifies captured output without GitHub creden
     const operationResult = JSON.parse(await readFile(resultFile, "utf8"));
     assert.equal(operationResult.scope, "packages");
     assert.ok(operationResult.inventory.packages.discovered.length > 0);
-    invoke(["diagnostics", "verify", "--directory", outputDirectory, "--report", reportFile]);
+    const diagnosticsEnvironment = { ...environment };
+    delete diagnosticsEnvironment.CW_RESULT_FILE;
+    invoke(["diagnostics", "verify", "--directory", outputDirectory, "--report", reportFile], diagnosticsEnvironment);
     const diagnostics = JSON.parse(await readFile(reportFile, "utf8"));
     assert.ok(diagnostics.runCount > 0);
     const report = await createCommandReport({
@@ -418,7 +420,7 @@ test("the CLI diagnostics command verifies captured output without GitHub creden
       RESULT_FILE: resultFile, PREPARE_OUTCOME: "success",
       EXECUTE_OUTCOME: "success", DIAGNOSTICS_OUTCOME: "success", UPLOAD_OUTCOME: "success"
     });
-    assert.equal(report.success, true, (report.resultError || report.lines.join("\n")) + "\nResult: " + JSON.stringify(operationResult));
+    assert.equal(report.success, true, report.resultError || report.lines.join("\n"));
     assert.equal(report.diagnostics.verified, true);
   } finally {
     await rm(outputDirectory, { recursive: true, force: true });
