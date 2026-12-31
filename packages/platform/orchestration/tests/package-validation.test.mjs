@@ -51,11 +51,11 @@ test("package targeting selects exactly one package", async () => {
 test("app plan composes inferred unit tests and builds with explicitly tagged live checks", async () => {
   const plan = await createValidationPlan({ scope: "apps", workspaceRoot, tags: ["live", "preview"] });
   assert.ok(plan.checks.some(item => item.checkId === "application-contract"));
-  assert.ok(plan.checks.some(item => item.id === "unit-tests" && item.script === "test" && item.required === true));
+  assert.ok(plan.checks.some(item => item.checkId === "unit-tests" && item.script === "test" && item.required === true));
   assert.ok(plan.checks.some(item => item.checkId === "application-build"));
-  assert.ok(plan.checks.some(item => item.id === "live-preview" && item.required === false));
-  assert.ok(!plan.checks.some(item => item.id === "live-production"));
-  assert.ok(!plan.checks.some(item => item.id === "deploy-dry-run-preview"));
+  assert.ok(plan.checks.some(item => item.checkId === "live-preview" && item.required === false));
+  assert.ok(!plan.checks.some(item => item.checkId === "live-production"));
+  assert.ok(!plan.checks.some(item => item.checkId === "deploy-dry-run-preview"));
 });
 
 test("workspace plan composes workspace, package and app scopes", async () => {

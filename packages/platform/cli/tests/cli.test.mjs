@@ -183,9 +183,10 @@ test("parses registry-driven validation scopes, selectors and tags", () => {
     command: "validate", mode: "plan", options: { scope: "apps", tag: "live" }
   });
   assert.equal(parseArguments(["validate", "workspaces", "--all"]).options.all, true);
-  assert.throws(() => parseArguments(["validate", "packages", "--scope", "apps"]), /only with validate plan/);
-  assert.throws(() => parseArguments(["validate", "apps", "--package", "x"]), /does not accept that target selector/);
+  assert.throws(() => parseArguments(["validate", "packages", "--scope", "apps"]), /Unsupported option/);
+  assert.throws(() => parseArguments(["validate", "apps", "--package", "x"]), /Unsupported option/);
   assert.throws(() => parseArguments(["validate", "packages", "--include-dependents"]), /Unsupported option/);
+  assert.throws(() => parseArguments(["validate", "workspaces", "--app", "idea-garden"]), /Unsupported option/);
 });
 
 test("parses named workflow commands and security-separated stages", () => {

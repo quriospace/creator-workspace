@@ -17,15 +17,15 @@ const COMMANDS = Object.freeze({
   validate: { modes: {
     packages: {
       flags: ["all", "json"],
-      values: ["package", "app", "workspace", "scope", "tag", "result-file", "env-file", "output-dir"]
+      values: ["package", "workspace", "tag", "result-file", "env-file", "output-dir"]
     },
     apps: {
       flags: ["all", "json"],
-      values: ["app", "package", "workspace", "scope", "tag", "result-file", "env-file", "output-dir"]
+      values: ["app", "workspace", "tag", "result-file", "env-file", "output-dir"]
     },
     workspaces: {
       flags: ["all", "json"],
-      values: ["workspace", "package", "app", "scope", "tag", "result-file", "env-file", "output-dir"]
+      values: ["workspace", "tag", "result-file", "env-file", "output-dir"]
     },
     plan: {
       flags: ["all", "json"],
@@ -113,7 +113,6 @@ export function parseArguments(argv) {
     if ((mode === "packages" && options.app) || (mode === "apps" && options.package) || (mode === "workspaces" && (options.package || options.app))) {
       throw new Error("The selected validation scope does not accept that target selector.");
     }
-    if (mode !== "plan" && options.scope) throw new Error("--scope is supported only with validate plan.");
     if (mode === "plan" && options.scope && !["packages", "apps", "workspaces"].includes(options.scope)) throw new Error("--scope must be packages, apps or workspaces.");
     if (mode === "plan" && options.package && (options.scope || "workspaces") !== "packages") throw new Error("--package requires --scope packages in a validation plan.");
     if (mode === "plan" && options.app && (options.scope || "workspaces") !== "apps") throw new Error("--app requires --scope apps in a validation plan.");
