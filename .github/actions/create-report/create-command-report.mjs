@@ -63,7 +63,7 @@ function resultContractError(result, commandType, commandText) {
   }
 
   if (!["success", "failure"].includes(result.status)) {
-    return "structured result status must be success or failure";
+    return "structured result status must be success or failure (received " + String(result.status) + ")";
   }
 
   if (/^cw\s+validate\s+(?:packages|apps|workspaces)(?:\s|$)/.test(commandText)) {
