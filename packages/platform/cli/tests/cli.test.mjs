@@ -569,11 +569,13 @@ test("preparation and diagnostics subprocesses receive only the explicit runtime
     assert.match(invocations[2].args.join(" "), /diagnostics verify --directory \.output/);
     assert.match(await readFile(outputFile, "utf8"), /diagnostics-outcome=success/);
   } finally {
+    process.exitCode = previous;
     await rm(directory, { recursive: true, force: true });
   }
 });
 
 test("command preparation does not load environment files", async () => {
+  const previous = process.exitCode;
   const workspaceRoot = path.resolve(process.cwd(), "../../..");
   const directory = await mkdtemp(path.join(tmpdir(), "cw-prepare-env-"));
   const envFile = path.join(directory, ".env.preview");
