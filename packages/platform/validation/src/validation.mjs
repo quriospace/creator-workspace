@@ -68,7 +68,7 @@ async function recordResult(results, item, events) {
 }
 
 async function runScriptCheck({ owner, check, environment, npmCommand, runner, platform, events, results, scope }) {
-  const context = { scope, ownerId: owner.id, ownerPath: owner.relative || owner.workspacePath || ".", checkId: check.id, executor: "script", script: check.script, required: check.required, tags: check.tags };
+  const context = { scope, workspaceId: check.workspaceId, ownerId: owner.id, ownerPath: owner.relative || owner.workspacePath || ".", checkId: check.id, executor: "script", script: check.script, required: check.required, tags: check.tags };
   await publishPlatformEvent(events, { type: "validation.check.started", source: "platform-validation", data: context });
   let result;
   try {
@@ -88,7 +88,7 @@ async function runScriptCheck({ owner, check, environment, npmCommand, runner, p
 }
 
 async function runNativeCheck({ owner, check, execute, events, results, scope }) {
-  const context = { scope, ownerId: owner.id, ownerPath: owner.relative || ".", checkId: check.id, executor: check.executor, phase: check.phase, required: check.required };
+  const context = { scope, workspaceId: check.workspaceId, ownerId: owner.id, ownerPath: owner.relative || ".", checkId: check.id, executor: check.executor, phase: check.phase, required: check.required };
   await publishPlatformEvent(events, { type: "validation.check.started", source: "platform-validation", data: context });
   try {
     const result = await execute();
@@ -268,13 +268,13 @@ export async function runValidation({
     if (check.executor === "script") {
       await runScriptCheck({
         owner: { ...owner, id: check.ownerId, relative: check.ownerPath, dir: owner.dir || owner.root },
-        check: { id: check.checkId, script: check.script, required: check.required, tags: check.tags || [] },
+        check: { id: check.checkId, script: check.script, required: check.required, tags: check.tags || [], workspaceId: check.workspaceId },
         environment, npmCommand, runner, platform, events, results, scope: check.scope
       });
     } else if (check.executor === "build") {
       await runNativeCheck({
         owner: { id: check.ownerId, relative: check.ownerPath },
-        check: { id: check.checkId, executor: check.executor, phase: check.phase, required: check.required },
+        check: { id: check.checkId, executor: check.executor, phase: check.phase, required: check.required, workspaceId: check.workspaceId },
         events, results, scope: check.scope,
         execute: () => buildApplication({
           applicationDirectory: owner.root,

@@ -62,7 +62,7 @@ test("application validation plans contain only executable pre and live checks",
   assert.deepEqual(
     execution.results.map(({ scope, workspaceId, ownerId, ownerPath, checkId, executor, required, phase, script, tags }) =>
       ({ scope, workspaceId, ownerId, ownerPath, checkId, executor, required, phase, script, tags })),
-    pre.checks.map(({ scope, workspaceId, ownerId, ownerPath, checkId, executor, required, phase, script, tags }) =>
+    noBuild.checks.map(({ scope, workspaceId, ownerId, ownerPath, checkId, executor, required, phase, script, tags }) =>
       ({ scope, workspaceId, ownerId, ownerPath, checkId, executor, required, phase, script, tags }))
   );
   assert.deepEqual(execution.results.map(check => check.status), ["passed", "passed"]);
