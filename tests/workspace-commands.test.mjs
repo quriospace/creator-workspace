@@ -30,12 +30,12 @@ test("root commands use the installed platform CLI package through flat operatio
   assert.equal(manifest.scripts.integrity, undefined);
   assert.equal(
     manifest.scripts["deploy:idea-garden"],
-    "node scripts/deploy.mjs --app idea-garden --env-file .env.preview --output-dir .output"
+    "node scripts/deploy.mjs --app idea-garden --env-file-if-present .env.preview --output-dir .output"
   );
   assert.equal(manifest.scripts["deploy:idea-garden:dry-run"], "npm run deploy:idea-garden -- --dry-run");
   assert.equal(
     manifest.scripts["deploy:identity-hub"],
-    "node scripts/deploy.mjs --app identity-hub --env-file .env.preview --output-dir .output"
+    "node scripts/deploy.mjs --app identity-hub --env-file-if-present .env.preview --output-dir .output"
   );
   assert.equal(manifest.scripts["deploy:identity-hub:dry-run"], "npm run deploy:identity-hub -- --dry-run");
   for (const obsolete of ["validate:workspace", "integrity", "cw:validate:integrity", "test:package-contracts"]) {
@@ -130,11 +130,11 @@ test("workspace validation runs only root tests and platform workspace validatio
 
 test("shared deployment shortcut configures each application through --app", () => {
   const environment = { SOURCE_COMMIT: "abc123", CLOUDFLARE_API_TOKEN: "deployment-secret" };
-  const options = { envFile: ".env.preview", outputDirectory: ".output" };
+  const options = { envFileIfPresent: ".env.preview", outputDirectory: ".output" };
   for (const app of ["idea-garden", "identity-hub"]) {
     const step = createDeploymentStep(environment, { ...options, app });
     assert.equal(step.command, process.execPath);
-    assert.deepEqual(step.args, ["node_modules/@creator-workspace/platform-cli/bin/cw.mjs", "workflow", "deploy", "--app", app, "--profile", "preview", "--env-file", ".env.preview", "--output-dir", ".output"]);
+    assert.deepEqual(step.args, ["node_modules/@creator-workspace/platform-cli/bin/cw.mjs", "workflow", "deploy", "--app", app, "--profile", "preview", "--env-file-if-present", ".env.preview", "--output-dir", ".output"]);
     assert.equal(step.environment.SOURCE_COMMIT, "abc123");
     assert.equal(step.environment.CW_OUTPUT_DIR, ".output");
     assert.equal(step.observability, true);
@@ -146,32 +146,33 @@ test("shared deployment shortcut configures each application through --app", () 
 test("shortcut options support package defaults and command-line overrides", () => {
   assert.deepEqual(
     parseShortcutOptions(
-      ["--env-file", ".env.preview", "--output-dir", ".output", "--dry-run"],
+      ["--env-file-if-present", ".env.preview", "--output-dir", ".output", "--dry-run"],
       { allowDryRun: true }
     ),
     {
       outputDirectory: ".output",
-      envFile: ".env.preview",
+      envFile: undefined, envFileIfPresent: ".env.preview",
       app: undefined,
       dryRun: true
     }
   );
   assert.deepEqual(
     parseShortcutOptions([
-      "--env-file", ".env.preview",
+      "--env-file-if-present", ".env.preview",
       "--output-dir", ".output",
       "--output-dir", ".output/custom"
     ]),
     {
       outputDirectory: ".output/custom",
-      envFile: ".env.preview",
+      envFile: undefined, envFileIfPresent: ".env.preview",
       app: undefined,
       dryRun: false
     }
   );
   assert.throws(() => parseShortcutOptions(["--dry-run"]), /Unknown shortcut option/);
+  assert.throws(() => parseShortcutOptions(["--env-file", ".env", "--env-file-if-present", ".env.preview"]), /either --env-file or --env-file-if-present/);
   assert.throws(() => parseShortcutOptions(["--output-dir"]), /requires a value/);
-  assert.deepEqual(parseShortcutOptions(["--app", "idea-garden", "--env-file", ".env.preview"], { requireApp: true }), { outputDirectory: ".output", envFile: ".env.preview", app: "idea-garden", dryRun: false });
+  assert.deepEqual(parseShortcutOptions(["--app", "idea-garden", "--env-file-if-present", ".env.preview"], { requireApp: true }), { outputDirectory: ".output", envFile: undefined, envFileIfPresent: ".env.preview", app: "idea-garden", dryRun: false });
 });
 
 test("test subprocess environments are allowlisted", () => {

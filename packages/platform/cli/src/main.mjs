@@ -184,6 +184,7 @@ export async function runCli(
       const preliminary = parseArguments(parseCommandText(invocation.text));
       const commandEnvironment = await loadEnvironment({
         envFile: preliminary.options["env-file"],
+        envFileIfPresent: preliminary.options["env-file-if-present"],
         cwd,
         baseEnvironment
       });
@@ -230,6 +231,7 @@ export async function runCli(
     if (parsed.command === "validate") {
       const environment = await loadEnvironment({
         envFile: parsed.options["env-file"],
+        envFileIfPresent: parsed.options["env-file-if-present"],
         cwd,
         baseEnvironment
       });
@@ -293,6 +295,7 @@ export async function runCli(
     }
     const environment = await loadEnvironment({
       envFile: parsed.options["env-file"],
+      envFileIfPresent: parsed.options["env-file-if-present"],
       cwd,
       baseEnvironment
     });

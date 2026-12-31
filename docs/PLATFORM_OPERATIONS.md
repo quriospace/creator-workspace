@@ -45,9 +45,11 @@ reads the latter.
 
 Platform validation loads live-test modules in-process with a temporarily restricted `process.env`. Because environment variables are process-global, live validation must remain sequential. Do not run concurrent live checks in one process; isolated subprocess execution is the appropriate prerequisite before introducing concurrency.
 
-The CLI loads `.env` by default or a selected file with `--env-file`. Preview deployment commands
-explicitly select `.env.preview`. Shell variables take precedence over file values. Environment
-files must be regular, non-symlink files and must not be committed.
+The CLI loads `.env` by default when present. Use `--env-file` for a required selected file or
+`--env-file-if-present` when a file should be loaded locally but may be absent in CI. Preview
+deployment shortcuts select `.env.preview` with the optional form. Shell variables take precedence
+over file values. Explicit required selections through `--env-file` or `CW_ENV_FILE` fail when
+missing. All selected files must be regular, non-symlink files and must not be committed.
 
 ```sh
 cw workflow deploy --app idea-garden --profile preview

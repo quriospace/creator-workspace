@@ -164,6 +164,8 @@ test("parses application, package and workspace registry commands and selectors"
   });
   assert.equal(parseArguments(["build", "--all"]).options.all, true);
   assert.equal(parseArguments(["test", "--app", "idea-garden", "--env-file", ".env.preview"]).options["env-file"], ".env.preview");
+  assert.equal(parseArguments(["workflow", "deploy", "--app", "idea-garden", "--env-file-if-present", ".env.preview"]).options["env-file-if-present"], ".env.preview");
+  assert.throws(() => parseArguments(["test", "--env-file", ".env", "--env-file-if-present", ".env.preview"]), /either --env-file or --env-file-if-present/);
 });
 
 test("parses registry-driven validation scopes, selectors and tags", () => {

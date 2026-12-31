@@ -17,39 +17,39 @@ const COMMANDS = Object.freeze({
   validate: { modes: {
     packages: {
       flags: ["all", "json"],
-      values: ["package", "workspace", "tag", "result-file", "env-file", "output-dir"]
+      values: ["package", "workspace", "tag", "result-file", "env-file", "env-file-if-present", "output-dir"]
     },
     apps: {
       flags: ["all", "json"],
-      values: ["app", "workspace", "tag", "result-file", "env-file", "output-dir"]
+      values: ["app", "workspace", "tag", "result-file", "env-file", "env-file-if-present", "output-dir"]
     },
     workspaces: {
       flags: ["all", "json"],
-      values: ["workspace", "tag", "result-file", "env-file", "output-dir"]
+      values: ["workspace", "tag", "result-file", "env-file", "env-file-if-present", "output-dir"]
     },
     plan: {
       flags: ["all", "json"],
-      values: ["scope", "package", "app", "workspace", "tag", "result-file", "env-file", "output-dir"]
+      values: ["scope", "package", "app", "workspace", "tag", "result-file", "env-file", "env-file-if-present", "output-dir"]
     }
   } },
-  build: { flags: ["all", "json"], values: ["app", "result-file", "env-file", "output-dir"] },
-  test: { flags: ["all", "json"], values: ["app", "result-file", "env-file", "output-dir"] },
-  "test:live": { flags: ["json"], values: ["app", "profile", "result-file", "env-file", "output-dir"] },
+  build: { flags: ["all", "json"], values: ["app", "result-file", "env-file", "env-file-if-present", "output-dir"] },
+  test: { flags: ["all", "json"], values: ["app", "result-file", "env-file", "env-file-if-present", "output-dir"] },
+  "test:live": { flags: ["json"], values: ["app", "profile", "result-file", "env-file", "env-file-if-present", "output-dir"] },
   deploy: {
     flags: ["dry-run", "json"],
-    values: ["app", "profile", "artifact", "result-file", "env-file", "output-dir"]
+    values: ["app", "profile", "artifact", "result-file", "env-file", "env-file-if-present", "output-dir"]
   },
   migrate: { modes: {
-    plan: { flags: ["json"], values: ["app", "profile", "result-file", "env-file", "output-dir"] },
-    apply: { flags: ["json"], values: ["app", "profile", "result-file", "env-file", "output-dir"] }
+    plan: { flags: ["json"], values: ["app", "profile", "result-file", "env-file", "env-file-if-present", "output-dir"] },
+    apply: { flags: ["json"], values: ["app", "profile", "result-file", "env-file", "env-file-if-present", "output-dir"] }
   } },
   workflow: { modes: {
     deploy: {
       flags: ["dry-run", "json"],
-      values: ["app", "profile", "stage", "artifact", "result-file", "env-file", "output-dir"]
+      values: ["app", "profile", "stage", "artifact", "result-file", "env-file", "env-file-if-present", "output-dir"]
     },
-    "migrate:plan": { flags: ["json"], values: ["app", "profile", "result-file", "env-file", "output-dir"] },
-    "migrate:apply": { flags: ["json"], values: ["app", "profile", "result-file", "env-file", "output-dir"] }
+    "migrate:plan": { flags: ["json"], values: ["app", "profile", "result-file", "env-file", "env-file-if-present", "output-dir"] },
+    "migrate:apply": { flags: ["json"], values: ["app", "profile", "result-file", "env-file", "env-file-if-present", "output-dir"] }
   } }
 });
 
@@ -105,6 +105,9 @@ export function parseArguments(argv) {
   const command = values.shift();
   const { mode, definition } = resolveCommand(command, values);
   const options = parseOptions(values, definition, command);
+  if (options["env-file"] && options["env-file-if-present"]) {
+    throw new Error("Use either --env-file or --env-file-if-present, not both.");
+  }
 
   if (command === "apps" && mode === "resolve" && !options.app) throw new Error("Application resolution requires --app.");
   if (command === "packages" && mode === "resolve" && !options.package) throw new Error("Package resolution requires --package.");

@@ -23,6 +23,29 @@ test("rejects malformed assignments and unterminated quotes", () => {
   assert.throws(() => parseEnvironmentFile("TOKEN=\"unfinished"), /Invalid quoted value/);
 });
 
+test("optional environment files load when present and are ignored only when absent", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "cw-env-optional-"));
+  try {
+    const missing = await loadEnvironment({ cwd: root, envFileIfPresent: ".env.preview", baseEnvironment: { FROM_SHELL: "yes" } });
+    assert.deepEqual(missing, { FROM_SHELL: "yes" });
+    await writeFile(path.join(root, ".env.preview"), "FROM_FILE=loaded\nOVERRIDE=file\n");
+    const loaded = await loadEnvironment({ cwd: root, envFileIfPresent: ".env.preview", baseEnvironment: { OVERRIDE: "shell" } });
+    assert.equal(loaded.FROM_FILE, "loaded");
+    assert.equal(loaded.OVERRIDE, "shell");
+    await writeFile(path.join(root, ".env.preview"), "INVALID_ASSIGNMENT\n");
+    await assert.rejects(loadEnvironment({ cwd: root, envFileIfPresent: ".env.preview", baseEnvironment: {} }), /Invalid environment assignment/);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test("missing required environment files and CW_ENV_FILE remain errors", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "cw-env-required-"));
+  try {
+    await assert.rejects(loadEnvironment({ cwd: root, envFile: ".env.preview", baseEnvironment: {} }), { code: "ENOENT" });
+    await assert.rejects(loadEnvironment({ cwd: root, baseEnvironment: { CW_ENV_FILE: ".env.preview" } }), { code: "ENOENT" });
+    await assert.rejects(loadEnvironment({ cwd: root, envFile: ".env", envFileIfPresent: ".env.preview", baseEnvironment: {} }), /not both/);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
 test("shell environment wins over file values and symlinks are rejected", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "cw-env-"));
   try {
@@ -33,5 +56,6 @@ test("shell environment wins over file values and symlinks are rejected", async 
     await writeFile(path.join(root, "secrets"), "TOKEN=value");
     await symlink(path.join(root, "secrets"), path.join(root, ".env.link"));
     await assert.rejects(loadEnvironment({ cwd: root, envFile: ".env.link", baseEnvironment: {} }), /non-symlink/);
+    await assert.rejects(loadEnvironment({ cwd: root, envFileIfPresent: ".env.link", baseEnvironment: {} }), /non-symlink/);
   } finally { await rm(root, { recursive: true, force: true }); }
 });

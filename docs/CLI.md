@@ -24,28 +24,28 @@ cw workspaces resolve --workspace <workspace-id> [--json]
 cw workspaces prepare
 
 cw validate packages [--package <package-id>] [--workspace <workspace-id>]
-  [--tag <tag[,tag...]>] [--all] [--env-file <path>]
+  [--tag <tag[,tag...]>] [--all] [--env-file <path> | --env-file-if-present <path>]
   [--json] [--result-file <path>] [--output-dir <path>]
 cw validate apps [--app <app-id-or-path>] [--workspace <workspace-id>]
-  [--tag <tag[,tag...]>] [--all] [--env-file <path>]
+  [--tag <tag[,tag...]>] [--all] [--env-file <path> | --env-file-if-present <path>]
   [--json] [--result-file <path>] [--output-dir <path>]
 cw validate workspaces [--workspace <workspace-id>]
-  [--tag <tag[,tag...]>] [--all] [--env-file <path>]
+  [--tag <tag[,tag...]>] [--all] [--env-file <path> | --env-file-if-present <path>]
   [--json] [--result-file <path>] [--output-dir <path>]
 cw validate plan [--scope <packages|apps|workspaces>] [--workspace <workspace-id>]
   [--package <package-id>] [--app <app-id-or-path>] [--tag <tag[,tag...]>] [--all] [--json]
 
-cw build [--app <id-or-path> | --all] [--json] [--result-file <path>] [--env-file <path>] [--output-dir <path>]
-cw test [--app <id-or-path> | --all] [--json] [--result-file <path>] [--env-file <path>] [--output-dir <path>]
-cw test:live --profile <preview|production> [--app <id-or-path>] [--json] [--result-file <path>] [--env-file <path>] [--output-dir <path>]
-cw deploy --profile <preview|production> [--app <id-or-path>] [--artifact <path>] [--dry-run] [--json] [--result-file <path>] [--env-file <path>] [--output-dir <path>]
-cw migrate <plan|apply> --profile <preview|production> [--app <id-or-path>] [--json] [--result-file <path>] [--env-file <path>] [--output-dir <path>]
+cw build [--app <id-or-path> | --all] [--json] [--result-file <path>] [--env-file <path> | --env-file-if-present <path>] [--output-dir <path>]
+cw test [--app <id-or-path> | --all] [--json] [--result-file <path>] [--env-file <path> | --env-file-if-present <path>] [--output-dir <path>]
+cw test:live --profile <preview|production> [--app <id-or-path>] [--json] [--result-file <path>] [--env-file <path> | --env-file-if-present <path>] [--output-dir <path>]
+cw deploy --profile <preview|production> [--app <id-or-path>] [--artifact <path>] [--dry-run] [--json] [--result-file <path>] [--env-file <path> | --env-file-if-present <path>] [--output-dir <path>]
+cw migrate <plan|apply> --profile <preview|production> [--app <id-or-path>] [--json] [--result-file <path>] [--env-file <path> | --env-file-if-present <path>] [--output-dir <path>]
 
 cw workflow deploy [--app <id-or-path>] [--profile <preview|production>]
   [--stage <prepare|deploy|verify|all>] [--artifact <path>] [--dry-run]
-  [--json] [--result-file <path>] [--env-file <path>] [--output-dir <path>]
+  [--json] [--result-file <path>] [--env-file <path> | --env-file-if-present <path>] [--output-dir <path>]
 cw workflow migrate <plan|apply> [--app <id-or-path>] [--profile <preview|production>]
-  [--json] [--result-file <path>] [--env-file <path>] [--output-dir <path>]
+  [--json] [--result-file <path>] [--env-file <path> | --env-file-if-present <path>] [--output-dir <path>]
 ```
 
 ## Validation scopes and target resolution
@@ -142,6 +142,10 @@ A standalone workspace can register another workspace:
 ```
 
 The registry owns workspace graph discovery, validation and selector resolution. It does not merge npm installation boundaries or dependency graphs. Every workspace retains its own package and application discovery scope.
+
+## Environment files
+
+The CLI loads `.env` when present by default. Use `--env-file <path>` when the selected file is required; a missing file is an error. Use `--env-file-if-present <path>` when a local file should be loaded if available but may be absent in CI. Both modes reject symlinks, non-regular files and malformed content, and shell environment variables take precedence over file values. The two options are mutually exclusive. `CW_ENV_FILE` remains a required explicit environment-file selection when set.
 
 ## Optional run output
 

@@ -7,7 +7,7 @@
 5. Use package-root imports and deliberate public subpaths. Do not import another package's implementation files.
 6. Install the npm workspace dependency graph once from the repository root before running tests or platform operations.
 7. Run only the package validation group or operation selected by the author. There are no automatic package-validation runs on PR commits or pushes to `main`.
-8. Update the authoritative architecture, CLI or operations documentation when contracts change.
+8. Update the authoritative architecture, CLI or operations documentation when contracts change. Keep environment-file selection consistent: use `--env-file` for required files and `--env-file-if-present` for local files that may be absent in CI.
 9. Use one consolidated commit and a PR against `main`. Never merge without explicit approval.
 
 Applications own their Worker and deployment lifecycle. Platform packages execute declared operations, providers implement infrastructure-specific behavior, and runtime remains request-time composition only.
