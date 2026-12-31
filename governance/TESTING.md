@@ -4,11 +4,15 @@
 
 All package, application and workspace validation is planned and coordinated by `@creator-workspace/platform-validation`. Registry discovers and resolves records but returns raw manifests without interpreting check declarations.
 
-- A conventional `scripts.test` is inherently inferred as the required `unit-tests` check; do not redeclare it.
+- A conventional `scripts.test` is inherently inferred as the required `unit-tests` check; declarations using either the `unit-tests` ID or the `test` script are rejected.
 - Other script checks are declared in `creatorWorkspaceValidation.checks` with `id`, `script`, `required`, optional `tags`, and optional `phase`.
 - Check phases are `pre` (default), `post`, or `both`. Optional checks require tags and are selected only when requested or when `--all` is used.
-- Application contract and build checks are native pre-checks. Profile-specific live tests are a native live check.
-- Platform validation dispatches script, build and live-test executors and owns check events and aggregate results.
+- Workspace, package and application contracts are represented as required contract checks. Workspace contracts validate graph/application-root declarations; package contracts validate npm manifest identity, semantic version, scripts and dependency maps; application contracts validate the Creator Workspace app v2 contract and its referenced paths. These are distinct guarantees, not interchangeable schemas.
+- Application build checks are native pre-checks. Profile-specific live tests are a native live check.
+- Every validation script receives the same allowlisted environment, independent of required/optional status. Npm user and global config are isolated from the runner configuration.
+- Workspace-owned script checks are intentionally unsupported: workspaces own graph and application-root configuration, while package and app owners declare executable checks. Workspace validation composes the workspace contract with package and app validation.
+- Script/native check failures are isolated per owner; independent checks continue, and any failure keeps the aggregate result failed. Plans share declaration selection and native application check definitions with execution.
+- Platform validation dispatches script, contract, build and live-test executors and owns check events and aggregate results.
 - Workflow orchestration sequences operational stages; it does not own validation rules or check execution.
 
 ## Workflow validation
