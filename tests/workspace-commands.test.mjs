@@ -128,7 +128,7 @@ test("root validation subprocess cannot load values from the root .env file", as
       name: "root-validation-workspace", version: "1.0.0",
       creatorWorkspace: { contractVersion: 1, workspaces: [], applications: { roots: [] } }
     }));
-    await writeFile(path.join(workspaceRoot, ".env"), "CW_RESULT_FILE=from-root-env.json\\n");
+    await writeFile(path.join(workspaceRoot, ".env"), "CW_RESULT_FILE=from-root-env.json\n");
     const validationStep = createValidationSteps({}, { outputDirectory: ".output" })[1];
     assert.equal(validationStep.environment.CW_SKIP_DEFAULT_ENV_FILE, "1");
     await runCli(["validate", "workspaces", "--output-dir", ".output"], {
