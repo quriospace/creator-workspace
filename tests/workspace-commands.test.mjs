@@ -16,16 +16,17 @@ test("root commands use the installed platform CLI package through flat operatio
   const manifest = JSON.parse(await read("package.json"));
   assert.equal(manifest.devDependencies["@creator-workspace/platform-cli"], "^0.2.0");
   assert.equal(manifest.scripts.cw, "node node_modules/@creator-workspace/platform-cli/bin/cw.mjs");
-  for (const [name, command] of Object.entries({
-    "cw:apps": "npm run cw -- apps",
-    "cw:validate": "npm run cw -- validate workspaces",
-    "cw:build": "npm run cw -- build",
-    "cw:test": "npm run cw -- test",
-    "cw:test:live": "npm run cw -- test:live",
-    "cw:deploy": "npm run cw -- deploy",
-    "cw:migrate": "npm run cw -- migrate",
-    "cw:workflow": "npm run cw -- workflow"
-  })) assert.equal(manifest.scripts[name], command, name);
+  assert.deepEqual(Object.keys(manifest.scripts).sort(), [
+    "clean",
+    "cw",
+    "deploy:idea-garden",
+    "deploy:idea-garden:dry-run",
+    "deploy:identity-hub",
+    "deploy:identity-hub:dry-run",
+    "test",
+    "validate"
+  ]);
+  assert.equal(manifest.scripts["cw:workspaces:prepare"], undefined);
   assert.equal(manifest.scripts.validate, "node scripts/validate.mjs --output-dir .output");
   assert.equal(manifest.scripts["validate:workspace"], undefined);
   assert.equal(manifest.scripts.integrity, undefined);
@@ -48,7 +49,7 @@ test("root commands use the installed platform CLI package through flat operatio
   ]) {
     const source = await read(file);
     if (file === "scripts/validate.mjs") {
-      assert.ok(source.includes('args: ["run", "cw:validate", "--", "--output-dir", outputDirectory]'));
+      assert.ok(source.includes('args: ["run", "cw", "--", "validate", "workspaces", "--output-dir", outputDirectory]'));
       assert.ok(source.includes("workspace-validation"));
       assert.ok(source.includes("options.envFileIfPresent"));
     } else {
@@ -156,7 +157,7 @@ test("workspace validation runs only root tests and platform workspace validatio
   assert.equal(steps[0].environment.CW_SKIP_DEFAULT_ENV_FILE, undefined);
   assert.equal(steps[0].environment.CLOUDFLARE_API_TOKEN, undefined);
   assert.equal(steps[0].environment.CW_EXECUTION_PROFILE, undefined);
-  assert.deepEqual(steps[1].args, ["run", "cw:validate", "--", "--output-dir", ".output"]);
+  assert.deepEqual(steps[1].args, ["run", "cw", "--", "validate", "workspaces", "--output-dir", ".output"]);
   assert.equal(steps[1].observability, true);
   assert.equal(steps[1].environment.CLOUDFLARE_API_TOKEN, undefined);
 
