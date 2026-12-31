@@ -184,11 +184,7 @@ Application-specific routing, business rules, UI, browser code, Worker bindings,
 
 ## GitHub command workflow
 
-The `.github/workflows/run-command.yml` entry point handles PR comments and manual dispatch, routing `cw ...` and declared `npm run ...` commands to separate reusable workflows. Reusable workflow and composite-action definitions load from trusted `main`; the caller's exact source revision is checked out separately for execution. The CW workflow prepares the selected workspace graph before invoking the CLI. The npm workflow uses the same trusted workspace preparation before running a declared root script, without deployment credentials or a GitHub Environment.
-
-PR-comment resolution validates the commenter and rejects fork PRs before checkout. CW execution uses the Development Environment for PR comments and the protected Production Environment only for manual dispatch from `main`. Deployment credentials are mapped only to the CLI execution step after Environment approval; PR-controlled code can access those credentials, so Environment approval is a credential-release boundary, not a sandbox. The CLI remains authoritative for command parsing, application resolution, validation and operation execution. See [GitHub workflow operations](GITHUB_WORKFLOWS.md) for the complete trigger, permissions, artifact and credential contract.
-
-Validation is author-invoked; there are no automatic validation runs on PR pushes or pushes to `main`.
+The `.github/workflows/run-command.yml` trigger routes PR comments and manual dispatch to the independent `run-cw-command.yml` and `run-npm-command.yml` reusable workflows. Each reusable workflow retains its own source resolution, checkout, workspace preparation, execution and reporting lifecycle. The workflows share composite actions for command resolution, command execution and report generation; they are not aliases of a central execution workflow. CW retains its Development/Production Environment and explicit deployment credentials. npm has no GitHub Environment or deployment credentials. The trigger workflow retains PR publication. Reusable workflow and composite-action definitions load from trusted `main`; the caller's exact source revision is checked out separately for execution.
 
 ## Validation
 

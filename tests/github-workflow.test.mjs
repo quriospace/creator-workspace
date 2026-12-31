@@ -18,25 +18,25 @@ const entry = () => source(".github/workflows/run-command.yml");
 test("the trigger routes to two independent reusable workflows", () => {
   const files = ["run-command.yml", "run-cw-command.yml", "run-npm-command.yml"];
   assert.deepEqual(
-    readdirSync(path.join(root, ".github/workflows")).filter(file => /\\.ya?ml$/.test(file)).sort(),
+    readdirSync(path.join(root, ".github/workflows")).filter(file => /\.ya?ml$/.test(file)).sort(),
     files
   );
   const command = entry();
   assert.match(command, /issue_comment:/);
   assert.match(command, /workflow_dispatch:/);
-  assert.match(command, /run-cw-command\\.yml@main/);
-  assert.match(command, /run-npm-command\\.yml@main/);
+  assert.match(command, /run-cw-command\.yml@main/);
+  assert.match(command, /run-npm-command\.yml@main/);
   for (const reusable of [workflow(), npmWorkflow()]) {
     assert.match(reusable, /  resolve:/);
     assert.match(reusable, /  execute:/);
-    assert.doesNotMatch(reusable, /run-command\\.yml@main/);
+    assert.doesNotMatch(reusable, /run-command\.yml@main/);
     for (const action of ["resolve-command", "prepare-workspaces", "run-command", "create-report"]) {
-      assert.match(reusable, new RegExp("\\\\.github/actions/" + action + "@main"));
+      assert.match(reusable, new RegExp("\\.github/actions/" + action + "@main"));
     }
   }
-  assert.match(workflow(), /environment: \\$\\{\\{ inputs\\.event-name/);
-  assert.match(workflow(), /CLOUDFLARE_API_TOKEN: \\$\\{\\{ secrets\\.CLOUDFLARE_API_TOKEN/);
-  assert.match(npmWorkflow(), /permissions: \\{\\}/);
+  assert.match(workflow(), /environment: \$\{\{ inputs\.event-name/);
+  assert.match(workflow(), /CLOUDFLARE_API_TOKEN: \$\{\{ secrets\.CLOUDFLARE_API_TOKEN/);
+  assert.match(npmWorkflow(), /permissions: \{\}/);
   assert.doesNotMatch(npmWorkflow(), /environment:|CLOUDFLARE_|SUPABASE_|IDENTITY_COOKIE_SECRET|TURNSTILE_SECRET/);
 });
 
@@ -92,12 +92,12 @@ test("shared resolution preserves authorization and exact-source checkout in bot
   const resolver = source(".github/actions/resolve-command/index.mjs");
   for (const pattern of [
     /OWNER.*MEMBER.*COLLABORATOR/s,
-    /pullRequest\\.head\\.repo\\?\\.full_name/,
-    /sha = pullRequest\\.head\\.sha/,
+    /pullRequest\.head\.repo\?\.full_name/,
+    /sha = pullRequest\.head\.sha/,
     /GITHUB_SHA/,
     /contents: read/,
     /pull-requests: read/,
-    /actions\\/checkout@v4/,
+    /actions\/checkout@v4/,
     /persist-credentials: false/
   ]) assert.match(workflows + resolver, pattern);
   assert.match(workflow(), /PREFERRED_RUNNER/);
@@ -112,16 +112,16 @@ test("shared resolution preserves authorization and exact-source checkout in bot
 test("shared composite actions are integrated without moving workflow orchestration", () => {
   const workflows = workflow() + npmWorkflow();
   for (const action of ["resolve-command", "prepare-workspaces", "run-command", "create-report"]) {
-    assert.match(workflows, new RegExp("\\\\.github/actions/" + action + "@main"));
+    assert.match(workflows, new RegExp("\\.github/actions/" + action + "@main"));
     assert.ok(source(".github/actions/" + action + "/action.yml").includes("using: composite"));
     assert.ok(source(".github/actions/" + action + "/index.mjs").length > 0);
   }
   const router = entry();
   assert.match(router, /pull-requests: write/);
-  assert.match(router, /actions\\/download-artifact@v4/);
+  assert.match(router, /actions\/download-artifact@v4/);
   assert.match(router, /publish-report@main/);
   for (const reusable of [workflow(), npmWorkflow()]) {
-    assert.match(reusable, /actions\\/upload-artifact@v4/);
+    assert.match(reusable, /actions\/upload-artifact@v4/);
     assert.match(reusable, /retention-days: 14/);
     assert.match(reusable, /output-artifact-url:/);
   }
@@ -174,8 +174,8 @@ test("CW and npm keep independent workflow execution paths over the shared runne
   assert.match(workflow(), /"command", "run", "--text", command/);
   assert.doesNotMatch(workflow(), /root-tests|ROOT_TEST_OUTCOME|npm test/);
   assert.match(npmWorkflow(), /command-type: npm/);
-  assert.match(npmWorkflow(), /actions\\/run-command@main/);
-  assert.match(npmWorkflow(), /command: npm run \\$\\{\\{ needs\\.resolve\\.outputs\\.command \\}\\}/);
+  assert.match(npmWorkflow(), /actions\/run-command@main/);
+  assert.match(npmWorkflow(), /command: npm run \$\{\{ needs\.resolve\.outputs\.command \}\}/);
   assert.doesNotMatch(npmWorkflow(), /environment:|CLOUDFLARE_|SUPABASE_|IDENTITY_COOKIE_SECRET|TURNSTILE_SECRET/);
 });
 
@@ -371,7 +371,7 @@ if [[ "$1 $2" == "secret list" ]]; then
   done
   if [[ "$repo" == "quriospace/creator-workspace" && "$environment" == "Development" ]]; then exit 0; fi
   if [[ "$repo" == "quriospace/creator-workspace" && -z "$environment" ]]; then
-    printf '%s\\n' CLOUDFLARE_API_TOKEN
+    printf '%s\n' CLOUDFLARE_API_TOKEN
     exit 0
   fi
   if [[ "$repo" == "quriospace/creator-workspace-kit" ]]; then
@@ -380,7 +380,7 @@ if [[ "$1 $2" == "secret list" ]]; then
   fi
 fi
 if [[ "$1 $2" == "secret set" ]]; then
-  printf '%s\\n' "$3" >> "$GH_MOCK_STATE"
+  printf '%s\n' "$3" >> "$GH_MOCK_STATE"
   cat > "$GH_MOCK_VALUE"
   exit 0
 fi
