@@ -1,1 +1,1 @@
-export { runLiveTests } from "./testing.mjs";\n
+export { runLiveTests } from "./testing.mjs";

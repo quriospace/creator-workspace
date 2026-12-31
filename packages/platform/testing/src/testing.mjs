@@ -26,7 +26,8 @@ async function runLiveTestsInternal(
   safeEnvironment.APP_BASE_URL = baseUrl;
   await publishPlatformEvent(events, { type: "operation.started", source: "platform-testing", operationId, data: { operation: "test:live", applicationId: app.application.id, profile } });
   lifecycle.started = true;
-  // process.env is process-global, so live-test executions must remain sequential.\n  const previousEnvironment = { ...process.env };
+  // process.env is process-global, so live-test executions must remain sequential.
+  const previousEnvironment = { ...process.env };
   for (const name of Object.keys(process.env)) delete process.env[name];
   Object.assign(process.env, safeEnvironment);
   let result;
@@ -59,5 +60,4 @@ async function runWithFailureEvent(operation, options, execute) {
     throw error;
   }
 }
-export function runLocalTests(options = {}) { return runWithFailureEvent("test", options, runLocalTestsInternal); }
 export function runLiveTests(options = {}) { return runWithFailureEvent("test:live", options, runLiveTestsInternal); }
