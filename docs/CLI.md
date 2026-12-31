@@ -71,8 +71,8 @@ cw workflow migrate <plan|apply> [--app <id-or-path>] [--profile <preview|produc
 
 Validation has three scopes:
 
-- **Packages** discovers every npm package in the selected workspace, validates its package manifest, and runs its declared required checks.
-- **Apps** discovers every application in the selected workspace, validates each application contract, runs the inferred `scripts.test` unit-test check and build, then runs selected app-owned checks.
+- **Packages** discovers every npm package in the selected workspace, validates its package manifest, infers a required `unit-tests` check when `scripts.test` exists, and runs declared required checks.
+- **Apps** discovers every application in the selected workspace, validates each application contract, runs the build and any inferred `scripts.test` unit-test check, then runs selected app-owned checks.
 - **Workspaces** discovers and validates the registered workspace graph, validates each workspace contract, and composes package and app validation for every selected workspace.
 
 For package and app validation, omitting the entity selector means all packages or apps in the selected workspace. The current workspace is selected by default; use `--workspace` to target another registered workspace.
@@ -170,7 +170,7 @@ The CLI loads the default `.env` file for operations and validation commands tha
 
 ## Command adapter subprocess environment
 
-The GitHub command adapter uses an explicit environment allowlist for preparation and diagnostics subprocesses. Only operating-system and GitHub runner values required to launch the CLI are forwarded; arbitrary values loaded from `.env` or `.env.preview`, including credentials with names the CLI does not know about, are excluded. The operational execution subprocess retains the loaded environment because deployment and validation commands may require those values. This is an environment-minimisation boundary, not a replacement for secret redaction in captured output.
+The GitHub command adapter uses an explicit environment allowlist for preparation and diagnostics subprocesses: `PATH`/`Path`, home and Windows system variables, temporary-directory variables, `PATHEXT`, `ComSpec`, `CI`, `GITHUB_ACTIONS`, `GITHUB_WORKSPACE`, `RUNNER_TEMP` and `RUNNER_TOOL_CACHE`. Arbitrary values loaded from `.env` or `.env.preview`, including credentials with names the CLI does not know about, are excluded. The operational execution subprocess retains the loaded environment because deployment and validation commands may require those values. This is an environment-minimisation boundary, not a replacement for secret redaction in captured output.
 
 ## Optional run output
 
