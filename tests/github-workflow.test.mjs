@@ -418,7 +418,7 @@ test("the CLI diagnostics command verifies captured output without GitHub creden
       RESULT_FILE: resultFile, PREPARE_OUTCOME: "success",
       EXECUTE_OUTCOME: "success", DIAGNOSTICS_OUTCOME: "success", UPLOAD_OUTCOME: "success"
     });
-    assert.equal(report.success, true);
+    assert.equal(report.success, true, report.resultError || report.lines.join("\n"));
     assert.equal(report.diagnostics.verified, true);
   } finally {
     await rm(outputDirectory, { recursive: true, force: true });

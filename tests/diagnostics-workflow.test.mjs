@@ -79,8 +79,10 @@ test("validation command reports require and summarize the structured validation
   try {
     await writeFile(resultFile, JSON.stringify({
       scope: "packages",
+      phase: "pre",
       status: "success",
       counts: { passed: 4, failed: 0, blocked: 0, skipped: 0 },
+      results: [],
       inventory: {
         workspaces: { discovered: [], selected: [] },
         packages: { discovered: [{ id: "pkg" }], eligible: [{ id: "pkg" }], excluded: [] },
