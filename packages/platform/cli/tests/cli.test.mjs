@@ -159,6 +159,22 @@ test("parses application, package and workspace registry commands and selectors"
   assert.deepEqual(parseArguments(["workspaces", "resolve", "--workspace", "creator-workspace-kit"]), { command: "workspaces", mode: "resolve", options: { workspace: "creator-workspace-kit" } });
   assert.equal(parseArguments(["apps", "list", "--json"]).mode, "list");
   assert.equal(parseArguments(["apps", "list", "--output-dir", ".output"]).options["output-dir"], ".output");
+  assert.deepEqual(parseArguments([
+    "--env-file-if-present", ".env.preview", "--output-dir", ".output",
+    "--result-file", "result.json", "apps", "list", "--json"
+  ]), {
+    command: "apps", mode: "list",
+    options: { "env-file-if-present": ".env.preview", "output-dir": ".output", "result-file": "result.json", json: true }
+  });
+  assert.deepEqual(parseArguments([
+    "workspaces", "prepare", "--output-dir", ".capture", "--result-file", "prepare.json"
+  ]), {
+    command: "workspaces", mode: "prepare",
+    options: { "output-dir": ".capture", "result-file": "prepare.json" }
+  });
+  assert.throws(() => parseArguments(["--output-dir"]), /requires a value/);
+  assert.throws(() => parseArguments(["apps", "list", "--output-dir", ".one", "--output-dir", ".two"]), /may be specified only once/);
+  assert.throws(() => parseArguments(["--env-file", ".env", "apps", "list", "--env-file-if-present", ".env.preview"]), /either --env-file or --env-file-if-present/);
   assert.deepEqual(parseArguments(["apps", "resolve", "--app", "idea-garden", "--require-migrations"]), {
     command: "apps", mode: "resolve", options: { app: "idea-garden", "require-migrations": true }
   });
@@ -244,6 +260,33 @@ test("workspace package validation loads CW_OUTPUT_DIR and records check events"
     assert.match(events, /validation\.check\.completed/);
     assert.ok(await readFile(path.join(runDirectory, "command/result.json"), "utf8"));
   } finally { await rm(workspaceRoot, { recursive: true, force: true }); }
+});
+
+test("global CLI options apply before and after commands and load environment for discovery", async () => {
+  const workspaceRoot = await mkdtemp(path.join(tmpdir(), "cw-global-options-"));
+  const previous = process.exitCode;
+  try {
+    await writeFile(path.join(workspaceRoot, "package.json"), JSON.stringify({
+      name: "global-options-workspace", version: "1.0.0",
+      creatorWorkspace: { contractVersion: 1, workspaces: [], applications: { roots: [] } }
+    }));
+    await writeFile(path.join(workspaceRoot, ".env.local"), "CW_OUTPUT_DIR=capture\\n");
+    await runCli([
+      "--env-file-if-present", ".env.local",
+      "workspaces", "list", "--json",
+      "--result-file", path.join(workspaceRoot, "result.json")
+    ], { cwd: workspaceRoot, environment: {} });
+    const result = JSON.parse(await readFile(path.join(workspaceRoot, "result.json"), "utf8"));
+    assert.equal(result.status, "success");
+    assert.equal(result.result.length, 1);
+    const runs = await readdir(path.join(workspaceRoot, "capture", "runs"));
+    assert.equal(runs.length, 1);
+    const manifest = JSON.parse(await readFile(path.join(workspaceRoot, "capture", "runs", runs[0], "manifest.json"), "utf8"));
+    assert.equal(manifest.status, "success");
+  } finally {
+    process.exitCode = previous;
+    await rm(workspaceRoot, { recursive: true, force: true });
+  }
 });
 
 test("failed validation is persisted as a failed observability run", async () => {

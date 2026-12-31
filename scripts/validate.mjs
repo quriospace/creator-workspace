@@ -96,7 +96,9 @@ export async function runValidation(options = {}) {
 if (isDirectExecution(import.meta.url)) {
   try {
     const options = parseShortcutOptions(process.argv.slice(2));
-    if (options.envFile || options.app || options.dryRun) throw new Error("Workspace validation only accepts --output-dir.");
+    if (options.envFile || options.envFileIfPresent || options.app || options.dryRun) {
+      throw new Error("Workspace validation only accepts --output-dir.");
+    }
     const result = await runValidation(options);
     if (!result.success) process.exitCode = 1;
   } catch (error) {

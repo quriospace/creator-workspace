@@ -61,8 +61,8 @@ export function relative(root, directory) {
   return path.relative(root, directory) || ".";
 }
 
-export async function writeResult(file, result) {
-  if (file) await writeFile(path.resolve(file), JSON.stringify(result, null, 2) + "\n");
+export async function writeResult(file, result, cwd = process.cwd()) {
+  if (file) await writeFile(path.resolve(cwd, file), JSON.stringify(result, null, 2) + "\n");
 }
 
 /** Render platform events at the CLI boundary; platform packages never own presentation. */

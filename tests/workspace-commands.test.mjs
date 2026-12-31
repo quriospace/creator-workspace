@@ -49,6 +49,7 @@ test("root commands use the installed platform CLI package through flat operatio
     if (file === "scripts/validate.mjs") {
       assert.ok(source.includes('args: ["run", "cw:validate", "--", "--output-dir", outputDirectory]'));
       assert.ok(source.includes("workspace-validation"));
+      assert.ok(source.includes("options.envFileIfPresent"));
     } else {
       assert.ok(source.includes("command: process.execPath"));
       assert.ok(source.includes("node_modules/@creator-workspace/platform-cli/bin/cw.mjs"));

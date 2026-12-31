@@ -12,9 +12,31 @@ npm ci --ignore-scripts --no-audit --no-fund
 
 ## Command overview
 
+The following options are global to the CLI and may appear before the command or after any command and mode:
+
 ```text
-cw apps list [--json] [--output-dir <path>]
-cw apps resolve --app <id-or-path> [--require-migrations] [--json] [--output-dir <path>]
+[--env-file <path> | --env-file-if-present <path>]
+[--output-dir <path>] [--result-file <path>]
+```
+
+- `--env-file` loads a required environment file; a missing file is an error.
+- `--env-file-if-present` loads the selected file when present and ignores only a missing-file error.
+- `--output-dir` enables command observability capture for any command.
+- `--result-file` writes the command's structured result when that command produces one.
+
+The root `cw` npm script is intentionally a pass-through to the platform CLI. Use the same options through `npm run cw --` or invoke the `cw` executable directly:
+
+```sh
+npm run cw -- --env-file-if-present .env.preview workflow deploy --app idea-garden --profile preview
+npm run cw -- apps list --output-dir .output --result-file .output/apps.json
+cw --output-dir .output validate workspaces
+```
+
+Command-specific options are:
+
+```text
+cw apps list [--json]
+cw apps resolve --app <id-or-path> [--require-migrations] [--json]
 
 cw packages list [--json]
 cw packages resolve --package <package-id> [--json]
@@ -24,29 +46,26 @@ cw workspaces resolve --workspace <workspace-id> [--json]
 cw workspaces prepare
 
 cw validate packages [--package <package-id>] [--workspace <workspace-id>]
-  [--tag <tag[,tag...]>] [--all] [--env-file <path> | --env-file-if-present <path>]
-  [--json] [--result-file <path>] [--output-dir <path>]
+  [--tag <tag[,tag...]>] [--all] [--json]
 cw validate apps [--app <app-id-or-path>] [--workspace <workspace-id>]
-  [--tag <tag[,tag...]>] [--all] [--env-file <path> | --env-file-if-present <path>]
-  [--json] [--result-file <path>] [--output-dir <path>]
+  [--tag <tag[,tag...]>] [--all] [--json]
 cw validate workspaces [--workspace <workspace-id>]
-  [--tag <tag[,tag...]>] [--all] [--env-file <path> | --env-file-if-present <path>]
-  [--json] [--result-file <path>] [--output-dir <path>]
+  [--tag <tag[,tag...]>] [--all] [--json]
 cw validate plan [--scope <packages|apps|workspaces>] [--workspace <workspace-id>]
   [--package <package-id>] [--app <app-id-or-path>] [--tag <tag[,tag...]>] [--all] [--json]
 
-cw build [--app <id-or-path> | --all] [--json] [--result-file <path>] [--env-file <path> | --env-file-if-present <path>] [--output-dir <path>]
-cw test [--app <id-or-path> | --all] [--json] [--result-file <path>] [--env-file <path> | --env-file-if-present <path>] [--output-dir <path>]
-cw test:live --profile <preview|production> [--app <id-or-path>] [--json] [--result-file <path>] [--env-file <path> | --env-file-if-present <path>] [--output-dir <path>]
-cw deploy --profile <preview|production> [--app <id-or-path>] [--artifact <path>] [--dry-run] [--json] [--result-file <path>] [--env-file <path> | --env-file-if-present <path>] [--output-dir <path>]
-cw migrate <plan|apply> --profile <preview|production> [--app <id-or-path>] [--json] [--result-file <path>] [--env-file <path> | --env-file-if-present <path>] [--output-dir <path>]
+cw build [--app <id-or-path> | --all] [--json]
+cw test [--app <id-or-path> | --all] [--json]
+cw test:live --profile <preview|production> [--app <id-or-path>] [--json]
+cw deploy --profile <preview|production> [--app <id-or-path>] [--artifact <path>] [--dry-run] [--json]
+cw migrate <plan|apply> --profile <preview|production> [--app <id-or-path>] [--json]
 
 cw workflow deploy [--app <id-or-path>] [--profile <preview|production>]
-  [--stage <prepare|deploy|verify|all>] [--artifact <path>] [--dry-run]
-  [--json] [--result-file <path>] [--env-file <path> | --env-file-if-present <path>] [--output-dir <path>]
-cw workflow migrate <plan|apply> [--app <id-or-path>] [--profile <preview|production>]
-  [--json] [--result-file <path>] [--env-file <path> | --env-file-if-present <path>] [--output-dir <path>]
+  [--stage <prepare|deploy|verify|all>] [--artifact <path>] [--dry-run] [--json]
+cw workflow migrate <plan|apply> [--app <id-or-path>] [--profile <preview|production>] [--json]
 ```
+
+`--result-file` writes registry command results as an object containing `status` and `result`; validation and operation commands write their structured result directly. The `--env-file` and `--env-file-if-present` options are mutually exclusive.
 
 ## Validation scopes and target resolution
 
@@ -145,11 +164,11 @@ The registry owns workspace graph discovery, validation and selector resolution.
 
 ## Environment files
 
-The CLI loads `.env` when present by default. Use `--env-file <path>` when the selected file is required; a missing file is an error. Use `--env-file-if-present <path>` when a local file should be loaded if available but may be absent in CI. Both modes reject symlinks, non-regular files and malformed content, and shell environment variables take precedence over file values. The two options are mutually exclusive. `CW_ENV_FILE` remains a required explicit environment-file selection when set.
+Every `cw` command loads `.env` when present by default. Use the global `--env-file <path>` when the selected file is required; a missing file is an error. Use `--env-file-if-present <path>` when a local file should be loaded if available but may be absent in CI. Both modes reject symlinks, non-regular files and malformed content, and shell environment variables take precedence over file values. The two options are mutually exclusive. `CW_ENV_FILE` is used only when neither CLI option is supplied and remains a required selection when set.
 
 ## Optional run output
 
-Pass `--output-dir <path>` to a supported command, or set `CW_OUTPUT_DIR`, to persist a complete run under `.output/runs/`. When enabled, storage failures are command failures. Captured events, results and stdout/stderr are redacted; treat them as operational data and review before sharing.
+Pass the global `--output-dir <path>` to any command, or set `CW_OUTPUT_DIR`, to persist a complete run under `.output/runs/`. When enabled, storage failures are command failures. Captured events, results and stdout/stderr are redacted; treat them as operational data and review before sharing.
 
 ## Project commands
 

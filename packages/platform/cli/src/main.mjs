@@ -117,7 +117,9 @@ async function runCommandLifecycle({ commandText, cwd, environment, outputDirect
       if (environment.CW_DIAGNOSTICS_REPORT) {
         diagnosticsArgs.push("--report", environment.CW_DIAGNOSTICS_REPORT);
       }
-      outcomes.diagnostics = invoke(diagnosticsArgs);
+      const diagnosticsEnvironment = { ...nonSecretEnvironment };
+      delete diagnosticsEnvironment.CW_RESULT_FILE;
+      outcomes.diagnostics = invoke(diagnosticsArgs, diagnosticsEnvironment);
     }
   } finally {
     if (environment.GITHUB_OUTPUT) {
@@ -178,6 +180,7 @@ export async function runCli(
     activeApplicationId: null
   };
   let parsed;
+  let resultFile;
   try {
     if (argv[0] === "command") {
       const invocation = parseCommandInvocation(argv.slice(1));
@@ -197,28 +200,42 @@ export async function runCli(
         await runCommandLifecycle({
           commandText: invocation.text,
           cwd,
-          environment: baseEnvironment,
-          outputDirectory: normalized.parsed.options["output-dir"] || baseEnvironment.CW_OUTPUT_DIR || ".output"
+          environment: commandEnvironment,
+          outputDirectory: normalized.parsed.options["output-dir"] || commandEnvironment.CW_OUTPUT_DIR || ".output"
         });
         return;
       }
       argv = normalized.args;
-      if (baseEnvironment.CW_RESULT_FILE && !["apps", "packages", "workspaces"].includes(normalized.parsed.command)) {
-        argv.push("--result-file", baseEnvironment.CW_RESULT_FILE);
-      }
+      if (commandEnvironment.CW_RESULT_FILE) argv.push("--result-file", commandEnvironment.CW_RESULT_FILE);
     }
     parsed = parseArguments(argv);
     state.applicationDirectory = cwd;
+    const environment = await loadEnvironment({
+      envFile: parsed.options["env-file"],
+      envFileIfPresent: parsed.options["env-file-if-present"],
+      cwd,
+      baseEnvironment
+    });
+    resultFile = parsed.options["result-file"] || environment.CW_RESULT_FILE;
+    if (resultFile && !parsed.options["result-file"]) parsed = { ...parsed, options: { ...parsed.options, "result-file": resultFile } };
     if (parsed.command === "diagnostics") {
-      await runDiagnosticsCommand({ options: parsed.options });
+      const context = await createCommandEvents(parsed, cwd, environment);
+      try {
+        const result = await runDiagnosticsCommand({ options: parsed.options });
+        await writeResult(resultFile, result, cwd);
+        await context.manager?.finalize({ status: "success", result });
+      } catch (error) {
+        try { await context.manager?.finalize({ status: "failure", error }); } catch {}
+        throw error;
+      } finally { await closeCommandEvents(context); }
       return;
     }
     if (parsed.command === "workspaces") {
-      const context = await createCommandEvents(parsed, cwd, baseEnvironment);
+      const context = await createCommandEvents(parsed, cwd, environment);
       try {
-        const result = await runWorkspacesCommand({ parsed, workspaceRoot: cwd });
+        const result = await runWorkspacesCommand({ parsed, workspaceRoot: cwd, environment });
         const status = Array.isArray(result) && result.length === 0 ? "failure" : "success";
-        await writeResult(baseEnvironment.CW_RESULT_FILE, { status, result });
+        await writeResult(resultFile, { status, result }, cwd);
         await context.manager?.finalize({ status, result });
       } catch (error) {
         try { await context.manager?.finalize({ status: "failure", error }); } catch {}
@@ -229,12 +246,6 @@ export async function runCli(
       return;
     }
     if (parsed.command === "validate") {
-      const environment = await loadEnvironment({
-        envFile: parsed.options["env-file"],
-        envFileIfPresent: parsed.options["env-file-if-present"],
-        cwd,
-        baseEnvironment
-      });
       const context = await createCommandEvents(parsed, cwd, environment);
       const unsubscribe = context.events.subscribe(event => renderPlatformEvent(event, parsed.options.json));
       try {
@@ -247,7 +258,7 @@ export async function runCli(
         });
         const status = result.status === "failure" ? "failure" : "success";
         await context.manager?.finalize({ status, result });
-        await writeResult(parsed.options["result-file"], result);
+        await writeResult(resultFile, result, cwd);
         if (parsed.mode === "plan") output(result, parsed.options.json);
         else {
           outputValidationSummary(result, parsed.options.json);
@@ -263,11 +274,11 @@ export async function runCli(
       return;
     }
     if (parsed.command === "packages") {
-      const context = await createCommandEvents(parsed, cwd, baseEnvironment);
+      const context = await createCommandEvents(parsed, cwd, environment);
       try {
         const result = await runPackagesCommand({ parsed, workspaceRoot: cwd });
         const status = Array.isArray(result) && result.length === 0 ? "failure" : "success";
-        await writeResult(baseEnvironment.CW_RESULT_FILE, { status, result });
+        await writeResult(resultFile, { status, result }, cwd);
         await context.manager?.finalize({ status, result });
       } catch (error) {
         try { await context.manager?.finalize({ status: "failure", error }); } catch {}
@@ -278,13 +289,12 @@ export async function runCli(
       return;
     }
     if (parsed.command === "apps") {
-      const context = await createCommandEvents(parsed, cwd, baseEnvironment);
+      const context = await createCommandEvents(parsed, cwd, environment);
       try {
         const result = await runApplicationsCommand({ parsed, workspaceRoot: cwd });
-        await context.manager?.finalize({
-          status: Array.isArray(result) && result.length === 0 ? "failure" : "success",
-          result
-        });
+        const status = Array.isArray(result) && result.length === 0 ? "failure" : "success";
+        await writeResult(resultFile, { status, result }, cwd);
+        await context.manager?.finalize({ status, result });
       } catch (error) {
         try { await context.manager?.finalize({ status: "failure", error }); } catch {}
         throw error;
@@ -293,12 +303,6 @@ export async function runCli(
       }
       return;
     }
-    const environment = await loadEnvironment({
-      envFile: parsed.options["env-file"],
-      envFileIfPresent: parsed.options["env-file-if-present"],
-      cwd,
-      baseEnvironment
-    });
     parsed = applyExecutionProfile(parsed, environment);
     const context = await createCommandEvents(parsed, cwd, environment);
     const unsubscribe = context.events.subscribe(event => renderPlatformEvent(event, parsed.options.json));
@@ -335,7 +339,7 @@ export async function runCli(
       } catch {}
     }
     process.stderr.write("[cw] " + message + "\n");
-    if (parsed?.options?.["result-file"] && state.operation) {
+    if ((parsed?.options?.["result-file"] || resultFile) && state.operation) {
       const failure = createOperationResult({
         operationId: randomUUID(),
         operation: state.operation,
@@ -354,7 +358,7 @@ export async function runCli(
           retryable: Boolean(error?.retryable)
         }]
       });
-      try { await writeResult(parsed.options["result-file"], failure); } catch {}
+      try { await writeResult(resultFile || parsed.options["result-file"], failure, cwd); } catch {}
     }
     process.exitCode = 1;
   }

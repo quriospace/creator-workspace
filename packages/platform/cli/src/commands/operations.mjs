@@ -199,7 +199,7 @@ export async function runOperationCommand({ parsed, workspaceRoot, environment, 
       events
     })
   });
-  await writeResult(parsed.options["result-file"], result);
+  await writeResult(parsed.options["result-file"], result, workspaceRoot);
   outputOperationSummary(result, parsed.options.json);
   return result;
 }

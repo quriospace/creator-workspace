@@ -45,11 +45,16 @@ reads the latter.
 
 Platform validation loads live-test modules in-process with a temporarily restricted `process.env`. Because environment variables are process-global, live validation must remain sequential. Do not run concurrent live checks in one process; isolated subprocess execution is the appropriate prerequisite before introducing concurrency.
 
-The CLI loads `.env` by default when present. Use `--env-file` for a required selected file or
-`--env-file-if-present` when a file should be loaded locally but may be absent in CI. Preview
-deployment shortcuts select `.env.preview` with the optional form. Shell variables take precedence
-over file values. Explicit required selections through `--env-file` or `CW_ENV_FILE` fail when
-missing. All selected files must be regular, non-symlink files and must not be committed.
+Every `cw` command loads `.env` by default when present. The global `--env-file` option selects
+a required file; `--env-file-if-present` selects a file that may be absent in CI. Both are accepted
+before or after any command. Preview deployment shortcuts select `.env.preview` with the optional
+form. Shell variables take precedence over file values. `CW_ENV_FILE` is used only when neither CLI
+option is supplied and remains strict when set. All selected files must be regular, non-symlink files
+and must not be committed.
+
+The root `cw` npm script remains a thin pass-through to the platform CLI. Common options such as
+`--env-file-if-present`, `--output-dir` and `--result-file` are parsed centrally by the CLI, so
+they work consistently with direct `cw` invocations and `npm run cw -- ...` commands.
 
 ```sh
 cw workflow deploy --app idea-garden --profile preview
@@ -115,8 +120,8 @@ No migration is silently included in deployment.
 ## Run output and operation journal
 
 Run output is an optional observability layer, separate from the operation journal. Set
-`CW_OUTPUT_DIR=.output` or pass `--output-dir .output` to capture the command and its internal
-operations. The output manager writes a run manifest, ordered events, command-level logs/results,
+`CW_OUTPUT_DIR=.output` or pass the global `--output-dir .output` to any `cw` command to capture
+the command and its internal operations. The output manager writes a run manifest, ordered events, command-level logs/results,
 per-operation logs/events/results, and explicitly registered artifacts. When capture is enabled,
 storage errors fail the CLI command. The GitHub command lifecycle requires an empty manifest
 storage-error list and an event count matching the persisted JSONL stream before uploading the
