@@ -172,7 +172,7 @@ test("package validation automatically discovers scripts.test without opt-in met
     });
     assert.deepEqual(result.selected, ["@fixture/with-test", "@fixture/without-test"]);
     assert.deepEqual(result.results.map(check => check.checkId), ["unit-tests"]);
-    assert.deepEqual(result.counts, { passed: 1, failed: 0, skipped: 0 });
+    assert.deepEqual(result.counts, { passed: 1, failed: 0, blocked: 0, skipped: 0 });
     assert.deepEqual(calls, [path.join(root, "packages", "with-test")]);
     const emptyPlan = await createValidationPlan({
       scope: "packages", workspaceRoot: root, packageId: "@fixture/without-test"
@@ -202,7 +202,7 @@ test("unselected optional checks remain visible as skipped results", async () =>
     assert.match(plan.checks[0].reason, /not selected/);
     const result = await runValidation({ scope: "packages", workspaceRoot: root });
     assert.equal(result.status, "success");
-    assert.deepEqual(result.counts, { passed: 0, failed: 0, skipped: 1 });
+    assert.deepEqual(result.counts, { passed: 0, failed: 0, blocked: 0, skipped: 1 });
     assert.equal(result.results[0].checkId, "browser-tests");
     assert.equal(result.results[0].status, "skipped");
   } finally {

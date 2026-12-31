@@ -75,9 +75,9 @@ function environmentFor(environment, platform) {
 }
 
 function summarize(results) {
-  const counts = { passed: 0, failed: 0, skipped: 0 };
+  const counts = { passed: 0, failed: 0, blocked: 0, skipped: 0 };
   for (const item of results) counts[item.status] = (counts[item.status] || 0) + 1;
-  return Object.freeze({ status: counts.failed ? "failure" : "success", counts: Object.freeze(counts), results: Object.freeze(results) });
+  return Object.freeze({ status: counts.failed || counts.blocked ? "failure" : "success", counts: Object.freeze(counts), results: Object.freeze(results) });
 }
 
 async function recordResult(results, item, events) {
