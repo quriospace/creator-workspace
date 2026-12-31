@@ -32,7 +32,7 @@ export function createValidationSteps(environment = process.env, {
       kind: "validation",
       label: "Validate all registered workspaces, packages and applications",
       command: npm,
-      args: ["run", "cw:validate", "--", "--output-dir", outputDirectory],
+      args: ["run", "cw", "--", "validate", "workspaces", "--output-dir", outputDirectory],
       environment: validationEnvironment,
       shell: platform === "win32",
       observability: true
