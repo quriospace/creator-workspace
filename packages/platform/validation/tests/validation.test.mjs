@@ -69,8 +69,21 @@ test("application validation plans contain only executable pre and live checks",
   const noBuild = await createValidationPlan({ scope: "apps", workspaceRoot, appId: "idea-garden", phase: "pre", includeBuild: false });
   const live = await createValidationPlan({ scope: "apps", workspaceRoot, appId: "idea-garden", phase: "live" });
   assert.deepEqual(pre.checks.map(check => check.checkId), [
-    "application-contract", "unit-tests", "application-build"
+    "application-contract", "unit-tests", "live-preview", "live-production",
+    "deploy-dry-run-preview", "deploy-dry-run-production", "application-build"
   ]);
+  assert.deepEqual(pre.checks.slice(2, 6).map(check => check.status), [
+    "skipped", "skipped", "skipped", "skipped"
+  ]);
+  const allChecks = await createValidationPlan({
+    scope: "apps", workspaceRoot, appId: "idea-garden", phase: "pre", all: true
+  });
+  assert.deepEqual(allChecks.checks.map(check => check.checkId), [
+    "application-contract", "unit-tests", "live-preview", "live-production",
+    "deploy-dry-run-preview", "deploy-dry-run-production", "application-build"
+  ]);
+  assert.ok(allChecks.checks.slice(2, 6).every(check => check.executor === "script"));
+  assert.ok(allChecks.checks.slice(2, 6).every(check => check.status === undefined));
   assert.ok(!noBuild.checks.some(check => check.checkId === "application-build"));
   assert.ok(noBuild.checks.some(check => check.checkId === "application-contract"));
   assert.ok(pre.checks.some(check => check.checkId === "unit-tests" && check.executor === "script"));
@@ -85,7 +98,9 @@ test("application validation plans contain only executable pre and live checks",
     noBuild.checks.map(({ scope, workspaceId, ownerId, ownerPath, checkId, executor, required, phase, script, tags }) =>
       ({ scope, workspaceId, ownerId, ownerPath, checkId, executor, required, phase, script, tags }))
   );
-  assert.deepEqual(execution.results.map(check => check.status), ["passed", "passed"]);
+  assert.deepEqual(execution.results.map(check => check.status), [
+    "passed", "passed", "skipped", "skipped", "skipped", "skipped"
+  ]);
   assert.deepEqual(execution.selected, ["idea-garden"]);
   const executionOrder = [];
   const orderedExecution = await runValidation({
@@ -97,20 +112,36 @@ test("application validation plans contain only executable pre and live checks",
     }
   });
   assert.deepEqual(orderedExecution.results.map(check => check.checkId), [
-    "application-contract", "unit-tests", "application-build"
+    "application-contract", "unit-tests", "live-preview", "live-production",
+    "deploy-dry-run-preview", "deploy-dry-run-production", "application-build"
   ]);
   assert.deepEqual(executionOrder, ["test", "build"]);
-  assert.deepEqual(orderedExecution.results.map(check => check.status), ["passed", "passed", "failed"]);
-  assert.match(orderedExecution.results[2].diagnostic, /Application build failed with exit code 1/);
+  assert.deepEqual(orderedExecution.results.map(check => check.status), [
+    "passed", "passed", "skipped", "skipped", "skipped", "skipped", "failed"
+  ]);
+  assert.match(orderedExecution.results[6].diagnostic, /Application build failed with exit code 1/);
   const pathExecution = await runValidation({
     scope: "apps", workspaceRoot, appId: "packages/apps/idea-garden", phase: "pre", includeBuild: false,
     environment: { PATH: "/safe/bin", HOME: "/safe/home" },
     runner: () => ({ status: 0, stdout: "", stderr: "" })
   });
   assert.deepEqual(pathExecution.selected, ["idea-garden"]);
-  assert.deepEqual(pathExecution.results.map(check => check.checkId), ["application-contract", "unit-tests"]);
-  assert.deepEqual(pathExecution.results.map(check => check.status), ["passed", "passed"]);
+  assert.deepEqual(pathExecution.results.map(check => check.checkId), [
+    "application-contract", "unit-tests", "live-preview", "live-production",
+    "deploy-dry-run-preview", "deploy-dry-run-production"
+  ]);
+  assert.deepEqual(pathExecution.results.map(check => check.status), [
+    "passed", "passed", "skipped", "skipped", "skipped", "skipped"
+  ]);
   assert.deepEqual(live.checks.map(check => check.checkId), ["live-tests"]);
+  const identity = await createValidationPlan({
+    scope: "apps", workspaceRoot, appId: "identity-hub", phase: "pre", all: true
+  });
+  assert.ok(identity.checks.some(check => check.checkId === "unit-tests" && check.required));
+  assert.deepEqual(identity.checks.filter(check => check.executor === "script").map(check => check.checkId), [
+    "unit-tests", "live-preview", "live-production",
+    "deploy-dry-run-preview", "deploy-dry-run-production"
+  ]);
   await assert.rejects(createValidationPlan({ scope: "apps", workspaceRoot, appId: "idea-garden", phase: "post" }), /phase must be pre/);
 });
 
@@ -134,7 +165,9 @@ test("package validation excludes packages without explicit opt-in", async () =>
     }
 
     const plan = await createValidationPlan({ scope: "packages", workspaceRoot: root });
-    assert.deepEqual(plan.checks.map(check => check.checkId), ["unit-tests"]);
+    assert.deepEqual(plan.checks.map(check => check.checkId), ["unit-tests", "validation-opt-in"]);
+    assert.equal(plan.checks[1].status, "skipped");
+    assert.match(plan.checks[1].reason, /not executed/);
     assert.equal(plan.checks[0].ownerId, "@fixture/opted-in");
 
     const calls = [];
@@ -148,7 +181,9 @@ test("package validation excludes packages without explicit opt-in", async () =>
       }
     });
     assert.deepEqual(result.selected, ["@fixture/opted-in"]);
-    assert.deepEqual(result.results.map(check => check.ownerId), ["@fixture/opted-in"]);
+    assert.deepEqual(result.results.map(check => check.ownerId), ["@fixture/opted-in", "@fixture/ordinary"]);
+    assert.deepEqual(result.results.map(check => check.status), ["passed", "skipped"]);
+    assert.equal(result.counts.skipped, 1);
     assert.equal(calls.length, 1);
     assert.equal(calls[0], path.join(root, "packages", "opted-in"));
 
@@ -176,6 +211,57 @@ test("package validation excludes packages without explicit opt-in", async () =>
     assert.equal(targetedResult.counts.skipped, 1);
     assert.deepEqual(targetedResult.selected, []);
     assert.equal(targetedCalls, 0);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("optional and empty package validation outcomes remain visible", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "cw-validation-empty-"));
+  try {
+    await mkdir(path.join(root, "packages", "optional"), { recursive: true });
+    await mkdir(path.join(root, "packages", "empty"), { recursive: true });
+    await writeFile(path.join(root, "package.json"), JSON.stringify({
+      name: "fixture-workspace", version: "1.0.0",
+      creatorWorkspace: { contractVersion: 1, workspaces: [], applications: { roots: [] } }
+    }));
+    await writeFile(path.join(root, "packages", "optional", "package.json"), JSON.stringify({
+      name: "@fixture/optional", version: "1.0.0",
+      scripts: { browser: "node browser.mjs" },
+      creatorWorkspaceValidation: {
+        checks: [{ id: "browser-tests", script: "browser", required: false, tags: ["browser"] }]
+      }
+    }));
+    await writeFile(path.join(root, "packages", "empty", "package.json"), JSON.stringify({
+      name: "@fixture/empty", version: "1.0.0",
+      creatorWorkspaceValidation: {}
+    }));
+    const plan = await createValidationPlan({ scope: "packages", workspaceRoot: root });
+    assert.deepEqual(plan.checks.map(check => [check.ownerId, check.checkId, check.status]), [
+      ["@fixture/empty", "validation-empty", "skipped"],
+      ["@fixture/optional", "browser-tests", "skipped"]
+    ]);
+    assert.ok(plan.checks.every(check => check.reason));
+    const result = await runValidation({
+      scope: "packages", workspaceRoot: root,
+      environment: { PATH: "/safe/bin", HOME: "/safe/home" }
+    });
+    assert.equal(result.status, "success");
+    assert.deepEqual(result.counts, { passed: 0, failed: 0, blocked: 0, skipped: 2 });
+    assert.deepEqual(result.results.map(check => check.reason), plan.checks.map(check => check.reason));
+    const noPackages = await mkdtemp(path.join(os.tmpdir(), "cw-validation-no-packages-"));
+    try {
+      await writeFile(path.join(noPackages, "package.json"), JSON.stringify({
+        name: "empty-workspace", version: "1.0.0",
+        creatorWorkspace: { contractVersion: 1, workspaces: [], applications: { roots: [] } }
+      }));
+      const emptyPlan = await createValidationPlan({ scope: "packages", workspaceRoot: noPackages });
+      assert.equal(emptyPlan.checks.length, 1);
+      assert.equal(emptyPlan.checks[0].checkId, "validation-empty");
+      assert.equal(emptyPlan.checks[0].status, "skipped");
+    } finally {
+      await rm(noPackages, { recursive: true, force: true });
+    }
   } finally {
     await rm(root, { recursive: true, force: true });
   }

@@ -140,22 +140,36 @@ export async function createValidationPlan({ scope = "workspaces", workspaceRoot
       }
       for (const owner of packages ? selectPackages(packages, { packageId }) : []) {
         if (owner.manifest.creatorWorkspaceValidation === undefined) {
-          if (packageId) {
-            checks.push({
-              scope: "packages",
-              workspaceId: workspace.id,
-              ownerId: owner.id,
-              ownerPath: owner.relative,
-              checkId: "validation-opt-in",
-              status: "skipped",
-              reason: "Package has no creatorWorkspaceValidation declaration and is not opted in."
-            });
-          }
+          checks.push({
+            scope: "packages",
+            workspaceId: workspace.id,
+            ownerId: owner.id,
+            ownerPath: owner.relative,
+            checkId: "validation-opt-in",
+            status: "skipped",
+            reason: "Package has no creatorWorkspaceValidation declaration; package scripts were not executed."
+          });
           continue;
         }
         resolvedOwners.set(ownerKey("packages", workspace.id, owner.relative), owner);
         try {
-          for (const check of selectValidationChecks({ validation: parseValidationChecks(owner.manifest, owner.relative) }, { tags, all })) checks.push({ scope: "packages", workspaceId: workspace.id, ownerId: owner.id, ownerPath: owner.relative, checkId: check.id, executor: "script", script: check.script, required: check.required, tags: check.tags });
+          const declaredChecks = parseValidationChecks(owner.manifest, owner.relative);
+          const selectedIds = new Set(selectValidationChecks({ validation: declaredChecks }, { tags, all }).map(check => check.id));
+          for (const check of declaredChecks) {
+            const selected = selectedIds.has(check.id);
+            checks.push({
+              scope: "packages", workspaceId: workspace.id, ownerId: owner.id,
+              ownerPath: owner.relative, checkId: check.id,
+              ...(selected
+                ? { executor: "script", script: check.script, required: check.required, tags: check.tags }
+                : { status: "skipped", reason: "Optional check was not selected; supply matching --tag values or --all." })
+            });
+          }
+          if (!declaredChecks.length) checks.push({
+            scope: "packages", workspaceId: workspace.id, ownerId: owner.id,
+            ownerPath: owner.relative, checkId: "validation-empty", status: "skipped",
+            reason: "The opted-in package declares no checks and has no scripts.test to infer."
+          });
         } catch (error) {
           checks.push({ scope: "packages", workspaceId: workspace.id, ownerId: owner.id, ownerPath: owner.relative, checkId: "validation-declaration", status: "failed", diagnostic: error?.message || String(error) });
         }
@@ -173,7 +187,18 @@ export async function createValidationPlan({ scope = "workspaces", workspaceRoot
             checks.push({ scope: "apps", workspaceId: workspace.id, ownerId: app.application.id, ownerPath, checkId: check.id, executor: check.executor, required: check.required, phase: check.phase });
           }
           if (phase === "pre") try {
-            for (const check of selectValidationChecks({ validation: parseValidationChecks(app.manifest, app.application.id) }, { tags, all })) checks.push({ scope: "apps", workspaceId: workspace.id, ownerId: app.application.id, ownerPath, checkId: check.id, executor: "script", script: check.script, required: check.required, tags: check.tags });
+            const declaredChecks = parseValidationChecks(app.manifest, app.application.id);
+            const selectedIds = new Set(selectValidationChecks({ validation: declaredChecks }, { tags, all }).map(check => check.id));
+            for (const check of declaredChecks) {
+              const selected = selectedIds.has(check.id);
+              checks.push({
+                scope: "apps", workspaceId: workspace.id, ownerId: app.application.id,
+                ownerPath, checkId: check.id,
+                ...(selected
+                  ? { executor: "script", script: check.script, required: check.required, tags: check.tags }
+                  : { status: "skipped", reason: "Optional check was not selected; supply matching --tag values or --all." })
+              });
+            }
           } catch (error) {
             checks.push({ scope: "apps", workspaceId: workspace.id, ownerId: app.application.id, ownerPath, checkId: "validation-declaration", status: "failed", diagnostic: error?.message || String(error) });
           }
@@ -187,6 +212,12 @@ export async function createValidationPlan({ scope = "workspaces", workspaceRoot
       }
     }
   }
+  if (!checks.length) checks.push({
+    scope, workspaceId: owners[0]?.id || null, ownerId: owners[0]?.id || "workspace",
+    ownerPath: owners[0]?.workspacePath || ".", checkId: "validation-empty",
+    status: "skipped",
+    reason: "No eligible validation checks were discovered for this scope and selection."
+  });
   const plan = Object.freeze({ scope, phase, workspaces: owners.map(item => ({ id: item.id, name: item.name, path: item.workspacePath })), checks: Object.freeze(checks) });
   PLAN_OWNERS.set(plan, resolvedOwners);
   return plan;

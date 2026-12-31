@@ -130,18 +130,25 @@ test("prints concise validation summaries without exposing manifests", () => {
   const result = {
     scope: "packages", status: "success",
     counts: { passed: 2, failed: 0, blocked: 0, skipped: 0 },
-    results: [{ scope: "packages", ownerId: "@example/pkg", checkId: "unit-tests", status: "passed", manifest: { scripts: {} } }]
+    results: [
+      { scope: "packages", ownerId: "@example/pkg", checkId: "unit-tests", status: "passed", manifest: { scripts: {} } },
+      { scope: "packages", ownerId: "@example/pkg", checkId: "browser-tests", status: "skipped", reason: "requires browser tag" }
+    ]
   };
   process.stdout.write = value => { printed += String(value); return true; };
   try {
     outputValidationSummary(result, false);
     assert.match(printed, /packages validation success: 2 passed, 0 failed/);
+    assert.match(printed, /SKIP @example[/]pkg browser-tests: requires browser tag/);
     assert.doesNotMatch(printed, /manifest|scripts|\{/);
     printed = "";
     outputValidationSummary(result, true);
     const json = JSON.parse(printed);
     assert.equal(json.scope, "packages");
-    assert.deepEqual(json.results, [{ scope: "packages", ownerId: "@example/pkg", checkId: "unit-tests", status: "passed" }]);
+    assert.deepEqual(json.results, [
+      { scope: "packages", ownerId: "@example/pkg", checkId: "unit-tests", status: "passed" },
+      { scope: "packages", ownerId: "@example/pkg", checkId: "browser-tests", status: "skipped", reason: "requires browser tag" }
+    ]);
   } finally { process.stdout.write = original; }
 });
 
@@ -266,6 +273,23 @@ test("workspace package validation loads CW_OUTPUT_DIR and records check events"
     assert.match(events, /validation\.check\.completed/);
     assert.ok(await readFile(path.join(runDirectory, "command/result.json"), "utf8"));
   } finally { await rm(workspaceRoot, { recursive: true, force: true }); }
+});
+
+test("registry-only commands do not load the default environment file", async () => {
+  const workspaceRoot = await mkdtemp(path.join(tmpdir(), "cw-registry-no-env-"));
+  const previous = process.exitCode;
+  try {
+    await writeFile(path.join(workspaceRoot, "package.json"), JSON.stringify({
+      name: "registry-only-workspace", version: "1.0.0",
+      creatorWorkspace: { contractVersion: 1, workspaces: [], applications: { roots: [] } }
+    }));
+    await writeFile(path.join(workspaceRoot, ".env"), "INVALID_ASSIGNMENT\\n");
+    await runCli(["workspaces", "list", "--json"], { cwd: workspaceRoot, environment: {} });
+    assert.equal(process.exitCode, previous);
+  } finally {
+    process.exitCode = previous;
+    await rm(workspaceRoot, { recursive: true, force: true });
+  }
 });
 
 test("global CLI options apply before and after commands and load environment for discovery", async () => {

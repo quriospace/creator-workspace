@@ -20,6 +20,26 @@ import { createPlatformEventBus } from "@creator-workspace/platform-foundation";
 import { createPlatformObservability } from "@creator-workspace/platform-observability";
 import { appendOperationEvent } from "./operation-journal.mjs";
 
+function shouldLoadEnvironment(parsed, baseEnvironment) {
+  return Boolean(
+    parsed.options["env-file"] ||
+    parsed.options["env-file-if-present"] ||
+    baseEnvironment.CW_ENV_FILE ||
+    ["build", "test", "test:live", "deploy", "migrate", "workflow", "validate"].includes(parsed.command)
+  );
+}
+
+async function commandEnvironment(parsed, cwd, baseEnvironment) {
+  return shouldLoadEnvironment(parsed, baseEnvironment)
+    ? loadEnvironment({
+      envFile: parsed.options["env-file"],
+      envFileIfPresent: parsed.options["env-file-if-present"],
+      cwd,
+      baseEnvironment
+    })
+    : baseEnvironment;
+}
+
 function normalizeCommandArguments(commandText, environment) {
   const args = [...parseCommandText(commandText)];
   let parsed = parseArguments(args);
@@ -185,13 +205,8 @@ export async function runCli(
     if (argv[0] === "command") {
       const invocation = parseCommandInvocation(argv.slice(1));
       const preliminary = parseArguments(parseCommandText(invocation.text));
-      const commandEnvironment = await loadEnvironment({
-        envFile: preliminary.options["env-file"],
-        envFileIfPresent: preliminary.options["env-file-if-present"],
-        cwd,
-        baseEnvironment
-      });
-      const normalized = normalizeCommandArguments(invocation.text, commandEnvironment);
+      const environment = await commandEnvironment(preliminary, cwd, baseEnvironment);
+      const normalized = normalizeCommandArguments(invocation.text, environment);
       if (invocation.mode === "prepare") {
         await prepareCommand({ parsed: normalized.parsed, workspaceRoot: cwd });
         return;
@@ -200,22 +215,17 @@ export async function runCli(
         await runCommandLifecycle({
           commandText: invocation.text,
           cwd,
-          environment: commandEnvironment,
-          outputDirectory: normalized.parsed.options["output-dir"] || commandEnvironment.CW_OUTPUT_DIR || ".output"
+          environment,
+          outputDirectory: normalized.parsed.options["output-dir"] || environment.CW_OUTPUT_DIR || ".output"
         });
         return;
       }
       argv = normalized.args;
-      if (commandEnvironment.CW_RESULT_FILE) argv.push("--result-file", commandEnvironment.CW_RESULT_FILE);
+      if (environment.CW_RESULT_FILE) argv.push("--result-file", environment.CW_RESULT_FILE);
     }
     parsed = parseArguments(argv);
     state.applicationDirectory = cwd;
-    const environment = await loadEnvironment({
-      envFile: parsed.options["env-file"],
-      envFileIfPresent: parsed.options["env-file-if-present"],
-      cwd,
-      baseEnvironment
-    });
+    const environment = await commandEnvironment(parsed, cwd, baseEnvironment);
     resultFile = parsed.options["result-file"] || environment.CW_RESULT_FILE;
     if (resultFile && !parsed.options["result-file"]) parsed = { ...parsed, options: { ...parsed.options, "result-file": resultFile } };
     if (parsed.command === "diagnostics") {
