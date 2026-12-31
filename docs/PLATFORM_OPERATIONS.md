@@ -171,7 +171,7 @@ remains responsible for command parsing, operation orchestration, redaction and 
 ```sh
 npm run clean
 npm test
-npm run validate:workspace
+npm run validate
 npm run deploy:idea-garden
 npm run deploy:identity-hub
 ```

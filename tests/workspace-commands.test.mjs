@@ -25,8 +25,8 @@ test("root commands use the installed platform CLI package through flat operatio
     "cw:migrate": "npm run cw -- migrate",
     "cw:workflow": "npm run cw -- workflow"
   })) assert.equal(manifest.scripts[name], command, name);
-  assert.equal(manifest.scripts["validate:workspace"], "node scripts/validate.mjs --output-dir .output");
-  assert.equal(manifest.scripts.validate, undefined);
+  assert.equal(manifest.scripts.validate, "node scripts/validate.mjs --output-dir .output");
+  assert.equal(manifest.scripts["validate:workspace"], undefined);
   assert.equal(manifest.scripts.integrity, undefined);
   assert.equal(
     manifest.scripts["deploy:idea-garden"],
@@ -38,7 +38,7 @@ test("root commands use the installed platform CLI package through flat operatio
     "node scripts/deploy.mjs --app identity-hub --env-file .env.preview --output-dir .output"
   );
   assert.equal(manifest.scripts["deploy:identity-hub:dry-run"], "npm run deploy:identity-hub -- --dry-run");
-  for (const obsolete of ["validate", "integrity", "cw:validate:integrity", "test:package-contracts"]) {
+  for (const obsolete of ["validate:workspace", "integrity", "cw:validate:integrity", "test:package-contracts"]) {
     assert.equal(manifest.scripts[obsolete], undefined, obsolete);
   }
   for (const file of [
