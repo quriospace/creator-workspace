@@ -21,8 +21,10 @@ test("local validation adapter runs pre-validation without the build stage", asy
   assert.equal(result.operation, "test");
   assert.equal(result.status, "success");
   assert.equal(result.data.validation.scope, "apps");
-  assert.deepEqual(result.data.validation.results.map(item => item.checkId), ["unit-tests"]);
-  assert.equal(result.data.validation.results[0].status, "passed");
+  assert.deepEqual(result.data.validation.results.map(item => item.checkId), [
+    "application-contract", "unit-tests"
+  ]);
+  assert.ok(result.data.validation.results.every(item => item.status === "passed"));
   assert.equal(calls.length, 1);
   assert.equal(calls[0].command, "npm");
   assert.deepEqual(calls[0].args, ["run", "test"]);
