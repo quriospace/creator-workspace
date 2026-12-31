@@ -16,7 +16,13 @@ jobs:
       contents: read
       pull-requests: read
     uses: quriospace/creator-workspace/.github/workflows/run-cw-command.yml@main
-    secrets: inherit
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      IDENTITY_COOKIE_SECRET: ${{ secrets.IDENTITY_COOKIE_SECRET }}
+      TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
+      TURNSTILE_SESSION_SECRET: ${{ secrets.TURNSTILE_SESSION_SECRET }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      DATA_DATABASE_URL: ${{ secrets.DATA_DATABASE_URL }}
     with:
       command: ${{ github.event.comment.body }}
       event-name: ${{ github.event_name }}
@@ -39,7 +45,13 @@ jobs:
       contents: read
       pull-requests: read
     uses: quriospace/creator-workspace/.github/workflows/run-cw-command.yml@main
-    secrets: inherit
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      IDENTITY_COOKIE_SECRET: ${{ secrets.IDENTITY_COOKIE_SECRET }}
+      TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
+      TURNSTILE_SESSION_SECRET: ${{ secrets.TURNSTILE_SESSION_SECRET }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      DATA_DATABASE_URL: ${{ secrets.DATA_DATABASE_URL }}
     with:
       command: ${{ inputs.command }}
       event-name: ${{ github.event_name }}
