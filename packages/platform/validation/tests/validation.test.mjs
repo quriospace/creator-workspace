@@ -193,8 +193,9 @@ test("package validation excludes packages without explicit opt-in", async () =>
       packageId: "@fixture/ordinary"
     });
     assert.equal(targetedPlan.checks.length, 1);
-    assert.equal(targetedPlan.checks[0].status, "skipped");
+    assert.equal(targetedPlan.checks[0].status, "blocked");
     assert.equal(targetedPlan.checks[0].checkId, "validation-opt-in");
+    assert.match(targetedPlan.checks[0].reason, /explicit validation target is not opted in/);
 
     let targetedCalls = 0;
     const targetedResult = await runValidation({
@@ -207,9 +208,9 @@ test("package validation excludes packages without explicit opt-in", async () =>
         return { status: 0, stdout: "", stderr: "" };
       }
     });
-    assert.equal(targetedResult.status, "success");
-    assert.equal(targetedResult.counts.skipped, 1);
-    assert.deepEqual(targetedResult.selected, []);
+    assert.equal(targetedResult.status, "failure");
+    assert.equal(targetedResult.counts.blocked, 1);
+    assert.deepEqual(targetedResult.selected, ["@fixture/ordinary"]);
     assert.equal(targetedCalls, 0);
   } finally {
     await rm(root, { recursive: true, force: true });
