@@ -129,7 +129,7 @@ test("prints concise validation summaries without exposing manifests", () => {
   let printed = "";
   const result = {
     scope: "packages", status: "success",
-    counts: { passed: 2, failed: 0, blocked: 0, skipped: 0 },
+    counts: { passed: 2, failed: 0, blocked: 0, skipped: 1 },
     results: [
       { scope: "packages", ownerId: "@example/pkg", checkId: "unit-tests", status: "passed", manifest: { scripts: {} } },
       { scope: "packages", ownerId: "@example/pkg", checkId: "browser-tests", status: "skipped", reason: "requires browser tag" }

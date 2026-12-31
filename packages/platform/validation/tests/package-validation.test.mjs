@@ -76,7 +76,9 @@ test("newly discovered packages stay out of validation until explicitly opted in
     assert.deepEqual(discovered.map(item => item.id), ["@example/next-state"]);
 
     const plan = await createValidationPlan({ scope: "packages", workspaceRoot: root });
-    assert.deepEqual(plan.checks, []);
+    assert.equal(plan.checks.length, 1);
+    assert.equal(plan.checks[0].checkId, "validation-opt-in");
+    assert.equal(plan.checks[0].status, "skipped");
 
     const calls = [];
     const result = await runValidation({
@@ -100,8 +102,9 @@ test("app plan composes inferred unit tests and builds with explicitly tagged li
   assert.ok(plan.checks.some(item => item.checkId === "unit-tests" && item.script === "test" && item.required === true));
   assert.ok(plan.checks.some(item => item.checkId === "application-build"));
   assert.ok(plan.checks.some(item => item.checkId === "live-preview" && item.required === false));
-  assert.ok(!plan.checks.some(item => item.checkId === "live-production"));
-  assert.ok(!plan.checks.some(item => item.checkId === "deploy-dry-run-preview"));
+  assert.ok(plan.checks.some(item => item.checkId === "live-production" && item.status === "skipped"));
+  assert.ok(plan.checks.some(item => item.checkId === "deploy-dry-run-preview" && item.status === "skipped"));
+  assert.ok(plan.checks.filter(item => item.status === "skipped").every(item => item.reason));
 });
 
 test("workspace plan composes workspace, package and app scopes", async () => {
