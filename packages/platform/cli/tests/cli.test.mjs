@@ -309,3 +309,34 @@ test("explicit artifact paths resolve against the selected application root", ()
   assert.equal(resolveArtifactDirectory(appRoot, "/tmp/shared/artifact"), path.resolve("/tmp/shared/artifact"));
   assert.equal(resolveArtifactDirectory(appRoot, undefined), undefined);
 });
+
+test("parses provider-neutral migration lifecycle commands without a deployment profile", () => {
+  assert.deepEqual(parseArguments(["migrate", "validate", "--app", "idea-garden"]), { command: "migrate", mode: "validate", options: { app: "idea-garden" } });
+  assert.equal(parseArguments(["migrate", "status", "--app", "idea-garden"]).mode, "status");
+  assert.deepEqual(parseArguments(["migrate", "plan", "--app", "idea-garden", "--target", "003_add_tags.sql", "--steps", "2"]), { command: "migrate", mode: "plan", options: { app: "idea-garden", target: "003_add_tags.sql", steps: "2" } });
+  assert.throws(() => parseArguments(["migrate", "apply", "--profile", "preview"]), /Unsupported option/);
+  assert.equal(parseArguments(["workflow", "migrate", "status", "--app", "idea-garden"]).mode, "migrate:status");
+  assert.throws(() => parseArguments(["migrate", "plan", "--steps", "0"]), /positive safe integer/);
+  assert.throws(() => parseArguments(["migrate", "plan", "--target", "../bad.sql"]), /migration filename/);
+});
+
+test("CLI executes profile-free migration source validation directly and through workflow orchestration", async () => {
+  const workspaceRoot = path.resolve(process.cwd(), "../../..");
+  const directory = await mkdtemp(path.join(tmpdir(), "cw-migrate-cli-"));
+  const original = process.stdout.write;
+  let printed = "";
+  process.stdout.write = value => { printed += String(value); return true; };
+  try {
+    const environment = { CW_OPERATION_JOURNAL: path.join(directory, "operations.jsonl") };
+    await runCli(["command", "prepare", "--text", "cw migrate validate --app idea-garden"], { cwd: workspaceRoot, environment: { CW_EXECUTION_PROFILE: "preview" } });
+    await runCli(["migrate", "validate", "--app", "idea-garden"], { cwd: workspaceRoot, environment });
+    assert.match(printed, /migrate:validate/);
+    printed = "";
+    await runCli(["workflow", "migrate", "validate", "--app", "idea-garden"], { cwd: workspaceRoot, environment });
+    assert.match(printed, /migrate workflow.*success/);
+    assert.match(await readFile(environment.CW_OPERATION_JOURNAL, "utf8"), /migrate:validate/);
+  } finally {
+    process.stdout.write = original;
+    await rm(directory, { recursive: true, force: true });
+  }
+});

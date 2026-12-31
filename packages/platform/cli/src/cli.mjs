@@ -40,16 +40,20 @@ const COMMANDS = Object.freeze({
     values: ["app", "profile", "artifact", "result-file", "env-file", "output-dir"]
   },
   migrate: { modes: {
-    plan: { flags: ["json"], values: ["app", "profile", "result-file", "env-file", "output-dir"] },
-    apply: { flags: ["json"], values: ["app", "profile", "result-file", "env-file", "output-dir"] }
+    validate: { flags: ["json"], values: ["app", "result-file", "env-file", "output-dir"] },
+    status: { flags: ["json"], values: ["app", "result-file", "env-file", "output-dir"] },
+    plan: { flags: ["json"], values: ["app", "target", "steps", "result-file", "env-file", "output-dir"] },
+    apply: { flags: ["json"], values: ["app", "target", "steps", "result-file", "env-file", "output-dir"] }
   } },
   workflow: { modes: {
     deploy: {
       flags: ["dry-run", "json"],
       values: ["app", "profile", "stage", "artifact", "result-file", "env-file", "output-dir"]
     },
-    "migrate:plan": { flags: ["json"], values: ["app", "profile", "result-file", "env-file", "output-dir"] },
-    "migrate:apply": { flags: ["json"], values: ["app", "profile", "result-file", "env-file", "output-dir"] }
+    "migrate:validate": { flags: ["json"], values: ["app", "result-file", "env-file", "output-dir"] },
+    "migrate:status": { flags: ["json"], values: ["app", "result-file", "env-file", "output-dir"] },
+    "migrate:plan": { flags: ["json"], values: ["app", "target", "steps", "result-file", "env-file", "output-dir"] },
+    "migrate:apply": { flags: ["json"], values: ["app", "target", "steps", "result-file", "env-file", "output-dir"] }
   } }
 });
 
@@ -71,7 +75,7 @@ function resolveCommand(command, values) {
       packages: "Package command must be list or resolve.",
       workspaces: "Workspace command must be prepare, list or resolve.",
       validate: "Validation command must be packages, apps, workspaces or plan.",
-      migrate: "Migration command must be plan or apply.",
+      migrate: "Migration command must be validate, status, plan or apply.",
       diagnostics: "Diagnostics command must be verify."
     };
     throw new Error(required[command] || ("Unsupported command: " + String(command) + expected));
@@ -122,5 +126,7 @@ export function parseArguments(argv) {
     throw new Error("--all is supported only for build, test and validation.");
   }
   if (options.all && options.app && command !== "validate") throw new Error("Use either --all or --app, not both.");
+  if (options.steps !== undefined && (!/^[1-9][0-9]*$/.test(options.steps) || !Number.isSafeInteger(Number(options.steps)))) throw new Error("Option --steps must be a positive safe integer.");
+  if (options.target !== undefined && !/^[0-9]{3,}_[a-z0-9][a-z0-9_-]*\.sql$/.test(options.target)) throw new Error("Option --target must be a migration filename.");
   return { command, mode, options };
 }

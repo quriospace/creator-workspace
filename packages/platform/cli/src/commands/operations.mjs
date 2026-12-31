@@ -87,6 +87,7 @@ export async function runOperationCommand({ parsed, workspaceRoot, environment, 
       selector: parsed.options.app,
       profile,
       artifactDirectory: parsed.options.artifact || undefined,
+      migrationTarget: parsed.options.target, migrationSteps: parsed.options.steps ? Number(parsed.options.steps) : undefined,
       environment,
       sourceCommit,
       events,
@@ -194,7 +195,7 @@ export async function runOperationCommand({ parsed, workspaceRoot, environment, 
     execute: operationId => handlers[parsed.command]({
       ...options,
       operationId,
-      ...(parsed.command === "migrate" ? { mode: parsed.mode } : {}),
+      ...(parsed.command === "migrate" ? { mode: parsed.mode, target: parsed.options.target, steps: parsed.options.steps ? Number(parsed.options.steps) : undefined } : {}),
       ...(parsed.command === "deploy" ? { dryRun: Boolean(parsed.options["dry-run"]) } : {}),
       events
     })

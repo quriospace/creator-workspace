@@ -30,10 +30,11 @@ function normalizeCommandArguments(commandText, environment) {
     throw new Error("--result-file is managed by the GitHub command adapter.");
   }
   const profile = environment.CW_EXECUTION_PROFILE;
-  if (profile && !["preview", "production"].includes(profile)) {
+  const profileSensitive = parsed.command === "test:live" || parsed.command === "deploy" || (parsed.command === "workflow" && parsed.mode === "deploy");
+  if (profileSensitive && profile && !["preview", "production"].includes(profile)) {
     throw new Error("CW_EXECUTION_PROFILE must be preview or production.");
   }
-  if (profile && ["test:live", "deploy", "migrate", "workflow"].includes(parsed.command)) {
+  if (profileSensitive && profile) {
     if (parsed.options.profile && parsed.options.profile !== profile) {
       throw new Error("--profile " + parsed.options.profile + " conflicts with the selected " + profile + " execution environment.");
     }
@@ -44,7 +45,8 @@ function normalizeCommandArguments(commandText, environment) {
 }
 
 function applyExecutionProfile(parsed, environment) {
-  if (!["test:live", "deploy", "migrate", "workflow"].includes(parsed.command)) return parsed;
+  const profileSensitive = parsed.command === "test:live" || parsed.command === "deploy" || (parsed.command === "workflow" && parsed.mode === "deploy");
+  if (!profileSensitive) return parsed;
   const selected = environment.CW_EXECUTION_PROFILE;
   if (!selected) return parsed;
   if (!["preview", "production"].includes(selected)) {

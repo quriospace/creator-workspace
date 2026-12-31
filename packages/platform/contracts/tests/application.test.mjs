@@ -130,3 +130,16 @@ test("runtime provider declarations require installed packages and object config
   assert.throws(() => validateApplicationManifest(invalid), /config must be an object/);
 });
 
+
+test("migration declarations support provider-neutral connection configuration", () => {
+  const manifest = structuredClone(app);
+  manifest.devDependencies["@example/migrations"] = "1.0.0";
+  manifest.creatorWorkspaceApp.migrations = { provider: "@example/migrations", directory: "database/migrations", connectionEnv: "APP_DATABASE_URL", config: { dialect: "example" } };
+  assert.deepEqual(validateApplicationManifest(manifest).migrations, manifest.creatorWorkspaceApp.migrations);
+  const invalid = structuredClone(manifest);
+  invalid.creatorWorkspaceApp.migrations.connectionEnv = "lowercase";
+  assert.throws(() => validateApplicationManifest(invalid), /connectionEnv/);
+  const invalidConfig = structuredClone(manifest);
+  invalidConfig.creatorWorkspaceApp.migrations.config = [];
+  assert.throws(() => validateApplicationManifest(invalidConfig), /config must be an object/);
+});

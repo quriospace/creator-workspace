@@ -40,6 +40,13 @@ Deployment executes:
 
 A dry-run deployment still performs prepare and the provider dry-run, but does not run live verification because no deployment was uploaded.
 
-Migration plan is read-only. Migration apply executes pre-validation and then applies migrations. The migration executor itself checks source ordering, applied-ledger consistency and checksums; no separate post-validation stage is defined.
+Migration workflows require an explicit validate, status, plan or apply operation. Validate is offline; status and plan are read-only. Apply executes pre-validation and then applies migrations. The migration executor checks source ordering, ledger consistency and checksums. Migration commands do not accept deployment profiles; the caller supplies the application-declared connection variable.
 
 Workflow orchestration retains operation-journal callbacks and workflow events. Check-level events and aggregate results originate from platform validation.
+
+```sh
+cw workflow migrate validate --app idea-garden
+cw workflow migrate status --app idea-garden
+cw workflow migrate plan --app idea-garden
+cw workflow migrate apply --app idea-garden
+```

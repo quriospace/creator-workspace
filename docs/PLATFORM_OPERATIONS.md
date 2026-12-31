@@ -51,7 +51,7 @@ files must be regular, non-symlink files and must not be committed.
 
 ```sh
 cw workflow deploy --app idea-garden --profile preview
-cw workflow migrate plan --app idea-garden --profile preview
+cw workflow migrate plan --app idea-garden
 cw validate workspaces
 npm test
 npm run validate
@@ -101,11 +101,11 @@ Run the full workflow locally or through GitHub with the same command:
 cw workflow deploy --app idea-garden --profile preview
 ```
 
-Migrations remain explicit plan/apply operations:
+Migrations remain explicit validate/status/plan/apply operations, independent of deployment profiles:
 
 ```sh
-cw workflow migrate plan --app idea-garden --profile preview
-cw workflow migrate apply --app idea-garden --profile preview
+cw workflow migrate plan --app idea-garden
+cw workflow migrate apply --app idea-garden
 ```
 
 No migration is silently included in deployment.
@@ -195,3 +195,5 @@ npm run deploy:identity-hub
   logs.
 
 Copy `.env.sample` to `.env.preview` and replace the placeholders before running these commands.
+
+Migration source validation requires no database. Status and plan require the application-declared connection variable; apply is explicit. See [CLI migration lifecycle](CLI.md#migration-lifecycle) and [data operations](DATA.md).

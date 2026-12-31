@@ -23,7 +23,7 @@ test("deploy workflow has one canonical E2E sequence", () => {
 test("migration workflow requires explicit plan or apply intent", () => {
   assert.deepEqual(planWorkflowStages({ workflow: "migrate", operation: "plan" }), ["migrate:plan"]);
   assert.deepEqual(planWorkflowStages({ workflow: "migrate", operation: "apply", stage: "apply" }), ["validation:pre", "migrate:apply"]);
-  assert.throws(() => planWorkflowStages({ workflow: "migrate" }), /explicit plan or apply/);
+  assert.throws(() => planWorkflowStages({ workflow: "migrate" }), /explicit validate, status, plan or apply/);
 });
 
 test("unknown workflows and stages fail closed", () => {
@@ -186,3 +186,17 @@ test("workflow preserves explicit source provenance and resolves it only when ab
   );
 });
 
+
+test("migration workflow validates application-owned source without database configuration", async () => {
+  const workspaceRoot = fileURLToPath(new URL("../../../../", import.meta.url));
+  const result = await runApplicationWorkflow({
+    workflow: "migrate",
+    operation: "validate",
+    workspaceRoot,
+    selector: "idea-garden",
+    environment: {}
+  });
+  assert.equal(result.status, "success");
+  assert.equal(result.profile, null);
+  assert.equal(result.results[0].result.operation, "migrate:validate");
+});

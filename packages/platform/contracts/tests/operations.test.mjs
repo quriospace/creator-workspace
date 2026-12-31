@@ -9,6 +9,8 @@ test("operation kinds describe implemented platform operations, not future CLI p
     "test",
     "test:live",
     "deploy",
+    "migrate:validate",
+    "migrate:status",
     "migrate:plan",
     "migrate:apply"
   ]);
@@ -17,5 +19,11 @@ test("operation kinds describe implemented platform operations, not future CLI p
       () => validateOperationRequest({ operation, applicationDirectory: path.resolve(".") }),
       /unsupported operation/
     );
+  }
+});
+
+test("migration requests do not require deployment profiles", () => {
+  for (const operation of ["migrate:validate", "migrate:status", "migrate:plan", "migrate:apply"]) {
+    assert.equal(validateOperationRequest({ operation, applicationDirectory: path.resolve(".") }).profile, undefined);
   }
 });

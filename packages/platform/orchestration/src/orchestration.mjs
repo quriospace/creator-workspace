@@ -10,6 +10,8 @@ const OPERATIONS = Object.freeze({
   "validation:pre": runValidationStage,
   deploy: deployApplication,
   "validation:live": runLiveValidation,
+  "migrate:validate": options => runMigrations({ ...options, mode: "validate" }),
+  "migrate:status": options => runMigrations({ ...options, mode: "status" }),
   "migrate:plan": options => runMigrations({ ...options, mode: "plan" }),
   "migrate:apply": options => runMigrations({ ...options, mode: "apply" })
 });
@@ -41,10 +43,12 @@ const WORKFLOWS = Object.freeze({
   }),
   migrate: Object.freeze({
     stages: Object.freeze({
+      validate: Object.freeze(["migrate:validate"]),
+      status: Object.freeze(["migrate:status"]),
       plan: Object.freeze(["migrate:plan"]),
       apply: Object.freeze(["validation:pre", "migrate:apply"])
     }),
-    order: Object.freeze(["plan", "apply"])
+    order: Object.freeze(["validate", "status", "plan", "apply"])
   })
 });
 
@@ -52,7 +56,7 @@ export function planWorkflowStages({ workflow, stage = "all", operation, dryRun 
   const definition = WORKFLOWS[workflow];
   if (!definition) throw new Error("Unsupported application workflow: " + String(workflow));
   if (workflow === "migrate") {
-    if (!["plan", "apply"].includes(operation)) throw new Error("Migration workflow requires an explicit plan or apply operation.");
+    if (!["validate", "status", "plan", "apply"].includes(operation)) throw new Error("Migration workflow requires an explicit validate, status, plan or apply operation.");
     if (stage !== "all" && stage !== operation) throw new Error("Migration workflow stage must match the explicit " + operation + " operation.");
     return definition.stages[operation];
   }
@@ -71,7 +75,7 @@ export function planWorkflowStages({ workflow, stage = "all", operation, dryRun 
 /** Coordinate a named workflow while publishing events through the caller-owned platform event bus. */
 export async function runApplicationWorkflow({
   workflow, stage = "all", operation, dryRun = false, workspaceRoot = process.cwd(), selector, profile, artifactDirectory,
-  environment = process.env, sourceCommit = null, onEvent, events, operationHandlers = OPERATIONS
+  migrationTarget, migrationSteps, environment = process.env, sourceCommit = null, onEvent, events, operationHandlers = OPERATIONS
 } = {}) {
   const application = await resolveApplication({ workspaceRoot, selector });
   sourceCommit ??= resolveSourceCommit({ applicationRoot: application.root, environment });
@@ -94,6 +98,7 @@ export async function runApplicationWorkflow({
         operationId,
         events,
         ...(name === "deploy" ? { dryRun: Boolean(dryRun) } : {}),
+        ...(name.startsWith("migrate:") ? { target: migrationTarget, steps: migrationSteps } : {}),
       };
       await publishPlatformEvent(events, { type: "workflow.operation.started", source: "platform-orchestration", operationId, data: { workflow, stage, operation: name, applicationId: application.application.id } });
       await onEvent?.({ phase: "started", application, workflow, stage, operation: name, operationId, sourceCommit });

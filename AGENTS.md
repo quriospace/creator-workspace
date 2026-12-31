@@ -50,7 +50,7 @@ The `.github/workflows/run-command.yml` entry point handles PR comments and manu
 
 ## Security
 
-Dependency installation and workspace preparation must not receive deployment credentials. PR-comment resolution validates the commenter and rejects fork PRs before checkout. CW deployment credentials are explicitly mapped only to the CLI execution step after the selected GitHub Environment is approved; PR-controlled code can access those credentials, so Environment approval is a credential-release boundary, not a sandbox. Production is available only through manual dispatch from `main` and the protected Production Environment. The npm reusable workflow has no deployment credentials or GitHub Environment. Migrations are explicit plan/apply operations and are never run automatically.
+Dependency installation and workspace preparation must not receive deployment credentials. PR-comment resolution validates the commenter and rejects fork PRs before checkout. CW deployment credentials are explicitly mapped only to the CLI execution step after the selected GitHub Environment is approved; PR-controlled code can access those credentials, so Environment approval is a credential-release boundary, not a sandbox. Production is available only through manual dispatch from `main` and the protected Production Environment. The npm reusable workflow has no deployment credentials or GitHub Environment. Migration validate, status, plan and apply are explicit operations; apply is never run automatically. The migration engine is profile-independent; adapters own connection and environment policy.
 
 ## Commit discipline
 

@@ -39,12 +39,12 @@ cw build [--app <id-or-path> | --all] [--json] [--result-file <path>] [--env-fil
 cw test [--app <id-or-path> | --all] [--json] [--result-file <path>] [--env-file <path>] [--output-dir <path>]
 cw test:live --profile <preview|production> [--app <id-or-path>] [--json] [--result-file <path>] [--env-file <path>] [--output-dir <path>]
 cw deploy --profile <preview|production> [--app <id-or-path>] [--artifact <path>] [--dry-run] [--json] [--result-file <path>] [--env-file <path>] [--output-dir <path>]
-cw migrate <plan|apply> --profile <preview|production> [--app <id-or-path>] [--json] [--result-file <path>] [--env-file <path>] [--output-dir <path>]
+cw migrate <validate|status|plan|apply> [--app <id-or-path>] [--json] [--result-file <path>] [--env-file <path>] [--output-dir <path>]
 
 cw workflow deploy [--app <id-or-path>] [--profile <preview|production>]
   [--stage <prepare|deploy|verify|all>] [--artifact <path>] [--dry-run]
   [--json] [--result-file <path>] [--env-file <path>] [--output-dir <path>]
-cw workflow migrate <plan|apply> [--app <id-or-path>] [--profile <preview|production>]
+cw workflow migrate <validate|status|plan|apply> [--app <id-or-path>]
   [--json] [--result-file <path>] [--env-file <path>] [--output-dir <path>]
 ```
 
@@ -171,3 +171,17 @@ npm run deploy:idea-garden:dry-run
 ```
 
 The root `npm run validate` runs repository integration tests and then delegates to `cw validate workspaces`. It writes a combined JSON summary and Markdown report under `.output/workspace-runs/`. The platform CLI owns registry discovery, validation execution and check-level reporting; the root script remains a thin orchestrator.
+
+## Migration lifecycle
+
+Migration commands do not accept deployment profiles. The application declares the provider, source directory and optional connection environment variable (default `DATA_DATABASE_URL`). The caller supplies the intended connection; source validation is offline.
+
+```sh
+cw migrate validate --app idea-garden
+cw migrate status --app idea-garden
+cw migrate plan --app idea-garden --target 003_add_tags.sql --steps 2
+cw migrate apply --app idea-garden --steps 2
+cw workflow migrate validate --app idea-garden
+```
+
+Status and plan are read-only. Target and steps may be combined for plan and apply. Applied source is immutable; checksum or ledger ordering drift fails closed. Apply is explicit and never part of deployment. Workflow apply retains its pre-validation stage.
