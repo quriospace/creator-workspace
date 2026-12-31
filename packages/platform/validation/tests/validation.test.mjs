@@ -131,6 +131,6 @@ test("script checks use a restricted environment and isolate owner failures", as
 
 test("validation package exposes only supported coordination and workflow entry points", () => {
   assert.deepEqual(Object.keys(publicApi).sort(), [
-    "createValidationPlan", "runLiveValidation", "runValidation", "runValidationStage"
+    "createValidationPlan", "runLiveValidation", "runLocalValidation", "runValidation", "runValidationStage"
   ]);
 });
