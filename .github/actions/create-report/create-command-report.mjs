@@ -32,6 +32,61 @@ async function readResult(file) {
   }
 }
 
+function isRecord(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function validCount(value) {
+  return Number.isSafeInteger(value) && value >= 0;
+}
+
+function resultContractError(result, commandType, commandText) {
+  if (!isRecord(result)) return "structured result must be a JSON object";
+
+  if (commandType === "npm") {
+    if (result.command !== commandText) return "npm result command does not match the requested command";
+    if (!["success", "failure"].includes(result.status)) return "npm result status must be success or failure";
+    return null;
+  }
+
+  if (/^cw\\s+validate\\s+plan(?:\\s|$)/.test(commandText)) {
+    if (Object.hasOwn(result, "status")) return "validation plan must not contain an operation status";
+    if (!["packages", "apps", "workspaces"].includes(result.scope) ||
+        !["pre", "live"].includes(result.phase) ||
+        !Array.isArray(result.workspaces) || !Array.isArray(result.checks) ||
+        !isRecord(result.inventory) ||
+        !isRecord(result.inventory.checks) ||
+        !Array.isArray(result.inventory.checks.planned)) {
+      return "validation plan does not match the plan result contract";
+    }
+    return null;
+  }
+
+  if (!["success", "failure"].includes(result.status)) {
+    return "structured result status must be success or failure";
+  }
+
+  if (/^cw\\s+validate\\s+(?:packages|apps|workspaces)(?:\\s|$)/.test(commandText)) {
+    if (!["packages", "apps", "workspaces"].includes(result.scope) ||
+        !["pre", "live"].includes(result.phase) ||
+        !isRecord(result.counts) ||
+        !["passed", "failed", "blocked", "skipped"].every(key => validCount(result.counts[key])) ||
+        !Array.isArray(result.results) ||
+        !isRecord(result.inventory) ||
+        !isRecord(result.inventory.checks) ||
+        !Array.isArray(result.inventory.checks.planned) ||
+        !Array.isArray(result.inventory.checks.executed)) {
+      return "validation result does not match the execution result contract";
+    }
+  }
+
+  if (/^cw\\s+(?:apps|packages|workspaces)(?:\\s|$)/.test(commandText) && !Array.isArray(result.result)) {
+    return "discovery result must contain a result array";
+  }
+
+  return null;
+}
+
 export async function createCommandReport(environment = process.env) {
   const commandType = environment.COMMAND_TYPE;
   const commandText = environment.COMMAND_TEXT || "";
@@ -43,9 +98,10 @@ export async function createCommandReport(environment = process.env) {
   const upload = environment.UPLOAD_OUTCOME || "skipped";
   const resultRecord = await readResult(environment.RESULT_FILE);
   const result = resultRecord.value;
-  const resultError = resultRecord.error;
-  const resultUnavailable = execute === "success" && !result;
-  const resultFailed = result?.status === "failure" || result?.success === false;
+  const resultError = resultRecord.error ||
+    (execute === "success" ? resultContractError(result, commandType, commandText) : null);
+  const resultUnavailable = execute === "success" && resultError !== null;
+  const resultFailed = result?.status === "failure";
   const success = (commandType === "cw" || commandType === "npm") &&
     prepare === "success" && execute === "success" &&
     !resultUnavailable && !resultFailed;

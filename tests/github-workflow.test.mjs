@@ -198,8 +198,10 @@ test("one report contract describes both commands and links detailed validation 
   try {
     await writeFile(resultFile, JSON.stringify({
       scope: "packages",
+      phase: "pre",
       status: "success",
       counts: { passed: 3, failed: 0, blocked: 0, skipped: 0 },
+      results: [],
       inventory: {
         workspaces: { discovered: [{ id: "workspace" }], selected: [{ id: "workspace" }] },
         packages: {
@@ -261,6 +263,106 @@ test("npm command reports use the same structured result contract", async () => 
       RESULT_FILE: resultFile + ".missing", PREPARE_OUTCOME: "success", EXECUTE_OUTCOME: "success"
     });
     assert.equal(missing.success, false);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+
+test("common reports reject malformed structured results and unexpected statuses", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "invalid-command-report-"));
+  const resultFile = path.join(directory, "result.json");
+  const environment = {
+    COMMAND_TYPE: "npm",
+    COMMAND_TEXT: "npm run validate",
+    RESULT_FILE: resultFile,
+    PREPARE_OUTCOME: "success",
+    EXECUTE_OUTCOME: "success"
+  };
+  try {
+    for (const value of [null, [], "success", 7, {}, { command: "npm run validate" },
+      { command: "npm run validate", status: "passed" },
+      { command: "npm run validate", status: "unknown" }]) {
+      await writeFile(resultFile, JSON.stringify(value));
+      const report = await createCommandReport(environment);
+      assert.equal(report.success, false, JSON.stringify(value));
+      assert.match(report.resultError, /JSON object|status must be success or failure/);
+    }
+
+    await writeFile(resultFile, JSON.stringify({
+      command: "npm run validate", status: "success"
+    }));
+    assert.equal((await createCommandReport(environment)).success, true);
+
+    for (const status of ["passed", "complete", "unknown", null]) {
+      await writeFile(resultFile, JSON.stringify({
+        command: "npm run validate", status
+      }));
+      assert.equal((await createCommandReport(environment)).success, false);
+    }
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("common reports validate CW validation plans separately from execution results", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "validation-plan-report-"));
+  const resultFile = path.join(directory, "result.json");
+  const environment = {
+    COMMAND_TYPE: "cw",
+    COMMAND_TEXT: "cw validate plan",
+    RESULT_FILE: resultFile,
+    PREPARE_OUTCOME: "success",
+    EXECUTE_OUTCOME: "success",
+    DIAGNOSTICS_OUTCOME: "success"
+  };
+  try {
+    await writeFile(resultFile, JSON.stringify({
+      scope: "workspaces",
+      phase: "pre",
+      workspaces: [],
+      checks: [],
+      inventory: { checks: { planned: [] } }
+    }));
+    assert.equal((await createCommandReport(environment)).success, true);
+
+    for (const value of [null, [], {}, {
+      scope: "workspaces", phase: "pre", workspaces: [], checks: [],
+      inventory: { checks: { planned: "not-an-array" } }
+    }, {
+      scope: "workspaces", phase: "pre", status: "complete",
+      workspaces: [], checks: [], inventory: { checks: { planned: [] } }
+    }]) {
+      await writeFile(resultFile, JSON.stringify(value));
+      const report = await createCommandReport(environment);
+      assert.equal(report.success, false);
+      assert.ok(report.resultError);
+    }
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("common reports reject CW validation execution results outside their contract", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "invalid-validation-report-"));
+  const resultFile = path.join(directory, "result.json");
+  const environment = {
+    COMMAND_TYPE: "cw",
+    COMMAND_TEXT: "cw validate packages",
+    RESULT_FILE: resultFile,
+    PREPARE_OUTCOME: "success",
+    EXECUTE_OUTCOME: "success",
+    DIAGNOSTICS_OUTCOME: "success"
+  };
+  try {
+    for (const value of [
+      { scope: "packages", phase: "pre", status: "complete", counts: {}, results: [], inventory: { checks: { planned: [], executed: [] } } },
+      { scope: "packages", phase: "pre", status: "success", counts: { passed: -1, failed: 0, blocked: 0, skipped: 0 }, results: [], inventory: { checks: { planned: [], executed: [] } } },
+      { scope: "packages", phase: "pre", status: "success", counts: { passed: 0, failed: 0, blocked: 0, skipped: 0 }, results: {}, inventory: { checks: { planned: [], executed: [] } } }
+    ]) {
+      await writeFile(resultFile, JSON.stringify(value));
+      assert.equal((await createCommandReport(environment)).success, false);
+    }
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
