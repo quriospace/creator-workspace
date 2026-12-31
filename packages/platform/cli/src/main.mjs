@@ -12,7 +12,9 @@ import { runPackagesCommand } from "./commands/packages.mjs";
 import { runDiagnosticsCommand } from "./commands/diagnostics.mjs";
 import { runWorkspacesCommand } from "./commands/workspaces.mjs";
 import { runOperationCommand } from "./commands/operations.mjs";
-import { output, outputValidationSummary, relative, safeMessage, writeResult, renderPlatformEvent } from "./runtime.mjs";
+import {
+  output, outputValidationSummary, relative, safeMessage, writeResult, renderPlatformEvent
+} from "./runtime.mjs";
 import { createOperationResult } from "@creator-workspace/platform-contracts";
 import { createPlatformEventBus } from "@creator-workspace/platform-foundation";
 import { createPlatformObservability } from "@creator-workspace/platform-observability";
@@ -24,7 +26,9 @@ function normalizeCommandArguments(commandText, environment) {
   if (!["build", "test", "test:live", "deploy", "migrate", "workflow", "validate", "apps", "packages", "workspaces"].includes(parsed.command)) {
     throw new Error("Unsupported command for the GitHub command adapter.");
   }
-  if (parsed.options["result-file"]) throw new Error("--result-file is managed by the GitHub command adapter.");
+  if (parsed.options["result-file"]) {
+    throw new Error("--result-file is managed by the GitHub command adapter.");
+  }
   const profile = environment.CW_EXECUTION_PROFILE;
   if (profile && !["preview", "production"].includes(profile)) {
     throw new Error("CW_EXECUTION_PROFILE must be preview or production.");
@@ -110,7 +114,9 @@ async function runCommandLifecycle({ commandText, cwd, environment, outputDirect
     if (outcomes.prepare === "success") {
       outcomes.execute = invoke(["command", "execute", "--text", commandText], environment);
       const diagnosticsArgs = ["diagnostics", "verify", "--directory", outputDirectory];
-      if (environment.CW_DIAGNOSTICS_REPORT) diagnosticsArgs.push("--report", environment.CW_DIAGNOSTICS_REPORT);
+      if (environment.CW_DIAGNOSTICS_REPORT) {
+        diagnosticsArgs.push("--report", environment.CW_DIAGNOSTICS_REPORT);
+      }
       outcomes.diagnostics = invoke(diagnosticsArgs);
     }
   } finally {
@@ -157,7 +163,10 @@ async function closeCommandEvents(context) {
   } catch (error) { process.stderr.write("[cw] Command diagnostics cleanup failed: " + safeMessage(error) + "\n"); process.exitCode = 1; }
 }
 
-export async function runCli(argv = process.argv.slice(2), { cwd = process.cwd(), environment: baseEnvironment = process.env } = {}) {
+export async function runCli(
+  argv = process.argv.slice(2),
+  { cwd = process.cwd(), environment: baseEnvironment = process.env } = {}
+) {
   const startedAt = new Date().toISOString();
   const state = {
     operation: null,

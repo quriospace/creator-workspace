@@ -15,21 +15,39 @@ const COMMANDS = Object.freeze({
     resolve: { flags: ["json"], values: ["workspace"] }
   } },
   validate: { modes: {
-    packages: { flags: ["all", "json", "include-dependents"], values: ["package", "app", "workspace", "scope", "tag", "result-file", "env-file", "output-dir"] },
-    apps: { flags: ["all", "json", "include-dependents"], values: ["app", "package", "workspace", "scope", "tag", "result-file", "env-file", "output-dir"] },
-    workspaces: { flags: ["all", "json", "include-dependents"], values: ["workspace", "package", "app", "scope", "tag", "result-file", "env-file", "output-dir"] },
-    plan: { flags: ["all", "json", "include-dependents"], values: ["scope", "package", "app", "workspace", "tag", "result-file", "env-file", "output-dir"] }
+    packages: {
+      flags: ["all", "json", "include-dependents"],
+      values: ["package", "app", "workspace", "scope", "tag", "result-file", "env-file", "output-dir"]
+    },
+    apps: {
+      flags: ["all", "json", "include-dependents"],
+      values: ["app", "package", "workspace", "scope", "tag", "result-file", "env-file", "output-dir"]
+    },
+    workspaces: {
+      flags: ["all", "json", "include-dependents"],
+      values: ["workspace", "package", "app", "scope", "tag", "result-file", "env-file", "output-dir"]
+    },
+    plan: {
+      flags: ["all", "json", "include-dependents"],
+      values: ["scope", "package", "app", "workspace", "tag", "result-file", "env-file", "output-dir"]
+    }
   } },
   build: { flags: ["all", "json"], values: ["app", "result-file", "env-file", "output-dir"] },
   test: { flags: ["all", "json"], values: ["app", "result-file", "env-file", "output-dir"] },
   "test:live": { flags: ["json"], values: ["app", "profile", "result-file", "env-file", "output-dir"] },
-  deploy: { flags: ["dry-run", "json"], values: ["app", "profile", "artifact", "result-file", "env-file", "output-dir"] },
+  deploy: {
+    flags: ["dry-run", "json"],
+    values: ["app", "profile", "artifact", "result-file", "env-file", "output-dir"]
+  },
   migrate: { modes: {
     plan: { flags: ["json"], values: ["app", "profile", "result-file", "env-file", "output-dir"] },
     apply: { flags: ["json"], values: ["app", "profile", "result-file", "env-file", "output-dir"] }
   } },
   workflow: { modes: {
-    deploy: { flags: ["dry-run", "json"], values: ["app", "profile", "stage", "artifact", "result-file", "env-file", "output-dir"] },
+    deploy: {
+      flags: ["dry-run", "json"],
+      values: ["app", "profile", "stage", "artifact", "result-file", "env-file", "output-dir"]
+    },
     "migrate:plan": { flags: ["json"], values: ["app", "profile", "result-file", "env-file", "output-dir"] },
     "migrate:apply": { flags: ["json"], values: ["app", "profile", "result-file", "env-file", "output-dir"] }
   } }
@@ -70,7 +88,9 @@ function parseOptions(values, definition, command) {
     if (!item.startsWith("--")) throw new Error("Unexpected argument: " + item);
     const key = item.slice(2);
     if (Object.hasOwn(options, key)) throw new Error("Option --" + key + " may be specified only once.");
-    if (!flags.has(key) && !valueOptions.has(key)) throw new Error("Unsupported option for " + command + ": --" + key);
+    if (!flags.has(key) && !valueOptions.has(key)) {
+      throw new Error("Unsupported option for " + command + ": --" + key);
+    }
     if (flags.has(key)) { options[key] = true; continue; }
     const value = values[index + 1];
     if (!value || value.startsWith("--")) throw new Error("Option --" + key + " requires a value.");
@@ -102,7 +122,9 @@ export function parseArguments(argv) {
       throw new Error("--include-dependents is supported only for package validation.");
     }
   }
-  if (options.all && !["build", "test", "validate"].includes(command)) throw new Error("--all is supported only for build, test and validation.");
+  if (options.all && !["build", "test", "validate"].includes(command)) {
+    throw new Error("--all is supported only for build, test and validation.");
+  }
   if (options.all && options.app && command !== "validate") throw new Error("Use either --all or --app, not both.");
   return { command, mode, options };
 }

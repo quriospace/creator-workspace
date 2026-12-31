@@ -7,8 +7,22 @@ function tags(value) {
   return result;
 }
 
-export async function runValidationCommand({ mode, options, workspaceRoot, environment = process.env, events }) {
+export async function runValidationCommand({
+  mode, options, workspaceRoot, environment = process.env, events
+}) {
   const selectedTags = tags(options.tag);
-  if (mode === "plan") return createValidationPlan({ scope: options.scope || "workspaces", workspaceRoot, workspaceId: options.workspace, packageId: options.package, appId: options.app, tags: selectedTags, all: Boolean(options.all), includeDependents: Boolean(options["include-dependents"]) });
-  return runValidation({ scope: mode, workspaceRoot, workspaceId: options.workspace, packageId: options.package, appId: options.app, tags: selectedTags, all: Boolean(options.all), includeDependents: Boolean(options["include-dependents"]), environment: { ...environment }, events });
+  if (mode === "plan") {
+    return createValidationPlan({
+      scope: options.scope || "workspaces", workspaceRoot,
+      workspaceId: options.workspace, packageId: options.package, appId: options.app,
+      tags: selectedTags, all: Boolean(options.all),
+      includeDependents: Boolean(options["include-dependents"])
+    });
+  }
+  return runValidation({
+    scope: mode, workspaceRoot, workspaceId: options.workspace,
+    packageId: options.package, appId: options.app, tags: selectedTags,
+    all: Boolean(options.all), includeDependents: Boolean(options["include-dependents"]),
+    environment: { ...environment }, events
+  });
 }

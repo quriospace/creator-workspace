@@ -66,18 +66,23 @@ export async function discoverApplications({ workspaceRoot = process.cwd(), appl
 }
 
 /** Resolve an application ID or a path relative to any registered workspace. */
-export async function resolveApplication({ workspaceRoot = process.cwd(), selector, applications, applicationRoots, workspace } = {}) {
+export async function resolveApplication({
+  workspaceRoot = process.cwd(), selector, applications, applicationRoots, workspace
+} = {}) {
   const root = await realpath(path.resolve(workspace?.root || workspaceRoot));
   if (selector !== undefined && selector !== null && selector !== "") {
     if (typeof selector !== "string") throw new TypeError("Application selector must be a string.");
-    const looksLikePath = path.isAbsolute(selector) || path.win32.isAbsolute(selector) || selector.includes("/") || selector.includes("\\");
+    const looksLikePath = path.isAbsolute(selector) || path.win32.isAbsolute(selector) ||
+      selector.includes("/") || selector.includes("\\");
     if (looksLikePath) {
       const workspaces = await discoverWorkspaceRoots({ workspaceRoot: root, applicationRoots });
       for (const registeredWorkspace of workspaces) {
         const requested = path.resolve(registeredWorkspace.root, selector);
         const relative = path.relative(registeredWorkspace.root, requested);
         if (relative === ".." || relative.startsWith(".." + path.sep) || path.isAbsolute(relative)) continue;
-        const candidatePath = relative ? resolveWithin(registeredWorkspace.root, relative, "Application selector") : registeredWorkspace.root;
+        const candidatePath = relative
+          ? resolveWithin(registeredWorkspace.root, relative, "Application selector")
+          : registeredWorkspace.root;
         if (await isRealDirectory(candidatePath)) {
           const direct = await readCandidate(candidatePath);
           if (direct) {
@@ -104,6 +109,11 @@ export async function resolveApplication({ workspaceRoot = process.cwd(), select
   const discovered = applications || await discoverApplications({ workspaceRoot: root, applicationRoots, workspace });
   const available = workspace ? discovered.filter(app => app.workspaceRoot === workspace.root) : discovered;
   if (available.length === 1) return available[0];
-  if (!available.length) throw new Error("No Creator Workspace applications were discovered. Add an application contract or configure applications.roots/workspaces in the root package.json creatorWorkspace manifest.");
+  if (!available.length) {
+    throw new Error(
+      "No Creator Workspace applications were discovered. Add an application contract or configure " +
+      "applications.roots/workspaces in the root package.json creatorWorkspace manifest."
+    );
+  }
   throw new Error("Multiple applications were discovered. Select one with --app <id-or-path>.");
 }

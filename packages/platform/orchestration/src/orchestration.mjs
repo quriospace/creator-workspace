@@ -7,7 +7,10 @@ import { runMigrations } from "@creator-workspace/platform-migrations";
 import { publishPlatformEvent } from "@creator-workspace/platform-foundation";
 
 const OPERATIONS = Object.freeze({
-  "validation:pre": runValidationStage, deploy: deployApplication, "validation:live": runLiveValidation, "validation:post": options => runValidationStage({ ...options, phase: "post" }),
+  "validation:pre": runValidationStage,
+  deploy: deployApplication,
+  "validation:live": runLiveValidation,
+  "validation:post": options => runValidationStage({ ...options, phase: "post" }),
   "migrate:plan": options => runMigrations({ ...options, mode: "plan" }),
   "migrate:apply": options => runMigrations({ ...options, mode: "apply" })
 });
@@ -29,8 +32,21 @@ export function applyDeploymentUrl(environment, application, result) {
 }
 
 const WORKFLOWS = Object.freeze({
-  deploy: Object.freeze({ stages: Object.freeze({ prepare: Object.freeze(["validation:pre"]), deploy: Object.freeze(["deploy"]), verify: Object.freeze(["validation:live"]) }), order: Object.freeze(["prepare", "deploy", "verify"]) }),
-  migrate: Object.freeze({ stages: Object.freeze({ plan: Object.freeze(["migrate:plan"]), apply: Object.freeze(["validation:pre", "migrate:apply", "validation:post"]) }), order: Object.freeze(["plan", "apply"]) })
+  deploy: Object.freeze({
+    stages: Object.freeze({
+      prepare: Object.freeze(["validation:pre"]),
+      deploy: Object.freeze(["deploy"]),
+      verify: Object.freeze(["validation:live"])
+    }),
+    order: Object.freeze(["prepare", "deploy", "verify"])
+  }),
+  migrate: Object.freeze({
+    stages: Object.freeze({
+      plan: Object.freeze(["migrate:plan"]),
+      apply: Object.freeze(["validation:pre", "migrate:apply", "validation:post"])
+    }),
+    order: Object.freeze(["plan", "apply"])
+  })
 });
 
 export function planWorkflowStages({ workflow, stage = "all", operation, dryRun = false } = {}) {
@@ -60,12 +76,26 @@ export async function runApplicationWorkflow({
 } = {}) {
   const application = await resolveApplication({ workspaceRoot, selector });
   if (workflow === "migrate" && !application.contract.migrations) throw new Error("Selected application does not declare database migrations.");
-  const plan = planWorkflowStages({ workflow, stage, operation, dryRun }), results = [], operationEnvironment = { ...environment };
+  const plan = planWorkflowStages({ workflow, stage, operation, dryRun });
+  const results = [];
+  const operationEnvironment = { ...environment };
   await publishPlatformEvent(events, { type: "workflow.started", source: "platform-orchestration", data: { workflow, stage, dryRun: Boolean(dryRun), applicationId: application.application.id, operations: plan } });
   try {
     for (const name of plan) {
       const operationId = randomUUID();
-      const options = { applicationDirectory: application.root, applicationId: application.application.id, workspaceRoot, profile, artifactDirectory: resolveWorkflowArtifactDirectory(application.root, artifactDirectory) || application.artifactDirectory, environment: operationEnvironment, sourceCommit, operationId, events, ...(name === "deploy" ? { dryRun: Boolean(dryRun) } : {}), ...(name === "validation:post" ? { phase: "post" } : {}) };
+      const options = {
+        applicationDirectory: application.root,
+        applicationId: application.application.id,
+        workspaceRoot,
+        profile,
+        artifactDirectory: resolveWorkflowArtifactDirectory(application.root, artifactDirectory) || application.artifactDirectory,
+        environment: operationEnvironment,
+        sourceCommit,
+        operationId,
+        events,
+        ...(name === "deploy" ? { dryRun: Boolean(dryRun) } : {}),
+        ...(name === "validation:post" ? { phase: "post" } : {})
+      };
       await publishPlatformEvent(events, { type: "workflow.operation.started", source: "platform-orchestration", operationId, data: { workflow, stage, operation: name, applicationId: application.application.id } });
       await onEvent?.({ phase: "started", application, workflow, stage, operation: name, operationId });
       try {

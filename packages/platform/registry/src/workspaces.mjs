@@ -111,7 +111,10 @@ export async function discoverWorkspaceRoots({ workspaceRoot = process.cwd(), bo
 }
 
 export async function discoverWorkspaces({ workspaceRoot = process.cwd() } = {}) {
-  const roots = await discoverWorkspaceRoots({ workspaceRoot }), primary = await realpath(path.resolve(workspaceRoot)), workspaces = [], ids = new Set();
+  const roots = await discoverWorkspaceRoots({ workspaceRoot });
+  const primary = await realpath(path.resolve(workspaceRoot));
+  const workspaces = [];
+  const ids = new Set();
   for (const item of roots) {
     const manifestPath = path.join(item.root, "package.json");
     let manifest;
@@ -122,7 +125,11 @@ export async function discoverWorkspaces({ workspaceRoot = process.cwd() } = {})
     const id = manifest.name || path.basename(item.root);
     if (ids.has(id)) throw new Error("Duplicate workspace ID discovered: " + id);
     ids.add(id);
-    workspaces.push(Object.freeze({ ...item, id, name: id, workspacePath: path.relative(primary, item.root) || ".", contract }));
+    workspaces.push(Object.freeze({
+      ...item, id, name: id,
+      workspacePath: path.relative(primary, item.root) || ".",
+      contract
+    }));
   }
   return Object.freeze(workspaces);
 }
@@ -130,12 +137,16 @@ export async function discoverWorkspaces({ workspaceRoot = process.cwd() } = {})
 export async function resolveWorkspace({ workspaceRoot = process.cwd(), selector, workspaces } = {}) {
   const available = workspaces || await discoverWorkspaces({ workspaceRoot });
   if (selector === undefined || selector === null || selector === "") {
-    const primary = await realpath(path.resolve(workspaceRoot)), current = available.find(item => item.root === primary);
+    const primary = await realpath(path.resolve(workspaceRoot));
+    const current = available.find(item => item.root === primary);
     if (current) return current;
     if (available.length === 1) return available[0];
     throw new Error("Multiple workspaces are registered. Select one with --workspace <name-or-path>.");
   }
-  const match = available.find(item => item.id === selector || item.name === selector || path.basename(item.root) === selector || item.workspacePath === selector);
+  const match = available.find(item =>
+    item.id === selector || item.name === selector ||
+    path.basename(item.root) === selector || item.workspacePath === selector
+  );
   if (!match) throw new Error("No registered workspace matches --workspace " + selector + ".");
   return match;
 }
