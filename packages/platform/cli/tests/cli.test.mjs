@@ -596,6 +596,7 @@ test("command preparation does not load environment files", async () => {
       "cw deploy --app idea-garden --env-file " + envFile
     ], { cwd: workspaceRoot, environment: { PATH: process.env.PATH || "" } });
   } finally {
+    process.exitCode = previous;
     await rm(directory, { recursive: true, force: true });
   }
 });
