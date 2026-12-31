@@ -20,7 +20,7 @@ import { createOperationResult } from "@creator-workspace/platform-contracts";
 import { createPlatformEventBus } from "@creator-workspace/platform-foundation";
 import { createPlatformObservability } from "@creator-workspace/platform-observability";
 import { appendOperationEvent } from "./operation-journal.mjs";
-import { createRestrictedSubprocessEnvironment } from "./subprocess-environment.mjs";
+
 
 function shouldLoadEnvironment(parsed, baseEnvironment) {
   if (parsed.options["env-file"] || parsed.options["env-file-if-present"] || baseEnvironment.CW_ENV_FILE) {
