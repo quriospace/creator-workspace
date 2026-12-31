@@ -12,6 +12,11 @@ import { runLiveTests } from "./live-tests.mjs";
 const ID = /^[a-z][a-z0-9-]*$/;
 const PHASES = new Set(["pre", "live"]);
 const SAFE_ENVIRONMENT = ["PATH", "HOME", "SystemRoot", "TEMP", "TMP", "TMPDIR", "NODE_ENV", "CI", "GITHUB_ACTIONS"];
+const PLAN_OWNERS = new WeakMap();
+
+function ownerKey(scope, workspaceId, ownerPath) {
+  return workspaceId + ":" + scope + ":" + ownerPath;
+}
 
 export function parseValidationChecks(manifest, relative = "package.json") {
   const declared = manifest.creatorWorkspaceValidation;
@@ -117,8 +122,12 @@ export async function createValidationPlan({ scope = "workspaces", workspaceRoot
   const workspaces = await discoverWorkspaces({ workspaceRoot });
   const owners = scope === "workspaces" ? (workspaceId ? [await resolveWorkspace({ workspaceRoot, selector: workspaceId, workspaces })] : workspaces) : [await resolveWorkspace({ workspaceRoot, selector: workspaceId, workspaces })];
   const checks = [];
+  const resolvedOwners = new Map();
   for (const workspace of owners) {
-    if (scope === "workspaces") checks.push({ scope, workspaceId: workspace.id, ownerId: workspace.id, ownerPath: workspace.workspacePath, checkId: "workspace-contract", executor: "contract", required: true });
+    if (scope === "workspaces") {
+      resolvedOwners.set(ownerKey("workspaces", workspace.id, workspace.workspacePath), workspace);
+      checks.push({ scope, workspaceId: workspace.id, ownerId: workspace.id, ownerPath: workspace.workspacePath, checkId: "workspace-contract", executor: "contract", required: true });
+    }
     if ((scope === "packages" || scope === "workspaces") && phase === "pre") {
       let packages;
       try { packages = await discoverPackages({ workspaceRoot: workspace.root }); }
@@ -127,6 +136,7 @@ export async function createValidationPlan({ scope = "workspaces", workspaceRoot
         checks.push({ scope: "packages", workspaceId: workspace.id, ownerId: workspace.id, ownerPath: workspace.workspacePath, checkId: "package-discovery", status: "failed", diagnostic: error?.message || String(error) });
       }
       for (const owner of packages ? selectPackages(packages, { packageId }) : []) {
+        resolvedOwners.set(ownerKey("packages", workspace.id, owner.relative), owner);
         try {
           for (const check of selectValidationChecks({ validation: parseValidationChecks(owner.manifest, owner.relative) }, { tags, all })) checks.push({ scope: "packages", workspaceId: workspace.id, ownerId: owner.id, ownerPath: owner.relative, checkId: check.id, executor: "script", script: check.script, required: check.required, tags: check.tags });
         } catch (error) {
@@ -136,9 +146,12 @@ export async function createValidationPlan({ scope = "workspaces", workspaceRoot
     }
     if (scope === "apps" || scope === "workspaces") {
       try {
-        const apps = await discoverApplications({ workspace });
-        for (const app of (appId ? [await resolveApplication({ workspace, selector: appId })] : apps)) {
+        const apps = appId
+          ? [await resolveApplication({ workspace, selector: appId })]
+          : await discoverApplications({ workspace });
+        for (const app of apps) {
           const ownerPath = path.relative(workspace.root, app.root).split(path.sep).join("/");
+          resolvedOwners.set(ownerKey("apps", workspace.id, ownerPath), app);
           for (const check of appChecks(phase, includeBuild)) {
             checks.push({ scope: "apps", workspaceId: workspace.id, ownerId: app.application.id, ownerPath, checkId: check.id, executor: check.executor, required: check.required, phase: check.phase });
           }
@@ -154,27 +167,9 @@ export async function createValidationPlan({ scope = "workspaces", workspaceRoot
       }
     }
   }
-  return Object.freeze({ scope, phase, workspaces: owners.map(item => ({ id: item.id, name: item.name, path: item.workspacePath })), checks: Object.freeze(checks) });
-}
-
-async function resolveExecutionOwners(plan, workspaceRoot) {
-  const owners = new Map();
-  for (const selectedWorkspace of plan.workspaces) {
-    const workspace = await resolveWorkspace({ workspaceRoot, selector: selectedWorkspace.id });
-    owners.set(workspace.id + ":workspaces:" + workspace.workspacePath, workspace);
-    try {
-      const packages = await discoverPackages({ workspaceRoot: workspace.root });
-      for (const record of packages) owners.set(workspace.id + ":packages:" + record.relative, record);
-    } catch {}
-    try {
-      const applications = await discoverApplications({ workspace });
-      for (const app of applications) {
-        const relative = path.relative(workspace.root, app.root).split(path.sep).join("/");
-        owners.set(workspace.id + ":apps:" + relative, app);
-      }
-    } catch {}
-  }
-  return owners;
+  const plan = Object.freeze({ scope, phase, workspaces: owners.map(item => ({ id: item.id, name: item.name, path: item.workspacePath })), checks: Object.freeze(checks) });
+  PLAN_OWNERS.set(plan, resolvedOwners);
+  return plan;
 }
 
 export async function runValidation({
@@ -186,7 +181,7 @@ export async function runValidation({
   const plan = await createValidationPlan({
     scope, workspaceRoot, workspaceId, packageId, appId, tags, all, phase, includeBuild
   });
-  const owners = await resolveExecutionOwners(plan, workspaceRoot);
+  const owners = PLAN_OWNERS.get(plan) || new Map();
   const results = [];
   for (const check of plan.checks) {
     if (check.status === "failed") {
@@ -197,7 +192,7 @@ export async function runValidation({
       await recordResult(results, { ...check, status: "passed" }, events);
       continue;
     }
-    const owner = owners.get(check.workspaceId + ":" + check.scope + ":" + check.ownerPath);
+    const owner = owners.get(ownerKey(check.scope, check.workspaceId, check.ownerPath));
     if (!owner) {
       await recordResult(results, {
         ...check,
@@ -254,10 +249,12 @@ export async function runValidation({
       ...summarize(results)
     };
   }
-  const selected = [...new Set([...owners.entries()]
-    .filter(([key, owner]) => key.startsWith(plan.workspaces[0]?.id + ":" + scope + ":") &&
-      (!packageId || owner.id === packageId) &&
-      (!appId || owner.application?.id === appId))
-    .map(([, owner]) => scope === "apps" ? owner.application.id : owner.id))];
+  const selected = scope === "apps"
+    ? [...new Set(plan.checks
+      .filter(check => check.scope === "apps" && check.checkId !== "app-discovery")
+      .map(check => check.ownerId))]
+    : [...new Set([...owners.entries()]
+      .filter(([key]) => key.startsWith(plan.workspaces[0]?.id + ":" + scope + ":"))
+      .map(([, owner]) => owner.id))];
   return { scope, phase, workspace: plan.workspaces[0]?.name, selected, ...summarize(results) };
 }

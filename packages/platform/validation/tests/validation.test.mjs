@@ -4,6 +4,7 @@ import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { runValidation, createValidationPlan, parseValidationChecks, selectValidationChecks } from "../src/validation.mjs";
+import * as publicApi from "../src/index.mjs";
 
 test("infers scripts.test as required unit tests without a user-declared executor", () => {
   assert.deepEqual(parseValidationChecks({ scripts: { test: "node --test" } }), [
@@ -66,6 +67,15 @@ test("application validation plans contain only executable pre and live checks",
       ({ scope, workspaceId, ownerId, ownerPath, checkId, executor, required, phase, script, tags }))
   );
   assert.deepEqual(execution.results.map(check => check.status), ["passed", "passed"]);
+  assert.deepEqual(execution.selected, ["idea-garden"]);
+  const pathExecution = await runValidation({
+    scope: "apps", workspaceRoot, appId: "packages/apps/idea-garden", phase: "pre", includeBuild: false,
+    environment: { PATH: "/safe/bin", HOME: "/safe/home" },
+    runner: () => ({ status: 0, stdout: "", stderr: "" })
+  });
+  assert.deepEqual(pathExecution.selected, ["idea-garden"]);
+  assert.deepEqual(pathExecution.results.map(check => check.checkId), ["application-contract", "unit-tests"]);
+  assert.deepEqual(pathExecution.results.map(check => check.status), ["passed", "passed"]);
   assert.deepEqual(live.checks.map(check => check.checkId), ["live-tests"]);
   await assert.rejects(createValidationPlan({ scope: "apps", workspaceRoot, appId: "idea-garden", phase: "post" }), /phase must be pre/);
 });
@@ -117,4 +127,10 @@ test("script checks use a restricted environment and isolate owner failures", as
   } finally {
     await rm(root, { recursive: true, force: true });
   }
+});
+
+test("validation package exposes only supported coordination and workflow entry points", () => {
+  assert.deepEqual(Object.keys(publicApi).sort(), [
+    "createValidationPlan", "runLiveValidation", "runValidation", "runValidationStage"
+  ]);
 });

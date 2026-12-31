@@ -1,6 +1,6 @@
 # Platform validation
 
-This package is the only validation policy, coordination and execution entry point. It owns declaration parsing, conventional check inference, selection, script and live-test execution, check events and aggregate reporting.
+This package is the only validation policy, coordination and execution entry point. Its supported API is `createValidationPlan` and `runValidation` for direct planning/execution, plus `runValidationStage` and `runLiveValidation` for orchestration lifecycle boundaries. Declaration parsing and check selection are internal implementation details, not public package APIs.
 
 Check types:
 - `script`: an owner-declared optional or required `package.json` script check. Tags apply only to these declared script checks.
