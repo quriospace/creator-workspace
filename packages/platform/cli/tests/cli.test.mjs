@@ -289,7 +289,7 @@ test("targeting a package with scripts.test runs inferred unit tests without opt
       cwd: workspaceRoot,
       environment: { PATH: process.env.PATH, HOME: process.env.HOME }
     });
-    assert.equal(process.exitCode, 0);
+    assert.equal(process.exitCode, previous);
     const result = JSON.parse(await readFile(resultFile, "utf8"));
     assert.equal(result.status, "success");
     assert.deepEqual(result.selected, ["@example/package"]);
