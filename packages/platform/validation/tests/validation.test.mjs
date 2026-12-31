@@ -19,7 +19,7 @@ test("validates executor, phase, tags and optional-check policy", () => {
   assert.deepEqual(selectValidationChecks({ validation: checks }, { phase: "post", tags: ["browser"] }).map(x => x.id), ["browser-tests", "audit"]);
   assert.throws(() => parseValidationChecks({ scripts: { test: "x", other: "y" }, creatorWorkspaceValidation: { checks: [{ id: "bad", script: "other", required: true, executor: "shell" }] } }), /script executor/);
   assert.throws(() => parseValidationChecks({ scripts: { test: "x" }, creatorWorkspaceValidation: { checks: [{ id: "unit-tests", script: "test", required: false, tags: ["optional"] }] } }), /unit-tests is reserved/);
-  assert.throws(() => parseValidationChecks({ scripts: { test: "x", verify: "y" }, creatorWorkspaceValidation: { checks: [{ id: "custom-tests", script: "verify", required: true }] } }), /unit-tests is reserved/);
+  assert.throws(() => parseValidationChecks({ scripts: { test: "x", verify: "y" }, creatorWorkspaceValidation: { checks: [{ id: "unit-tests", script: "verify", required: true }] } }), /unit-tests is reserved/);
   assert.throws(() => parseValidationChecks({ scripts: {}, creatorWorkspaceValidation: { checks: [{ id: "missing", script: "none", required: true }] } }), /existing script/);
 });
 
@@ -58,6 +58,8 @@ test("script checks use a restricted environment and isolate owner failures", as
         creatorWorkspaceValidation: { checks: [{ id: "verify", script: "verify", required: false, tags: ["extended"] }] }
       }));
     }
+    const plan = await createValidationPlan({ scope: "packages", workspaceRoot: root, tags: ["extended"] });
+    assert.deepEqual(plan.checks.map(check => check.checkId || check.id), ["package-contract", "verify", "package-contract", "verify"]);
     const calls = [];
     const result = await runValidation({
       scope: "packages", workspaceRoot: root, tags: ["extended"],
@@ -69,8 +71,9 @@ test("script checks use a restricted environment and isolate owner failures", as
       }
     });
     assert.equal(result.status, "failure");
+    assert.deepEqual(result.results.map(item => item.checkId), plan.checks.map(check => check.checkId || check.id));
     assert.deepEqual(result.results.map(item => item.ownerId), ["@fixture/a-package", "@fixture/b-package"]);
-    assert.deepEqual(result.results.map(item => item.status), ["passed", "failed", "passed", "failed"]);
+    assert.deepEqual(result.results.map(item => item.status), ["passed", "failed", "passed", "passed"]);
     assert.equal(calls.length, 2);
     for (const environment of calls) {
       assert.equal(environment.CLOUDFLARE_API_TOKEN, undefined);

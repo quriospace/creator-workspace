@@ -1,6 +1,5 @@
 import path from "node:path";
 import { lstat, readFile, readdir } from "node:fs/promises";
-import { validatePackageManifest } from "@creator-workspace/platform-contracts";
 
 async function packageManifestFiles(directory) {
   let entries;
@@ -28,8 +27,11 @@ export async function discoverPackages({ workspaceRoot = process.cwd() } = {}) {
     let manifest;
     try { manifest = JSON.parse(await readFile(file, "utf8")); }
     catch (error) { throw new Error(relative + ": invalid package.json: " + error.message); }
-    try { validatePackageManifest(manifest); }
-    catch (error) { throw new Error(relative + ": " + error.message); }
+    if (!manifest || typeof manifest !== "object" || Array.isArray(manifest) ||
+        typeof manifest.name !== "string" || !manifest.name.trim() ||
+        typeof manifest.version !== "string" || !manifest.version.trim()) {
+      throw new Error(relative + ": package.json must declare package name and version.");
+    }
     const entityType = manifest.creatorWorkspaceApp ? "app" : "package";
     const record = Object.freeze({ dir: directory, relative, manifest, id: manifest.name, entityType });
     if (ids.has(record.id)) throw new Error("Duplicate package ID discovered: " + record.id);
