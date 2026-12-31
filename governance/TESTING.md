@@ -22,7 +22,7 @@ A validation plan and its execution result expose the same inventory:
 - **Discovered** records describe what the registry found.
 - **Selected** records describe what matched the requested scope and selectors.
 - **Eligible** records describe what is allowed to participate under validation policy.
-- **Excluded** records include the reason a discovered target was not eligible, including packages that have not opted in.
+- **Excluded** records include the reason a discovered target was not eligible; a package is not excluded merely because it lacks `creatorWorkspaceValidation`.
 - **Planned** checks describe the checks that the plan selected.
 - **Executed** checks describe the checks actually invoked or contract-validated.
 

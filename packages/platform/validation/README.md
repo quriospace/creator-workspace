@@ -11,7 +11,7 @@ Package discovery enforces npm package identity and complete semantic-version sy
 
 ## Plan and result inventory
 
-Plans and execution results include an inventory of discovered and selected workspaces, packages and applications. Package records distinguish selection from validation eligibility; packages without the explicit opt-in declaration are retained in the discovered/selected inventory with an exclusion reason rather than disappearing from bulk validation output. Application and workspace records retain their IDs and relative paths.
+Plans and execution results include an inventory of discovered and selected workspaces, packages and applications. Package records distinguish discovery, selection and eligibility. Packages with `scripts.test` automatically receive the required `unit-tests` check; packages without that script remain discoverable and do not receive synthetic empty validation results. Application and workspace records retain their IDs and relative paths.
 
 The inventory's `checks.planned` collection describes the checks selected by the plan. Execution results add `checks.executed`, while the per-check results retain owner path, executor, script or native phase, requiredness, tags, outcome, diagnostic and timing/exit information where available. Plan mode returns the same inventory and planned checks with an empty executed collection. The CLI summary is a presentation of this result; it does not rediscover or reinterpret validation state.
 
