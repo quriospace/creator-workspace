@@ -24,7 +24,7 @@ cw workspaces resolve --workspace <workspace-id> [--json]
 cw workspaces prepare
 
 cw validate packages [--package <package-id>] [--workspace <workspace-id>]
-  [--tag <tag[,tag...]>] [--all] [--include-dependents] [--env-file <path>]
+  [--tag <tag[,tag...]>] [--all] [--env-file <path>]
   [--json] [--result-file <path>] [--output-dir <path>]
 cw validate apps [--app <app-id-or-path>] [--workspace <workspace-id>]
   [--tag <tag[,tag...]>] [--all] [--env-file <path>]
@@ -75,7 +75,7 @@ cw validate plan
 cw validate plan --scope apps --tag live,preview
 ```
 
-Package-targeted validation selects only the requested package by default. Use `--include-dependents` to also validate packages that transitively depend on it. Application and workspace selectors resolve through the same registry used by the operational CLI. A workspace selector matches its root package name, directory name or registered relative path.
+Package-targeted validation selects only the requested package. Dependent-package expansion is not part of the validation CLI. Application and workspace selectors resolve through the same registry used by the operational CLI. A workspace selector matches its root package name, directory name or registered relative path.
 
 ## Declaring checks
 

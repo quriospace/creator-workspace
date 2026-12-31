@@ -16,19 +16,19 @@ const COMMANDS = Object.freeze({
   } },
   validate: { modes: {
     packages: {
-      flags: ["all", "json", "include-dependents"],
+      flags: ["all", "json"],
       values: ["package", "app", "workspace", "scope", "tag", "result-file", "env-file", "output-dir"]
     },
     apps: {
-      flags: ["all", "json", "include-dependents"],
+      flags: ["all", "json"],
       values: ["app", "package", "workspace", "scope", "tag", "result-file", "env-file", "output-dir"]
     },
     workspaces: {
-      flags: ["all", "json", "include-dependents"],
+      flags: ["all", "json"],
       values: ["workspace", "package", "app", "scope", "tag", "result-file", "env-file", "output-dir"]
     },
     plan: {
-      flags: ["all", "json", "include-dependents"],
+      flags: ["all", "json"],
       values: ["scope", "package", "app", "workspace", "tag", "result-file", "env-file", "output-dir"]
     }
   } },
@@ -118,9 +118,6 @@ export function parseArguments(argv) {
     if (mode === "plan" && options.package && (options.scope || "workspaces") !== "packages") throw new Error("--package requires --scope packages in a validation plan.");
     if (mode === "plan" && options.app && (options.scope || "workspaces") !== "apps") throw new Error("--app requires --scope apps in a validation plan.");
     if (mode === "plan" && options.package && options.app) throw new Error("A validation plan accepts one entity selector.");
-    if (options["include-dependents"] && !(mode === "packages" || (mode === "plan" && (options.scope || "workspaces") === "packages"))) {
-      throw new Error("--include-dependents is supported only for package validation.");
-    }
   }
   if (options.all && !["build", "test", "validate"].includes(command)) {
     throw new Error("--all is supported only for build, test and validation.");

@@ -25,12 +25,10 @@ test("all ordinary packages are validated without requiring an opt-in declaratio
   }
 });
 
-test("package targeting selects only the requested package unless dependents are explicitly included", () => {
+test("package targeting selects exactly the requested package", () => {
   const selected = selectPackages(items, { packageId: "@creator-workspace/platform-contracts" });
   assert.deepEqual(selected.map(record => record.id), ["@creator-workspace/platform-contracts"]);
   assert.ok(selected.every(record => record.entityType === "package"));
-  const expanded = selectPackages(items, { packageId: "@creator-workspace/platform-contracts", includeDependents: true });
-  assert.ok(expanded.length >= selected.length);
 });
 
 test("registry returns manifest declarations without interpreting validation policy", () => {
@@ -63,5 +61,26 @@ test("registry leaves validation declaration validation to platform-validation",
     const [record] = await discoverPackages({ workspaceRoot: root });
     assert.deepEqual(record.manifest.creatorWorkspaceValidation, declaration);
     assert.equal("validation" in record, false);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test("package discovery enforces complete semantic-version syntax", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "cw-package-semver-"));
+  const versions = ["1.2.3", "0.0.0", "1.2.3-alpha.1", "1.2.3+build.01", "1.2.3-rc.1+build.7"];
+  const invalid = ["01.2.3", "1.02.3", "1.2.03", "1.2", "1.2.3-", "1.2.3+", "1.2.3-01", "v1.2.3"];
+  try {
+    for (let i = 0; i < versions.length; i += 1) {
+      const directory = path.join(root, "packages", "valid-" + i);
+      await mkdir(directory, { recursive: true });
+      await writeFile(path.join(directory, "package.json"), JSON.stringify({ name: "@example/valid-" + i, version: versions[i] }));
+    }
+    assert.equal((await discoverPackages({ workspaceRoot: root })).length, versions.length);
+    for (const version of invalid) {
+      const directory = path.join(root, "packages", "invalid");
+      await rm(directory, { recursive: true, force: true });
+      await mkdir(directory, { recursive: true });
+      await writeFile(path.join(directory, "package.json"), JSON.stringify({ name: "@example/invalid", version }));
+      await assert.rejects(discoverPackages({ workspaceRoot: root }), /valid npm package name and semantic version/, version);
+    }
   } finally { await rm(root, { recursive: true, force: true }); }
 });

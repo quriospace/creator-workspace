@@ -6,10 +6,9 @@ import { createPlatformEventBus } from "@creator-workspace/platform-foundation";
 
 const workspaceRoot = path.resolve(import.meta.dirname, "../../../..");
 
-test("package plan includes automatic contracts and required declared checks", async () => {
+test("package plan includes executable required declared checks", async () => {
   const plan = await createValidationPlan({ scope: "packages", workspaceRoot });
   assert.equal(plan.scope, "packages");
-  assert.ok(plan.checks.some(item => item.checkId === "package-contract"));
   assert.ok(plan.checks.some(item => item.id === "unit-tests" && item.required === true));
   assert.ok(!plan.checks.some(item => item.scope === "apps"));
 });
@@ -27,7 +26,7 @@ test("default package validation runs required checks for all packages with a sa
   });
   assert.equal(result.status, "success");
   assert.ok(result.selected.length >= 18);
-  assert.ok(calls.length >= result.selected.length);
+  assert.ok(calls.length > 0);
   assert.ok(received.some(event => event.type === "validation.check.output" && event.data.stream === "stdout"));
   assert.ok(received.some(event => event.type === "validation.check.completed"));
   for (const call of calls) {
@@ -39,7 +38,7 @@ test("default package validation runs required checks for all packages with a sa
   events.close();
 });
 
-test("package targeting selects only one package unless dependents are explicitly requested", async () => {
+test("package targeting selects exactly one package", async () => {
   const calls = [];
   const result = await runValidation({
     scope: "packages", workspaceRoot, packageId: "@creator-workspace/platform-contracts",
@@ -47,11 +46,6 @@ test("package targeting selects only one package unless dependents are explicitl
   });
   assert.deepEqual(result.selected, ["@creator-workspace/platform-contracts"]);
   assert.ok(calls.length > 0);
-  const expanded = await runValidation({
-    scope: "packages", workspaceRoot, packageId: "@creator-workspace/platform-contracts", includeDependents: true,
-    runner: () => ({ status: 0, stdout: "", stderr: "" })
-  });
-  assert.ok(expanded.selected.length >= result.selected.length);
 });
 
 test("app plan composes inferred unit tests and builds with explicitly tagged live checks", async () => {

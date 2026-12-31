@@ -2,24 +2,24 @@
 
 ## One validation authority
 
-All package, application and workspace validation is planned and coordinated by `@creator-workspace/platform-validation`. Registry discovers and resolves records but returns raw manifests without interpreting check declarations.
+All package, application and workspace validation is coordinated by `@creator-workspace/platform-validation`. Registry discovers and resolves records but returns raw manifests without interpreting check declarations.
 
-- A conventional `scripts.test` is inherently inferred as the required `unit-tests` check; declarations using either the `unit-tests` ID or the `test` script are rejected.
-- Other script checks are declared in `creatorWorkspaceValidation.checks` with `id`, `script`, `required`, optional `tags`, and optional `phase`.
-- Check phases are `pre` (default), `post`, or `both`. Optional checks require tags and are selected only when requested or when `--all` is used.
-- Workspace, package and application contracts are represented as required contract checks. Workspace contracts validate graph/application-root declarations; package contracts validate npm manifest identity, semantic version, scripts and dependency maps; application contracts validate the Creator Workspace app v2 contract and its referenced paths. These are distinct guarantees, not interchangeable schemas.
-- Application build checks are native pre-checks. Profile-specific live tests are a native live check.
-- Every validation script receives the same allowlisted environment, independent of required/optional status. Npm user and global config are isolated from the runner configuration.
-- Workspace-owned script checks are intentionally unsupported: workspaces own graph and application-root configuration, while package and app owners declare executable checks. Workspace validation composes the workspace contract with package and app validation.
-- Script/native check failures are isolated per owner; independent checks continue, and any failure keeps the aggregate result failed. Plans share declaration selection and native application check definitions with execution.
-- Platform validation dispatches script, contract, build and live-test executors and owns check events and aggregate results.
+- A conventional `scripts.test` is inferred as the required `unit-tests` check; declarations cannot redefine it.
+- Other script checks are declared in `creatorWorkspaceValidation.checks` with only `id`, `script`, `required`, and optional `tags`. The executor is always the script executor; phases are not user-configurable.
+- Optional checks require tags and are selected only when requested or when `--all` is used.
+- Package discovery validates npm package names and complete semantic versions. There is no separate package-contract execution result for manifest fields already consumed by npm. Workspace and application contracts remain registry-owned and are validated during discovery.
+- Application build checks are native pre-checks. Profile-specific live tests are native live checks.
+- Every validation script receives the same allowlisted environment, independent of required/optional status. Npm user and global config are isolated from runner configuration.
+- Workspace-owned script checks are intentionally unsupported: workspaces own graph and application-root configuration, while package and app owners declare executable checks. Workspace validation composes workspace, package and app validation.
+- Script/native check failures are isolated per owner; independent checks continue, and any failure keeps the aggregate result failed. Plans share declaration selection and native application check definitions with execution, including declaration errors.
+- Platform validation dispatches script, build and live-test executors and owns check events and aggregate results.
 - Workflow orchestration sequences operational stages; it does not own validation rules or check execution.
 
 ## Workflow validation
 
-Deployment runs pre-validation (including build), deployment, then live validation against the HTTPS URL returned by deployment. Dry runs do not perform live verification.
+Deployment runs pre-validation (including the application contract and build), deployment, then live validation against the HTTPS URL returned by deployment. Dry runs do not perform live verification.
 
-Migration plan is read-only. Migration apply runs pre-validation, migration, and post-validation. Post-validation runs checks declared for `post` or `both`. A post-validation failure does not imply rollback.
+Migration plan is read-only. Migration apply runs pre-validation and then applies migrations. There is no post-validation stage because no independent post-migration guarantee is currently defined; the migration executor validates its ledger, source ordering and checksums while applying.
 
 ## Verification
 
@@ -34,4 +34,4 @@ npm test
 npm run validate:workspace
 ```
 
-Record the exact commit and GitHub Actions evidence for verification. A prior commit's green run does not verify a newer head.
+Record the exact commit and GitHub Actions evidence for verification.

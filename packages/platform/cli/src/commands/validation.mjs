@@ -15,14 +15,13 @@ export async function runValidationCommand({
     return createValidationPlan({
       scope: options.scope || "workspaces", workspaceRoot,
       workspaceId: options.workspace, packageId: options.package, appId: options.app,
-      tags: selectedTags, all: Boolean(options.all),
-      includeDependents: Boolean(options["include-dependents"])
+      tags: selectedTags, all: Boolean(options.all)
     });
   }
   return runValidation({
     scope: mode, workspaceRoot, workspaceId: options.workspace,
     packageId: options.package, appId: options.app, tags: selectedTags,
-    all: Boolean(options.all), includeDependents: Boolean(options["include-dependents"]),
+    all: Boolean(options.all),
     environment: { ...environment }, events
   });
 }

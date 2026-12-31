@@ -17,15 +17,14 @@ The conventional `scripts.test` is inherently understood as the required `unit-t
 {
   "creatorWorkspaceValidation": {
     "checks": [
-      { "id": "lint", "script": "lint", "required": true, "phase": "pre" },
-      { "id": "browser-tests", "script": "test:browser", "required": false, "tags": ["browser"], "phase": "both" },
-      { "id": "smoke", "script": "test:smoke", "required": true, "phase": "post" }
+      { "id": "lint", "script": "lint", "required": true },
+      { "id": "browser-tests", "script": "test:browser", "required": false, "tags": ["browser"] }
     ]
   }
 }
 ```
 
-`phase` is `pre` by default and may be `pre`, `post`, or `both`. Optional checks require tags and are selected only when requested (or with `--all`). Declarations name checks; scripts are the implementation. Platform-owned checks use native executors and are not disguised as package scripts.
+Optional checks require tags and are selected only when requested (or with `--all`). Every declared script runs during pre-validation. Declarations name scripts; the script executor is fixed by the platform. Platform-owned checks use native executors and are not disguised as package scripts.
 
 ## Native application checks
 
@@ -41,6 +40,6 @@ Deployment executes:
 
 A dry-run deployment still performs prepare and the provider dry-run, but does not run live verification because no deployment was uploaded.
 
-Migration plan is read-only. Migration apply executes pre-validation, migration apply, then post-validation. Post-validation selects checks declared with `phase: "post"` or `"both"`. A post-validation failure reports workflow failure; it does not claim that an already-applied migration was rolled back.
+Migration plan is read-only. Migration apply executes pre-validation and then applies migrations. The migration executor itself checks source ordering, applied-ledger consistency and checksums; no separate post-validation stage is defined.
 
 Workflow orchestration retains operation-journal callbacks and workflow events. Check-level events and aggregate results originate from platform validation.

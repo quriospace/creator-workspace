@@ -3,46 +3,59 @@ import test from "node:test";
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { runValidation } from "../src/validation.mjs";
-import { createValidationPlan, parseValidationChecks, selectValidationChecks } from "../src/validation.mjs";
+import { runValidation, createValidationPlan, parseValidationChecks, selectValidationChecks } from "../src/validation.mjs";
 
-test("infers scripts.test as required unit tests without requiring a declaration", () => {
-  assert.deepEqual(parseValidationChecks({ scripts: { test: "node --test" } }), [{ id: "unit-tests", script: "test", executor: "script", required: true, phase: "pre", tags: [] }]);
+test("infers scripts.test as required unit tests without a user-declared executor", () => {
+  assert.deepEqual(parseValidationChecks({ scripts: { test: "node --test" } }), [
+    { id: "unit-tests", script: "test", required: true, tags: [] }
+  ]);
 });
 
-test("validates executor, phase, tags and optional-check policy", () => {
-  const checks = parseValidationChecks({ scripts: { test: "node --test", browser: "node browser.mjs", audit: "node audit.mjs" }, creatorWorkspaceValidation: { checks: [
-    { id: "browser-tests", script: "browser", required: false, tags: ["browser"], phase: "post" },
-    { id: "audit", script: "audit", required: true, phase: "both" }
-  ] } });
-  assert.deepEqual(selectValidationChecks({ validation: checks }, { phase: "pre" }).map(x => x.id), ["unit-tests", "audit"]);
-  assert.deepEqual(selectValidationChecks({ validation: checks }, { phase: "post", tags: ["browser"] }).map(x => x.id), ["browser-tests", "audit"]);
-  assert.throws(() => parseValidationChecks({ scripts: { test: "x", other: "y" }, creatorWorkspaceValidation: { checks: [{ id: "bad", script: "other", required: true, executor: "shell" }] } }), /script executor/);
-  assert.throws(() => parseValidationChecks({ scripts: { test: "x" }, creatorWorkspaceValidation: { checks: [{ id: "unit-tests", script: "test", required: false, tags: ["optional"] }] } }), /unit-tests is reserved/);
-  assert.throws(() => parseValidationChecks({ scripts: { test: "x", verify: "y" }, creatorWorkspaceValidation: { checks: [{ id: "unit-tests", script: "verify", required: true }] } }), /unit-tests is reserved/);
-  assert.throws(() => parseValidationChecks({ scripts: {}, creatorWorkspaceValidation: { checks: [{ id: "missing", script: "none", required: true }] } }), /existing script/);
+test("validates the narrow declared-check shape and optional selection policy", () => {
+  const checks = parseValidationChecks({
+    scripts: { test: "node --test", browser: "node browser.mjs", audit: "node audit.mjs" },
+    creatorWorkspaceValidation: { checks: [
+      { id: "browser-tests", script: "browser", required: false, tags: ["browser"] },
+      { id: "audit", script: "audit", required: true }
+    ] }
+  });
+  assert.deepEqual(selectValidationChecks({ validation: checks }).map(check => check.id), ["unit-tests", "audit"]);
+  assert.deepEqual(selectValidationChecks({ validation: checks }, { tags: ["browser"] }).map(check => check.id), ["unit-tests", "browser-tests", "audit"]);
+  assert.deepEqual(selectValidationChecks({ validation: checks }, { all: true }).map(check => check.id), ["unit-tests", "browser-tests", "audit"]);
+  assert.throws(() => parseValidationChecks({
+    scripts: { verify: "node verify.mjs" },
+    creatorWorkspaceValidation: { checks: [{ id: "verify", script: "verify", required: true, executor: "shell" }] }
+  }), /invalid validation check/);
+  assert.throws(() => parseValidationChecks({
+    scripts: { verify: "node verify.mjs" },
+    creatorWorkspaceValidation: { checks: [{ id: "verify", script: "verify", required: true, phase: "post" }] }
+  }), /invalid validation check/);
+  assert.throws(() => parseValidationChecks({
+    scripts: { test: "x" },
+    creatorWorkspaceValidation: { checks: [{ id: "unit-tests", script: "test", required: false, tags: ["optional"] }] }
+  }), /unit-tests is reserved/);
+  assert.throws(() => parseValidationChecks({
+    scripts: { test: "x", verify: "y" },
+    creatorWorkspaceValidation: { checks: [{ id: "unit-tests", script: "verify", required: true }] }
+  }), /unit-tests is reserved/);
+  assert.throws(() => parseValidationChecks({
+    scripts: {},
+    creatorWorkspaceValidation: { checks: [{ id: "missing", script: "none", required: true }] }
+  }), /existing script/);
 });
 
-test("required checks are selected by default and optional checks are additive by tags", () => {
-  const checks = parseValidationChecks({ scripts: { test: "x", browser: "y" }, creatorWorkspaceValidation: { checks: [{ id: "browser", script: "browser", required: false, tags: ["browser"] }] } });
-  assert.deepEqual(selectValidationChecks({ validation: checks }).map(x => x.id), ["unit-tests"]);
-  assert.deepEqual(selectValidationChecks({ validation: checks }, { tags: ["browser"] }).map(x => x.id), ["unit-tests", "browser"]);
-  assert.deepEqual(selectValidationChecks({ validation: checks }, { all: true }).map(x => x.id), ["unit-tests", "browser"]);
-});
-
-test("application validation plans distinguish pre, post and live lifecycle checks", async () => {
+test("application validation plans contain only executable pre and live checks", async () => {
   const workspaceRoot = new URL("../../../../", import.meta.url).pathname;
   const pre = await createValidationPlan({ scope: "apps", workspaceRoot, appId: "idea-garden", phase: "pre" });
-  const post = await createValidationPlan({ scope: "apps", workspaceRoot, appId: "idea-garden", phase: "post" });
   const noBuild = await createValidationPlan({ scope: "apps", workspaceRoot, appId: "idea-garden", phase: "pre", includeBuild: false });
   const live = await createValidationPlan({ scope: "apps", workspaceRoot, appId: "idea-garden", phase: "live" });
+  assert.ok(pre.checks.some(check => check.checkId === "application-contract"));
   assert.ok(pre.checks.some(check => check.checkId === "application-build"));
   assert.ok(!noBuild.checks.some(check => check.checkId === "application-build"));
   assert.ok(noBuild.checks.some(check => check.checkId === "application-contract"));
-  assert.ok(pre.checks.some(check => check.id === "unit-tests"));
-  assert.ok(!post.checks.some(check => check.checkId === "application-build"));
-  assert.ok(!post.checks.some(check => check.checkId === "unit-tests"));
-  assert.ok(live.checks.some(check => check.checkId === "live-tests" && check.executor === "live"));
+  assert.ok(pre.checks.some(check => check.id === "unit-tests" && check.executor === "script"));
+  assert.deepEqual(live.checks.map(check => check.checkId), ["live-tests"]);
+  await assert.rejects(createValidationPlan({ scope: "apps", workspaceRoot, appId: "idea-garden", phase: "post" }), /phase must be pre/);
 });
 
 test("script checks use a restricted environment and isolate owner failures", async () => {
@@ -62,7 +75,7 @@ test("script checks use a restricted environment and isolate owner failures", as
       }));
     }
     const plan = await createValidationPlan({ scope: "packages", workspaceRoot: root, tags: ["extended"] });
-    assert.deepEqual(plan.checks.map(check => check.checkId || check.id), ["package-contract", "verify", "package-contract", "verify"]);
+    assert.deepEqual(plan.checks.map(check => check.checkId || check.id), ["verify", "verify"]);
     const calls = [];
     const result = await runValidation({
       scope: "packages", workspaceRoot: root, tags: ["extended"],
@@ -75,10 +88,11 @@ test("script checks use a restricted environment and isolate owner failures", as
     });
     assert.equal(result.status, "failure");
     assert.deepEqual(result.results.map(item => item.checkId), plan.checks.map(check => check.checkId || check.id));
+    assert.ok(plan.checks.every(check => check.executor === "script"));
     assert.deepEqual(result.results.map(item => item.ownerId), [
       "@fixture/a-package", "@fixture/a-package", "@fixture/b-package", "@fixture/b-package"
     ]);
-    assert.deepEqual(result.results.map(item => item.status), ["passed", "failed", "passed", "passed"]);
+    assert.deepEqual(result.results.map(item => item.status), ["failed", "passed"]);
     assert.equal(calls.length, 2);
     for (const environment of calls) {
       assert.equal(environment.CLOUDFLARE_API_TOKEN, undefined);

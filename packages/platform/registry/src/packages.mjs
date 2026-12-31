@@ -1,6 +1,9 @@
 import path from "node:path";
 import { lstat, readFile, readdir } from "node:fs/promises";
 
+const PACKAGE_NAME = /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/;
+const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*))?(?:\+([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/;
+
 async function packageManifestFiles(directory) {
   let entries;
   try { entries = await readdir(directory, { withFileTypes: true }); }
@@ -28,9 +31,9 @@ export async function discoverPackages({ workspaceRoot = process.cwd() } = {}) {
     try { manifest = JSON.parse(await readFile(file, "utf8")); }
     catch (error) { throw new Error(relative + ": invalid package.json: " + error.message); }
     if (!manifest || typeof manifest !== "object" || Array.isArray(manifest) ||
-        typeof manifest.name !== "string" || !manifest.name.trim() ||
-        typeof manifest.version !== "string" || !manifest.version.trim()) {
-      throw new Error(relative + ": package.json must declare package name and version.");
+        typeof manifest.name !== "string" || !PACKAGE_NAME.test(manifest.name) ||
+        typeof manifest.version !== "string" || !SEMVER.test(manifest.version)) {
+      throw new Error(relative + ": package.json must declare a valid npm package name and semantic version.");
     }
     const entityType = manifest.creatorWorkspaceApp ? "app" : "package";
     const record = Object.freeze({ dir: directory, relative, manifest, id: manifest.name, entityType });
@@ -42,28 +45,12 @@ export async function discoverPackages({ workspaceRoot = process.cwd() } = {}) {
 }
 
 /** Select ordinary packages; dependent expansion is opt-in. */
-export function selectPackages(packages, { packageId, includeDependents = false } = {}) {
+export function selectPackages(packages, { packageId } = {}) {
   const available = packages.filter(record => record.entityType === "package");
   if (!packageId) return Object.freeze([...available].sort((a, b) => a.relative.localeCompare(b.relative)));
   const target = available.find(record => record.id === packageId);
   if (!target) throw new Error("Unknown package ID: " + packageId);
-  const selected = new Set([target]);
-  if (includeDependents) {
-    const byName = new Map(available.map(record => [record.id, record]));
-    const dependents = new Map(available.map(record => [record, new Set()]));
-    for (const record of available) {
-      const dependencies = { ...record.manifest.dependencies, ...record.manifest.devDependencies };
-      for (const name of Object.keys(dependencies)) {
-        const dependency = byName.get(name);
-        if (dependency) dependents.get(dependency).add(record);
-      }
-    }
-    const pending = [target];
-    while (pending.length) for (const dependent of dependents.get(pending.pop()) || []) {
-      if (!selected.has(dependent)) { selected.add(dependent); pending.push(dependent); }
-    }
-  }
-  return Object.freeze([...selected].sort((a, b) => a.relative.localeCompare(b.relative)));
+  return Object.freeze([target]);
 }
 
 

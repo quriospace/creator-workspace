@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import path from "node:path";
 import * as orchestrationApi from "../src/index.mjs";
-import { applyDeploymentUrl, planWorkflowStages, resolveWorkflowArtifactDirectory } from "../src/orchestration.mjs";
+import { applyDeploymentUrl, planWorkflowStages, resolveWorkflowArtifactDirectory, runApplicationWorkflow } from "../src/orchestration.mjs";
 
 test("workflow stage planning remains an internal orchestration helper", () => {
   assert.equal("planWorkflowStages" in orchestrationApi, false);
@@ -18,7 +19,7 @@ test("deploy workflow has one canonical E2E sequence", () => {
 
 test("migration workflow requires explicit plan or apply intent", () => {
   assert.deepEqual(planWorkflowStages({ workflow: "migrate", operation: "plan" }), ["migrate:plan"]);
-  assert.deepEqual(planWorkflowStages({ workflow: "migrate", operation: "apply", stage: "apply" }), ["validation:pre", "migrate:apply", "validation:post"]);
+  assert.deepEqual(planWorkflowStages({ workflow: "migrate", operation: "apply", stage: "apply" }), ["validation:pre", "migrate:apply"]);
   assert.throws(() => planWorkflowStages({ workflow: "migrate" }), /explicit plan or apply/);
 });
 
@@ -27,21 +28,69 @@ test("unknown workflows and stages fail closed", () => {
   assert.throws(() => planWorkflowStages({ workflow: "unknown" }), /Unsupported application workflow/);
 });
 
-test("workflow failure event publication cannot mask the operation exception", async () => {
-  const original = new Error("deployment failed");
-  const events = {
-    async publish(event) {
-      if (event.type.endsWith(".failed")) throw new Error("event sink failed");
+test("deploy executes pre-validation, deployment and live verification in order", async () => {
+  const workspaceRoot = path.resolve(import.meta.dirname, "../../../..");
+  const calls = [];
+  const result = await runApplicationWorkflow({
+    workflow: "deploy", workspaceRoot, selector: "idea-garden", profile: "preview",
+    environment: { APP_BASE_URL: "https://stale.example" },
+    operationHandlers: {
+      "validation:pre": async () => { calls.push("validation:pre"); return { status: "success" }; },
+      deploy: async () => {
+        calls.push("deploy");
+        return { status: "success", data: { deployment: { url: "https://deployed.example" } } };
+      },
+      "validation:live": async options => {
+        calls.push("validation:live");
+        assert.equal(options.environment.APP_BASE_URL, "https://deployed.example");
+        return { status: "success" };
+      }
     }
-  };
-  // Exercise the shared failure-event path through a focused injected operation
-  // by asserting the failure publisher is best-effort at the workflow boundary.
-  const source = (await import("node:fs/promises")).readFile;
-  const moduleSource = await source(new URL("../src/orchestration.mjs", import.meta.url), "utf8");
-  assert.match(moduleSource, /async function publishFailureEvent/);
-  assert.match(moduleSource, /catch \{\}/);
-  assert.equal(original.message, "deployment failed");
-  assert.equal(typeof events.publish, "function");
+  });
+  assert.deepEqual(calls, ["validation:pre", "deploy", "validation:live"]);
+  assert.equal(result.status, "success");
+  assert.equal(result.results.length, 3);
+});
+
+test("dry-run deploy skips live verification and pre-validation failure prevents deployment", async () => {
+  const workspaceRoot = path.resolve(import.meta.dirname, "../../../..");
+  const dryRunCalls = [];
+  await runApplicationWorkflow({
+    workflow: "deploy", dryRun: true, workspaceRoot, selector: "idea-garden", profile: "preview",
+    operationHandlers: {
+      "validation:pre": async () => { dryRunCalls.push("pre"); return { status: "success" }; },
+      deploy: async options => { dryRunCalls.push("deploy"); assert.equal(options.dryRun, true); return { status: "success" }; }
+    }
+  });
+  assert.deepEqual(dryRunCalls, ["pre", "deploy"]);
+
+  const failedCalls = [], events = [];
+  const original = new Error("pre-validation failed");
+  await assert.rejects(runApplicationWorkflow({
+    workflow: "deploy", workspaceRoot, selector: "idea-garden", profile: "preview",
+    operationHandlers: {
+      "validation:pre": async () => { failedCalls.push("pre"); throw original; },
+      deploy: async () => { failedCalls.push("deploy"); return { status: "success" }; }
+    },
+    events: { async publish(event) { if (event.type.endsWith(".failed")) throw new Error("event sink failed"); } },
+    onEvent: event => events.push(event.phase + ":" + event.operation)
+  }), error => error === original);
+  assert.deepEqual(failedCalls, ["pre"]);
+  assert.deepEqual(events, ["started:validation:pre", "failed:validation:pre"]);
+});
+
+test("migration apply validates before migration and has no empty post-validation stage", async () => {
+  const workspaceRoot = path.resolve(import.meta.dirname, "../../../..");
+  const calls = [];
+  const result = await runApplicationWorkflow({
+    workflow: "migrate", operation: "apply", workspaceRoot, selector: "idea-garden", profile: "preview",
+    operationHandlers: {
+      "validation:pre": async () => { calls.push("validation:pre"); return { status: "success" }; },
+      "migrate:apply": async () => { calls.push("migrate:apply"); return { status: "success" }; }
+    }
+  });
+  assert.deepEqual(calls, ["validation:pre", "migrate:apply"]);
+  assert.deepEqual(result.results.map(item => item.operation), calls);
 });
 
 test("deploy workflow forwards the provider-returned URL to live verification", () => {

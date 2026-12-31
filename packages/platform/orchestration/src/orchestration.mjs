@@ -10,7 +10,6 @@ const OPERATIONS = Object.freeze({
   "validation:pre": runValidationStage,
   deploy: deployApplication,
   "validation:live": runLiveValidation,
-  "validation:post": options => runValidationStage({ ...options, phase: "post" }),
   "migrate:plan": options => runMigrations({ ...options, mode: "plan" }),
   "migrate:apply": options => runMigrations({ ...options, mode: "apply" })
 });
@@ -43,7 +42,7 @@ const WORKFLOWS = Object.freeze({
   migrate: Object.freeze({
     stages: Object.freeze({
       plan: Object.freeze(["migrate:plan"]),
-      apply: Object.freeze(["validation:pre", "migrate:apply", "validation:post"])
+      apply: Object.freeze(["validation:pre", "migrate:apply"])
     }),
     order: Object.freeze(["plan", "apply"])
   })
@@ -72,7 +71,7 @@ export function planWorkflowStages({ workflow, stage = "all", operation, dryRun 
 /** Coordinate a named workflow while publishing events through the caller-owned platform event bus. */
 export async function runApplicationWorkflow({
   workflow, stage = "all", operation, dryRun = false, workspaceRoot = process.cwd(), selector, profile, artifactDirectory,
-  environment = process.env, sourceCommit = environment.SOURCE_COMMIT || null, onEvent, events
+  environment = process.env, sourceCommit = environment.SOURCE_COMMIT || null, onEvent, events, operationHandlers = OPERATIONS
 } = {}) {
   const application = await resolveApplication({ workspaceRoot, selector });
   if (workflow === "migrate" && !application.contract.migrations) throw new Error("Selected application does not declare database migrations.");
@@ -94,12 +93,13 @@ export async function runApplicationWorkflow({
         operationId,
         events,
         ...(name === "deploy" ? { dryRun: Boolean(dryRun) } : {}),
-        ...(name === "validation:post" ? { phase: "post" } : {})
       };
       await publishPlatformEvent(events, { type: "workflow.operation.started", source: "platform-orchestration", operationId, data: { workflow, stage, operation: name, applicationId: application.application.id } });
       await onEvent?.({ phase: "started", application, workflow, stage, operation: name, operationId });
       try {
-        const result = await OPERATIONS[name](options);
+        const execute = operationHandlers[name];
+        if (typeof execute !== "function") throw new Error("No workflow executor is registered for " + name + ".");
+        const result = await execute(options);
         if (result?.status === "failure") throw new Error(name + " validation stage failed.");
         if (name === "deploy") applyDeploymentUrl(operationEnvironment, application, result);
         await publishPlatformEvent(events, { type: "workflow.operation.completed", source: "platform-orchestration", operationId, data: { workflow, stage, operation: name, applicationId: application.application.id, status: result.status } });
