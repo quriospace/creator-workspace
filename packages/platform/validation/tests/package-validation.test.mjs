@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import test from "node:test";
 import os from "node:os";
-import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, realpath, rm, writeFile } from "node:fs/promises";
 import { createValidationPlan, runValidation } from "../src/index.mjs";
 import { discoverPackages } from "@creator-workspace/platform-registry";
 import { createPlatformEventBus } from "@creator-workspace/platform-foundation";
@@ -86,7 +86,7 @@ test("newly discovered packages with scripts.test are validated automatically", 
     assert.deepEqual(result.results.map(item => item.checkId), ["unit-tests"]);
     assert.equal(result.status, "success");
     assert.equal(calls.length, 1);
-    assert.equal(calls[0], path.join(root, "packages", "with-test"));
+    assert.equal(await realpath(calls[0]), await realpath(path.join(root, "packages", "with-test")));
     const emptyPlan = await createValidationPlan({
       scope: "packages", workspaceRoot: root, packageId: "@example/without-test"
     });

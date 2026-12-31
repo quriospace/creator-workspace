@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, realpath, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { runValidation, createValidationPlan, parseValidationChecks, selectValidationChecks } from "../src/validation.mjs";
@@ -173,7 +173,7 @@ test("package validation automatically discovers scripts.test without opt-in met
     assert.deepEqual(result.selected, ["@fixture/with-test", "@fixture/without-test"]);
     assert.deepEqual(result.results.map(check => check.checkId), ["unit-tests"]);
     assert.deepEqual(result.counts, { passed: 1, failed: 0, blocked: 0, skipped: 0 });
-    assert.deepEqual(calls, [path.join(root, "packages", "with-test")]);
+    assert.deepEqual(await Promise.all(calls.map(realpath)), [await realpath(path.join(root, "packages", "with-test"))]);
     const emptyPlan = await createValidationPlan({
       scope: "packages", workspaceRoot: root, packageId: "@fixture/without-test"
     });
