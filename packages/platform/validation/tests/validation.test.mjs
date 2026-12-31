@@ -10,14 +10,24 @@ test("package scripts opt into platform validation through creatorWorkspaceValid
   assert.deepEqual(parseValidationChecks({ scripts: { test: "node --test" } }), []);
   assert.deepEqual(parseValidationChecks({
     scripts: { test: "node --test" },
+    creatorWorkspaceValidation: {}
+  }), [
+    { id: "unit-tests", script: "test", required: true, tags: [] }
+  ]);
+  assert.deepEqual(parseValidationChecks({
+    scripts: { test: "node --test" },
     creatorWorkspaceValidation: { checks: [] }
   }), [
     { id: "unit-tests", script: "test", required: true, tags: [] }
   ]);
   assert.deepEqual(parseValidationChecks({
     scripts: { verify: "node verify.mjs" },
-    creatorWorkspaceValidation: { checks: [] }
+    creatorWorkspaceValidation: {}
   }), []);
+  assert.throws(() => parseValidationChecks({ creatorWorkspaceValidation: null }), /must be an object/);
+  assert.throws(() => parseValidationChecks({ creatorWorkspaceValidation: false }), /must be an object/);
+  assert.throws(() => parseValidationChecks({ creatorWorkspaceValidation: [] }), /must be an object/);
+  assert.throws(() => parseValidationChecks({ creatorWorkspaceValidation: { checks: {} } }), /checks must be an array/);
 });
 
 test("validates the narrow declared-check shape and optional selection policy", () => {
@@ -119,7 +129,7 @@ test("package validation excludes packages without explicit opt-in", async () =>
         version: "1.0.0",
         scripts: { test: "node test.mjs" }
       };
-      if (name === "opted-in") manifest.creatorWorkspaceValidation = { checks: [] };
+      if (name === "opted-in") manifest.creatorWorkspaceValidation = {};
       await writeFile(path.join(root, "packages", name, "package.json"), JSON.stringify(manifest));
     }
 

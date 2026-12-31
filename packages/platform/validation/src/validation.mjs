@@ -21,10 +21,13 @@ function ownerKey(scope, workspaceId, ownerPath) {
 export function parseValidationChecks(manifest, relative = "package.json") {
   const declared = manifest.creatorWorkspaceValidation;
   if (declared === undefined) return Object.freeze([]);
-  if (!declared || typeof declared !== "object" || Array.isArray(declared) || !Array.isArray(declared.checks)) {
-    throw new Error(relative + ": creatorWorkspaceValidation.checks must be an array.");
+  if (!declared || typeof declared !== "object" || Array.isArray(declared)) {
+    throw new Error(relative + ": creatorWorkspaceValidation must be an object.");
   }
-  const checks = [...declared.checks];
+  if (declared.checks !== undefined && !Array.isArray(declared.checks)) {
+    throw new Error(relative + ": creatorWorkspaceValidation.checks must be an array when provided.");
+  }
+  const checks = [...(declared.checks || [])];
   if (checks.some(check => check?.id === "unit-tests" || check?.script === "test")) {
     throw new Error(relative + ": unit-tests is reserved for the inferred scripts.test check and cannot be declared.");
   }

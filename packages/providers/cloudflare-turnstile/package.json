@@ -23,7 +23,5 @@
     "test": "node --test tests/*.test.mjs"
   },
   "private": true,
-  "creatorWorkspaceValidation": {
-    "checks": []
-  }
+  "creatorWorkspaceValidation": {}
 }

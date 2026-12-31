@@ -23,7 +23,5 @@
       "identity.session"
     ]
   },
-  "creatorWorkspaceValidation": {
-    "checks": []
-  }
+  "creatorWorkspaceValidation": {}
 }

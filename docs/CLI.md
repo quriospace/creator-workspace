@@ -107,9 +107,7 @@ Package validation is explicitly opt-in. A package without `creatorWorkspaceVali
   "scripts": {
     "test": "node --test tests/*.test.mjs"
   },
-  "creatorWorkspaceValidation": {
-    "checks": []
-  }
+  "creatorWorkspaceValidation": {}
 }
 ```
 
