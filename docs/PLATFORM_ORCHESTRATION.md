@@ -11,7 +11,7 @@
 
 ## Check declaration
 
-Package script validation is opt-in: a package must declare `creatorWorkspaceValidation` with a `checks` array. Application contract and build checks remain native and automatic; application-owned script checks use the same optional declaration. Without that declaration it remains a normal discovered npm package and is excluded from package validation planning and execution. An empty `checks` array is a valid opt-in. Within an opted-in package, `scripts.test` is inferred as the required `unit-tests` check; do not redeclare it. Other script checks use:
+The conventional `scripts.test` is automatically inferred as a required `unit-tests` check for packages and applications. No package-wide opt-in declaration is required. Additional script checks may be declared in the optional `creatorWorkspaceValidation.checks` array:
 
 ```json
 {

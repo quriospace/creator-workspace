@@ -9,14 +9,14 @@ import { createPlatformEventBus } from "@creator-workspace/platform-foundation";
 
 const workspaceRoot = path.resolve(import.meta.dirname, "../../../..");
 
-test("package plan includes executable checks for opted-in packages", async () => {
+test("package plan includes executable checks for discovered packages", async () => {
   const plan = await createValidationPlan({ scope: "packages", workspaceRoot });
   assert.equal(plan.scope, "packages");
   assert.ok(plan.checks.some(item => item.checkId === "unit-tests" && item.required === true));
   assert.ok(!plan.checks.some(item => item.scope === "apps"));
 });
 
-test("default package validation runs required checks for opted-in packages with a sanitized environment", async () => {
+test("default package validation runs required checks for discovered packages with a sanitized environment", async () => {
   const events = createPlatformEventBus(), received = [], calls = [];
   events.subscribe(event => received.push(event));
   const environment = { PATH: "/bin", HOME: "/tmp", IDENTITY_PROVIDER_URL: "https://must-not-be-inherited.example", CLOUDFLARE_API_TOKEN: "must-not-be-inherited" };
@@ -51,59 +51,44 @@ test("package targeting selects exactly one package", async () => {
   assert.ok(calls.length > 0);
 });
 
-test("newly discovered packages stay out of validation until explicitly opted in", async () => {
-  const root = await mkdtemp(path.join(os.tmpdir(), "cw-validation-opt-in-"));
-  const packageDirectory = path.join(root, "packages", "next-state");
+test("newly discovered packages with scripts.test are validated automatically", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "cw-validation-discovery-"));
   try {
-    await mkdir(packageDirectory, { recursive: true });
+    await mkdir(path.join(root, "packages", "with-test"), { recursive: true });
+    await mkdir(path.join(root, "packages", "without-test"), { recursive: true });
     await writeFile(path.join(root, "package.json"), JSON.stringify({
-      name: "example-workspace",
-      version: "1.0.0",
-      private: true,
-      creatorWorkspace: {
-        contractVersion: 1,
-        workspaces: [],
-        applications: { roots: ["packages/apps", "apps"] }
-      }
+      name: "example-workspace", version: "1.0.0", private: true,
+      creatorWorkspace: { contractVersion: 1, workspaces: [], applications: { roots: ["packages/apps", "apps"] } }
     }));
-    await writeFile(path.join(packageDirectory, "package.json"), JSON.stringify({
-      name: "@example/next-state",
-      version: "1.0.0",
-      scripts: { test: "node -e \"process.exit(0)\"" }
+    await writeFile(path.join(root, "packages", "with-test", "package.json"), JSON.stringify({
+      name: "@example/with-test", version: "1.0.0", scripts: { test: "node test.mjs" }
     }));
-
+    await writeFile(path.join(root, "packages", "without-test", "package.json"), JSON.stringify({
+      name: "@example/without-test", version: "1.0.0"
+    }));
     const discovered = await discoverPackages({ workspaceRoot: root });
-    assert.deepEqual(discovered.map(item => item.id), ["@example/next-state"]);
-
+    assert.deepEqual(discovered.map(item => item.id), ["@example/with-test", "@example/without-test"]);
     const plan = await createValidationPlan({ scope: "packages", workspaceRoot: root });
-    assert.equal(plan.checks.length, 1);
-    assert.equal(plan.checks[0].checkId, "validation-opt-in");
-    assert.equal(plan.checks[0].status, "skipped");
-
-    const targetedPlan = await createValidationPlan({
-      scope: "packages",
-      workspaceRoot: root,
-      packageId: "@example/next-state"
-    });
-    assert.equal(targetedPlan.checks[0].status, "blocked");
-    assert.match(targetedPlan.checks[0].reason, /explicit validation target is not opted in/);
-
+    assert.deepEqual(plan.checks.map(item => [item.ownerId, item.checkId]), [["@example/with-test", "unit-tests"]]);
     const calls = [];
     const result = await runValidation({
-      scope: "packages",
-      workspaceRoot: root,
-      packageId: "@example/next-state",
-      runner: (...args) => { calls.push(args); return { status: 0, stdout: "", stderr: "" }; }
+      scope: "packages", workspaceRoot: root,
+      runner: (...args) => {
+        calls.push(args[2].cwd);
+        return { status: 0, stdout: "", stderr: "" };
+      }
     });
-    assert.equal(result.status, "failure");
-    assert.deepEqual(result.selected, ["@example/next-state"]);
-    assert.deepEqual(result.counts, { passed: 0, failed: 0, blocked: 1, skipped: 0 });
-    assert.equal(calls.length, 0);
+    assert.deepEqual(result.selected, ["@example/with-test", "@example/without-test"]);
+    assert.deepEqual(result.results.map(item => item.checkId), ["unit-tests"]);
+    assert.equal(result.status, "success");
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0], path.join(root, "packages", "with-test"));
+    const emptyPlan = await createValidationPlan({ scope: "packages", workspaceRoot: root, packageId: "@example/without-test" });
+    assert.deepEqual(emptyPlan.checks, []);
   } finally {
     await rm(root, { recursive: true, force: true });
   }
 });
-
 test("app plan composes inferred unit tests and builds with explicitly tagged live checks", async () => {
   const plan = await createValidationPlan({ scope: "apps", workspaceRoot, tags: ["live", "preview"] });
   assert.ok(plan.checks.some(item => item.checkId === "application-contract"));

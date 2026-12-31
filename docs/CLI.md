@@ -100,18 +100,7 @@ The repository-level `npm run validate` shortcut is deliberately different from 
 
 ## Declaring checks
 
-Package validation is explicitly opt-in. A package without `creatorWorkspaceValidation` remains discoverable and resolvable as an ordinary npm package. Broad package validation keeps it visible as a skipped `validation-opt-in` result without executing scripts. Explicitly targeting that package with `--package` produces a blocked `validation-opt-in` result and a nonzero command exit status; a targeted command must not report success when it ran no checks. An empty `checks` array opts the package in and enables the conventional `scripts.test` inference:
-
-```json
-{
-  "scripts": {
-    "test": "node --test tests/*.test.mjs"
-  },
-  "creatorWorkspaceValidation": {}
-}
-```
-
-Packages and applications may add a flat list of extra script checks in the same declaration:
+Packages automatically receive a required `unit-tests` check when their manifest contains `scripts.test`; no additional declaration is needed. Packages without that script remain discoverable and do not receive an inferred unit-test check. Packages and applications may declare additional script checks in `creatorWorkspaceValidation.checks`:
 
 ```json
 {
@@ -123,9 +112,9 @@ Packages and applications may add a flat list of extra script checks in the same
 }
 ```
 
-For an opted-in package or an application with the declaration, a required `unit-tests` check is inferred when `scripts.test` exists; do not declare it again. The platform executes the script and records its result; the package or application owns the command implementation. `required` must be a boolean. Required checks always run. Optional script checks run only when at least one `--tag` is supplied and every requested tag is present in that check's `tags` array. For example, a check tagged `["browser", "preview"]` is selected by `--tag browser,preview` and also by `--tag browser`; a check tagged only `["browser"]` is not selected by `--tag browser,preview`. `--all` selects every declared script check, including optional ones. Required checks run regardless of tags.
+Each check points to a script in the same manifest's `scripts` object. A required `unit-tests` check is inferred automatically when `scripts.test` exists; do not declare it again. `required` must be a boolean. Required checks always run. Optional script checks run only when at least one `--tag` is supplied and every requested tag is present in that check's `tags` array. `--all` selects every declared script check, including optional ones. The optional `creatorWorkspaceValidation` object supports only the `checks` property; unknown properties are rejected.
 
-Application contract validation and builds are automatic native pre-validation checks. An application's `scripts.test` is inferred only when that application declares `creatorWorkspaceValidation`; optional application scripts use the same owner-declared check shape and may be selected with tags, for example:
+Application contract validation and builds are automatic native pre-validation checks. An application's `scripts.test` is inferred automatically; optional application scripts use the same owner-declared check shape and may be selected with tags, for example:
 
 ```sh
 cw validate apps --app idea-garden --tag browser,preview
@@ -138,7 +127,7 @@ Native live validation is not an optional script check and is not selected by `-
 
 `cw validate plan` uses the same registry discovery and selection rules but does not execute checks. It reports the selected workspaces, automatic contract/app checks and declared scripts.
 
-Independent checks continue after failures. The result records each check as passed, failed, blocked or skipped and provides one aggregate status and report. A blocked explicitly targeted package is an unsuccessful validation outcome and produces a nonzero exit status. Broad-scope skips for packages that have not opted in remain informational and do not fail otherwise successful validation. A prerequisite failure should be treated as a failure of that check; validation does not silently claim a complete pass.
+Independent checks continue after failures. The result records each check as passed, failed, blocked or skipped and provides one aggregate status and report. Packages without inferred or declared checks do not produce synthetic empty results. A prerequisite failure should be treated as a failure of that check; validation does not silently claim a complete pass.
 
 ## Registry discovery and resolution
 
