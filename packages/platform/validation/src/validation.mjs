@@ -36,7 +36,7 @@ export function parseValidationChecks(manifest, relative = "package.json") {
       throw new Error(relative + ": creatorWorkspaceValidation.checks must be an array when provided.");
     }
   }
-  const checks = [...(declared.checks || [])];
+  const checks = [...(declared?.checks || [])];
   if (checks.some(check => check?.id === "unit-tests" || check?.script === "test")) {
     throw new Error(relative + ": unit-tests is reserved for the inferred scripts.test check and cannot be declared.");
   }
