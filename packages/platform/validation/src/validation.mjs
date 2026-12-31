@@ -48,10 +48,12 @@ export function selectValidationChecks(record, { tags = [], all = false, phase =
   ));
 }
 
-function environmentFor(environment) {
-  const names = SAFE_ENVIRONMENT;
-  const safe = Object.fromEntries(names.filter(name => typeof environment[name] === "string").map(name => [name, environment[name]]));
+function environmentFor(environment, platform) {
+  const safe = Object.fromEntries(SAFE_ENVIRONMENT.filter(name => typeof environment[name] === "string").map(name => [name, environment[name]]));
+  const emptyConfig = platform === "win32" ? "NUL" : "/dev/null";
   safe.NODE_ENV = "test";
+  safe.NPM_CONFIG_USERCONFIG = emptyConfig;
+  safe.NPM_CONFIG_GLOBALCONFIG = emptyConfig;
   return safe;
 }
 
@@ -72,7 +74,7 @@ async function runScriptCheck({ owner, check, environment, npmCommand, runner, p
   let result;
   try {
     result = runPlatformCommand(npmCommand, ["run", check.script], {
-      cwd: owner.dir || owner.root, env: environmentFor(environment),
+      cwd: owner.dir || owner.root, env: environmentFor(environment, platform),
       encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], shell: platform === "win32"
     }, runner, platform);
   } catch (error) {

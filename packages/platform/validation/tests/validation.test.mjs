@@ -84,6 +84,8 @@ test("script checks use a restricted environment and isolate owner failures", as
       assert.equal(environment.CLOUDFLARE_API_TOKEN, undefined);
       assert.equal(environment.CUSTOM_SECRET, undefined);
       assert.equal(environment.NODE_ENV, "test");
+      assert.equal(environment.NPM_CONFIG_USERCONFIG, "/dev/null");
+      assert.equal(environment.NPM_CONFIG_GLOBALCONFIG, "/dev/null");
     }
   } finally {
     await rm(root, { recursive: true, force: true });
