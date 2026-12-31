@@ -110,7 +110,7 @@ async function prepareCommand({ parsed, workspaceRoot }) {
 }
 
 
-export export async function runCommandLifecycle({ commandText, cwd, environment, outputDirectory, execute = spawnSync }) {
+export async function runCommandLifecycle({ commandText, cwd, environment, outputDirectory, execute = spawnSync }) {
   const cliPath = fileURLToPath(new URL("../bin/cw.mjs", import.meta.url));
   const restrictedEnvironment = createRestrictedSubprocessEnvironment(environment);
   const invoke = (args, env = restrictedEnvironment) => {
