@@ -5,8 +5,10 @@ import { fileURLToPath } from "node:url";
 import * as orchestrationApi from "../src/index.mjs";
 import { applyDeploymentUrl, planWorkflowStages, resolveWorkflowArtifactDirectory, runApplicationWorkflow } from "../src/orchestration.mjs";
 
-test("workflow stage planning remains an internal orchestration helper", () => {
+test("orchestration exposes workflow APIs only", () => {
   assert.equal("planWorkflowStages" in orchestrationApi, false);
+  assert.equal("runValidation" in orchestrationApi, false);
+  assert.equal("createValidationPlan" in orchestrationApi, false);
 });
 test("deploy workflow has one canonical E2E sequence", () => {
   assert.deepEqual(planWorkflowStages({ workflow: "deploy" }), ["validation:pre", "deploy", "validation:live"]);

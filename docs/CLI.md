@@ -91,18 +91,19 @@ Packages and applications may declare a flat list in their `package.json`:
 }
 ```
 
-Each check points to a script in the same manifest's `scripts` object. A required `unit-tests` check is inferred automatically when `scripts.test` exists; do not declare it again. The platform executes the script and records its result; the package or application owns the command implementation. `required` must be a boolean. Required checks always run. Non-required checks run when all tags declared by the check are included in the selected comma-separated `--tag` set, or when `--all` is supplied. Required checks still run regardless of tags.
+Each check points to a script in the same manifest's `scripts` object. A required `unit-tests` check is inferred automatically when `scripts.test` exists; do not declare it again. The platform executes the script and records its result; the package or application owns the command implementation. `required` must be a boolean. Required checks always run. Optional script checks run only when at least one `--tag` is supplied and every requested tag is present in that check's `tags` array. For example, a check tagged `["browser", "preview"]` is selected by `--tag browser,preview` and also by `--tag browser`; a check tagged only `["browser"]` is not selected by `--tag browser,preview`. `--all` selects every declared script check, including optional ones. Required checks run regardless of tags.
 
-Application contract validation, `scripts.test` unit tests and builds are automatic. `creatorWorkspaceApp.tests` declares only profile-specific live-test entry points; local tests use the same inferred check as packages. Applications can declare optional scripts for browser checks, live tests and deployment dry runs. For example:
+Application contract validation, `scripts.test` unit tests and builds are automatic pre-validation checks. Optional application scripts are separate owner-declared checks and may be selected with tags, for example:
 
 ```sh
-cw validate apps --app idea-garden --tag live,preview
+cw validate apps --app idea-garden --tag browser,preview
 cw validate apps --app idea-garden --tag deployment,preview
-cw validate workspaces --tag live,preview
+cw validate workspaces --tag browser,preview
 cw validate workspaces --all
 ```
 
-Live and deployment checks are deliberately non-required. They may need an HTTPS deployment URL, profile configuration, provider credentials or other external resources. They are never run by default. `--all` is explicit consent to run every declared check, including those checks.
+Native live validation is not an optional script check and is not selected by `--tag` or `--all`. The application declares its profile-specific live-test entry point through `creatorWorkspaceApp.tests.live`; run it with `cw test:live --profile preview --app idea-garden`, or use the deploy workflow's verify stage. Live validation requires an explicit profile and an HTTPS deployment URL. `--all` applies only to declared script checks.
+  
 
 `cw validate plan` uses the same registry discovery and selection rules but does not execute checks. It reports the selected workspaces, automatic contract/app checks and declared scripts.
 
@@ -151,7 +152,7 @@ Pass `--output-dir <path>` to a supported command, or set `CW_OUTPUT_DIR`, to pe
 
 ```sh
 npm test
-npm run validate:workspace
+npm run validate
 npm run cw:apps:list
 npm run cw:apps:resolve -- --app idea-garden
 npm run cw:packages:list
