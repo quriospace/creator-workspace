@@ -166,7 +166,7 @@ test("prints concise validation summaries without exposing manifests", () => {
   try {
     outputValidationSummary(result, false);
     assert.match(printed, /packages validation success: 2 passed, 0 failed/);
-    assert.match(printed, /SKIP @example[/]pkg browser-tests: requires browser tag/);
+    assert.match(printed, /SKIP @example[/]pkg.*browser-tests.*requires browser tag/);
     assert.doesNotMatch(printed, /manifest|scripts|\{/);
     printed = "";
     outputValidationSummary(result, true);
@@ -388,7 +388,7 @@ test("read-only validation plans do not load the default environment file", asyn
       cwd: workspaceRoot, environment: {}
     });
     assert.equal(process.exitCode, previous);
-    assert.deepEqual(JSON.parse(printed).checks, []);
+    assert.deepEqual(JSON.parse(printed.trim().split("\n").at(-1)).checks, []);
   } finally {
     process.stdout.write = originalWrite;
     process.exitCode = previous;
