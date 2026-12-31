@@ -177,19 +177,19 @@ export async function createValidationPlan({ scope = "workspaces", workspaceRoot
   const owners = scope === "workspaces" ? (workspaceId ? [await resolveWorkspace({ workspaceRoot, selector: workspaceId, workspaces })] : workspaces) : [await resolveWorkspace({ workspaceRoot, selector: workspaceId, workspaces })];
   const checks = [];
   for (const workspace of owners) {
-    if (scope === "workspaces") checks.push({ scope, ownerId: workspace.id, ownerPath: workspace.workspacePath, checkId: "workspace-contract", executor: "contract", required: true });
+    if (scope === "workspaces") checks.push({ scope, workspaceId: workspace.id, ownerId: workspace.id, ownerPath: workspace.workspacePath, checkId: "workspace-contract", executor: "contract", required: true });
     if ((scope === "packages" || scope === "workspaces") && phase === "pre") {
       let packages;
       try { packages = await discoverPackages({ workspaceRoot: workspace.root }); }
       catch (error) {
         if (scope !== "workspaces") throw error;
-        checks.push({ scope: "packages", ownerId: workspace.id, ownerPath: workspace.workspacePath, checkId: "package-discovery", status: "failed", diagnostic: error?.message || String(error) });
+        checks.push({ scope: "packages", workspaceId: workspace.id, ownerId: workspace.id, ownerPath: workspace.workspacePath, checkId: "package-discovery", status: "failed", diagnostic: error?.message || String(error) });
       }
       for (const owner of packages ? selectPackages(packages, { packageId }) : []) {
         try {
-          for (const check of selectValidationChecks({ validation: parseValidationChecks(owner.manifest, owner.relative) }, { tags, all })) checks.push({ scope: "packages", ownerId: owner.id, ownerPath: owner.relative, checkId: check.id, executor: "script", script: check.script, required: check.required, tags: check.tags });
+          for (const check of selectValidationChecks({ validation: parseValidationChecks(owner.manifest, owner.relative) }, { tags, all })) checks.push({ scope: "packages", workspaceId: workspace.id, ownerId: owner.id, ownerPath: owner.relative, checkId: check.id, executor: "script", script: check.script, required: check.required, tags: check.tags });
         } catch (error) {
-          checks.push({ scope: "packages", ownerId: owner.id, ownerPath: owner.relative, checkId: "validation-declaration", status: "failed", diagnostic: error?.message || String(error) });
+          checks.push({ scope: "packages", workspaceId: workspace.id, ownerId: owner.id, ownerPath: owner.relative, checkId: "validation-declaration", status: "failed", diagnostic: error?.message || String(error) });
         }
       }
     }
@@ -199,17 +199,17 @@ export async function createValidationPlan({ scope = "workspaces", workspaceRoot
         for (const app of (appId ? [await resolveApplication({ workspace, selector: appId })] : apps)) {
           const ownerPath = path.relative(workspace.root, app.root).split(path.sep).join("/");
           for (const check of appChecks(phase, includeBuild)) {
-            checks.push({ scope: "apps", ownerId: app.application.id, ownerPath, checkId: check.id, executor: check.executor, required: check.required, phase: check.phase });
+            checks.push({ scope: "apps", workspaceId: workspace.id, ownerId: app.application.id, ownerPath, checkId: check.id, executor: check.executor, required: check.required, phase: check.phase });
           }
           if (phase === "pre") try {
-            for (const check of selectValidationChecks({ validation: parseValidationChecks(app.manifest, app.application.id) }, { tags, all })) checks.push({ scope: "apps", ownerId: app.application.id, ownerPath, checkId: check.id, executor: "script", script: check.script, required: check.required, tags: check.tags });
+            for (const check of selectValidationChecks({ validation: parseValidationChecks(app.manifest, app.application.id) }, { tags, all })) checks.push({ scope: "apps", workspaceId: workspace.id, ownerId: app.application.id, ownerPath, checkId: check.id, executor: "script", script: check.script, required: check.required, tags: check.tags });
           } catch (error) {
-            checks.push({ scope: "apps", ownerId: app.application.id, ownerPath, checkId: "validation-declaration", status: "failed", diagnostic: error?.message || String(error) });
+            checks.push({ scope: "apps", workspaceId: workspace.id, ownerId: app.application.id, ownerPath, checkId: "validation-declaration", status: "failed", diagnostic: error?.message || String(error) });
           }
         }
       } catch (error) {
         if (scope !== "workspaces") throw error;
-        checks.push({ scope: "apps", ownerId: workspace.id, ownerPath: workspace.workspacePath, checkId: "app-discovery", status: "failed", diagnostic: error?.message || String(error) });
+        checks.push({ scope: "apps", workspaceId: workspace.id, ownerId: workspace.id, ownerPath: workspace.workspacePath, checkId: "app-discovery", status: "failed", diagnostic: error?.message || String(error) });
       }
     }
   }

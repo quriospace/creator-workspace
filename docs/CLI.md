@@ -72,7 +72,7 @@ cw validate apps --workspace creator-workspace-kit
 cw validate workspaces
 cw validate workspaces --workspace creator-workspace-kit
 cw validate plan
-cw validate plan --scope apps --tag live,preview
+cw validate plan --scope apps --tag browser,preview
 ```
 
 Package-targeted validation selects only the requested package. Dependent-package expansion is not part of the validation CLI. Application and workspace selectors resolve through the same registry used by the operational CLI. A workspace selector matches its root package name, directory name or registered relative path.
@@ -103,7 +103,6 @@ cw validate workspaces --all
 ```
 
 Native live validation is not an optional script check and is not selected by `--tag` or `--all`. The application declares its profile-specific live-test entry point through `creatorWorkspaceApp.tests.live`; run it with `cw test:live --profile preview --app idea-garden`, or use the deploy workflow's verify stage. Live validation requires an explicit profile and an HTTPS deployment URL. `--all` applies only to declared script checks.
-  
 
 `cw validate plan` uses the same registry discovery and selection rules but does not execute checks. It reports the selected workspaces, automatic contract/app checks and declared scripts.
 
@@ -171,4 +170,4 @@ npm run deploy:idea-garden
 npm run deploy:idea-garden:dry-run
 ```
 
-The root `npm run validate:workspace` runs repository integration tests and then delegates to `cw validate workspaces`. It writes a combined JSON summary and Markdown report under `.output/workspace-runs/`. The platform CLI owns registry discovery, validation execution and check-level reporting; the root script remains a thin orchestrator.
+The root `npm run validate` runs repository integration tests and then delegates to `cw validate workspaces`. It writes a combined JSON summary and Markdown report under `.output/workspace-runs/`. The platform CLI owns registry discovery, validation execution and check-level reporting; the root script remains a thin orchestrator.
