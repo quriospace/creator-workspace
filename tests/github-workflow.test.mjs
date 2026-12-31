@@ -415,3 +415,96 @@ test("publisher creates a failure report when command resolution fails before an
   assert.match(action, /sha:\n    required: false/);
   assert.match(action, /command:/);
 });
+
+test("environment migration imports repository-scoped source secrets into the target Environment", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "cw-secret-scope-migration-"));
+  const bin = path.join(directory, "bin");
+  const state = path.join(directory, "target-secrets.txt");
+  const envFile = path.join(directory, ".env.preview");
+  const gh = path.join(bin, "gh");
+  try {
+    await mkdir(bin, { recursive: true });
+    await writeFile(envFile, [
+      "MIGRATE_VARS_SOURCE_REPO=quriospace/creator-workspace",
+      "MIGRATE_VARS_TARGET_REPO=quriospace/creator-workspace-kit",
+      "MIGRATE_VARS_GITHUB_ENVIRONMENT=Development",
+      'CLOUDFLARE_API_TOKEN="line one',
+      "line two",
+      '"',
+      ""
+    ].join("\n"));
+    await writeFile(gh, `#!/usr/bin/env bash
+set -e
+if [[ "$1 $2" == "auth status" || "$1 $2" == "repo view" ]]; then exit 0; fi
+if [[ "$1 $2" == "variable list" ]]; then exit 0; fi
+if [[ "$1 $2" == "secret list" ]]; then
+  repo=""
+  environment=""
+  for ((i=1; i<=$#; i++)); do
+    arg="\${!i}"
+    next_index=$((i+1))
+    next="\${!next_index}"
+    [[ "$arg" == "-R" ]] && repo="$next"
+    [[ "$arg" == "-e" ]] && environment="$next"
+  done
+  if [[ "$repo" == "quriospace/creator-workspace" && "$environment" == "Development" ]]; then exit 0; fi
+  if [[ "$repo" == "quriospace/creator-workspace" && -z "$environment" ]]; then
+    printf '%s\\n' CLOUDFLARE_API_TOKEN
+    exit 0
+  fi
+  if [[ "$repo" == "quriospace/creator-workspace-kit" ]]; then
+    [[ -f "$GH_MOCK_STATE" ]] && cat "$GH_MOCK_STATE"
+    exit 0
+  fi
+fi
+if [[ "$1 $2" == "secret set" ]]; then
+  printf '%s\\n' "$3" >> "$GH_MOCK_STATE"
+  cat > "$GH_MOCK_VALUE"
+  exit 0
+fi
+echo "Unexpected gh invocation" >&2
+exit 2
+`);
+    const chmod = spawnSync("chmod", ["+x", gh], { encoding: "utf8" });
+    assert.equal(chmod.status, 0, chmod.stderr || chmod.stdout);
+    const result = spawnSync("bash", [path.join(root, "tools/local/git/migrate-vars.sh")], {
+      cwd: root,
+      env: {
+        PATH: bin + path.delimiter + (process.env.PATH || ""),
+        ENV_FILE: envFile,
+        GH_MOCK_STATE: state,
+        GH_MOCK_VALUE: path.join(directory, "transferred-secret.bin")
+      },
+      encoding: "utf8",
+      timeout: 30000
+    });
+    assert.equal(result.error, undefined, result.error?.message);
+    assert.equal(result.status, 0, result.stderr || result.stdout);
+    assert.match(result.stdout, /COPY SECRET: CLOUDFLARE_API_TOKEN/);
+    assert.match(result.stdout, /VERIFIED SECRET: CLOUDFLARE_API_TOKEN exists in target environment/);
+    assert.match(await readFile(state, "utf8"), /^CLOUDFLARE_API_TOKEN\n$/);
+    assert.equal(await readFile(path.join(directory, "transferred-secret.bin"), "utf8"), "line one\nline two\n");
+    assert.doesNotMatch(result.stdout, /line one|line two/);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("environment migration verifies copied target names without exposing secret values", () => {
+  const scriptPath = path.join(root, "tools/local/git/migrate-vars.sh");
+  const script = source("tools/local/git/migrate-vars.sh");
+  const syntax = spawnSync("bash", ["-n", scriptPath], { encoding: "utf8" });
+  assert.equal(syntax.status, 0, syntax.stderr || syntax.stdout);
+  assert.match(script, /gh secret list -R "\$TARGET_REPO" -e "\$GITHUB_ENVIRONMENT"/);
+  assert.match(script, /gh variable list -R "\$TARGET_REPO" -e "\$GITHUB_ENVIRONMENT"/);
+  assert.match(script, /VERIFIED SECRET:/);
+  assert.match(script, /NOT VERIFIED SECRET:/);
+  assert.match(script, /SECRETS_UNVERIFIED > 0/);
+  assert.match(script, /Target verification checks names only/);
+  assert.doesNotMatch(script, /echo ["']\$VALUE["']/);
+  assert.match(script, /migrate-vars\.py/);
+  assert.doesNotMatch(script, /VALUE=\$\(get_env_value/);
+  const helper = source("tools/local/git/migrate-vars.py");
+  assert.match(helper, /subprocess\.run\(command, input=value\.encode\("utf-8"\)/);
+  assert.match(helper, /splitlines\(keepends=True\)/);
+});

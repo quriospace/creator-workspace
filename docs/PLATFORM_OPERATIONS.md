@@ -147,8 +147,14 @@ is not rotated or pruned automatically.
 
 The sibling `.creator-workspace/artifact.json` is different: each successful build replaces it with
 a manifest containing hashes for the built `dist/` files and declared deployment source files.
-Deployment verifies those hashes and the source revision against this manifest before invoking the
-provider.
+Deployment verifies those hashes and the source revision recorded in the manifest before invoking the
+provider. `platform-foundation` normalizes the workflow-provided revision (`SOURCE_COMMIT`, falling back
+to `GITHUB_SHA`) or resolves the Git revision from the selected application's owning repository for
+local commands. It passes one `sourceCommit` value through the operation context. CLI commands,
+orchestration, build, deployment, migrations, tests and providers do not read either provenance
+environment variable. If the selected checkout has no Git metadata, the revision remains null; it is
+optional observability metadata and does not block deployment. Other declared runtime variables and all declared runtime
+secrets remain mandatory.
 
 ## Root project commands
 
