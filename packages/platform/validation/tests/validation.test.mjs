@@ -6,10 +6,18 @@ import path from "node:path";
 import { runValidation, createValidationPlan, parseValidationChecks, selectValidationChecks } from "../src/validation.mjs";
 import * as publicApi from "../src/index.mjs";
 
-test("infers scripts.test as required unit tests without a user-declared executor", () => {
-  assert.deepEqual(parseValidationChecks({ scripts: { test: "node --test" } }), [
+test("package scripts opt into platform validation through creatorWorkspaceValidation", () => {
+  assert.deepEqual(parseValidationChecks({ scripts: { test: "node --test" } }), []);
+  assert.deepEqual(parseValidationChecks({
+    scripts: { test: "node --test" },
+    creatorWorkspaceValidation: { checks: [] }
+  }), [
     { id: "unit-tests", script: "test", required: true, tags: [] }
   ]);
+  assert.deepEqual(parseValidationChecks({
+    scripts: { verify: "node verify.mjs" },
+    creatorWorkspaceValidation: { checks: [] }
+  }), []);
 });
 
 test("validates the narrow declared-check shape and optional selection policy", () => {
@@ -94,6 +102,73 @@ test("application validation plans contain only executable pre and live checks",
   assert.deepEqual(pathExecution.results.map(check => check.status), ["passed", "passed"]);
   assert.deepEqual(live.checks.map(check => check.checkId), ["live-tests"]);
   await assert.rejects(createValidationPlan({ scope: "apps", workspaceRoot, appId: "idea-garden", phase: "post" }), /phase must be pre/);
+});
+
+test("package validation excludes packages without explicit opt-in", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "cw-validation-opt-in-"));
+  try {
+    await mkdir(path.join(root, "packages", "opted-in"), { recursive: true });
+    await mkdir(path.join(root, "packages", "ordinary"), { recursive: true });
+    await writeFile(path.join(root, "package.json"), JSON.stringify({
+      name: "fixture-workspace", version: "1.0.0",
+      creatorWorkspace: { contractVersion: 1, workspaces: [], applications: { roots: [] } }
+    }));
+    for (const name of ["opted-in", "ordinary"]) {
+      const manifest = {
+        name: "@fixture/" + name,
+        version: "1.0.0",
+        scripts: { test: "node test.mjs" }
+      };
+      if (name === "opted-in") manifest.creatorWorkspaceValidation = { checks: [] };
+      await writeFile(path.join(root, "packages", name, "package.json"), JSON.stringify(manifest));
+    }
+
+    const plan = await createValidationPlan({ scope: "packages", workspaceRoot: root });
+    assert.deepEqual(plan.checks.map(check => check.checkId), ["unit-tests"]);
+    assert.equal(plan.checks[0].ownerId, "@fixture/opted-in");
+
+    const calls = [];
+    const result = await runValidation({
+      scope: "packages",
+      workspaceRoot: root,
+      environment: { PATH: "/safe/bin", HOME: "/safe/home" },
+      runner(command, args, options) {
+        calls.push(options.cwd);
+        return { status: 0, stdout: "", stderr: "" };
+      }
+    });
+    assert.deepEqual(result.selected, ["@fixture/opted-in"]);
+    assert.deepEqual(result.results.map(check => check.ownerId), ["@fixture/opted-in"]);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0], path.join(root, "packages", "opted-in"));
+
+    const targetedPlan = await createValidationPlan({
+      scope: "packages",
+      workspaceRoot: root,
+      packageId: "@fixture/ordinary"
+    });
+    assert.equal(targetedPlan.checks.length, 1);
+    assert.equal(targetedPlan.checks[0].status, "skipped");
+    assert.equal(targetedPlan.checks[0].checkId, "validation-opt-in");
+
+    let targetedCalls = 0;
+    const targetedResult = await runValidation({
+      scope: "packages",
+      workspaceRoot: root,
+      packageId: "@fixture/ordinary",
+      environment: { PATH: "/safe/bin", HOME: "/safe/home" },
+      runner() {
+        targetedCalls += 1;
+        return { status: 0, stdout: "", stderr: "" };
+      }
+    });
+    assert.equal(targetedResult.status, "success");
+    assert.equal(targetedResult.counts.skipped, 1);
+    assert.deepEqual(targetedResult.selected, []);
+    assert.equal(targetedCalls, 0);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });
 
 test("script checks use a restricted environment and isolate owner failures", async () => {

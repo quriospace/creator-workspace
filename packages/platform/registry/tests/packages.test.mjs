@@ -15,7 +15,7 @@ test("registry discovers all package manifests and classifies app packages separ
   assert.ok(items.some(record => record.entityType === "package"));
 });
 
-test("all ordinary packages are validated without requiring an opt-in declaration", () => {
+test("registry discovers ordinary npm packages without validation opt-in", () => {
   const packages = selectPackages(items);
   assert.ok(packages.length >= 18);
   for (const record of packages) {
@@ -37,7 +37,7 @@ test("registry returns manifest declarations without interpreting validation pol
   assert.ok(Array.isArray(record.manifest.creatorWorkspaceValidation.checks));
   assert.equal("validation" in record, false);
 });
-test("packages without opt-in declarations still enter package validation with no custom checks", async () => {
+test("packages without opt-in declarations remain discoverable as ordinary npm packages", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "cw-validation-default-"));
   try {
     const directory = path.join(root, "packages", "plain");

@@ -20,10 +20,11 @@ function ownerKey(scope, workspaceId, ownerPath) {
 
 export function parseValidationChecks(manifest, relative = "package.json") {
   const declared = manifest.creatorWorkspaceValidation;
-  if (declared !== undefined && (!declared || typeof declared !== "object" || Array.isArray(declared) || !Array.isArray(declared.checks))) {
+  if (declared === undefined) return Object.freeze([]);
+  if (!declared || typeof declared !== "object" || Array.isArray(declared) || !Array.isArray(declared.checks)) {
     throw new Error(relative + ": creatorWorkspaceValidation.checks must be an array.");
   }
-  const checks = [...(declared?.checks || [])];
+  const checks = [...declared.checks];
   if (checks.some(check => check?.id === "unit-tests" || check?.script === "test")) {
     throw new Error(relative + ": unit-tests is reserved for the inferred scripts.test check and cannot be declared.");
   }
@@ -135,6 +136,20 @@ export async function createValidationPlan({ scope = "workspaces", workspaceRoot
         checks.push({ scope: "packages", workspaceId: workspace.id, ownerId: workspace.id, ownerPath: workspace.workspacePath, checkId: "package-discovery", status: "failed", diagnostic: error?.message || String(error) });
       }
       for (const owner of packages ? selectPackages(packages, { packageId }) : []) {
+        if (owner.manifest.creatorWorkspaceValidation === undefined) {
+          if (packageId) {
+            checks.push({
+              scope: "packages",
+              workspaceId: workspace.id,
+              ownerId: owner.id,
+              ownerPath: owner.relative,
+              checkId: "validation-opt-in",
+              status: "skipped",
+              reason: "Package has no creatorWorkspaceValidation declaration and is not opted in."
+            });
+          }
+          continue;
+        }
         resolvedOwners.set(ownerKey("packages", workspace.id, owner.relative), owner);
         try {
           for (const check of selectValidationChecks({ validation: parseValidationChecks(owner.manifest, owner.relative) }, { tags, all })) checks.push({ scope: "packages", workspaceId: workspace.id, ownerId: owner.id, ownerPath: owner.relative, checkId: check.id, executor: "script", script: check.script, required: check.required, tags: check.tags });
@@ -186,6 +201,10 @@ export async function runValidation({
   const owners = PLAN_OWNERS.get(plan) || new Map();
   const results = [];
   for (const check of plan.checks) {
+    if (check.status === "skipped") {
+      await recordResult(results, { ...check, status: "skipped" }, events);
+      continue;
+    }
     if (check.status === "failed") {
       await recordResult(results, { ...check, status: "failed" }, events);
       continue;

@@ -67,6 +67,17 @@ function renderWorkspaceReport(summary) {
   return lines.join("\n");
 }
 
+export function parseValidationOptions(argv) {
+  const options = parseShortcutOptions(argv);
+  if (options.envFile || options.envFileIfPresent) {
+    throw new Error("The root validation runner does not load environment files; use a direct cw validate command for CLI environment options.");
+  }
+  if (options.app || options.dryRun) {
+    throw new Error("Workspace validation only accepts --output-dir.");
+  }
+  return options;
+}
+
 export async function runValidation(options = {}) {
   const environment = options.environment || process.env;
   const workspaceRoot = options.workspaceRoot || ROOT;
@@ -95,10 +106,7 @@ export async function runValidation(options = {}) {
 
 if (isDirectExecution(import.meta.url)) {
   try {
-    const options = parseShortcutOptions(process.argv.slice(2));
-    if (options.envFile || options.envFileIfPresent || options.app || options.dryRun) {
-      throw new Error("Workspace validation only accepts --output-dir.");
-    }
+    const options = parseValidationOptions(process.argv.slice(2));
     const result = await runValidation(options);
     if (!result.success) process.exitCode = 1;
   } catch (error) {

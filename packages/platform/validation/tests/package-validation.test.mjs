@@ -6,14 +6,14 @@ import { createPlatformEventBus } from "@creator-workspace/platform-foundation";
 
 const workspaceRoot = path.resolve(import.meta.dirname, "../../../..");
 
-test("package plan includes executable required declared checks", async () => {
+test("package plan includes executable checks for opted-in packages", async () => {
   const plan = await createValidationPlan({ scope: "packages", workspaceRoot });
   assert.equal(plan.scope, "packages");
   assert.ok(plan.checks.some(item => item.checkId === "unit-tests" && item.required === true));
   assert.ok(!plan.checks.some(item => item.scope === "apps"));
 });
 
-test("default package validation runs required checks for all packages with a sanitized environment", async () => {
+test("default package validation runs required checks for opted-in packages with a sanitized environment", async () => {
   const events = createPlatformEventBus(), received = [], calls = [];
   events.subscribe(event => received.push(event));
   const environment = { PATH: "/bin", HOME: "/tmp", IDENTITY_PROVIDER_URL: "https://must-not-be-inherited.example", CLOUDFLARE_API_TOKEN: "must-not-be-inherited" };

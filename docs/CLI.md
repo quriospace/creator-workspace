@@ -96,9 +96,24 @@ cw validate plan --scope apps --tag browser,preview
 
 Package-targeted validation selects only the requested package. Dependent-package expansion is not part of the validation CLI. Application and workspace selectors resolve through the same registry used by the operational CLI. A workspace selector matches its root package name, directory name or registered relative path.
 
+The repository-level `npm run validate` shortcut is deliberately different from direct `cw validate`: it runs root integration tests and workspace validation with an allowlisted test environment, and does not load `.env` or deployment environment files. Use the global `--env-file-if-present` option with a direct `cw validate` command only when that CLI invocation needs non-secret environment configuration.
+
 ## Declaring checks
 
-Packages and applications may declare a flat list in their `package.json`:
+Package validation is explicitly opt-in. A package without `creatorWorkspaceValidation` remains discoverable and resolvable as an ordinary npm package, but is excluded from package validation planning and execution. An empty `checks` array opts the package in and enables the conventional `scripts.test` inference:
+
+```json
+{
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  },
+  "creatorWorkspaceValidation": {
+    "checks": []
+  }
+}
+```
+
+Packages and applications may add a flat list of extra script checks in the same declaration:
 
 ```json
 {
@@ -110,9 +125,9 @@ Packages and applications may declare a flat list in their `package.json`:
 }
 ```
 
-Each check points to a script in the same manifest's `scripts` object. A required `unit-tests` check is inferred automatically when `scripts.test` exists; do not declare it again. The platform executes the script and records its result; the package or application owns the command implementation. `required` must be a boolean. Required checks always run. Optional script checks run only when at least one `--tag` is supplied and every requested tag is present in that check's `tags` array. For example, a check tagged `["browser", "preview"]` is selected by `--tag browser,preview` and also by `--tag browser`; a check tagged only `["browser"]` is not selected by `--tag browser,preview`. `--all` selects every declared script check, including optional ones. Required checks run regardless of tags.
+For an opted-in package or an application with the declaration, a required `unit-tests` check is inferred when `scripts.test` exists; do not declare it again. The platform executes the script and records its result; the package or application owns the command implementation. `required` must be a boolean. Required checks always run. Optional script checks run only when at least one `--tag` is supplied and every requested tag is present in that check's `tags` array. For example, a check tagged `["browser", "preview"]` is selected by `--tag browser,preview` and also by `--tag browser`; a check tagged only `["browser"]` is not selected by `--tag browser,preview`. `--all` selects every declared script check, including optional ones. Required checks run regardless of tags.
 
-Application contract validation, `scripts.test` unit tests and builds are automatic pre-validation checks. Optional application scripts are separate owner-declared checks and may be selected with tags, for example:
+Application contract validation and builds are automatic native pre-validation checks. An application's `scripts.test` is inferred only when that application declares `creatorWorkspaceValidation`; optional application scripts use the same owner-declared check shape and may be selected with tags, for example:
 
 ```sh
 cw validate apps --app idea-garden --tag browser,preview

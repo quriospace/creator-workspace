@@ -5,7 +5,7 @@ import path from "node:path";
 import test from "node:test";
 import { createTestEnvironment, parseShortcutOptions, runSteps } from "../scripts/runner.mjs";
 import { cleanWorkspaceArtifacts } from "../scripts/clean.mjs";
-import { createValidationSteps } from "../scripts/validate.mjs";
+import { createValidationSteps, parseValidationOptions } from "../scripts/validate.mjs";
 import { createDeploymentStep } from "../scripts/deploy.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
@@ -103,6 +103,20 @@ test("root scripts and root tests remain flat", async () => {
   const tests = await readdir(path.join(root, "tests"), { withFileTypes: true });
   assert.ok(tests.length > 0);
   assert.ok(tests.every(entry => entry.isFile() && entry.name.endsWith(".test.mjs")));
+});
+
+test("root validation runner rejects environment-file options by design", () => {
+  assert.deepEqual(parseValidationOptions(["--output-dir", ".output"]), {
+    outputDirectory: ".output",
+    envFile: undefined,
+    envFileIfPresent: undefined,
+    app: undefined,
+    dryRun: false
+  });
+  assert.throws(
+    () => parseValidationOptions(["--env-file-if-present", ".env.preview"]),
+    /does not load environment files/
+  );
 });
 
 test("workspace validation runs only root tests and platform workspace validation", () => {

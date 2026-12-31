@@ -2,26 +2,61 @@
 const GLOBAL_VALUE_OPTIONS = new Set(["env-file", "env-file-if-present", "output-dir", "result-file"]);
 
 const COMMANDS = Object.freeze({
-  apps: { modes: { list: { flags: ["json"], values: [] }, resolve: { flags: ["json", "require-migrations"], values: ["app"] } } },
-  packages: { modes: { list: { flags: ["json"], values: [] }, resolve: { flags: ["json"], values: ["package"] } } },
-  diagnostics: { modes: { verify: { flags: [], values: ["directory", "report"] } } },
-  workspaces: { modes: { prepare: { flags: [], values: [] }, list: { flags: ["json"], values: [] }, resolve: { flags: ["json"], values: ["workspace"] } } },
-  validate: { modes: {
-    packages: { flags: ["all", "json"], values: ["package", "workspace", "tag"] },
-    apps: { flags: ["all", "json"], values: ["app", "workspace", "tag"] },
-    workspaces: { flags: ["all", "json"], values: ["workspace", "tag"] },
-    plan: { flags: ["all", "json"], values: ["scope", "package", "app", "workspace", "tag"] }
-  } },
+  apps: {
+    modes: {
+      list: { flags: ["json"], values: [] },
+      resolve: { flags: ["json", "require-migrations"], values: ["app"] }
+    }
+  },
+  packages: {
+    modes: {
+      list: { flags: ["json"], values: [] },
+      resolve: { flags: ["json"], values: ["package"] }
+    }
+  },
+  diagnostics: {
+    modes: {
+      verify: { flags: [], values: ["directory", "report"] }
+    }
+  },
+  workspaces: {
+    modes: {
+      prepare: { flags: [], values: [] },
+      list: { flags: ["json"], values: [] },
+      resolve: { flags: ["json"], values: ["workspace"] }
+    }
+  },
+  validate: {
+    modes: {
+      packages: { flags: ["all", "json"], values: ["package", "workspace", "tag"] },
+      apps: { flags: ["all", "json"], values: ["app", "workspace", "tag"] },
+      workspaces: { flags: ["all", "json"], values: ["workspace", "tag"] },
+      plan: {
+        flags: ["all", "json"],
+        values: ["scope", "package", "app", "workspace", "tag"]
+      }
+    }
+  },
   build: { flags: ["all", "json"], values: ["app"] },
   test: { flags: ["all", "json"], values: ["app"] },
   "test:live": { flags: ["json"], values: ["app", "profile"] },
   deploy: { flags: ["dry-run", "json"], values: ["app", "profile", "artifact"] },
-  migrate: { modes: { plan: { flags: ["json"], values: ["app", "profile"] }, apply: { flags: ["json"], values: ["app", "profile"] } } },
-  workflow: { modes: {
-    deploy: { flags: ["dry-run", "json"], values: ["app", "profile", "stage", "artifact"] },
-    "migrate:plan": { flags: ["json"], values: ["app", "profile"] },
-    "migrate:apply": { flags: ["json"], values: ["app", "profile"] }
-  } }
+  migrate: {
+    modes: {
+      plan: { flags: ["json"], values: ["app", "profile"] },
+      apply: { flags: ["json"], values: ["app", "profile"] }
+    }
+  },
+  workflow: {
+    modes: {
+      deploy: {
+        flags: ["dry-run", "json"],
+        values: ["app", "profile", "stage", "artifact"]
+      },
+      "migrate:plan": { flags: ["json"], values: ["app", "profile"] },
+      "migrate:apply": { flags: ["json"], values: ["app", "profile"] }
+    }
+  }
 });
 
 function extractGlobalOptions(argv) {
