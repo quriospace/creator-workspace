@@ -216,24 +216,107 @@ export async function createValidationPlan({ scope = "workspaces", workspaceRoot
   return Object.freeze({ scope, phase, workspaces: owners.map(item => ({ id: item.id, name: item.name, path: item.workspacePath })), checks: Object.freeze(checks) });
 }
 
+async function resolveExecutionOwners(plan, workspaceRoot) {
+  const owners = new Map();
+  for (const selectedWorkspace of plan.workspaces) {
+    const workspace = await resolveWorkspace({ workspaceRoot, selector: selectedWorkspace.id });
+    owners.set(workspace.id + ":workspaces:" + workspace.workspacePath, workspace);
+    try {
+      const packages = await discoverPackages({ workspaceRoot: workspace.root });
+      for (const record of packages) owners.set(workspace.id + ":packages:" + record.relative, record);
+    } catch {}
+    try {
+      const applications = await discoverApplications({ workspace });
+      for (const app of applications) {
+        const relative = path.relative(workspace.root, app.root).split(path.sep).join("/");
+        owners.set(workspace.id + ":apps:" + relative, app);
+      }
+    } catch {}
+  }
+  return owners;
+}
+
 export async function runValidation({
   scope = "packages", workspaceRoot = process.cwd(), workspaceId, packageId, appId,
   tags = [], all = false, phase = "pre", includeBuild = true, profile, sourceCommit,
   environment = process.env, npmCommand = "npm", runner, platform = process.platform, events
 } = {}) {
-  if (!["packages", "apps", "workspaces"].includes(scope)) throw new Error("Validation scope must be packages, apps or workspaces.");
-  if (!PHASES.has(phase)) throw new Error("Validation phase must be pre or live.");
   if (phase === "live" && !profile) throw new Error("Live validation requires an explicit preview or production profile.");
-  if (phase === "live" && scope === "packages") throw new Error("Live validation is supported only for apps or workspaces.");
-  const options = { tags, all, phase, includeBuild, profile, sourceCommit, environment, npmCommand, runner, platform, events };
-  if (scope === "workspaces") {
-    const workspaces = await discoverWorkspaces({ workspaceRoot });
-    const selected = workspaceId ? [await resolveWorkspace({ workspaceRoot, selector: workspaceId, workspaces })] : workspaces;
-    const results = [];
-    for (const workspace of selected) results.push(...(await validateWorkspaceScope({ ...options, workspace })).results);
-    return { scope, phase, selectedWorkspaces: selected.map(item => item.name), ...summarize(results) };
+  const plan = await createValidationPlan({
+    scope, workspaceRoot, workspaceId, packageId, appId, tags, all, phase, includeBuild
+  });
+  const owners = await resolveExecutionOwners(plan, workspaceRoot);
+  const results = [];
+  for (const check of plan.checks) {
+    if (check.status === "failed") {
+      await recordResult(results, { ...check, status: "failed" }, events);
+      continue;
+    }
+    if (check.executor === "contract") {
+      await recordResult(results, { ...check, status: "passed" }, events);
+      continue;
+    }
+    const owner = owners.get(check.workspaceId + ":" + check.scope + ":" + check.ownerPath);
+    if (!owner) {
+      await recordResult(results, {
+        ...check,
+        status: "failed",
+        diagnostic: "Resolved validation owner could not be loaded for execution."
+      }, events);
+      continue;
+    }
+    if (check.executor === "script") {
+      await runScriptCheck({
+        owner: { ...owner, id: check.ownerId, relative: check.ownerPath, dir: owner.dir || owner.root },
+        check: { id: check.checkId, script: check.script, required: check.required, tags: check.tags || [] },
+        environment, npmCommand, runner, platform, events, results, scope: check.scope
+      });
+    } else if (check.executor === "build") {
+      await runNativeCheck({
+        owner: { id: check.ownerId, relative: check.ownerPath },
+        check: { id: check.checkId, executor: check.executor, phase: check.phase, required: check.required },
+        events, results, scope: check.scope,
+        execute: () => buildApplication({
+          applicationDirectory: owner.root,
+          environment,
+          sourceCommit: sourceCommit ?? environment.SOURCE_COMMIT ?? null,
+          runner,
+          events
+        })
+      });
+    } else if (check.executor === "live") {
+      await runNativeCheck({
+        owner: { id: check.ownerId, relative: check.ownerPath },
+        check: { id: check.checkId, executor: check.executor, phase: check.phase, required: check.required },
+        events, results, scope: check.scope,
+        execute: () => runLiveTests({
+          applicationDirectory: owner.root,
+          profile,
+          environment,
+          sourceCommit: sourceCommit ?? environment.SOURCE_COMMIT ?? null,
+          events
+        })
+      });
+    } else {
+      await recordResult(results, {
+        ...check,
+        status: "failed",
+        diagnostic: "Unsupported resolved validation executor: " + String(check.executor)
+      }, events);
+    }
   }
-  const workspace = await resolveWorkspace({ workspaceRoot, selector: workspaceId });
-  if (scope === "packages") return validatePackageScope({ ...options, workspace, packageId });
-  return validateAppScope({ ...options, workspace, appId });
+  if (scope === "workspaces") {
+    return {
+      scope,
+      phase,
+      selectedWorkspaces: plan.workspaces.map(item => item.name),
+      ...summarize(results)
+    };
+  }
+  const selected = [...new Set([...owners.entries()]
+    .filter(([key, owner]) => key.startsWith(plan.workspaces[0]?.id + ":" + scope + ":") &&
+      (!packageId || owner.id === packageId) &&
+      (!appId || owner.application?.id === appId))
+    .map(([, owner]) => scope === "apps" ? owner.application.id : owner.id))];
+  return { scope, phase, workspace: plan.workspaces[0]?.name, selected, ...summarize(results) };
 }
