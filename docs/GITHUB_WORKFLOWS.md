@@ -2,42 +2,39 @@
 
 ## Ownership and execution model
 
-There is one supported command workflow and one command runner:
+The trigger workflow and the two reusable command workflows retain distinct responsibilities:
 
-- The CLI owns Creator Workspace command parsing and the platform command lifecycle.
-- Platform capabilities own their domain logic. In particular, platform-validation owns validation discovery, selection, planning, check execution and aggregate outcomes.
-- Platform-observability owns command events, structured results, logs, run manifests, artifacts and diagnostics verification.
-- The GitHub workflow owns event authorization, exact source checkout, workspace preparation, credential boundaries, artifact upload and PR publication.
+- `.github/workflows/run-command.yml` handles PR-comment and manual-dispatch triggers, routes the exact supported command prefixes, and publishes PR-comment results.
+- `.github/workflows/run-cw-command.yml` owns the Creator Workspace command lifecycle, its GitHub Environment selection, explicit deployment credential mapping, runner selection and output/report artifact transfer.
+- `.github/workflows/run-npm-command.yml` owns declared root npm-script execution and its credential-free execution job. It has no GitHub Environment or deployment secrets.
+- Shared composite actions provide implementation reuse without moving workflow orchestration: `resolve-command` resolves and authorizes the requested source/command; `run-command` executes the selected command family; `create-report` creates the common structured report.
 
-The `.github/workflows/run-command.yml` workflow is the single entry point for `issue_comment`, `workflow_dispatch` and reusable `workflow_call`. It resolves both supported command forms (`cw ...` and `npm run <declared-script>`) through one resolver. Both command families use the same `.github/actions/run-command` composite action and the same report contract.
-
-The workflow retains separate CW and npm execution jobs because they have different credential boundaries. The CW job attaches the Development or Production GitHub Environment and receives only the explicitly mapped deployment settings and secrets. The npm job has no Environment and receives no deployment credentials. This is a security boundary, not a second command runner.
-
-The legacy `run-cw-command.yml` and `run-npm-command.yml` reusable workflow names are thin compatibility aliases. They delegate to `run-command.yml`; they do not own execution, reporting or publishing.
+The CLI owns command parsing and the platform command lifecycle. Platform-validation owns validation discovery, selection, planning, check execution and aggregate outcomes. Platform-observability owns persisted run output and diagnostics integrity. GitHub Actions owns authorization, source transfer, preparation, credential boundaries, artifact upload and PR publication.
 
 ## Trusted workflow revisions and authorization
 
-For PR-comment commands, GitHub loads the workflow and composite actions from the repository's default branch. The resolver checks that the commenter is an owner, member or collaborator and that the PR head repository is the same repository. It then resolves the exact PR head SHA. The caller source is checked out separately with `persist-credentials: false` and transferred to the execution job as an artifact. PR source is never used as workflow or action definitions.
+For PR-comment commands, GitHub loads the trigger workflow and reusable workflows from the repository's default branch. The shared resolver validates that the commenter is an owner, member or collaborator and that the PR head repository is the same repository. It resolves the exact PR head SHA. The caller source is checked out separately with `persist-credentials: false` and transferred to the execution job as an artifact. PR source is never used as workflow or action definitions.
 
-Manual dispatch is restricted to `main`. Reusable-workflow callers must grant the minimum permissions required by the resolver. If a reusable caller wants this workflow to publish a PR comment itself, it must explicitly set `publish-pr: true` and grant `pull-requests: write`; otherwise the caller owns its publisher job.
+Manual dispatch is restricted to `main`. The trigger workflow routes only commands beginning with `cw ` or `npm run `. Standalone callers may invoke either reusable workflow at `@main`; callers that want PR comments must provide a publisher job with `pull-requests: write`. The CW reusable workflow declares its six deployment credentials as named `workflow_call.secrets` inputs. Callers pass them explicitly by name; do not use `secrets: inherit`. The npm reusable workflow does not receive deployment secrets.
 
-The entry point defaults to `permissions: {}`. The resolver has `contents: read` and `pull-requests: read`. Execution jobs have `permissions: {}`. The publisher has only `pull-requests: write`. Do not use `secrets: inherit`.
+## Job and credential boundaries
 
-## Workspace preparation and credential boundaries
+Each reusable workflow retains its own resolve and execute jobs:
 
-The resolver job checks out the exact resolved caller SHA and transfers source without its `.git` directory. The execution job downloads the source, then uses the trusted `prepare-workspaces` action. That action bootstraps Creator Workspace at the conventional `workspaces/creator-workspace` path and invokes `cw workspaces prepare`. The platform workspaces package owns manifest interpretation, graph traversal, path/source validation, remote Git cloning, pinned revision verification and independent dependency installation. The adapter does not interpret registrations or clone registered workspaces.
+1. **Resolve** — has `contents: read` and `pull-requests: read`. The shared resolver validates PR-comment authorization and resolves the exact caller revision. The caller source is checked out with `persist-credentials: false` and transferred as a short-lived artifact.
+2. **Execute** — receives the caller source artifact and runs the trusted workspace-preparation action before invoking the shared command runner. The execution job has `permissions: {}`; no GitHub token or private checkout credential is passed to PR-controlled code.
 
-The CW execution job selects Development for PR comments and Production for manual dispatch. It maps repository/environment variables and deployment secrets explicitly into the command step. The CLI lifecycle passes preparation and diagnostics subprocesses an explicit allowlist of process/runtime variables; environment-file values, workflow secrets and command result paths are not inherited by those subprocesses. Only the operational execution subprocess receives the loaded command environment. PR-controlled code can access execution credentials after Environment protection is satisfied; Environment approval is the credential-release boundary, not a code sandbox.
+The CW execution job retains the configured preferred runner, concurrency group and Development/Production Environment selection. It maps Environment variables and the six deployment secrets explicitly into the command execution step after Environment protection is satisfied. Preparation and diagnostics subprocesses receive only the CLI's explicit runtime environment allowlist; environment-file values and workflow secrets do not cross that boundary. The operational command retains its required environment. PR-controlled code can access execution credentials after Environment approval; approval is a credential-release boundary, not a code sandbox.
 
-The npm execution job uses the same workspace preparation but has no GitHub Environment, GitHub token permissions or deployment secrets. The shared runner verifies the requested script name against the caller root `package.json` before invoking `npm run <name>` with an argument array and no shell. This constrains the workflow interface; it does not make caller-controlled scripts safe to run with credentials.
+The npm execution job remains on `ubuntu-latest`, has no Environment and receives no deployment credentials. The shared runner verifies the requested script name against the caller root `package.json` before invoking `npm run <name>` with an argument array and no shell. This constrains the workflow interface; it does not make caller-controlled scripts safe to run with credentials.
 
-## Canonical output and reporting
+## Source and artifact handling
 
-Both command families upload the same `.output/` directory as `command-output-<run-id>-<attempt>` with a 14-day retention period. For Creator Workspace commands this includes the platform-observability run: manifest, event streams, command result, logs, operation/check records and explicit artifacts. Root npm validation retains its repository-level runner summary under `.output/workspace-runs/` and the detailed platform validation result under `.output/runs/`.
+Each workflow checks out the exact resolved caller SHA and transfers source without its `.git` directory. The execution job downloads that artifact, prepares the registered workspace graph and invokes the shared command runner. The platform workspaces package owns manifest interpretation, graph traversal, path/source validation, remote Git cloning, pinned revision verification and independent dependency installation.
 
-The shared report generator consumes the command result and lifecycle outcomes. It does not independently reconstruct validation or operation state. The PR comment and workflow summary contain a concise result and a link to the complete output artifact. Validation reports include inventory and outcome counts when the structured result provides them. Diagnostic verification and artifact retention are reported separately from command execution success.
+Both command families upload the canonical `.output/` directory with hidden files included and 14-day retention. The CW workflow retains its `cw-output-<run-id>-<attempt>` artifact and the npm workflow retains `npm-output-<run-id>-<attempt>`. Each workflow also uploads its family-named one-day report artifact for the trigger workflow's publisher. The report links the full output artifact when GitHub returns an artifact URL.
 
-A command's local and GitHub result files are produced by the same command path. GitHub only packages and links the resulting output; it does not create a second validation result.
+The shared report action consumes the same structured command result and lifecycle outcomes for both families. It does not independently reconstruct validation or operation state. The CW report includes diagnostics verification status; npm reports diagnostics as not required. The PR publisher remains in the trigger workflow and only that job receives `pull-requests: write`.
 
 ## Private repository transition
 

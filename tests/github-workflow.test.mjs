@@ -15,28 +15,29 @@ const workflow = () => source(".github/workflows/run-cw-command.yml");
 const npmWorkflow = () => source(".github/workflows/run-npm-command.yml");
 const entry = () => source(".github/workflows/run-command.yml");
 
-test("one workflow owns PR comments, manual dispatch and reusable command execution", () => {
+test("the trigger routes to two independent reusable workflows", () => {
   const files = ["run-command.yml", "run-cw-command.yml", "run-npm-command.yml"];
   assert.deepEqual(
-    readdirSync(path.join(root, ".github/workflows")).filter(file => /\.ya?ml$/.test(file)).sort(),
+    readdirSync(path.join(root, ".github/workflows")).filter(file => /\\.ya?ml$/.test(file)).sort(),
     files
   );
   const command = entry();
-  for (const event of ["workflow_call:", "issue_comment:", "workflow_dispatch:"]) assert.ok(command.includes(event));
-  assert.match(command, /  resolve:/);
-  assert.match(command, /  execute-cw:/);
-  assert.match(command, /  execute-npm:/);
-  assert.match(command, /  publish:/);
-  assert.equal((command.match(/actions\/resolve-command@main/g) || []).length, 1);
-  assert.equal((command.match(/actions\/run-command@main/g) || []).length, 2);
-  assert.equal((command.match(/actions\/create-report@main/g) || []).length, 2);
-  assert.match(command, /command-output-\$\{\{ github\.run_id \}\}/);
-  assert.match(command, /command-report-\$\{\{ github\.run_id \}\}/);
-  assert.match(command, /pull-requests: write/);
-  assert.doesNotMatch(command, /run-cw-command\.yml@main|run-npm-command\.yml@main/);
-  assert.match(workflow(), /run-command\.yml@main/);
-  assert.match(npmWorkflow(), /run-command\.yml@main/);
-  assert.doesNotMatch(workflow() + npmWorkflow(), /actions\/run-npm-command@main|actions\/create-report@main/);
+  assert.match(command, /issue_comment:/);
+  assert.match(command, /workflow_dispatch:/);
+  assert.match(command, /run-cw-command\\.yml@main/);
+  assert.match(command, /run-npm-command\\.yml@main/);
+  for (const reusable of [workflow(), npmWorkflow()]) {
+    assert.match(reusable, /  resolve:/);
+    assert.match(reusable, /  execute:/);
+    assert.doesNotMatch(reusable, /run-command\\.yml@main/);
+    for (const action of ["resolve-command", "prepare-workspaces", "run-command", "create-report"]) {
+      assert.match(reusable, new RegExp("\\\\.github/actions/" + action + "@main"));
+    }
+  }
+  assert.match(workflow(), /environment: \\$\\{\\{ inputs\\.event-name/);
+  assert.match(workflow(), /CLOUDFLARE_API_TOKEN: \\$\\{\\{ secrets\\.CLOUDFLARE_API_TOKEN/);
+  assert.match(npmWorkflow(), /permissions: \\{\\}/);
+  assert.doesNotMatch(npmWorkflow(), /environment:|CLOUDFLARE_|SUPABASE_|IDENTITY_COOKIE_SECRET|TURNSTILE_SECRET/);
 });
 
 test("both command families execute through one safe command adapter", async () => {
@@ -86,38 +87,44 @@ test("both command families execute through one safe command adapter", async () 
   }
 });
 
-test("the shared workflow preserves authorization, exact checkout and environment boundaries", () => {
-  const command = entry();
+test("shared resolution preserves authorization and exact-source checkout in both workflows", () => {
+  const workflows = workflow() + npmWorkflow();
   const resolver = source(".github/actions/resolve-command/index.mjs");
   for (const pattern of [
     /OWNER.*MEMBER.*COLLABORATOR/s,
-    /pullRequest\.head\.repo\?\.full_name/,
-    /sha = pullRequest\.head\.sha/,
+    /pullRequest\\.head\\.repo\\?\\.full_name/,
+    /sha = pullRequest\\.head\\.sha/,
     /GITHUB_SHA/,
     /contents: read/,
     /pull-requests: read/,
-    /actions\/checkout@v4/,
-    /persist-credentials: false/,
-    /PREFERRED_RUNNER/,
-    /Development/,
-    /Production/,
-    /concurrency:/
-  ]) assert.match(command + resolver, pattern);
-  assert.match(resolver, /commandType = "cw"/);
-  assert.match(resolver, /commandType = "npm"/);
+    /actions\\/checkout@v4/,
+    /persist-credentials: false/
+  ]) assert.match(workflows + resolver, pattern);
+  assert.match(workflow(), /PREFERRED_RUNNER/);
+  assert.match(workflow(), /Development/);
+  assert.match(workflow(), /Production/);
+  assert.match(workflow(), /concurrency:/);
+  assert.match(npmWorkflow(), /runs-on: ubuntu-latest/);
+  assert.doesNotMatch(npmWorkflow(), /environment:/);
   assert.match(source(".github/actions/resolve-command/action.yml"), /command-type:/);
 });
 
-test("workspace preparation and publishing remain isolated composite responsibilities", () => {
-  const command = entry();
+test("shared composite actions are integrated without moving workflow orchestration", () => {
+  const workflows = workflow() + npmWorkflow();
   for (const action of ["resolve-command", "prepare-workspaces", "run-command", "create-report"]) {
-    assert.match(command, new RegExp("\\.github/actions/" + action + "@main"));
+    assert.match(workflows, new RegExp("\\\\.github/actions/" + action + "@main"));
     assert.ok(source(".github/actions/" + action + "/action.yml").includes("using: composite"));
     assert.ok(source(".github/actions/" + action + "/index.mjs").length > 0);
   }
-  assert.match(command, /actions\/upload-artifact@v4/);
-  assert.match(command, /retention-days: 14/);
-  assert.match(command, /\.github\/actions\/publish-report@main/);
+  const router = entry();
+  assert.match(router, /pull-requests: write/);
+  assert.match(router, /actions\\/download-artifact@v4/);
+  assert.match(router, /publish-report@main/);
+  for (const reusable of [workflow(), npmWorkflow()]) {
+    assert.match(reusable, /actions\\/upload-artifact@v4/);
+    assert.match(reusable, /retention-days: 14/);
+    assert.match(reusable, /output-artifact-url:/);
+  }
   const preparation = source(".github/actions/prepare-workspaces/index.mjs");
   assert.match(preparation, /"workspaces", "prepare"/);
   assert.doesNotMatch(preparation, /workspaces", "plan|checkoutWorkspace|CW_TRUSTED_WORKSPACE_ROOTS/);
@@ -162,27 +169,25 @@ test("pinned workspace commits reachable only from non-default branches are fetc
   }
 });
 
-test("CW commands retain their own lifecycle without injecting repository root tests", () => {
-  const command = entry();
-  assert.match(source(".github/actions/run-command/index.mjs"), /"command", "run", "--text", command/);
-  assert.doesNotMatch(command, /root-tests|ROOT_TEST_OUTCOME|npm test/);
+test("CW and npm keep independent workflow execution paths over the shared runner", () => {
+  assert.match(workflow(), /command-type: cw/);
+  assert.match(workflow(), /"command", "run", "--text", command/);
+  assert.doesNotMatch(workflow(), /root-tests|ROOT_TEST_OUTCOME|npm test/);
+  assert.match(npmWorkflow(), /command-type: npm/);
+  assert.match(npmWorkflow(), /actions\\/run-command@main/);
+  assert.match(npmWorkflow(), /command: npm run \\$\\{\\{ needs\\.resolve\\.outputs\\.command \\}\\}/);
+  assert.doesNotMatch(npmWorkflow(), /environment:|CLOUDFLARE_|SUPABASE_|IDENTITY_COOKIE_SECRET|TURNSTILE_SECRET/);
 });
 
-test("npm execution receives no deployment Environment or secrets", () => {
-  const command = entry();
-  const npmJob = command.slice(command.indexOf("  execute-npm:"), command.indexOf("  publish:"));
-  assert.match(npmJob, /permissions: \{\}/);
-  assert.doesNotMatch(npmJob, /environment:|CLOUDFLARE_|SUPABASE_|IDENTITY_COOKIE_SECRET|TURNSTILE_SECRET/);
-  assert.match(npmJob, /actions\/run-command@main/);
-});
-
-test("the canonical output and report artifacts are shared across command families", () => {
-  const command = entry();
-  assert.equal((command.match(/name: command-output-/g) || []).length, 2);
-  assert.equal((command.match(/name: command-report-/g) || []).length, 3);
-  assert.match(command, /include-hidden-files: true/);
-  assert.match(command, /retention-days: 14/);
-  assert.match(command, /output-artifact-url:/);
+test("each retained workflow uploads its output and family report artifacts", () => {
+  assert.match(workflow(), /name: cw-output-/);
+  assert.match(workflow(), /name: cw-report-/);
+  assert.match(npmWorkflow(), /name: npm-output-/);
+  assert.match(npmWorkflow(), /name: npm-report-/);
+  assert.match(workflow(), /include-hidden-files: true/);
+  assert.match(npmWorkflow(), /include-hidden-files: true/);
+  assert.match(workflow(), /retention-days: 14/);
+  assert.match(npmWorkflow(), /retention-days: 14/);
   assert.match(source(".github/actions/create-report/create-command-report.mjs"), /Complete command output/);
 });
 
@@ -314,12 +319,15 @@ test("the CLI diagnostics command verifies captured output without GitHub creden
   }
 });
 
-test("legacy reusable workflow names are thin aliases to the shared workflow", () => {
-  assert.match(workflow(), /run-command\.yml@main/);
-  assert.match(npmWorkflow(), /run-command\.yml@main/);
-  assert.doesNotMatch(workflow() + npmWorkflow(), /run-npm-command@main|create-report@main/);
+test("both workflows call the shared report action with the canonical result contract", () => {
+  for (const reusable of [workflow(), npmWorkflow()]) {
+    assert.match(reusable, /create-report@main/);
+    assert.match(reusable, /command-type: (cw|npm)/);
+    assert.match(reusable, /result-file:/);
+    assert.match(reusable, /output-artifact-url:/);
+    assert.doesNotMatch(reusable, /report-type:|input-report-file:/);
+  }
   assert.match(source(".github/actions/create-report/action.yml"), /command-type:/);
-  assert.doesNotMatch(source(".github/actions/create-report/action.yml"), /report-type:|input-report-file:/);
   assert.match(source(".github/actions/resolve-command/action.yml"), /command-type:/);
 });
 
