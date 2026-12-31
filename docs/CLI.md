@@ -127,7 +127,7 @@ Native live validation is not an optional script check and is not selected by `-
 
 `cw validate plan` uses the same registry discovery and selection rules but does not execute checks. It reports the selected workspaces, automatic contract/app checks and declared scripts.
 
-Independent checks continue after failures. The result records each check as passed, failed, blocked or skipped and provides one aggregate status and report. Packages without inferred or declared checks do not produce synthetic empty results. A prerequisite failure should be treated as a failure of that check; validation does not silently claim a complete pass.
+Independent checks continue after failures. The result records each check as passed, failed or skipped and provides one aggregate status and report. Packages without inferred or declared checks do not produce synthetic empty results. A prerequisite failure should be treated as a failure of that check; validation does not silently claim a complete pass.
 
 ## Registry discovery and resolution
 

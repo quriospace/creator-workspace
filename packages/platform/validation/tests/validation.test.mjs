@@ -17,9 +17,15 @@ test("scripts.test is inferred without a validation declaration", () => {
   assert.throws(() => parseValidationChecks({ creatorWorkspaceValidation: null }), /must be an object/);
   assert.throws(() => parseValidationChecks({ creatorWorkspaceValidation: false }), /must be an object/);
   assert.throws(() => parseValidationChecks({ creatorWorkspaceValidation: [] }), /must be an object/);
-  assert.throws(() => parseValidationChecks({ creatorWorkspaceValidation: { checks: {} } }), /checks must be an array/);
-  assert.throws(() => parseValidationChecks({ creatorWorkspaceValidation: { check: [] } }), /unsupported creatorWorkspaceValidation properties: "check"; only checks is supported/);
-  assert.throws(() => parseValidationChecks({ creatorWorkspaceValidation: { checks: [], enabled: true } }), /unsupported creatorWorkspaceValidation properties: "enabled"; only checks is supported/);
+  assert.throws(() => parseValidationChecks({
+    creatorWorkspaceValidation: { checks: {} }
+  }), /checks must be an array/);
+  assert.throws(() => parseValidationChecks({
+    creatorWorkspaceValidation: { check: [] }
+  }), /unsupported creatorWorkspaceValidation properties: "check"; only checks is supported/);
+  assert.throws(() => parseValidationChecks({
+    creatorWorkspaceValidation: { checks: [], enabled: true }
+  }), /unsupported creatorWorkspaceValidation properties: "enabled"; only checks is supported/);
 });
 test("validates the narrow declared-check shape and optional selection policy", () => {
   const checks = parseValidationChecks({
@@ -168,7 +174,9 @@ test("package validation automatically discovers scripts.test without opt-in met
     assert.deepEqual(result.results.map(check => check.checkId), ["unit-tests"]);
     assert.deepEqual(result.counts, { passed: 1, failed: 0, skipped: 0 });
     assert.deepEqual(calls, [path.join(root, "packages", "with-test")]);
-    const emptyPlan = await createValidationPlan({ scope: "packages", workspaceRoot: root, packageId: "@fixture/without-test" });
+    const emptyPlan = await createValidationPlan({
+      scope: "packages", workspaceRoot: root, packageId: "@fixture/without-test"
+    });
     assert.deepEqual(emptyPlan.checks, []);
   } finally {
     await rm(root, { recursive: true, force: true });

@@ -58,7 +58,9 @@ test("newly discovered packages with scripts.test are validated automatically", 
     await mkdir(path.join(root, "packages", "without-test"), { recursive: true });
     await writeFile(path.join(root, "package.json"), JSON.stringify({
       name: "example-workspace", version: "1.0.0", private: true,
-      creatorWorkspace: { contractVersion: 1, workspaces: [], applications: { roots: ["packages/apps", "apps"] } }
+      creatorWorkspace: {
+        contractVersion: 1, workspaces: [], applications: { roots: ["packages/apps", "apps"] }
+      }
     }));
     await writeFile(path.join(root, "packages", "with-test", "package.json"), JSON.stringify({
       name: "@example/with-test", version: "1.0.0", scripts: { test: "node test.mjs" }
@@ -69,7 +71,9 @@ test("newly discovered packages with scripts.test are validated automatically", 
     const discovered = await discoverPackages({ workspaceRoot: root });
     assert.deepEqual(discovered.map(item => item.id), ["@example/with-test", "@example/without-test"]);
     const plan = await createValidationPlan({ scope: "packages", workspaceRoot: root });
-    assert.deepEqual(plan.checks.map(item => [item.ownerId, item.checkId]), [["@example/with-test", "unit-tests"]]);
+    assert.deepEqual(plan.checks.map(item => [item.ownerId, item.checkId]), [
+      ["@example/with-test", "unit-tests"]
+    ]);
     const calls = [];
     const result = await runValidation({
       scope: "packages", workspaceRoot: root,
@@ -83,7 +87,9 @@ test("newly discovered packages with scripts.test are validated automatically", 
     assert.equal(result.status, "success");
     assert.equal(calls.length, 1);
     assert.equal(calls[0], path.join(root, "packages", "with-test"));
-    const emptyPlan = await createValidationPlan({ scope: "packages", workspaceRoot: root, packageId: "@example/without-test" });
+    const emptyPlan = await createValidationPlan({
+      scope: "packages", workspaceRoot: root, packageId: "@example/without-test"
+    });
     assert.deepEqual(emptyPlan.checks, []);
   } finally {
     await rm(root, { recursive: true, force: true });
