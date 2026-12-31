@@ -41,10 +41,6 @@ export function parseValidationChecks(manifest, relative = "package.json") {
       throw new Error(relative + ": creatorWorkspaceValidation.checks must be an array when provided.");
     }
   }
-  const scripts = manifest.scripts;
-  if (scripts !== undefined && (!scripts || typeof scripts !== "object" || Array.isArray(scripts))) {
-    throw new Error(relative + ": scripts must be an object.");
-  }
   const checks = [...(declared?.checks || [])];
   if (checks.some(check => check?.id === "unit-tests" || check?.script === "test")) {
     throw new Error(relative + ": unit-tests is reserved for the inferred scripts.test check and cannot be declared.");
@@ -410,12 +406,5 @@ export async function runValidation({
       : [...new Set([...owners.entries()]
         .filter(([key]) => key.startsWith(plan.workspaces[0]?.id + ":" + scope + ":"))
         .map(([, owner]) => owner.id))];
-  return {
-    scope,
-    phase,
-    workspace: plan.workspaces[0]?.name,
-    selected,
-    inventory: resultInventory,
-    ...summarize(results)
-  };
+  return { scope, phase, workspace: plan.workspaces[0]?.name, selected, ...summarize(results) };
 }

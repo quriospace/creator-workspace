@@ -4,7 +4,7 @@
 
 All package, application and workspace validation is coordinated by `@creator-workspace/platform-validation`. Registry discovers and resolves records but does not interpret check declarations.
 
-- Workspace and package validation automatically infer a required `unit-tests` check from each owner's `scripts.test` during pre-validation; no opt-in metadata or manifest migration is required. Workspace roots and packages without `scripts.test` remain discoverable and do not receive synthetic empty validation results.
+- Package validation automatically infers a required `unit-tests` check from `scripts.test`; no package-wide opt-in metadata or manifest migration is required. Packages without `scripts.test` remain discoverable and do not receive synthetic empty validation results.
 - Additional script checks are declared in `creatorWorkspaceValidation.checks` with only `id`, `script`, `required`, and optional `tags`. The executor is always the script executor; phases are not user-configurable.
 - Optional script checks require tags. `--tag a,b` selects a check only when it declares both `a` and `b` (all requested tags must match); tags are conjunctive. `--all` selects every declared script check, including optional checks. Required script checks run regardless of tags.
 - Package discovery validates npm package names and complete semantic versions. There is no separate package-contract execution result for manifest fields already consumed by npm. Workspace and application contracts remain registry-owned and are validated during discovery.

@@ -2,7 +2,6 @@
 const GLOBAL_VALUE_OPTIONS = new Set(["env-file", "env-file-if-present", "output-dir", "result-file"]);
 
 const COMMANDS = Object.freeze({
-  clean: { flags: [], values: [] },
   apps: {
     modes: {
       list: { flags: ["json"], values: [] },
@@ -17,7 +16,7 @@ const COMMANDS = Object.freeze({
   },
   diagnostics: {
     modes: {
-      verify: { flags: [], values: ["directory", "report", "allow-active-run"] }
+      verify: { flags: [], values: ["directory", "report"] }
     }
   },
   workspaces: {

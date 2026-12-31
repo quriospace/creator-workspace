@@ -21,7 +21,7 @@ The following options are global to the CLI and may appear before the command or
 
 - `--env-file` loads a required environment file; a missing file is an error.
 - `--env-file-if-present` loads the selected file when present and ignores only a missing-file error.
-- `--output-dir` selects the command observability directory; `.output` is the default. The `diagnostics verify` command reads an existing capture directory and is intentionally not captured into that same directory.
+- `--output-dir` enables command observability capture for commands that produce operational runs. The `diagnostics verify` command reads an existing capture directory and is intentionally not captured into that same directory.
 - `--result-file` writes the command's structured result when that command produces one.
 
 The root `cw` npm script is intentionally a pass-through to the platform CLI. Use the same options through `npm run cw --` or invoke the `cw` executable directly:
@@ -68,15 +68,13 @@ cw workflow migrate <plan|apply> [--app <id-or-path>] [--profile <preview|produc
 
 `--result-file` writes registry command results as an object containing `status` and `result`; validation and operation commands write their structured result directly. The `--env-file` and `--env-file-if-present` options are mutually exclusive.
 
-`cw clean` removes generated app `dist/`, `.wrangler/` and `.creator-workspace/` directories, plus `.output/` command artifacts in every registered workspace. It preserves source files, package manifests and configuration. It also writes its removed-path summary when `--result-file` is supplied. `npm run clean` is a root convenience alias for this platform command.
-
 ## Validation scopes and target resolution
 
 Validation has three scopes:
 
 - **Packages** discovers every npm package in the selected workspace, validates its package manifest, infers a required `unit-tests` check when `scripts.test` exists, and runs declared required checks.
 - **Apps** discovers every application in the selected workspace, validates each application contract, runs the build and any inferred `scripts.test` unit-test check, then runs selected app-owned checks.
-- **Workspaces** discovers and validates the registered workspace graph, validates each workspace contract, runs each workspace root's inferred `scripts.test` and declared script checks, and composes package and app validation for every selected workspace.
+- **Workspaces** discovers and validates the registered workspace graph, validates each workspace contract, and composes package and app validation for every selected workspace.
 
 For package and app validation, omitting the entity selector means all packages or apps in the selected workspace. The current workspace is selected by default; use `--workspace` to target another registered workspace.
 
@@ -99,11 +97,11 @@ cw validate plan --scope apps --tag browser,preview
 
 Package-targeted validation selects only the requested package. Dependent-package expansion is not part of the validation CLI. Application and workspace selectors resolve through the same registry used by the operational CLI. A workspace selector matches its root package name, directory name or registered relative path.
 
-The root `npm run validate` script directly invokes `cw validate workspaces`; it has the same environment-file behavior as any direct CLI invocation. Workspace validation includes each registered workspace root's required `scripts.test` during pre-validation, as well as package and application checks. Use `--env-file-if-present` or `--env-file` when validation needs an explicitly selected environment file.
+The repository-level `npm run validate` shortcut is deliberately different from direct `cw validate`: it runs root integration tests and workspace validation with an allowlisted test environment, and does not load `.env` or deployment environment files. Use the global `--env-file-if-present` option with a direct `cw validate` command only when that CLI invocation needs non-secret environment configuration.
 
 ## Declaring checks
 
-Workspaces, packages and applications may declare additional script checks in `creatorWorkspaceValidation.checks`:
+Packages and applications may declare additional script checks in `creatorWorkspaceValidation.checks`:
 
 ```json
 {
@@ -177,7 +175,7 @@ The GitHub command adapter uses an explicit environment allowlist for preparatio
 
 ## Optional run output
 
-CLI commands persist a complete run under `.output/runs/` by default. Pass the global `--output-dir <path>` or set `CW_OUTPUT_DIR` to select another location. The `diagnostics verify` command reads an existing capture directory and is not captured into that directory. The command lifecycle uses `--allow-active-run` to verify its own run before the owning manager performs finalization; all other runs must already have valid terminal manifests and events. When enabled, storage failures are command failures. Captured events, results and stdout/stderr are redacted; treat them as operational data and review before sharing.
+Pass the global `--output-dir <path>` to commands that produce operational runs, or set `CW_OUTPUT_DIR`, to persist a complete run under `.output/runs/`. The `diagnostics verify` command reads an existing capture directory and is not captured into that directory. When enabled, storage failures are command failures. Captured events, results and stdout/stderr are redacted; treat them as operational data and review before sharing.
 
 ## Project commands
 

@@ -10,6 +10,31 @@ import { loadEnvironment } from "../src/environment.mjs";
 import { outputOperationSummary, outputValidationSummary, renderPlatformEvent, writeResult } from "../src/runtime.mjs";
 import { createPlatformRedactor } from "@creator-workspace/platform-observability";
 import { resolveArtifactDirectory } from "../src/commands/operations.mjs";
+import { createRestrictedSubprocessEnvironment } from "../src/subprocess-environment.mjs";
+
+test("subprocess preparation and diagnostics environments use an explicit allowlist", () => {
+  const restricted = createRestrictedSubprocessEnvironment({
+    PATH: "/usr/bin",
+    HOME: "/home/runner",
+    CI: "true",
+    GITHUB_ACTIONS: "true",
+    CLOUDFLARE_API_TOKEN: "cloudflare-secret",
+    SUPABASE_SERVICE_ROLE_KEY: "supabase-secret",
+    DATA_DATABASE_URL: "database-secret",
+    CUSTOM_ENV_FILE_SECRET: "arbitrary-secret",
+    CW_RESULT_FILE: "result.json",
+    CW_OUTPUT_DIR: ".output"
+  });
+
+  assert.deepEqual(restricted, {
+    PATH: "/usr/bin",
+    HOME: "/home/runner",
+    CI: "true",
+    GITHUB_ACTIONS: "true"
+  });
+  assert.equal(Object.hasOwn(restricted, "CUSTOM_ENV_FILE_SECRET"), false);
+  assert.equal(Object.hasOwn(restricted, "CW_RESULT_FILE"), false);
+});
 
 
 test("subprocess preparation and diagnostics environments use an explicit allowlist", () => {
@@ -175,7 +200,7 @@ test("prints concise validation summaries without exposing manifests", () => {
   try {
     outputValidationSummary(result, false);
     assert.match(printed, /packages validation success: 2 passed, 0 failed/);
-    assert.match(printed, /SKIP @example[/]pkg.*browser-tests.*requires browser tag/);
+    assert.match(printed, /SKIP @example[/]pkg browser-tests: requires browser tag/);
     assert.doesNotMatch(printed, /manifest|scripts|\{/);
     printed = "";
     outputValidationSummary(result, true);
@@ -386,7 +411,6 @@ test("targeting a package with scripts.test runs inferred unit tests without opt
   }
 });
 test("direct cw validate still loads the default .env and records check events", async () => {
-  const previous = process.exitCode;
   const workspaceRoot = await mkdtemp(path.join(tmpdir(), "cw-validation-output-"));
   try {
     await mkdir(path.join(workspaceRoot, "packages", "example"), { recursive: true });
@@ -435,6 +459,74 @@ test("read-only validation plans do not load the default environment file", asyn
     });
     assert.equal(process.exitCode, previous);
     assert.deepEqual(JSON.parse(printed.trim().split("\n").at(-1)).checks, []);
+  } finally {
+    process.stdout.write = originalWrite;
+    process.exitCode = previous;
+    await rm(workspaceRoot, { recursive: true, force: true });
+  }
+});
+
+test("registry-only commands do not load the default environment file", async () => {
+  const workspaceRoot = await mkdtemp(path.join(tmpdir(), "cw-registry-no-env-"));
+  const previous = process.exitCode;
+  try {
+    await writeFile(path.join(workspaceRoot, "package.json"), JSON.stringify({
+      name: "registry-only-workspace", version: "1.0.0",
+      creatorWorkspace: { contractVersion: 1, workspaces: [], applications: { roots: [] } }
+    }));
+    await writeFile(path.join(workspaceRoot, ".env"), "INVALID_ASSIGNMENT\\n");
+    await runCli(["workspaces", "list", "--json"], { cwd: workspaceRoot, environment: {} });
+    assert.equal(process.exitCode, previous);
+  } finally {
+    process.exitCode = previous;
+    await rm(workspaceRoot, { recursive: true, force: true });
+  }
+});
+
+test("global CLI options apply before and after commands and load environment for discovery", async () => {
+  const workspaceRoot = await mkdtemp(path.join(tmpdir(), "cw-global-options-"));
+  const previous = process.exitCode;
+  try {
+    await writeFile(path.join(workspaceRoot, "package.json"), JSON.stringify({
+      name: "global-options-workspace", version: "1.0.0",
+      creatorWorkspace: { contractVersion: 1, workspaces: [], applications: { roots: [] } }
+    }));
+    await writeFile(path.join(workspaceRoot, ".env.local"), "CW_OUTPUT_DIR=capture");
+    await runCli([
+      "--env-file-if-present", ".env.local",
+      "workspaces", "list", "--json",
+      "--result-file", path.join(workspaceRoot, "result.json")
+    ], { cwd: workspaceRoot, environment: {} });
+    const result = JSON.parse(await readFile(path.join(workspaceRoot, "result.json"), "utf8"));
+    assert.equal(result.status, "success");
+    assert.equal(result.result.length, 1);
+    const runs = await readdir(path.join(workspaceRoot, "capture", "runs"));
+    assert.equal(runs.length, 1);
+    const manifest = JSON.parse(await readFile(path.join(workspaceRoot, "capture", "runs", runs[0], "manifest.json"), "utf8"));
+    assert.equal(manifest.status, "success");
+  } finally {
+    process.exitCode = previous;
+    await rm(workspaceRoot, { recursive: true, force: true });
+  }
+});
+
+test("read-only validation plans do not load the default environment file", async () => {
+  const workspaceRoot = await mkdtemp(path.join(tmpdir(), "cw-validation-plan-no-env-"));
+  const previous = process.exitCode;
+  const originalWrite = process.stdout.write;
+  let printed = "";
+  try {
+    await writeFile(path.join(workspaceRoot, "package.json"), JSON.stringify({
+      name: "validation-plan-workspace", version: "1.0.0",
+      creatorWorkspace: { contractVersion: 1, workspaces: [], applications: { roots: [] } }
+    }));
+    await writeFile(path.join(workspaceRoot, ".env"), "INVALID_ASSIGNMENT\\n");
+    process.stdout.write = value => { printed += String(value); return true; };
+    await runCli(["validate", "plan", "--scope", "packages", "--json"], {
+      cwd: workspaceRoot, environment: {}
+    });
+    assert.equal(process.exitCode, previous);
+    assert.deepEqual(JSON.parse(printed).checks, []);
   } finally {
     process.stdout.write = originalWrite;
     process.exitCode = previous;

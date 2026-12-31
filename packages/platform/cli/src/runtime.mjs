@@ -20,12 +20,14 @@ export function outputValidationSummary(result, json = false, redactor = createP
     counts: result.counts || { passed: 0, failed: 0, blocked: 0, skipped: 0 },
     ...(result.selectedWorkspaces ? { selectedWorkspaces: result.selectedWorkspaces } : {}),
     ...(result.selected ? { selected: result.selected } : {}),
-    inventory: result.inventory || null,
-    results: (result.results || []).map(item => Object.fromEntries([
-      "scope", "workspaceId", "ownerId", "ownerPath", "checkId", "executor",
-      "script", "required", "tags", "phase", "status", "reason", "diagnostic",
-      "exitCode", "signal", "startedAt", "completedAt", "durationMs", "sourceCommit", "data"
-    ].filter(key => item[key] !== undefined).map(key => [key, item[key]])))
+    results: (result.results || []).map(item => ({
+      scope: item.scope,
+      ownerId: item.ownerId,
+      checkId: item.checkId,
+      status: item.status,
+      ...(item.diagnostic ? { diagnostic: item.diagnostic } : {}),
+      ...(item.reason ? { reason: item.reason } : {})
+    }))
   };
   const safeSummary = redactor.value(summary);
   if (json) return output(safeSummary, true);
@@ -34,49 +36,9 @@ export function outputValidationSummary(result, json = false, redactor = createP
   process.stdout.write(safeSummary.scope + " validation " + safeSummary.status + ": " +
     counts.passed + " passed, " + counts.failed + " failed, " +
     counts.blocked + " blocked, " + counts.skipped + " skipped.\n");
-
-  const inventory = safeSummary.inventory;
-  if (inventory) {
-    const workspaces = inventory.workspaces || {};
-    const packages = inventory.packages || {};
-    const applications = inventory.applications || {};
-    const checks = inventory.checks || {};
-    process.stdout.write("Inventory: " +
-      (workspaces.discovered || []).length + " workspaces discovered, " +
-      (packages.discovered || []).length + " packages discovered, " +
-      (applications.discovered || []).length + " applications discovered.\n");
-    for (const item of workspaces.selected || []) {
-      process.stdout.write("  WORKSPACE " + item.id + " (" + item.path + ")\n");
-    }
-    for (const item of packages.selected || []) {
-      process.stdout.write("  PACKAGE " + item.id + " (" + item.path + ")\n");
-    }
-    for (const item of applications.selected || []) {
-      process.stdout.write("  APPLICATION " + item.id + " (" + item.path + ")\n");
-    }
-    for (const item of checks.planned || []) {
-      const executor = item.executor || item.status || "unresolved";
-      const script = item.script ? " (" + item.script + ")" : "";
-      const ownerPath = item.ownerPath ? " [" + item.ownerPath + "]" : "";
-      const required = item.required === undefined ? "" : item.required ? " required" : " optional";
-      const tags = item.tags?.length ? " tags=" + item.tags.join(",") : "";
-      process.stdout.write("  PLAN " + item.ownerId + ownerPath + " / " + item.checkId +
-        " — " + executor + script + required + tags + "\n");
-    }
-    process.stdout.write("Checks: " + (checks.planned || []).length + " planned, " +
-      (checks.executed || []).length + " executed.\n");
-  }
-
-  for (const item of safeSummary.results) {
-    const marker = item.status === "passed" ? "PASS" :
-      item.status === "failed" ? "FAIL" :
-      item.status === "blocked" ? "BLOCKED" : "SKIP";
-    const ownerPath = item.ownerPath ? " [" + item.ownerPath + "]" : "";
-    const timing = item.durationMs === undefined ? "" : " (" + item.durationMs + " ms)";
-    const exitCode = item.exitCode === undefined ? "" : " exit=" + item.exitCode;
-    const detail = item.diagnostic || item.reason;
-    process.stdout.write(marker + " " + item.ownerId + ownerPath + " / " + item.checkId +
-      exitCode + timing + (detail ? " — " + detail : "") + "\n");
+  for (const item of summary.results.filter(check => check.status === "skipped")) {
+    process.stdout.write("  SKIP " + [item.ownerId, item.checkId].filter(Boolean).join(" ") +
+      (item.reason ? ": " + item.reason : "") + "\n");
   }
 }
 
@@ -122,11 +84,8 @@ export function relative(root, directory) {
   return path.relative(root, directory) || ".";
 }
 
-export async function writeResult(file, result, cwd = process.cwd(), redactor) {
-  if (file) {
-    const value = redactor ? redactor.value(result) : result;
-    await writeFile(path.resolve(cwd, file), JSON.stringify(value, null, 2) + "\n");
-  }
+export async function writeResult(file, result, cwd = process.cwd()) {
+  if (file) await writeFile(path.resolve(cwd, file), JSON.stringify(result, null, 2) + "\n");
 }
 
 /** Render platform events at the CLI boundary; platform packages never own presentation. */

@@ -12,7 +12,7 @@
 
 ## Check declaration
 
-The conventional `scripts.test` is automatically inferred as a required `unit-tests` check for workspace roots, packages and applications during pre-validation. No opt-in declaration is required. Additional script checks may be declared in the optional `creatorWorkspaceValidation.checks` array on any of those owners:
+The conventional `scripts.test` is automatically inferred as a required `unit-tests` check for packages and applications. No package-wide opt-in declaration is required. Additional script checks may be declared in the optional `creatorWorkspaceValidation.checks` array:
 
 ```json
 {

@@ -22,29 +22,7 @@ import { createOperationResult } from "@creator-workspace/platform-contracts";
 import { createPlatformEventBus, createPlatformTask } from "@creator-workspace/platform-foundation";
 import { createPlatformObservability, createPlatformRedactor } from "@creator-workspace/platform-observability";
 import { appendOperationEvent } from "./operation-journal.mjs";
-import { runSteps } from "@creator-workspace/platform-orchestration";
-
-
-function deploymentUrls(result) {
-  const candidates = [
-    result?.deployment?.url,
-    result?.data?.deployment?.url,
-    ...(Array.isArray(result?.results)
-      ? result.results
-        .filter(item => item?.operation === "deploy")
-        .map(item => item?.result?.data?.deployment?.url || item?.result?.deployment?.url)
-      : [])
-  ];
-  const urls = new Set();
-  for (const candidate of candidates) {
-    if (typeof candidate !== "string") continue;
-    try {
-      const url = new URL(candidate);
-      if (url.protocol === "https:" && !url.username && !url.password) urls.add(url.href);
-    } catch {}
-  }
-  return [...urls];
-}
+import { createRestrictedSubprocessEnvironment } from "./subprocess-environment.mjs";
 
 function shouldLoadEnvironment(parsed, baseEnvironment) {
   if (parsed.options["env-file"] || parsed.options["env-file-if-present"] || baseEnvironment.CW_ENV_FILE) {
@@ -143,30 +121,35 @@ export async function runCommandLifecycle({
   await rm(resultFile, { force: true });
   const redactor = createPlatformRedactor(environment);
   const cliPath = fileURLToPath(new URL("../bin/cw.mjs", import.meta.url));
-  const restrictedEnvironment = createRestrictedSubprocessEnvironment(environment);
-  const manager = await createPlatformObservability({
-    workspaceRoot: cwd,
-    outputDirectory: outputDirectory || environment.CW_OUTPUT_DIR || ".output",
-    command: commandText,
-    environment,
-    metadata: { lifecycle: "prepare-execute-diagnostics" }
-  });
-  const preparationFailed = records =>
-    records.find(record => record.id === "prepare")?.status !== "passed";
-  let underlyingResult = null;
-  let resultError = null;
-  const validateUnderlyingResult = async () => {
-    try {
-      const data = JSON.parse(await readFile(resultFile, "utf8"));
-      if (!data || typeof data !== "object" || Array.isArray(data) ||
-          !Object.hasOwn(data, "status") || !["success", "failure"].includes(data.status)) {
-        throw new Error("Underlying CW command result must be an object with status success or failure.");
+  const nonSecretEnvironment = createRestrictedSubprocessEnvironment(environment);
+  const invoke = (args, env = nonSecretEnvironment) => {
+    const result = spawnSync(process.execPath, [cliPath, ...args], {
+      cwd,
+      env,
+      stdio: "inherit"
+    });
+    if (result.error) throw result.error;
+    return result.status === 0 ? "success" : "failure";
+  };
+  const outcomes = { prepare: "failure", execute: "skipped", diagnostics: "skipped" };
+  try {
+    outcomes.prepare = invoke(["command", "prepare", "--text", commandText]);
+    if (outcomes.prepare === "success") {
+      outcomes.execute = invoke(["command", "execute", "--text", commandText], environment);
+      const diagnosticsArgs = ["diagnostics", "verify", "--directory", outputDirectory];
+      if (environment.CW_DIAGNOSTICS_REPORT) {
+        diagnosticsArgs.push("--report", environment.CW_DIAGNOSTICS_REPORT);
       }
-      underlyingResult = data;
-      if (data.status !== "success") throw new Error("Underlying CW command reported failure.");
-    } catch (error) {
-      resultError = error?.message || String(error);
-      throw error;
+      const diagnosticsEnvironment = { ...nonSecretEnvironment };
+      delete diagnosticsEnvironment.CW_RESULT_FILE;
+      outcomes.diagnostics = invoke(diagnosticsArgs, diagnosticsEnvironment);
+    }
+  } finally {
+    if (environment.GITHUB_OUTPUT) {
+      await appendFile(environment.GITHUB_OUTPUT,
+        "prepare-outcome=" + outcomes.prepare + "\n" +
+        "execute-outcome=" + outcomes.execute + "\n" +
+        "diagnostics-outcome=" + outcomes.diagnostics + "\n");
     }
   };
 
@@ -363,11 +346,6 @@ export async function runCli(
     const environment = await commandEnvironment(parsed, cwd, baseEnvironment);
     resultFile = parsed.options["result-file"] || environment.CW_RESULT_FILE;
     if (resultFile && !parsed.options["result-file"]) parsed = { ...parsed, options: { ...parsed.options, "result-file": resultFile } };
-    if (parsed.command === "clean") {
-      const result = await runCleanCommand({ workspaceRoot: cwd });
-      await writeResult(resultFile, result, cwd);
-      return;
-    }
     if (parsed.command === "diagnostics") {
       const result = await runDiagnosticsCommand({ options: parsed.options });
       await writeResult(resultFile, result, cwd);
@@ -379,7 +357,6 @@ export async function runCli(
         const result = await runWorkspacesCommand({ parsed, workspaceRoot: cwd, environment });
         const status = Array.isArray(result) && result.length === 0 ? "failure" : "success";
         await writeResult(resultFile, { status, result }, cwd);
-        await context.task.complete({ status });
         await context.manager?.finalize({ status, result });
       } catch (error) {
         try { await context.task.fail(error); } catch {}
@@ -403,11 +380,9 @@ export async function runCli(
           events: context.events
         });
         const status = result.status === "failure" ? "failure" : "success";
-        await context.task.complete({ status });
-        const safeResult = redactor.value(result);
-        await context.manager?.finalize({ status, result: safeResult });
-        await writeResult(resultFile, safeResult, cwd);
-        if (parsed.mode === "plan") output(safeResult, parsed.options.json);
+        await context.manager?.finalize({ status, result });
+        await writeResult(resultFile, result, cwd);
+        if (parsed.mode === "plan") output(result, parsed.options.json);
         else {
           outputValidationSummary(result, parsed.options.json, redactor);
           if (status === "failure") process.exitCode = 1;
@@ -428,7 +403,6 @@ export async function runCli(
         const result = await runPackagesCommand({ parsed, workspaceRoot: cwd });
         const status = Array.isArray(result) && result.length === 0 ? "failure" : "success";
         await writeResult(resultFile, { status, result }, cwd);
-        await context.task.complete({ status });
         await context.manager?.finalize({ status, result });
       } catch (error) {
         try { await context.task.fail(error); } catch {}
@@ -445,7 +419,6 @@ export async function runCli(
         const result = await runApplicationsCommand({ parsed, workspaceRoot: cwd });
         const status = Array.isArray(result) && result.length === 0 ? "failure" : "success";
         await writeResult(resultFile, { status, result }, cwd);
-        await context.task.complete({ status });
         await context.manager?.finalize({ status, result });
       } catch (error) {
         try { await context.task.fail(error); } catch {}
