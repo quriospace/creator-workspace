@@ -13,6 +13,7 @@ export function createValidationSteps(environment = process.env, {
   platform = process.platform
 } = {}) {
   const safeEnvironment = { ...createTestEnvironment(environment), CW_OUTPUT_DIR: outputDirectory };
+  const validationEnvironment = { ...safeEnvironment, CW_SKIP_DEFAULT_ENV_FILE: "1" };
   const npm = npmExecutable(platform);
   return [
     {
@@ -31,8 +32,8 @@ export function createValidationSteps(environment = process.env, {
       kind: "validation",
       label: "Validate all registered workspaces, packages and applications",
       command: npm,
-      args: ["run", "cw:validate", "--", "--output-dir", outputDirectory],
-      environment: safeEnvironment,
+      args: ["run", "cw", "--", "validate", "workspaces", "--output-dir", outputDirectory],
+      environment: validationEnvironment,
       shell: platform === "win32",
       observability: true
     }
@@ -67,6 +68,17 @@ function renderWorkspaceReport(summary) {
   return lines.join("\n");
 }
 
+export function parseValidationOptions(argv) {
+  const options = parseShortcutOptions(argv);
+  if (options.envFile || options.envFileIfPresent) {
+    throw new Error("The root validation runner does not load environment files; use a direct cw validate command for CLI environment options.");
+  }
+  if (options.app || options.dryRun) {
+    throw new Error("Workspace validation only accepts --output-dir.");
+  }
+  return options;
+}
+
 export async function runValidation(options = {}) {
   const environment = options.environment || process.env;
   const workspaceRoot = options.workspaceRoot || ROOT;
@@ -95,8 +107,7 @@ export async function runValidation(options = {}) {
 
 if (isDirectExecution(import.meta.url)) {
   try {
-    const options = parseShortcutOptions(process.argv.slice(2));
-    if (options.envFile || options.app || options.dryRun) throw new Error("Workspace validation only accepts --output-dir.");
+    const options = parseValidationOptions(process.argv.slice(2));
     const result = await runValidation(options);
     if (!result.success) process.exitCode = 1;
   } catch (error) {

@@ -11,7 +11,7 @@
 
 ## Check declaration
 
-The conventional `scripts.test` is inherently understood as the required `unit-tests` check. Do not redeclare it. Other script checks use:
+The conventional `scripts.test` is automatically inferred as a required `unit-tests` check for packages and applications. No package-wide opt-in declaration is required. Additional script checks may be declared in the optional `creatorWorkspaceValidation.checks` array:
 
 ```json
 {

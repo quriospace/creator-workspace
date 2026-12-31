@@ -22,9 +22,12 @@ test("local validation adapter runs pre-validation without the build stage", asy
   assert.equal(result.status, "success");
   assert.equal(result.data.validation.scope, "apps");
   assert.deepEqual(result.data.validation.results.map(item => item.checkId), [
-    "application-contract", "unit-tests"
+    "application-contract", "unit-tests", "live-preview", "live-production",
+    "deploy-dry-run-preview", "deploy-dry-run-production"
   ]);
-  assert.ok(result.data.validation.results.every(item => item.status === "passed"));
+  assert.deepEqual(result.data.validation.results.map(item => item.status), [
+    "passed", "passed", "skipped", "skipped", "skipped", "skipped"
+  ]);
   assert.equal(calls.length, 1);
   assert.equal(calls[0].command, "npm");
   assert.deepEqual(calls[0].args, ["run", "test"]);
@@ -50,7 +53,11 @@ test("validation stage adapter preserves operation identity and reports failed v
   assert.equal(result.operationId, operationId);
   assert.equal(result.status, "failure");
   assert.deepEqual(result.data.validation.results.map(item => item.checkId), [
-    "application-contract", "unit-tests", "application-build"
+    "application-contract", "unit-tests", "live-preview", "live-production",
+    "deploy-dry-run-preview", "deploy-dry-run-production", "application-build"
+  ]);
+  assert.deepEqual(result.data.validation.results.map(item => item.status), [
+    "passed", "failed", "skipped", "skipped", "skipped", "skipped", "failed"
   ]);
   assert.ok(observedEvents.some(event => event.type === "validation.check.completed"));
   events.close();

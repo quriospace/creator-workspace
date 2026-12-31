@@ -111,7 +111,7 @@ export async function runOperationCommand({ parsed, workspaceRoot, environment, 
     });
     const last = result.results[result.results.length - 1];
     const resultValue = workflow === "deploy" && stage === "deploy" && last ? last.result : result;
-    await writeResult(parsed.options["result-file"], resultValue);
+    await writeResult(parsed.options["result-file"], resultValue, workspaceRoot);
     outputOperationSummary(result, parsed.options.json);
     return result;
   }
@@ -164,7 +164,7 @@ export async function runOperationCommand({ parsed, workspaceRoot, environment, 
       })),
       results
     };
-    await writeResult(parsed.options["result-file"], aggregate);
+    await writeResult(parsed.options["result-file"], aggregate, workspaceRoot);
     output(aggregate, parsed.options.json);
     return aggregate;
   }
@@ -199,7 +199,7 @@ export async function runOperationCommand({ parsed, workspaceRoot, environment, 
       events
     })
   });
-  await writeResult(parsed.options["result-file"], result);
+  await writeResult(parsed.options["result-file"], result, workspaceRoot);
   outputOperationSummary(result, parsed.options.json);
   return result;
 }

@@ -23,14 +23,19 @@ export function outputValidationSummary(result, json = false) {
       ownerId: item.ownerId,
       checkId: item.checkId,
       status: item.status,
-      ...(item.diagnostic ? { diagnostic: item.diagnostic } : {})
+      ...(item.diagnostic ? { diagnostic: item.diagnostic } : {}),
+      ...(item.reason ? { reason: item.reason } : {})
     }))
   };
   if (json) return output(summary, true);
   const counts = summary.counts;
   process.stdout.write(summary.scope + " validation " + summary.status + ": " +
     counts.passed + " passed, " + counts.failed + " failed, " +
-    counts.blocked + " blocked, " + counts.skipped + " skipped.\\n");
+    counts.blocked + " blocked, " + counts.skipped + " skipped.\n");
+  for (const item of summary.results.filter(check => check.status === "skipped")) {
+    process.stdout.write("  SKIP " + [item.ownerId, item.checkId].filter(Boolean).join(" ") +
+      (item.reason ? ": " + item.reason : "") + "\n");
+  }
 }
 
 export function outputOperationSummary(result, json = false) {
@@ -61,8 +66,8 @@ export function relative(root, directory) {
   return path.relative(root, directory) || ".";
 }
 
-export async function writeResult(file, result) {
-  if (file) await writeFile(path.resolve(file), JSON.stringify(result, null, 2) + "\n");
+export async function writeResult(file, result, cwd = process.cwd()) {
+  if (file) await writeFile(path.resolve(cwd, file), JSON.stringify(result, null, 2) + "\n");
 }
 
 /** Render platform events at the CLI boundary; platform packages never own presentation. */
