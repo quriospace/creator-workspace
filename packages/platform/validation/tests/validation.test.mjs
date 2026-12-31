@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { runValidation } from "../src/validation.mjs";
 import { createValidationPlan, parseValidationChecks, selectValidationChecks } from "../src/validation.mjs";
 
 test("infers scripts.test as required unit tests without requiring a declaration", () => {
@@ -14,7 +18,8 @@ test("validates executor, phase, tags and optional-check policy", () => {
   assert.deepEqual(selectValidationChecks({ validation: checks }, { phase: "pre" }).map(x => x.id), ["unit-tests", "audit"]);
   assert.deepEqual(selectValidationChecks({ validation: checks }, { phase: "post", tags: ["browser"] }).map(x => x.id), ["browser-tests", "audit"]);
   assert.throws(() => parseValidationChecks({ scripts: { test: "x", other: "y" }, creatorWorkspaceValidation: { checks: [{ id: "bad", script: "other", required: true, executor: "shell" }] } }), /script executor/);
-  assert.throws(() => parseValidationChecks({ scripts: { test: "x" }, creatorWorkspaceValidation: { checks: [{ id: "unit-tests", script: "test", required: false, tags: ["optional"] }] } }), /always a required/);
+  assert.throws(() => parseValidationChecks({ scripts: { test: "x" }, creatorWorkspaceValidation: { checks: [{ id: "unit-tests", script: "test", required: false, tags: ["optional"] }] } }), /unit-tests is reserved/);
+  assert.throws(() => parseValidationChecks({ scripts: { test: "x", verify: "y" }, creatorWorkspaceValidation: { checks: [{ id: "custom-tests", script: "verify", required: true }] } }), /unit-tests is reserved/);
   assert.throws(() => parseValidationChecks({ scripts: {}, creatorWorkspaceValidation: { checks: [{ id: "missing", script: "none", required: true }] } }), /existing script/);
 });
 
@@ -35,4 +40,44 @@ test("application validation plans distinguish pre, post and live lifecycle chec
   assert.ok(!post.checks.some(check => check.checkId === "application-build"));
   assert.ok(!post.checks.some(check => check.checkId === "unit-tests"));
   assert.ok(live.checks.some(check => check.checkId === "live-tests" && check.executor === "live"));
+});
+
+test("script checks use a restricted environment and isolate owner failures", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "cw-validation-isolation-"));
+  try {
+    await mkdir(path.join(root, "packages", "a-package"), { recursive: true });
+    await mkdir(path.join(root, "packages", "b-package"), { recursive: true });
+    await writeFile(path.join(root, "package.json"), JSON.stringify({
+      name: "fixture-workspace", version: "1.0.0",
+      creatorWorkspace: { contractVersion: 1, workspaces: [], applications: { roots: [] } }
+    }));
+    for (const name of ["a-package", "b-package"]) {
+      await writeFile(path.join(root, "packages", name, "package.json"), JSON.stringify({
+        name: "@fixture/" + name, version: "1.0.0",
+        scripts: { verify: "node verify.mjs" },
+        creatorWorkspaceValidation: { checks: [{ id: "verify", script: "verify", required: false, tags: ["extended"] }] }
+      }));
+    }
+    const calls = [];
+    const result = await runValidation({
+      scope: "packages", workspaceRoot: root, tags: ["extended"],
+      environment: { PATH: "/safe/bin", HOME: "/safe/home", CLOUDFLARE_API_TOKEN: "secret", CUSTOM_SECRET: "secret" },
+      runner(command, args, options) {
+        calls.push(options.env);
+        if (options.cwd.endsWith("a-package")) throw new Error("owner failed");
+        return { status: 0, stdout: "", stderr: "" };
+      }
+    });
+    assert.equal(result.status, "failure");
+    assert.deepEqual(result.results.map(item => item.ownerId), ["@fixture/a-package", "@fixture/b-package"]);
+    assert.deepEqual(result.results.map(item => item.status), ["passed", "failed", "passed", "failed"]);
+    assert.equal(calls.length, 2);
+    for (const environment of calls) {
+      assert.equal(environment.CLOUDFLARE_API_TOKEN, undefined);
+      assert.equal(environment.CUSTOM_SECRET, undefined);
+      assert.equal(environment.NODE_ENV, "test");
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });

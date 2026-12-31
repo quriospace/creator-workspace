@@ -7,7 +7,7 @@ import {
   createArtifactDescriptor, createOperationContext, createOperationRequest, createOperationResult,
   readApplicationManifest, resolveProfile, resolveWithin, validateApplicationManifest,
   validateArtifactDescriptor, validateDeploymentProvider, validateMigrationProvider,
-  validateOperationContext, validateOperationResult
+  validateOperationContext, validateOperationResult, validatePackageManifest
 } from "../src/index.mjs";
 
 const app = {
@@ -128,4 +128,16 @@ test("runtime provider declarations require installed packages and object config
   const invalid = structuredClone(manifest);
   invalid.creatorWorkspaceApp.runtime.providers.data.config = [];
   assert.throws(() => validateApplicationManifest(invalid), /config must be an object/);
+});
+
+test("package contracts validate identity, scripts and dependency declarations", () => {
+  const manifest = {
+    name: "@example/package", version: "1.2.3",
+    scripts: { test: "node --test" },
+    dependencies: { "@example/library": "^1.0.0" }
+  };
+  assert.equal(validatePackageManifest(manifest), manifest);
+  assert.throws(() => validatePackageManifest({ ...manifest, version: "next" }), /semantic version/);
+  assert.throws(() => validatePackageManifest({ ...manifest, scripts: { test: "" } }), /non-empty commands/);
+  assert.throws(() => validatePackageManifest({ ...manifest, dependencies: [] }), /must be an object/);
 });
