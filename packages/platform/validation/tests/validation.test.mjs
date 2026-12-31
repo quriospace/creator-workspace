@@ -69,15 +69,21 @@ test("application validation plans contain only executable pre and live checks",
   );
   assert.deepEqual(execution.results.map(check => check.status), ["passed", "passed"]);
   assert.deepEqual(execution.selected, ["idea-garden"]);
+  const executionOrder = [];
   const orderedExecution = await runValidation({
     scope: "apps", workspaceRoot, appId: "idea-garden", phase: "pre",
     environment: { PATH: "/safe/bin", HOME: "/safe/home" },
-    runner: () => ({ status: 0, stdout: "", stderr: "" })
+    runner: (command, args) => {
+      executionOrder.push(args.at(-1));
+      return { status: args.at(-1) === "build" ? 1 : 0, stdout: "", stderr: "" };
+    }
   });
   assert.deepEqual(orderedExecution.results.map(check => check.checkId), [
     "application-contract", "unit-tests", "application-build"
   ]);
-  assert.deepEqual(orderedExecution.results.map(check => check.status), ["passed", "passed", "passed"]);
+  assert.deepEqual(executionOrder, ["test", "build"]);
+  assert.deepEqual(orderedExecution.results.map(check => check.status), ["passed", "passed", "failed"]);
+  assert.match(orderedExecution.results[2].diagnostic, /Application build failed with exit code 1/);
   const pathExecution = await runValidation({
     scope: "apps", workspaceRoot, appId: "packages/apps/idea-garden", phase: "pre", includeBuild: false,
     environment: { PATH: "/safe/bin", HOME: "/safe/home" },
