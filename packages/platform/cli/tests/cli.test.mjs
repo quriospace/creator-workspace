@@ -348,6 +348,7 @@ test("targeting a package with scripts.test runs inferred unit tests without opt
   }
 });
 test("direct cw validate still loads the default .env and records check events", async () => {
+  const previous = process.exitCode;
   const workspaceRoot = await mkdtemp(path.join(tmpdir(), "cw-validation-output-"));
   try {
     await mkdir(path.join(workspaceRoot, "packages", "example"), { recursive: true });
@@ -373,7 +374,10 @@ test("direct cw validate still loads the default .env and records check events",
     assert.equal(manifest.status, "success");
     assert.match(events, /validation\.check\.completed/);
     assert.ok(await readFile(path.join(runDirectory, "command/result.json"), "utf8"));
-  } finally { await rm(workspaceRoot, { recursive: true, force: true }); }
+  } finally {
+    process.exitCode = previous;
+    await rm(workspaceRoot, { recursive: true, force: true });
+  }
 });
 
 test("read-only validation plans do not load the default environment file", async () => {
