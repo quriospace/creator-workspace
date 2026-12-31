@@ -181,20 +181,19 @@ Pass the global `--output-dir <path>` to commands that produce operational runs,
 ```sh
 npm test
 npm run validate
-npm run cw:apps:list
-npm run cw:apps:resolve -- --app idea-garden
-npm run cw:packages:list
-npm run cw:packages:resolve -- --package @creator-workspace/platform-registry
-npm run cw:workspaces:list
-npm run cw:workspaces:resolve -- --workspace creator-workspace-kit
-npm run cw:validate:packages
-npm run cw:validate:apps
-npm run cw:validate:workspaces
-npm run cw:validate:plan
-npm run cw:validate
-npm run cw:validate -- --workspace creator-workspace-kit
-npm run cw:workspaces:prepare
-npm run cw:workflow -- deploy --app idea-garden --profile preview
+npm run cw -- apps list
+npm run cw -- apps resolve --app idea-garden
+npm run cw -- packages list
+npm run cw -- packages resolve --package @creator-workspace/platform-registry
+npm run cw -- workspaces list
+npm run cw -- workspaces resolve --workspace creator-workspace-kit
+npm run cw -- validate packages
+npm run cw -- validate apps
+npm run cw -- validate workspaces
+npm run cw -- validate plan
+npm run cw -- validate workspaces --workspace creator-workspace-kit
+npm run cw -- workspaces prepare
+npm run cw -- workflow deploy --app idea-garden --profile preview
 npm run deploy:idea-garden
 npm run deploy:idea-garden:dry-run
 ```
