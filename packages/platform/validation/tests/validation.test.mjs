@@ -173,7 +173,7 @@ test("package validation automatically discovers scripts.test without opt-in met
     assert.deepEqual(result.selected, ["@fixture/with-test", "@fixture/without-test"]);
     assert.deepEqual(result.results.map(check => check.checkId), ["unit-tests"]);
     assert.deepEqual(result.counts, { passed: 1, failed: 0, blocked: 0, skipped: 0 });
-    assert.deepEqual(await Promise.all(calls.map(realpath)), [await realpath(path.join(root, "packages", "with-test"))]);
+    assert.deepEqual(await Promise.all(calls.map(value => realpath(value))), [await realpath(path.join(root, "packages", "with-test"))]);
     const emptyPlan = await createValidationPlan({
       scope: "packages", workspaceRoot: root, packageId: "@fixture/without-test"
     });
