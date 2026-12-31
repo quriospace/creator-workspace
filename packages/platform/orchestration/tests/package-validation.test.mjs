@@ -9,7 +9,7 @@ const workspaceRoot = path.resolve(import.meta.dirname, "../../../..");
 test("package plan includes executable required declared checks", async () => {
   const plan = await createValidationPlan({ scope: "packages", workspaceRoot });
   assert.equal(plan.scope, "packages");
-  assert.ok(plan.checks.some(item => item.id === "unit-tests" && item.required === true));
+  assert.ok(plan.checks.some(item => item.checkId === "unit-tests" && item.required === true));
   assert.ok(!plan.checks.some(item => item.scope === "apps"));
 });
 
@@ -68,7 +68,7 @@ test("workspace plan composes workspace, package and app scopes", async () => {
 test("validation continues through independent package check failures and aggregates the result", async () => {
   const result = await runValidation({
     scope: "packages", workspaceRoot,
-    runner: (_command, _args, options) => ({ status: options.cwd.endsWith("platform-validation") ? 1 : 0, stdout: "", stderr: "failure" })
+    runner: (_command, _args, options) => ({ status: options.cwd.endsWith(path.join("platform", "validation")) ? 1 : 0, stdout: "", stderr: "failure" })
   });
   assert.equal(result.status, "failure");
   assert.ok(result.counts.failed > 0);

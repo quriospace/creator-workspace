@@ -53,7 +53,7 @@ test("application validation plans contain only executable pre and live checks",
   assert.ok(pre.checks.some(check => check.checkId === "application-build"));
   assert.ok(!noBuild.checks.some(check => check.checkId === "application-build"));
   assert.ok(noBuild.checks.some(check => check.checkId === "application-contract"));
-  assert.ok(pre.checks.some(check => check.id === "unit-tests" && check.executor === "script"));
+  assert.ok(pre.checks.some(check => check.checkId === "unit-tests" && check.executor === "script"));
   assert.deepEqual(live.checks.map(check => check.checkId), ["live-tests"]);
   await assert.rejects(createValidationPlan({ scope: "apps", workspaceRoot, appId: "idea-garden", phase: "post" }), /phase must be pre/);
 });

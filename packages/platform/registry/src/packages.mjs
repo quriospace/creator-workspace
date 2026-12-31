@@ -44,7 +44,7 @@ export async function discoverPackages({ workspaceRoot = process.cwd() } = {}) {
   return Object.freeze(packages);
 }
 
-/** Select ordinary packages; dependent expansion is opt-in. */
+/** Select all ordinary packages or one exact package by npm ID. */
 export function selectPackages(packages, { packageId } = {}) {
   const available = packages.filter(record => record.entityType === "package");
   if (!packageId) return Object.freeze([...available].sort((a, b) => a.relative.localeCompare(b.relative)));
