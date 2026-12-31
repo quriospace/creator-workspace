@@ -100,7 +100,7 @@ The repository-level `npm run validate` shortcut is deliberately different from 
 
 ## Declaring checks
 
-Packages automatically receive a required `unit-tests` check when their manifest contains `scripts.test`; no additional declaration is needed. Packages without that script remain discoverable and do not receive an inferred unit-test check. Packages and applications may declare additional script checks in `creatorWorkspaceValidation.checks`:
+Packages and applications may declare additional script checks in `creatorWorkspaceValidation.checks`:
 
 ```json
 {
