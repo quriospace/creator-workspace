@@ -122,6 +122,27 @@ test("Cloudflare adapter deploys the Worker and declared secrets in one Wrangler
   }
 });
 
+test("Cloudflare adapter treats SOURCE_COMMIT as optional observability metadata", async () => {
+  const fixture = await createFixture();
+  try {
+    const calls = [];
+    const provider = await createDeploymentProvider({ wranglerEntry: "/fake/wrangler.mjs", run: fakeRunner(calls) });
+    const result = await provider.deploy({
+      applicationDirectory: fixture.root,
+      artifactDirectory: fixture.artifactDirectory,
+      deploymentConfig: { ...config, runtimeBindings: { variables: ["SOURCE_COMMIT", "APP_ID"], secrets: [] } },
+      environment,
+      application
+    });
+    assert.equal(result.sourceCommit, null);
+    assert.equal(calls.length, 1);
+    assert.ok(calls[0].args.includes("APP_ID:fixture"));
+    assert.equal(calls[0].args.some(argument => String(argument).startsWith("SOURCE_COMMIT:")), false);
+  } finally {
+    await rm(fixture.root, { recursive: true, force: true });
+  }
+});
+
 test("Cloudflare adapter removes its temporary secrets file when deployment fails", async () => {
   const fixture = await createFixture();
   try {

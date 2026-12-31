@@ -53,6 +53,26 @@ test("AI endpoints reject unauthenticated requests before checking AI availabili
   assert.equal(response.status, 401);
 });
 
+test("registered users can read an enabled AI availability status", async () => {
+  const app = createTestApp(async service => {
+    if (service === "ai.status") return { available: true };
+    throw new Error("Unexpected service: " + service);
+  });
+  const cookie = await gateCookie(app);
+  const response = await app.fetch(new Request("https://example.test/api/ai/status", {
+    headers: { cookie: cookie + "; cw_identity=registered" }
+  }), identityEnvironment(false));
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { available: true });
+});
+
+test("AI availability status remains behind the shared Turnstile gate", async () => {
+  const app = createTestApp(async () => ({ available: true }));
+  const response = await app.fetch(new Request("https://example.test/api/ai/status"), env);
+  assert.equal(response.status, 403);
+  assert.deepEqual(await response.json(), { error: "Turnstile verification required." });
+});
+
 test("AI endpoints reject guest sessions before any AI or data capability call", async () => {
   let invocations = 0;
   const app = createTestApp(async () => { invocations += 1; return { available: true }; });
@@ -123,15 +143,16 @@ test("collection summaries read only the selected user's collection and ideas", 
   assert.deepEqual(reads[1].input.filters, { collection_id: "collection-1" });
 });
 
-test("topic discovery is restricted to registered users and returns six validated topics", async () => {
+test("topic discovery is restricted to registered users and parses six plain-text suggestions", async () => {
   const generated = [];
+  const topicText = Array.from({ length: 6 }, (_, index) =>
+    "Topic " + (index + 1) + " — A distinct direction for a useful idea garden."
+  ).join("\n");
   const app = createTestApp(async (service, input) => {
     if (service === "ai.status") return { available: true };
     if (service === "ai.generate") {
       generated.push(input);
-      return { text: JSON.stringify({ topics: Array.from({ length: 6 }, (_, index) => ({
-        title: "Topic " + (index + 1), description: "A distinct direction for a useful idea garden."
-      })) }) };
+      return { text: topicText, finishReason: "stop" };
     }
     throw new Error("Unexpected service: " + service);
   });
@@ -145,8 +166,57 @@ test("topic discovery is restricted to registered users and returns six validate
     method: "POST", headers: { cookie: cookie + "; cw_identity=registered" }
   }), identityEnvironment(false));
   assert.equal(response.status, 200);
-  assert.equal((await response.json()).topics.length, 6);
+  const result = await response.json();
+  assert.equal(result.topics.length, 6);
+  assert.deepEqual(result.topics[0], { title: "Topic 1", description: "A distinct direction for a useful idea garden." });
   assert.match(generated[0].messages[0].content, /six fresh, varied, specific topics/);
+  assert.match(generated[0].messages[0].content, /six lines/);
+  assert.equal(generated[0].options.maxOutputTokens, 512);
+});
+
+test("topic discovery rejects incomplete plain-text output in one model call", async () => {
+  let generated = 0;
+  const app = createTestApp(async service => {
+    if (service === "ai.status") return { available: true };
+    if (service === "ai.generate") {
+      generated += 1;
+      return { text: "Only one — This is not enough topic suggestions." };
+    }
+    throw new Error("Unexpected service: " + service);
+  });
+  const cookie = await gateCookie(app);
+  const response = await app.fetch(new Request("https://example.test/api/ai/topics", {
+    method: "POST", headers: { cookie: cookie + "; cw_identity=registered" }
+  }), identityEnvironment(false));
+  assert.equal(response.status, 502);
+  assert.deepEqual(await response.json(), { error: "AI could not create a usable topic list. Please try again." });
+  assert.equal(generated, 1);
+});
+
+test("topic discovery accepts common line prefixes while filtering duplicate and malformed suggestions", async () => {
+  const topicText = [
+    "1. Urban food forests — A practical direction for exploring shared neighborhood growing spaces.",
+    "2) Repair culture — A useful direction for making everyday objects last longer.",
+    "- Tiny museums — A creative direction for collecting overlooked local stories.",
+    "• Quiet technology — A thoughtful direction for designing calmer digital tools.",
+    "5. Community energy — A practical direction for local renewable projects.",
+    "6. Living archives — A creative direction for preserving community knowledge.",
+    "7. urban food forests — Duplicate suggestions should not displace a unique topic."
+  ].join("\n");
+  const app = createTestApp(async service => {
+    if (service === "ai.status") return { available: true };
+    if (service === "ai.generate") return { text: topicText };
+    throw new Error("Unexpected service: " + service);
+  });
+  const cookie = await gateCookie(app);
+  const response = await app.fetch(new Request("https://example.test/api/ai/topics", {
+    method: "POST", headers: { cookie: cookie + "; cw_identity=registered" }
+  }), identityEnvironment(false));
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.equal(result.topics.length, 6);
+  assert.equal(result.topics[0].title, "Urban food forests");
+  assert.equal(result.topics[5].title, "Living archives");
 });
 
 test("choosing a topic creates a user-owned collection and five starter ideas", async () => {
@@ -179,7 +249,7 @@ test("choosing a topic creates a user-owned collection and five starter ideas", 
   assert.match(calls.find(call => call.service === "ai.generate").input.messages[0].content, /starter idea garden/);
 });
 
-test("failed starter-garden persistence rolls back created rows", async () => {
+test("failed starter-garden persistence attempts compensating cleanup", async () => {
   const deleted = [];
   let ideaNumber = 0;
   const app = createTestApp(async (service, input) => {
@@ -208,6 +278,39 @@ test("failed starter-garden persistence rolls back created rows", async () => {
   assert.equal(deleted.length, 2);
   assert.ok(deleted.some(item => item.table === "ideas"));
   assert.ok(deleted.some(item => item.table === "collections"));
+});
+
+test("starter-garden failure reports possible partial data when compensating cleanup also fails", async () => {
+  const attemptedDeletes = [];
+  let ideaNumber = 0;
+  const app = createTestApp(async (service, input) => {
+    if (service === "ai.status") return { available: true };
+    if (service === "ai.generate") return { text: JSON.stringify({
+      collectionName: "Community experiments",
+      ideas: Array.from({ length: 5 }, (_, index) => ({
+        title: "Experiment " + (index + 1), note: "A practical experiment that can be explored with a small group."
+      }))
+    }) };
+    if (service === "data.insert" && input.table === "collections") return [{ id: "collection-partial", name: input.values.name }];
+    if (service === "data.insert" && input.table === "ideas") {
+      ideaNumber += 1;
+      if (ideaNumber === 2) throw new Error("database unavailable");
+      return [{ id: "idea-partial", ...input.values }];
+    }
+    if (service === "data.delete") {
+      attemptedDeletes.push(input);
+      throw new Error("cleanup unavailable");
+    }
+    throw new Error("Unexpected service: " + service);
+  });
+  const cookie = await gateCookie(app);
+  const response = await app.fetch(new Request("https://example.test/api/ai/topics/build", {
+    method: "POST", headers: { cookie: cookie + "; cw_identity=registered", "content-type": "application/json" },
+    body: JSON.stringify({ topic: { title: "Community experiments", description: "Small collaborative experiments to improve everyday life." } })
+  }), identityEnvironment(false));
+  assert.equal(response.status, 503);
+  assert.match((await response.json()).error, /partial data may remain/i);
+  assert.equal(attemptedDeletes.length, 2);
 });
 
 test("collection rename updates only the authenticated user's collection", async () => {
@@ -309,4 +412,47 @@ test("idea updates can move an idea only into a collection owned by the same ide
   assert.equal(calls[2].service, "data.update");
   assert.equal(calls[2].input.values.collection_id, "collection-2");
   assert.equal(calls[2].input.userId, "11111111-1111-4111-8111-111111111111");
+});
+
+test("topic discovery returns six plain-text suggestions in a single model call", async () => {
+  let calls = 0;
+  const app = createTestApp(async service => {
+    if (service === "ai.status") return { available: true };
+    if (service === "ai.generate") {
+      calls += 1;
+      return { text: Array.from({ length: 6 }, (_, index) =>
+        "Recovered topic " + (index + 1) + " — A distinct and useful topic description that comfortably fits the discovery limit."
+      ).join("\n") };
+    }
+    throw new Error("Unexpected service: " + service);
+  });
+  const cookie = await gateCookie(app);
+  const response = await app.fetch(new Request("https://example.test/api/ai/topics", {
+    method: "POST", headers: { cookie: cookie + "; cw_identity=registered" }
+  }), identityEnvironment(false));
+  assert.equal(response.status, 200);
+  const topics = (await response.json()).topics;
+  assert.equal(topics.length, 6);
+  assert.equal(calls, 1);
+  assert.ok(topics.every(topic => topic.description.length >= 20 && topic.description.length <= 120));
+});
+test("transient AI provider failures retry once for plain-text actions", async () => {
+  let calls = 0;
+  const app = createTestApp(async service => {
+    if (service === "ai.status") return { available: true };
+    if (service === "data.select") return [{ id: "idea-1", title: "Garden", note: "A shared place to grow food." }];
+    if (service === "ai.generate") {
+      calls += 1;
+      if (calls === 1) throw Object.assign(new Error("temporary"), { retryable: true });
+      return { text: "A clearer garden idea." };
+    }
+    throw new Error("Unexpected service: " + service);
+  });
+  const cookie = await gateCookie(app);
+  const response = await app.fetch(new Request("https://example.test/api/ai/ideas/idea-1/improve", {
+    method: "POST", headers: { cookie: cookie + "; cw_identity=registered" }
+  }), identityEnvironment(false));
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).text, "A clearer garden idea.");
+  assert.equal(calls, 2);
 });

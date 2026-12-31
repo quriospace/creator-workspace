@@ -1,5 +1,24 @@
 import { readFile } from "node:fs/promises";
 
+export function resolveDeploymentUrl(result) {
+  const candidates = [
+    result?.data?.deployment?.url,
+    result?.deployment?.url,
+    result?.url,
+    ...(Array.isArray(result?.results)
+      ? result.results.filter(item => item?.operation === "deploy").map(item => item?.result?.data?.deployment?.url || item?.result?.deployment?.url || item?.result?.url)
+      : [])
+  ];
+  for (const candidate of candidates) {
+    if (typeof candidate !== "string" || !candidate) continue;
+    try {
+      const url = new URL(candidate);
+      if (url.protocol === "https:" && !url.username && !url.password) return url.href;
+    } catch {}
+  }
+  return null;
+}
+
 export async function createCwCommandReport(environment = process.env) {
   const prepare = environment.PREPARE_OUTCOME || "unknown";
   const execute = environment.EXECUTE_OUTCOME || "unknown";
@@ -40,7 +59,8 @@ export async function createCwCommandReport(environment = process.env) {
   if (resultError) lines.push("Operation result: " + resultError);
   if (result?.operation) lines.push("Operation: " + result.operation);
   if (result?.application?.id) lines.push("Application: " + result.application.id);
-  if (result?.data?.deployment?.url) lines.push("Deployment URL: " + result.data.deployment.url);
+  const deploymentUrl = resolveDeploymentUrl(result);
+  if (deploymentUrl) lines.push("Deployment URL: " + deploymentUrl);
   return {
     title: "cw command",
     success,

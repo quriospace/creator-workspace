@@ -9,8 +9,9 @@ const confirmDialog = $("#confirm-dialog");
 const dialogForm = $("#resource-dialog-form");
 const dialogName = $("#dialog-name");
 const dialogError = $("#dialog-error");
-const state = { identity: null, user: null, garden: { collections: [], ideas: [], tags: [], links: [] }, aiAvailable: false, aiBusy: false, pendingAI: null, dialogAction: null, confirmResolve: null, identityRefreshing: false, pendingMutationRunning: false, gateRedirecting: false, identityRedirecting: false, toastTimer: null };
+const state = { identity: null, user: null, garden: { collections: [], ideas: [], tags: [], links: [] }, aiAvailable: false, aiStatusMessage: "Checking AI availability…", aiBusy: false, pendingAI: null, dialogAction: null, confirmResolve: null, identityRefreshing: false, pendingMutationRunning: false, gateRedirecting: false, identityRedirecting: false, toastTimer: null };
 const pendingMutationKey = "idea-garden:pending-mutation:v1";
+const identityReconnectParam = "cw_identity_reconnect";
 const route = () => {
   const parts = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
   if (parts[0] === "collections" && parts[1]) return { name: "collection", id: parts[1] };
@@ -174,8 +175,8 @@ function renderHome() {
     '<section class="metric-strip"><div><strong>' + collections.length + '</strong><span>Collections</span></div><div><strong>' + state.garden.ideas.length + '</strong><span>Ideas planted</span></div><div><strong>' + collections.filter(item => ideasFor(item.id).length).length + '</strong><span>Growing spaces</span></div></section>' +
     '<section class="section-block"><div class="section-heading"><div><p class="eyebrow">YOUR THINKING SPACES</p><h2>Collections</h2><p>Each collection is a focused space for a line of thought.</p></div><button class="button button-secondary" data-action="new-collection">＋ New collection</button></div>' +
     (collections.length ? '<div class="collection-grid">' + collections.map(collectionCard).join("") + '</div>' : '<div class="empty-panel"><span class="empty-illustration">✳</span><h3>Start with a collection</h3><p>Give a subject its own space. You can add ideas one at a time or ask AI to help you get started.</p><button class="button button-primary" data-action="new-collection">Create your first collection →</button></div>') + '</section>' +
-    '<section class="discovery-panel"><div class="discovery-copy"><p class="eyebrow">A LITTLE CREATIVE SERENDIPITY</p><h2>Not sure what to explore?</h2><p>Discover six unexpected topics. Choose one and AI will build a collection with five starter ideas for you.</p><p class="ai-note">' + (registered ? 'AI suggestions are generated on request and are never saved until you choose to build.' : 'Topic discovery is available to registered accounts. Your manual workspace remains available as a guest.') + '</p></div><div class="discovery-action"><span class="sparkle">✧</span><button class="button button-primary" data-action="discover-topics" ' + (!registered || !state.aiAvailable || state.aiBusy ? 'disabled' : '') + '>Discover topics <span>→</span></button></div></section>' +
-    '<section id="topic-results" class="topic-results" hidden></section>';
+    '<section class="discovery-panel"><div class="discovery-copy"><p class="eyebrow">A LITTLE CREATIVE SERENDIPITY</p><h2>Not sure what to explore?</h2><p>Discover six unexpected topics. Choose one and AI will build a collection with five starter ideas for you.</p><p class="ai-note">' + (registered ? (state.aiAvailable ? 'AI suggestions are generated on request and are never saved until you choose to build.' : esc(state.aiStatusMessage || "AI is currently unavailable in this environment.")) : 'Topic discovery is available to registered accounts. Your manual workspace remains available as a guest.') + '</p></div><div class="discovery-action"><span class="sparkle">✧</span><button class="button button-primary" data-action="discover-topics" ' + (!registered || !state.aiAvailable || state.aiBusy ? 'disabled' : '') + '>Discover topics <span>→</span></button></div></section>' +
+    '<section id="topic-results" class="topic-results ai-output" hidden aria-live="polite"></section>';
 }
 function renderCollection(id) {
   const collection = collectionById(id);
@@ -229,16 +230,52 @@ async function loadGarden({ throwOnError = false } = {}) {
 }
 async function refreshAIStatus() {
   state.aiAvailable = false;
+  state.aiStatusMessage = "Checking AI availability…";
   if (!state.user || state.user.isAnonymous !== false) return;
-  try { state.aiAvailable = (await api("/api/ai/status")).available === true; }
-  catch { state.aiAvailable = false; }
+  try {
+    state.aiAvailable = (await api("/api/ai/status")).available === true;
+    state.aiStatusMessage = state.aiAvailable
+      ? ""
+      : "AI is currently unavailable in this environment.";
+  } catch (error) {
+    state.aiAvailable = false;
+    state.aiStatusMessage = error.gateRedirect || error.authRedirect
+      ? ""
+      : "AI availability could not be checked. Refresh the page to try again.";
+  }
+}
+function clearIdentityReconnectMarker() {
+  const currentUrl = new URL(location.href);
+  if (!currentUrl.searchParams.has(identityReconnectParam)) return;
+  currentUrl.searchParams.delete(identityReconnectParam);
+  history.replaceState(history.state, "", currentUrl.pathname + currentUrl.search + currentUrl.hash);
+}
+function reconnectExpiredIdentity() {
+  const returnUrl = new URL(location.href);
+  if (returnUrl.searchParams.get(identityReconnectParam) === "1") {
+    clearIdentityReconnectMarker();
+    showStatus("Your shared identity could not be restored. Please sign in again.", true);
+    return false;
+  }
+  returnUrl.searchParams.set(identityReconnectParam, "1");
+  state.identityRedirecting = true;
+  location.assign(state.identity.getAuthUrl({ mode: "login", returnTo: returnUrl.href }));
+  return true;
 }
 async function refreshIdentity() {
   if (!state.identity || state.identityRefreshing) return;
   state.identityRefreshing = true;
   try {
     const result = await state.identity.getSession();
-    state.user = result.expired ? null : result.user || null;
+    if (result.expired) {
+      state.user = null;
+      updateIdentityUI();
+      if (reconnectExpiredIdentity()) return;
+      render();
+      return;
+    }
+    clearIdentityReconnectMarker();
+    state.user = result.user || null;
     updateIdentityUI();
     await loadGarden();
     await refreshAIStatus();
@@ -511,14 +548,38 @@ async function applyAI(button) {
 async function discoverTopics() {
   if (!state.aiAvailable || state.aiBusy) return;
   state.aiBusy = true;
-  const results = $("#topic-results");
-  results.hidden = false;
-  results.innerHTML = aiLoadingMarkup("FINDING FRESH DIRECTIONS");
+  const discoverButton = page.querySelector('[data-action="discover-topics"]');
+  if (discoverButton) {
+    discoverButton.disabled = true;
+    discoverButton.setAttribute("aria-busy", "true");
+    discoverButton.textContent = "Finding topics…";
+  }
+  let results = $("#topic-results");
+  if (results) {
+    results.hidden = false;
+    results.innerHTML = aiLoadingMarkup("FINDING FRESH DIRECTIONS");
+  }
   try {
     const result = await api("/api/ai/topics", { method: "POST" });
+    results = $("#topic-results");
+    if (!results) return;
+    results.hidden = false;
     results.innerHTML = '<div class="section-heading"><div><p class="eyebrow">SIX NEW PATHS</p><h2>What catches your curiosity?</h2><p>Choose a direction to create a collection and five starter ideas.</p></div></div><div class="topic-grid">' + result.topics.map((topic,index) => '<article class="topic-card"><span class="topic-index">0' + (index+1) + '</span><h3>' + esc(topic.title) + '</h3><p>' + esc(topic.description) + '</p><button class="button button-secondary" data-action="build-topic" data-title="' + esc(topic.title) + '" data-description="' + esc(topic.description) + '">Build this garden →</button></article>').join("") + '</div>';
-  } catch (error) { results.innerHTML = '<p class="form-error">' + esc(error.message) + '</p><button class="button button-secondary" data-action="discover-topics">Try again</button>'; }
-  finally { state.aiBusy = false; }
+  } catch (error) {
+    results = $("#topic-results");
+    if (results) {
+      results.hidden = false;
+      results.innerHTML = '<div class="ai-output-head"><span class="eyebrow">AI COULDN’T COMPLETE THIS</span></div><p>' + esc(error.message) + '</p><button class="button button-secondary" data-action="discover-topics">Try again</button>';
+    }
+  } finally {
+    state.aiBusy = false;
+    const currentButton = page.querySelector('[data-action="discover-topics"]');
+    if (currentButton) {
+      currentButton.disabled = !state.aiAvailable;
+      currentButton.removeAttribute("aria-busy");
+      currentButton.innerHTML = 'Discover topics <span>→</span>';
+    }
+  }
 }
 async function buildTopic(button) {
   const topic = { title: button.dataset.title, description: button.dataset.description };

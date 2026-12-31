@@ -31,7 +31,7 @@ Idea Garden offers an AI-led way to start and develop a garden:
 
 Collections can be renamed or deleted through owner-scoped Worker routes. Deleting a collection uses the schema's foreign-key cascade to delete its ideas and associated idea-tag links; the UI warns about the number of affected ideas and requires confirmation.
 
-The browser sends only the selected topic fields or an action and record ID; it does not send prompts, model names, user IDs or system instructions. Topic and starter-garden outputs are parsed and validated server-side before being used. Generated starter ideas are saved only after the user explicitly chooses a topic and presses **Build this garden**. The existing manual collection and idea forms remain available to guest identities; AI controls and endpoints remain restricted to registered accounts. The Worker uses the trusted Identity Hub user ID for every insert and read.
+The browser sends only the selected topic fields or an action and record ID; it does not send prompts, model names, user IDs or system instructions. Topic discovery deliberately uses the same plain-text generation path as the working idea and collection actions: the model returns six title-and-description lines, and the Worker parses and validates them in one call. It does not require model-generated JSON or a second format-repair generation. The Worker normalizes and filters usable entries, returns six distinct topics, and enforces 20–120 character descriptions. The topic-build endpoint accepts descriptions up to 180 characters and continues to validate its structured starter-garden response server-side. Transient retryable provider failures receive one short retry across all AI generation actions. Generated content is never logged. Generated starter ideas are saved only after the user explicitly chooses a topic and presses **Build this garden**. The existing manual collection and idea forms remain available to guest identities; AI controls and endpoints remain restricted to registered accounts. The Worker uses the trusted Identity Hub user ID for every insert and read.
 
 ## Access and security
 
@@ -45,8 +45,9 @@ The browser sends only the selected topic fields or an action and record ID; it 
 
 ## Environments and operating limits
 
-- The Idea Garden Preview deployment explicitly sets `AI_ENABLED=true` and binds the native Workers AI service.
-- Production AI remains disabled; do not set `AI_ENABLED=true` for Production without a separate review and explicit rollout decision.
+- The Idea Garden Preview Wrangler profile sets `AI_ENABLED=true` and binds the native Workers AI service. This applies to local and GitHub-driven Preview deployments.
+- The Production Wrangler profile sets `AI_ENABLED=false`. Production AI remains disabled; do not change it to `true` without a separate review and explicit rollout decision.
+- `AI_ENABLED` is owned by the Wrangler profile rather than the deploy command's environment. This prevents a local `.env` default or a GitHub Environment variable from silently overriding the Preview/Production policy.
 - This initial demonstration does not implement per-user rate limiting, usage accounting, aggregate spend controls or an operator kill switch. Turnstile and request-size limits are not cost controls. Keep the feature limited to the authenticated Development Preview while these controls are absent. Do not broadly enable or publish AI access until those controls are designed and implemented.
 - Workers AI usage and account limits are subject to the Cloudflare account's current plan and pricing. Review current Cloudflare limits and pricing before enabling any additional environment.
 
@@ -63,4 +64,4 @@ The AI Studio is placed immediately after the identity panel so registered users
 - Provider tests use a fake Workers AI binding; they do not call a live model.
 - Capability tests use deterministic host-service fakes.
 - Idea Garden Worker tests verify that anonymous, missing and unauthenticated sessions are denied before inference; they also verify that idea/collection reads and generated collection/idea inserts carry the trusted user ID, that collection rename/delete operations are user-scoped, and that a failed multi-row starter-garden save is rolled back.
-- Manual Preview verification should cover topic discovery, choosing a topic and checking its generated collection and five ideas, all three existing AI actions, guest manual entry, guest AI denial, unavailable-model handling and Production remaining disabled.
+- Manual Preview verification remains required: run Discover topics repeatedly from the first click, choose a topic and verify its collection and five ideas, exercise the existing idea and collection AI actions, confirm guest manual entry and guest AI denial, and confirm Production remains disabled.

@@ -28,17 +28,26 @@ export function createIdentitySessionFlow({
     }
   }
 
+  async function completeLogout(signOut, onSignedOut = () => {}) {
+    await signOut();
+    await clearSharedSession();
+    onSignedOut();
+    await returnToApplication();
+  }
+
   async function handleAuthStateChange(event, session) {
     try {
-      // The identity provider can finish the email-confirmation callback after the
-      // initial getSession() check. SIGNED_IN must run the same completion
-      // path as a password login so the shared cookie is issued and the
-      // original consumer app receives control again.
       if (event === "SIGNED_IN" && session) {
         await completeAuthentication(session);
         return;
       }
+      if (event === "INITIAL_SESSION" && session && returnAfterAuthentication) {
+        await completeAuthentication(session);
+        return;
+      }
 
+      // Supabase owns persistence and refresh-token rotation. Publish each
+      // current access token, including TOKEN_REFRESHED, without refreshing here.
       if (session) await publishSession(session);
       else await clearSharedSession();
 
@@ -49,5 +58,5 @@ export function createIdentitySessionFlow({
     }
   }
 
-  return Object.freeze({ completeAuthentication, handleAuthStateChange });
+  return Object.freeze({ completeAuthentication, completeLogout, handleAuthStateChange });
 }

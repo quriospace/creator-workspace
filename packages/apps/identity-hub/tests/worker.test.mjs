@@ -21,6 +21,19 @@ function createFetch({ valid = true } = {}) {
   return { fetcher, calls };
 }
 
+async function createLegacySessionCookie(session) {
+  const material = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(env.IDENTITY_COOKIE_SECRET));
+  const key = await crypto.subtle.importKey("raw", material, { name: "AES-GCM" }, false, ["encrypt"]);
+  const iv = new Uint8Array(12).fill(7);
+  const ciphertext = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(JSON.stringify(session)));
+  const combined = new Uint8Array(iv.length + ciphertext.byteLength);
+  combined.set(iv);
+  combined.set(new Uint8Array(ciphertext), iv.length);
+  let binary = "";
+  for (const byte of combined) binary += String.fromCharCode(byte);
+  return "cw_identity=" + btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
+}
+
 test("health remains public", async () => {
   const response = await worker.fetch(new Request("https://identity-hub.quriospace.workers.dev/health"), env);
   assert.deepEqual(await response.json(), { application: "identity-hub", status: "ok" });
@@ -44,6 +57,20 @@ test("validates the central access token and issues an encrypted shared HttpOnly
   assert.equal(calls[0].url, "https://project.supabase.co/auth/v1/user");
   assert.equal(calls[0].options.headers.authorization, "Bearer " + validToken);
   assert.equal(calls[0].options.redirect, "manual");
+});
+
+
+test("accepts access tokens that fit within the browser cookie limit", async () => {
+  const app = createWorker({ fetcher: createFetch().fetcher });
+  const accessToken = "a".repeat(3000);
+  const response = await app.fetch(new Request("https://identity-hub.quriospace.workers.dev/api/session", {
+    method: "POST",
+    headers: { origin: "https://identity-hub.quriospace.workers.dev", "content-type": "application/json" },
+    body: JSON.stringify({ accessToken })
+  }), env);
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("set-cookie"), /HttpOnly/);
+  assert.ok(response.headers.get("set-cookie").split(";")[0].length <= 4096);
 });
 
 test("session creation reports missing cookie encryption configuration before contacting Supabase", async () => {
@@ -286,4 +313,67 @@ test("missing Identity Hub provider URL reports the required Worker variable", a
   assert.equal(result.diagnostic.stage, "configuration");
   assert.match(result.diagnostic.configurationHint, /IDENTITY_PROVIDER_URL/);
   assert.equal(fetchCalled, false);
+});
+
+
+test("legacy encrypted token-pair cookies are rejected", async () => {
+  let providerCalls = 0;
+  const app = createWorker({
+    fetcher: async (_url, options) => {
+      providerCalls += 1;
+      return options.headers.authorization === "Bearer " + validToken
+        ? Response.json(user)
+        : Response.json({ message: "invalid token" }, { status: 401 });
+    }
+  });
+  const cookie = await createLegacySessionCookie({
+    accessToken: validToken,
+    refreshToken: "legacy-refresh-token-must-not-be-used"
+  });
+  const response = await app.fetch(new Request("https://identity-hub.quriospace.workers.dev/api/session", {
+    headers: { cookie }
+  }), env);
+  assert.equal(response.status, 401);
+  assert.match(response.headers.get("set-cookie"), /Max-Age=0/);
+  assert.equal(providerCalls, 1);
+});
+
+test("expired access tokens are rejected without a Worker-side refresh request", async () => {
+  const calls = [];
+  let initialValidation = true;
+  const app = createWorker({
+    fetcher: async (url, options) => {
+      calls.push({ url: String(url), options });
+      if (String(url).endsWith("/auth/v1/user")) {
+        if (initialValidation) {
+          initialValidation = false;
+          return Response.json(user);
+        }
+        return Response.json({ message: "expired" }, { status: 401 });
+      }
+      throw new Error("Unexpected provider request.");
+    }
+  });
+  const created = await app.fetch(new Request("https://identity-hub.quriospace.workers.dev/api/session", {
+    method: "POST",
+    headers: { origin: "https://identity-hub.quriospace.workers.dev", "content-type": "application/json" },
+    body: JSON.stringify({ accessToken: validToken })
+  }), env);
+  const cookie = created.headers.get("set-cookie").split(";")[0];
+  const expired = await app.fetch(new Request("https://identity-hub.quriospace.workers.dev/api/session", { headers: { cookie } }), env);
+  assert.equal(expired.status, 401);
+  assert.match(expired.headers.get("set-cookie"), /Max-Age=0/);
+  assert.equal(calls.length, 2);
+  assert.ok(calls.every(call => call.url === "https://project.supabase.co/auth/v1/user"));
+});
+
+test("identity page and JavaScript assets are not cached across session contract changes", async () => {
+  const app = createWorker();
+  const assets = { fetch: async request => new Response(new URL(request.url).pathname === "/app.js" ? "export {};" : "<html></html>", {
+    headers: { "content-type": new URL(request.url).pathname === "/app.js" ? "text/javascript" : "text/html", "cache-control": "public, max-age=86400" }
+  }) };
+  for (const pathname of ["/", "/index.html", "/app.js"]) {
+    const response = await app.fetch(new Request("https://identity-hub.quriospace.workers.dev" + pathname), { ...env, ASSETS: assets });
+    assert.equal(response.headers.get("cache-control"), "no-store");
+  }
 });

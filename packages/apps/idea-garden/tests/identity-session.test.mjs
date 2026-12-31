@@ -65,10 +65,17 @@ test("identity session endpoint reports no user without contacting the hub when 
 });
 
 
-test("Turnstile gate blocks the identity session route before its handler", async () => {
+test("read-only identity session renewal is available without a Turnstile challenge", async () => {
   const app = createWorker();
-  const response = await app.fetch(new Request("https://example.test/api/identity/session"), env);
-  assert.equal(response.status, 403);
+  const response = await app.fetch(new Request("https://example.test/api/identity/session", {
+    headers: { cookie: "cw_identity=opaque-encrypted-cookie" }
+  }), {
+    ...env,
+    IDENTITY_HUB_HOST: "identity-hub.quriospace.workers.dev",
+    IDENTITY_HUB: { fetch: async () => Response.json({ user: { id: "user-123" } }) }
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { user: { id: "user-123" } });
 });
 
 test("identity route identifies an upstream Hub 404 without masking its response", async () => {
@@ -115,4 +122,44 @@ test("Preview forwards only the Preview Identity Hub cookie name", async () => {
   assert.equal(response.status, 200);
   assert.equal(identityRequest.url, "https://identity-hub-preview.quriospace.workers.dev/api/session");
   assert.equal(identityRequest.headers.get("cookie"), "cw_identity_preview=preview-cookie");
+});
+
+
+test("protected API responses preserve every Hub Set-Cookie header on success and application errors", async () => {
+  for (const shouldFail of [false, true]) {
+    const app = createWorker({
+      fetcher: async () => successfulSiteverify(),
+      capabilitiesFactory: async () => ({
+        capabilities: [{ id: "idea-tags" }, { id: "turnstile" }, { id: "data" }, { id: "ai" }],
+        invoke: async name => {
+          if (name === "turnstile.verify") return { status: "verified" };
+          if (name === "data.select" && shouldFail) throw new Error("Database read failed.");
+          return [];
+        }
+      })
+    });
+    const gateCookie = await getGateCookie(app);
+    const rotatedCookie = "cw_identity=rotated-encrypted-session; Domain=quriospace.workers.dev; Path=/; Max-Age=2592000; Secure; HttpOnly; SameSite=Lax";
+    const clearedCookie = "other_session=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax";
+    const identityEnv = {
+      ...env,
+      IDENTITY_HUB_HOST: "identity-hub.quriospace.workers.dev",
+      IDENTITY_HUB: {
+        fetch: async () => {
+          const headers = new Headers();
+          headers.append("set-cookie", rotatedCookie);
+          headers.append("set-cookie", clearedCookie);
+          return Response.json(
+            { user: { id: "user-123", email: "user@example.test", isAnonymous: false } },
+            { headers }
+          );
+        }
+      }
+    };
+    const response = await app.fetch(new Request("https://example.test/api/garden", {
+      headers: { cookie: gateCookie + "; cw_identity=old-encrypted-session" }
+    }), identityEnv);
+    assert.equal(response.status, shouldFail ? 503 : 200);
+    assert.deepEqual(response.headers.getSetCookie(), [rotatedCookie, clearedCookie]);
+  }
 });
