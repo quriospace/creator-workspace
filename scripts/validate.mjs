@@ -65,6 +65,19 @@ function renderWorkspaceReport(summary) {
   }
   lines.push("", "Started: " + summary.startedAt, "Completed: " + summary.completedAt, "");
   lines.push("Machine-readable details: summary.json", "");
+  const runs = (summary.steps || []).flatMap(step =>
+    (step.observabilityRuns || []).map(run => ({ step: step.label, ...run }))
+  );
+  if (runs.length) {
+    lines.push("## Detailed platform output", "");
+    for (const run of runs) {
+      lines.push("- " + run.step + ": " + run.path + " (" + run.status + ")");
+      for (const file of run.files || []) {
+        lines.push("  - " + file.path + " — " + file.purpose);
+      }
+    }
+    lines.push("");
+  }
   return lines.join("\n");
 }
 

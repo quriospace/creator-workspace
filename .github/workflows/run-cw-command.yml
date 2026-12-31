@@ -30,7 +30,6 @@ on:
         required: false
       DATA_DATABASE_URL:
         required: false
-
     outputs:
       sha:
         description: Resolved source revision.
@@ -53,8 +52,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-
-      - name: Resolve caller revision
+      - name: Resolve caller revision and command
         id: target
         uses: quriospace/creator-workspace/.github/actions/resolve-command@main
         with:
@@ -63,14 +61,12 @@ jobs:
           token: ${{ secrets.GITHUB_TOKEN }}
           pr-number: ${{ inputs.pr-number }}
           comment-author-association: ${{ inputs.comment-author-association }}
-
       - name: Check out caller source
         uses: actions/checkout@v4
         with:
           ref: ${{ steps.target.outputs.sha }}
           path: workspace-source
           persist-credentials: false
-
       - name: Transfer caller source to execution job
         uses: actions/upload-artifact@v4
         with:
@@ -96,24 +92,25 @@ jobs:
         with:
           name: cw-source-${{ github.run_id }}-${{ github.run_attempt }}
           path: workspaces/${{ needs.resolve.outputs['repository-name'] }}
-
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
-
-      - name: Check out registered workspaces and bootstrap platform
+      - name: Prepare registered workspaces and platform
         id: workspaces
         uses: quriospace/creator-workspace/.github/actions/prepare-workspaces@main
         with:
           primary: workspaces/${{ needs.resolve.outputs['repository-name'] }}
-
-      - name: Run command lifecycle
-        id: execute
-        working-directory: ${{ steps.workspaces.outputs.primary }}
+      - name: Run command through the shared runner
+        id: command
+        uses: quriospace/creator-workspace/.github/actions/run-command@main
+        with:
+          command-type: cw
+          command: ${{ needs.resolve.outputs.command }}
+          working-directory: ${{ steps.workspaces.outputs.primary }}
+          cli-path: ${{ github.workspace }}/${{ steps.workspaces.outputs.platform }}/packages/platform/cli/bin/cw.mjs
+          result-file: ${{ runner.temp }}/cw-command-result.json
         env:
-          CW_CLI: ${{ github.workspace }}/${{ steps.workspaces.outputs.platform }}/packages/platform/cli/bin/cw.mjs
-          CW_COMMAND: ${{ needs.resolve.outputs.command }}
           CW_RESULT_FILE: ${{ runner.temp }}/cw-command-result.json
           CW_OUTPUT_DIR: .output
           CW_DIAGNOSTICS_REPORT: ${{ runner.temp }}/cw-diagnostics-report.json
@@ -143,36 +140,32 @@ jobs:
           APP_CONFIG_IDENTITY_PROVIDER_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
           APP_CONFIG_IDENTITY_TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
           APP_CONFIG_IDENTITY_HUB_URL: ${{ vars.IDENTITY_HUB_URL }}
-        run: node "$CW_CLI" command run --text "$CW_COMMAND"
-
       - name: Upload command output
         id: upload
-        if: always() && steps.execute.outputs['prepare-outcome'] == 'success'
+        if: always() && steps.workspaces.outcome == 'success'
         continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: cw-output-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ steps.workspaces.outputs.primary }}/.output/
-          if-no-files-found: error
+          if-no-files-found: warn
           include-hidden-files: true
           retention-days: 14
-
       - name: Create command report
-        id: report
         if: always()
         uses: quriospace/creator-workspace/.github/actions/create-report@main
         with:
-          report-type: cw
+          command-type: cw
           report-file: ${{ runner.temp }}/cw-command-report.json
           sha: ${{ needs.resolve.outputs.sha }}
           workflow-run-url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           command: ${{ needs.resolve.outputs.command }}
           result-file: ${{ runner.temp }}/cw-command-result.json
-          prepare-outcome: ${{ steps.execute.outputs['prepare-outcome'] }}
-          execute-outcome: ${{ steps.execute.outputs['execute-outcome'] }}
-          diagnostics-outcome: ${{ steps.execute.outputs['diagnostics-outcome'] }}
+          prepare-outcome: ${{ steps.command.outputs['prepare-outcome'] }}
+          execute-outcome: ${{ steps.command.outputs['execute-outcome'] }}
+          diagnostics-outcome: ${{ steps.command.outputs['diagnostics-outcome'] }}
           upload-outcome: ${{ steps.upload.outcome }}
-
+          output-artifact-url: ${{ steps.upload.outputs['artifact-url'] }}
       - name: Transfer command report to publisher
         if: always()
         uses: actions/upload-artifact@v4

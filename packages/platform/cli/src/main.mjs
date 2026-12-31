@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { appendFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
+import { createRestrictedSubprocessEnvironment } from "./subprocess-environment.mjs";
 import { fileURLToPath } from "node:url";
 import { discoverApplications, resolveApplication } from "@creator-workspace/platform-registry";
 import { parseArguments } from "./cli.mjs";
@@ -109,11 +110,11 @@ async function prepareCommand({ parsed, workspaceRoot }) {
 }
 
 
-async function runCommandLifecycle({ commandText, cwd, environment, outputDirectory }) {
+export export async function runCommandLifecycle({ commandText, cwd, environment, outputDirectory, execute = spawnSync }) {
   const cliPath = fileURLToPath(new URL("../bin/cw.mjs", import.meta.url));
-  const nonSecretEnvironment = createRestrictedSubprocessEnvironment(environment);
-  const invoke = (args, env = nonSecretEnvironment) => {
-    const result = spawnSync(process.execPath, [cliPath, ...args], {
+  const restrictedEnvironment = createRestrictedSubprocessEnvironment(environment);
+  const invoke = (args, env = restrictedEnvironment) => {
+    const result = execute(process.execPath, [cliPath, ...args], {
       cwd,
       env,
       stdio: "inherit"
@@ -125,14 +126,16 @@ async function runCommandLifecycle({ commandText, cwd, environment, outputDirect
   try {
     outcomes.prepare = invoke(["command", "prepare", "--text", commandText]);
     if (outcomes.prepare === "success") {
-      outcomes.execute = invoke(["command", "execute", "--text", commandText], environment);
+      const executionEnvironment = {
+        ...environment,
+        CW_OUTPUT_DIR: environment.CW_OUTPUT_DIR || outputDirectory
+      };
+      outcomes.execute = invoke(["command", "execute", "--text", commandText], executionEnvironment);
       const diagnosticsArgs = ["diagnostics", "verify", "--directory", outputDirectory];
       if (environment.CW_DIAGNOSTICS_REPORT) {
         diagnosticsArgs.push("--report", environment.CW_DIAGNOSTICS_REPORT);
       }
-      const diagnosticsEnvironment = { ...nonSecretEnvironment };
-      delete diagnosticsEnvironment.CW_RESULT_FILE;
-      outcomes.diagnostics = invoke(diagnosticsArgs, diagnosticsEnvironment);
+      outcomes.diagnostics = invoke(diagnosticsArgs);
     }
   } finally {
     if (environment.GITHUB_OUTPUT) {
@@ -147,7 +150,8 @@ async function runCommandLifecycle({ commandText, cwd, environment, outputDirect
 }
 
 async function createCommandEvents(parsed, workspaceRoot, environment) {
-  const outputDirectory = parsed.options["output-dir"] || environment.CW_OUTPUT_DIR;
+  const outputDirectory = parsed.options["output-dir"] || environment.CW_OUTPUT_DIR ||
+    (parsed.command === "validate" ? ".output" : undefined);
   if (outputDirectory) {
     try {
       const manager = await createPlatformObservability({

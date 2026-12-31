@@ -74,28 +74,7 @@ See [CLI reference](CLI.md) for every supported command combination.
 
 ## GitHub command execution
 
-The single `.github/workflows/run-command.yml` entry point handles both `issue_comment` and
-`workflow_dispatch`. It routes `cw ...` to `run-cw-command.yml` and `npm run ...` to
-`run-npm-command.yml`; slash-prefixed aliases are not accepted. Manual dispatch is restricted to
-`main`.
-
-PR-comment commands resolve and check out the exact same-repository PR head. The trusted resolver
-rejects untrusted commenters and fork PRs before checkout. PR-comment CW execution selects the
-Development GitHub Environment; manual CW dispatch from `main` selects Production. Development and
-Production remain separate credential boundaries.
-
-The CW reusable workflow separates resolve and execute jobs; the unified entry point owns the comment-only publisher job. Its execution job has
-`permissions: {}` and runs the platform-owned `cw command run` lifecycle; configured Environment
-credentials are mapped only to the command execution step after Environment protection. PR-controlled
-code can access those credentials, so Environment approval is a credential-release boundary, not a
-sandbox. The separate npm reusable workflow has no GitHub Environment or deployment credentials,
-and its execution job has `permissions: {}`. It accepts only a named script declared in the caller's
-root `package.json` and invokes it as `npm run <name>` without a shell.
-
-Neither command workflow injects root tests into a `cw` command. Use `npm run validate` when both
-repository-root integration tests and complete workspace validation are required. There are no automatic
-package-validation triggers. If the PR head advances during a command, the report records that fact
-alongside the starting SHA; it does not fail, cancel or retry solely because the PR head changed.
+The `.github/workflows/run-command.yml` trigger routes PR comments and manual dispatch to the retained `run-cw-command.yml` and `run-npm-command.yml` reusable workflows. Each workflow owns its own resolve and execution jobs, source/artifact transfer and reporting lifecycle. Shared `resolve-command`, `run-command` and `create-report` composite actions provide common implementation without centralizing workflow orchestration. CW retains its GitHub Environment, deployment credential mapping and preferred runner; npm remains credential-free and has no GitHub Environment. The trigger workflow owns PR-comment publication.
 
 ## Named workflows
 

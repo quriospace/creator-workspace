@@ -41,9 +41,11 @@ if (process.env.EVENT_NAME === "issue_comment") {
   sha = pullRequest.head.sha;
 }
 
+let commandType;
 if (command.startsWith("cw ")) {
-  // Keep the complete cw command for the platform CLI.
+  commandType = "cw";
 } else if (command.startsWith("npm run ")) {
+  commandType = "npm";
   command = command.slice("npm run ".length).trim();
   if (!/^[A-Za-z0-9][A-Za-z0-9:_-]*$/.test(command)) {
     throw new Error("Use exactly: npm run <declared-script-name>.");
@@ -57,5 +59,6 @@ await appendFile(
   required("GITHUB_OUTPUT"),
   "sha=" + sha +
     "\nrepository-name=" + repository +
+    "\ncommand-type=" + commandType +
     "\ncommand<<" + delimiter + "\n" + command + "\n" + delimiter + "\n"
 );
