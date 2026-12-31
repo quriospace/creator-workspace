@@ -171,7 +171,7 @@ test("pinned workspace commits reachable only from non-default branches are fetc
 
 test("CW and npm keep independent workflow execution paths over the shared runner", () => {
   assert.match(workflow(), /command-type: cw/);
-  assert.match(workflow(), /command: \\$\\{\\{ needs\\.resolve\\.outputs\\.command \\}\\}/);
+  assert.ok(workflow().includes("command: ${{ needs.resolve.outputs.command }}"));
   assert.ok(source(".github/actions/run-command/index.mjs").includes('cliPath, [
       "command", "run", "--text", command'));
   assert.doesNotMatch(workflow(), /root-tests|ROOT_TEST_OUTCOME|npm test/);
