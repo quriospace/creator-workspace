@@ -47,8 +47,7 @@ export function outputValidationSummary(result, json = false) {
       process.stdout.write("  WORKSPACE " + item.id + " (" + item.path + ")\n");
     }
     for (const item of packages.selected || []) {
-      process.stdout.write("  PACKAGE " + item.id + " (" + item.path + ") — " +
-        (item.optedIn ? "eligible" : "excluded: not opted in") + "\n");
+      process.stdout.write("  PACKAGE " + item.id + " (" + item.path + ") — eligible\n");
     }
     for (const item of applications.selected || []) {
       process.stdout.write("  APPLICATION " + item.id + " (" + item.path + ") — eligible\n");

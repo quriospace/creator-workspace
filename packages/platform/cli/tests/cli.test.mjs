@@ -191,9 +191,9 @@ test("validation summaries expose the exact inventory and planned/executed check
       workspaces: { discovered: [{ id: "workspace", path: "." }], selected: [{ id: "workspace", path: "." }] },
       packages: {
         discovered: [{ id: "opted", path: "packages/opted" }, { id: "ordinary", path: "packages/ordinary" }],
-        selected: [{ id: "opted", path: "packages/opted", optedIn: true }, { id: "ordinary", path: "packages/ordinary", optedIn: false }],
-        eligible: [{ id: "opted" }],
-        excluded: [{ id: "ordinary", reason: "not opted in" }]
+        selected: [{ id: "opted", path: "packages/opted" }, { id: "ordinary", path: "packages/ordinary" }],
+        eligible: [{ id: "opted" }, { id: "ordinary" }],
+        excluded: []
       },
       applications: { discovered: [], selected: [], eligible: [] },
       checks: {
@@ -206,7 +206,7 @@ test("validation summaries expose the exact inventory and planned/executed check
   process.stdout.write = value => { printed += String(value); return true; };
   try {
     outputValidationSummary(result, false);
-    assert.match(printed, /PACKAGE ordinary \(packages\/ordinary\) — excluded: not opted in/);
+    assert.match(printed, /PACKAGE ordinary \(packages\/ordinary\) — eligible/);
     assert.match(printed, /PLAN @example\/opted \[packages\/opted\] \/ unit-tests — script \(test\) required/);
     assert.match(printed, /Checks: 1 planned, 1 executed/);
     printed = "";
