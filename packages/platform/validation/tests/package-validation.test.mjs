@@ -78,8 +78,15 @@ test("newly discovered packages stay out of validation until explicitly opted in
     const plan = await createValidationPlan({ scope: "packages", workspaceRoot: root });
     assert.equal(plan.checks.length, 1);
     assert.equal(plan.checks[0].checkId, "validation-opt-in");
-    assert.equal(plan.checks[0].status, "blocked");
-    assert.match(plan.checks[0].reason, /explicit validation target is not opted in/);
+    assert.equal(plan.checks[0].status, "skipped");
+
+    const targetedPlan = await createValidationPlan({
+      scope: "packages",
+      workspaceRoot: root,
+      packageId: "@example/next-state"
+    });
+    assert.equal(targetedPlan.checks[0].status, "blocked");
+    assert.match(targetedPlan.checks[0].reason, /explicit validation target is not opted in/);
 
     const calls = [];
     const result = await runValidation({
