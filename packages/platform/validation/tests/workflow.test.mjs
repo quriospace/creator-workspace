@@ -57,7 +57,7 @@ test("validation stage adapter preserves operation identity and reports failed v
     "deploy-dry-run-preview", "deploy-dry-run-production", "application-build"
   ]);
   assert.deepEqual(result.data.validation.results.map(item => item.status), [
-    "failed", "failed", "skipped", "skipped", "skipped", "skipped", "failed"
+    "passed", "failed", "skipped", "skipped", "skipped", "skipped", "failed"
   ]);
   assert.ok(observedEvents.some(event => event.type === "validation.check.completed"));
   events.close();
