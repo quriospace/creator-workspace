@@ -6,6 +6,7 @@ import {
 import { publishPlatformEvent, runPlatformCommand } from "@creator-workspace/platform-foundation";
 import { buildApplication } from "@creator-workspace/platform-build";
 import { runLiveTests } from "@creator-workspace/platform-testing";
+import { validatePackageManifest } from "@creator-workspace/platform-contracts";
 
 const ID = /^[a-z][a-z0-9-]*$/;
 const PHASES = new Set(["pre", "post", "live"]);
@@ -17,7 +18,10 @@ export function parseValidationChecks(manifest, relative = "package.json") {
     throw new Error(relative + ": creatorWorkspaceValidation.checks must be an array.");
   }
   const checks = [...(declared?.checks || [])];
-  if (manifest.scripts?.test && !checks.some(check => check?.id === "unit-tests" || check?.script === "test")) {
+  if (checks.some(check => check?.id === "unit-tests" || check?.script === "test")) {
+    throw new Error(relative + ": unit-tests is reserved for the inferred scripts.test check and cannot be declared.");
+  }
+  if (manifest.scripts?.test) {
     checks.unshift({ id: "unit-tests", script: "test", required: true, phase: "pre" });
   }
   const ids = new Set();
@@ -32,7 +36,6 @@ export function parseValidationChecks(manifest, relative = "package.json") {
       throw new Error(relative + ": invalid validation check at index " + index + "; checks require a unique id, an existing script, required boolean, script executor, optional phase and unique tags.");
     }
     if (!check.required && !(check.tags || []).length) throw new Error(relative + ": optional validation check " + check.id + " must declare at least one tag.");
-    if (check.script === "test" && !check.required) throw new Error(relative + ": the conventional test script is always a required unit-tests check.");
     ids.add(check.id);
     return Object.freeze({ id: check.id, script: check.script, executor: "script", required: check.required, phase: check.phase || "pre", tags: Object.freeze([...(check.tags || [])]) });
   }));
@@ -45,8 +48,8 @@ export function selectValidationChecks(record, { tags = [], all = false, phase =
   ));
 }
 
-function environmentFor(environment, explicit = false) {
-  const names = explicit ? Object.keys(environment) : SAFE_ENVIRONMENT;
+function environmentFor(environment) {
+  const names = SAFE_ENVIRONMENT;
   const safe = Object.fromEntries(names.filter(name => typeof environment[name] === "string").map(name => [name, environment[name]]));
   safe.NODE_ENV = "test";
   return safe;
@@ -66,10 +69,16 @@ async function record(results, item, events) {
 async function runScriptCheck({ owner, check, environment, npmCommand, runner, platform, events, results, scope }) {
   const context = { scope, ownerId: owner.id, ownerPath: owner.relative || owner.workspacePath || ".", checkId: check.id, executor: "script", script: check.script, phase: check.phase, tags: check.tags };
   await publishPlatformEvent(events, { type: "validation.check.started", source: "platform-validation", data: context });
-  const result = runPlatformCommand(npmCommand, ["run", check.script], {
-    cwd: owner.dir || owner.root, env: environmentFor(environment, !check.required),
-    encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], shell: platform === "win32"
-  }, runner, platform);
+  let result;
+  try {
+    result = runPlatformCommand(npmCommand, ["run", check.script], {
+      cwd: owner.dir || owner.root, env: environmentFor(environment),
+      encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], shell: platform === "win32"
+    }, runner, platform);
+  } catch (error) {
+    await record(results, { ...context, status: "failed", diagnostic: error?.message || String(error) }, events);
+    return;
+  }
   for (const [stream, value] of [["stdout", result.stdout], ["stderr", result.stderr]]) {
     if (value && String(value).length) await publishPlatformEvent(events, { type: "validation.check.output", source: "platform-validation", data: { ...context, stream, chunk: String(value) } });
   }
@@ -100,8 +109,21 @@ async function validatePackageScope({ workspace, packageId, includeDependents = 
   const packages = await discoverPackages({ workspaceRoot: workspace.root });
   const selected = selectPackages(packages, { packageId, includeDependents }), results = [];
   for (const record of selected) {
-    await recordCheck(results, { scope: "packages", ownerId: record.id, ownerPath: record.relative, checkId: "package-contract", status: "passed" }, events);
-    const owner = { ...record, validation: parseValidationChecks(record.manifest, record.relative) };
+    const contractCheck = { scope: "packages", ownerId: record.id, ownerPath: record.relative, checkId: "package-contract", executor: "contract" };
+    try {
+      validatePackageManifest(record.manifest);
+      await recordCheck(results, { ...contractCheck, status: "passed" }, events);
+    } catch (error) {
+      await recordCheck(results, { ...contractCheck, status: "failed", diagnostic: error?.message || String(error) }, events);
+      continue;
+    }
+    let validation;
+    try { validation = parseValidationChecks(record.manifest, record.relative); }
+    catch (error) {
+      await recordCheck(results, { scope: "packages", ownerId: record.id, ownerPath: record.relative, checkId: "validation-declaration", status: "failed", diagnostic: error?.message || String(error) }, events);
+      continue;
+    }
+    const owner = { ...record, validation };
     for (const check of selectValidationChecks(owner, { tags, all, phase })) await runScriptCheck({ owner, check, environment, npmCommand, runner, platform, events, results, scope: "packages" });
   }
   return { scope: "packages", workspace: workspace.name, selected: selected.map(item => item.id), ...summarize(results) };
@@ -119,7 +141,12 @@ async function validateAppScope({ workspace, appId, tags = [], all = false, phas
   const results = [];
   for (const app of selected) {
     const owner = { id: app.application.id, dir: app.root, root: app.root, relative: path.relative(workspace.root, app.root).split(path.sep).join("/"), manifest: app.manifest };
-    const validation = { ...owner, validation: parseValidationChecks(app.manifest, owner.relative) };
+    let validation;
+    try { validation = { ...owner, validation: parseValidationChecks(app.manifest, owner.relative) }; }
+    catch (error) {
+      await recordCheck(results, { scope: "apps", ownerId: owner.id, ownerPath: owner.relative, checkId: "validation-declaration", status: "failed", diagnostic: error?.message || String(error) }, events);
+      continue;
+    }
     for (const check of appChecks(app, phase, includeBuild)) {
       if (check.executor === "contract") {
         await recordCheck(results, { scope: "apps", ownerId: owner.id, ownerPath: owner.relative, checkId: check.id, executor: check.executor, phase, status: "passed" }, events);
@@ -147,7 +174,7 @@ async function validateWorkspaceScope(options) {
   return { scope: "workspaces", workspace: workspace.name, ...summarize(results) };
 }
 
-export async function createValidationPlan({ scope = "workspaces", workspaceRoot = process.cwd(), workspaceId, packageId, appId, tags = [], all = false, includeDependents = false, phase = "pre" } = {}) {
+export async function createValidationPlan({ scope = "workspaces", workspaceRoot = process.cwd(), workspaceId, packageId, appId, tags = [], all = false, includeDependents = false, includeBuild = true, phase = "pre" } = {}) {
   if (!["packages", "apps", "workspaces"].includes(scope)) throw new Error("Validation plan scope must be packages, apps or workspaces.");
   const workspaces = await discoverWorkspaces({ workspaceRoot });
   const owners = scope === "workspaces" ? (workspaceId ? [await resolveWorkspace({ workspaceRoot, selector: workspaceId, workspaces })] : workspaces) : [await resolveWorkspace({ workspaceRoot, selector: workspaceId, workspaces })];
@@ -157,7 +184,7 @@ export async function createValidationPlan({ scope = "workspaces", workspaceRoot
     if (scope === "packages" || scope === "workspaces") {
       const packages = await discoverPackages({ workspaceRoot: workspace.root });
       for (const owner of selectPackages(packages, { packageId, includeDependents })) {
-        checks.push({ scope: "packages", workspace: workspace.name, ownerId: owner.id, checkId: "package-contract", required: true });
+        checks.push({ scope: "packages", workspace: workspace.name, ownerId: owner.id, checkId: "package-contract", executor: "contract", required: true });
         for (const check of selectValidationChecks({ validation: parseValidationChecks(owner.manifest, owner.relative) }, { tags, all, phase })) checks.push({ scope: "packages", workspace: workspace.name, ownerId: owner.id, ...check });
       }
     }
@@ -166,7 +193,7 @@ export async function createValidationPlan({ scope = "workspaces", workspaceRoot
       for (const app of (appId ? [await resolveApplication({ workspace, selector: appId })] : apps)) {
         if (phase === "pre") {
           checks.push({ scope: "apps", workspace: workspace.name, ownerId: app.application.id, checkId: "application-contract", executor: "contract", required: true, phase });
-          checks.push({ scope: "apps", workspace: workspace.name, ownerId: app.application.id, checkId: "application-build", executor: "build", required: true, phase });
+          if (includeBuild) checks.push({ scope: "apps", workspace: workspace.name, ownerId: app.application.id, checkId: "application-build", executor: "build", required: true, phase });
         }
         if (phase === "live") checks.push({ scope: "apps", workspace: workspace.name, ownerId: app.application.id, checkId: "live-tests", executor: "live", required: true, phase });
         for (const check of selectValidationChecks({ validation: parseValidationChecks(app.manifest, app.application.id) }, { tags, all, phase })) checks.push({ scope: "apps", workspace: workspace.name, ownerId: app.application.id, ...check });

@@ -1,3 +1,4 @@
+export { validatePackageManifest } from "./package.mjs";
 export { WORKSPACE_CONTRACT_VERSION, readWorkspaceManifest, validateWorkspaceManifest, getWorkspaceReferencePath } from "./workspace.mjs";
 export { APPLICATION_CONTRACT_VERSION, readApplicationManifest, validateApplicationManifest, resolveWithin, resolveProfile } from "./application.mjs";
 export { PLATFORM_CONTRACT_VERSION, OPERATION_KINDS, OPERATION_PROFILES, PlatformError, validateOperationRequest, createOperationRequest, validateOperationContext, createOperationContext, validateArtifactDescriptor, createArtifactDescriptor, validateOperationResult, createOperationResult } from "./operations.mjs";
