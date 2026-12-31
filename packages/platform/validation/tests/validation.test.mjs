@@ -34,8 +34,11 @@ test("application validation plans distinguish pre, post and live lifecycle chec
   const workspaceRoot = new URL("../../../../", import.meta.url).pathname;
   const pre = await createValidationPlan({ scope: "apps", workspaceRoot, appId: "idea-garden", phase: "pre" });
   const post = await createValidationPlan({ scope: "apps", workspaceRoot, appId: "idea-garden", phase: "post" });
+  const noBuild = await createValidationPlan({ scope: "apps", workspaceRoot, appId: "idea-garden", phase: "pre", includeBuild: false });
   const live = await createValidationPlan({ scope: "apps", workspaceRoot, appId: "idea-garden", phase: "live" });
   assert.ok(pre.checks.some(check => check.checkId === "application-build"));
+  assert.ok(!noBuild.checks.some(check => check.checkId === "application-build"));
+  assert.ok(noBuild.checks.some(check => check.checkId === "application-contract"));
   assert.ok(pre.checks.some(check => check.id === "unit-tests"));
   assert.ok(!post.checks.some(check => check.checkId === "application-build"));
   assert.ok(!post.checks.some(check => check.checkId === "unit-tests"));

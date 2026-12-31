@@ -191,11 +191,12 @@ export async function createValidationPlan({ scope = "workspaces", workspaceRoot
     if (scope === "apps" || scope === "workspaces") {
       const apps = await discoverApplications({ workspace });
       for (const app of (appId ? [await resolveApplication({ workspace, selector: appId })] : apps)) {
-        if (phase === "pre") {
-          checks.push({ scope: "apps", workspace: workspace.name, ownerId: app.application.id, checkId: "application-contract", executor: "contract", required: true, phase });
-          if (includeBuild) checks.push({ scope: "apps", workspace: workspace.name, ownerId: app.application.id, checkId: "application-build", executor: "build", required: true, phase });
+        for (const check of appChecks(app, phase, includeBuild)) {
+          checks.push({
+            scope: "apps", workspace: workspace.name, ownerId: app.application.id,
+            checkId: check.id, executor: check.executor, required: check.required, phase: check.phase
+          });
         }
-        if (phase === "live") checks.push({ scope: "apps", workspace: workspace.name, ownerId: app.application.id, checkId: "live-tests", executor: "live", required: true, phase });
         for (const check of selectValidationChecks({ validation: parseValidationChecks(app.manifest, app.application.id) }, { tags, all, phase })) checks.push({ scope: "apps", workspace: workspace.name, ownerId: app.application.id, ...check });
       }
     }
