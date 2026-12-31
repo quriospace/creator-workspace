@@ -45,8 +45,8 @@ reads the latter.
 
 Platform validation loads live-test modules in-process with a temporarily restricted `process.env`. Because environment variables are process-global, live validation must remain sequential. Do not run concurrent live checks in one process; isolated subprocess execution is the appropriate prerequisite before introducing concurrency.
 
-The CLI loads `.env` by default for operations and validation commands that may consume environment
-configuration; registry-only commands do not load it. The repository-level `npm run validate` runner
+The CLI loads `.env` by default for operations and validation execution commands that may consume environment
+configuration; the read-only `cw validate plan` command and registry-only commands do not load it. The repository-level `npm run validate` runner
 is an intentional exception: it supplies an allowlisted test environment and tells its validation
 subprocess to skip the default `.env`, so root validation cannot be influenced by local environment
 files. Direct `cw validate` continues to load `.env` by default. The global `--env-file` option selects
