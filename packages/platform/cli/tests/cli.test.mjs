@@ -301,7 +301,7 @@ test("targeting a package with scripts.test runs inferred unit tests without opt
     await rm(workspaceRoot, { recursive: true, force: true });
   }
 });
-test("workspace package validation loads CW_OUTPUT_DIR and records check events", async () => {
+test("direct cw validate still loads the default .env and records check events", async () => {
   const workspaceRoot = await mkdtemp(path.join(tmpdir(), "cw-validation-output-"));
   try {
     await mkdir(path.join(workspaceRoot, "packages", "example"), { recursive: true });
@@ -316,7 +316,7 @@ test("workspace package validation loads CW_OUTPUT_DIR and records check events"
     }));
     const environmentFile = path.join(workspaceRoot, ".env");
     await writeFile(environmentFile, "CW_OUTPUT_DIR=capture\n");
-    await runCli(["validate", "packages", "--env-file", ".env"], {
+    await runCli(["validate", "packages"], {
       cwd: workspaceRoot, environment: { PATH: process.env.PATH, HOME: process.env.HOME }
     });
     const runs = await readdir(path.join(workspaceRoot, "capture", "runs"));

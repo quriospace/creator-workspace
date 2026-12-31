@@ -22,12 +22,11 @@ import { appendOperationEvent } from "./operation-journal.mjs";
 import { createRestrictedSubprocessEnvironment } from "./subprocess-environment.mjs";
 
 function shouldLoadEnvironment(parsed, baseEnvironment) {
-  return Boolean(
-    parsed.options["env-file"] ||
-    parsed.options["env-file-if-present"] ||
-    baseEnvironment.CW_ENV_FILE ||
-    ["build", "test", "test:live", "deploy", "migrate", "workflow", "validate"].includes(parsed.command)
-  );
+  if (parsed.options["env-file"] || parsed.options["env-file-if-present"] || baseEnvironment.CW_ENV_FILE) {
+    return true;
+  }
+  if (baseEnvironment.CW_SKIP_DEFAULT_ENV_FILE === "1") return false;
+  return ["build", "test", "test:live", "deploy", "migrate", "workflow", "validate"].includes(parsed.command);
 }
 
 async function commandEnvironment(parsed, cwd, baseEnvironment) {

@@ -7,6 +7,7 @@ import { createTestEnvironment, parseShortcutOptions, runSteps } from "../script
 import { cleanWorkspaceArtifacts } from "../scripts/clean.mjs";
 import { createValidationSteps, parseValidationOptions } from "../scripts/validate.mjs";
 import { createDeploymentStep } from "../scripts/deploy.mjs";
+import { runCli } from "../packages/platform/cli/src/main.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
 const read = file => readFile(path.join(root, file), "utf8");
@@ -117,6 +118,28 @@ test("root validation runner rejects environment-file options by design", () => 
     () => parseValidationOptions(["--env-file-if-present", ".env.preview"]),
     /does not load environment files/
   );
+});
+
+test("root validation subprocess cannot load values from the root .env file", async () => {
+  const workspaceRoot = await mkdtemp(path.join(os.tmpdir(), "cw-root-validation-env-"));
+  const previous = process.exitCode;
+  try {
+    await writeFile(path.join(workspaceRoot, "package.json"), JSON.stringify({
+      name: "root-validation-workspace", version: "1.0.0",
+      creatorWorkspace: { contractVersion: 1, workspaces: [], applications: { roots: [] } }
+    }));
+    await writeFile(path.join(workspaceRoot, ".env"), "CW_RESULT_FILE=from-root-env.json\\n");
+    const validationStep = createValidationSteps({}, { outputDirectory: ".output" })[1];
+    assert.equal(validationStep.environment.CW_SKIP_DEFAULT_ENV_FILE, "1");
+    await runCli(["validate", "workspaces", "--output-dir", ".output"], {
+      cwd: workspaceRoot,
+      environment: validationStep.environment
+    });
+    await assert.rejects(readFile(path.join(workspaceRoot, "from-root-env.json")), { code: "ENOENT" });
+  } finally {
+    process.exitCode = previous;
+    await rm(workspaceRoot, { recursive: true, force: true });
+  }
 });
 
 test("workspace validation runs only root tests and platform workspace validation", () => {

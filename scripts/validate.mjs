@@ -12,7 +12,11 @@ export function createValidationSteps(environment = process.env, {
   outputDirectory = process.env.CW_OUTPUT_DIR || ".output",
   platform = process.platform
 } = {}) {
-  const safeEnvironment = { ...createTestEnvironment(environment), CW_OUTPUT_DIR: outputDirectory };
+  const safeEnvironment = {
+    ...createTestEnvironment(environment),
+    CW_OUTPUT_DIR: outputDirectory,
+    CW_SKIP_DEFAULT_ENV_FILE: "1"
+  };
   const npm = npmExecutable(platform);
   return [
     {

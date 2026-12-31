@@ -45,7 +45,11 @@ reads the latter.
 
 Platform validation loads live-test modules in-process with a temporarily restricted `process.env`. Because environment variables are process-global, live validation must remain sequential. Do not run concurrent live checks in one process; isolated subprocess execution is the appropriate prerequisite before introducing concurrency.
 
-Every `cw` command loads `.env` by default when present. The global `--env-file` option selects
+The CLI loads `.env` by default for operations and validation commands that may consume environment
+configuration; registry-only commands do not load it. The repository-level `npm run validate` runner
+is an intentional exception: it supplies an allowlisted test environment and tells its validation
+subprocess to skip the default `.env`, so root validation cannot be influenced by local environment
+files. Direct `cw validate` continues to load `.env` by default. The global `--env-file` option selects
 a required file; `--env-file-if-present` selects a file that may be absent in CI. Both are accepted
 before or after any command. Preview deployment shortcuts select `.env.preview` with the optional
 form. Shell variables take precedence over file values. `CW_ENV_FILE` is used only when neither CLI
