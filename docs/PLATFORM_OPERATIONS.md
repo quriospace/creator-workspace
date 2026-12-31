@@ -44,7 +44,7 @@ Environment; it contains no usable credentials. Set both `SUPABASE_URL` and `IDE
 to the same Supabase project URL: the data provider reads the former, while the Identity Hub Worker
 reads the latter.
 
-The CLI loads `.env` by default or a selected file with `--env-file`. Preview deployment commands
+Live-test modules currently run in-process with a temporarily restricted `process.env`. Because environment variables are process-global, live-test executions must remain sequential; the validation runner currently satisfies this assumption. Do not run multiple live-test adapters concurrently in one process. Moving live tests to isolated subprocesses is the appropriate follow-up before introducing concurrent execution.\n\nThe CLI loads `.env` by default or a selected file with `--env-file`. Preview deployment commands
 explicitly select `.env.preview`. Shell variables take precedence over file values. Environment
 files must be regular, non-symlink files and must not be committed.
 

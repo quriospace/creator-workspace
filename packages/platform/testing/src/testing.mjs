@@ -5,40 +5,7 @@ import {
   readApplicationManifest, resolveProfile, resolveWithin,
   createOperationRequest, createOperationResult
 } from "@creator-workspace/platform-contracts";
-import { publishPlatformEvent, runPlatformCommand } from "@creator-workspace/platform-foundation";
-
-async function runLocalTestsInternal(
-  { applicationDirectory = process.cwd(), environment = process.env, runner, operationId, events } = {},
-  lifecycle = {}
-) {
-  const request = createOperationRequest({ operation: "test", applicationDirectory: path.resolve(applicationDirectory), environment });
-  const startedAt = new Date().toISOString();
-  const app = await readApplicationManifest(request.applicationDirectory);
-  const outcomes = [];
-  await publishPlatformEvent(events, { type: "operation.started", source: "platform-testing", operationId, data: { operation: "test", applicationId: app.application.id } });
-  lifecycle.started = true;
-  const script = app.manifest.scripts?.test;
-  if (typeof script !== "string" || !script.trim()) throw new Error("Application " + app.application.id + " must declare a package.json test script.");
-  const group = "unit-tests";
-  await publishPlatformEvent(events, { type: "test.group.started", source: "platform-testing", operationId, data: { applicationId: app.application.id, group } });
-  const result = runPlatformCommand("npm", ["run", "test"], {
-    cwd: app.root,
-    env: { PATH: environment.PATH || "", HOME: environment.HOME || "", NODE_ENV: "test" },
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"]
-  }, runner);
-  for (const [stream, value] of [["stdout", result.stdout], ["stderr", result.stderr]]) if (value && String(value).length) await publishPlatformEvent(events, { type: "operation.output", source: "platform-testing", operationId, data: { operation: "test", applicationId: app.application.id, group, stream, chunk: String(value) } });
-  if (result.error || result.status !== 0) {
-    const error = result.error || new Error("Local test script failed with exit code " + result.status + ".");
-    try { await publishPlatformEvent(events, { type: "test.group.failed", source: "platform-testing", operationId, data: { applicationId: app.application.id, group, message: error.message, exitCode: result.status } }); } catch {}
-    throw error;
-  }
-  outcomes.push({ name: group, status: "success" });
-  await publishPlatformEvent(events, { type: "test.group.completed", source: "platform-testing", operationId, data: { applicationId: app.application.id, group } });
-  const operationResult = createOperationResult({ operationId, operation: "test", application: app.application, status: "success", startedAt, data: { tests: outcomes } });
-  await publishPlatformEvent(events, { type: "operation.completed", source: "platform-testing", operationId, data: { operation: "test", applicationId: app.application.id, status: "success" } });
-  return operationResult;
-}
+import { publishPlatformEvent } from "@creator-workspace/platform-foundation";
 
 async function runLiveTestsInternal(
   { applicationDirectory = process.cwd(), profile, environment = process.env, sourceCommit = null, operationId, events } = {},
@@ -59,7 +26,7 @@ async function runLiveTestsInternal(
   safeEnvironment.APP_BASE_URL = baseUrl;
   await publishPlatformEvent(events, { type: "operation.started", source: "platform-testing", operationId, data: { operation: "test:live", applicationId: app.application.id, profile } });
   lifecycle.started = true;
-  const previousEnvironment = { ...process.env };
+  // process.env is process-global, so live-test executions must remain sequential.\n  const previousEnvironment = { ...process.env };
   for (const name of Object.keys(process.env)) delete process.env[name];
   Object.assign(process.env, safeEnvironment);
   let result;

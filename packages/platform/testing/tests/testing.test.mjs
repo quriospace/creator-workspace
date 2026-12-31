@@ -1,50 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { resolveProfile } from "@creator-workspace/platform-contracts";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { runLiveTests, runLocalTests } from "../src/testing.mjs";
+import { runLiveTests } from "../src/testing.mjs";
 
 test("live testing rejects unsupported target profiles", () => {
   assert.throws(() => resolveProfile({ deployment: { profiles: {} } }, "development"), /explicit preview or production/);
-});
-
-test("local application tests execute the shared package.json test script", async () => {
-  const root = await mkdtemp(path.join(os.tmpdir(), "cw-local-tests-"));
-  const calls = [];
-  try {
-    await mkdir(path.join(root, "dist"), { recursive: true });
-    await mkdir(path.join(root, "tests"), { recursive: true });
-    await writeFile(path.join(root, "dist/index.html"), "ok");
-    await writeFile(path.join(root, "tests/live.mjs"), "export function runLiveTests(){return {verified:true};}");
-    await writeFile(path.join(root, "preview.jsonc"), "{}");
-    await writeFile(path.join(root, "wrangler.jsonc"), "{}");
-    await writeFile(path.join(root, "package.json"), JSON.stringify({
-      name: "@example/local-app", version: "1.0.0", scripts: { test: "node --test" },
-      devDependencies: { "@example/provider": "1.0.0" },
-      creatorWorkspaceApp: {
-        contractVersion: 2, id: "local-app",
-        artifact: { directory: "dist", entry: "index.html" },
-        build: { command: "npm", args: ["run", "build"] },
-        tests: { live: { preview: "./tests/live.mjs", production: "./tests/live.mjs" } },
-        deployment: { provider: "@example/provider", profiles: {
-          preview: { configFile: "./preview.jsonc" }, production: { configFile: "./wrangler.jsonc" }
-        } }
-      }
-    }));
-    const result = await runLocalTests({
-      applicationDirectory: root,
-      environment: { PATH: "/bin", HOME: "/tmp", CLOUDFLARE_API_TOKEN: "not-forwarded" },
-      runner: (command, args, options) => {
-        calls.push({ command, args, env: options.env });
-        return { status: 0, stdout: "ok", stderr: "" };
-      }
-    });
-    assert.equal(result.status, "success");
-    assert.deepEqual(calls.map(call => [call.command, call.args]), [["npm", ["run", "test"]]]);
-    assert.equal(calls[0].env.CLOUDFLARE_API_TOKEN, undefined);
-  } finally { await rm(root, { recursive: true, force: true }); }
 });
 
 test("standalone live tests explain how to use deploy-and-verify when no target URL is configured", async () => {
