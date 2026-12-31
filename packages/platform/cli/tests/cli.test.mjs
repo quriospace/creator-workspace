@@ -7,6 +7,31 @@ import { parseArguments } from "../src/cli.mjs";
 import { runCli } from "../src/main.mjs";
 import { outputOperationSummary, outputValidationSummary } from "../src/runtime.mjs";
 import { resolveArtifactDirectory } from "../src/commands/operations.mjs";
+import { createRestrictedSubprocessEnvironment } from "../src/subprocess-environment.mjs";
+
+test("subprocess preparation and diagnostics environments use an explicit allowlist", () => {
+  const restricted = createRestrictedSubprocessEnvironment({
+    PATH: "/usr/bin",
+    HOME: "/home/runner",
+    CI: "true",
+    GITHUB_ACTIONS: "true",
+    CLOUDFLARE_API_TOKEN: "cloudflare-secret",
+    SUPABASE_SERVICE_ROLE_KEY: "supabase-secret",
+    DATA_DATABASE_URL: "database-secret",
+    CUSTOM_ENV_FILE_SECRET: "arbitrary-secret",
+    CW_RESULT_FILE: "result.json",
+    CW_OUTPUT_DIR: ".output"
+  });
+
+  assert.deepEqual(restricted, {
+    PATH: "/usr/bin",
+    HOME: "/home/runner",
+    CI: "true",
+    GITHUB_ACTIONS: "true"
+  });
+  assert.equal(Object.hasOwn(restricted, "CUSTOM_ENV_FILE_SECRET"), false);
+  assert.equal(Object.hasOwn(restricted, "CW_RESULT_FILE"), false);
+});
 
 test("thin executable delegates to an importable CLI entrypoint", () => {
   assert.equal(typeof runCli, "function");

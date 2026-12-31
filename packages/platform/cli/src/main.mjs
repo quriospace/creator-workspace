@@ -19,6 +19,7 @@ import { createOperationResult } from "@creator-workspace/platform-contracts";
 import { createPlatformEventBus } from "@creator-workspace/platform-foundation";
 import { createPlatformObservability } from "@creator-workspace/platform-observability";
 import { appendOperationEvent } from "./operation-journal.mjs";
+import { createRestrictedSubprocessEnvironment } from "./subprocess-environment.mjs";
 
 function shouldLoadEnvironment(parsed, baseEnvironment) {
   return Boolean(
@@ -110,15 +111,7 @@ async function prepareCommand({ parsed, workspaceRoot }) {
 
 async function runCommandLifecycle({ commandText, cwd, environment, outputDirectory }) {
   const cliPath = fileURLToPath(new URL("../bin/cw.mjs", import.meta.url));
-  const nonSecretEnvironment = { ...environment };
-  for (const key of [
-    "CLOUDFLARE_API_TOKEN",
-    "IDENTITY_COOKIE_SECRET",
-    "TURNSTILE_SECRET_KEY",
-    "TURNSTILE_SESSION_SECRET",
-    "SUPABASE_SERVICE_ROLE_KEY",
-    "DATA_DATABASE_URL"
-  ]) delete nonSecretEnvironment[key];
+  const nonSecretEnvironment = createRestrictedSubprocessEnvironment(environment);
   const invoke = (args, env = nonSecretEnvironment) => {
     const result = spawnSync(process.execPath, [cliPath, ...args], {
       cwd,

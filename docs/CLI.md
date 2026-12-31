@@ -179,6 +179,10 @@ The registry owns workspace graph discovery, validation and selector resolution.
 
 The CLI loads the default `.env` file for operations and validation commands that may consume environment configuration (build, test, live test, deploy, migrate, workflow and validate). Registry-only commands (`apps`, `packages`, `workspaces` and `diagnostics`) do not load the default file. Supplying `--env-file`, `--env-file-if-present` or `CW_ENV_FILE` explicitly opts any command into environment loading, including registry-only commands. Use the global `--env-file <path>` when the selected file is required; a missing file is an error. Use `--env-file-if-present <path>` when a local file should be loaded if available but may be absent in CI. Both modes reject symlinks, non-regular files and malformed content, and shell environment variables take precedence over file values. The two CLI options are mutually exclusive. `CW_ENV_FILE` is used only when neither CLI option is supplied and remains a required selection when set.
 
+## Command adapter subprocess environment
+
+The GitHub command adapter uses an explicit environment allowlist for preparation and diagnostics subprocesses. Only operating-system and GitHub runner values required to launch the CLI are forwarded; arbitrary values loaded from `.env` or `.env.preview`, including credentials with names the CLI does not know about, are excluded. The operational execution subprocess retains the loaded environment because deployment and validation commands may require those values. This is an environment-minimisation boundary, not a replacement for secret redaction in captured output.
+
 ## Optional run output
 
 Pass the global `--output-dir <path>` to commands that produce operational runs, or set `CW_OUTPUT_DIR`, to persist a complete run under `.output/runs/`. The `diagnostics verify` command reads an existing capture directory and is not captured into that directory. When enabled, storage failures are command failures. Captured events, results and stdout/stderr are redacted; treat them as operational data and review before sharing.
