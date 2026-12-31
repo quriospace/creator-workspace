@@ -249,7 +249,8 @@ test("workspace package validation loads CW_OUTPUT_DIR and records check events"
     }));
     await writeFile(path.join(workspaceRoot, "packages", "example", "package.json"), JSON.stringify({
       name: "@example/package", version: "1.0.0",
-      scripts: { test: `node -e "process.exit(0)"` }
+      scripts: { test: `node -e "process.exit(0)"` },
+      creatorWorkspaceValidation: { checks: [] }
     }));
     const environmentFile = path.join(workspaceRoot, ".env");
     await writeFile(environmentFile, "CW_OUTPUT_DIR=capture\n");
@@ -304,7 +305,8 @@ test("failed validation is persisted as a failed observability run", async () =>
     }));
     await writeFile(path.join(workspaceRoot, "packages", "example", "package.json"), JSON.stringify({
       name: "@example/failing-package", version: "1.0.0",
-      scripts: { test: "node -e 'process.exit(1)'" }
+      scripts: { test: "node -e 'process.exit(1)'" },
+      creatorWorkspaceValidation: { checks: [] }
     }));
     await runCli(["validate", "packages", "--output-dir", ".output"], {
       cwd: workspaceRoot, environment: { PATH: process.env.PATH, HOME: process.env.HOME }
