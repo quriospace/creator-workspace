@@ -16,18 +16,9 @@
   },
   "dependencies": {
     "@creator-workspace/platform-contracts": "^0.2.0",
-    "wrangler": "4.136.3",
-    "@creator-workspace/platform-foundation": "^0.2.0"
+    "wrangler": "4.136.3"
   },
   "engines": {
     "node": ">=22.0.0"
-  },
-  "creatorWorkspaceValidation": {
-    "groups": {
-      "must": [
-        "test"
-      ],
-      "browser": []
-    }
   }
 }

@@ -1,12 +1,27 @@
-import { validatePackages } from "@creator-workspace/platform-orchestration";
+import { runValidation, createValidationPlan } from "@creator-workspace/platform-validation";
 
-export async function runValidationCommand({ options, workspaceRoot, environment = process.env, events }) {
-  const safeEnvironment = Object.fromEntries(["PATH", "HOME", "SystemRoot", "TEMP", "TMP", "TMPDIR", "NODE_ENV", "CI", "GITHUB_ACTIONS"].filter(name => typeof environment[name] === "string").map(name => [name, environment[name]]));
-  return validatePackages({
-    workspaceRoot, group: options.group || "must",
-    packageId: options.package,
-    includeDependents: !options["skip-dependents"],
-    contractsOnly: Boolean(options["contracts-only"]),
-    environment: safeEnvironment, events
+function tags(value) {
+  if (!value) return [];
+  const result = value.split(",").map(item => item.trim()).filter(Boolean);
+  if (!result.length || new Set(result).size !== result.length) throw new Error("--tag must contain unique comma-separated tag names.");
+  return result;
+}
+
+export async function runValidationCommand({
+  mode, options, workspaceRoot, environment = process.env, events
+}) {
+  const selectedTags = tags(options.tag);
+  if (mode === "plan") {
+    return createValidationPlan({
+      scope: options.scope || "workspaces", workspaceRoot,
+      workspaceId: options.workspace, packageId: options.package, appId: options.app,
+      tags: selectedTags, all: Boolean(options.all)
+    });
+  }
+  return runValidation({
+    scope: mode, workspaceRoot, workspaceId: options.workspace,
+    packageId: options.package, appId: options.app, tags: selectedTags,
+    all: Boolean(options.all),
+    environment: { ...environment }, events
   });
 }

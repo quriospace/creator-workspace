@@ -13,13 +13,12 @@ The primary workspace remains the development and integration environment. Packa
 - **Integrations** package cross-application SDK/client behavior that does not fit the request-time runtime capability model.
 - **Providers** implement concrete infrastructure or host-service interfaces.
 - **Runtime** composes declared capabilities and request-time providers for Worker requests only.
-- **Platform contracts** define small, stable application/provider declarations, operation request/context/result shapes and the immutable event envelope.
-- **Platform foundation** provides shared process execution and event-delivery primitives used across platform capabilities.
-- **Registry** discovers and indexes the workspace graph, applications and packages; validates declarations; resolves selectors and package dependencies; and selects affected validation packages.
-- **Operation packages** implement build, testing, deployment and migration behavior.
-- **Orchestration** coordinates named workflows and package validation; it owns sequencing, not provider installation.
-- **CLI** parses commands, loads environment files, resolves applications and delegates to registry/orchestration/operation packages.
-- **GitHub Actions** selects the exact caller source revision and GitHub Environment, performs the unavoidable initial platform bootstrap and invokes the CLI. The registry owns workspace graph interpretation and validation; the workspaces capability materializes registered workspace sources through Git and installs dependencies independently.
+- **Platform contracts** define small, stable application/provider declarations and operation request/context/result shapes.
+- **Registry** discovers and indexes the workspace graph, applications and packages; validates workspace/application/package declarations; and resolves selectors and package dependencies. It does not own validation policy, check selection or dependent-package expansion.
+- **Platform validation** owns validation policy, target coordination, check selection, script and native live-test execution, and aggregate results. Build, deployment and migration retain dedicated operation packages.
+- **Orchestration** sequences named workflows and forwards execution context; validation coordination and results belong to platform-validation.
+- **CLI** parses commands, loads environment files, resolves applications and delegates to registry, platform-validation, orchestration and operation packages.
+- **GitHub Actions** selects the exact caller source revision and GitHub Environment, performs the unavoidable initial platform bootstrap and invokes the CLI. The registry owns workspace graph interpretation and declaration discovery; platform-validation owns validation policy and execution. The workspaces capability materializes registered workspace sources through Git and installs dependencies independently.
 
 Runtime does not depend on platform operation executors. Platform operations do not import runtime. GitHub authorization and workflow orchestration remain in `.github`; ordinary Git operations for registered workspaces belong to the platform workspaces package.
 
@@ -34,11 +33,11 @@ Use this decision guide before creating a package or moving code. The owning lay
 | A cross-application SDK/client or adapter that composes external services but is not a provider-neutral domain capability | `packages/integrations/<name>` | A catch-all home for business logic or infrastructure provider implementations |
 | A concrete implementation of an infrastructure or host-service contract (Cloudflare, Supabase, etc.) | `packages/providers/<name>` | Application policy, product behavior or workflow sequencing |
 | Request-time assembly of an app's declared capabilities and host-service providers for Worker requests | `packages/runtime` | Build/deploy/migration orchestration or a general CLI |
-| Stable manifest, provider, operation, result, artifact and event-envelope shapes shared across packages | `packages/platform/contracts` | Discovery, persistence, process execution or event delivery |
-| Discovering workspaces, applications and packages; resolving declarations/dependencies; selecting validation targets | `packages/platform/registry` | Git checkout, dependency installation or running GitHub-specific policy |
-| Cross-cutting process execution and event delivery primitives | `packages/platform/foundation` | Capability-specific execution or event persistence |
-| Generic build, test, deploy or migration execution | The matching `packages/platform/<operation>` package | App-specific business rules or provider-specific SDK mechanics |
-| Sequencing operations into named workflows and forwarding shared execution context/events | `packages/platform/orchestration` | Installing dependencies, choosing GitHub permissions or owning provider implementations |
+| Stable manifest, provider, operation, result or artifact shapes shared across packages | `packages/platform/contracts` | Discovery, persistence, provider loading or workflow execution |
+| Discovering workspaces, applications and packages; validating structural declarations; resolving selectors and package dependencies | `packages/platform/registry` | Validation policy, check selection, dependent-package expansion, Git checkout or dependency installation |
+| Validation policy, validation target coordination, tag selection, script checks, native profile-specific live-test execution and aggregate results | `packages/platform/validation` | Registry-owned validation selection, workflow sequencing or app-specific assertions in platform code |
+| Generic build, deploy or migration execution | The matching `packages/platform/<operation>` package | App-specific business rules or provider-specific SDK mechanics |
+| Sequencing operations into named workflows and forwarding shared execution context/events | `packages/platform/orchestration` | Validation policy/selection/results, installing dependencies, choosing GitHub permissions or owning provider implementations |
 | Public command parsing, environment-file loading and delegation to platform services | `packages/platform/cli` | Reimplementing operation logic in root scripts |
 | Run event/output capture, manifests, artifacts and diagnostics integrity | `packages/platform/observability` | GitHub Actions job sequencing, artifact transport or UI presentation |
 | Registered workspace Git checkout, safe materialization and independent dependency preparation | `packages/platform/workspaces` | Workspace graph interpretation or GitHub authorization policy |
@@ -64,7 +63,7 @@ Before editing, answer these questions in the task plan:
 - Is the behavior application-specific, provider-neutral, infrastructure-specific, request-time, or an operational concern?
 - Which package's public API and manifest should change?
 - Which layer must remain independent (especially runtime vs platform operations and generic platform vs GitHub)?
-- Which package README, architecture section and validation group are authoritative for the change?
+- Which package README, architecture section and validation checks are authoritative for the change?
 
 If a change appears to cross boundaries, keep each responsibility in its owning layer and connect them through the existing public contract. Do not move code across layers merely to reduce file size or avoid a small adapter.
 
@@ -91,7 +90,6 @@ Runtime
 
 CLI
   ├── Registry
-  ├── Foundation
   ├── Orchestration
   └── Operation packages
         ├── Platform contracts
@@ -186,30 +184,25 @@ Application-specific routing, business rules, UI, browser code, Worker bindings,
 
 ## GitHub command workflow
 
-The single `.github/workflows/cw-command.yml` entry point supports PR comments and manual dispatch. There are no automatic package-validation triggers on PR pushes or pushes to `main`.
+The `.github/workflows/run-command.yml` entry point handles PR comments and manual dispatch, routing `cw ...` and declared `npm run ...` commands to separate reusable workflows. Reusable workflow and composite-action definitions load from trusted `main`; the caller's exact source revision is checked out separately for execution. The CW workflow prepares the selected workspace graph before invoking the CLI. The npm workflow uses the same trusted workspace preparation before running a declared root script, without deployment credentials or a GitHub Environment.
 
-- PR comments check out the exact PR head workspace/SHA and use Development.
-- Manual dispatch from `main` checks out the exact dispatched main SHA and uses Production.
-- Manual dispatch from any other branch checks out that exact branch SHA and uses Development.
-- The workflow installs workspace dependencies once before the command and exposes only command-required secrets to the CLI execution step. Validation and live tests receive no deployment/database secrets; live-test modules run with a sanitized process environment.
-- The CLI is authoritative for command parsing, profile selection, application resolution and operation execution.
-- A PR head change during execution is reported but does not independently fail, cancel or retry the operation.
+PR-comment resolution validates the commenter and rejects fork PRs before checkout. CW execution uses the Development Environment for PR comments and the protected Production Environment only for manual dispatch from `main`. Deployment credentials are mapped only to the CLI execution step after Environment approval; PR-controlled code can access those credentials, so Environment approval is a credential-release boundary, not a sandbox. The CLI remains authoritative for command parsing, application resolution, validation and operation execution. See [GitHub workflow operations](GITHUB_WORKFLOWS.md) for the complete trigger, permissions, artifact and credential contract.
 
-The Development and Production GitHub Environments are the security boundary. Production can only be selected from `main`. The author chooses which CLI command and validation group to run.
+Validation is author-invoked; there are no automatic validation runs on PR pushes or pushes to `main`.
 
 ## Validation
 
 Use the public CLI:
 
 ```sh
-cw validate packages --contracts-only
-cw validate packages --group must
-cw validate packages --group browser
-cw validate packages --group all
-cw validate packages --package @creator-workspace/platform-registry
+cw validate packages
+cw validate apps --app idea-garden
+cw validate workspaces
+cw validate workspaces --workspace creator-workspace-kit
+cw validate plan --scope apps --tag browser,preview
 ```
 
-Every package explicitly declares `creatorWorkspaceValidation` with a non-empty `must` group; the registry does not infer checks from npm scripts. Every package's `must` group is selected by default; `--package` narrows the selection to that package and its transitive dependents unless `--skip-dependents` is supplied. Additional named groups are package-owned and `all` is derived as the deduplicated union of their declared groups. No package validation runs automatically on every commit; see [testing governance](../governance/TESTING.md).
+Packages and applications may declare flat `creatorWorkspaceValidation.checks` arrays. Each check references a same-manifest script and has a boolean `required` flag plus optional tags. Required checks run by default. An optional check runs when every tag requested with `--tag` is present on that check, or when `--all` is used. Tags are conjunctive, not alternatives. Tag selection and validation target coordination belong to platform-validation; registry supplies discovered records and structural declaration guarantees. Package, application and workspace contracts are validated automatically, even when no script checks are declared. Native live validation is separate from tagged script checks and runs through `cw test:live --profile preview --app idea-garden` or the deploy workflow's verify stage. No validation runs automatically on every commit; see [testing governance](../governance/TESTING.md).
 
 
 ## Platform observability

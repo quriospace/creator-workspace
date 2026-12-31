@@ -4,9 +4,9 @@ import { discoverApplications, resolveApplication } from "@creator-workspace/pla
 import { runApplicationWorkflow } from "@creator-workspace/platform-orchestration";
 import { buildApplication } from "@creator-workspace/platform-build";
 import { deployApplication } from "@creator-workspace/platform-deployment";
-import { runLocalTests, runLiveTests } from "@creator-workspace/platform-testing";
-import { runMigrations } from "@creator-workspace/platform-migrations";
+import { runLocalValidation, runLiveValidation } from "@creator-workspace/platform-validation";
 import { resolveSourceCommit } from "@creator-workspace/platform-foundation";
+import { runMigrations } from "@creator-workspace/platform-migrations";
 import { appendOperationEvent } from "../operation-journal.mjs";
 import { output, outputOperationSummary, safeMessage, writeResult } from "../runtime.mjs";
 
@@ -118,8 +118,8 @@ export async function runOperationCommand({ parsed, workspaceRoot, environment, 
 
   const handlers = {
     build: buildApplication,
-    test: runLocalTests,
-    "test:live": runLiveTests,
+    test: runLocalValidation,
+    "test:live": runLiveValidation,
     deploy: deployApplication,
     migrate: runMigrations
   };
@@ -142,6 +142,8 @@ export async function runOperationCommand({ parsed, workspaceRoot, environment, 
         outputManager,
         execute: operationId => handlers[parsed.command]({
           applicationDirectory: app.root,
+          applicationId: app.application.id,
+          workspaceRoot,
           artifactDirectory: app.artifactDirectory,
           profile,
           environment,
@@ -172,6 +174,8 @@ export async function runOperationCommand({ parsed, workspaceRoot, environment, 
   state.sourceCommit = sourceCommit;
   const options = {
     applicationDirectory: app.root,
+    applicationId: app.application.id,
+    workspaceRoot,
     profile,
     artifactDirectory: parsed.options.artifact
       ? resolveArtifactDirectory(app.root, parsed.options.artifact)

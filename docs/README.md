@@ -21,7 +21,7 @@ This index is the entry point for maintainers, contributors and fresh ChatGPT/ag
 ## Developer interfaces and validation
 
 - [CLI reference](CLI.md) — public `cw` commands, options and examples.
-- [Testing and validation](../governance/TESTING.md) — package validation groups and local validation expectations.
+- [Testing and validation](../governance/TESTING.md) — validation scopes, required checks, tags and local validation expectations.
 - [GitHub command workflows](GITHUB_WORKFLOWS.md) — workflow entry points, revision selection and environment boundaries.
 - [Consumer setup](../governance/CONSUMER_SETUP.md) — adding an application and declaring its dependencies and operations.
 - [Session playbook](../governance/SESSION_PLAYBOOK.md) — agent session procedure and change discipline.

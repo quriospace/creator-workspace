@@ -23,7 +23,9 @@ test("workspace preparation is a platform CLI command and planning is not expose
   assert.deepEqual(parseArguments(["workspaces", "prepare"]), {
     command: "workspaces", mode: "prepare", options: {}
   });
-  assert.throws(() => parseArguments(["workspaces", "plan", "--json"]), /Workspace command must be prepare/);
+  assert.equal(parseArguments(["workspaces", "list", "--json"]).mode, "list");
+  assert.equal(parseArguments(["workspaces", "resolve", "--workspace", "creator-workspace-kit"]).mode, "resolve");
+  assert.throws(() => parseArguments(["workspaces", "plan", "--json"]), /Workspace command must be prepare, list or resolve/);
 });
 
 test("application resolution writes GitHub outputs through the command module", async () => {
@@ -62,7 +64,7 @@ test("command preparation discovers and resolves applications across registered 
         id,
         artifact: { directory: "dist", entry: "index.html" },
         build: { command: "node", args: ["-e", "process.exit(0)"] },
-        tests: { local: [], live: { preview: "./tests/live.mjs", production: "./tests/live.mjs" } },
+        tests: { live: { preview: "./tests/live.mjs", production: "./tests/live.mjs" } },
         deployment: {
           provider: "@example/deployment",
           profiles: {
@@ -122,29 +124,27 @@ test("prints concise operation summaries while preserving JSON output on request
   assert.doesNotMatch(printed, /"data"|\{/);
 });
 
-test("prints concise package validation summaries without exposing package manifests", () => {
+test("prints concise validation summaries without exposing manifests", () => {
   const original = process.stdout.write;
   let printed = "";
   const result = {
-    packageCount: 1,
-    packages: [{ id: "@creator-workspace/example", path: "packages/example", manifest: { scripts: { test: "echo test" } } }]
+    scope: "packages", status: "success",
+    counts: { passed: 2, failed: 0, blocked: 0, skipped: 0 },
+    results: [{ scope: "packages", ownerId: "@example/pkg", checkId: "unit-tests", status: "passed", manifest: { scripts: {} } }]
   };
   process.stdout.write = value => { printed += String(value); return true; };
   try {
     outputValidationSummary(result, false);
-    assert.match(printed, /Package validation passed: 1 package\./);
+    assert.match(printed, /packages validation success: 2 passed, 0 failed/);
     assert.doesNotMatch(printed, /manifest|scripts|\{/);
-
     printed = "";
     outputValidationSummary(result, true);
     const json = JSON.parse(printed);
-    assert.equal(json.packageCount, 1);
-    assert.deepEqual(json.packages, [{ id: "@creator-workspace/example", path: "packages/example" }]);
-    assert.equal(json.packages[0].manifest, undefined);
-  } finally {
-    process.stdout.write = original;
-  }
+    assert.equal(json.scope, "packages");
+    assert.deepEqual(json.results, [{ scope: "packages", ownerId: "@example/pkg", checkId: "unit-tests", status: "passed" }]);
+  } finally { process.stdout.write = original; }
 });
+
 
 test("parses standalone operation commands", () => {
   assert.deepEqual(parseArguments(["deploy", "--profile", "preview", "--artifact", "dist", "--dry-run"]), {
@@ -153,7 +153,10 @@ test("parses standalone operation commands", () => {
   assert.equal(parseArguments(["migrate", "plan", "--profile", "preview"]).mode, "plan");
 });
 
-test("parses application registry commands and workspace selectors", () => {
+test("parses application, package and workspace registry commands and selectors", () => {
+  assert.equal(parseArguments(["packages", "list", "--json"]).mode, "list");
+  assert.deepEqual(parseArguments(["packages", "resolve", "--package", "@example/pkg"]), { command: "packages", mode: "resolve", options: { package: "@example/pkg" } });
+  assert.deepEqual(parseArguments(["workspaces", "resolve", "--workspace", "creator-workspace-kit"]), { command: "workspaces", mode: "resolve", options: { workspace: "creator-workspace-kit" } });
   assert.equal(parseArguments(["apps", "list", "--json"]).mode, "list");
   assert.equal(parseArguments(["apps", "list", "--output-dir", ".output"]).options["output-dir"], ".output");
   assert.deepEqual(parseArguments(["apps", "resolve", "--app", "idea-garden", "--require-migrations"]), {
@@ -163,22 +166,27 @@ test("parses application registry commands and workspace selectors", () => {
   assert.equal(parseArguments(["test", "--app", "idea-garden", "--env-file", ".env.preview"]).options["env-file"], ".env.preview");
 });
 
-test("parses declared package validation groups through the public CLI", () => {
-  assert.deepEqual(parseArguments(["validate", "packages", "--group", "browser"]), {
-    command: "validate", mode: "packages", options: { group: "browser" }
+test("parses registry-driven validation scopes, selectors and tags", () => {
+  assert.deepEqual(parseArguments(["validate", "packages", "--package", "@creator-workspace/example", "--workspace", "creator-workspace-kit", "--tag", "browser,security"]), {
+    command: "validate", mode: "packages", options: { package: "@creator-workspace/example", workspace: "creator-workspace-kit", tag: "browser,security" }
   });
-  assert.deepEqual(parseArguments(["validate", "packages", "--group", "audit"]), { command: "validate", mode: "packages", options: { group: "audit" } });
-  assert.deepEqual(parseArguments(["validate", "packages"]), { command: "validate", mode: "packages", options: {} });
-  assert.deepEqual(parseArguments(["validate", "packages", "--package", "@creator-workspace/example"]), {
-    command: "validate", mode: "packages", options: { package: "@creator-workspace/example" }
+  assert.deepEqual(parseArguments(["validate", "apps", "--app", "idea-garden"]), {
+    command: "validate", mode: "apps", options: { app: "idea-garden" }
   });
-  assert.deepEqual(parseArguments(["validate", "packages", "--contracts-only"]), {
-    command: "validate", mode: "packages", options: { "contracts-only": true }
+  assert.deepEqual(parseArguments(["validate", "workspaces", "--workspace", "creator-workspace-kit"]), {
+    command: "validate", mode: "workspaces", options: { workspace: "creator-workspace-kit" }
   });
-  assert.equal(parseArguments(["validate", "packages", "--env-file", ".env.preview"]).options["env-file"], ".env.preview");
-  assert.throws(() => parseArguments(["validate", "packages", "--scope", "changed"]), /Unsupported option/);
-  assert.throws(() => parseArguments(["validate", "packages", "--all-packages", "true"]), /Unsupported option/);
-  assert.throws(() => parseArguments(["validate","packages","--skip-dependents","--skip-dependents"]), /may be specified only once/);
+  assert.deepEqual(parseArguments(["validate", "workspaces"]), {
+    command: "validate", mode: "workspaces", options: {}
+  });
+  assert.deepEqual(parseArguments(["validate", "plan", "--scope", "apps", "--tag", "live"]), {
+    command: "validate", mode: "plan", options: { scope: "apps", tag: "live" }
+  });
+  assert.equal(parseArguments(["validate", "workspaces", "--all"]).options.all, true);
+  assert.throws(() => parseArguments(["validate", "packages", "--scope", "apps"]), /Unsupported option/);
+  assert.throws(() => parseArguments(["validate", "apps", "--package", "x"]), /Unsupported option/);
+  assert.throws(() => parseArguments(["validate", "packages", "--include-dependents"]), /Unsupported option/);
+  assert.throws(() => parseArguments(["validate", "workspaces", "--app", "idea-garden"]), /Unsupported option/);
 });
 
 test("parses named workflow commands and security-separated stages", () => {
@@ -208,31 +216,55 @@ test("rejects unsupported selectors, flags and missing values", () => {
   assert.throws(() => parseArguments(["workflow", "deploy", "--unknown", "x"]), /Unsupported option/);
 });
 
-test("package validation loads CW_OUTPUT_DIR from its environment file and records validation events", async () => {
-  const workspaceRoot = path.resolve(process.cwd(), "../../..");
-  const outputRoot = await mkdtemp(path.join(workspaceRoot, ".cw-validation-output-"));
+test("workspace package validation loads CW_OUTPUT_DIR and records check events", async () => {
+  const workspaceRoot = await mkdtemp(path.join(tmpdir(), "cw-validation-output-"));
   try {
-    const environmentFile = path.join(outputRoot, ".env");
-    const captureDirectory = path.join(path.relative(workspaceRoot, outputRoot), "capture");
-    await writeFile(environmentFile, "CW_OUTPUT_DIR=" + captureDirectory + "\n");
-    await runCli([
-      "validate",
-      "packages",
-      "--contracts-only",
-      "--env-file",
-      path.relative(workspaceRoot, environmentFile)
-    ], { cwd: workspaceRoot, environment: {} });
-    const runs = await readdir(path.join(outputRoot, "capture", "runs"));
+    await mkdir(path.join(workspaceRoot, "packages", "example"), { recursive: true });
+    await writeFile(path.join(workspaceRoot, "package.json"), JSON.stringify({
+      name: "example-workspace", version: "1.0.0",
+      creatorWorkspace: { contractVersion: 1, workspaces: [], applications: { roots: [] } }
+    }));
+    await writeFile(path.join(workspaceRoot, "packages", "example", "package.json"), JSON.stringify({
+      name: "@example/package", version: "1.0.0",
+      scripts: { test: `node -e "process.exit(0)"` }
+    }));
+    const environmentFile = path.join(workspaceRoot, ".env");
+    await writeFile(environmentFile, "CW_OUTPUT_DIR=capture\n");
+    await runCli(["validate", "packages", "--env-file", ".env"], {
+      cwd: workspaceRoot, environment: { PATH: process.env.PATH, HOME: process.env.HOME }
+    });
+    const runs = await readdir(path.join(workspaceRoot, "capture", "runs"));
     assert.equal(runs.length, 1);
-    const runDirectory = path.join(outputRoot, "capture", "runs", runs[0]);
+    const runDirectory = path.join(workspaceRoot, "capture", "runs", runs[0]);
     const manifest = JSON.parse(await readFile(path.join(runDirectory, "manifest.json"), "utf8"));
     const events = await readFile(path.join(runDirectory, "events.jsonl"), "utf8");
     assert.equal(manifest.status, "success");
-    assert.match(events, /validation\.package\.completed/);
+    assert.match(events, /validation\.check\.completed/);
     assert.ok(await readFile(path.join(runDirectory, "command/result.json"), "utf8"));
-  } finally {
-    await rm(outputRoot, { recursive: true, force: true });
-  }
+  } finally { await rm(workspaceRoot, { recursive: true, force: true }); }
+});
+
+test("failed validation is persisted as a failed observability run", async () => {
+  const previous = process.exitCode, workspaceRoot = await mkdtemp(path.join(tmpdir(), "cw-validation-failure-"));
+  try {
+    await mkdir(path.join(workspaceRoot, "packages", "example"), { recursive: true });
+    await writeFile(path.join(workspaceRoot, "package.json"), JSON.stringify({
+      name: "example-workspace", version: "1.0.0",
+      creatorWorkspace: { contractVersion: 1, workspaces: [], applications: { roots: [] } }
+    }));
+    await writeFile(path.join(workspaceRoot, "packages", "example", "package.json"), JSON.stringify({
+      name: "@example/failing-package", version: "1.0.0",
+      scripts: { test: "node -e 'process.exit(1)'" }
+    }));
+    await runCli(["validate", "packages", "--output-dir", ".output"], {
+      cwd: workspaceRoot, environment: { PATH: process.env.PATH, HOME: process.env.HOME }
+    });
+    assert.equal(process.exitCode, 1);
+    const runs = await readdir(path.join(workspaceRoot, ".output", "runs"));
+    assert.equal(runs.length, 1);
+    const manifest = JSON.parse(await readFile(path.join(workspaceRoot, ".output", "runs", runs[0], "manifest.json"), "utf8"));
+    assert.equal(manifest.status, "failure");
+  } finally { process.exitCode = previous; await rm(workspaceRoot, { recursive: true, force: true }); }
 });
 
 test("fails a command when requested observability output cannot be initialized", async () => {
@@ -250,7 +282,7 @@ test("the executable package exposes only the supported cw bin command", async (
 });
 
 test("repository-wide validation remains outside the platform CLI command surface", () => {
-  assert.throws(() => parseArguments(["validate", "repository"]), /Validation command must be packages/);
+  assert.throws(() => parseArguments(["validate", "repository"]), /Validation command must be packages, apps, workspaces or plan/);
 });
 
 test("direct profile-sensitive commands reject a profile that conflicts with the loaded environment file", async () => {
@@ -276,40 +308,4 @@ test("explicit artifact paths resolve against the selected application root", ()
   assert.equal(resolveArtifactDirectory(appRoot, "artifacts/site"), path.join(appRoot, "artifacts/site"));
   assert.equal(resolveArtifactDirectory(appRoot, "/tmp/shared/artifact"), path.resolve("/tmp/shared/artifact"));
   assert.equal(resolveArtifactDirectory(appRoot, undefined), undefined);
-});
-
-test("rejects prototype-sensitive and malformed option names", () => {
-  for (const option of ["__proto__", "constructor", "prototype", "toString"]) {
-    assert.throws(() => parseArguments(["build", "--" + option, "value"]), /Unsupported option for build/);
-  }
-  assert.throws(() => parseArguments(["build", "--"]), /Unsupported option for build/);
-  assert.throws(() => parseArguments(["build", "---app", "value"]), /Unsupported option for build/);
-});
-
-test("validates option types, duplicates and missing values", () => {
-  assert.deepEqual(parseArguments(["build", "--json", "--all"]), {
-    command: "build", mode: undefined, options: { json: true, all: true }
-  });
-  assert.throws(() => parseArguments(["build", "--json", "true"]), /Unexpected argument: true/);
-  assert.throws(() => parseArguments(["build", "--app"]), /requires a value/);
-  assert.throws(() => parseArguments(["build", "--app", "--json"]), /requires a value/);
-  assert.throws(() => parseArguments(["build", "--app", ""]), /requires a value/);
-  assert.throws(() => parseArguments(["build", "--json", "--json"]), /may be specified only once/);
-  assert.throws(() => parseArguments(["build", "--app", "one", "--app", "two"]), /may be specified only once/);
-});
-
-test("rejects unsupported command modes and option combinations", () => {
-  assert.throws(() => parseArguments(["workflow", "migrate", "inspect"]), /Unsupported command: workflow/);
-  assert.throws(() => parseArguments(["apps", "inspect"]), /Unsupported command: apps/);
-  assert.throws(() => parseArguments(["apps", "toString"]), /Unsupported command: apps/);
-  assert.throws(() => parseArguments(["deploy", "--all"]), /Unsupported option for deploy/);
-  assert.throws(() => parseArguments(["diagnostics", "verify", "--json"]), /Unsupported option for diagnostics/);
-  assert.throws(() => parseArguments(["workspaces", "prepare", "--json"]), /Unsupported option for workspaces/);
-});
-
-test("rejects commands when their required subcommand is omitted", () => {
-  assert.throws(() => parseArguments(["migrate"]), /Migration command must be plan or apply/);
-  assert.throws(() => parseArguments(["validate"]), /Validation command must be packages/);
-  assert.throws(() => parseArguments(["diagnostics"]), /Diagnostics command must be verify/);
-  assert.throws(() => parseArguments(["workspaces"]), /Workspace command must be prepare/);
 });

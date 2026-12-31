@@ -15,7 +15,7 @@ const app = {
   creatorWorkspaceApp: {
     contractVersion: 2, id: "example", artifact: { directory: "dist", entry: "index.html" },
     build: { command: "npm", args: ["run", "build"] },
-    tests: { local: [{ name: "unit", command: "npm", args: ["test"] }], live: { preview: "./tests/live.mjs", production: "./tests/live.mjs" } },
+    tests: { live: { preview: "./tests/live.mjs", production: "./tests/live.mjs" } },
     deployment: { provider: "@example/provider", profiles: { preview: { configFile: "./preview.jsonc", runtimeBindings: { variables: [], secrets: [] } }, production: { configFile: "./wrangler.jsonc", runtimeBindings: { variables: [], secrets: [] } } } }
   }
 };
@@ -129,3 +129,4 @@ test("runtime provider declarations require installed packages and object config
   invalid.creatorWorkspaceApp.runtime.providers.data.config = [];
   assert.throws(() => validateApplicationManifest(invalid), /config must be an object/);
 });
+

@@ -6,21 +6,20 @@ packages own reusable operation contracts and execution.
 
 ## Package boundaries
 
-- **Registry** discovers and validates workspace registrations, the transitive workspace graph, application/package manifests and package dependency relationships. It resolves application selectors and selects validation targets.
+- **Registry** discovers and validates workspace registrations, the transitive workspace graph, application/package manifests and package dependency relationships. It resolves selectors and supplies discovered records; it does not select validation checks or expand dependent-package validation.
 - **Workspaces** materializes registered workspace sources through Git, verifies the resulting graph and prepares each workspace's dependencies independently.
-- **Operation packages** implement build, test, live-test, deployment and migration behavior.
-- **Orchestration** coordinates named application workflows and package validation. It owns
-  canonical operation order and aggregate results.
+- **Operation packages** implement build, deployment and migration behavior. Platform validation owns validation policy, target coordination, script execution, native live-test execution and aggregate results.
+- **Orchestration** sequences named application workflow stages and forwards shared execution context/events. It does not coordinate validation policy or own validation aggregate results; those responsibilities belong to platform-validation.
 - **CLI** is the public command adapter. It parses commands, loads environment files, resolves
-  applications and dispatches to operation packages.
+  applications and dispatches to platform services, including platform-validation.
 - **GitHub Actions** selects the source revision and GitHub Environment, checks out the exact caller
   revision, bootstraps the platform CLI and invokes the same CLI used locally.
 
 GitHub Actions owns the command trigger trust boundary and GitHub Environment selection; the CLI and
 platform packages own command behavior and credential use. The workflow does not classify commands
 or decide which provider secrets are needed. It passes the selected Environment's values to the CLI
-execution step. Operation packages keep secrets out of application-owned build, validation and test
-subprocesses through explicit environment allowlists. Runtime request composition remains separate
+execution step. Platform executors restrict the environment exposed to application-owned build scripts, validation
+scripts and in-process live-test modules through explicit allowlists. Runtime request composition remains separate
 from platform operations.
 
 ## Install dependencies
@@ -44,15 +43,18 @@ Environment; it contains no usable credentials. Set both `SUPABASE_URL` and `IDE
 to the same Supabase project URL: the data provider reads the former, while the Identity Hub Worker
 reads the latter.
 
-The CLI loads `.env` by default or a selected file with `--env-file`. The root npm commands
+Platform validation loads live-test modules in-process with a temporarily restricted `process.env`. Because environment variables are process-global, live validation must remain sequential. Do not run concurrent live checks in one process; isolated subprocess execution is the appropriate prerequisite before introducing concurrency.
+
+The CLI loads `.env` by default or a selected file with `--env-file`. Preview deployment commands
 explicitly select `.env.preview`. Shell variables take precedence over file values. Environment
 files must be regular, non-symlink files and must not be committed.
 
 ```sh
 cw workflow deploy --app idea-garden --profile preview
 cw workflow migrate plan --app idea-garden --profile preview
-cw validate packages --group must
+cw validate workspaces
 npm test
+npm run validate
 ```
 
 See [CLI reference](CLI.md) for every supported command combination.
@@ -77,8 +79,8 @@ sandbox. The separate npm reusable workflow has no GitHub Environment or deploym
 and its execution job has `permissions: {}`. It accepts only a named script declared in the caller's
 root `package.json` and invokes it as `npm run <name>` without a shell.
 
-Neither command workflow injects root tests into a `cw` command. Use `npm run test` or
-`npm run validate` when repository-root integration tests are required. There are no automatic
+Neither command workflow injects root tests into a `cw` command. Use `npm run validate` when both
+repository-root integration tests and complete workspace validation are required. There are no automatic
 package-validation triggers. If the PR head advances during a command, the report records that fact
 alongside the starting SHA; it does not fail, cancel or retry solely because the PR head changed.
 
@@ -152,8 +154,8 @@ provider. `platform-foundation` normalizes the workflow-provided revision (`SOUR
 to `GITHUB_SHA`) or resolves the Git revision from the selected application's owning repository for
 local commands. It passes one `sourceCommit` value through the operation context. CLI commands,
 orchestration, build, deployment, migrations, tests and providers do not read either provenance
-environment variable. If the selected checkout has no Git metadata, the revision remains null; it is
-optional observability metadata and does not block deployment. Other declared runtime variables and all declared runtime
+environment variable. If the selected checkout has no Git metadata, the revision remains null; the
+revision is optional observability metadata and does not block deployment. Other declared runtime variables and all declared runtime
 secrets remain mandatory.
 
 ## Root project commands
@@ -162,7 +164,7 @@ Root operational scripts are kept directly under `scripts/` without nested helpe
 root declares `@creator-workspace/platform-cli` as a workspace dependency; npm exposes the package's
 `cw` bin command on the root script PATH. The small root scripts sequence root tests or pin Preview
 deployment arguments. The flat `scripts/runner.mjs` retains the useful outer runner
-responsibilities: redacted step logs, stop-on-first-failure behavior, a structured summary, and
+responsibilities: redacted step logs, continue-after-failure behavior, a structured summary, and
 inspection of only the CLI observability runs created by the current invocation. The platform CLI
 remains responsible for command parsing, operation orchestration, redaction and journaling.
 
@@ -176,20 +178,19 @@ npm run deploy:identity-hub
 
 - `npm run clean` removes each app's generated `dist/`, `.wrangler/` and `.creator-workspace/` directories, plus the root `.output/` directory. This also deletes each app's local append-only operation journal under `.creator-workspace/`; preserve a copy first if that audit history is needed. It does not remove dependencies, source files, configuration or other package data.
 - `npm test` runs every root-level test directly under `tests/`.
-- `npm run validate` runs root tests with a sanitized environment, then invokes `cw validate packages`.
+- `npm run validate` runs root tests with a sanitized environment, then invokes the platform's `cw validate workspaces` command.
 - The `:dry-run` deployment aliases run prepare tests and build, then Wrangler's local `deploy
   --dry-run` checks. They skip Worker uploads, secret writes, activation and live verification, so
   they should complete substantially faster than a real deployment.
 - Each deployment command invokes `cw workflow deploy` for only the selected app's Preview `prepare
   -> deploy -> live verify` workflow. The Preview profile and `.env.preview` file are explicit in
-  the corresponding script; platform-foundation resolves source provenance for the selected app.
+  the corresponding script; `SOURCE_COMMIT` is pinned before execution.
 - The Cloudflare provider validates declared runtime secrets before deployment, writes them to a
   short-lived owner-only JSON file, and passes it to the same `wrangler deploy` command through
   `--secrets-file`. Wrangler uploads the Worker version and its secrets together, producing one
   deployment entry. The temporary file is removed after the command, including on failure.
 - Deployments do not run migrations. Dependencies must already be installed.
-- The runner writes step logs and `summary.json` under `.output/workspace-runs/`, stops after the
-  first failed step, and reports actionable references to the CLI's newly created run artifacts
+- The runner writes step logs and a combined `summary.json` under `.output/workspace-runs/`, continues to the next top-level check after a failure, and reports actionable references to the CLI's newly created run artifacts
   under `.output/runs/`. CLI observability remains the source of redacted command and operation
   logs.
 

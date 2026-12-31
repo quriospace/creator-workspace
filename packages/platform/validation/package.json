@@ -1,5 +1,5 @@
 {
-  "name": "@creator-workspace/platform-testing",
+  "name": "@creator-workspace/platform-validation",
   "version": "0.2.0",
   "private": true,
   "type": "module",
@@ -8,21 +8,15 @@
     "./package.json": "./package.json"
   },
   "dependencies": {
+    "@creator-workspace/platform-build": "^0.2.0",
     "@creator-workspace/platform-contracts": "^0.2.0",
-    "@creator-workspace/platform-foundation": "^0.2.0"
+    "@creator-workspace/platform-foundation": "^0.2.0",
+    "@creator-workspace/platform-registry": "^0.2.0"
   },
   "scripts": {
     "test": "node --test tests/*.test.mjs"
   },
   "engines": {
     "node": ">=22.0.0"
-  },
-  "creatorWorkspaceValidation": {
-    "groups": {
-      "must": [
-        "test"
-      ],
-      "browser": []
-    }
   }
 }

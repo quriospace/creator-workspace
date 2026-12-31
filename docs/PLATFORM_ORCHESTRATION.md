@@ -1,70 +1,45 @@
-# Application registry and workflow orchestration
+# Validation and workflow orchestration
 
 ## Responsibility boundaries
 
-- **Application registry** discovers contract-v2 applications, validates their manifests and resolves IDs or paths. It does not execute operations.
-- **Package registry** discovers package manifests, validates declared validation groups and resolves dependency edges by package name.
-- **Operation packages** implement build, local/live test, deployment or migration behavior and publish `operation.started`, `operation.completed` or `operation.failed` lifecycle events. Failure-event delivery is best-effort and never replaces the original operation exception.
-- **Workflow orchestration** coordinates named end-to-end workflows and package validation. It owns operation order, stage names and aggregate results.
-- **CLI** is the public command adapter. It loads the environment, parses commands, resolves applications and dispatches to operation packages or orchestration.
-- **GitHub Actions** selects a revision and a GitHub Environment, installs the workspace dependency graph and invokes the CLI. It does not duplicate CLI logic.
+- **Registry** discovers workspaces, packages and applications, validates identity and ownership, and resolves selectors. It returns raw package manifests and does not interpret validation declarations.
+- **Platform validation** is the only validation policy and coordination layer. It validates declarations, infers conventional unit tests, plans and selects checks, dispatches executors, and aggregates events/results.
+- **Validation execution** runs declared npm scripts and profile-specific live-test modules directly. It delegates application build checks to platform-build; deployment and migration packages remain operational executors, not validation policy owners.
+- **Workflow orchestration** coordinates named lifecycle stages only. It delegates each validation stage to platform validation.
+- **CLI** parses commands and delegates to validation or workflow orchestration.
+- **GitHub Actions** selects the source revision and environment, installs dependencies, and invokes the CLI. It does not duplicate validation policy.
 
-Git/GitHub is not a platform package. Registry and orchestration do not inspect branches, commits, PRs, actors or GitHub events.
+## Check declaration
 
-## Repository-level tests
+The conventional `scripts.test` is inherently understood as the required `unit-tests` check. Do not redeclare it. Other script checks use:
 
-Repository-owned integration and workflow contract tests are run by the root `npm test` script. The platform CLI validates package declarations and package-owned checks through `cw validate packages`; there is no separate repository-validation CLI command.
-
-## Package validation
-
-Package validation is exposed as `cw validate packages`. The registry discovers package manifests, validates owner-declared named groups and resolves internal dependency edges by package name. By default, orchestration selects every discovered package. A `--package` target selects that package and its transitive dependents unless `--skip-dependents` is supplied, then executes the requested scripts. The package manager installs dependencies before validation; validation does not install packages.
-
-Every package must explicitly declare its validation metadata; the registry does not infer checks from npm scripts. The `must` group must be non-empty. `browser` is conventional and optional. Additional names are supported. `all` is derived as a deduplicated union of every declared group and cannot be declared in a manifest.
-
-## Named end-to-end workflows
-
-The deploy workflow owns this canonical sequence:
-
-```text
-prepare: test -> build
-deploy:  deploy
-verify:  live test
-all:     prepare -> deploy -> verify
+```json
+{
+  "creatorWorkspaceValidation": {
+    "checks": [
+      { "id": "lint", "script": "lint", "required": true },
+      { "id": "browser-tests", "script": "test:browser", "required": false, "tags": ["browser"] }
+    ]
+  }
+}
 ```
 
-The same command runs locally and through GitHub:
+Optional script checks require tags. A check runs when all tags requested with `--tag` are present on its declaration; multiple requested tags are conjunctive. `--all` includes every declared script check. Required script checks run regardless of tags. These tag rules apply only to owner-declared scripts: native application build checks run in pre-validation, while native live checks run in the live phase with an explicit profile. Neither native check is represented as an optional script declaration.
 
-```sh
-cw workflow deploy --app idea-garden --profile preview
-```
+## Native application checks
 
-Migration is separate and always requires explicit plan or apply intent:
+Application contract validation is a native pre-check. The declared application build is a native pre-check, and the platform build executor creates and verifies the artifact manifest. Profile-specific live assertions are a native live check; the existing `creatorWorkspaceApp.tests.live` entry paths are the safe application-owned inputs to that executor.
 
-```sh
-cw workflow migrate plan --app idea-garden --profile preview
-cw workflow migrate apply --app idea-garden --profile preview
-```
+## Workflow lifecycle
 
-## GitHub command adapter
+Deployment executes:
 
-The only workflow entry point for platform commands is `.github/workflows/cw-command.yml`. It supports PR comments and direct workflow dispatches; it has no push or pull-request validation triggers.
+1. **Prepare:** pre-validation, including application contract, build and required pre checks.
+2. **Deploy:** upload the already-built artifact through the deployment package.
+3. **Verify:** live validation through the live-test executor, using the HTTPS URL returned by deployment.
 
-- A PR command checks out the exact PR head repository and commit and uses the Development GitHub Environment.
-- A direct dispatch from `main` checks out the dispatched main commit and uses Production.
-- A direct dispatch from any other branch checks out that exact branch commit and uses Development.
+A dry-run deployment still performs prepare and the provider dry-run, but does not run live verification because no deployment was uploaded.
 
-The workflow installs workspace dependencies before execution and passes the selected GitHub Environment's configured values to the CLI execution step. It does not classify commands or decide provider credential requirements. The CLI and operation packages own credential use and subprocess environment isolation; package validation, repository tests, builds and tests use allowlisted environments. The CLI selects the operation profile from `CW_EXECUTION_PROFILE` and rejects conflicting explicit profiles.
+Migration plan is read-only. Migration apply executes pre-validation and then applies migrations. The migration executor itself checks source ordering, applied-ledger consistency and checksums; no separate post-validation stage is defined.
 
-PR comment commands require a repository owner, member or collaborator and a same-repository PR head; fork PRs and untrusted commenters are rejected before checkout. No package validation is implicitly added before a requested command. Development/Production GitHub Environment separation remains the environment boundary, and Production can only be selected by dispatching from `main`.
-
-A PR head change during execution is informational only. The result reports the original checkout SHA and whether the PR head changed; it does not fail or retry solely due to that change.
-
-## Dependency direction
-
-1. Operation packages depend on contracts and their declared providers only.
-2. Registry depends on application contracts only.
-3. Orchestration coordinates registry and operation packages.
-4. CLI depends on registry, orchestration and operation packages.
-5. GitHub Actions invokes the CLI but is not imported by platform packages.
-6. Runtime remains request-time composition and is not used by platform operations.
-7. Browser MCP remains a standalone tool package outside contract-v2 application workflows.
+Workflow orchestration retains operation-journal callbacks and workflow events. Check-level events and aggregate results originate from platform validation.

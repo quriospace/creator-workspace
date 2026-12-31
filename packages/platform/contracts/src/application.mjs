@@ -52,8 +52,6 @@ export function validateApplicationManifest(manifest) {
   const forbiddenBuildNames = new Set(["CLOUDFLARE_API_TOKEN","CLOUDFLARE_ACCOUNT_ID","GITHUB_TOKEN","GH_TOKEN","NODE_AUTH_TOKEN","DATA_DATABASE_URL","SUPABASE_SERVICE_ROLE_KEY","IDENTITY_COOKIE_SECRET","TURNSTILE_SECRET_KEY","TURNSTILE_SESSION_SECRET"]);
   for (const name of app.build.environment || []) if (forbiddenBuildNames.has(name)) throw new Error("Build environment must not include secret or deployment credential " + name + ".");
   const tests = record(app.tests, "creatorWorkspaceApp.tests");
-  if (!Array.isArray(tests.local)) throw new TypeError("creatorWorkspaceApp.tests.local must be an array.");
-  for (const item of tests.local) { if (!item || typeof item.name !== "string") throw new TypeError("Each local test requires a name."); command(item, "local test " + item.name); }
   record(tests.live, "creatorWorkspaceApp.tests.live");
   for (const profile of PROFILES) if (typeof tests.live[profile] !== "string") throw new TypeError("Live tests must declare an entry point for " + profile + ".");
   for (const [profile, entry] of Object.entries(tests.live)) if (!PROFILES.has(profile) || typeof entry !== "string") throw new TypeError("Live tests require supported profile entry points.");

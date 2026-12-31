@@ -1,40 +1,106 @@
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { createTestEnvironment, isDirectExecution, parseShortcutOptions, runSteps } from "./runner.mjs";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+function npmExecutable(platform) {
+  return platform === "win32" ? "npm.cmd" : "npm";
+}
 
 export function createValidationSteps(environment = process.env, {
   outputDirectory = process.env.CW_OUTPUT_DIR || ".output",
-  envFile,
   platform = process.platform
 } = {}) {
-  if (!envFile) throw new Error("Validation shortcut requires an explicit --env-file option.");
   const safeEnvironment = { ...createTestEnvironment(environment), CW_OUTPUT_DIR: outputDirectory };
+  const npm = npmExecutable(platform);
   return [
     {
-      label: "Run root workspace integration and architecture tests",
-      command: platform === "win32" ? "npm.cmd" : "npm",
+      id: "root-tests",
+      category: "workspace",
+      kind: "test",
+      label: "Run root integration and architecture tests",
+      command: npm,
       args: ["test"],
       environment: safeEnvironment,
       shell: platform === "win32"
     },
     {
-      label: "Validate every declared workspace package",
-      command: process.execPath,
-      args: [
-        "node_modules/@creator-workspace/platform-cli/bin/cw.mjs",
-        "validate", "packages",
-        "--env-file", envFile, "--output-dir", outputDirectory
-      ],
+      id: "workspace-validation",
+      category: "workspace",
+      kind: "validation",
+      label: "Validate all registered workspaces, packages and applications",
+      command: npm,
+      args: ["run", "cw:validate", "--", "--output-dir", outputDirectory],
       environment: safeEnvironment,
+      shell: platform === "win32",
       observability: true
     }
   ];
 }
 
-if (isDirectExecution(import.meta.url)) {
-  const options = parseShortcutOptions(process.argv.slice(2));
+function renderWorkspaceReport(summary) {
+  const counts = summary.counts || {};
+  const lines = [
+    "# Creator Workspace validation report",
+    "",
+    "**Result:** " + summary.status.toUpperCase(),
+    "",
+    "| Passed | Failed | Blocked | Skipped |",
+    "| ---: | ---: | ---: | ---: |",
+    "| " + (counts.passed || 0) + " | " + (counts.failed || 0) + " | " + (counts.blocked || 0) + " | " + (counts.skipped || 0) + " |",
+    "",
+    "| Status | Command | Details |",
+    "| --- | --- | --- |"
+  ];
+  for (const step of summary.steps || []) {
+    const status = step.status === "passed" ? "PASS" :
+      step.status === "failed" ? "FAIL" :
+      step.status === "blocked" ? "BLOCKED" : "SKIPPED";
+    const details = (step.reason || step.diagnostic || (step.failureTail || "").split("\n").at(-1) || "Completed")
+      .replaceAll("|", "\\|")
+      .replaceAll("\n", " ");
+    lines.push("| " + status + " | " + step.label.replaceAll("|", "\\|") + " | " + details + " |");
+  }
+  lines.push("", "Started: " + summary.startedAt, "Completed: " + summary.completedAt, "");
+  lines.push("Machine-readable details: summary.json", "");
+  return lines.join("\n");
+}
+
+export async function runValidation(options = {}) {
+  const environment = options.environment || process.env;
+  const workspaceRoot = options.workspaceRoot || ROOT;
+  const outputDirectory = options.outputDirectory || ".output";
   const result = await runSteps({
     name: "validate-workspace",
-    steps: createValidationSteps(process.env, options),
-    outputDirectory: options.outputDirectory
+    steps: createValidationSteps(environment, {
+      outputDirectory,
+      platform: options.platform || process.platform
+    }),
+    continueOnError: true,
+    outputDirectory,
+    environment,
+    workspaceRoot,
+    ...(options.execute ? { execute: options.execute } : {}),
+    ...(options.write ? { write: options.write } : {}),
+    ...(options.stdout ? { stdout: options.stdout } : {}),
+    ...(options.stderr ? { stderr: options.stderr } : {})
   });
-  if (!result.success) process.exitCode = 1;
+  const reportFile = path.join(path.dirname(result.summaryFile), "workspace-report.md");
+  const { writeFile } = await import("node:fs/promises");
+  await writeFile(reportFile, renderWorkspaceReport(result.summary) + "\n", { mode: 0o600 });
+  process.stdout.write("\nWorkspace report: " + path.relative(workspaceRoot, reportFile).split(path.sep).join("/") + "\n");
+  return { ...result, reportFile };
+}
+
+if (isDirectExecution(import.meta.url)) {
+  try {
+    const options = parseShortcutOptions(process.argv.slice(2));
+    if (options.envFile || options.app || options.dryRun) throw new Error("Workspace validation only accepts --output-dir.");
+    const result = await runValidation(options);
+    if (!result.success) process.exitCode = 1;
+  } catch (error) {
+    process.stderr.write("Workspace validation failed: " + (error?.message || String(error)) + "\n");
+    process.exitCode = 1;
+  }
 }
