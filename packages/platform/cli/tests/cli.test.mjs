@@ -56,6 +56,7 @@ test("workspace preparation is a platform CLI command and planning is not expose
 });
 
 test("application resolution writes GitHub outputs through the command module", async () => {
+  const previousExitCode = process.exitCode;
   const workspaceRoot = path.resolve(process.cwd(), "../../..");
   const directory = await mkdtemp(path.join(tmpdir(), "cw-cli-test-"));
   const outputFile = path.join(directory, "github-output");
@@ -69,11 +70,13 @@ test("application resolution writes GitHub outputs through the command module", 
   } finally {
     if (previous === undefined) delete process.env.GITHUB_OUTPUT;
     else process.env.GITHUB_OUTPUT = previous;
+    process.exitCode = previousExitCode;
     await rm(directory, { recursive: true, force: true });
   }
 });
 
 test("command preparation discovers and resolves applications across registered workspaces", async () => {
+  const previousExitCode = process.exitCode;
   const primary = await mkdtemp(path.join(tmpdir(), "cw-cli-primary-"));
   const shared = await mkdtemp(path.join(tmpdir(), "cw-cli-shared-"));
   const originalWrite = process.stdout.write;
@@ -128,6 +131,7 @@ test("command preparation discovers and resolves applications across registered 
     assert.deepEqual(JSON.parse(printed).applications.map(item => item.id), ["shared-app"]);
   } finally {
     process.stdout.write = originalWrite;
+    process.exitCode = previousExitCode;
     await rm(primary, { recursive: true, force: true });
     await rm(shared, { recursive: true, force: true });
   }
