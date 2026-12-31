@@ -17,7 +17,7 @@ test("root commands use the installed platform CLI package through flat operatio
   assert.equal(manifest.scripts.cw, "node node_modules/@creator-workspace/platform-cli/bin/cw.mjs");
   for (const [name, command] of Object.entries({
     "cw:apps": "npm run cw -- apps",
-    "cw:validate": "npm run cw -- validate packages",
+    "cw:validate": "npm run cw -- validate workspaces",
     "cw:build": "npm run cw -- build",
     "cw:test": "npm run cw -- test",
     "cw:test:live": "npm run cw -- test:live",
@@ -25,7 +25,9 @@ test("root commands use the installed platform CLI package through flat operatio
     "cw:migrate": "npm run cw -- migrate",
     "cw:workflow": "npm run cw -- workflow"
   })) assert.equal(manifest.scripts[name], command, name);
-  assert.equal(manifest.scripts.validate, "node scripts/validate.mjs --env-file .env.preview --output-dir .output");
+  assert.equal(manifest.scripts.validate, "node scripts/validate.mjs --output-dir .output");
+  assert.equal(manifest.scripts["validate:workspace"], undefined);
+  assert.equal(manifest.scripts.integrity, undefined);
   assert.equal(
     manifest.scripts["deploy:idea-garden"],
     "node scripts/deploy.mjs --app idea-garden --env-file .env.preview --output-dir .output"
@@ -36,7 +38,7 @@ test("root commands use the installed platform CLI package through flat operatio
     "node scripts/deploy.mjs --app identity-hub --env-file .env.preview --output-dir .output"
   );
   assert.equal(manifest.scripts["deploy:identity-hub:dry-run"], "npm run deploy:identity-hub -- --dry-run");
-  for (const obsolete of ["test:repo", "test:workspace", "validate:repo", "validate:workspace"]) {
+  for (const obsolete of ["validate:workspace", "integrity", "cw:validate:integrity", "test:package-contracts"]) {
     assert.equal(manifest.scripts[obsolete], undefined, obsolete);
   }
   for (const file of [
@@ -45,8 +47,8 @@ test("root commands use the installed platform CLI package through flat operatio
   ]) {
     const source = await read(file);
     if (file === "scripts/validate.mjs") {
-      assert.ok(source.includes("command: process.execPath"));
-      assert.ok(source.includes("node_modules/@creator-workspace/platform-cli/bin/cw.mjs"));
+      assert.ok(source.includes('args: ["run", "cw:validate", "--", "--output-dir", outputDirectory]'));
+      assert.ok(source.includes("workspace-validation"));
     } else {
       assert.ok(source.includes("command: process.execPath"));
       assert.ok(source.includes("node_modules/@creator-workspace/platform-cli/bin/cw.mjs"));
@@ -102,46 +104,38 @@ test("root scripts and root tests remain flat", async () => {
   assert.ok(tests.every(entry => entry.isFile() && entry.name.endsWith(".test.mjs")));
 });
 
-test("workspace validation runs sanitized root tests before package validation", () => {
+test("workspace validation runs only root tests and platform workspace validation", () => {
   const steps = createValidationSteps({
     PATH: "/bin",
     HOME: "/home/test",
-    CLOUDFLARE_API_TOKEN: "should-not-reach-tests",
+    CLOUDFLARE_API_TOKEN: "must-not-reach-validation",
     CW_EXECUTION_PROFILE: "production"
-  }, { envFile: ".env.preview", outputDirectory: ".output" });
+  }, { outputDirectory: ".output" });
   assert.equal(steps.length, 2);
+  assert.deepEqual(steps.map(step => step.id), ["root-tests", "workspace-validation"]);
   assert.deepEqual(steps[0].args, ["test"]);
   assert.equal(steps[0].environment.NODE_ENV, "test");
   assert.equal(steps[0].environment.CLOUDFLARE_API_TOKEN, undefined);
   assert.equal(steps[0].environment.CW_EXECUTION_PROFILE, undefined);
-  assert.equal(steps[1].command, process.execPath);
-  assert.deepEqual(steps[1].args, [
-    "node_modules/@creator-workspace/platform-cli/bin/cw.mjs",
-    "validate", "packages",
-    "--env-file", ".env.preview",
-    "--output-dir", ".output"
-  ]);
+  assert.deepEqual(steps[1].args, ["run", "cw:validate", "--", "--output-dir", ".output"]);
   assert.equal(steps[1].observability, true);
   assert.equal(steps[1].environment.CLOUDFLARE_API_TOKEN, undefined);
 
-  const windows = createValidationSteps({}, {
-    envFile: ".env.preview",
-    outputDirectory: ".output",
-    platform: "win32"
-  });
+  const windows = createValidationSteps({}, { outputDirectory: ".output", platform: "win32" });
   assert.equal(windows[0].command, "npm.cmd");
   assert.equal(windows[0].shell, true);
-  assert.deepEqual(windows[0].args, ["test"]);
+  assert.equal(windows[1].command, "npm.cmd");
+  assert.equal(windows[1].shell, true);
 });
 
 test("shared deployment shortcut configures each application through --app", () => {
-  const environment = { CLOUDFLARE_API_TOKEN: "deployment-secret" };
+  const environment = { SOURCE_COMMIT: "abc123", CLOUDFLARE_API_TOKEN: "deployment-secret" };
   const options = { envFile: ".env.preview", outputDirectory: ".output" };
   for (const app of ["idea-garden", "identity-hub"]) {
     const step = createDeploymentStep(environment, { ...options, app });
     assert.equal(step.command, process.execPath);
     assert.deepEqual(step.args, ["node_modules/@creator-workspace/platform-cli/bin/cw.mjs", "workflow", "deploy", "--app", app, "--profile", "preview", "--env-file", ".env.preview", "--output-dir", ".output"]);
-    assert.equal(step.environment.SOURCE_COMMIT, undefined);
+    assert.equal(step.environment.SOURCE_COMMIT, "abc123");
     assert.equal(step.environment.CW_OUTPUT_DIR, ".output");
     assert.equal(step.observability, true);
     assert.ok(createDeploymentStep(environment, { ...options, app, dryRun: true }).args.includes("--dry-run"));

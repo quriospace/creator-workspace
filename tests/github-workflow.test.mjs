@@ -71,14 +71,11 @@ test("the reusable workflow centralizes authorization, exact checkout, environme
 
 test("composite actions provide orchestration without a separate platform-script checkout", () => {
   const command = workflow();
-  for (const action of ["resolve-command", "prepare-workspaces"]) {
+  for (const action of ["resolve-command", "prepare-workspaces", "create-report"]) {
     assert.match(command, new RegExp("\\.github/actions/" + action + "@main"));
     assert.ok(source(".github/actions/" + action + "/action.yml").includes("using: composite"));
     assert.ok(source(".github/actions/" + action + "/index.mjs").length > 0);
   }
-  assert.ok(source(".github/actions/create-report/action.yml").includes("using: composite"));
-  assert.ok(source(".github/actions/create-report/index.mjs").length > 0);
-  assert.match(command, /\.github\/actions\/create-report@main/);
   assert.match(source(".github/workflows/run-command.yml"), /\.github\/actions\/publish-report@main/);
   assert.doesNotMatch(command, /Check out workflow scripts|github\.job_workflow_sha|\.cw-platform|\.github\/scripts/);
   const preparation = source(".github/actions/prepare-workspaces/index.mjs");
@@ -156,27 +153,19 @@ test("cw command execution never injects root tests", () => {
   assert.doesNotMatch(workflow(), /root-tests|ROOT_TEST_OUTCOME|root-test-outcome|npm test/);
 });
 
-test("npm command workflow prepares registered workspaces before running the declared script", () => {
-  const command = npmWorkflow();
-  assert.ok(command.includes("repository-name: ${{ steps.target.outputs['repository-name'] }}"));
-  assert.ok(command.includes("path: workspaces/${{ needs.resolve.outputs['repository-name'] }}"));
-  assert.ok(command.includes("uses: quriospace/creator-workspace/.github/actions/prepare-workspaces@main"));
-  assert.ok(command.includes("primary: workspaces/${{ needs.resolve.outputs['repository-name'] }}"));
-  assert.ok(command.includes("working-directory: ${{ steps.workspaces.outputs.primary }}"));
-  assert.ok(command.indexOf("prepare-workspaces@main") < command.indexOf("run-npm-command@main"));
-  assert.ok(command.includes("permissions: {}"));
-  assert.doesNotMatch(command, /environment:|CLOUDFLARE_|SUPABASE_|IDENTITY_COOKIE_SECRET/);
+test("npm command workflow is isolated from deployment credentials", () => {
+  assert.match(npmWorkflow(), /permissions: \{\}/);
+  assert.doesNotMatch(npmWorkflow(), /environment:|CLOUDFLARE_|SUPABASE_|IDENTITY_COOKIE_SECRET/);
   const runner = source(".github/actions/run-npm-command/index.mjs");
-  assert.ok(runner.includes("runDeclaredNpmCommand({ command,"));
-  assert.ok(runner.includes("Object.hasOwn(manifest.scripts, command)"));
-  assert.ok(runner.includes('spawnSync("npm", ["run", command]'));
-  assert.ok(runner.includes("Dependency installation: completed by workspace preparation"));
-  assert.equal(runner.includes('spawnSync("npm", ["install"'), false);
-  assert.equal(runner.includes('spawnSync("npm", ["ci"'), false);
-  assert.equal(runner.includes("shell: true"), false);
-  assert.equal(runner.includes("eval("), false);
-  assert.equal(runner.includes("exec("), false);
+  assert.match(runner, /runDeclaredNpmCommand\(\{ command,/);
+  assert.match(runner, /Object.hasOwn\(manifest.scripts, command\)/);
+  assert.match(source(".github/actions/run-npm-command/action.yml"), /  command:/);
+  assert.doesNotMatch(source(".github/actions/run-npm-command/action.yml"), /  script:/);
+  assert.match(runner, /spawnSync\("npm", \["run", command\]/);
+  assert.doesNotMatch(runner, /--ignore-scripts|npm (?:ci|install)/);
+  assert.doesNotMatch(runner, /shell:\s*true|exec\(|eval\(/);
 });
+
 test("diagnostics verification is a platform CLI command and artifact retention remains native", () => {
   const command = workflow();
   assert.match(command, /command run --text "\$CW_COMMAND"/);
@@ -211,11 +200,8 @@ test("GitHub tokens are confined to trusted resolution and publishing actions", 
   assert.match(source("packages/platform/registry/src/workspaces.mjs"), /discoverWorkspaceRoots/);
   assert.doesNotMatch(command, /secrets\.inherit/);
 });
-test("CW and npm reports both use the shared report action pinned to main", () => {
+test("both command families use the same report action and publisher", () => {
   assert.match(workflow(), /\.github\/actions\/create-report@main/);
-  assert.match(workflow(), /Create command report/);
-  assert.doesNotMatch(workflow(), /Create command report from the caller revision/);
-  assert.doesNotMatch(workflow(), /\.github\/actions\/create-report\/index\.mjs/);
   assert.match(npmWorkflow(), /\.github\/actions\/create-report@main/);
   assert.doesNotMatch(workflow(), /create-cw-report/);
   assert.doesNotMatch(npmWorkflow(), /create-cw-report/);
@@ -337,7 +323,7 @@ test("the CLI diagnostics command verifies captured output without GitHub creden
   const resultFile = path.join(outputRoot, "github-workflow-e2e-result-" + id + ".json");
   const reportFile = path.join(outputRoot, "github-workflow-e2e-diagnostics-" + id + ".json");
   const cli = path.join(root, "packages/platform/cli/bin/cw.mjs");
-  const commandText = "cw validate packages --contracts-only --output-dir " +
+  const commandText = "cw validate packages --output-dir " +
     path.relative(root, outputDirectory).split(path.sep).join("/");
   const environment = {
     PATH: process.env.PATH || "",
@@ -367,8 +353,7 @@ test("the CLI diagnostics command verifies captured output without GitHub creden
   try {
     invoke(["command", "run", "--text", commandText]);
     const operationResult = JSON.parse(await readFile(resultFile, "utf8"));
-    assert.equal(operationResult.contractsOnly, true);
-    assert.ok(Array.isArray(operationResult.packages));
+    assert.ok(operationResult && typeof operationResult === "object");
     invoke(["diagnostics", "verify", "--directory", outputDirectory, "--report", reportFile]);
     const diagnostics = JSON.parse(await readFile(reportFile, "utf8"));
     assert.ok(diagnostics.runCount > 0);

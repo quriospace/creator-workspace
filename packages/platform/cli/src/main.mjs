@@ -8,10 +8,13 @@ import { parseCommandInvocation, parseCommandText } from "./command-text.mjs";
 import { loadEnvironment } from "./environment.mjs";
 import { runValidationCommand } from "./commands/validation.mjs";
 import { runApplicationsCommand } from "./commands/applications.mjs";
+import { runPackagesCommand } from "./commands/packages.mjs";
 import { runDiagnosticsCommand } from "./commands/diagnostics.mjs";
 import { runWorkspacesCommand } from "./commands/workspaces.mjs";
 import { runOperationCommand } from "./commands/operations.mjs";
-import { output, outputValidationSummary, relative, safeMessage, writeResult, renderPlatformEvent } from "./runtime.mjs";
+import {
+  output, outputValidationSummary, relative, safeMessage, writeResult, renderPlatformEvent
+} from "./runtime.mjs";
 import { createOperationResult } from "@creator-workspace/platform-contracts";
 import { createPlatformEventBus } from "@creator-workspace/platform-foundation";
 import { createPlatformObservability } from "@creator-workspace/platform-observability";
@@ -20,10 +23,12 @@ import { appendOperationEvent } from "./operation-journal.mjs";
 function normalizeCommandArguments(commandText, environment) {
   const args = [...parseCommandText(commandText)];
   let parsed = parseArguments(args);
-  if (!["build", "test", "test:live", "deploy", "migrate", "workflow", "validate", "apps"].includes(parsed.command)) {
+  if (!["build", "test", "test:live", "deploy", "migrate", "workflow", "validate", "apps", "packages", "workspaces"].includes(parsed.command)) {
     throw new Error("Unsupported command for the GitHub command adapter.");
   }
-  if (parsed.options["result-file"]) throw new Error("--result-file is managed by the GitHub command adapter.");
+  if (parsed.options["result-file"]) {
+    throw new Error("--result-file is managed by the GitHub command adapter.");
+  }
   const profile = environment.CW_EXECUTION_PROFILE;
   const profileSensitive = parsed.command === "test:live" || parsed.command === "deploy" || (parsed.command === "workflow" && parsed.mode === "deploy");
   if (profileSensitive && profile && !["preview", "production"].includes(profile)) {
@@ -111,7 +116,9 @@ async function runCommandLifecycle({ commandText, cwd, environment, outputDirect
     if (outcomes.prepare === "success") {
       outcomes.execute = invoke(["command", "execute", "--text", commandText], environment);
       const diagnosticsArgs = ["diagnostics", "verify", "--directory", outputDirectory];
-      if (environment.CW_DIAGNOSTICS_REPORT) diagnosticsArgs.push("--report", environment.CW_DIAGNOSTICS_REPORT);
+      if (environment.CW_DIAGNOSTICS_REPORT) {
+        diagnosticsArgs.push("--report", environment.CW_DIAGNOSTICS_REPORT);
+      }
       outcomes.diagnostics = invoke(diagnosticsArgs);
     }
   } finally {
@@ -137,6 +144,7 @@ async function createCommandEvents(parsed, workspaceRoot, environment) {
         metadata: {
           applicationId: parsed.options.app || null,
           profile: parsed.options.profile || null,
+          sourceCommit: environment.SOURCE_COMMIT || null
         },
         environment
       });
@@ -157,13 +165,16 @@ async function closeCommandEvents(context) {
   } catch (error) { process.stderr.write("[cw] Command diagnostics cleanup failed: " + safeMessage(error) + "\n"); process.exitCode = 1; }
 }
 
-export async function runCli(argv = process.argv.slice(2), { cwd = process.cwd(), environment: baseEnvironment = process.env } = {}) {
+export async function runCli(
+  argv = process.argv.slice(2),
+  { cwd = process.cwd(), environment: baseEnvironment = process.env } = {}
+) {
   const startedAt = new Date().toISOString();
   const state = {
     operation: null,
     applicationDirectory: cwd,
     profile: null,
-    sourceCommit: null,
+    sourceCommit: baseEnvironment.SOURCE_COMMIT || null,
     activeJournalPath: null,
     activeOperationId: null,
     activeApplicationId: null
@@ -193,7 +204,7 @@ export async function runCli(argv = process.argv.slice(2), { cwd = process.cwd()
         return;
       }
       argv = normalized.args;
-      if (baseEnvironment.CW_RESULT_FILE && normalized.parsed.command !== "apps") {
+      if (baseEnvironment.CW_RESULT_FILE && !["apps", "packages", "workspaces"].includes(normalized.parsed.command)) {
         argv.push("--result-file", baseEnvironment.CW_RESULT_FILE);
       }
     }
@@ -204,7 +215,18 @@ export async function runCli(argv = process.argv.slice(2), { cwd = process.cwd()
       return;
     }
     if (parsed.command === "workspaces") {
-      await runWorkspacesCommand({ workspaceRoot: cwd });
+      const context = await createCommandEvents(parsed, cwd, baseEnvironment);
+      try {
+        const result = await runWorkspacesCommand({ parsed, workspaceRoot: cwd });
+        const status = Array.isArray(result) && result.length === 0 ? "failure" : "success";
+        await writeResult(baseEnvironment.CW_RESULT_FILE, { status, result });
+        await context.manager?.finalize({ status, result });
+      } catch (error) {
+        try { await context.manager?.finalize({ status: "failure", error }); } catch {}
+        throw error;
+      } finally {
+        await closeCommandEvents(context);
+      }
       return;
     }
     if (parsed.command === "validate") {
@@ -217,19 +239,40 @@ export async function runCli(argv = process.argv.slice(2), { cwd = process.cwd()
       const unsubscribe = context.events.subscribe(event => renderPlatformEvent(event, parsed.options.json));
       try {
         const result = await runValidationCommand({
+          mode: parsed.mode,
           options: parsed.options,
           workspaceRoot: cwd,
           environment,
           events: context.events
         });
-        await context.manager?.finalize({ status: "success", result });
+        const status = result.status === "failure" ? "failure" : "success";
+        await context.manager?.finalize({ status, result });
         await writeResult(parsed.options["result-file"], result);
-        outputValidationSummary(result, parsed.options.json);
+        if (parsed.mode === "plan") output(result, parsed.options.json);
+        else {
+          outputValidationSummary(result, parsed.options.json);
+          if (status === "failure") process.exitCode = 1;
+        }
       } catch (error) {
         try { try { await context.manager?.finalize({ status: "failure", error }); } catch {} } catch {}
         throw error;
       } finally {
         unsubscribe();
+        await closeCommandEvents(context);
+      }
+      return;
+    }
+    if (parsed.command === "packages") {
+      const context = await createCommandEvents(parsed, cwd, baseEnvironment);
+      try {
+        const result = await runPackagesCommand({ parsed, workspaceRoot: cwd });
+        const status = Array.isArray(result) && result.length === 0 ? "failure" : "success";
+        await writeResult(baseEnvironment.CW_RESULT_FILE, { status, result });
+        await context.manager?.finalize({ status, result });
+      } catch (error) {
+        try { await context.manager?.finalize({ status: "failure", error }); } catch {}
+        throw error;
+      } finally {
         await closeCommandEvents(context);
       }
       return;

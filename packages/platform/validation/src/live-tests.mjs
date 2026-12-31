@@ -1,0 +1,102 @@
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+
+import {
+  readApplicationManifest, resolveProfile, resolveWithin,
+  createOperationRequest, createOperationResult
+} from "@creator-workspace/platform-contracts";
+import { publishPlatformEvent } from "@creator-workspace/platform-foundation";
+
+async function runLiveTestsInternal(options = {}, lifecycle = {}) {
+  const {
+    applicationDirectory = process.cwd(), profile, environment = process.env,
+    sourceCommit = environment.SOURCE_COMMIT || null, operationId, events
+  } = options;
+  const request = createOperationRequest({
+    operation: "test:live",
+    applicationDirectory: path.resolve(applicationDirectory),
+    profile,
+    environment
+  });
+  const startedAt = new Date().toISOString();
+  const app = await readApplicationManifest(request.applicationDirectory);
+  const selected = resolveProfile(app.contract, profile);
+  const entry = app.contract.tests.live[selected.name];
+  if (!entry) throw new Error("Application does not declare live tests for " + profile + ".");
+  const appBaseUrlName = app.application.id.toUpperCase().replace(/-/g, "_") + "_APP_BASE_URL";
+  const baseUrl = environment.APP_BASE_URL || environment[appBaseUrlName];
+  if (typeof baseUrl !== "string" || !/^https:\/\//.test(baseUrl)) {
+    throw new Error(appBaseUrlName + " (or APP_BASE_URL) must be an HTTPS deployment URL. For deploy-and-verify, run cw workflow deploy --app " + app.application.id + " --profile " + profile + " so the URL returned by deployment is passed automatically.");
+  }
+  const modulePath = resolveWithin(app.root, entry, "Live test entry");
+  const safeNames = [
+    "PATH", "HOME", "SystemRoot", "TEMP", "TMP", "TMPDIR", "NODE_ENV",
+    "CI", "GITHUB_ACTIONS", "APP_BASE_URL", "CW_EXECUTION_PROFILE"
+  ];
+  const safeEnvironment = Object.fromEntries(
+    safeNames.filter(name => typeof environment[name] === "string").map(name => [name, environment[name]])
+  );
+  safeEnvironment.APP_BASE_URL = baseUrl;
+  await publishPlatformEvent(events, {
+    type: "operation.started",
+    source: "platform-validation",
+    operationId,
+    data: { operation: "test:live", applicationId: app.application.id, profile }
+  });
+  lifecycle.started = true;
+
+  // process.env is process-global, so live-test executions must remain sequential.
+  const previousEnvironment = { ...process.env };
+  for (const name of Object.keys(process.env)) delete process.env[name];
+  Object.assign(process.env, safeEnvironment);
+  let result;
+  try {
+    const module = await import(pathToFileURL(modulePath).href);
+    const run = module.runLiveTests || module.default;
+    if (typeof run !== "function") throw new Error("Live test module must export runLiveTests().");
+    result = await run(Object.freeze({
+      application: app.application, profile, baseUrl, sourceCommit, events
+    }));
+    if (result?.verified !== true) throw new Error("Live test module did not report verified: true.");
+  } finally {
+    for (const name of Object.keys(process.env)) delete process.env[name];
+    Object.assign(process.env, previousEnvironment);
+  }
+
+  const operationResult = createOperationResult({
+    operationId,
+    operation: "test:live",
+    application: app.application,
+    profile,
+    sourceCommit,
+    status: "success",
+    startedAt,
+    data: { live: result }
+  });
+  await publishPlatformEvent(events, {
+    type: "operation.completed",
+    source: "platform-validation",
+    operationId,
+    data: { operation: "test:live", applicationId: app.application.id, status: "success" }
+  });
+  return operationResult;
+}
+
+export async function runLiveTests(options = {}) {
+  const lifecycle = { started: false };
+  try {
+    return await runLiveTestsInternal(options, lifecycle);
+  } catch (error) {
+    if (lifecycle.started) {
+      try {
+        await publishPlatformEvent(options.events, {
+          type: "operation.failed",
+          source: "platform-validation",
+          operationId: options.operationId,
+          data: { operation: "test:live", message: error?.message || String(error) }
+        });
+      } catch {}
+    }
+    throw error;
+  }
+}

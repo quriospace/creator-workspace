@@ -34,23 +34,23 @@ For a new task or ChatGPT session:
 
 1. Read this file, the root README, the relevant package README and its public contracts.
 2. Inspect the current branch, PR, recent commits, existing tests and relevant workflow runs before editing.
-3. Identify the owning package and its declared validation groups before changing code.
+3. Identify the owning package and its declared validation checks before changing code.
 4. Make the smallest complete change, including tests and the authoritative documentation.
 5. Run focused package tests first, then the applicable root and package validation sequence.
 6. Record the exact commit SHA and validation evidence in the PR. Distinguish checks run locally from GitHub workflow checks and never infer a pass from an older commit.
 7. Prepare one consolidated task commit and update the PR description/checklist. Do not merge or perform Production operations without explicit approval.
 
-Use npm test for the root integration and architecture suite. Use npm run validate for the canonical local validation sequence: root tests followed by cw validate packages for every package's required must group. A direct cw validate packages invocation runs package validation only; the GitHub command workflow runs the requested cw command without adding an unrelated root-test prerequisite.
+Use npm test for the root integration and architecture suite. Use npm run validate for the canonical local validation sequence: root tests followed by cw validate workspaces across the registered workspace graph. A direct cw validate packages or cw validate apps invocation validates only the selected scope; the GitHub command workflow runs the requested cw command without adding an unrelated root-test prerequisite.
 
 ## Validation and operations
 
-Package validation is manual and author-selected. Every package must explicitly declare `creatorWorkspaceValidation` with a non-empty `must` group; the registry does not infer checks from npm scripts. There are no automatic package-validation triggers on PR commits or pushes to `main`. Authors choose the `cw validate packages` group and scope. See [CLI reference](docs/CLI.md), [testing governance](governance/TESTING.md) and [GitHub Actions operations](governance/GITHUB_WORKFLOW.md).
+Validation is explicit and author-invoked. Package, app and workspace contracts are validated automatically in their respective scopes. A required unit-test check is inferred from `scripts.test`; do not duplicate it in `creatorWorkspaceValidation.checks`. Optional owner-declared scripts use flat check entries with a `required` flag and optional tags. Required checks run by default; non-required checks require a matching tag or `--all`. There are no automatic validation triggers on PR commits or pushes to `main`. See [CLI reference](docs/CLI.md), [testing governance](governance/TESTING.md) and [GitHub Actions operations](docs/GITHUB_WORKFLOWS.md).
 
-The single `.github/workflows/cw-command.yml` workflow supports PR comments and direct workflow dispatch. It checks out the exact requested revision, selects Development or Production, installs the declared npm workspace dependency graph and invokes the CLI. The CLI owns command parsing, application resolution, validation and operation execution.
+The `.github/workflows/run-command.yml` entry point handles PR comments and manual dispatch, routing `cw ...` and declared `npm run ...` commands to separate reusable workflows. The reusable workflow definitions and composite actions are loaded from trusted `main`; the caller's exact source revision is checked out separately for execution. See [GitHub workflow operations](docs/GITHUB_WORKFLOWS.md) for the trigger, permission, preparation and reporting contract.
 
 ## Security
 
-Dependency installation and command preparation must not receive deployment credentials. Secrets are scoped to the CLI execution step. Preview and Production resources and credentials must remain isolated. Production is available only through a direct workflow dispatch from `main` and the protected Production GitHub Environment. The workflow does not add PR author, validation or freshness gates; Development/Production GitHub Environments are the security boundary. Migration validation, status and planning are explicit CLI operations; apply is always explicit and never runs automatically. The migration engine is profile- and GitHub-independent; adapters supply connection configuration and enforce their own environment policy.
+Dependency installation and workspace preparation must not receive deployment credentials. PR-comment resolution validates the commenter and rejects fork PRs before checkout. CW deployment credentials are explicitly mapped only to the CLI execution step after the selected GitHub Environment is approved; PR-controlled code can access those credentials, so Environment approval is a credential-release boundary, not a sandbox. Production is available only through manual dispatch from `main` and the protected Production Environment. The npm reusable workflow has no deployment credentials or GitHub Environment. Migration validate, status, plan and apply are explicit operations; apply is never run automatically. The migration engine is profile-independent; adapters own connection and environment policy.
 
 ## Commit discipline
 
