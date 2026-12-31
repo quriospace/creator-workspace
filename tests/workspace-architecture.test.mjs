@@ -50,10 +50,10 @@ async function runtimeDependencies(application, records) {
 test("platform package dependencies preserve the workspace's one-way architecture", async () => {
   const records = await packageRecords();
   const byName = new Map(records.map(record => [record.manifest.name, record.manifest]));
+  assert.equal(byName.has("@creator-workspace/platform-testing"), false, "live-test execution belongs to platform-validation");
   const dependencies = name => Object.keys(byName.get(name)?.dependencies || {});
   const forbiddenForRegistry = [
     "@creator-workspace/platform-build",
-    "@creator-workspace/platform-testing",
     "@creator-workspace/platform-validation",
     "@creator-workspace/platform-deployment",
     "@creator-workspace/platform-migrations",
@@ -74,9 +74,10 @@ test("platform package dependencies preserve the workspace's one-way architectur
   }
   assert.ok(!orchestrationDependencies.includes("@creator-workspace/platform-cli"));
   const validationDependencies = dependencies("@creator-workspace/platform-validation");
-  for (const required of ["@creator-workspace/platform-registry", "@creator-workspace/platform-build", "@creator-workspace/platform-testing", "@creator-workspace/platform-foundation"]) {
+  for (const required of ["@creator-workspace/platform-registry", "@creator-workspace/platform-contracts", "@creator-workspace/platform-build", "@creator-workspace/platform-foundation"]) {
     assert.ok(validationDependencies.includes(required), "validation must depend on " + required);
   }
+  assert.ok(!validationDependencies.includes("@creator-workspace/platform-testing"), "validation must own live-test execution");
   for (const forbidden of ["@creator-workspace/platform-orchestration", "@creator-workspace/platform-cli"]) {
     assert.ok(!validationDependencies.includes(forbidden), "validation must not depend on " + forbidden);
   }
@@ -84,7 +85,6 @@ test("platform package dependencies preserve the workspace's one-way architectur
 
   for (const packageName of [
     "@creator-workspace/platform-build",
-    "@creator-workspace/platform-testing",
     "@creator-workspace/platform-deployment",
     "@creator-workspace/platform-migrations"
   ]) {
@@ -129,7 +129,6 @@ test("application runtime dependency graphs include only the providers each app 
     "@creator-workspace/platform-registry",
     "@creator-workspace/platform-orchestration",
     "@creator-workspace/platform-build",
-    "@creator-workspace/platform-testing",
     "@creator-workspace/platform-deployment",
     "@creator-workspace/platform-migrations",
     "@creator-workspace/platform-cli"

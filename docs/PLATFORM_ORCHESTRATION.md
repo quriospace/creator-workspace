@@ -4,7 +4,7 @@
 
 - **Registry** discovers workspaces, packages and applications, validates identity and ownership, and resolves selectors. It returns raw package manifests and does not interpret validation declarations.
 - **Platform validation** is the only validation policy and coordination layer. It validates declarations, infers conventional unit tests, plans and selects checks, dispatches executors, and aggregates events/results.
-- **Execution adapters** retain mechanics. Script checks use npm; native executors call the build and live-test adapters. Deployment and migration packages remain operational executors, not validation policy owners.
+- **Validation execution** runs declared npm scripts and profile-specific live-test modules directly. It delegates application build checks to platform-build; deployment and migration packages remain operational executors, not validation policy owners.
 - **Workflow orchestration** coordinates named lifecycle stages only. It delegates each validation stage to platform validation.
 - **CLI** parses commands and delegates to validation or workflow orchestration.
 - **GitHub Actions** selects the source revision and environment, installs dependencies, and invokes the CLI. It does not duplicate validation policy.

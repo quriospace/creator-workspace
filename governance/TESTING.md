@@ -12,7 +12,7 @@ All package, application and workspace validation is coordinated by `@creator-wo
 - Every validation script receives the same allowlisted environment, independent of required/optional status. Npm user and global config are isolated from runner configuration.
 - Workspace-owned script checks are intentionally unsupported: workspaces own graph and application-root configuration, while package and app owners declare executable checks. Workspace validation composes workspace, package and app validation.
 - Script/native check failures are isolated per owner; independent checks continue, and any failure keeps the aggregate result failed. Plans share declaration selection and native application check definitions with execution, including declaration errors.
-- Platform validation dispatches script, build and live-test executors and owns check events and aggregate results.
+- Platform validation executes script checks and profile-specific live-test modules directly, delegates build checks to platform-build, and owns check events and aggregate results. There is no separate platform-testing package.
 - Workflow orchestration sequences operational stages; it does not own validation rules or check execution.
 
 ## Workflow validation

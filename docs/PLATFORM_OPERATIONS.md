@@ -8,7 +8,7 @@ packages own reusable operation contracts and execution.
 
 - **Registry** discovers and validates workspace registrations, the transitive workspace graph, application/package manifests and package dependency relationships. It resolves application selectors and selects validation targets.
 - **Workspaces** materializes registered workspace sources through Git, verifies the resulting graph and prepares each workspace's dependencies independently.
-- **Operation packages** implement build, test, live-test, deployment and migration behavior.
+- **Operation packages** implement build, deployment and migration behavior. Platform validation owns script and live-test execution.
 - **Orchestration** coordinates named application workflows and package validation. It owns
   canonical operation order and aggregate results.
 - **CLI** is the public command adapter. It parses commands, loads environment files, resolves
@@ -44,7 +44,7 @@ Environment; it contains no usable credentials. Set both `SUPABASE_URL` and `IDE
 to the same Supabase project URL: the data provider reads the former, while the Identity Hub Worker
 reads the latter.
 
-Live-test modules currently run in-process with a temporarily restricted `process.env`. Because environment variables are process-global, live-test executions must remain sequential; the validation runner currently satisfies this assumption. Do not run multiple live-test adapters concurrently in one process. Moving live tests to isolated subprocesses is the appropriate follow-up before introducing concurrent execution.
+Platform validation loads live-test modules in-process with a temporarily restricted `process.env`. Because environment variables are process-global, live validation must remain sequential. Do not run concurrent live checks in one process; isolated subprocess execution is the appropriate prerequisite before introducing concurrency.
 
 The CLI loads `.env` by default or a selected file with `--env-file`. Preview deployment commands
 explicitly select `.env.preview`. Shell variables take precedence over file values. Environment

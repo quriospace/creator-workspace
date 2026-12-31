@@ -14,7 +14,7 @@ export async function runLiveValidation({ applicationId, ...options } = {}) {
   return operationResult("test:live", result);
 }
 
-export async function runValidationStage({ applicationId, workspaceRoot, environment = process.env, events, operationId, profile, runner } = {}) {
-  const result = await runValidation({ scope: "apps", workspaceRoot, appId: applicationId, environment, events, phase: "pre", profile, runner });
+export async function runValidationStage({ applicationId, workspaceRoot, environment = process.env, events, operationId, profile, sourceCommit, runner } = {}) {
+  const result = await runValidation({ scope: "apps", workspaceRoot, appId: applicationId, environment, events, phase: "pre", profile, sourceCommit, runner });
   return Object.freeze({ operation: "validation:pre", status: result.status === "failure" ? "failure" : "success", operationId, startedAt: new Date().toISOString(), completedAt: new Date().toISOString(), data: { validation: result } });
 }

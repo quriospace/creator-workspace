@@ -7,7 +7,7 @@ import {
 } from "@creator-workspace/platform-registry";
 import { publishPlatformEvent, runPlatformCommand } from "@creator-workspace/platform-foundation";
 import { buildApplication } from "@creator-workspace/platform-build";
-import { runLiveTests } from "@creator-workspace/platform-testing";
+import { runLiveTests } from "./live-tests.mjs";
 
 const ID = /^[a-z][a-z0-9-]*$/;
 const PHASES = new Set(["pre", "live"]);
@@ -92,7 +92,7 @@ async function runNativeCheck({ owner, check, execute, events, results, scope })
   await publishPlatformEvent(events, { type: "validation.check.started", source: "platform-validation", data: context });
   try {
     const result = await execute();
-    await recordResult(results, { ...context, status: "passed", ...(result?.data ? { data: result.data } : {}) }, events);
+    await recordResult(results, { ...context, status: "passed", ...(result?.sourceCommit ? { sourceCommit: result.sourceCommit } : {}), ...(result?.data ? { data: result.data } : {}) }, events);
   } catch (error) {
     await recordResult(results, { ...context, status: "failed", diagnostic: error?.message || String(error) }, events);
   }
@@ -124,7 +124,7 @@ async function validatePackageScope({ workspace, packageId, tags = [], all = fal
   return { scope: "packages", workspace: workspace.name, selected: selected.map(item => item.id), ...summarize(results) };
 }
 
-async function validateAppScope({ workspace, appId, tags = [], all = false, phase = "pre", includeBuild = true, profile, environment = process.env, npmCommand = "npm", runner, platform = process.platform, events } = {}) {
+async function validateAppScope({ workspace, appId, tags = [], all = false, phase = "pre", includeBuild = true, profile, sourceCommit, environment = process.env, npmCommand = "npm", runner, platform = process.platform, events } = {}) {
   const available = await discoverApplications({ workspace });
   const selected = appId ? [await resolveApplication({ workspace, selector: appId })] : available;
   if (appId && !selected.length) throw new Error("No applications were discovered in workspace " + workspace.name + ".");
@@ -135,9 +135,9 @@ async function validateAppScope({ workspace, appId, tags = [], all = false, phas
       if (check.executor === "contract") {
         await recordResult(results, { scope: "apps", ownerId: owner.id, ownerPath: owner.relative, checkId: check.id, executor: check.executor, phase, required: true, status: "passed" }, events);
       } else if (check.executor === "build") {
-        await runNativeCheck({ owner, check, events, results, scope: "apps", execute: () => buildApplication({ applicationDirectory: app.root, environment, sourceCommit: environment.SOURCE_COMMIT || null, runner, events }) });
+        await runNativeCheck({ owner, check, events, results, scope: "apps", execute: () => buildApplication({ applicationDirectory: app.root, environment, sourceCommit: sourceCommit ?? environment.SOURCE_COMMIT ?? null, runner, events }) });
       } else if (check.executor === "live") {
-        await runNativeCheck({ owner, check, events, results, scope: "apps", execute: () => runLiveTests({ applicationDirectory: app.root, profile, environment, operationId: undefined, events }) });
+        await runNativeCheck({ owner, check, events, results, scope: "apps", execute: () => runLiveTests({ applicationDirectory: app.root, profile, environment, sourceCommit: sourceCommit ?? environment.SOURCE_COMMIT ?? null, events }) });
       }
     }
     if (phase !== "pre") continue;
@@ -213,14 +213,14 @@ export async function createValidationPlan({ scope = "workspaces", workspaceRoot
 
 export async function runValidation({
   scope = "packages", workspaceRoot = process.cwd(), workspaceId, packageId, appId,
-  tags = [], all = false, phase = "pre", includeBuild = true, profile,
+  tags = [], all = false, phase = "pre", includeBuild = true, profile, sourceCommit,
   environment = process.env, npmCommand = "npm", runner, platform = process.platform, events
 } = {}) {
   if (!["packages", "apps", "workspaces"].includes(scope)) throw new Error("Validation scope must be packages, apps or workspaces.");
   if (!PHASES.has(phase)) throw new Error("Validation phase must be pre or live.");
   if (phase === "live" && !profile) throw new Error("Live validation requires an explicit preview or production profile.");
   if (phase === "live" && scope === "packages") throw new Error("Live validation is supported only for apps or workspaces.");
-  const options = { tags, all, phase, includeBuild, profile, environment, npmCommand, runner, platform, events };
+  const options = { tags, all, phase, includeBuild, profile, sourceCommit, environment, npmCommand, runner, platform, events };
   if (scope === "workspaces") {
     const workspaces = await discoverWorkspaces({ workspaceRoot });
     const selected = workspaceId ? [await resolveWorkspace({ workspaceRoot, selector: workspaceId, workspaces })] : workspaces;
