@@ -153,6 +153,7 @@ test("workspace validation runs only root tests and platform workspace validatio
   assert.deepEqual(steps.map(step => step.id), ["root-tests", "workspace-validation"]);
   assert.deepEqual(steps[0].args, ["test"]);
   assert.equal(steps[0].environment.NODE_ENV, "test");
+  assert.equal(steps[0].environment.CW_SKIP_DEFAULT_ENV_FILE, undefined);
   assert.equal(steps[0].environment.CLOUDFLARE_API_TOKEN, undefined);
   assert.equal(steps[0].environment.CW_EXECUTION_PROFILE, undefined);
   assert.deepEqual(steps[1].args, ["run", "cw:validate", "--", "--output-dir", ".output"]);

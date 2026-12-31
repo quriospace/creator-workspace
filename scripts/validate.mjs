@@ -12,11 +12,8 @@ export function createValidationSteps(environment = process.env, {
   outputDirectory = process.env.CW_OUTPUT_DIR || ".output",
   platform = process.platform
 } = {}) {
-  const safeEnvironment = {
-    ...createTestEnvironment(environment),
-    CW_OUTPUT_DIR: outputDirectory,
-    CW_SKIP_DEFAULT_ENV_FILE: "1"
-  };
+  const safeEnvironment = { ...createTestEnvironment(environment), CW_OUTPUT_DIR: outputDirectory };
+  const validationEnvironment = { ...safeEnvironment, CW_SKIP_DEFAULT_ENV_FILE: "1" };
   const npm = npmExecutable(platform);
   return [
     {
@@ -36,7 +33,7 @@ export function createValidationSteps(environment = process.env, {
       label: "Validate all registered workspaces, packages and applications",
       command: npm,
       args: ["run", "cw:validate", "--", "--output-dir", outputDirectory],
-      environment: safeEnvironment,
+      environment: validationEnvironment,
       shell: platform === "win32",
       observability: true
     }
