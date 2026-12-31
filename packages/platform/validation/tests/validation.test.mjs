@@ -87,6 +87,8 @@ test("application validation plans contain only executable pre and live checks",
   );
   assert.deepEqual(execution.results.map(check => check.status), ["passed", "passed"]);
   assert.deepEqual(execution.selected, ["idea-garden"]);
+  assert.deepEqual(execution.inventory.applications.selected.map(item => item.id), ["idea-garden"]);
+  assert.equal(execution.inventory.checks.executed.length, 2);
   const executionOrder = [];
   const orderedExecution = await runValidation({
     scope: "apps", workspaceRoot, appId: "idea-garden", phase: "pre",
@@ -136,6 +138,12 @@ test("package validation excludes packages without explicit opt-in", async () =>
     const plan = await createValidationPlan({ scope: "packages", workspaceRoot: root });
     assert.deepEqual(plan.checks.map(check => check.checkId), ["unit-tests"]);
     assert.equal(plan.checks[0].ownerId, "@fixture/opted-in");
+    assert.deepEqual(plan.inventory.packages.discovered.map(item => item.id), [
+      "@fixture/opted-in", "@fixture/ordinary"
+    ]);
+    assert.deepEqual(plan.inventory.packages.eligible.map(item => item.id), ["@fixture/opted-in"]);
+    assert.deepEqual(plan.inventory.packages.excluded.map(item => item.id), ["@fixture/ordinary"]);
+    assert.match(plan.inventory.packages.excluded[0].reason, /not opted in/);
 
     const calls = [];
     const result = await runValidation({
@@ -149,6 +157,9 @@ test("package validation excludes packages without explicit opt-in", async () =>
     });
     assert.deepEqual(result.selected, ["@fixture/opted-in"]);
     assert.deepEqual(result.results.map(check => check.ownerId), ["@fixture/opted-in"]);
+    assert.equal(result.inventory.checks.planned.length, 1);
+    assert.equal(result.inventory.checks.executed.length, 1);
+    assert.equal(result.inventory.packages.excluded[0].id, "@fixture/ordinary");
     assert.equal(calls.length, 1);
     assert.equal(calls[0], path.join(root, "packages", "opted-in"));
 
@@ -159,6 +170,9 @@ test("package validation excludes packages without explicit opt-in", async () =>
     });
     assert.equal(targetedPlan.checks.length, 1);
     assert.equal(targetedPlan.checks[0].status, "skipped");
+    assert.deepEqual(targetedPlan.inventory.packages.selected.map(item => item.id), ["@fixture/ordinary"]);
+    assert.deepEqual(targetedPlan.inventory.packages.excluded.map(item => item.id), ["@fixture/ordinary"]);
+    assert.equal(targetedPlan.inventory.checks.executed.length, 0);
     assert.equal(targetedPlan.checks[0].checkId, "validation-opt-in");
 
     let targetedCalls = 0;

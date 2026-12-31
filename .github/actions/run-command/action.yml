@@ -1,0 +1,40 @@
+name: Run Creator Workspace or npm command
+description: Execute either supported command family through one trusted runner.
+inputs:
+  command-type:
+    required: true
+    description: Resolved command family (cw or npm).
+  command:
+    required: true
+    description: Complete CW command or validated npm script name.
+  working-directory:
+    required: true
+    description: Prepared caller workspace root.
+  cli-path:
+    required: false
+    description: Absolute path to the bootstrapped CW CLI.
+  result-file:
+    required: true
+    description: Canonical command result path used by the report.
+outputs:
+  prepare-outcome:
+    description: Preparation outcome.
+    value: ${{ steps.run.outputs['prepare-outcome'] }}
+  execute-outcome:
+    description: Execution outcome.
+    value: ${{ steps.run.outputs['execute-outcome'] }}
+  diagnostics-outcome:
+    description: Diagnostics verification outcome.
+    value: ${{ steps.run.outputs['diagnostics-outcome'] }}
+runs:
+  using: composite
+  steps:
+    - id: run
+      shell: bash
+      env:
+        COMMAND_TYPE: ${{ inputs.command-type }}
+        COMMAND: ${{ inputs.command }}
+        WORKING_DIRECTORY: ${{ inputs.working-directory }}
+        CLI_PATH: ${{ inputs.cli-path }}
+        RESULT_FILE: ${{ inputs.result-file }}
+      run: node "${{ github.action_path }}/index.mjs"

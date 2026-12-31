@@ -14,23 +14,72 @@ export function output(value, json = false) {
 export function outputValidationSummary(result, json = false) {
   const summary = {
     scope: result.scope || "packages",
+    phase: result.phase || "pre",
     status: result.status || "success",
     counts: result.counts || { passed: 0, failed: 0, blocked: 0, skipped: 0 },
     ...(result.selectedWorkspaces ? { selectedWorkspaces: result.selectedWorkspaces } : {}),
     ...(result.selected ? { selected: result.selected } : {}),
-    results: (result.results || []).map(item => ({
-      scope: item.scope,
-      ownerId: item.ownerId,
-      checkId: item.checkId,
-      status: item.status,
-      ...(item.diagnostic ? { diagnostic: item.diagnostic } : {})
-    }))
+    inventory: result.inventory || null,
+    results: (result.results || []).map(item => Object.fromEntries([
+      "scope", "workspaceId", "ownerId", "ownerPath", "checkId", "executor",
+      "script", "required", "tags", "phase", "status", "reason", "diagnostic",
+      "exitCode", "signal", "startedAt", "completedAt", "durationMs", "sourceCommit", "data"
+    ].filter(key => item[key] !== undefined).map(key => [key, item[key]])))
   };
   if (json) return output(summary, true);
+
   const counts = summary.counts;
   process.stdout.write(summary.scope + " validation " + summary.status + ": " +
     counts.passed + " passed, " + counts.failed + " failed, " +
-    counts.blocked + " blocked, " + counts.skipped + " skipped.\\n");
+    counts.blocked + " blocked, " + counts.skipped + " skipped.\n");
+
+  const inventory = summary.inventory;
+  if (inventory) {
+    const workspaces = inventory.workspaces || {};
+    const packages = inventory.packages || {};
+    const applications = inventory.applications || {};
+    const checks = inventory.checks || {};
+    process.stdout.write("Inventory: " +
+      (workspaces.discovered || []).length + " workspaces discovered, " +
+      (packages.discovered || []).length + " packages discovered, " +
+      (applications.discovered || []).length + " applications discovered.\n");
+    for (const item of workspaces.selected || []) {
+      process.stdout.write("  WORKSPACE " + item.id + " (" + item.path + ")\n");
+    }
+    for (const item of packages.selected || []) {
+      process.stdout.write("  PACKAGE " + item.id + " (" + item.path + ") — " +
+        (item.optedIn ? "eligible" : "excluded: not opted in") + "\n");
+    }
+    for (const item of applications.selected || []) {
+      process.stdout.write("  APPLICATION " + item.id + " (" + item.path + ") — eligible\n");
+    }
+    for (const item of checks.planned || []) {
+      const executor = item.executor || item.status || "unresolved";
+      const script = item.script ? " (" + item.script + ")" : "";
+      const ownerPath = item.ownerPath ? " [" + item.ownerPath + "]" : "";
+      const required = item.required === undefined ? "" : item.required ? " required" : " optional";
+      const tags = item.tags?.length ? " tags=" + item.tags.join(",") : "";
+      process.stdout.write("  PLAN " + item.ownerId + ownerPath + " / " + item.checkId +
+        " — " + executor + script + required + tags + "\n");
+    }
+    process.stdout.write("Checks: " + (checks.planned || []).length + " planned, " +
+      (checks.executed || []).length + " executed.\n");
+    for (const item of packages.excluded || []) {
+      process.stdout.write("  EXCLUDED " + item.id + " — " + item.reason + "\n");
+    }
+  }
+
+  for (const item of summary.results) {
+    const marker = item.status === "passed" ? "PASS" :
+      item.status === "failed" ? "FAIL" :
+      item.status === "blocked" ? "BLOCKED" : "SKIP";
+    const ownerPath = item.ownerPath ? " [" + item.ownerPath + "]" : "";
+    const timing = item.durationMs === undefined ? "" : " (" + item.durationMs + " ms)";
+    const exitCode = item.exitCode === undefined ? "" : " exit=" + item.exitCode;
+    const detail = item.diagnostic || item.reason;
+    process.stdout.write(marker + " " + item.ownerId + ownerPath + " / " + item.checkId +
+      exitCode + timing + (detail ? " — " + detail : "") + "\n");
+  }
 }
 
 export function outputOperationSummary(result, json = false) {
