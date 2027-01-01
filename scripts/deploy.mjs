@@ -1,4 +1,4 @@
-import { isDirectExecution, parseShortcutOptions, runSteps } from "./runner.mjs";
+import { isDirectExecution, parseShortcutOptions, runSteps } from "./steps-runner.mjs";
 
 const APP_NAMES = Object.freeze({ "idea-garden": "Idea Garden", "identity-hub": "Identity Hub" });
 
