@@ -50,7 +50,7 @@ export function outputValidationSummary(result, json = false) {
       process.stdout.write("  PACKAGE " + item.id + " (" + item.path + ")\n");
     }
     for (const item of applications.selected || []) {
-      process.stdout.write("  APPLICATION " + item.id + " (" + item.path + ") — eligible\n");
+      process.stdout.write("  APPLICATION " + item.id + " (" + item.path + ")\n");
     }
     for (const item of checks.planned || []) {
       const executor = item.executor || item.status || "unresolved";
