@@ -72,36 +72,3 @@ test("command success is independent of diagnostic verification", async () => {
   }
 });
 
-test("validation command reports require and summarize the structured validation result", async () => {
-  const directory = await mkdtemp(path.join(os.tmpdir(), "cw-validation-report-"));
-  const resultFile = path.join(directory, "result.json");
-  try {
-    await writeFile(resultFile, JSON.stringify({
-      scope: "packages",
-      phase: "pre",
-      status: "success",
-      counts: { passed: 4, failed: 0, blocked: 0, skipped: 0 },
-      results: [],
-      inventory: {
-        workspaces: { discovered: [], selected: [] },
-        packages: { discovered: [{ id: "pkg" }], selected: [{ id: "pkg" }] },
-        applications: { discovered: [], selected: [] },
-        checks: { planned: [{ id: "unit-tests" }], executed: [{ id: "unit-tests" }] }
-      }
-    }));
-    const report = await createCommandReport({
-      COMMAND_TYPE: "cw",
-      COMMAND_TEXT: "cw validate packages",
-      PREPARE_OUTCOME: "success",
-      EXECUTE_OUTCOME: "success",
-      DIAGNOSTICS_OUTCOME: "success",
-      RESULT_FILE: resultFile
-    });
-    assert.equal(report.success, true);
-    assert.ok(report.lines.some(line => line.includes("Validation scope: packages")));
-    assert.ok(report.lines.some(line => line.includes("1 packages")));
-  } finally {
-    await rm(directory, { recursive: true, force: true });
-  }
-});
-

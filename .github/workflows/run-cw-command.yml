@@ -144,7 +144,6 @@ jobs:
         if: always()
         uses: quriospace/creator-workspace/.github/actions/create-report@main
         with:
-          command-type: cw
           report-file: ${{ runner.temp }}/cw-command-report.json
           sha: ${{ needs.resolve.outputs.sha }}
           workflow-run-url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

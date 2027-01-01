@@ -1,25 +1,49 @@
-import { appendFile, writeFile } from "node:fs/promises";
+import { appendFile, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { createCommandReport as createCanonicalCommandReport } from "./create-command-report.mjs";
-import { createValidationCommandReport } from "./create-validation-command-report.mjs";
 
-export async function createCommandReport(environment = process.env) {
-  const isValidation = environment.COMMAND_TYPE === "cw" && /^cw\s+validate(?:\s|$)/.test(environment.COMMAND_TEXT || "");
-  const report = isValidation
-    ? await createValidationCommandReport(environment)
-    : await createCanonicalCommandReport(environment);
-  if (!report || typeof report !== "object" || Array.isArray(report) ||
-      typeof report.title !== "string" || !report.title.trim() ||
-      typeof report.success !== "boolean" ||
-      !Array.isArray(report.lines) || report.lines.some(line => typeof line !== "string")) {
+function validResult(value, command) {
+  return value !== null && typeof value === "object" && !Array.isArray(value) &&
+    value.schemaVersion === 1 &&
+    value.command === command &&
+    ["success", "failure"].includes(value.status) &&
+    Array.isArray(value.summary) &&
+    value.summary.every(line => typeof line === "string");
+}
+
+async function readResult(file, command) {
+  try {
+    const value = JSON.parse(await readFile(file, "utf8"));
+    return validResult(value, command)
+      ? { value, error: null }
+      : { value: null, error: "structured result does not match the command-result contract" };
+  } catch (error) {
     return {
-      title: "Command report",
-      success: false,
-      lines: ["Report data does not match the required command report contract."]
+      value: null,
+      error: error?.code === "ENOENT" ? "structured result is missing" : "structured result is not valid JSON"
     };
   }
-  return report;
+}
+
+export async function createCommandReport(environment = process.env) {
+  const command = environment.COMMAND_TEXT || "";
+  const prepare = environment.PREPARE_OUTCOME || "unknown";
+  const execute = environment.EXECUTE_OUTCOME || "unknown";
+  const diagnostics = environment.DIAGNOSTICS_OUTCOME;
+  const { value, error } = await readResult(environment.RESULT_FILE, command);
+  const success = prepare === "success" && execute === "success" && value?.status === "success";
+  const lines = [
+    "Command: " + (command || "(missing)"),
+    "Revision: " + (environment.SHA || "(unknown)"),
+    "Command result: " + (success ? "success" : "failure"),
+    "Preparation: " + prepare,
+    "Execution: " + execute
+  ];
+  if (diagnostics) lines.push("Diagnostics verification: " + diagnostics);
+  if (error) lines.push("Structured result: " + error);
+  if (value) lines.push(...value.summary);
+  if (environment.WORKFLOW_RUN_URL) lines.push("Workflow run: " + environment.WORKFLOW_RUN_URL);
+  return { title: "Command", success, lines };
 }
 
 async function main() {

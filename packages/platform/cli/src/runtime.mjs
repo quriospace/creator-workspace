@@ -84,9 +84,23 @@ export function outputOperationSummary(result, json = false) {
   if (result.workflow) {
     process.stdout.write((result.dryRun ? "DRY RUN " : "") +
       result.workflow + " workflow" + profile + ": " + result.status + "\n");
+    const urls = new Set();
+    function collectUrls(value, depth = 0) {
+      if (!value || typeof value !== "object" || depth > 8) return;
+      for (const [key, child] of Object.entries(value)) {
+        if (key === "url" && typeof child === "string") {
+          try {
+            const url = new URL(child);
+            if (url.protocol === "https:" && !url.username && !url.password) urls.add(url.href);
+          } catch {}
+        } else if (child && typeof child === "object") collectUrls(child, depth + 1);
+      }
+    }
+    collectUrls(result);
     for (const item of result.results || []) {
       process.stdout.write("  " + (item.result?.status === "success" ? "PASS " : "FAIL ") + item.operation + "\n");
     }
+    for (const url of urls) process.stdout.write("  Deployment URL: " + url + "\n");
     if (result.dryRun) {
       process.stdout.write("  SKIP live verification (no deployment was uploaded)\n");
       process.stdout.write("  No Worker upload or secret writes were performed.\n");

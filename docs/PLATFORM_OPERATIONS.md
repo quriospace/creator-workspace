@@ -157,9 +157,11 @@ Root operational scripts are kept directly under `scripts/` without nested helpe
 root declares `@creator-workspace/platform-cli` as a workspace dependency; npm exposes the package's
 `cw` bin command on the root script PATH. The small root scripts sequence root tests or pin Preview
 deployment arguments. The flat `scripts/runner.mjs` retains the useful outer runner
-responsibilities: redacted step logs, continue-after-failure behavior, a structured summary, and
-inspection of only the CLI observability runs created by the current invocation. The platform CLI
-remains responsible for command parsing, operation orchestration, redaction and journaling.
+responsibilities: redacted step logs, continue-after-failure behavior, one machine-readable summary
+and inspection of only the CLI observability runs created by the current invocation. The validation
+shortcut does not create a second Markdown report; `.output/workspace-runs/<run>/summary.json` is the
+single top-level local run record. The platform CLI remains responsible for command parsing,
+operation orchestration, redaction and journaling.
 
 ```sh
 npm run clean

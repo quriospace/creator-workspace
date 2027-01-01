@@ -40,47 +40,6 @@ export function createValidationSteps(environment = process.env, {
   ];
 }
 
-function renderWorkspaceReport(summary) {
-  const counts = summary.counts || {};
-  const lines = [
-    "# Creator Workspace validation report",
-    "",
-    "**Result:** " + summary.status.toUpperCase(),
-    "",
-    "| Passed | Failed | Blocked | Skipped |",
-    "| ---: | ---: | ---: | ---: |",
-    "| " + (counts.passed || 0) + " | " + (counts.failed || 0) + " | " + (counts.blocked || 0) + " | " + (counts.skipped || 0) + " |",
-    "",
-    "| Status | Command | Details |",
-    "| --- | --- | --- |"
-  ];
-  for (const step of summary.steps || []) {
-    const status = step.status === "passed" ? "PASS" :
-      step.status === "failed" ? "FAIL" :
-      step.status === "blocked" ? "BLOCKED" : "SKIPPED";
-    const details = (step.reason || step.diagnostic || (step.failureTail || "").split("\n").at(-1) || "Completed")
-      .replaceAll("|", "\\|")
-      .replaceAll("\n", " ");
-    lines.push("| " + status + " | " + step.label.replaceAll("|", "\\|") + " | " + details + " |");
-  }
-  lines.push("", "Started: " + summary.startedAt, "Completed: " + summary.completedAt, "");
-  lines.push("Machine-readable details: summary.json", "");
-  const runs = (summary.steps || []).flatMap(step =>
-    (step.observabilityRuns || []).map(run => ({ step: step.label, ...run }))
-  );
-  if (runs.length) {
-    lines.push("## Detailed platform output", "");
-    for (const run of runs) {
-      lines.push("- " + run.step + ": " + run.path + " (" + run.status + ")");
-      for (const file of run.files || []) {
-        lines.push("  - " + file.path + " — " + file.purpose);
-      }
-    }
-    lines.push("");
-  }
-  return lines.join("\n");
-}
-
 export function parseValidationOptions(argv) {
   const options = parseShortcutOptions(argv);
   if (options.envFile || options.envFileIfPresent) {
@@ -111,11 +70,7 @@ export async function runValidation(options = {}) {
     ...(options.stdout ? { stdout: options.stdout } : {}),
     ...(options.stderr ? { stderr: options.stderr } : {})
   });
-  const reportFile = path.join(path.dirname(result.summaryFile), "workspace-report.md");
-  const { writeFile } = await import("node:fs/promises");
-  await writeFile(reportFile, renderWorkspaceReport(result.summary) + "\n", { mode: 0o600 });
-  process.stdout.write("\nWorkspace report: " + path.relative(workspaceRoot, reportFile).split(path.sep).join("/") + "\n");
-  return { ...result, reportFile };
+  return result;
 }
 
 if (isDirectExecution(import.meta.url)) {

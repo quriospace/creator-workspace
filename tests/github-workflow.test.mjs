@@ -82,197 +82,65 @@ test("pinned workspace commits reachable only from non-default branches are fetc
   }
 });
 
-test("one report contract describes both commands without a separate output artifact", async () => {
+test("GitHub renders the same command-owned summary for CW and npm", async () => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "canonical-command-report-"));
   const resultFile = path.join(directory, "result.json");
   try {
-    await writeFile(resultFile, JSON.stringify({
-      scope: "packages",
-      phase: "pre",
-      status: "success",
-      counts: { passed: 3, failed: 0, blocked: 0, skipped: 0 },
-      results: [],
-      inventory: {
-        workspaces: { discovered: [{ id: "workspace" }], selected: [{ id: "workspace" }] },
-        packages: {
-          discovered: [{ id: "a" }, { id: "b" }],
-          selected: [{ id: "a" }]
-        },
-        applications: { discovered: [], selected: [] },
-        checks: { planned: [{ id: "check" }], executed: [{ id: "check" }] }
-      }
-    }));
-    const report = await createCommandReport({
-      COMMAND_TYPE: "cw",
-      COMMAND_TEXT: "cw validate packages",
-      SHA: "revision",
-      RESULT_FILE: resultFile,
-      PREPARE_OUTCOME: "success",
-      EXECUTE_OUTCOME: "success",
-      DIAGNOSTICS_OUTCOME: "success",
-    });
-    assert.equal(report.success, true);
-    assert.ok(report.lines.some(line => line.includes("2 packages")));
-    assert.ok(report.lines.some(line => line.includes("Selected targets: 1 packages")));
-    assert.equal(report.lines.some(line => /eligible|excluded/i.test(line)), false);
-    assert.equal(report.outputArtifactUrl, undefined);
-    assert.equal(report.lines.some(line => line.includes("Complete command output:")), false);
-    const retentionFailure = await createCommandReport({
-      COMMAND_TYPE: "cw", COMMAND_TEXT: "cw validate packages",
-      RESULT_FILE: resultFile, PREPARE_OUTCOME: "success",
-      EXECUTE_OUTCOME: "success", DIAGNOSTICS_OUTCOME: "failure"
-    });
-    assert.equal(retentionFailure.success, true);
-    assert.equal(retentionFailure.diagnostics.verified, false);
+    for (const command of ["cw validate packages", "npm run validate"]) {
+      await writeFile(resultFile, JSON.stringify({
+        schemaVersion: 1,
+        command,
+        status: "success",
+        summary: ["23 checks passed.", "Deployment URL: https://demo.workers.dev/"],
+        data: { arbitrary: { value: true } }
+      }));
+      const report = await createCommandReport({
+        COMMAND_TEXT: command,
+        SHA: "revision",
+        RESULT_FILE: resultFile,
+        PREPARE_OUTCOME: "success",
+        EXECUTE_OUTCOME: "success",
+        WORKFLOW_RUN_URL: "https://github.com/example/repo/actions/runs/1"
+      });
+      assert.equal(report.success, true);
+      assert.ok(report.lines.includes("23 checks passed."));
+      assert.ok(report.lines.includes("Deployment URL: https://demo.workers.dev/"));
+      assert.equal(report.lines.some(line => line.includes("Validation scope:")), false);
+      assert.equal(report.lines.some(line => line.includes("Complete command output:")), false);
+    }
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
 });
 
-test("npm command reports use the same structured result contract", async () => {
-  const directory = await mkdtemp(path.join(os.tmpdir(), "canonical-npm-report-"));
-  const resultFile = path.join(directory, "result.json");
-  try {
-    await writeFile(resultFile, JSON.stringify({ command: "npm run validate", status: "success" }));
-    const success = await createCommandReport({
-      COMMAND_TYPE: "npm", COMMAND_TEXT: "npm run validate",
-      RESULT_FILE: resultFile, PREPARE_OUTCOME: "success",
-      EXECUTE_OUTCOME: "success"
-    });
-    assert.equal(success.success, true);
-    assert.equal(success.outputArtifactUrl, undefined);
-    assert.equal(success.lines.some(line => line.includes("Complete command output:")), false);
-    await writeFile(resultFile, JSON.stringify({ command: "npm run validate", status: "failure" }));
-    const failure = await createCommandReport({
-      COMMAND_TYPE: "npm", COMMAND_TEXT: "npm run validate",
-      RESULT_FILE: resultFile, PREPARE_OUTCOME: "success", EXECUTE_OUTCOME: "failure"
-    });
-    assert.equal(failure.success, false);
-    const missing = await createCommandReport({
-      COMMAND_TYPE: "npm", COMMAND_TEXT: "npm run validate",
-      RESULT_FILE: resultFile + ".missing", PREPARE_OUTCOME: "success", EXECUTE_OUTCOME: "success"
-    });
-    assert.equal(missing.success, false);
-  } finally {
-    await rm(directory, { recursive: true, force: true });
-  }
-});
-
-
-test("common reports reject malformed structured results and unexpected statuses", async () => {
+test("generic reports reject malformed results and fail closed when execution output is absent", async () => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "invalid-command-report-"));
   const resultFile = path.join(directory, "result.json");
   const environment = {
-    COMMAND_TYPE: "npm",
     COMMAND_TEXT: "npm run validate",
     RESULT_FILE: resultFile,
     PREPARE_OUTCOME: "success",
     EXECUTE_OUTCOME: "success"
   };
   try {
-    for (const value of [null, [], "success", 7, {}, { command: "npm run validate" },
-      { command: "npm run validate", status: "passed" },
-      { command: "npm run validate", status: "unknown" }]) {
-      await writeFile(resultFile, JSON.stringify(value));
-      const report = await createCommandReport(environment);
-      assert.equal(report.success, false, JSON.stringify(value));
-      assert.match(report.resultError, /JSON object|does not match|status must be success or failure/);
-    }
-
-    await writeFile(resultFile, "{ malformed JSON");
-    const malformedJson = await createCommandReport(environment);
-    assert.equal(malformedJson.success, false);
-    assert.match(malformedJson.resultError, /not valid JSON/);
-
-    await writeFile(resultFile, JSON.stringify({
-      command: "npm run validate", status: "success"
-    }));
-    assert.equal((await createCommandReport(environment)).success, true);
-
-    for (const status of ["passed", "complete", "unknown", null]) {
-      await writeFile(resultFile, JSON.stringify({
-        command: "npm run validate", status
-      }));
-      assert.equal((await createCommandReport(environment)).success, false);
-    }
-  } finally {
-    await rm(directory, { recursive: true, force: true });
-  }
-});
-
-test("validation plan reports reject malformed plan data", async () => {
-  const directory = await mkdtemp(path.join(os.tmpdir(), "validation-plan-report-"));
-  const resultFile = path.join(directory, "result.json");
-  const environment = {
-    COMMAND_TYPE: "cw",
-    COMMAND_TEXT: "cw validate plan",
-    RESULT_FILE: resultFile,
-    PREPARE_OUTCOME: "success",
-    EXECUTE_OUTCOME: "success",
-    DIAGNOSTICS_OUTCOME: "success"
-  };
-  try {
-    await writeFile(resultFile, JSON.stringify({
-      scope: "workspaces",
-      phase: "pre",
-      workspaces: [],
-      checks: [],
-      inventory: {
-        workspaces: { discovered: [], selected: [] },
-        packages: { discovered: [], selected: [] },
-        applications: { discovered: [], selected: [] },
-        checks: { planned: [] }
-      }
-    }));
-    assert.equal((await createCommandReport(environment)).success, true);
-
-    for (const value of [null, [], {}, {
-      scope: "workspaces", phase: "pre", workspaces: [], checks: [],
-      inventory: {
-        workspaces: { discovered: [], selected: [] },
-        packages: { discovered: [], selected: [] },
-        applications: { discovered: [], selected: [] },
-        checks: { planned: "not-an-array" }
-      }
-    }, {
-      scope: "workspaces", phase: "pre", status: "complete",
-      workspaces: [], checks: [], inventory: {
-        workspaces: { discovered: [], selected: [] },
-        packages: { discovered: [], selected: [] },
-        applications: { discovered: [], selected: [] },
-        checks: { planned: [] }
-      }
-    }]) {
+    const invalid = [
+      null,
+      [],
+      {},
+      { schemaVersion: 1, command: "npm run validate", status: "passed", summary: [] },
+      { schemaVersion: 1, command: "different command", status: "success", summary: [] },
+      { schemaVersion: 1, command: "npm run validate", status: "success", summary: ["ok", 4] }
+    ];
+    for (const value of invalid) {
       await writeFile(resultFile, JSON.stringify(value));
       const report = await createCommandReport(environment);
       assert.equal(report.success, false);
-      assert.ok(report.resultError);
+      assert.ok(report.lines.some(line => line.startsWith("Structured result: ")));
     }
-  } finally {
-    await rm(directory, { recursive: true, force: true });
-  }
-});
-
-test("validation execution reports reject malformed result data", async () => {
-  const directory = await mkdtemp(path.join(os.tmpdir(), "invalid-validation-report-"));
-  const resultFile = path.join(directory, "result.json");
-  const environment = {
-    COMMAND_TYPE: "cw",
-    COMMAND_TEXT: "cw validate packages",
-    RESULT_FILE: resultFile,
-    PREPARE_OUTCOME: "success",
-    EXECUTE_OUTCOME: "success",
-    DIAGNOSTICS_OUTCOME: "success"
-  };
-  try {
-    for (const value of [
-      { scope: "packages", phase: "pre", status: "complete", counts: {}, results: [], inventory: { checks: { planned: [], executed: [] } } },
-      { scope: "packages", phase: "pre", status: "success", counts: { passed: -1, failed: 0, blocked: 0, skipped: 0 }, results: [], inventory: { checks: { planned: [], executed: [] } } },
-      { scope: "packages", phase: "pre", status: "success", counts: { passed: 0, failed: 0, blocked: 0, skipped: 0 }, results: {}, inventory: { checks: { planned: [], executed: [] } } }
-    ]) {
-      await writeFile(resultFile, JSON.stringify(value));
-      assert.equal((await createCommandReport(environment)).success, false);
-    }
+    const executionFailure = await createCommandReport({
+      ...environment, EXECUTE_OUTCOME: "failure", RESULT_FILE: resultFile + ".missing"
+    });
+    assert.equal(executionFailure.success, false);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
@@ -313,20 +181,20 @@ test("the CLI diagnostics command verifies captured output without GitHub creden
   try {
     invoke(["command", "run", "--text", commandText]);
     const operationResult = JSON.parse(await readFile(resultFile, "utf8"));
-    assert.equal(operationResult.scope, "packages");
-    assert.ok(operationResult.inventory.packages.discovered.length > 0);
+    assert.equal(operationResult.schemaVersion, 1);\n    assert.equal(operationResult.command, commandText);\n    assert.equal(operationResult.data.scope, "packages");
+    assert.ok(operationResult.data.inventory.packages.discovered.length > 0);
     const diagnosticsEnvironment = { ...environment };
     delete diagnosticsEnvironment.CW_RESULT_FILE;
     invoke(["diagnostics", "verify", "--directory", outputDirectory, "--report", reportFile], diagnosticsEnvironment);
     const diagnostics = JSON.parse(await readFile(reportFile, "utf8"));
     assert.ok(diagnostics.runCount > 0);
     const report = await createCommandReport({
-      COMMAND_TYPE: "cw", COMMAND_TEXT: commandText, SHA: "workflow-e2e-test",
+      COMMAND_TEXT: commandText, SHA: "workflow-e2e-test",
       RESULT_FILE: resultFile, PREPARE_OUTCOME: "success",
-      EXECUTE_OUTCOME: "success", DIAGNOSTICS_OUTCOME: "success", UPLOAD_OUTCOME: "success"
+      EXECUTE_OUTCOME: "success", DIAGNOSTICS_OUTCOME: "success"
     });
-    assert.equal(report.success, true, report.resultError || report.lines.join("\n"));
-    assert.equal(report.diagnostics.verified, true);
+    assert.equal(report.success, true, report.lines.join("\n"));
+    assert.ok(report.lines.some(line => line.includes("Validation: ")));
   } finally {
     await rm(outputDirectory, { recursive: true, force: true });
     await rm(resultFile, { force: true });

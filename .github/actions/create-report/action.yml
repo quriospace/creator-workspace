@@ -1,9 +1,6 @@
 name: Create command report
-description: Render the canonical command result for workflow summaries and PR comments.
+description: Render a command-owned result for workflow summaries and PR comments.
 inputs:
-  command-type:
-    required: true
-    description: Resolved command family (cw or npm).
   report-file:
     required: true
     description: Output report JSON path.
@@ -27,7 +24,7 @@ inputs:
     description: Execution outcome.
   diagnostics-outcome:
     required: false
-    description: Diagnostics verification outcome.
+    description: Optional local diagnostics verification outcome.
 outputs:
   success:
     description: Whether the command succeeded.
@@ -38,7 +35,6 @@ runs:
     - id: report
       shell: bash
       env:
-        COMMAND_TYPE: ${{ inputs.command-type }}
         REPORT_FILE: ${{ inputs.report-file }}
         SHA: ${{ inputs.sha }}
         WORKFLOW_RUN_URL: ${{ inputs.workflow-run-url }}

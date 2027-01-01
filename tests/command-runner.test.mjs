@@ -31,7 +31,12 @@ test("shared runner invokes the declared npm script without a shell and records 
     assert.deepEqual(invocation.args, ["run", "validate"]);
     assert.equal(invocation.options.shell, undefined);
     assert.equal(invocation.options.env.CI, "true");
-    assert.equal(JSON.parse(await readFile(resultFile, "utf8")).status, "success");
+    const commandResult = JSON.parse(await readFile(resultFile, "utf8"));
+    assert.equal(commandResult.schemaVersion, 1);
+    assert.equal(commandResult.command, "npm run validate");
+    assert.equal(commandResult.status, "success");
+    assert.deepEqual(commandResult.summary, ["npm script completed with status success."]);
+    assert.equal(invocation.options.env.CW_RESULT_FILE, resultFile);
     const outputs = await readFile(outputFile, "utf8");
     assert.match(outputs, /prepare-outcome=success/);
     assert.match(outputs, /execute-outcome=success/);

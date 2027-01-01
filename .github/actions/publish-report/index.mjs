@@ -33,7 +33,7 @@ try {
   if (error?.code !== "ENOENT") throw error;
   const command = process.env.COMMAND || "requested command";
   report = {
-    title: command.startsWith("npm run ") ? "npm command" : "CW command",
+    title: "Command",
     success: false,
     lines: [
       "Command: " + command,

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { appendFile } from "node:fs/promises";
+import { appendFile, readFile, writeFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import { createRestrictedSubprocessEnvironment } from "./subprocess-environment.mjs";
 import { fileURLToPath } from "node:url";
@@ -144,6 +144,36 @@ export async function runCommandLifecycle({ commandText, cwd, environment, outpu
         "execute-outcome=" + outcomes.execute + "\n" +
         "diagnostics-outcome=" + outcomes.diagnostics + "\n");
     }
+  }
+  if (outcomes.execute === "success" && environment.CW_RESULT_FILE) {
+    let data = null;
+    try { data = JSON.parse(await readFile(environment.CW_RESULT_FILE, "utf8")); } catch {}
+    const urls = new Set();
+    function collectUrls(value, depth = 0) {
+      if (!value || typeof value !== "object" || depth > 8) return;
+      for (const [key, child] of Object.entries(value)) {
+        if (key === "url" && typeof child === "string") {
+          try {
+            const url = new URL(child);
+            if (url.protocol === "https:" && !url.username && !url.password) urls.add(url.href);
+          } catch {}
+        } else if (child && typeof child === "object") collectUrls(child, depth + 1);
+      }
+    }
+    collectUrls(data);
+    const status = data?.status === "failure" ? "failure" : "success";
+    const summary = [
+      commandText + " completed with status " + status + ".",
+      ...(data?.scope && data?.counts ? [
+        "Validation: " + (data.counts.passed || 0) + " passed, " +
+        (data.counts.failed || 0) + " failed, " + (data.counts.blocked || 0) +
+        " blocked, " + (data.counts.skipped || 0) + " skipped."
+      ] : []),
+      ...[...urls].map(url => "Deployment URL: " + url)
+    ];
+    const result = { schemaVersion: 1, command: commandText, status, summary, data };
+    await writeFile(environment.CW_RESULT_FILE, JSON.stringify(result, null, 2) + "\n", { mode: 0o600 });
+    if (status === "failure") outcomes.execute = "failure";
   }
   if (outcomes.prepare !== "success" || outcomes.execute !== "success") process.exitCode = 1;
   return outcomes;

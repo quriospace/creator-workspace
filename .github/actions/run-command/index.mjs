@@ -1,4 +1,4 @@
-import { appendFile, readFile, writeFile } from "node:fs/promises";
+import { appendFile, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
@@ -44,17 +44,46 @@ export async function runCommand({
     throw new Error("Root package.json does not declare npm command: " + command);
   }
 
+  await rm(resultFile, { force: true });
   const startedAt = new Date().toISOString();
   const result = execute("npm", ["run", command], {
     cwd,
-    env: { ...environment, CI: "true" },
+    env: { ...environment, CI: "true", CW_RESULT_FILE: resultFile },
     stdio: "inherit"
   });
   if (result.error) throw result.error;
   const completedAt = new Date().toISOString();
+  let data = null;
+  try { data = JSON.parse(await readFile(resultFile, "utf8")); } catch {}
+  const urls = new Set();
+  function collectUrls(value, depth = 0) {
+    if (!value || typeof value !== "object" || depth > 8) return;
+    for (const [key, child] of Object.entries(value)) {
+      if (key === "url" && typeof child === "string") {
+        try {
+          const url = new URL(child);
+          if (url.protocol === "https:" && !url.username && !url.password) urls.add(url.href);
+        } catch {}
+      } else if (child && typeof child === "object") collectUrls(child, depth + 1);
+    }
+  }
+  collectUrls(data);
+  const status = result.status === 0 && data?.status !== "failure" ? "success" : "failure";
+  const summary = [
+    "npm script completed with status " + status + ".",
+    ...(Number.isInteger(data?.counts?.passed) ? [
+      "Validation: " + data.counts.passed + " passed, " +
+      (data.counts.failed || 0) + " failed, " + (data.counts.blocked || 0) +
+      " blocked, " + (data.counts.skipped || 0) + " skipped."
+    ] : []),
+    ...[...urls].map(url => "Deployment URL: " + url)
+  ];
   const report = {
+    schemaVersion: 1,
     command: "npm run " + command,
-    status: result.status === 0 ? "success" : "failure",
+    status,
+    summary,
+    data: data || null,
     exitCode: result.status ?? null,
     signal: result.signal || null,
     startedAt,
