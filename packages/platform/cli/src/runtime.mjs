@@ -63,9 +63,6 @@ export function outputValidationSummary(result, json = false) {
     }
     process.stdout.write("Checks: " + (checks.planned || []).length + " planned, " +
       (checks.executed || []).length + " executed.\n");
-    for (const item of packages.excluded || []) {
-      process.stdout.write("  EXCLUDED " + item.id + " — " + item.reason + "\n");
-    }
   }
 
   for (const item of summary.results) {

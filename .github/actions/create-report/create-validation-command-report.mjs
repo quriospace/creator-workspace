@@ -17,6 +17,17 @@ async function readResult(file) {
   }
 }
 
+function validInventory(inventory, executed) {
+  return isRecord(inventory) &&
+    ["workspaces", "packages", "applications"].every(key =>
+      isRecord(inventory[key]) &&
+      Array.isArray(inventory[key].discovered) &&
+      Array.isArray(inventory[key].selected)) &&
+    isRecord(inventory.checks) &&
+    Array.isArray(inventory.checks.planned) &&
+    (!executed || Array.isArray(inventory.checks.executed));
+}
+
 function validationResultError(result, commandText) {
   if (!isRecord(result)) return "structured result must be a JSON object";
 
@@ -26,9 +37,7 @@ function validationResultError(result, commandText) {
         !["pre", "live"].includes(result.phase) ||
         !Array.isArray(result.workspaces) ||
         !Array.isArray(result.checks) ||
-        !isRecord(result.inventory) ||
-        !isRecord(result.inventory.checks) ||
-        !Array.isArray(result.inventory.checks.planned)) {
+        !validInventory(result.inventory, false)) {
       return "validation plan does not match the plan result contract";
     }
     return null;
@@ -40,10 +49,7 @@ function validationResultError(result, commandText) {
       !isRecord(result.counts) ||
       !["passed", "failed", "blocked", "skipped"].every(key => validCount(result.counts[key])) ||
       !Array.isArray(result.results) ||
-      !isRecord(result.inventory) ||
-      !isRecord(result.inventory.checks) ||
-      !Array.isArray(result.inventory.checks.planned) ||
-      !Array.isArray(result.inventory.checks.executed)) {
+      !validInventory(result.inventory, true)) {
     return "validation result does not match the execution result contract";
   }
   return null;

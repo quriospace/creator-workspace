@@ -184,7 +184,7 @@ test("prints concise validation summaries without exposing manifests", () => {
 });
 
 
-test("validation summaries expose the exact inventory and planned/executed checks", () => {
+test("validation summaries show discovered and selected owners with planned/executed checks", () => {
   const original = process.stdout.write;
   let printed = "";
   const result = {
@@ -196,10 +196,8 @@ test("validation summaries expose the exact inventory and planned/executed check
       packages: {
         discovered: [{ id: "opted", path: "packages/opted" }, { id: "ordinary", path: "packages/ordinary" }],
         selected: [{ id: "opted", path: "packages/opted" }, { id: "ordinary", path: "packages/ordinary" }],
-        eligible: [{ id: "opted" }, { id: "ordinary" }],
-        excluded: []
       },
-      applications: { discovered: [], selected: [], eligible: [] },
+      applications: { discovered: [], selected: [] },
       checks: {
         planned: [{ ownerId: "@example/opted", ownerPath: "packages/opted", checkId: "unit-tests", executor: "script", script: "test", required: true }],
         executed: [{ ownerId: "@example/opted", checkId: "unit-tests" }]

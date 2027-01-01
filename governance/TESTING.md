@@ -17,16 +17,9 @@ All package, application and workspace validation is coordinated by `@creator-wo
 
 ## Validation inventory and results
 
-A validation plan and its execution result expose the same inventory:
+A validation plan and its execution result expose discovered and selected workspaces, packages and applications, plus planned and executed checks. Discovery records what the registry found; selection records what matched the requested scope and selectors. The inventory does not report separate eligibility or exclusion decisions because the planner does not implement an independent policy for them.
 
-- **Discovered** records describe what the registry found.
-- **Selected** records describe what matched the requested scope and selectors.
-- **Eligible** records describe what is allowed to participate under validation policy.
-- **Excluded** records include the reason a discovered target was not eligible; a package is not excluded merely because it lacks `creatorWorkspaceValidation`.
-- **Planned** checks describe the checks that the plan selected.
-- **Executed** checks describe the checks actually invoked or contract-validated.
-
-Each check result retains its owner identity/path, check ID, executor, script or native phase, requiredness, tags, status, diagnostic and execution timing/exit information when available. Plan mode returns the same discovery, selection and eligibility inventory without executing checks.
+Each check result retains its owner identity/path, check ID, executor, script or native phase, requiredness, tags, status, diagnostic and execution timing/exit information when available. Plan mode returns the same discovery and selection inventory without executing checks.
 
 The CLI summary and JSON output are projections of this result. The same structured result is persisted by platform-observability at `.output/runs/<run-id>/command/result.json` beside the event stream, logs and manifest. GitHub uploads that same output directory and links it from the PR result; it does not generate an alternate validation report.
 
