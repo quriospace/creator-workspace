@@ -41,8 +41,15 @@ function resultContractError(result, commandType, commandText) {
   if (commandType === "npm") {
     if (result.command !== commandText) return "npm result command does not match the requested command";
     if (!["success", "failure"].includes(result.status)) return "npm result status must be success or failure";
-  } else if (Object.hasOwn(result, "status") && !["success", "failure"].includes(result.status)) {
-    return "structured result status must be success or failure (received " + String(result.status) + ")";
+  } else if (commandType === "cw") {
+    // Validation plans describe planned work and intentionally have no execution status.
+    const isValidationPlan = /^cw\s+validate\s+plan(?:\s|$)/.test(commandText);
+    if (!isValidationPlan && !["success", "failure"].includes(result.status)) {
+      return "structured result status must be success or failure";
+    }
+    if (isValidationPlan && Object.hasOwn(result, "status")) {
+      return "validation plan result must not contain an execution status";
+    }
   }
   if (commandType === "cw" &&
       /^cw\s+(?:apps|packages|workspaces)(?:\s|$)/.test(commandText) &&

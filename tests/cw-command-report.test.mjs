@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -56,4 +56,10 @@ test("canonical command report ignores non-HTTPS or malformed deployment URLs", 
     data: { deployment: { url: "javascript:alert(1)" } }
   });
   assert.equal(report.lines.some(line => line.startsWith("Deployment URL: ")), false);
+});
+
+test("canonical CW report fails when a structured result omits its required status", async () => {
+  const report = await reportFor({ operation: "deploy" });
+  assert.equal(report.success, false);
+  assert.ok(report.lines.includes("Structured result: structured result status must be success or failure"));
 });
