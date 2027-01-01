@@ -3,7 +3,8 @@ import { mkdtemp, mkdir, readFile, readdir, rm, symlink, writeFile } from "node:
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { createTestEnvironment, parseShortcutOptions, runSteps } from "../scripts/steps-runner.mjs";
+import { createTestEnvironment, parseShortcutOptions } from "../scripts/command-options.mjs";
+import { runSteps } from "../scripts/step-sequence-runner.mjs";
 import { cleanWorkspaceArtifacts } from "../scripts/clean.mjs";
 import { createValidationSteps, parseValidationOptions } from "../scripts/validate.mjs";
 import { createDeploymentStep } from "../scripts/deploy.mjs";
@@ -99,9 +100,10 @@ test("root scripts and root tests remain flat", async () => {
   assert.deepEqual(scripts.filter(entry => entry.isDirectory()), []);
   assert.deepEqual(scripts.filter(entry => entry.isFile()).map(entry => entry.name).sort(), [
     "clean.mjs",
+    "command-options.mjs",
     "deploy.mjs",
     "runner.mjs",
-    "steps-runner.mjs",
+    "step-sequence-runner.mjs",
     "validate.mjs"
   ]);
   const tests = await readdir(path.join(root, "tests"), { withFileTypes: true });
