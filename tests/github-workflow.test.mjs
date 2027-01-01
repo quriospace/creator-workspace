@@ -82,7 +82,7 @@ test("pinned workspace commits reachable only from non-default branches are fetc
   }
 });
 
-test("one report contract describes both commands and links detailed validation output", async () => {
+test("one report contract describes both commands without a separate output artifact", async () => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "canonical-command-report-"));
   const resultFile = path.join(directory, "result.json");
   try {
@@ -110,18 +110,17 @@ test("one report contract describes both commands and links detailed validation 
       PREPARE_OUTCOME: "success",
       EXECUTE_OUTCOME: "success",
       DIAGNOSTICS_OUTCOME: "success",
-      UPLOAD_OUTCOME: "success",
-      OUTPUT_ARTIFACT_URL: "https://github.com/example/repo/actions/runs/1/artifacts/2"
     });
     assert.equal(report.success, true);
     assert.ok(report.lines.some(line => line.includes("2 packages")));
     assert.ok(report.lines.some(line => line.includes("Selected targets: 1 packages")));
     assert.equal(report.lines.some(line => /eligible|excluded/i.test(line)), false);
-    assert.ok(report.lines.some(line => line.includes("Complete command output: https://")));
+    assert.equal(report.outputArtifactUrl, undefined);
+    assert.equal(report.lines.some(line => line.includes("Complete command output:")), false);
     const retentionFailure = await createCommandReport({
       COMMAND_TYPE: "cw", COMMAND_TEXT: "cw validate packages",
       RESULT_FILE: resultFile, PREPARE_OUTCOME: "success",
-      EXECUTE_OUTCOME: "success", DIAGNOSTICS_OUTCOME: "failure", UPLOAD_OUTCOME: "failure"
+      EXECUTE_OUTCOME: "success", DIAGNOSTICS_OUTCOME: "failure"
     });
     assert.equal(retentionFailure.success, true);
     assert.equal(retentionFailure.diagnostics.verified, false);
@@ -138,10 +137,11 @@ test("npm command reports use the same structured result contract", async () => 
     const success = await createCommandReport({
       COMMAND_TYPE: "npm", COMMAND_TEXT: "npm run validate",
       RESULT_FILE: resultFile, PREPARE_OUTCOME: "success",
-      EXECUTE_OUTCOME: "success", UPLOAD_OUTCOME: "success",
-      OUTPUT_ARTIFACT_URL: "https://github.com/example/repo/actions/runs/1/artifacts/3"
+      EXECUTE_OUTCOME: "success"
     });
     assert.equal(success.success, true);
+    assert.equal(success.outputArtifactUrl, undefined);
+    assert.equal(success.lines.some(line => line.includes("Complete command output:")), false);
     await writeFile(resultFile, JSON.stringify({ command: "npm run validate", status: "failure" }));
     const failure = await createCommandReport({
       COMMAND_TYPE: "npm", COMMAND_TEXT: "npm run validate",
