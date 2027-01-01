@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, readFile, readdir, rm, symlink, writeFile } from "node:
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { createTestEnvironment, parseShortcutOptions, runSteps } from "../scripts/runner.mjs";
+import { createTestEnvironment, parseShortcutOptions, runSteps } from "../scripts/steps-runner.mjs";
 import { cleanWorkspaceArtifacts } from "../scripts/clean.mjs";
 import { createValidationSteps, parseValidationOptions } from "../scripts/validate.mjs";
 import { createDeploymentStep } from "../scripts/deploy.mjs";
@@ -18,6 +18,7 @@ test("root commands use the installed platform CLI package through flat operatio
   assert.equal(manifest.scripts.cw, "node node_modules/@creator-workspace/platform-cli/bin/cw.mjs");
   assert.deepEqual(Object.keys(manifest.scripts).sort(), [
     "clean",
+    "command",
     "cw",
     "deploy:idea-garden",
     "deploy:idea-garden:dry-run",
@@ -100,6 +101,7 @@ test("root scripts and root tests remain flat", async () => {
     "clean.mjs",
     "deploy.mjs",
     "runner.mjs",
+    "steps-runner.mjs",
     "validate.mjs"
   ]);
   const tests = await readdir(path.join(root, "tests"), { withFileTypes: true });

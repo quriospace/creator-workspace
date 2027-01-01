@@ -83,7 +83,7 @@ export async function runNpmScript({
 
 async function main(argv = process.argv.slice(2)) {
   if (argv[0] !== "npm" || argv[1] !== "run" || !argv[2]) {
-    throw new Error("Usage: node scripts/runner-command.mjs npm run <declared-script> [-- <script arguments>]");
+    throw new Error("Usage: node scripts/runner.mjs npm run <declared-script> [-- <script arguments>]");
   }
   const separator = argv.indexOf("--", 3);
   const command = argv[2];
