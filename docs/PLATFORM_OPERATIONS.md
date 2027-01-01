@@ -9,7 +9,7 @@ packages own reusable operation contracts and execution.
 - **Registry** discovers and validates workspace registrations, the transitive workspace graph, application/package manifests and package dependency relationships. It resolves selectors and supplies discovered records; it does not select validation checks or expand dependent-package validation.
 - **Workspaces** materializes registered workspace sources through Git, verifies the resulting graph and prepares each workspace's dependencies independently.
 - **Operation packages** implement build, deployment and migration behavior. Platform validation owns validation policy, target coordination, script execution, native live-test execution and aggregate results.
-- **Orchestration** sequences named application workflow stages and forwards shared execution context/events. It does not coordinate validation policy or own validation aggregate results; those responsibilities belong to platform-validation.
+- **Orchestration** sequences named application workflow stages and provides reusable command-sequence execution, redacted step logs and aggregate summaries. It does not coordinate validation policy or own validation aggregate results; those responsibilities belong to platform-validation.
 - **CLI** is the public command adapter. It parses commands, loads environment files, resolves applications and dispatches to platform services, including platform-validation.
 - **GitHub Actions** selects the source revision and GitHub Environment, checks out the exact caller revision, bootstraps the platform CLI and invokes the trusted command adapter.
 

@@ -10,7 +10,7 @@ test("shared runner invokes the declared npm script without a shell and records 
   const resultFile = path.join(root, "result.json");
   const outputFile = path.join(root, "github-output");
   await writeFile(path.join(root, "package.json"), JSON.stringify({
-    scripts: { validate: "node scripts/validate.mjs" }
+    scripts: { validate: "node validate.mjs" }
   }));
   let invocation;
   try {

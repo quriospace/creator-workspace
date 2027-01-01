@@ -150,6 +150,13 @@ test("workspace validation automatically runs the workspace root scripts.test", 
     await writeFile(path.join(root, "package.json"), JSON.stringify({
       name: "fixture-workspace", version: "1.0.0",
       scripts: { test: "node --test" },
+      creatorWorkspace: { contractVersion: 1, workspaces: ["other"], applications: { roots: [] } }
+    }));
+    const other = path.join(root, "other");
+    await mkdir(other, { recursive: true });
+    await writeFile(path.join(other, "package.json"), JSON.stringify({
+      name: "other-workspace", version: "1.0.0",
+      scripts: { test: "node --test" },
       creatorWorkspace: { contractVersion: 1, workspaces: [], applications: { roots: [] } }
     }));
     await mkdir(path.join(root, "packages", "with-test"), { recursive: true });
@@ -161,6 +168,8 @@ test("workspace validation automatically runs the workspace root scripts.test", 
     assert.equal(rootCheck.executor, "script");
     assert.equal(rootCheck.ownerId, "fixture-workspace");
     assert.equal(rootCheck.ownerPath, ".");
+    const livePlan = await createValidationPlan({ scope: "workspaces", workspaceRoot: root, phase: "live" });
+    assert.equal(livePlan.checks.some(check => check.scope === "workspaces" && check.checkId === "unit-tests"), false);
     const calls = [];
     const result = await runValidation({
       scope: "workspaces", workspaceRoot: root,
@@ -171,9 +180,16 @@ test("workspace validation automatically runs the workspace root scripts.test", 
       }
     });
     assert.equal(result.status, "success");
-    assert.deepEqual(calls.map(call => call.args), [["run", "test"], ["run", "test"]]);
-    assert.deepEqual(calls.map(call => call.cwd), [root, path.join(root, "packages", "with-test")]);
-    assert.deepEqual(result.results.filter(check => check.checkId === "unit-tests").map(check => check.scope), ["workspaces", "packages"]);
+    assert.deepEqual(calls.map(call => call.args), [
+      ["run", "test"], ["run", "test"], ["run", "test"]
+    ]);
+    assert.deepEqual(calls.map(call => call.cwd), [
+      root, path.join(root, "packages", "with-test"), other
+    ]);
+    assert.deepEqual(
+      result.results.filter(check => check.checkId === "unit-tests").map(check => check.scope),
+      ["workspaces", "packages", "workspaces"]
+    );
   } finally {
     await rm(root, { recursive: true, force: true });
   }

@@ -96,11 +96,11 @@ cw validate plan --scope apps --tag browser,preview
 
 Package-targeted validation selects only the requested package. Dependent-package expansion is not part of the validation CLI. Application and workspace selectors resolve through the same registry used by the operational CLI. A workspace selector matches its root package name, directory name or registered relative path.
 
-The repository-level `npm run validate` shortcut is deliberately different from direct `cw validate`: it runs root integration tests and workspace validation with an allowlisted test environment, and does not load `.env` or deployment environment files. Use the global `--env-file-if-present` option with a direct `cw validate` command only when that CLI invocation needs non-secret environment configuration.
+The root `npm run validate` script directly invokes `cw validate workspaces`; it has the same environment-file behavior as any direct CLI invocation. Workspace validation includes each registered workspace root's required `scripts.test` during pre-validation, as well as package and application checks. Use `--env-file-if-present` or `--env-file` when validation needs an explicitly selected environment file.
 
 ## Declaring checks
 
-Packages and applications may declare additional script checks in `creatorWorkspaceValidation.checks`:
+Workspaces, packages and applications may declare additional script checks in `creatorWorkspaceValidation.checks`:
 
 ```json
 {
