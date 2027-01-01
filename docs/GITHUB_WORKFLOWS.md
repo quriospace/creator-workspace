@@ -5,11 +5,11 @@
 The trigger workflow and the two reusable command workflows retain distinct responsibilities:
 
 - `.github/workflows/run-command.yml` handles PR-comment and manual-dispatch triggers, routes the exact supported command prefixes, and publishes PR-comment results.
-- `.github/workflows/run-cw-command.yml` owns the Creator Workspace command lifecycle, its GitHub Environment selection, explicit deployment credential mapping, runner selection and output/report artifact transfer.
+- `.github/workflows/run-cw-command.yml` owns the Creator Workspace command lifecycle, its GitHub Environment selection, explicit deployment credential mapping, runner selection and report artifact transfer.
 - `.github/workflows/run-npm-command.yml` owns declared root npm-script execution and its credential-free execution job. It has no GitHub Environment or deployment secrets.
 - Shared composite actions provide implementation reuse without moving workflow orchestration: `resolve-command` resolves and authorizes the requested source/command; `run-command` executes the selected command family; `create-report` creates the common structured report.
 
-The CLI owns command parsing and the platform command lifecycle. Platform-validation owns validation discovery, selection, planning, check execution and aggregate outcomes. Platform-observability owns persisted run output and diagnostics integrity. GitHub Actions owns authorization, source transfer, preparation, credential boundaries, artifact upload and PR publication.
+The CLI owns command parsing and the platform command lifecycle. Platform-validation owns validation discovery, selection, planning, check execution and aggregate outcomes. Platform-observability owns persisted run output and diagnostics integrity. GitHub Actions owns authorization, source transfer, preparation, credential boundaries, report transfer and PR publication.
 
 ## Trusted workflow revisions and authorization
 
@@ -32,9 +32,9 @@ The npm execution job remains on `ubuntu-latest`, has no Environment and receive
 
 Each workflow checks out the exact resolved caller SHA and transfers source without its `.git` directory. The execution job downloads that artifact, prepares the registered workspace graph and invokes the shared command runner. The platform workspaces package owns manifest interpretation, graph traversal, path/source validation, remote Git cloning, pinned revision verification and independent dependency installation.
 
-Both command families upload the canonical `.output/` directory with hidden files included and 14-day retention. The CW workflow retains its `cw-output-<run-id>-<attempt>` artifact and the npm workflow retains `npm-output-<run-id>-<attempt>`. Each workflow also uploads its family-named one-day report artifact for the trigger workflow's publisher. The report links the full output artifact when GitHub returns an artifact URL.
+The short-lived source artifact is required to transfer the exact checked-out caller revision from the read-only resolve job into the execution job, which has `permissions: {}` and receives no checkout credential. It is not a diagnostic upload. Command output stays on the execution runner: CW verifies its local observability output, and the runner prints redacted operation-failure diagnostics directly into the job log. The full `.output/` tree is not uploaded. Each workflow uploads only its small, family-named one-day report artifact for the trigger workflow's publisher.
 
-The shared report action presents command lifecycle and deployment results for both families. CW validation results use a dedicated renderer and contract check; the CW report includes diagnostics verification status, while npm reports diagnostics as not required. The PR publisher remains in the trigger workflow and only that job receives `pull-requests: write`.
+The shared report action presents command lifecycle and deployment results for both families. CW validation results use a dedicated renderer and contract check; the CW report includes local diagnostics verification status, while npm reports diagnostics as not required. Detailed failure causes are printed in the execution job log rather than linked through a separate output artifact. The PR publisher remains in the trigger workflow and only that job receives `pull-requests: write`.
 
 ## Private repository transition
 

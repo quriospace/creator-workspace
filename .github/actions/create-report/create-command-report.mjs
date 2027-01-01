@@ -67,7 +67,6 @@ export async function createCommandReport(environment = process.env) {
   const diagnostics = commandType === "cw"
     ? environment.DIAGNOSTICS_OUTCOME || "unknown"
     : "not required";
-  const upload = environment.UPLOAD_OUTCOME || "skipped";
   const resultRecord = await readResult(environment.RESULT_FILE);
   const result = resultRecord.value;
   const resultError = resultRecord.error ||
@@ -89,11 +88,6 @@ export async function createCommandReport(environment = process.env) {
   if (resultError && execute === "success") lines.push("Structured result: " + resultError);
   const url = deploymentUrl(result);
   if (url) lines.push("Deployment URL: " + url);
-  if (environment.OUTPUT_ARTIFACT_URL) {
-    lines.push("Complete command output: " + environment.OUTPUT_ARTIFACT_URL);
-  } else {
-    lines.push("Complete command output: artifact unavailable (" + upload + ")");
-  }
   if (environment.WORKFLOW_RUN_URL) lines.push("Workflow run: " + environment.WORKFLOW_RUN_URL);
 
   return {
@@ -103,11 +97,9 @@ export async function createCommandReport(environment = process.env) {
     command: commandText,
     revision: environment.SHA || null,
     resultError: execute === "failure" ? null : resultError,
-    outputArtifactUrl: environment.OUTPUT_ARTIFACT_URL || null,
     diagnostics: commandType === "cw" ? {
       verified: diagnostics === "success",
       verificationOutcome: diagnostics,
-      uploadOutcome: upload
     } : null,
     lines
   };

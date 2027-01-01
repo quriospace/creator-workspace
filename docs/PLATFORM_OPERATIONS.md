@@ -109,9 +109,10 @@ Run output is an optional observability layer, separate from the operation journ
 the command and its internal operations. The output manager writes a run manifest, ordered events, command-level logs/results,
 per-operation logs/events/results, and explicitly registered artifacts. When capture is enabled,
 storage errors fail the CLI command. The GitHub command lifecycle requires an empty manifest
-storage-error list and an event count matching the persisted JSONL stream before uploading the
-output artifact. It does not download the artifact again for a redundant digest comparison. Output is
-ignored by Git locally and is not required when capture is disabled.
+storage-error list and an event count matching the persisted JSONL stream. It keeps the output on the
+execution runner rather than uploading the full directory; redacted operation-failure diagnostics
+are printed directly into the workflow job log. Output is ignored by Git locally and is not required
+when capture is disabled.
 
 ## Application build output
 

@@ -48,23 +48,22 @@ test("diagnostics verifier rejects storage errors, incomplete events, malformed 
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
-test("command success is independent of diagnostic verification and artifact retention", async () => {
+test("command success is independent of diagnostic verification", async () => {
   const resultFile = path.join(os.tmpdir(), "cw-report-" + process.pid + ".json");
   try {
     await writeFile(resultFile, JSON.stringify({ status: "success", operation: "deploy" }));
     const base = {
       COMMAND_TYPE: "cw", COMMAND_TEXT: "cw deploy --app idea-garden",
       PREPARE_OUTCOME: "success", EXECUTE_OUTCOME: "success",
-      DIAGNOSTICS_OUTCOME: "success", UPLOAD_OUTCOME: "success",
+      DIAGNOSTICS_OUTCOME: "success",
       RESULT_FILE: resultFile
     };
     assert.equal((await createCommandReport(base)).success, true);
     const retentionFailure = await createCommandReport({
-      ...base, DIAGNOSTICS_OUTCOME: "failure", UPLOAD_OUTCOME: "failure"
+      ...base, DIAGNOSTICS_OUTCOME: "failure"
     });
     assert.equal(retentionFailure.success, true);
     assert.equal(retentionFailure.diagnostics.verified, false);
-    assert.equal(retentionFailure.diagnostics.uploadOutcome, "failure");
     assert.equal((await createCommandReport({
       ...base, RESULT_FILE: resultFile + ".missing"
     })).success, false);

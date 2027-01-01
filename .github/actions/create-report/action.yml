@@ -28,12 +28,6 @@ inputs:
   diagnostics-outcome:
     required: false
     description: Diagnostics verification outcome.
-  upload-outcome:
-    required: false
-    description: Output artifact upload outcome.
-  output-artifact-url:
-    required: false
-    description: URL of the complete command output artifact.
 outputs:
   success:
     description: Whether the command succeeded.
@@ -53,6 +47,4 @@ runs:
         PREPARE_OUTCOME: ${{ inputs.prepare-outcome }}
         EXECUTE_OUTCOME: ${{ inputs.execute-outcome }}
         DIAGNOSTICS_OUTCOME: ${{ inputs.diagnostics-outcome }}
-        UPLOAD_OUTCOME: ${{ inputs.upload-outcome }}
-        OUTPUT_ARTIFACT_URL: ${{ inputs.output-artifact-url }}
       run: node "${{ github.action_path }}/index.mjs"

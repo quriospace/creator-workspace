@@ -16,7 +16,6 @@ async function reportFor(result) {
       PREPARE_OUTCOME: "success",
       EXECUTE_OUTCOME: "success",
       DIAGNOSTICS_OUTCOME: "success",
-      UPLOAD_OUTCOME: "success",
       RESULT_FILE: resultFile
     });
   } finally {

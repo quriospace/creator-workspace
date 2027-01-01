@@ -140,17 +140,6 @@ jobs:
           APP_CONFIG_IDENTITY_PROVIDER_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
           APP_CONFIG_IDENTITY_TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
           APP_CONFIG_IDENTITY_HUB_URL: ${{ vars.IDENTITY_HUB_URL }}
-      - name: Upload command output
-        id: upload
-        if: always() && steps.workspaces.outcome == 'success'
-        continue-on-error: true
-        uses: actions/upload-artifact@v4
-        with:
-          name: cw-output-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ steps.workspaces.outputs.primary }}/.output/
-          if-no-files-found: warn
-          include-hidden-files: true
-          retention-days: 14
       - name: Create command report
         if: always()
         uses: quriospace/creator-workspace/.github/actions/create-report@main
@@ -164,8 +153,6 @@ jobs:
           prepare-outcome: ${{ steps.command.outputs['prepare-outcome'] }}
           execute-outcome: ${{ steps.command.outputs['execute-outcome'] }}
           diagnostics-outcome: ${{ steps.command.outputs['diagnostics-outcome'] }}
-          upload-outcome: ${{ steps.upload.outcome }}
-          output-artifact-url: ${{ steps.upload.outputs['artifact-url'] }}
       - name: Transfer command report to publisher
         if: always()
         uses: actions/upload-artifact@v4

@@ -123,6 +123,22 @@ function tail(value, count = 16) {
   return String(value || "").trim().split(/\r?\n/).slice(-count).join("\n");
 }
 
+async function readFailureMessages(runDirectory) {
+  try {
+    const content = await readFile(path.join(runDirectory, "events.jsonl"), "utf8");
+    const events = content.split(/\r?\n/).filter(Boolean).map(line => {
+      try { return JSON.parse(line); } catch { return null; }
+    }).filter(event => event && event.type?.endsWith(".failed"));
+    const details = events.filter(event => event.type !== "command.failed");
+    const selected = details.length ? details : events;
+    return [...new Set(selected
+      .map(event => event.data?.message || event.data?.diagnostic)
+      .filter(message => typeof message === "string" && message.trim()))];
+  } catch {
+    return [];
+  }
+}
+
 export async function inspectObservabilityRun(runDirectory, workspaceRoot = ROOT) {
   const directoryStat = await lstat(runDirectory);
   if (directoryStat.isSymbolicLink() || !directoryStat.isDirectory()) {
@@ -146,7 +162,8 @@ export async function inspectObservabilityRun(runDirectory, workspaceRoot = ROOT
   add("command/stdout.log", "redacted command stdout");
   add("command/stderr.log", "redacted command stderr");
   add("events.jsonl", "chronological command and platform event stream");
-  return { manifest, files: shown };
+  const failureMessages = await readFailureMessages(runDirectory);
+  return { manifest, files: shown, failureMessages };
 }
 
 async function executeStep({ step, index, root, outputRoot, wrapperDirectory, environment, execute }) {
@@ -207,14 +224,20 @@ async function executeStep({ step, index, root, outputRoot, wrapperDirectory, en
   let failureTail = null;
   if (diagnostic) {
     if (step.observability) {
-      for (const run of [...inspectedRuns].reverse()) {
-        for (const file of ["command/stderr.log", "command/stdout.log"]) {
-          try {
-            const content = await readFile(path.join(root, run.path, file), "utf8");
-            if (tail(content)) { failureTail = tail(content); break; }
-          } catch {}
+      const operationFailures = inspectedRuns.flatMap(run =>
+        (run.failureMessages || []).map(message => redact(message, stepEnvironment)));
+      if (operationFailures.length) {
+        failureTail = tail(operationFailures.join("\n"));
+      } else {
+        for (const run of [...inspectedRuns].reverse()) {
+          for (const file of ["command/stderr.log", "command/stdout.log"]) {
+            try {
+              const content = await readFile(path.join(root, run.path, file), "utf8");
+              if (tail(content)) { failureTail = tail(content); break; }
+            } catch {}
+          }
+          if (failureTail) break;
         }
-        if (failureTail) break;
       }
     } else {
       failureTail = tail(stderr) || tail(stdout);
@@ -240,7 +263,8 @@ async function executeStep({ step, index, root, outputRoot, wrapperDirectory, en
       path: run.path,
       status: run.manifest?.status || "unknown",
       command: run.manifest?.command || null,
-      files: run.files
+      files: run.files,
+      failureMessages: run.failureMessages
     }))
   };
 }

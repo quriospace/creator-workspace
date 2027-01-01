@@ -35,6 +35,10 @@ test("shared resolution preserves authorization and exact-source checkout in bot
   assert.match(workflow(), /CLOUDFLARE_API_TOKEN: \$\{\{ secrets\.CLOUDFLARE_API_TOKEN/);
   assert.match(workflow(), /environment: \$\{\{ inputs\.event-name/);
   assert.match(npmWorkflow(), /permissions: \{\}/);
+  assert.match(workflow(), /name: cw-source-/);
+  assert.match(npmWorkflow(), /name: npm-source-/);
+  assert.doesNotMatch(workflows, /name: (?:cw|npm)-output-/);
+  assert.doesNotMatch(workflows, /Upload command output/);
   assert.doesNotMatch(npmWorkflow(), /environment:|CLOUDFLARE_|SUPABASE_|IDENTITY_COOKIE_SECRET|TURNSTILE_SECRET/);
   assert.match(entry(), /pull-requests: write/);
 });
