@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { runCommand } from "../.github/actions/run-command/index.mjs";
-import { runSteps } from "../scripts/runner.mjs";
+import { runSteps } from "../scripts/steps-runner.mjs";
 
 test("shared runner invokes the declared npm script without a shell and records its result", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "cw-command-runner-"));
@@ -27,20 +27,20 @@ test("shared runner invokes the declared npm script without a shell and records 
       }
     });
     assert.equal(result.success, true);
-    assert.equal(invocation.command, "npm");
+    assert.equal(invocation.command, process.platform === "win32" ? "npm.cmd" : "npm");
     assert.deepEqual(invocation.args, ["run", "validate"]);
-    assert.equal(invocation.options.shell, undefined);
+    assert.equal(invocation.options.shell, false);
     assert.equal(invocation.options.env.CI, "true");
     const commandResult = JSON.parse(await readFile(resultFile, "utf8"));
     assert.equal(commandResult.schemaVersion, 1);
     assert.equal(commandResult.command, "npm run validate");
     assert.equal(commandResult.status, "success");
-    assert.deepEqual(commandResult.summary, ["npm script completed with status success."]);
+    assert.deepEqual(commandResult.summary, ["npm run validate completed with status success."]);
     assert.equal(invocation.options.env.CW_RESULT_FILE, resultFile);
     const outputs = await readFile(outputFile, "utf8");
     assert.match(outputs, /prepare-outcome=success/);
     assert.match(outputs, /execute-outcome=success/);
-    assert.match(outputs, /diagnostics-outcome=skipped/);
+    assert.match(outputs, /diagnostics-outcome=not-applicable/);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

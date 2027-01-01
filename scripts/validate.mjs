@@ -1,6 +1,6 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { createTestEnvironment, isDirectExecution, parseShortcutOptions, runSteps } from "./runner.mjs";
+import { createTestEnvironment, isDirectExecution, parseShortcutOptions, runSteps } from "./steps-runner.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -55,7 +55,7 @@ export async function runValidation(options = {}) {
   const environment = options.environment || process.env;
   const workspaceRoot = options.workspaceRoot || ROOT;
   const outputDirectory = options.outputDirectory || ".output";
-  const result = await runSteps({
+  return runSteps({
     name: "validate-workspace",
     steps: createValidationSteps(environment, {
       outputDirectory,
@@ -70,7 +70,6 @@ export async function runValidation(options = {}) {
     ...(options.stdout ? { stdout: options.stdout } : {}),
     ...(options.stderr ? { stderr: options.stderr } : {})
   });
-  return result;
 }
 
 if (isDirectExecution(import.meta.url)) {
