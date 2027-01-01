@@ -85,7 +85,7 @@ test("validation command reports require and summarize the structured validation
       results: [],
       inventory: {
         workspaces: { discovered: [], selected: [] },
-        packages: { discovered: [{ id: "pkg" }], eligible: [{ id: "pkg" }], excluded: [] },
+        packages: { discovered: [{ id: "pkg" }], selected: [{ id: "pkg" }] },
         applications: { discovered: [], selected: [] },
         checks: { planned: [{ id: "unit-tests" }], executed: [{ id: "unit-tests" }] }
       }
