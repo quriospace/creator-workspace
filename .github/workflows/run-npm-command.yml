@@ -88,7 +88,7 @@ jobs:
         id: command
         uses: quriospace/creator-workspace/.github/actions/run-command@main
         with:
-          command-type: npm
+          command-type: npm-script
           command: ${{ needs.resolve.outputs.command }}
           working-directory: ${{ steps.workspaces.outputs.primary }}
           result-file: ${{ runner.temp }}/npm-command-result.json

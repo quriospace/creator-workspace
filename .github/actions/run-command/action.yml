@@ -3,7 +3,7 @@ description: Execute either supported command family through one trusted runner.
 inputs:
   command-type:
     required: true
-    description: Resolved command family (cw or npm).
+    description: Resolved command family (cw or npm-script).
   command:
     required: true
     description: Complete CW command or validated npm script name.

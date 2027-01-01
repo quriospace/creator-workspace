@@ -1,7 +1,7 @@
 import { appendFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { resolveCwCommand } from "./commands/cw.mjs";
-import { resolveNpmCommand } from "./commands/npm.mjs";
+import { resolveNpmScriptCommand } from "./commands/npm-script.mjs";
 
 function required(name) {
   const value = process.env[name];
@@ -45,7 +45,7 @@ let resolved;
 if (requestedCommand.startsWith("cw ")) {
   resolved = resolveCwCommand(requestedCommand);
 } else if (requestedCommand.startsWith("npm run ")) {
-  resolved = resolveNpmCommand(requestedCommand);
+  resolved = resolveNpmScriptCommand(requestedCommand);
 } else {
   throw new Error("Commands must start with cw or npm run.");
 }
