@@ -51,24 +51,34 @@ test("diagnostics verifier rejects storage errors, incomplete events, malformed 
 test("command success is independent of diagnostic verification", async () => {
   const resultFile = path.join(os.tmpdir(), "cw-report-" + process.pid + ".json");
   try {
-    await writeFile(resultFile, JSON.stringify({ status: "success", operation: "deploy" }));
+    const command = "cw deploy --app idea-garden";
+    await writeFile(resultFile, JSON.stringify({
+      schemaVersion: 1,
+      command,
+      status: "success",
+      summary: ["Deployment completed.", "Deployment URL: https://idea-garden.example/"],
+      data: { operation: "deploy" }
+    }));
     const base = {
-      COMMAND_TYPE: "cw", COMMAND_TEXT: "cw deploy --app idea-garden",
-      PREPARE_OUTCOME: "success", EXECUTE_OUTCOME: "success",
+      COMMAND_TEXT: command,
+      PREPARE_OUTCOME: "success",
+      EXECUTE_OUTCOME: "success",
       DIAGNOSTICS_OUTCOME: "success",
       RESULT_FILE: resultFile
     };
-    assert.equal((await createCommandReport(base)).success, true);
+    const success = await createCommandReport(base);
+    assert.equal(success.success, true);
+    assert.ok(success.lines.includes("Deployment URL: https://idea-garden.example/"));
     const retentionFailure = await createCommandReport({
       ...base, DIAGNOSTICS_OUTCOME: "failure"
     });
     assert.equal(retentionFailure.success, true);
-    assert.equal(retentionFailure.diagnostics.verified, false);
+    assert.ok(retentionFailure.lines.includes("Diagnostics verification: failure"));
     assert.equal((await createCommandReport({
       ...base, RESULT_FILE: resultFile + ".missing"
     })).success, false);
   } finally {
     await rm(resultFile, { force: true });
   }
-});
+});;
 

@@ -181,7 +181,9 @@ test("the CLI diagnostics command verifies captured output without GitHub creden
   try {
     invoke(["command", "run", "--text", commandText]);
     const operationResult = JSON.parse(await readFile(resultFile, "utf8"));
-    assert.equal(operationResult.schemaVersion, 1);\n    assert.equal(operationResult.command, commandText);\n    assert.equal(operationResult.data.scope, "packages");
+    assert.equal(operationResult.schemaVersion, 1);
+    assert.equal(operationResult.command, commandText);
+    assert.equal(operationResult.data.scope, "packages");
     assert.ok(operationResult.data.inventory.packages.discovered.length > 0);
     const diagnosticsEnvironment = { ...environment };
     delete diagnosticsEnvironment.CW_RESULT_FILE;
