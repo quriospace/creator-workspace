@@ -5,7 +5,7 @@ import { createCommandReport as createCanonicalCommandReport } from "./create-co
 import { createValidationCommandReport } from "./create-validation-command-report.mjs";
 
 export async function createCommandReport(environment = process.env) {
-  const isValidation = environment.COMMAND_TYPE === "cw" && /^cw\\s+validate(?:\\s|$)/.test(environment.COMMAND_TEXT || "");
+  const isValidation = environment.COMMAND_TYPE === "cw" && /^cw\s+validate(?:\s|$)/.test(environment.COMMAND_TEXT || "");
   const report = isValidation
     ? await createValidationCommandReport(environment)
     : await createCanonicalCommandReport(environment);

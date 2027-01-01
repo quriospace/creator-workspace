@@ -20,7 +20,7 @@ async function readResult(file) {
 function validationResultError(result, commandText) {
   if (!isRecord(result)) return "structured result must be a JSON object";
 
-  if (/^cw\\s+validate\\s+plan(?:\\s|$)/.test(commandText)) {
+  if (/^cw\s+validate\s+plan(?:\s|$)/.test(commandText)) {
     if (Object.hasOwn(result, "status") ||
         !["packages", "apps", "workspaces"].includes(result.scope) ||
         !["pre", "live"].includes(result.phase) ||

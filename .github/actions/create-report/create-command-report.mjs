@@ -45,7 +45,7 @@ function resultContractError(result, commandType, commandText) {
     return "structured result status must be success or failure (received " + String(result.status) + ")";
   }
   if (commandType === "cw" &&
-      /^cw\\s+(?:apps|packages|workspaces)(?:\\s|$)/.test(commandText) &&
+      /^cw\s+(?:apps|packages|workspaces)(?:\s|$)/.test(commandText) &&
       !Array.isArray(result.result)) {
     return "discovery result must contain a result array";
   }
