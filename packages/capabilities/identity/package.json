@@ -22,6 +22,5 @@
       "identity.client",
       "identity.session"
     ]
-  },
-  "creatorWorkspaceValidation": {}
+  }
 }
