@@ -208,7 +208,7 @@ test("validation summaries show discovered and selected owners with planned/exec
   process.stdout.write = value => { printed += String(value); return true; };
   try {
     outputValidationSummary(result, false);
-    assert.match(printed, /PACKAGE ordinary \\(packages\\/ordinary\\)/);
+    assert.ok(printed.includes("PACKAGE ordinary (packages/ordinary)"));
     assert.doesNotMatch(printed, /eligible|excluded/i);
     assert.match(printed, /PLAN @example\/opted \[packages\/opted\] \/ unit-tests — script \(test\) required/);
     assert.match(printed, /Checks: 1 planned, 1 executed/);
