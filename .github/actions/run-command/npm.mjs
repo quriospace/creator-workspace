@@ -1,15 +1,15 @@
 import { appendFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
-import { runNpmScript } from "../../../../scripts/runner.mjs";
+import { runNpmCommand as executeNpmCommand } from "../../../scripts/npm-runner.mjs";
 
-export async function runNpmScriptCommand({
+export async function runNpmCommand({
   command,
   cwd,
   resultFile,
   environment = process.env,
   execute = spawnSync
 }) {
-  const result = await runNpmScript({
+  const result = await executeNpmCommand({
     command,
     cwd,
     resultFile,

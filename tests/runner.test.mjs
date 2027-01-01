@@ -3,9 +3,9 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { runNpmScript } from "../scripts/runner.mjs";
+import { runNpmCommand } from "../scripts/npm-runner.mjs";
 
-test("generic local runner standardizes any declared npm script result", async () => {
+test("generic local runner standardizes any declared npm command result", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "cw-local-runner-"));
   const resultFile = path.join(root, ".output", "result.json");
   let invocation;
@@ -13,7 +13,7 @@ test("generic local runner standardizes any declared npm script result", async (
     await writeFile(path.join(root, "package.json"), JSON.stringify({
       scripts: { test: "node --test", "custom:check": "node check.mjs" }
     }));
-    const result = await runNpmScript({
+    const result = await runNpmCommand({
       command: "custom:check",
       cwd: root,
       resultFile,
@@ -44,7 +44,7 @@ test("generic local runner writes a failure envelope and preserves the process e
     await writeFile(path.join(root, "package.json"), JSON.stringify({
       scripts: { test: "node --test" }
     }));
-    const result = await runNpmScript({
+    const result = await runNpmCommand({
       command: "test",
       cwd: root,
       resultFile,
@@ -58,11 +58,11 @@ test("generic local runner writes a failure envelope and preserves the process e
   }
 });
 
-test("generic local runner rejects undeclared scripts before spawning npm", async () => {
+test("generic local runner rejects undeclared npm commands before spawning npm", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "cw-local-runner-"));
   try {
     await writeFile(path.join(root, "package.json"), JSON.stringify({ scripts: {} }));
-    await assert.rejects(runNpmScript({
+    await assert.rejects(runNpmCommand({
       command: "unknown",
       cwd: root,
       execute: () => assert.fail("undeclared script must not execute")

@@ -14,7 +14,7 @@
   },
   "scripts": {
     "clean": "node scripts/clean.mjs",
-    "command": "node scripts/runner.mjs",
+    "command": "node scripts/npm-runner.mjs",
     "cw": "node node_modules/@creator-workspace/platform-cli/bin/cw.mjs",
     "deploy:idea-garden": "node scripts/deploy.mjs --app idea-garden --env-file-if-present .env.preview --output-dir .output",
     "deploy:idea-garden:dry-run": "npm run deploy:idea-garden -- --dry-run",

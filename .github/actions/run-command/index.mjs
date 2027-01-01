@@ -1,11 +1,11 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { runCwCommand } from "./cw.mjs";
-import { runNpmScriptCommand } from "./commands/npm-script.mjs";
+import { runNpmCommand } from "./npm.mjs";
 
 export async function runCommand(options) {
   if (options.commandType === "cw") return runCwCommand(options);
-  if (options.commandType === "npm-script") return runNpmScriptCommand(options);
+  if (options.commandType === "npm") return runNpmCommand(options);
   throw new Error("Unsupported command type: " + options.commandType);
 }
 

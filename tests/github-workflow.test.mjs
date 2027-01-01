@@ -7,6 +7,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import test from "node:test";
 import { createCommandReport } from "../.github/actions/create-report/index.mjs";
+import { resolveNpmCommand } from "../.github/actions/resolve-command/npm.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
 const source = file => readFileSync(path.join(root, file), "utf8");
@@ -302,4 +303,13 @@ test("environment migration verifies copied target names without exposing secret
   const helper = source("tools/local/git/migrate-vars.py");
   assert.match(helper, /subprocess\.run\(command, input=value\.encode\("utf-8"\)/);
   assert.match(helper, /splitlines\(keepends=True\)/);
+});
+
+test("CW and npm adapters use parallel family names and flat action layouts", async () => {
+  const { readdir } = await import("node:fs/promises");
+  assert.deepEqual((await readdir(path.join(root, ".github/actions/resolve-command"))).sort(), ["action.yml", "cw.mjs", "index.mjs", "npm.mjs"]);
+  assert.deepEqual((await readdir(path.join(root, ".github/actions/run-command"))).sort(), ["action.yml", "cw.mjs", "index.mjs", "npm.mjs"]);
+  assert.deepEqual(resolveNpmCommand("npm run validate"), { commandType: "npm", command: "validate" });
+  assert.match(npmWorkflow(), /command-type: npm/);
+  assert.doesNotMatch(workflow() + npmWorkflow() + entry(), /npm-script/);
 });

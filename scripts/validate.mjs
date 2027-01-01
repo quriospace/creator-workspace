@@ -1,7 +1,7 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createTestEnvironment, parseShortcutOptions } from "./command-options.mjs";
-import { isDirectExecution, runSteps } from "./step-sequence-runner.mjs";
+import { isDirectExecution, runSteps } from "./sequence-runner.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 

@@ -18,7 +18,7 @@ function collectHttpsUrls(value, urls = new Set(), depth = 0) {
   return urls;
 }
 
-export async function runNpmScript({
+export async function runNpmCommand({
   command,
   cwd = ROOT,
   resultFile = path.join(cwd, ".output", "command-result.json"),
@@ -27,14 +27,14 @@ export async function runNpmScript({
   execute = spawnSync
 }) {
   if (!/^[A-Za-z0-9][A-Za-z0-9:_-]*$/.test(command || "")) {
-    throw new Error("A single declared npm script name is required.");
+    throw new Error("A single declared npm command name is required.");
   }
   const manifest = JSON.parse(await readFile(path.join(cwd, "package.json"), "utf8"));
   if (typeof manifest.scripts?.[command] !== "string" || !manifest.scripts[command].trim()) {
     throw new Error("Root package.json does not declare npm command: " + command);
   }
   if (!Array.isArray(args) || args.some(argument => typeof argument !== "string")) {
-    throw new Error("npm script arguments must be strings.");
+    throw new Error("npm command arguments must be strings.");
   }
 
   await mkdir(path.dirname(resultFile), { recursive: true, mode: 0o700 });
@@ -49,7 +49,7 @@ export async function runNpmScript({
     });
   const completedAt = new Date().toISOString();
   if (result.error) {
-    process.stderr.write("[runner] " + (result.error.message || String(result.error)) + "\n");
+    process.stderr.write("[npm-runner] " + (result.error.message || String(result.error)) + "\n");
   }
   let data = null;
   try { data = JSON.parse(await readFile(resultFile, "utf8")); } catch {}
@@ -83,14 +83,14 @@ export async function runNpmScript({
 
 async function main(argv = process.argv.slice(2)) {
   if (argv[0] !== "npm" || argv[1] !== "run" || !argv[2]) {
-    throw new Error("Usage: node scripts/runner.mjs npm run <declared-script> [-- <script arguments>]");
+    throw new Error("Usage: node scripts/npm-runner.mjs npm run <declared-command> [-- <command arguments>]");
   }
   const separator = argv.indexOf("--", 3);
   const command = argv[2];
   const args = separator === -1 ? argv.slice(3) : argv.slice(separator + 1);
   const resultFile = process.env.CW_COMMAND_RESULT_FILE ||
     path.join(ROOT, ".output", "command-results", command + "-" + Date.now() + ".json");
-  const result = await runNpmScript({ command, cwd: ROOT, resultFile, args });
+  const result = await runNpmCommand({ command, cwd: ROOT, resultFile, args });
   process.stdout.write("Command result: " + result.status + "\n");
   process.stdout.write("Result file: " + path.relative(ROOT, resultFile) + "\n");
   if (result.summary.length > 1) process.stdout.write(result.summary.slice(1).join("\n") + "\n");
@@ -99,7 +99,7 @@ async function main(argv = process.argv.slice(2)) {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   main().catch(error => {
-    process.stderr.write("[runner] " + (error?.message || String(error)) + "\n");
+    process.stderr.write("[npm-runner] " + (error?.message || String(error)) + "\n");
     process.exitCode = 1;
   });
 }

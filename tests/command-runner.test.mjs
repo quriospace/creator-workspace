@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { runCommand } from "../.github/actions/run-command/index.mjs";
-import { runSteps } from "../scripts/step-sequence-runner.mjs";
+import { runSteps } from "../scripts/sequence-runner.mjs";
 
 test("shared runner invokes the declared npm script without a shell and records its result", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "cw-command-runner-"));
@@ -16,7 +16,7 @@ test("shared runner invokes the declared npm script without a shell and records 
   let invocation;
   try {
     const result = await runCommand({
-      commandType: "npm-script",
+      commandType: "npm",
       command: "validate",
       cwd: root,
       resultFile,
@@ -46,12 +46,12 @@ test("shared runner invokes the declared npm script without a shell and records 
   }
 });
 
-test("shared runner rejects undeclared npm scripts before invoking npm", async () => {
+test("shared runner rejects undeclared npm commands before invoking npm", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "cw-command-runner-"));
   try {
     await writeFile(path.join(root, "package.json"), JSON.stringify({ scripts: { test: "node --test" } }));
     await assert.rejects(runCommand({
-      commandType: "npm-script",
+      commandType: "npm",
       command: "missing",
       cwd: root,
       resultFile: path.join(root, "result.json"),
