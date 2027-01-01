@@ -80,7 +80,10 @@ export async function createValidationCommandReport(environment = process.env) {
       (result.counts?.blocked || 0) + " blocked, " +
       (result.counts?.skipped || 0) + " skipped.");
   }
-  if (resultError) report.lines.push("Structured result: " + resultError);
-  report.lines[2] = "Command result: " + (report.success ? "success" : "failure");
+  if (resultError && !report.lines.some(line => line.startsWith("Structured result: "))) {
+    report.lines.push("Structured result: " + resultError);
+  }
+  const statusLine = report.lines.findIndex(line => line.startsWith("Command result: "));
+  if (statusLine !== -1) report.lines[statusLine] = "Command result: " + (report.success ? "success" : "failure");
   return report;
 }
