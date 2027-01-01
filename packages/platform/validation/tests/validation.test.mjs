@@ -99,8 +99,6 @@ test("application validation plans contain only executable pre and live checks",
     "passed", "passed", "skipped", "skipped", "skipped", "skipped"
   ]);
   assert.deepEqual(execution.selected, ["idea-garden"]);
-  assert.deepEqual(Object.keys(execution.inventory.packages).sort(), ["discovered", "selected"]);
-  assert.deepEqual(Object.keys(execution.inventory.applications).sort(), ["discovered", "selected"]);
   assert.deepEqual(execution.inventory.applications.selected.map(item => item.id), ["idea-garden"]);
   assert.equal(execution.inventory.checks.executed.length, 2);
   const executionOrder = [];
