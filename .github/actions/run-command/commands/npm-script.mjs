@@ -1,6 +1,6 @@
 import { appendFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
-import { runNpmScript } from "../../../scripts/runner.mjs";
+import { runNpmScript } from "../../../../scripts/runner.mjs";
 
 export async function runNpmScriptCommand({
   command,
