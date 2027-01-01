@@ -206,8 +206,7 @@ test("one report contract describes both commands and links detailed validation 
         workspaces: { discovered: [{ id: "workspace" }], selected: [{ id: "workspace" }] },
         packages: {
           discovered: [{ id: "a" }, { id: "b" }],
-          eligible: [{ id: "a" }],
-          excluded: [{ id: "b", path: "packages/b", reason: "not opted in" }]
+          selected: [{ id: "a" }]
         },
         applications: { discovered: [], selected: [] },
         checks: { planned: [{ id: "check" }], executed: [{ id: "check" }] }
@@ -226,7 +225,8 @@ test("one report contract describes both commands and links detailed validation 
     });
     assert.equal(report.success, true);
     assert.ok(report.lines.some(line => line.includes("2 packages")));
-    assert.ok(report.lines.some(line => line.includes("Excluded package: b")));
+    assert.ok(report.lines.some(line => line.includes("Selected targets: 1 packages")));
+    assert.equal(report.lines.some(line => /eligible|excluded/i.test(line)), false);
     assert.ok(report.lines.some(line => line.includes("Complete command output: https://")));
     const retentionFailure = await createCommandReport({
       COMMAND_TYPE: "cw", COMMAND_TEXT: "cw validate packages",

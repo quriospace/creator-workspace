@@ -34,7 +34,7 @@ Each workflow checks out the exact resolved caller SHA and transfers source with
 
 Both command families upload the canonical `.output/` directory with hidden files included and 14-day retention. The CW workflow retains its `cw-output-<run-id>-<attempt>` artifact and the npm workflow retains `npm-output-<run-id>-<attempt>`. Each workflow also uploads its family-named one-day report artifact for the trigger workflow's publisher. The report links the full output artifact when GitHub returns an artifact URL.
 
-The shared report action consumes the same structured command result and lifecycle outcomes for both families. It does not independently reconstruct validation or operation state. The CW report includes diagnostics verification status; npm reports diagnostics as not required. The PR publisher remains in the trigger workflow and only that job receives `pull-requests: write`.
+The shared report action presents command lifecycle and deployment results for both families. CW validation results use a dedicated renderer and contract check; the CW report includes diagnostics verification status, while npm reports diagnostics as not required. The PR publisher remains in the trigger workflow and only that job receives `pull-requests: write`.
 
 ## Private repository transition
 

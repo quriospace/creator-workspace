@@ -2,9 +2,13 @@ import { appendFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createCommandReport as createCanonicalCommandReport } from "./create-command-report.mjs";
+import { createValidationCommandReport } from "./create-validation-command-report.mjs";
 
 export async function createCommandReport(environment = process.env) {
-  const report = await createCanonicalCommandReport(environment);
+  const isValidation = environment.COMMAND_TYPE === "cw" && /^cw\\s+validate(?:\\s|$)/.test(environment.COMMAND_TEXT || "");
+  const report = isValidation
+    ? await createValidationCommandReport(environment)
+    : await createCanonicalCommandReport(environment);
   if (!report || typeof report !== "object" || Array.isArray(report) ||
       typeof report.title !== "string" || !report.title.trim() ||
       typeof report.success !== "boolean" ||

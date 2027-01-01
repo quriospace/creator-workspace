@@ -36,10 +36,6 @@ function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-function validCount(value) {
-  return Number.isSafeInteger(value) && value >= 0;
-}
-
 function resultContractError(result, commandType, commandText) {
   if (!isRecord(result)) return "structured result must be a JSON object";
 
@@ -117,30 +113,6 @@ export async function createCommandReport(environment = process.env) {
   if (resultError && execute === "success") lines.push("Structured result: " + resultError);
   const url = deploymentUrl(result);
   if (url) lines.push("Deployment URL: " + url);
-  if (result?.scope) {
-    lines.push("Validation scope: " + result.scope + " (" + (result.phase || "pre") + ")");
-    const inventory = result.inventory || {};
-    const packages = inventory.packages || {};
-    const applications = inventory.applications || {};
-    const workspaces = inventory.workspaces || {};
-    const checks = inventory.checks || {};
-    lines.push("Inventory: " + (workspaces.discovered || []).length + " workspaces, " +
-      (packages.discovered || []).length + " packages, " +
-      (applications.discovered || []).length + " applications discovered.");
-    lines.push("Validation targets: " + (packages.selected || []).length + " packages selected (" +
-      (packages.eligible || []).length + " eligible, " + (packages.excluded || []).length + " excluded), " +
-      (applications.selected || []).length + " selected applications, " +
-      (workspaces.selected || []).length + " selected workspaces.");
-    lines.push("Checks: " + (checks.planned || []).length + " planned, " +
-      (checks.executed || []).length + " executed; " +
-      (result.counts?.passed || 0) + " passed, " +
-      (result.counts?.failed || 0) + " failed, " +
-      (result.counts?.blocked || 0) + " blocked, " +
-      (result.counts?.skipped || 0) + " skipped.");
-    for (const item of packages.excluded || []) {
-      lines.push("Excluded package: " + item.id + " (" + item.path + ") — " + item.reason);
-    }
-  }
   if (environment.OUTPUT_ARTIFACT_URL) {
     lines.push("Complete command output: " + environment.OUTPUT_ARTIFACT_URL);
   } else {
