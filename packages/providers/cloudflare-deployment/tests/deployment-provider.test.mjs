@@ -197,7 +197,7 @@ test("Cloudflare dry run builds the deployment without uploading a Worker or wri
       applicationDirectory: fixture.root,
       artifactDirectory: fixture.artifactDirectory,
       deploymentConfig: config,
-      environment,
+      environment: {},
       application,
       operationId: "dry-run-operation",
       dryRun: true,
@@ -209,6 +209,10 @@ test("Cloudflare dry run builds the deployment without uploading a Worker or wri
     assert.equal(calls.length, 1);
     assert.equal(calls[0].args[1], "deploy");
     assert.ok(calls[0].args.includes("--dry-run"));
+    assert.equal(calls[0].args.includes("--var"), false);
+    assert.equal(calls[0].args.includes("--secrets-file"), false);
+    assert.equal(calls[0].options.env.CLOUDFLARE_API_TOKEN, undefined);
+    assert.equal(calls[0].options.env.CLOUDFLARE_ACCOUNT_ID, undefined);
     assert.equal(calls.some(call => call.args[1] === "secret"), false);
     assert.ok(events.some(event => event.type === "operation.output" && event.data.chunk.includes("Dry run for fixture")));
   } finally { await rm(fixture.root, { recursive: true, force: true }); }
