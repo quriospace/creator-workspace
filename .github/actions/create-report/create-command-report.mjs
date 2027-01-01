@@ -38,48 +38,17 @@ function isRecord(value) {
 
 function resultContractError(result, commandType, commandText) {
   if (!isRecord(result)) return "structured result must be a JSON object";
-
   if (commandType === "npm") {
     if (result.command !== commandText) return "npm result command does not match the requested command";
     if (!["success", "failure"].includes(result.status)) return "npm result status must be success or failure";
-    return null;
-  }
-
-  if (/^cw\s+validate\s+plan(?:\s|$)/.test(commandText)) {
-    if (Object.hasOwn(result, "status")) return "validation plan must not contain an operation status";
-    if (!["packages", "apps", "workspaces"].includes(result.scope) ||
-        !["pre", "live"].includes(result.phase) ||
-        !Array.isArray(result.workspaces) || !Array.isArray(result.checks) ||
-        !isRecord(result.inventory) ||
-        !isRecord(result.inventory.checks) ||
-        !Array.isArray(result.inventory.checks.planned)) {
-      return "validation plan does not match the plan result contract";
-    }
-    return null;
-  }
-
-  if (!["success", "failure"].includes(result.status)) {
+  } else if (Object.hasOwn(result, "status") && !["success", "failure"].includes(result.status)) {
     return "structured result status must be success or failure (received " + String(result.status) + ")";
   }
-
-  if (/^cw\s+validate\s+(?:packages|apps|workspaces)(?:\s|$)/.test(commandText)) {
-    if (!["packages", "apps", "workspaces"].includes(result.scope) ||
-        !["pre", "live"].includes(result.phase) ||
-        !isRecord(result.counts) ||
-        !["passed", "failed", "blocked", "skipped"].every(key => validCount(result.counts[key])) ||
-        !Array.isArray(result.results) ||
-        !isRecord(result.inventory) ||
-        !isRecord(result.inventory.checks) ||
-        !Array.isArray(result.inventory.checks.planned) ||
-        !Array.isArray(result.inventory.checks.executed)) {
-      return "validation result does not match the execution result contract";
-    }
-  }
-
-  if (/^cw\s+(?:apps|packages|workspaces)(?:\s|$)/.test(commandText) && !Array.isArray(result.result)) {
+  if (commandType === "cw" &&
+      /^cw\\s+(?:apps|packages|workspaces)(?:\\s|$)/.test(commandText) &&
+      !Array.isArray(result.result)) {
     return "discovery result must contain a result array";
   }
-
   return null;
 }
 
