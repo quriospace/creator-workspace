@@ -144,6 +144,41 @@ test("application validation plans contain only executable pre and live checks",
   await assert.rejects(createValidationPlan({ scope: "apps", workspaceRoot, appId: "idea-garden", phase: "post" }), /phase must be pre/);
 });
 
+test("workspace validation automatically runs the workspace root scripts.test", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "cw-workspace-root-tests-"));
+  try {
+    await writeFile(path.join(root, "package.json"), JSON.stringify({
+      name: "fixture-workspace", version: "1.0.0",
+      scripts: { test: "node --test" },
+      creatorWorkspace: { contractVersion: 1, workspaces: [], applications: { roots: [] } }
+    }));
+    await mkdir(path.join(root, "packages", "with-test"), { recursive: true });
+    await writeFile(path.join(root, "packages", "with-test", "package.json"), JSON.stringify({
+      name: "@fixture/with-test", version: "1.0.0", scripts: { test: "node --test" }
+    }));
+    const plan = await createValidationPlan({ scope: "workspaces", workspaceRoot: root });
+    const rootCheck = plan.checks.find(check => check.scope === "workspaces" && check.checkId === "unit-tests");
+    assert.equal(rootCheck.executor, "script");
+    assert.equal(rootCheck.ownerId, "fixture-workspace");
+    assert.equal(rootCheck.ownerPath, ".");
+    const calls = [];
+    const result = await runValidation({
+      scope: "workspaces", workspaceRoot: root,
+      environment: { PATH: "/safe/bin", HOME: "/safe/home" },
+      runner(command, args, options) {
+        calls.push({ args, cwd: options.cwd });
+        return { status: 0, stdout: "", stderr: "" };
+      }
+    });
+    assert.equal(result.status, "success");
+    assert.deepEqual(calls.map(call => call.args), [["run", "test"], ["run", "test"]]);
+    assert.deepEqual(calls.map(call => call.cwd), [root, path.join(root, "packages", "with-test")]);
+    assert.deepEqual(result.results.filter(check => check.checkId === "unit-tests").map(check => check.scope), ["workspaces", "packages"]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test("package validation automatically discovers scripts.test without opt-in metadata", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "cw-validation-discovery-"));
   try {

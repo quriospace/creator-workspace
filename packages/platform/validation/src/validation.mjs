@@ -175,6 +175,25 @@ export async function createValidationPlan({ scope = "workspaces", workspaceRoot
     if (scope === "workspaces") {
       resolvedOwners.set(ownerKey("workspaces", workspace.id, workspace.workspacePath), workspace);
       checks.push({ scope, workspaceId: workspace.id, ownerId: workspace.id, ownerPath: workspace.workspacePath, checkId: "workspace-contract", executor: "contract", required: true });
+      try {
+        const declaredChecks = parseValidationChecks(workspace.manifest, path.join(workspace.workspacePath, "package.json"));
+        const selectedIds = new Set(selectValidationChecks({ validation: declaredChecks }, { tags, all }).map(check => check.id));
+        for (const check of declaredChecks) {
+          checks.push({
+            scope: "workspaces", workspaceId: workspace.id, ownerId: workspace.id,
+            ownerPath: workspace.workspacePath, checkId: check.id,
+            ...(selectedIds.has(check.id)
+              ? { executor: "script", script: check.script, required: check.required, tags: check.tags }
+              : { status: "skipped", reason: "Optional check was not selected; supply matching --tag values or --all." })
+          });
+        }
+      } catch (error) {
+        checks.push({
+          scope: "workspaces", workspaceId: workspace.id, ownerId: workspace.id,
+          ownerPath: workspace.workspacePath, checkId: "validation-declaration",
+          status: "failed", diagnostic: error?.message || String(error)
+        });
+      }
     }
     if ((scope === "packages" || scope === "workspaces") && phase === "pre") {
       let packages;

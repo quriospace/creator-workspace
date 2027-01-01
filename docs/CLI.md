@@ -198,4 +198,4 @@ npm run deploy:idea-garden
 npm run deploy:idea-garden:dry-run
 ```
 
-The root `npm run validate` runs repository integration tests and then delegates to `cw validate workspaces`. It writes a combined JSON summary and Markdown report under `.output/workspace-runs/`. The platform CLI owns registry discovery, validation execution and check-level reporting; the root script remains a thin orchestrator.
+The root `npm run validate` is a direct alias for `cw validate workspaces`. Workspace validation automatically runs the workspace root's required `scripts.test` when present, alongside package and application checks. The platform CLI owns discovery, execution and reporting; no root validation wrapper is required.

@@ -4,7 +4,7 @@ import { lstat, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const ROOT = process.cwd();
 const SENSITIVE_NAME = /(secret|token|password|credential|private.?key|service.?role.?key|database.?url|api.?key)/i;
 
 function relative(root, value) {
