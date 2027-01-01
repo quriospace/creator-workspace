@@ -5,13 +5,13 @@
 - **Registry** discovers workspaces, packages and applications, validates identity and ownership, and resolves selectors. It returns raw package manifests and does not interpret validation declarations.
 - **Platform validation** is the only validation policy and coordination layer. It validates declarations, infers conventional unit tests, plans and selects checks, dispatches executors, and aggregates events/results.
 - **Validation execution** runs declared npm scripts and profile-specific live-test modules directly. It delegates application build checks to platform-build; deployment and migration packages remain operational executors, not validation policy owners.
-- **Workflow orchestration** coordinates named lifecycle stages only. It delegates each validation stage to platform validation.
+- **Workflow orchestration** coordinates named application lifecycle stages and exports reusable command-sequence execution for ordered subprocess steps. It does not own validation policy; each validation stage delegates to platform validation.
 - **CLI** parses commands and delegates to validation or workflow orchestration.
 - **GitHub Actions** selects the source revision and environment, installs dependencies, and invokes the CLI. It does not duplicate validation policy.
 
 ## Check declaration
 
-The conventional `scripts.test` is automatically inferred as a required `unit-tests` check for packages and applications. No package-wide opt-in declaration is required. Additional script checks may be declared in the optional `creatorWorkspaceValidation.checks` array:
+The conventional `scripts.test` is automatically inferred as a required `unit-tests` check for workspace roots, packages and applications during pre-validation. No opt-in declaration is required. Additional script checks may be declared in the optional `creatorWorkspaceValidation.checks` array on any of those owners:
 
 ```json
 {
