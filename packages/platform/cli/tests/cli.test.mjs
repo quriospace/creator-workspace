@@ -207,17 +207,17 @@ test("validation diagnostics are redacted in text, JSON and structured result fi
   try {
     outputValidationSummary(result, false, redactor);
     assert.doesNotMatch(printed, new RegExp(secret));
-    assert.match(printed, /Script diagnostic exposed \\[redacted\\]/);
+    assert.ok(printed.includes("Script diagnostic exposed [redacted]"));
     printed = "";
     outputValidationSummary(result, true, redactor);
     const json = JSON.parse(printed);
     assert.doesNotMatch(printed, new RegExp(secret));
-    assert.match(json.results[0].diagnostic, /\\[redacted\\]/);
+    assert.ok(json.results[0].diagnostic.includes("[redacted]"));
     const resultFile = path.join(workspaceRoot, "validation-result.json");
     await writeResult(resultFile, result, workspaceRoot, redactor);
     const persisted = await readFile(resultFile, "utf8");
     assert.doesNotMatch(persisted, new RegExp(secret));
-    assert.match(JSON.parse(persisted).results[0].diagnostic, /\\[redacted\\]/);
+    assert.ok(JSON.parse(persisted).results[0].diagnostic.includes("[redacted]"));
   } finally {
     process.stdout.write = original;
     await rm(workspaceRoot, { recursive: true, force: true });
