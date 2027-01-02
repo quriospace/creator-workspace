@@ -5,7 +5,7 @@ import {
   discoverPackages, selectPackages, discoverApplications, resolveApplication,
   discoverWorkspaces, resolveWorkspace
 } from "@creator-workspace/platform-registry";
-import { publishPlatformEvent, runPlatformCommand } from "@creator-workspace/platform-foundation";
+import { createPlatformTask, runPlatformCommand } from "@creator-workspace/platform-foundation";
 import { buildApplication } from "@creator-workspace/platform-build";
 import { runLiveTests } from "./live-tests.mjs";
 
@@ -92,15 +92,53 @@ function summarize(results) {
   return Object.freeze({ status: counts.failed || counts.blocked ? "failure" : "success", counts: Object.freeze(counts), results: Object.freeze(results) });
 }
 
-async function recordResult(results, item, events) {
-  results.push(Object.freeze(item));
-  await publishPlatformEvent(events, { type: "validation.check." + (item.status === "passed" ? "completed" : item.status), source: "platform-validation", data: item });
+async function recordResult(results, item, task) {
+  item = Object.freeze({ ...item, taskId: task.taskId });
+  results.push(item);
+  const eventData = Object.fromEntries([
+    "scope", "workspaceId", "ownerId", "ownerPath", "checkId", "status",
+    "reason", "diagnostic", "exitCode", "signal", "durationMs"
+  ].filter(key => item[key] !== undefined).map(key => [key, item[key]]));
+  await task.publish("validation.check." + (item.status === "passed" ? "completed" : item.status), eventData);
+  if (item.status === "failed") {
+    await task.fail(new Error(item.diagnostic || "Validation check failed."), {
+      status: "failure", diagnostic: item.diagnostic
+    });
+  } else {
+    await task.complete({ status: item.status, reason: item.reason });
+  }
 }
 
-async function runScriptCheck({ owner, check, environment, npmCommand, runner, platform, events, results, scope }) {
+function scriptFailureDiagnostic(stdout, stderr, status) {
+  const output = String(stdout || "") + "\n" + String(stderr || "");
+  const failedTest = output.match(/^not ok \d+ - (.+)$/m);
+  if (failedTest) {
+    const section = output.slice(failedTest.index);
+    const blockStart = section.search(/^\s*error:\s*\|-/m);
+    let detail = null;
+    if (blockStart >= 0) {
+      const lines = section.slice(blockStart).split(/\r?\n/).slice(1);
+      const details = [];
+      for (const line of lines) {
+        if (/^\s*(?:code|name|stack|operator):/.test(line)) break;
+        if (line.trim()) details.push(line.trim());
+      }
+      detail = details.find(line => /Expected values|AssertionError:|Error:/.test(line)) ||
+        [...details].reverse().find(line => /!==|===/.test(line)) ||
+        details.at(-1);
+    } else {
+      detail = section.match(/^\s*(?:error:\s*)?(?:Expected values? to be|AssertionError:|Error:)(.+)$/m)?.[0]?.trim();
+    }
+    return "Test failed: " + failedTest[1] + (detail ? " — " + detail : "");
+  }
+  const tail = String(stderr || stdout || "").trim().split(/\r?\n/).slice(-8).join(" ");
+  return tail || "Script exited with code " + status;
+}
+
+async function runScriptCheck({ owner, check, environment, npmCommand, runner, task, results, scope }) {
   const startedAt = new Date().toISOString();
   const context = { scope, workspaceId: check.workspaceId, ownerId: owner.id, ownerPath: owner.relative || owner.workspacePath || ".", checkId: check.id, executor: "script", script: check.script, required: check.required, tags: check.tags, startedAt };
-  await publishPlatformEvent(events, { type: "validation.check.started", source: "platform-validation", data: context });
+  await task.publish("validation.check.started", context);
   let result;
   try {
     result = runPlatformCommand(npmCommand, ["run", check.script], {
@@ -108,55 +146,51 @@ async function runScriptCheck({ owner, check, environment, npmCommand, runner, p
       encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], shell: false
     }, runner);
   } catch (error) {
+    const completedAt = new Date().toISOString();
     await recordResult(results, {
-      ...context,
-      status: "failed",
-      diagnostic: error?.message || String(error),
-      completedAt: new Date().toISOString()
-    }, events);
+      ...context, status: "failed", diagnostic: error?.message || String(error),
+      completedAt, durationMs: Date.parse(completedAt) - Date.parse(startedAt)
+    }, task);
     return;
   }
   for (const [stream, value] of [["stdout", result.stdout], ["stderr", result.stderr]]) {
-    if (value && String(value).length) await publishPlatformEvent(events, { type: "validation.check.output", source: "platform-validation", data: { ...context, stream, chunk: String(value) } });
+    if (value && String(value).length) {
+      await task.publish("validation.check.output", { ...context, stream, chunk: String(value) });
+    }
   }
   const completedAt = new Date().toISOString();
+  const diagnostic = result.error || result.status !== 0
+    ? result.error?.message || scriptFailureDiagnostic(result.stdout, result.stderr, result.status)
+    : null;
   await recordResult(results, {
-    ...context,
-    status: result.error || result.status !== 0 ? "failed" : "passed",
+    ...context, status: diagnostic ? "failed" : "passed",
     exitCode: result.status ?? null,
     ...(result.signal ? { signal: result.signal } : {}),
-    completedAt,
-    durationMs: Date.parse(completedAt) - Date.parse(startedAt),
-    ...(result.error || result.status !== 0
-      ? { diagnostic: result.error?.message || "Script exited with code " + result.status }
-      : {})
-  }, events);
+    completedAt, durationMs: Date.parse(completedAt) - Date.parse(startedAt),
+    ...(diagnostic ? { diagnostic } : {})
+  }, task);
 }
 
-async function runNativeCheck({ owner, check, execute, events, results, scope }) {
+async function runNativeCheck({ owner, check, execute, task, results, scope }) {
   const startedAt = new Date().toISOString();
   const context = { scope, workspaceId: check.workspaceId, ownerId: owner.id, ownerPath: owner.relative || ".", checkId: check.id, executor: check.executor, phase: check.phase, required: check.required, startedAt };
-  await publishPlatformEvent(events, { type: "validation.check.started", source: "platform-validation", data: context });
+  await task.publish("validation.check.started", context);
   try {
     const result = await execute();
     const completedAt = new Date().toISOString();
     await recordResult(results, {
-      ...context,
-      status: "passed",
-      completedAt,
+      ...context, status: "passed", completedAt,
       durationMs: Date.parse(completedAt) - Date.parse(startedAt),
       ...(result?.sourceCommit ? { sourceCommit: result.sourceCommit } : {}),
       ...(result?.data ? { data: result.data } : {})
-    }, events);
+    }, task);
   } catch (error) {
     const completedAt = new Date().toISOString();
     await recordResult(results, {
-      ...context,
-      status: "failed",
-      completedAt,
+      ...context, status: "failed", completedAt,
       durationMs: Date.parse(completedAt) - Date.parse(startedAt),
       diagnostic: error?.message || String(error)
-    }, events);
+    }, task);
   }
 }
 
@@ -320,26 +354,33 @@ export async function runValidation({
   const results = [];
   const executed = [];
   for (const check of plan.checks) {
+    const task = events?.child
+      ? events.child({ source: "platform-validation" })
+      : createPlatformTask({ events, source: "platform-validation" });
+    await task.start({
+      name: check.scope + ": " + check.ownerId + " / " + check.checkId,
+      scope: check.scope, workspaceId: check.workspaceId,
+      ownerId: check.ownerId, ownerPath: check.ownerPath, checkId: check.checkId
+    });
     if (check.status === "skipped") {
-      await recordResult(results, { ...check, status: "skipped" }, events);
+      await recordResult(results, { ...check, status: "skipped" }, task);
       continue;
     }
     if (check.status === "failed") {
-      await recordResult(results, { ...check, status: "failed" }, events);
+      await recordResult(results, { ...check, status: "failed" }, task);
       continue;
     }
     if (check.executor === "contract") {
       executed.push({ ...check });
-      await recordResult(results, { ...check, status: "passed" }, events);
+      await recordResult(results, { ...check, status: "passed" }, task);
       continue;
     }
     const owner = owners.get(ownerKey(check.scope, check.workspaceId, check.ownerPath));
     if (!owner) {
       await recordResult(results, {
-        ...check,
-        status: "failed",
+        ...check, status: "failed",
         diagnostic: "Resolved validation owner could not be loaded for execution."
-      }, events);
+      }, task);
       continue;
     }
     if (check.executor === "script") {
@@ -347,20 +388,20 @@ export async function runValidation({
       await runScriptCheck({
         owner: { ...owner, id: check.ownerId, relative: check.ownerPath, dir: owner.dir || owner.root },
         check: { id: check.checkId, script: check.script, required: check.required, tags: check.tags || [], workspaceId: check.workspaceId },
-        environment, npmCommand, runner, events, results, scope: check.scope
+        environment, npmCommand, runner, task, results, scope: check.scope
       });
     } else if (check.executor === "build") {
       executed.push({ ...check });
       await runNativeCheck({
         owner: { id: check.ownerId, relative: check.ownerPath },
         check: { id: check.checkId, executor: check.executor, phase: check.phase, required: check.required, workspaceId: check.workspaceId },
-        events, results, scope: check.scope,
+        task, results, scope: check.scope,
         execute: () => buildApplication({
           applicationDirectory: owner.root,
           environment,
           sourceCommit: sourceCommit ?? environment.SOURCE_COMMIT ?? null,
           runner,
-          events
+          events: task.events
         })
       });
     } else if (check.executor === "live") {
@@ -368,21 +409,20 @@ export async function runValidation({
       await runNativeCheck({
         owner: { id: check.ownerId, relative: check.ownerPath },
         check: { id: check.checkId, executor: check.executor, phase: check.phase, required: check.required },
-        events, results, scope: check.scope,
+        task, results, scope: check.scope,
         execute: () => runLiveTests({
           applicationDirectory: owner.root,
           profile,
           environment,
           sourceCommit: sourceCommit ?? environment.SOURCE_COMMIT ?? null,
-          events
+          events: task.events
         })
       });
     } else {
       await recordResult(results, {
-        ...check,
-        status: "failed",
+        ...check, status: "failed",
         diagnostic: "Unsupported resolved validation executor: " + String(check.executor)
-      }, events);
+      }, task);
     }
   }
   const resultInventory = {

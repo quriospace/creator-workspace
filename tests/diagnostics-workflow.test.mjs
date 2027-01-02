@@ -10,14 +10,13 @@ import { createCommandReport } from "../.github/actions/create-report/index.mjs"
 async function fixture() {
   const root = await mkdtemp(path.join(os.tmpdir(), "cw-diagnostics-"));
   const run = path.join(root, "runs", "run-1");
-  await mkdir(path.join(run, "command"), { recursive: true });
-  await writeFile(path.join(run, "manifest.json"), JSON.stringify({ storageErrors: [], eventCount: 2, status: "success" }));
+  await mkdir(path.join(run, "tasks"), { recursive: true });
+  await writeFile(path.join(run, "manifest.json"), JSON.stringify({ schemaVersion: 2, storageErrors: [], eventCount: 2, status: "success", tasks: [] }));
   await writeFile(path.join(run, "events.jsonl"), [
     { type: "operation.started" },
     { type: "command.completed", data: { status: "success" } }
   ].map(event => JSON.stringify(event)).join("\n") + "\n");
-  await writeFile(path.join(run, "command/stdout.log"), "started\n");
-  await writeFile(path.join(run, "command/stderr.log"), "");
+  await writeFile(path.join(run, "result.json"), JSON.stringify({ status: "success" }));
   return { root, run };
 }
 
@@ -27,7 +26,7 @@ test("diagnostics CLI verifies complete runs and writes a stable inventory", asy
   try {
     const result = await runDiagnosticsCommand({ options: { directory: root, report } });
     assert.equal(result.runCount, 1);
-    assert.equal(result.fileCount, 4);
+    assert.equal(result.fileCount, 3);
     assert.match(result.digest, /^[a-f0-9]{64}$/);
     assert.equal(JSON.parse(await (await import("node:fs/promises")).readFile(report, "utf8")).digest, result.digest);
   } finally { await rm(root, { recursive: true, force: true }); }
@@ -36,14 +35,14 @@ test("diagnostics CLI verifies complete runs and writes a stable inventory", asy
 test("diagnostics verifier rejects storage errors, incomplete events, malformed JSON and missing files", async () => {
   const { root, run } = await fixture();
   try {
-    await writeFile(path.join(run, "manifest.json"), JSON.stringify({ storageErrors: ["write failed"], eventCount: 1 }));
+    await writeFile(path.join(run, "manifest.json"), JSON.stringify({ schemaVersion: 2, storageErrors: ["write failed"], eventCount: 1, tasks: [] }));
     await assert.rejects(() => verifyDiagnostics(root), /storage errors/);
-    await writeFile(path.join(run, "manifest.json"), JSON.stringify({ storageErrors: [], eventCount: 3, status: "success" }));
+    await writeFile(path.join(run, "manifest.json"), JSON.stringify({ schemaVersion: 2, storageErrors: [], eventCount: 3, status: "success", tasks: [] }));
     await assert.rejects(() => verifyDiagnostics(root), /incomplete/);
-    await writeFile(path.join(run, "manifest.json"), JSON.stringify({ storageErrors: [], eventCount: 1 }));
+    await writeFile(path.join(run, "manifest.json"), JSON.stringify({ schemaVersion: 2, storageErrors: [], eventCount: 1, tasks: [] }));
     await writeFile(path.join(run, "events.jsonl"), "{bad json}\n");
     await assert.rejects(() => verifyDiagnostics(root), /invalid event JSON/);
-    await rm(path.join(run, "command/stderr.log"));
+    await rm(path.join(run, "result.json"));
     await assert.rejects(() => verifyDiagnostics(root), /missing a regular required file/);
   } finally { await rm(root, { recursive: true, force: true }); }
 });

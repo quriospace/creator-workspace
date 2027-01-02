@@ -2,6 +2,12 @@ import { createHash } from "node:crypto";
 import { lstat, readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 
+function taskSegment(value) {
+  const input = String(value);
+  const slug = input.replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 32) || "item";
+  return slug + "-" + createHash("sha256").update(input).digest("hex").slice(0, 8);
+}
+
 async function listRegularFiles(directory, prefix = "") {
   const entries = await readdir(directory, { withFileTypes: true });
   const files = [];
@@ -45,7 +51,7 @@ export async function verifyDiagnostics(directory, { allowActiveRunId } = {}) {
 
   for (const name of runs) {
     const run = path.join(runsDirectory, name);
-    for (const file of ["manifest.json", "events.jsonl", "command/stdout.log", "command/stderr.log"]) {
+    for (const file of ["manifest.json"]) {
       const target = path.join(run, file);
       const stat = await lstat(target).catch(() => null);
       if (!stat || stat.isSymbolicLink() || !stat.isFile()) {
@@ -59,11 +65,81 @@ export async function verifyDiagnostics(directory, { allowActiveRunId } = {}) {
     } catch {
       throw new Error("Observability run " + name + " has an invalid manifest.");
     }
+    try {
+      const result = JSON.parse(await readFile(path.join(run, "result.json"), "utf8"));
+      if (!result || typeof result !== "object" || Array.isArray(result)) throw new Error("invalid result");
+    } catch {
+      throw new Error("Observability run " + name + " has an invalid result file.");
+    }
+    const schemaVersion = manifest.schemaVersion || 1;
+    if (![1, 2].includes(schemaVersion)) {
+      throw new Error("Observability run " + name + " has an unsupported schema version.");
+    }
+    const requiredFiles = schemaVersion === 1
+      ? ["events.jsonl", "command/stdout.log", "command/stderr.log", "command/result.json"]
+      : ["events.jsonl", "result.json"];
+    for (const file of requiredFiles) {
+      const target = path.join(run, file);
+      const stat = await lstat(target).catch(() => null);
+      if (!stat || stat.isSymbolicLink() || !stat.isFile()) {
+        throw new Error("Observability run " + name + " is missing a regular required file: " + file);
+      }
+    }
+    const resultPath = schemaVersion === 1 ? "command/result.json" : "result.json";
+    try {
+      const result = JSON.parse(await readFile(path.join(run, resultPath), "utf8"));
+      if (!result || typeof result !== "object" || Array.isArray(result)) throw new Error("invalid result");
+    } catch {
+      throw new Error("Observability run " + name + " has an invalid result file.");
+    }
     const activeRun = allowActiveRunId !== undefined && manifest.runId === allowActiveRunId;
     if (activeRun) activeRunFound = true;
     if (!activeRun && (!Array.isArray(manifest.storageErrors) || manifest.storageErrors.length)) {
       throw new Error("Observability run " + name + " reports storage errors or has no storageErrors inventory.");
     }
+    const taskIds = new Set();
+    if (schemaVersion === 2) {
+      if (!Array.isArray(manifest.tasks)) {
+        throw new Error("Observability run " + name + " has no task inventory.");
+      }
+      taskIds.clear();
+      for (const task of manifest.tasks) taskIds.add(task.taskId);
+      if (taskIds.size !== manifest.tasks.length) {
+        throw new Error("Observability run " + name + " has duplicate task IDs.");
+      }
+      for (const task of manifest.tasks) {
+        if (typeof task.taskId !== "string" || (task.parentTaskId && !taskIds.has(task.parentTaskId))) {
+          throw new Error("Observability run " + name + " has an invalid task hierarchy.");
+        }
+        const segment = taskSegment(task.taskId);
+        const taskDirectory = path.join(run, "tasks", segment);
+        const taskFile = path.join(taskDirectory, "task.json");
+        const taskStat = await lstat(taskFile).catch(() => null);
+        if (!taskStat || taskStat.isSymbolicLink() || !taskStat.isFile()) {
+          throw new Error("Observability run " + name + " is missing task metadata for " + task.taskId + ".");
+        }
+        try {
+          const metadata = JSON.parse(await readFile(taskFile, "utf8"));
+          if (metadata.taskId !== task.taskId || metadata.parentTaskId !== task.parentTaskId) {
+            throw new Error("task metadata mismatch");
+          }
+        } catch {
+          throw new Error("Observability run " + name + " has invalid task metadata for " + task.taskId + ".");
+        }
+        for (const output of task.outputs || []) {
+          const expectedPrefix = "tasks/" + segment + "/";
+          if (typeof output.path !== "string" || !output.path.startsWith(expectedPrefix) ||
+              output.path.split("/").some(part => part === ".." || part === ".")) {
+            throw new Error("Observability task " + task.taskId + " has an unsafe output path.");
+          }
+          const target = path.join(run, output.path);
+          const stat = await lstat(target).catch(() => null);
+          if (!stat || stat.isSymbolicLink() || !stat.isFile()) {
+            throw new Error("Observability task " + task.taskId + " is missing output " + output.path + ".");
+          }
+        }
+      }
+      }
     if (!activeRun && (!Number.isInteger(manifest.eventCount) || manifest.eventCount < 1)) {
       throw new Error("Observability run " + name + " has no valid eventCount.");
     }
@@ -84,6 +160,12 @@ export async function verifyDiagnostics(directory, { allowActiveRunId } = {}) {
       }
     }
     if (!activeRun) {
+      for (const event of events) {
+        if (schemaVersion === 2 && event.taskId && !taskIds.has(event.taskId)) {
+          throw new Error("Observability run " + name + " contains an event for unknown task " + event.taskId + ".");
+        }
+      }
+
       if (!["success", "failure", "cancelled"].includes(manifest.status)) {
         throw new Error("Observability run " + name + " has no valid final status.");
       }
