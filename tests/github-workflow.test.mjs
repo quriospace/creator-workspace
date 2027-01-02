@@ -213,6 +213,7 @@ test("GitHub report output is bounded when failure diagnostics and summaries are
     assert.equal(report.success, false);
     assert.ok(report.lines.some(line => line.includes("additional report line(s) omitted")));
     assert.ok(report.lines.some(line => line.includes("Command result: failure")));
+    assert.ok(report.lines.some(line => line.startsWith("Failure output:")));
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

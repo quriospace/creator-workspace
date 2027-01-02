@@ -99,7 +99,7 @@ export async function createCommandReport(environment = process.env) {
   ];
   if (diagnostics) lines.push("Diagnostics verification: " + diagnostics);
   if (error) lines.push("Structured result: " + error);
-  if (value) lines.push(...value.summary, ...failureDetails(value));
+  if (value) lines.push(...failureDetails(value), ...value.summary);
   if (environment.WORKFLOW_RUN_URL) lines.push("Workflow run: " + environment.WORKFLOW_RUN_URL);
   return compactReport("Command", success, lines);
 }
