@@ -1,0 +1,7 @@
+{
+  "id": "idea-garden",
+  "name": "@creator-workspace/app-idea-garden",
+  "version": "0.5.0",
+  "path": "packages/apps/idea-garden",
+  "workspace": "."
+}

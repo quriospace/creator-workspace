@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "runId": "40177478-5279-4bd1-8f45-5ae51ad0a581",
+  "command": "validate workspaces",
+  "metadata": {
+    "applicationId": null,
+    "profile": null,
+    "sourceCommit": null
+  },
+  "startedAt": "2027-01-02T16:49:42.234Z",
+  "completedAt": "2027-01-02T16:50:03.088Z",
+  "durationMs": 20854,
+  "status": "failure",
+  "eventCount": 105,
+  "operations": [],
+  "tasks": [
+    {
+      "taskId": "40177478-5279-4bd1-8f45-5ae51ad0a581",
+      "parentTaskId": null,
+      "source": "platform-cli",
+      "name": null,
+      "status": "failure",
+      "startedAt": "2027-01-02T16:49:42.237Z",
+      "completedAt": "2027-01-02T16:50:03.085Z"
+    }
+  ],
+  "artifacts": [],
+  "storageErrors": []
+}

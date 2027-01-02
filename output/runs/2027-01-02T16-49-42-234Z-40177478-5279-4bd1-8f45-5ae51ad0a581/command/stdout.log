@@ -1,0 +1,3217 @@
+
+> creator-workspace@2.0.0 test
+> node --test tests/*.test.mjs
+
+TAP version 13
+# Subtest: shared runner invokes the declared npm script without a shell and records its result
+ok 1 - shared runner invokes the declared npm script without a shell and records its result
+  ---
+  duration_ms: 5.861666
+  type: 'test'
+  ...
+# Subtest: shared runner rejects undeclared npm commands before invoking npm
+ok 2 - shared runner rejects undeclared npm commands before invoking npm
+  ---
+  duration_ms: 1.231542
+  type: 'test'
+  ...
+# Subtest: shared runner delegates CW commands to the platform CLI with the complete command text
+ok 3 - shared runner delegates CW commands to the platform CLI with the complete command text
+  ---
+  duration_ms: 1.240666
+  type: 'test'
+  ...
+# Subtest: npm adapter writes a failure envelope and reports the exit code to GitHub
+ok 4 - npm adapter writes a failure envelope and reports the exit code to GitHub
+  ---
+  duration_ms: 2.842083
+  type: 'test'
+  ...
+# Subtest: npm adapter preserves validation counts and deployment URLs in its result envelope
+ok 5 - npm adapter preserves validation counts and deployment URLs in its result envelope
+  ---
+  duration_ms: 2.266791
+  type: 'test'
+  ...
+# Subtest: npm adapter rejects unsupported structured result statuses
+ok 6 - npm adapter rejects unsupported structured result statuses
+  ---
+  duration_ms: 6.474875
+  type: 'test'
+  ...
+# Subtest: npm adapter rejects malformed structured results but allows scripts without a result file
+ok 7 - npm adapter rejects malformed structured results but allows scripts without a result file
+  ---
+  duration_ms: 3.952583
+  type: 'test'
+  ...
+# Subtest: CW adapter rejects a stale result when the CLI does not write a new result
+ok 8 - CW adapter rejects a stale result when the CLI does not write a new result
+  ---
+  duration_ms: 0.777584
+  type: 'test'
+  ...
+# Subtest: npm adapter resolves relative result paths against the command working directory
+ok 9 - npm adapter resolves relative result paths against the command working directory
+  ---
+  duration_ms: 1.7995
+  type: 'test'
+  ...
+# Subtest: generic report renders command-owned summary without interpreting command data
+ok 10 - generic report renders command-owned summary without interpreting command data
+  ---
+  duration_ms: 3.670416
+  type: 'test'
+  ...
+# Subtest: generic report rejects missing, malformed and mismatched command results
+ok 11 - generic report rejects missing, malformed and mismatched command results
+  ---
+  duration_ms: 4.2085
+  type: 'test'
+  ...
+# Subtest: generic report renders npm and CW summaries identically
+ok 12 - generic report renders npm and CW summaries identically
+  ---
+  duration_ms: 1.859167
+  type: 'test'
+  ...
+# Verified 1 run(s), 4 file(s), SHA-256 23588f6b403d8d1cca2cb2d797c3e3e8ca4998a399ec74d7c91a549a8d125bba
+# Subtest: diagnostics CLI verifies complete runs and writes a stable inventory
+ok 13 - diagnostics CLI verifies complete runs and writes a stable inventory
+  ---
+  duration_ms: 8.484125
+  type: 'test'
+  ...
+# Subtest: diagnostics verifier rejects storage errors, incomplete events, malformed JSON and missing files
+ok 14 - diagnostics verifier rejects storage errors, incomplete events, malformed JSON and missing files
+  ---
+  duration_ms: 5.758834
+  type: 'test'
+  ...
+# Subtest: command success is independent of diagnostic verification
+ok 15 - command success is independent of diagnostic verification
+  ---
+  duration_ms: 1.323708
+  type: 'test'
+  ...
+# Subtest: shared resolution preserves authorization and exact-source checkout in both workflows
+ok 16 - shared resolution preserves authorization and exact-source checkout in both workflows
+  ---
+  duration_ms: 2.742542
+  type: 'test'
+  ...
+# Subtest: the privileged CW workflow rejects npm commands before checkout or credential release
+ok 17 - the privileged CW workflow rejects npm commands before checkout or credential release
+  ---
+  duration_ms: 0.273083
+  type: 'test'
+  ...
+# Subtest: pinned workspace commits reachable only from non-default branches are fetched explicitly
+ok 18 - pinned workspace commits reachable only from non-default branches are fetched explicitly
+  ---
+  duration_ms: 665.578708
+  type: 'test'
+  ...
+# Subtest: CW adapter validates its canonical envelope and removes stale results before execution
+ok 19 - CW adapter validates its canonical envelope and removes stale results before execution
+  ---
+  duration_ms: 5.356
+  type: 'test'
+  ...
+# Subtest: GitHub reports structured command and validation failure details
+ok 20 - GitHub reports structured command and validation failure details
+  ---
+  duration_ms: 0.893208
+  type: 'test'
+  ...
+# Subtest: GitHub report output is bounded when failure diagnostics and summaries are large
+ok 21 - GitHub report output is bounded when failure diagnostics and summaries are large
+  ---
+  duration_ms: 2307.69975
+  type: 'test'
+  ...
+# Subtest: GitHub renders the same command-owned summary for CW and npm
+ok 22 - GitHub renders the same command-owned summary for CW and npm
+  ---
+  duration_ms: 1.543167
+  type: 'test'
+  ...
+# Subtest: generic reports reject malformed results and fail closed when execution output is absent
+ok 23 - generic reports reject malformed results and fail closed when execution output is absent
+  ---
+  duration_ms: 2.012791
+  type: 'test'
+  ...
+# Subtest: the CLI diagnostics command verifies captured output without GitHub credentials
+not ok 24 - the CLI diagnostics command verifies captured output without GitHub credentials
+  ---
+  duration_ms: 7997.83725
+  type: 'test'
+  location: '/Users/sumit.gupta/Documents/myspace/quriospace/workspaces/creator-workspace/tests/github-workflow.test.mjs:286:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    [RUN] Prepare requested CW command
+    [RUN] Execute requested CW command
+    [RUN] Verify command diagnostics
+    
+    command-lifecycle: FAILURE
+    PASS Prepare requested CW command
+    FAIL Execute requested CW command
+    PASS Verify command diagnostics
+    
+      Underlying CW command reported failure.; Process exited with status 1.
+      last output:
+    npm error Lifecycle script `test` failed with error:
+    npm error code 1
+    npm error path /Users/sumit.gupta/Documents/myspace/quriospace/workspaces/creator-workspace/packages/platform/validation
+    npm error workspace @creator-workspace/platform-validation@0.2.0
+    npm error location /Users/sumit.gupta/Documents/myspace/quriospace/workspaces/creator-workspace/packages/platform/validation
+    npm error command failed
+    npm error command sh -c node --test tests/*.test.mjs
+    
+    command-lifecycle stopped after a failed task.
+    
+    
+    1 !== 0
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 0
+  actual: 1
+  operator: 'strictEqual'
+  stack: |-
+    invoke (file:///Users/sumit.gupta/Documents/myspace/quriospace/workspaces/creator-workspace/tests/github-workflow.test.mjs:315:12)
+    TestContext.<anonymous> (file:///Users/sumit.gupta/Documents/myspace/quriospace/workspaces/creator-workspace/tests/github-workflow.test.mjs:319:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: publisher creates a failure report when command resolution fails before an artifact exists
+ok 25 - publisher creates a failure report when command resolution fails before an artifact exists
+  ---
+  duration_ms: 0.780125
+  type: 'test'
+  ...
+# Subtest: environment migration imports repository-scoped source secrets into the target Environment
+ok 26 - environment migration imports repository-scoped source secrets into the target Environment
+  ---
+  duration_ms: 736.875833
+  type: 'test'
+  ...
+# Subtest: environment migration verifies copied target names without exposing secret values
+ok 27 - environment migration verifies copied target names without exposing secret values
+  ---
+  duration_ms: 11.968916
+  type: 'test'
+  ...
+# Subtest: CW and npm adapters use parallel family names and flat action layouts
+ok 28 - CW and npm adapters use parallel family names and flat action layouts
+  ---
+  duration_ms: 1.171458
+  type: 'test'
+  ...
+# Subtest: platform package dependencies preserve the workspace's one-way architecture
+ok 29 - platform package dependencies preserve the workspace's one-way architecture
+  ---
+  duration_ms: 14.14925
+  type: 'test'
+  ...
+# Subtest: capabilities remain provider-neutral and applications declare providers separately
+ok 30 - capabilities remain provider-neutral and applications declare providers separately
+  ---
+  duration_ms: 8.692583
+  type: 'test'
+  ...
+# Subtest: application runtime dependency graphs include only the providers each app needs
+ok 31 - application runtime dependency graphs include only the providers each app needs
+  ---
+  duration_ms: 8.722791
+  type: 'test'
+  ...
+# Subtest: Preview and Production applications use separate Worker identities and session configuration
+ok 32 - Preview and Production applications use separate Worker identities and session configuration
+  ---
+  duration_ms: 1.250458
+  type: 'test'
+  ...
+# Subtest: applications consume public capability and provider package entry points
+ok 33 - applications consume public capability and provider package entry points
+  ---
+  duration_ms: 0.856125
+  type: 'test'
+  ...
+# Subtest: applications do not duplicate build, deployment, live-test or migration CLI operations
+ok 34 - applications do not duplicate build, deployment, live-test or migration CLI operations
+  ---
+  duration_ms: 0.631959
+  type: 'test'
+  ...
+# Subtest: artifact production and deployment remain connected through the manifest verification contract
+ok 35 - artifact production and deployment remain connected through the manifest verification contract
+  ---
+  duration_ms: 0.346375
+  type: 'test'
+  ...
+# Subtest: root operational npm scripts delegate directly to the platform CLI
+ok 36 - root operational npm scripts delegate directly to the platform CLI
+  ---
+  duration_ms: 2.8075
+  type: 'test'
+  ...
+# Subtest: root does not retain local command implementation modules
+ok 37 - root does not retain local command implementation modules
+  ---
+  duration_ms: 0.426125
+  type: 'test'
+  ...
+# Subtest: Preview environment template and ignore rules agree
+ok 38 - Preview environment template and ignore rules agree
+  ---
+  duration_ms: 0.884083
+  type: 'test'
+  ...
+# Subtest: creates missing path segments individually beneath the canonical workspace boundary
+ok 39 - creates missing path segments individually beneath the canonical workspace boundary
+  ---
+  duration_ms: 5.009792
+  type: 'test'
+  ...
+# Subtest: accepts a requested path expressed through a symlinked boundary and creates beneath its canonical target
+ok 40 - accepts a requested path expressed through a symlinked boundary and creates beneath its canonical target
+  ---
+  duration_ms: 2.788541
+  type: 'test'
+  ...
+# Subtest: rejects an existing symlink ancestor before creating descendants
+ok 41 - rejects an existing symlink ancestor before creating descendants
+  ---
+  duration_ms: 1.957791
+  type: 'test'
+  ...
+1..41
+# tests 41
+# suites 0
+# pass 40
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 11810.87725
+
+> @creator-workspace/capability-ai@1.0.0 test
+> node --test tests/*.test.mjs
+
+TAP version 13
+# Subtest: exposes only the provider-neutral status and generation services
+ok 1 - exposes only the provider-neutral status and generation services
+  ---
+  duration_ms: 0.490333
+  type: 'test'
+  ...
+# Subtest: delegates validated role-based generation and normalizes the result
+ok 2 - delegates validated role-based generation and normalizes the result
+  ---
+  duration_ms: 0.438541
+  type: 'test'
+  ...
+# Subtest: disabled AI never invokes the provider
+ok 3 - disabled AI never invokes the provider
+  ---
+  duration_ms: 0.184291
+  type: 'test'
+  ...
+# Subtest: rejects malformed roles, empty messages, excessive input and invalid options before inference
+ok 4 - rejects malformed roles, empty messages, excessive input and invalid options before inference
+  ---
+  duration_ms: 0.131291
+  type: 'test'
+  ...
+# Subtest: requires provider host services and rejects output beyond the request-derived safety bound
+ok 5 - requires provider host services and rejects output beyond the request-derived safety bound
+  ---
+  duration_ms: 0.214417
+  type: 'test'
+  ...
+# Subtest: accepts responses larger than the former fixed limit when permitted by the token budget
+ok 6 - accepts responses larger than the former fixed limit when permitted by the token budget
+  ---
+  duration_ms: 0.063166
+  type: 'test'
+  ...
+# Subtest: applies the output bound to the requested token budget
+ok 7 - applies the output bound to the requested token budget
+  ---
+  duration_ms: 0.10075
+  type: 'test'
+  ...
+1..7
+# tests 7
+# suites 0
+# pass 7
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 46.796167
+
+> @creator-workspace/capability-data@1.0.0 test
+> node --test tests/*.test.mjs
+
+TAP version 13
+# Subtest: requires its narrow data store service
+ok 1 - requires its narrow data store service
+  ---
+  duration_ms: 0.440375
+  type: 'test'
+  ...
+# Subtest: only exposes declared tables and requires an authenticated user
+ok 2 - only exposes declared tables and requires an authenticated user
+  ---
+  duration_ms: 0.143458
+  type: 'test'
+  ...
+# Subtest: forwards validated operations and trusted user scope to the provider
+ok 3 - forwards validated operations and trusted user scope to the provider
+  ---
+  duration_ms: 0.618875
+  type: 'test'
+  ...
+# Subtest: rejects invalid allowed-table declarations
+ok 4 - rejects invalid allowed-table declarations
+  ---
+  duration_ms: 0.092292
+  type: 'test'
+  ...
+1..4
+# tests 4
+# suites 0
+# pass 4
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 42.513375
+
+> @creator-workspace/capability-idea-tags@1.0.0 test
+> node --test tests/*.test.mjs
+
+TAP version 13
+# Subtest: idea tags capability returns deterministic relevant tags
+ok 1 - idea tags capability returns deterministic relevant tags
+  ---
+  duration_ms: 4.51525
+  type: 'test'
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 1
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 54.279125
+
+> @creator-workspace/capability-identity@1.0.0 test
+> node --test tests/*.test.mjs
+
+TAP version 13
+# Subtest: requires a provider implementing the neutral identity auth contract
+ok 1 - requires a provider implementing the neutral identity auth contract
+  ---
+  duration_ms: 0.520084
+  type: 'test'
+  ...
+# Subtest: anonymous sign-in is opt-in and requires a fresh CAPTCHA token
+ok 2 - anonymous sign-in is opt-in and requires a fresh CAPTCHA token
+  ---
+  duration_ms: 0.429875
+  type: 'test'
+  ...
+# Subtest: signup, password login and password reset require CAPTCHA and normalize email
+ok 3 - signup, password login and password reset require CAPTCHA and normalize email
+  ---
+  duration_ms: 0.249625
+  type: 'test'
+  ...
+# Subtest: exposes normalized sessions, users and removable auth-state subscriptions
+ok 4 - exposes normalized sessions, users and removable auth-state subscriptions
+  ---
+  duration_ms: 0.083708
+  type: 'test'
+  ...
+# Subtest: password updates do not require CAPTCHA when Supabase does not accept it for updateUser
+ok 5 - password updates do not require CAPTCHA when Supabase does not accept it for updateUser
+  ---
+  duration_ms: 0.10875
+  type: 'test'
+  ...
+# Subtest: guest email linking is opt-in and preserves the anonymous user id
+ok 6 - guest email linking is opt-in and preserves the anonymous user id
+  ---
+  duration_ms: 0.093583
+  type: 'test'
+  ...
+# Subtest: refuses to link an email to an already registered user
+ok 7 - refuses to link an email to an already registered user
+  ---
+  duration_ms: 0.092625
+  type: 'test'
+  ...
+# Subtest: propagates provider errors and delegates sign-out to the provider
+ok 8 - propagates provider errors and delegates sign-out to the provider
+  ---
+  duration_ms: 0.125083
+  type: 'test'
+  ...
+# Subtest: consumer identity client uses its app-local session endpoint and builds central auth URLs
+ok 9 - consumer identity client uses its app-local session endpoint and builds central auth URLs
+  ---
+  duration_ms: 8.118291
+  type: 'test'
+  ...
+# Subtest: consumer Worker session handler forwards only the encrypted cookie through the configured Hub host
+ok 10 - consumer Worker session handler forwards only the encrypted cookie through the configured Hub host
+  ---
+  duration_ms: 0.983459
+  type: 'test'
+  ...
+# Subtest: consumer Worker session handler does not contact the Hub without a cookie
+ok 11 - consumer Worker session handler does not contact the Hub without a cookie
+  ---
+  duration_ms: 0.215667
+  type: 'test'
+  ...
+# Subtest: consumer Worker forwards the environment-specific Preview identity cookie name
+ok 12 - consumer Worker forwards the environment-specific Preview identity cookie name
+  ---
+  duration_ms: 0.273458
+  type: 'test'
+  ...
+1..12
+# tests 12
+# suites 0
+# pass 12
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 60.614666
+
+> @creator-workspace/capability-turnstile@1.0.0 test
+> node --test tests/*.test.mjs
+
+TAP version 13
+# Subtest: requires its narrow host service
+ok 1 - requires its narrow host service
+  ---
+  duration_ms: 0.69625
+  type: 'test'
+  ...
+# Subtest: verifies only successful results with exact action and hostname
+ok 2 - verifies only successful results with exact action and hostname
+  ---
+  duration_ms: 0.303791
+  type: 'test'
+  ...
+# Subtest: rejects invalid input before calling the host service
+ok 3 - rejects invalid input before calling the host service
+  ---
+  duration_ms: 0.143083
+  type: 'test'
+  ...
+# Subtest: distinguishes expired tokens and action/hostname mismatches
+ok 4 - distinguishes expired tokens and action/hostname mismatches
+  ---
+  duration_ms: 0.158875
+  type: 'test'
+  ...
+# Subtest: normalizes host-service failures and malformed results to unavailable
+ok 5 - normalizes host-service failures and malformed results to unavailable
+  ---
+  duration_ms: 0.123375
+  type: 'test'
+  ...
+1..5
+# tests 5
+# suites 0
+# pass 5
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 40.74625
+
+> @creator-workspace/platform-build@0.2.0 test
+> node --test tests/*.test.mjs
+
+TAP version 13
+# Subtest: build manifest binds application, source revision, artifact and deployment source hashes
+ok 1 - build manifest binds application, source revision, artifact and deployment source hashes
+  ---
+  duration_ms: 7.411959
+  type: 'test'
+  ...
+# Subtest: artifact manifest writing remains an internal build helper
+ok 2 - artifact manifest writing remains an internal build helper
+  ---
+  duration_ms: 0.367416
+  type: 'test'
+  ...
+# Subtest: inspects portable output and rejects secret files and symlinks
+ok 3 - inspects portable output and rejects secret files and symlinks
+  ---
+  duration_ms: 4.388083
+  type: 'test'
+  ...
+# Subtest: build passes only declared application config and source revision to app code
+ok 4 - build passes only declared application config and source revision to app code
+  ---
+  duration_ms: 3.925833
+  type: 'test'
+  ...
+# Subtest: deployment source inspection rejects symlinked files and nested directories
+ok 5 - deployment source inspection rejects symlinked files and nested directories
+  ---
+  duration_ms: 1.3765
+  type: 'test'
+  ...
+1..5
+# tests 5
+# suites 0
+# pass 5
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 65.285917
+
+> @creator-workspace/platform-cli@0.2.0 test
+> node --test tests/*.test.mjs
+
+TAP version 13
+# Removed .output
+# Subtest: clean reports paths relative to the canonical workspace root
+ok 1 - clean reports paths relative to the canonical workspace root
+  ---
+  duration_ms: 6.898375
+  type: 'test'
+  ...
+# Subtest: subprocess preparation and diagnostics environments use an explicit allowlist
+ok 2 - subprocess preparation and diagnostics environments use an explicit allowlist
+  ---
+  duration_ms: 0.905208
+  type: 'test'
+  ...
+# Subtest: thin executable delegates to an importable CLI entrypoint
+ok 3 - thin executable delegates to an importable CLI entrypoint
+  ---
+  duration_ms: 0.095417
+  type: 'test'
+  ...
+# Subtest: clean is a platform CLI command
+ok 4 - clean is a platform CLI command
+  ---
+  duration_ms: 0.142208
+  type: 'test'
+  ...
+# Subtest: diagnostics verification is available as a platform CLI command
+ok 5 - diagnostics verification is available as a platform CLI command
+  ---
+  duration_ms: 0.165708
+  type: 'test'
+  ...
+# Subtest: workspace preparation is a platform CLI command and planning is not exposed as an adapter API
+ok 6 - workspace preparation is a platform CLI command and planning is not exposed as an adapter API
+  ---
+  duration_ms: 0.144958
+  type: 'test'
+  ...
+# {
+#   "id": "idea-garden",
+#   "name": "@creator-workspace/app-idea-garden",
+#   "version": "0.5.0",
+#   "path": "packages/apps/idea-garden",
+#   "workspace": "."
+# }
+# Subtest: application resolution writes GitHub outputs through the command module
+ok 7 - application resolution writes GitHub outputs through the command module
+  ---
+  duration_ms: 17.261541
+  type: 'test'
+  ...
+# Subtest: command preparation discovers and resolves applications across registered workspaces
+ok 8 - command preparation discovers and resolves applications across registered workspaces
+  ---
+  duration_ms: 10.082
+  type: 'test'
+  ...
+# Subtest: prints concise operation summaries while preserving JSON output on request
+ok 9 - prints concise operation summaries while preserving JSON output on request
+  ---
+  duration_ms: 0.179666
+  type: 'test'
+  ...
+# Subtest: prints concise validation summaries without exposing manifests
+ok 10 - prints concise validation summaries without exposing manifests
+  ---
+  duration_ms: 0.397709
+  type: 'test'
+  ...
+# Subtest: validation diagnostics are redacted in text, JSON and structured result files
+ok 11 - validation diagnostics are redacted in text, JSON and structured result files
+  ---
+  duration_ms: 1.308
+  type: 'test'
+  ...
+# Subtest: validation summaries show discovered and selected owners with planned/executed checks
+ok 12 - validation summaries show discovered and selected owners with planned/executed checks
+  ---
+  duration_ms: 0.29875
+  type: 'test'
+  ...
+# Subtest: parses standalone operation commands
+ok 13 - parses standalone operation commands
+  ---
+  duration_ms: 0.0565
+  type: 'test'
+  ...
+# Subtest: parses application, package and workspace registry commands and selectors
+ok 14 - parses application, package and workspace registry commands and selectors
+  ---
+  duration_ms: 0.252416
+  type: 'test'
+  ...
+# Subtest: parses registry-driven validation scopes, selectors and tags
+ok 15 - parses registry-driven validation scopes, selectors and tags
+  ---
+  duration_ms: 0.100542
+  type: 'test'
+  ...
+# Subtest: parses named workflow commands and security-separated stages
+ok 16 - parses named workflow commands and security-separated stages
+  ---
+  duration_ms: 0.031125
+  type: 'test'
+  ...
+# [cw] --profile production conflicts with the selected preview execution environment.
+# Subtest: rejects an explicit profile that conflicts with the selected execution environment
+ok 17 - rejects an explicit profile that conflicts with the selected execution environment
+  ---
+  duration_ms: 0.975458
+  type: 'test'
+  ...
+# Subtest: rejects unsupported selectors, flags and missing values
+ok 18 - rejects unsupported selectors, flags and missing values
+  ---
+  duration_ms: 0.102583
+  type: 'test'
+  ...
+# [cw] validation.check.started
+# > @example/package@1.0.0 test
+# > node -e 'process.exit(0)'
+# [cw] validation.check.completed
+# [cw] task.completed
+# [cw] command.completed
+# packages validation success: 1 passed, 0 failed, 0 blocked, 0 skipped.
+# Inventory: 1 workspaces discovered, 1 packages discovered, 0 applications discovered.
+#   WORKSPACE example-workspace (.)
+#   PACKAGE @example/package (packages/example)
+#   PLAN @example/package [packages/example] / unit-tests — script (test) required
+# Checks: 1 planned, 1 executed.
+# PASS @example/package [packages/example] / unit-tests exit=0 (137 ms)
+# Subtest: targeting a package with scripts.test runs inferred unit tests without opt-in metadata
+ok 19 - targeting a package with scripts.test runs inferred unit tests without opt-in metadata
+  ---
+  duration_ms: 143.704042
+  type: 'test'
+  ...
+# [cw] validation.check.started
+# > @example/package@1.0.0 test
+# > node -e "process.exit(0)"
+# [cw] validation.check.completed
+# [cw] task.completed
+# [cw] command.completed
+# packages validation success: 1 passed, 0 failed, 0 blocked, 0 skipped.
+# Inventory: 1 workspaces discovered, 1 packages discovered, 0 applications discovered.
+#   WORKSPACE example-workspace (.)
+#   PACKAGE @example/package (packages/example)
+#   PLAN @example/package [packages/example] / unit-tests — script (test) required
+# Checks: 1 planned, 1 executed.
+# PASS @example/package [packages/example] / unit-tests exit=0 (152 ms)
+# Subtest: direct cw validate still loads the default .env and records check events
+ok 20 - direct cw validate still loads the default .env and records check events
+  ---
+  duration_ms: 157.851708
+  type: 'test'
+  ...
+# Subtest: read-only validation plans do not load the default environment file
+ok 21 - read-only validation plans do not load the default environment file
+  ---
+  duration_ms: 4.55475
+  type: 'test'
+  ...
+# [{"id":"registry-only-workspace","name":"registry-only-workspace","path":"../../../../../../private/var/folders/6f/l46d5h8131ng639sm49kgsbc0000gn/T/cw-registry-no-env-zFJZhU"}]
+# Subtest: registry-only commands do not load the default environment file
+ok 22 - registry-only commands do not load the default environment file
+  ---
+  duration_ms: 4.165458
+  type: 'test'
+  ...
+# [{"id":"global-options-workspace","name":"global-options-workspace","path":"../../../../../../private/var/folders/6f/l46d5h8131ng639sm49kgsbc0000gn/T/cw-global-options-JasscJ"}]
+# Subtest: global CLI options apply before and after commands and load environment for discovery
+ok 23 - global CLI options apply before and after commands and load environment for discovery
+  ---
+  duration_ms: 4.949959
+  type: 'test'
+  ...
+# [cw] validation.check.started
+# > @example/failing-package@1.0.0 test
+# > node -e 'process.exit(1)'
+# [cw] validation.check.failed
+# [cw] task.completed
+# [cw] command.failed
+# packages validation failure: 0 passed, 1 failed, 0 blocked, 0 skipped.
+# Inventory: 1 workspaces discovered, 1 packages discovered, 0 applications discovered.
+#   WORKSPACE example-workspace (.)
+#   PACKAGE @example/failing-package (packages/example)
+#   PLAN @example/failing-package [packages/example] / unit-tests — script (test) required
+# Checks: 1 planned, 1 executed.
+# FAIL @example/failing-package [packages/example] / unit-tests exit=1 (147 ms) — Script exited with code 1
+# Subtest: failed validation is persisted as a failed observability run
+ok 24 - failed validation is persisted as a failed observability run
+  ---
+  duration_ms: 153.232542
+  type: 'test'
+  ...
+# [cw] Required command output capture could not be initialized: Output directories must not contain symbolic links or non-directory entries.
+# Subtest: fails a command when requested observability output cannot be initialized
+ok 25 - fails a command when requested observability output cannot be initialized
+  ---
+  duration_ms: 1.133708
+  type: 'test'
+  ...
+# Subtest: the executable package exposes only the supported cw bin command
+ok 26 - the executable package exposes only the supported cw bin command
+  ---
+  duration_ms: 0.305292
+  type: 'test'
+  ...
+# Subtest: repository-wide validation remains outside the platform CLI command surface
+ok 27 - repository-wide validation remains outside the platform CLI command surface
+  ---
+  duration_ms: 0.059291
+  type: 'test'
+  ...
+# [cw] --profile preview conflicts with the selected production execution environment.
+# Subtest: direct profile-sensitive commands reject a profile that conflicts with the loaded environment file
+ok 28 - direct profile-sensitive commands reject a profile that conflicts with the loaded environment file
+  ---
+  duration_ms: 0.753042
+  type: 'test'
+  ...
+# Subtest: explicit artifact paths resolve against the selected application root
+ok 29 - explicit artifact paths resolve against the selected application root
+  ---
+  duration_ms: 0.053167
+  type: 'test'
+  ...
+# [RUN] Prepare requested CW command
+# [RUN] Execute requested CW command
+# [RUN] Verify command diagnostics
+# command-lifecycle: SUCCESS
+# PASS Prepare requested CW command
+# PASS Execute requested CW command
+# PASS Verify command diagnostics
+# Subtest: preparation and diagnostics subprocesses receive only the explicit runtime environment allowlist
+ok 30 - preparation and diagnostics subprocesses receive only the explicit runtime environment allowlist
+  ---
+  duration_ms: 5.784
+  type: 'test'
+  ...
+# [cw] CW_EXECUTION_PROFILE must be preview or production.
+# Subtest: command preparation does not load environment files
+ok 31 - command preparation does not load environment files
+  ---
+  duration_ms: 0.649417
+  type: 'test'
+  ...
+# Removed dist
+# Removed .output
+# Removed nested/.output
+# Subtest: cw clean delegates workspace and command-artifact cleanup to platform packages
+ok 32 - cw clean delegates workspace and command-artifact cleanup to platform packages
+  ---
+  duration_ms: 5.36175
+  type: 'test'
+  ...
+# Subtest: command lifecycle uses the platform orchestration sequence runner
+ok 33 - command lifecycle uses the platform orchestration sequence runner
+  ---
+  duration_ms: 5.638458
+  type: 'test'
+  ...
+# Subtest: failed orchestration diagnostics and failure tails are redacted in CLI and persisted JSON output
+ok 34 - failed orchestration diagnostics and failure tails are redacted in CLI and persisted JSON output
+  ---
+  duration_ms: 4.596209
+  type: 'test'
+  ...
+# Subtest: CLI event rendering redacts secrets from live text and JSON output
+ok 35 - CLI event rendering redacts secrets from live text and JSON output
+  ---
+  duration_ms: 0.091083
+  type: 'test'
+  ...
+# Subtest: command lifecycle fails closed when the underlying CW result is missing, stale or unsupported
+ok 36 - command lifecycle fails closed when the underlying CW result is missing, stale or unsupported
+  ---
+  duration_ms: 13.241834
+  type: 'test'
+  ...
+# Subtest: diagnostics failure is recorded in the lifecycle task events and final run status
+ok 37 - diagnostics failure is recorded in the lifecycle task events and final run status
+  ---
+  duration_ms: 5.12825
+  type: 'test'
+  ...
+# Subtest: command lifecycle fails closed when the stale result cannot be removed
+ok 38 - command lifecycle fails closed when the stale result cannot be removed
+  ---
+  duration_ms: 1.605625
+  type: 'test'
+  ...
+# Subtest: command lifecycle preserves structured results and deployment URLs
+ok 39 - command lifecycle preserves structured results and deployment URLs
+  ---
+  duration_ms: 4.380084
+  type: 'test'
+  ...
+# Subtest: parses cw commands and quoted arguments without shell evaluation
+ok 40 - parses cw commands and quoted arguments without shell evaluation
+  ---
+  duration_ms: 0.667291
+  type: 'test'
+  ...
+# Subtest: rejects command text without a prefix, multiline text and shell operators
+ok 41 - rejects command text without a prefix, multiline text and shell operators
+  ---
+  duration_ms: 0.228375
+  type: 'test'
+  ...
+# Subtest: command adapter accepts prepare, execute and run lifecycle modes
+ok 42 - command adapter accepts prepare, execute and run lifecycle modes
+  ---
+  duration_ms: 0.131791
+  type: 'test'
+  ...
+# Subtest: parses comments, export syntax, quoted values and empty values
+ok 43 - parses comments, export syntax, quoted values and empty values
+  ---
+  duration_ms: 0.656625
+  type: 'test'
+  ...
+# Subtest: keeps prototype-sensitive keys as ordinary environment keys
+ok 44 - keeps prototype-sensitive keys as ordinary environment keys
+  ---
+  duration_ms: 0.463625
+  type: 'test'
+  ...
+# Subtest: rejects malformed assignments and unterminated quotes
+ok 45 - rejects malformed assignments and unterminated quotes
+  ---
+  duration_ms: 0.25675
+  type: 'test'
+  ...
+# Subtest: optional environment files load when present and are ignored only when absent
+ok 46 - optional environment files load when present and are ignored only when absent
+  ---
+  duration_ms: 3.703083
+  type: 'test'
+  ...
+# Subtest: missing required environment files and CW_ENV_FILE remain errors
+ok 47 - missing required environment files and CW_ENV_FILE remain errors
+  ---
+  duration_ms: 0.514125
+  type: 'test'
+  ...
+# Subtest: shell environment wins over file values and symlinks are rejected
+ok 48 - shell environment wins over file values and symlinks are rejected
+  ---
+  duration_ms: 1.637917
+  type: 'test'
+  ...
+# Subtest: CLI operation journal appends lifecycle events without recording environment values
+ok 49 - CLI operation journal appends lifecycle events without recording environment values
+  ---
+  duration_ms: 4.743
+  type: 'test'
+  ...
+1..49
+# tests 49
+# suites 0
+# pass 49
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 620.368583
+
+> @creator-workspace/platform-contracts@0.2.0 test
+> node --test tests/*.test.mjs
+
+TAP version 13
+# Subtest: validates v2 application declarations and explicit profiles
+ok 1 - validates v2 application declarations and explicit profiles
+  ---
+  duration_ms: 0.685084
+  type: 'test'
+  ...
+# Subtest: rejects missing profiles, duplicate bindings and build credentials
+ok 2 - rejects missing profiles, duplicate bindings and build credentials
+  ---
+  duration_ms: 0.279292
+  type: 'test'
+  ...
+# Subtest: operation context and results conform to shared platform contracts
+ok 3 - operation context and results conform to shared platform contracts
+  ---
+  duration_ms: 0.879166
+  type: 'test'
+  ...
+# Subtest: artifact descriptors require an absolute root and contained files
+ok 4 - artifact descriptors require an absolute root and contained files
+  ---
+  duration_ms: 0.109125
+  type: 'test'
+  ...
+# Subtest: provider interfaces fail closed on missing required methods
+ok 5 - provider interfaces fail closed on missing required methods
+  ---
+  duration_ms: 0.439292
+  type: 'test'
+  ...
+# Subtest: path containment rejects traversal and symlinked path components
+ok 6 - path containment rejects traversal and symlinked path components
+  ---
+  duration_ms: 4.427083
+  type: 'test'
+  ...
+# Subtest: manifest-declared artifact, test, config, source and migration paths reject symlinks
+ok 7 - manifest-declared artifact, test, config, source and migration paths reject symlinks
+  ---
+  duration_ms: 24.375333
+  type: 'test'
+  ...
+# Subtest: application package.json itself cannot be a symlink
+ok 8 - application package.json itself cannot be a symlink
+  ---
+  duration_ms: 1.2605
+  type: 'test'
+  ...
+# Subtest: operation requests normalize inputs and require explicit profiles
+ok 9 - operation requests normalize inputs and require explicit profiles
+  ---
+  duration_ms: 0.304875
+  type: 'test'
+  ...
+# Subtest: runtime provider declarations require installed packages and object configuration
+ok 10 - runtime provider declarations require installed packages and object configuration
+  ---
+  duration_ms: 0.336709
+  type: 'test'
+  ...
+# Subtest: platform events include optional immediate task ancestry
+ok 11 - platform events include optional immediate task ancestry
+  ---
+  duration_ms: 1.272708
+  type: 'test'
+  ...
+# Subtest: event creation freezes a clone without freezing caller-owned nested data
+ok 12 - event creation freezes a clone without freezing caller-owned nested data
+  ---
+  duration_ms: 0.110917
+  type: 'test'
+  ...
+# Subtest: operation kinds describe implemented platform operations, not future CLI placeholders
+ok 13 - operation kinds describe implemented platform operations, not future CLI placeholders
+  ---
+  duration_ms: 0.578
+  type: 'test'
+  ...
+# Subtest: workspace manifest supports local paths, branch-following and pinned external workspace sources
+ok 14 - workspace manifest supports local paths, branch-following and pinned external workspace sources
+  ---
+  duration_ms: 0.732958
+  type: 'test'
+  ...
+# Subtest: workspace manifest defaults application roots and additional workspaces
+ok 15 - workspace manifest defaults application roots and additional workspaces
+  ---
+  duration_ms: 0.112875
+  type: 'test'
+  ...
+# Subtest: workspace manifest rejects unsupported versions, unsafe paths and invalid source pins
+ok 16 - workspace manifest rejects unsupported versions, unsafe paths and invalid source pins
+  ---
+  duration_ms: 0.278125
+  type: 'test'
+  ...
+# Subtest: workspace reader loads creatorWorkspace from the root package.json
+ok 17 - workspace reader loads creatorWorkspace from the root package.json
+  ---
+  duration_ms: 3.475792
+  type: 'test'
+  ...
+1..17
+# tests 17
+# suites 0
+# pass 17
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 86.233834
+
+> @creator-workspace/platform-deployment@0.2.0 test
+> node --test tests/*.test.mjs
+
+TAP version 13
+# Subtest: requires explicit deployment profiles
+ok 1 - requires explicit deployment profiles
+  ---
+  duration_ms: 0.344792
+  type: 'test'
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 1
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 48.76675
+
+> @creator-workspace/platform-foundation@0.2.0 test
+> node --test tests/*.test.mjs
+
+TAP version 13
+# Subtest: platform process runner always disables shell interpolation
+ok 1 - platform process runner always disables shell interpolation
+  ---
+  duration_ms: 0.622375
+  type: 'test'
+  ...
+# Subtest: event bus delivers in order, supports unsubscribe and closes explicitly
+ok 2 - event bus delivers in order, supports unsubscribe and closes explicitly
+  ---
+  duration_ms: 1.358334
+  type: 'test'
+  ...
+# Subtest: event listener failures propagate to the publisher
+ok 3 - event listener failures propagate to the publisher
+  ---
+  duration_ms: 0.145625
+  type: 'test'
+  ...
+# Subtest: task scopes publish only immediate parent links across nested task ancestry
+ok 4 - task scopes publish only immediate parent links across nested task ancestry
+  ---
+  duration_ms: 0.450667
+  type: 'test'
+  ...
+# Subtest: CI revision takes precedence over local Git metadata
+ok 5 - CI revision takes precedence over local Git metadata
+  ---
+  duration_ms: 0.317875
+  type: 'test'
+  ...
+# Subtest: local revision is read from the selected app's owning repository
+ok 6 - local revision is read from the selected app's owning repository
+  ---
+  duration_ms: 0.260709
+  type: 'test'
+  ...
+# Subtest: missing Git metadata returns null instead of blocking deployment
+ok 7 - missing Git metadata returns null instead of blocking deployment
+  ---
+  duration_ms: 0.050833
+  type: 'test'
+  ...
+1..7
+# tests 7
+# suites 0
+# pass 7
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 52.879167
+
+> @creator-workspace/platform-migrations@0.2.0 test
+> node --test tests/*.test.mjs
+
+TAP version 13
+# Subtest: migration discovery and execution helpers are not public package exports
+ok 1 - migration discovery and execution helpers are not public package exports
+  ---
+  duration_ms: 0.336791
+  type: 'test'
+  ...
+# Subtest: migration mode is explicit
+ok 2 - migration mode is explicit
+  ---
+  duration_ms: 0.270125
+  type: 'test'
+  ...
+# Subtest: discovers migrations in numeric order and computes checksums
+ok 3 - discovers migrations in numeric order and computes checksums
+  ---
+  duration_ms: 3.539125
+  type: 'test'
+  ...
+# Subtest: rejects symbolic-link migration files and directories
+ok 4 - rejects symbolic-link migration files and directories
+  ---
+  duration_ms: 1.768958
+  type: 'test'
+  ...
+# Subtest: rejects invalid names, empty migrations and duplicate numeric sequences
+ok 5 - rejects invalid names, empty migrations and duplicate numeric sequences
+  ---
+  duration_ms: 1.416708
+  type: 'test'
+  ...
+# Subtest: plan mode reports pending checksums without applying migrations
+ok 6 - plan mode reports pending checksums without applying migrations
+  ---
+  duration_ms: 0.333333
+  type: 'test'
+  ...
+# Subtest: rejects an applied later migration when an earlier source migration is pending
+ok 7 - rejects an applied later migration when an earlier source migration is pending
+  ---
+  duration_ms: 0.184333
+  type: 'test'
+  ...
+# Subtest: apply mode delegates each pending migration to the provider session
+ok 8 - apply mode delegates each pending migration to the provider session
+  ---
+  duration_ms: 0.08425
+  type: 'test'
+  ...
+# Subtest: fails closed when applied migration source is missing or checksum changes
+ok 9 - fails closed when applied migration source is missing or checksum changes
+  ---
+  duration_ms: 0.283625
+  type: 'test'
+  ...
+1..9
+# tests 9
+# suites 0
+# pass 9
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 59.673792
+
+> @creator-workspace/platform-observability@0.2.0 test
+> node --test tests/*.test.mjs
+
+TAP version 13
+# Subtest: verifies run manifests, event streams and deterministic file inventory
+ok 1 - verifies run manifests, event streams and deterministic file inventory
+  ---
+  duration_ms: 7.02425
+  type: 'test'
+  ...
+# Subtest: rejects incomplete event streams
+ok 2 - rejects incomplete event streams
+  ---
+  duration_ms: 2.370542
+  type: 'test'
+  ...
+# Subtest: rejects invalid event JSON
+ok 3 - rejects invalid event JSON
+  ---
+  duration_ms: 2.233666
+  type: 'test'
+  ...
+# Subtest: rejects storage errors in a run manifest
+ok 4 - rejects storage errors in a run manifest
+  ---
+  duration_ms: 2.171958
+  type: 'test'
+  ...
+# Subtest: rejects a terminal event that conflicts with the final manifest
+ok 5 - rejects a terminal event that conflicts with the final manifest
+  ---
+  duration_ms: 2.602042
+  type: 'test'
+  ...
+# Subtest: rejects symlinks anywhere in diagnostics
+ok 6 - rejects symlinks anywhere in diagnostics
+  ---
+  duration_ms: 2.286625
+  type: 'test'
+  ...
+# Subtest: rejects an artifact inventory that differs from the pre-upload report
+ok 7 - rejects an artifact inventory that differs from the pre-upload report
+  ---
+  duration_ms: 0.152542
+  type: 'test'
+  ...
+# Subtest: filesystem store remains an internal implementation detail
+ok 8 - filesystem store remains an internal implementation detail
+  ---
+  duration_ms: 0.380583
+  type: 'test'
+  ...
+# Subtest: persists command and operation events, output, results and a finalized manifest
+ok 9 - persists command and operation events, output, results and a finalized manifest
+  ---
+  duration_ms: 11.502625
+  type: 'test'
+  ...
+# Subtest: redacts environment secrets and sensitive fields before persistence
+ok 10 - redacts environment secrets and sensitive fields before persistence
+  ---
+  duration_ms: 0.603709
+  type: 'test'
+  ...
+# Subtest: storage failures preserve event delivery but fail finalization and the run manifest
+ok 11 - storage failures preserve event delivery but fail finalization and the run manifest
+  ---
+  duration_ms: 0.39675
+  type: 'test'
+  ...
+# Subtest: duplicate terminal event-stream write failure produces a failed manifest and fails verification
+ok 12 - duplicate terminal event-stream write failure produces a failed manifest and fails verification
+  ---
+  duration_ms: 4.074416
+  type: 'test'
+  ...
+# Subtest: uses concise readable package identifiers in observability paths
+ok 13 - uses concise readable package identifiers in observability paths
+  ---
+  duration_ms: 0.354583
+  type: 'test'
+  ...
+# Subtest: finalization publishes exactly one terminal command event
+ok 14 - finalization publishes exactly one terminal command event
+  ---
+  duration_ms: 0.293083
+  type: 'test'
+  ...
+# Subtest: final manifest persistence failure publishes one failed terminal event
+ok 15 - final manifest persistence failure publishes one failed terminal event
+  ---
+  duration_ms: 0.251292
+  type: 'test'
+  ...
+# Subtest: cleans CW command artifacts without deleting application sources
+ok 16 - cleans CW command artifacts without deleting application sources
+  ---
+  duration_ms: 2.787625
+  type: 'test'
+  ...
+# Subtest: attached subprocess managers append into the parent run and leave finalization to its owner
+ok 17 - attached subprocess managers append into the parent run and leave finalization to its owner
+  ---
+  duration_ms: 4.216959
+  type: 'test'
+  ...
+# Subtest: diagnostics verification supports the owning active run before finalization
+ok 18 - diagnostics verification supports the owning active run before finalization
+  ---
+  duration_ms: 4.071416
+  type: 'test'
+  ...
+1..18
+# tests 18
+# suites 0
+# pass 18
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 86.852542
+
+> @creator-workspace/platform-orchestration@0.2.0 test
+> node --test tests/*.test.mjs
+
+TAP version 13
+# Subtest: command sequence publishes parent-child task events and delegates output capture
+ok 1 - command sequence publishes parent-child task events and delegates output capture
+  ---
+  duration_ms: 2.128416
+  type: 'test'
+  ...
+# Subtest: command sequences block dependent tasks after preparation failure
+ok 2 - command sequences block dependent tasks after preparation failure
+  ---
+  duration_ms: 0.618334
+  type: 'test'
+  ...
+# Subtest: failed subprocess output is published without writing orchestration-owned files
+ok 3 - failed subprocess output is published without writing orchestration-owned files
+  ---
+  duration_ms: 0.228791
+  type: 'test'
+  ...
+# Subtest: skipped task reasons are redacted in records, task events and CLI output
+ok 4 - skipped task reasons are redacted in records, task events and CLI output
+  ---
+  duration_ms: 0.20725
+  type: 'test'
+  ...
+# Subtest: orchestration exposes workflow APIs only
+ok 5 - orchestration exposes workflow APIs only
+  ---
+  duration_ms: 0.372958
+  type: 'test'
+  ...
+# Subtest: deploy workflow has one canonical E2E sequence
+ok 6 - deploy workflow has one canonical E2E sequence
+  ---
+  duration_ms: 0.419542
+  type: 'test'
+  ...
+# Subtest: migration workflow requires explicit plan or apply intent
+ok 7 - migration workflow requires explicit plan or apply intent
+  ---
+  duration_ms: 0.088292
+  type: 'test'
+  ...
+# Subtest: unknown workflows and stages fail closed
+ok 8 - unknown workflows and stages fail closed
+  ---
+  duration_ms: 0.047
+  type: 'test'
+  ...
+# Subtest: deploy executes pre-validation, deployment and live verification in order
+ok 9 - deploy executes pre-validation, deployment and live verification in order
+  ---
+  duration_ms: 34.664875
+  type: 'test'
+  ...
+# Subtest: dry-run deploy skips live verification and pre-validation failure prevents deployment
+ok 10 - dry-run deploy skips live verification and pre-validation failure prevents deployment
+  ---
+  duration_ms: 46.195542
+  type: 'test'
+  ...
+# Subtest: migration apply validates before migration and has no empty post-validation stage
+ok 11 - migration apply validates before migration and has no empty post-validation stage
+  ---
+  duration_ms: 21.928167
+  type: 'test'
+  ...
+# Subtest: deploy workflow forwards the provider-returned URL to live verification
+ok 12 - deploy workflow forwards the provider-returned URL to live verification
+  ---
+  duration_ms: 0.069708
+  type: 'test'
+  ...
+# Subtest: deploy workflow leaves standalone live-test configuration unchanged without a deployment URL
+ok 13 - deploy workflow leaves standalone live-test configuration unchanged without a deployment URL
+  ---
+  duration_ms: 0.196625
+  type: 'test'
+  ...
+# Subtest: workflow artifact paths resolve from the selected application root
+ok 14 - workflow artifact paths resolve from the selected application root
+  ---
+  duration_ms: 0.231416
+  type: 'test'
+  ...
+# Subtest: workflow forwards the resolved source revision to live validation
+ok 15 - workflow forwards the resolved source revision to live validation
+  ---
+  duration_ms: 2.363042
+  type: 'test'
+  ...
+# Subtest: workflow preserves explicit source provenance and resolves it only when absent
+ok 16 - workflow preserves explicit source provenance and resolves it only when absent
+  ---
+  duration_ms: 3.76775
+  type: 'test'
+  ...
+# Subtest: workflow operations run as child tasks of the command task
+ok 17 - workflow operations run as child tasks of the command task
+  ---
+  duration_ms: 25.195792
+  type: 'test'
+  ...
+1..17
+# tests 17
+# suites 0
+# pass 17
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 194.412291
+
+> @creator-workspace/platform-registry@0.2.0 test
+> node --test tests/applications.test.mjs tests/packages.test.mjs tests/registry.test.mjs tests/workspace-ownership.test.mjs tests/workspaces.test.mjs
+
+TAP version 13
+# Subtest: discovers direct applications from default roots and sorts by ID
+ok 1 - discovers direct applications from default roots and sorts by ID
+  ---
+  duration_ms: 15.799792
+  type: 'test'
+  ...
+# Subtest: discovers root-level apps and configured application roots
+ok 2 - discovers root-level apps and configured application roots
+  ---
+  duration_ms: 4.826375
+  type: 'test'
+  ...
+# Subtest: rejects duplicate IDs, unsafe roots and symlinked application directories
+ok 3 - rejects duplicate IDs, unsafe roots and symlinked application directories
+  ---
+  duration_ms: 10.464875
+  type: 'test'
+  ...
+# Subtest: resolves by ID or path and does not inspect unrelated broken manifests for direct paths
+ok 4 - resolves by ID or path and does not inspect unrelated broken manifests for direct paths
+  ---
+  duration_ms: 6.471125
+  type: 'test'
+  ...
+# Subtest: combines applications from the current workspace and recursively declared workspaces
+ok 5 - combines applications from the current workspace and recursively declared workspaces
+  ---
+  duration_ms: 17.374459
+  type: 'test'
+  ...
+# Subtest: rejects duplicate application IDs across workspaces and invalid workspace references
+ok 6 - rejects duplicate application IDs across workspaces and invalid workspace references
+  ---
+  duration_ms: 7.261959
+  type: 'test'
+  ...
+# Subtest: workspace discovery is deterministic and deduplicates cycles
+ok 7 - workspace discovery is deterministic and deduplicates cycles
+  ---
+  duration_ms: 8.991042
+  type: 'test'
+  ...
+# Subtest: resolves a registered workspace source descriptor by its relative path
+ok 8 - resolves a registered workspace source descriptor by its relative path
+  ---
+  duration_ms: 4.01825
+  type: 'test'
+  ...
+# Subtest: application discovery rejects an intermediate symlink in a configured root
+ok 9 - application discovery rejects an intermediate symlink in a configured root
+  ---
+  duration_ms: 2.83675
+  type: 'test'
+  ...
+# Subtest: workspace discovery rejects an intermediate symlink in a registered path
+ok 10 - workspace discovery rejects an intermediate symlink in a registered path
+  ---
+  duration_ms: 3.151834
+  type: 'test'
+  ...
+# Subtest: registry discovers all package manifests and classifies app packages separately
+ok 11 - registry discovers all package manifests and classifies app packages separately
+  ---
+  duration_ms: 0.331292
+  type: 'test'
+  ...
+# Subtest: registry discovers ordinary npm packages without validation opt-in
+ok 12 - registry discovers ordinary npm packages without validation opt-in
+  ---
+  duration_ms: 4.6515
+  type: 'test'
+  ...
+# Subtest: package targeting selects exactly the requested package
+ok 13 - package targeting selects exactly the requested package
+  ---
+  duration_ms: 0.285667
+  type: 'test'
+  ...
+# Subtest: registry returns manifest declarations without interpreting validation policy
+ok 14 - registry returns manifest declarations without interpreting validation policy
+  ---
+  duration_ms: 0.046042
+  type: 'test'
+  ...
+# Subtest: packages without opt-in declarations remain discoverable as ordinary npm packages
+ok 15 - packages without opt-in declarations remain discoverable as ordinary npm packages
+  ---
+  duration_ms: 4.049333
+  type: 'test'
+  ...
+# Subtest: registry leaves validation declaration validation to platform-validation
+ok 16 - registry leaves validation declaration validation to platform-validation
+  ---
+  duration_ms: 2.366167
+  type: 'test'
+  ...
+# Subtest: package discovery enforces complete semantic-version syntax
+ok 17 - package discovery enforces complete semantic-version syntax
+  ---
+  duration_ms: 15.535917
+  type: 'test'
+  ...
+# Subtest: discovers direct applications from default roots and sorts by ID
+ok 18 - discovers direct applications from default roots and sorts by ID
+  ---
+  duration_ms: 16.006542
+  type: 'test'
+  ...
+# Subtest: discovers root-level apps and configured application roots
+ok 19 - discovers root-level apps and configured application roots
+  ---
+  duration_ms: 4.580791
+  type: 'test'
+  ...
+# Subtest: rejects duplicate IDs, unsafe roots and symlinked application directories
+ok 20 - rejects duplicate IDs, unsafe roots and symlinked application directories
+  ---
+  duration_ms: 8.875375
+  type: 'test'
+  ...
+# Subtest: resolves by ID or path and does not inspect unrelated broken manifests for direct paths
+ok 21 - resolves by ID or path and does not inspect unrelated broken manifests for direct paths
+  ---
+  duration_ms: 5.439125
+  type: 'test'
+  ...
+# Subtest: combines applications from the current workspace and recursively declared workspaces
+ok 22 - combines applications from the current workspace and recursively declared workspaces
+  ---
+  duration_ms: 15.280542
+  type: 'test'
+  ...
+# Subtest: rejects duplicate application IDs across workspaces and invalid workspace references
+ok 23 - rejects duplicate application IDs across workspaces and invalid workspace references
+  ---
+  duration_ms: 7.238417
+  type: 'test'
+  ...
+# Subtest: workspace discovery is deterministic and deduplicates cycles
+ok 24 - workspace discovery is deterministic and deduplicates cycles
+  ---
+  duration_ms: 9.585917
+  type: 'test'
+  ...
+# Subtest: resolves a registered workspace source descriptor by its relative path
+ok 25 - resolves a registered workspace source descriptor by its relative path
+  ---
+  duration_ms: 3.44325
+  type: 'test'
+  ...
+# Subtest: application discovery rejects an intermediate symlink in a configured root
+ok 26 - application discovery rejects an intermediate symlink in a configured root
+  ---
+  duration_ms: 2.385167
+  type: 'test'
+  ...
+# Subtest: workspace discovery rejects an intermediate symlink in a registered path
+ok 27 - workspace discovery rejects an intermediate symlink in a registered path
+  ---
+  duration_ms: 2.892292
+  type: 'test'
+  ...
+# Subtest: workspace discovery returns contract metadata and stable workspace-relative paths
+ok 28 - workspace discovery returns contract metadata and stable workspace-relative paths
+  ---
+  duration_ms: 8.540458
+  type: 'test'
+  ...
+# Subtest: workspace discovery rejects duplicate workspace IDs and unknown selectors
+ok 29 - workspace discovery rejects duplicate workspace IDs and unknown selectors
+  ---
+  duration_ms: 4.775542
+  type: 'test'
+  ...
+# Subtest: registry resolves workspaces and app ownership through the shared discovery graph
+ok 30 - registry resolves workspaces and app ownership through the shared discovery graph
+  ---
+  duration_ms: 13.602167
+  type: 'test'
+  ...
+# Subtest: workspace graph discovery is deterministic and deduplicates cycles
+ok 31 - workspace graph discovery is deterministic and deduplicates cycles
+  ---
+  duration_ms: 8.126334
+  type: 'test'
+  ...
+# Subtest: workspace graph rejects missing registered directories and intermediate symlinks
+ok 32 - workspace graph rejects missing registered directories and intermediate symlinks
+  ---
+  duration_ms: 4.0655
+  type: 'test'
+  ...
+# Subtest: workspace resolution returns exactly one registered workspace
+ok 33 - workspace resolution returns exactly one registered workspace
+  ---
+  duration_ms: 1.926709
+  type: 'test'
+  ...
+1..33
+# tests 33
+# suites 0
+# pass 33
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 148.601084
+
+> @creator-workspace/platform-validation@0.2.0 test
+> node --test tests/*.test.mjs
+
+TAP version 13
+# Subtest: live validation rejects unsupported profiles
+ok 1 - live validation rejects unsupported profiles
+  ---
+  duration_ms: 9.254334
+  type: 'test'
+  ...
+# Subtest: standalone live validation explains how to deploy when no URL is configured
+ok 2 - standalone live validation explains how to deploy when no URL is configured
+  ---
+  duration_ms: 5.317
+  type: 'test'
+  ...
+# Subtest: live validation preserves the application contract and propagates the resolved source revision
+ok 3 - live validation preserves the application contract and propagates the resolved source revision
+  ---
+  duration_ms: 5.979375
+  type: 'test'
+  ...
+# Subtest: package plan includes executable checks for discovered packages
+ok 4 - package plan includes executable checks for discovered packages
+  ---
+  duration_ms: 17.699292
+  type: 'test'
+  ...
+# Subtest: default package validation runs required checks for discovered packages with a sanitized environment
+ok 5 - default package validation runs required checks for discovered packages with a sanitized environment
+  ---
+  duration_ms: 13.865375
+  type: 'test'
+  ...
+# Subtest: package targeting selects exactly one package
+ok 6 - package targeting selects exactly one package
+  ---
+  duration_ms: 8.768125
+  type: 'test'
+  ...
+# Subtest: newly discovered packages with scripts.test are validated automatically
+ok 7 - newly discovered packages with scripts.test are validated automatically
+  ---
+  duration_ms: 5.077041
+  type: 'test'
+  ...
+# Subtest: app plan composes inferred unit tests and builds with explicitly tagged live checks
+ok 8 - app plan composes inferred unit tests and builds with explicitly tagged live checks
+  ---
+  duration_ms: 3.359584
+  type: 'test'
+  ...
+# Subtest: workspace plan composes workspace, package and app scopes
+ok 9 - workspace plan composes workspace, package and app scopes
+  ---
+  duration_ms: 8.647958
+  type: 'test'
+  ...
+# Subtest: validation continues through independent package check failures and aggregates the result
+ok 10 - validation continues through independent package check failures and aggregates the result
+  ---
+  duration_ms: 8.051375
+  type: 'test'
+  ...
+# Subtest: scripts.test is inferred without a validation declaration
+ok 11 - scripts.test is inferred without a validation declaration
+  ---
+  duration_ms: 1.025959
+  type: 'test'
+  ...
+# Subtest: validates the narrow declared-check shape and optional selection policy
+ok 12 - validates the narrow declared-check shape and optional selection policy
+  ---
+  duration_ms: 0.214875
+  type: 'test'
+  ...
+# Subtest: application validation plans contain only executable pre and live checks
+ok 13 - application validation plans contain only executable pre and live checks
+  ---
+  duration_ms: 34.282083
+  type: 'test'
+  ...
+# Subtest: workspace validation automatically runs the workspace root scripts.test
+not ok 14 - workspace validation automatically runs the workspace root scripts.test
+  ---
+  duration_ms: 9.141375
+  type: 'test'
+  location: '/Users/sumit.gupta/Documents/myspace/quriospace/workspaces/creator-workspace/packages/platform/validation/tests/validation.test.mjs:157:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+    
+      [
+    +   '/private/var/folders/6f/l46d5h8131ng639sm49kgsbc0000gn/T/cw-workspace-root-tests-JujPQe',
+    +   '/private/var/folders/6f/l46d5h8131ng639sm49kgsbc0000gn/T/cw-workspace-root-tests-JujPQe/packages/with-test',
+    +   '/private/var/folders/6f/l46d5h8131ng639sm49kgsbc0000gn/T/cw-workspace-root-tests-JujPQe/other'
+    -   '/var/folders/6f/l46d5h8131ng639sm49kgsbc0000gn/T/cw-workspace-root-tests-JujPQe',
+    -   '/var/folders/6f/l46d5h8131ng639sm49kgsbc0000gn/T/cw-workspace-root-tests-JujPQe/packages/with-test',
+    -   '/var/folders/6f/l46d5h8131ng639sm49kgsbc0000gn/T/cw-workspace-root-tests-JujPQe/other'
+      ]
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: '/var/folders/6f/l46d5h8131ng639sm49kgsbc0000gn/T/cw-workspace-root-tests-JujPQe'
+    1: '/var/folders/6f/l46d5h8131ng639sm49kgsbc0000gn/T/cw-workspace-root-tests-JujPQe/packages/with-test'
+    2: '/var/folders/6f/l46d5h8131ng639sm49kgsbc0000gn/T/cw-workspace-root-tests-JujPQe/other'
+  actual:
+    0: '/private/var/folders/6f/l46d5h8131ng639sm49kgsbc0000gn/T/cw-workspace-root-tests-JujPQe'
+    1: '/private/var/folders/6f/l46d5h8131ng639sm49kgsbc0000gn/T/cw-workspace-root-tests-JujPQe/packages/with-test'
+    2: '/private/var/folders/6f/l46d5h8131ng639sm49kgsbc0000gn/T/cw-workspace-root-tests-JujPQe/other'
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///Users/sumit.gupta/Documents/myspace/quriospace/workspaces/creator-workspace/packages/platform/validation/tests/validation.test.mjs:196:12)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: package validation automatically discovers scripts.test without opt-in metadata
+ok 15 - package validation automatically discovers scripts.test without opt-in metadata
+  ---
+  duration_ms: 4.360125
+  type: 'test'
+  ...
+# Subtest: unselected optional checks remain visible as skipped results
+ok 16 - unselected optional checks remain visible as skipped results
+  ---
+  duration_ms: 2.548666
+  type: 'test'
+  ...
+# Subtest: script checks use a restricted environment and isolate owner failures
+ok 17 - script checks use a restricted environment and isolate owner failures
+  ---
+  duration_ms: 3.572292
+  type: 'test'
+  ...
+# Subtest: validation package exposes only supported coordination and workflow entry points
+ok 18 - validation package exposes only supported coordination and workflow entry points
+  ---
+  duration_ms: 0.0565
+  type: 'test'
+  ...
+# Subtest: local validation adapter runs pre-validation without the build stage
+ok 19 - local validation adapter runs pre-validation without the build stage
+  ---
+  duration_ms: 12.107916
+  type: 'test'
+  ...
+# Subtest: validation stage adapter preserves operation identity and reports failed validation
+ok 20 - validation stage adapter preserves operation identity and reports failed validation
+  ---
+  duration_ms: 5.442459
+  type: 'test'
+  ...
+# Subtest: live validation adapter selects live checks and reports missing deployment URL as failure
+ok 21 - live validation adapter selects live checks and reports missing deployment URL as failure
+  ---
+  duration_ms: 4.749458
+  type: 'test'
+  ...
+1..21
+# tests 21
+# suites 0
+# pass 20
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 120.210541
+
+> @creator-workspace/platform-workspaces@0.2.0 test
+> node --test tests/*.test.mjs
+
+TAP version 13
+# Subtest: materializes transitive local and remote workspaces and verifies pinned non-default commits
+ok 1 - materializes transitive local and remote workspaces and verifies pinned non-default commits
+  ---
+  duration_ms: 1390.973375
+  type: 'test'
+  ...
+# Subtest: rejects an intermediate symlink before materializing a registered workspace
+ok 2 - rejects an intermediate symlink before materializing a registered workspace
+  ---
+  duration_ms: 3.358709
+  type: 'test'
+  ...
+# Subtest: rejects pre-existing remote targets unless the platform explicitly trusts the bootstrap root
+ok 3 - rejects pre-existing remote targets unless the platform explicitly trusts the bootstrap root
+  ---
+  duration_ms: 2.646208
+  type: 'test'
+  ...
+# Subtest: cleans generated workspace, package and application artifacts without removing source or config
+ok 4 - cleans generated workspace, package and application artifacts without removing source or config
+  ---
+  duration_ms: 10.58425
+  type: 'test'
+  ...
+# Subtest: cleanup honors every configured application root
+ok 5 - cleanup honors every configured application root
+  ---
+  duration_ms: 10.006833
+  type: 'test'
+  ...
+# Subtest: cleanup rejects symlinked application roots and their parents
+ok 6 - cleanup rejects symlinked application roots and their parents
+  ---
+  duration_ms: 5.096792
+  type: 'test'
+  ...
+1..6
+# tests 6
+# suites 0
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1477.028125
+
+> @creator-workspace/provider-cloudflare-ai@1.0.0 test
+> node --test tests/*.test.mjs
+
+TAP version 13
+# Cloudflare Workers AI inference failed { errorName: 'Error', status: undefined, code: undefined }
+# Subtest: uses the trusted model and canonical role-based message input
+ok 1 - uses the trusted model and canonical role-based message input
+  ---
+  duration_ms: 0.731542
+  type: 'test'
+  ...
+# Subtest: normalizes common provider text response shapes
+ok 2 - normalizes common provider text response shapes
+  ---
+  duration_ms: 0.126834
+  type: 'test'
+  ...
+# Subtest: reports unavailable when disabled or when the binding is missing
+ok 3 - reports unavailable when disabled or when the binding is missing
+  ---
+  duration_ms: 0.093125
+  type: 'test'
+  ...
+# Subtest: disabled provider never invokes inference
+ok 4 - disabled provider never invokes inference
+  ---
+  duration_ms: 0.204
+  type: 'test'
+  ...
+# Subtest: normalizes provider failures without exposing provider details
+ok 5 - normalizes provider failures without exposing provider details
+  ---
+  duration_ms: 0.362375
+  type: 'test'
+  ...
+# Subtest: rejects malformed responses with content-free diagnostics
+ok 6 - rejects malformed responses with content-free diagnostics
+  ---
+  duration_ms: 0.193083
+  type: 'test'
+  ...
+# Subtest: does not impose a provider-specific character limit
+ok 7 - does not impose a provider-specific character limit
+  ---
+  duration_ms: 0.073625
+  type: 'test'
+  ...
+# Subtest: runtime factory maps declared Worker bindings into AI capability host services
+ok 8 - runtime factory maps declared Worker bindings into AI capability host services
+  ---
+  duration_ms: 0.152042
+  type: 'test'
+  ...
+1..8
+# tests 8
+# suites 0
+# pass 8
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 49.970166
+
+> @creator-workspace/provider-cloudflare-deployment@0.2.0 test
+> node --test tests/*.test.mjs
+
+TAP version 13
+# Subtest: Cloudflare adapter reports missing deployment credentials without invoking Wrangler
+ok 1 - Cloudflare adapter reports missing deployment credentials without invoking Wrangler
+  ---
+  duration_ms: 4.091333
+  type: 'test'
+  ...
+# Subtest: Cloudflare adapter rejects provider config paths outside the application
+ok 2 - Cloudflare adapter rejects provider config paths outside the application
+  ---
+  duration_ms: 1.849375
+  type: 'test'
+  ...
+# Subtest: Cloudflare adapter deploys the Worker and declared secrets in one Wrangler operation
+ok 3 - Cloudflare adapter deploys the Worker and declared secrets in one Wrangler operation
+  ---
+  duration_ms: 3.69625
+  type: 'test'
+  ...
+# Subtest: Cloudflare adapter treats SOURCE_COMMIT as optional observability metadata
+ok 4 - Cloudflare adapter treats SOURCE_COMMIT as optional observability metadata
+  ---
+  duration_ms: 2.219916
+  type: 'test'
+  ...
+# Subtest: Cloudflare adapter removes its temporary secrets file when deployment fails
+ok 5 - Cloudflare adapter removes its temporary secrets file when deployment fails
+  ---
+  duration_ms: 2.598542
+  type: 'test'
+  ...
+# Subtest: Cloudflare adapter fails before deployment when a declared runtime value is missing
+ok 6 - Cloudflare adapter fails before deployment when a declared runtime value is missing
+  ---
+  duration_ms: 1.510458
+  type: 'test'
+  ...
+# Subtest: Cloudflare adapter rejects invalid runtime binding names
+ok 7 - Cloudflare adapter rejects invalid runtime binding names
+  ---
+  duration_ms: 1.731291
+  type: 'test'
+  ...
+# Subtest: Cloudflare dry run builds the deployment without uploading a Worker or writing secrets
+ok 8 - Cloudflare dry run builds the deployment without uploading a Worker or writing secrets
+  ---
+  duration_ms: 2.573583
+  type: 'test'
+  ...
+# Subtest: deployment credentials cannot be declared as Worker runtime bindings
+ok 9 - deployment credentials cannot be declared as Worker runtime bindings
+  ---
+  duration_ms: 3.840959
+  type: 'test'
+  ...
+# Subtest: deployment config paths cannot traverse symlinked directories
+ok 10 - deployment config paths cannot traverse symlinked directories
+  ---
+  duration_ms: 2.552166
+  type: 'test'
+  ...
+# Subtest: Wrangler main and asset paths must match contained application declarations
+ok 11 - Wrangler main and asset paths must match contained application declarations
+  ---
+  duration_ms: 3.757875
+  type: 'test'
+  ...
+# Subtest: accepts JSONC comments and trailing commas while validating Wrangler paths
+ok 12 - accepts JSONC comments and trailing commas while validating Wrangler paths
+  ---
+  duration_ms: 2.657208
+  type: 'test'
+  ...
+# Subtest: removes Wrangler's empty tmp parent after a deployment command exits
+ok 13 - removes Wrangler's empty tmp parent after a deployment command exits
+  ---
+  duration_ms: 4.716167
+  type: 'test'
+  ...
+# Subtest: preserves a non-empty Wrangler tmp directory owned by another process
+ok 14 - preserves a non-empty Wrangler tmp directory owned by another process
+  ---
+  duration_ms: 3.227167
+  type: 'test'
+  ...
+1..14
+# tests 14
+# suites 0
+# pass 14
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 80.243708
+
+> @creator-workspace/provider-cloudflare-turnstile@1.0.0 test
+> node --test tests/*.test.mjs
+
+TAP version 13
+# Subtest: posts token and secret only to Cloudflare Siteverify and allowlists its response
+ok 1 - posts token and secret only to Cloudflare Siteverify and allowlists its response
+  ---
+  duration_ms: 0.653125
+  type: 'test'
+  ...
+# Subtest: classifies expiry separately and preserves only safe provider failure categories
+ok 2 - classifies expiry separately and preserves only safe provider failure categories
+  ---
+  duration_ms: 0.488875
+  type: 'test'
+  ...
+# Subtest: classifies network, HTTP and malformed provider responses without exposing details
+ok 3 - classifies network, HTTP and malformed provider responses without exposing details
+  ---
+  duration_ms: 0.516208
+  type: 'test'
+  ...
+# Subtest: runtime factory maps a declared secret binding into the Siteverify service
+ok 4 - runtime factory maps a declared secret binding into the Siteverify service
+  ---
+  duration_ms: 0.0935
+  type: 'test'
+  ...
+1..4
+# tests 4
+# suites 0
+# pass 4
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 47.304834
+
+> @creator-workspace/provider-supabase-data@1.0.0 test
+> node --test tests/*.test.mjs
+
+TAP version 13
+# Subtest: requires a valid project URL and server-only key when the service is initialized
+ok 1 - requires a valid project URL and server-only key when the service is initialized
+  ---
+  duration_ms: 0.584042
+  type: 'test'
+  ...
+# Subtest: scopes reads by the trusted user and selected schema
+ok 2 - scopes reads by the trusted user and selected schema
+  ---
+  duration_ms: 9.675167
+  type: 'test'
+  ...
+# Subtest: injects user ownership on insert and rejects missing identities before I/O
+ok 3 - injects user ownership on insert and rejects missing identities before I/O
+  ---
+  duration_ms: 0.659625
+  type: 'test'
+  ...
+# Subtest: scopes updates and deletes by both user and row ID
+ok 4 - scopes updates and deletes by both user and row ID
+  ---
+  duration_ms: 0.766625
+  type: 'test'
+  ...
+# Subtest: rejects unsafe schema, table, filter and operation identifiers
+ok 5 - rejects unsafe schema, table, filter and operation identifiers
+  ---
+  duration_ms: 0.311458
+  type: 'test'
+  ...
+# Subtest: delete supports owner-scoped filters for composite-key relation rows
+ok 6 - delete supports owner-scoped filters for composite-key relation rows
+  ---
+  duration_ms: 0.550042
+  type: 'test'
+  ...
+# Subtest: delete refuses unbounded requests
+ok 7 - delete refuses unbounded requests
+  ---
+  duration_ms: 0.21625
+  type: 'test'
+  ...
+# Subtest: rejects invalid filter containers, ordering flags and immutable update columns
+ok 8 - rejects invalid filter containers, ordering flags and immutable update columns
+  ---
+  duration_ms: 0.319791
+  type: 'test'
+  ...
+# Subtest: runtime factory declares a lazy Data API host service from non-secret config
+ok 9 - runtime factory declares a lazy Data API host service from non-secret config
+  ---
+  duration_ms: 0.227542
+  type: 'test'
+  ...
+1..9
+# tests 9
+# suites 0
+# pass 9
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 75.153417
+
+> @creator-workspace/provider-supabase-identity@1.0.0 test
+> node --test tests/*.test.mjs
+
+TAP version 13
+# [supabase-identity-provider] identity session verification failed {
+#   stage: 'fetch',
+#   errorType: 'TypeError',
+#   causeType: 'Error',
+#   causeCode: 'ECONNRESET',
+#   failureKind: 'connection',
+#   httpStatus: null,
+#   providerHost: 'project.supabase.co'
+# }
+# [supabase-identity-provider] identity session verification failed {
+#   stage: 'response',
+#   errorType: 'Error',
+#   causeType: null,
+#   causeCode: null,
+#   failureKind: null,
+#   httpStatus: 503,
+#   providerHost: 'project.supabase.co'
+# }
+# [supabase-identity-provider] identity session verification failed {
+#   stage: 'redirect',
+#   errorType: 'Error',
+#   causeType: null,
+#   causeCode: null,
+#   failureKind: null,
+#   httpStatus: 307,
+#   providerHost: 'project.supabase.co'
+# }
+# [supabase-identity-provider] identity session verification failed {
+#   stage: 'configuration',
+#   errorType: 'TypeError',
+#   causeType: null,
+#   causeCode: null,
+#   failureKind: null,
+#   httpStatus: null,
+#   providerHost: null,
+#   configurationHint: 'Configure IDENTITY_PROVIDER_URL as the HTTPS Supabase project URL and IDENTITY_PROVIDER_PUBLISHABLE_KEY as its public key on the Identity Hub Worker.'
+# }
+# [supabase-identity-provider] identity session verification failed {
+#   stage: 'configuration',
+#   errorType: 'TypeError',
+#   causeType: null,
+#   causeCode: 'ERR_INVALID_URL',
+#   failureKind: null,
+#   httpStatus: null,
+#   providerHost: null,
+#   configurationHint: 'Configure IDENTITY_PROVIDER_URL as the HTTPS Supabase project URL and IDENTITY_PROVIDER_PUBLISHABLE_KEY as its public key on the Identity Hub Worker.'
+# }
+# Subtest: constructs the SDK client inside the provider and exposes normalized identity sessions
+ok 1 - constructs the SDK client inside the provider and exposes normalized identity sessions
+  ---
+  duration_ms: 0.6545
+  type: 'test'
+  ...
+# Subtest: maps auth operations and auth-state sessions to the provider-neutral contract
+ok 2 - maps auth operations and auth-state sessions to the provider-neutral contract
+  ---
+  duration_ms: 0.391875
+  type: 'test'
+  ...
+# Subtest: links only the email first and exposes pending confirmation without setting a password
+ok 3 - links only the email first and exposes pending confirmation without setting a password
+  ---
+  duration_ms: 0.109334
+  type: 'test'
+  ...
+# Subtest: explains password reuse without suggesting that the guest identity was lost
+ok 4 - explains password reuse without suggesting that the guest identity was lost
+  ---
+  duration_ms: 0.314041
+  type: 'test'
+  ...
+# Subtest: translates email rate limits into a wait-and-retry instruction
+ok 5 - translates email rate limits into a wait-and-retry instruction
+  ---
+  duration_ms: 0.387375
+  type: 'test'
+  ...
+# Subtest: requires an HTTPS provider URL and publishable key
+ok 6 - requires an HTTPS provider URL and publishable key
+  ---
+  duration_ms: 0.067375
+  type: 'test'
+  ...
+# Subtest: worker verifier validates access tokens and returns a provider-neutral user
+ok 7 - worker verifier validates access tokens and returns a provider-neutral user
+  ---
+  duration_ms: 8.24475
+  type: 'test'
+  ...
+# Subtest: worker verifier distinguishes invalid tokens from sanitized provider outages
+ok 8 - worker verifier distinguishes invalid tokens from sanitized provider outages
+  ---
+  duration_ms: 1.06125
+  type: 'test'
+  ...
+# Subtest: worker verifier treats provider HTTP outages as outages rather than expired sessions
+ok 9 - worker verifier treats provider HTTP outages as outages rather than expired sessions
+  ---
+  duration_ms: 0.44275
+  type: 'test'
+  ...
+# Subtest: worker verifier refuses redirects without exposing the redirect target
+ok 10 - worker verifier refuses redirects without exposing the redirect target
+  ---
+  duration_ms: 0.481417
+  type: 'test'
+  ...
+# Subtest: worker verifier reports actionable configuration hints for missing or malformed provider URLs
+ok 11 - worker verifier reports actionable configuration hints for missing or malformed provider URLs
+  ---
+  duration_ms: 0.3075
+  type: 'test'
+  ...
+1..11
+# tests 11
+# suites 0
+# pass 11
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 83.219708
+
+> @creator-workspace/provider-supabase-migrations@0.1.0 test
+> node --test tests/*.test.mjs
+
+TAP version 13
+# Subtest: validates PostgreSQL URL and schema before connecting
+ok 1 - validates PostgreSQL URL and schema before connecting
+  ---
+  duration_ms: 0.53625
+  type: 'test'
+  ...
+# Subtest: plan mode takes a lock but does not create schema or ledger tables
+ok 2 - plan mode takes a lock but does not create schema or ledger tables
+  ---
+  duration_ms: 0.682125
+  type: 'test'
+  ...
+# Subtest: apply mode prepares the ledger and applies each migration transactionally
+ok 3 - apply mode prepares the ledger and applies each migration transactionally
+  ---
+  duration_ms: 0.258708
+  type: 'test'
+  ...
+# Subtest: releases advisory lock and closes the connection when operation fails
+ok 4 - releases advisory lock and closes the connection when operation fails
+  ---
+  duration_ms: 0.119291
+  type: 'test'
+  ...
+# Subtest: connection failures include actionable Supabase Session pooler guidance without exposing credentials
+ok 5 - connection failures include actionable Supabase Session pooler guidance without exposing credentials
+  ---
+  duration_ms: 0.186334
+  type: 'test'
+  ...
+1..5
+# tests 5
+# suites 0
+# pass 5
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 58.434083
+
+> @creator-workspace/runtime@0.1.0 test
+> node --test tests/*.test.mjs
+
+TAP version 13
+# Subtest: runtime provider declarations require exact package, contract and explicit factory export
+ok 1 - runtime provider declarations require exact package, contract and explicit factory export
+  ---
+  duration_ms: 0.480042
+  type: 'test'
+  ...
+# Subtest: low-level runtime composition and provider validation are not package-root exports
+ok 2 - low-level runtime composition and provider validation are not package-root exports
+  ---
+  duration_ms: 0.371167
+  type: 'test'
+  ...
+# Subtest: runtime registers capability services behind stable names
+ok 3 - runtime registers capability services behind stable names
+  ---
+  duration_ms: 0.419333
+  type: 'test'
+  ...
+# Subtest: runtime composes capability packages from the application manifest
+ok 4 - runtime composes capability packages from the application manifest
+  ---
+  duration_ms: 0.283292
+  type: 'test'
+  ...
+# Subtest: runtime rejects a declared capability package that is not loaded
+ok 5 - runtime rejects a declared capability package that is not loaded
+  ---
+  duration_ms: 0.161209
+  type: 'test'
+  ...
+# Subtest: runtime rejects loaded packages not declared by the application
+ok 6 - runtime rejects loaded packages not declared by the application
+  ---
+  duration_ms: 0.062042
+  type: 'test'
+  ...
+# Subtest: runtime rejects package metadata that does not match the application declaration
+ok 7 - runtime rejects package metadata that does not match the application declaration
+  ---
+  duration_ms: 0.06875
+  type: 'test'
+  ...
+# Subtest: runtime rejects a manifest-declared capability that is not registered
+ok 8 - runtime rejects a manifest-declared capability that is not registered
+  ---
+  duration_ms: 0.06025
+  type: 'test'
+  ...
+# Subtest: runtime rejects a registered capability that is not declared
+ok 9 - runtime rejects a registered capability that is not declared
+  ---
+  duration_ms: 0.063667
+  type: 'test'
+  ...
+# Subtest: runtime checks registered services against capability package metadata
+ok 10 - runtime checks registered services against capability package metadata
+  ---
+  duration_ms: 0.511209
+  type: 'test'
+  ...
+# Subtest: capabilities receive only the host services declared in requires
+ok 11 - capabilities receive only the host services declared in requires
+  ---
+  duration_ms: 0.40425
+  type: 'test'
+  ...
+# Subtest: runtime rejects unavailable required host services
+ok 12 - runtime rejects unavailable required host services
+  ---
+  duration_ms: 0.113541
+  type: 'test'
+  ...
+# Subtest: runtime rejects invalid platform service registries
+ok 13 - runtime rejects invalid platform service registries
+  ---
+  duration_ms: 0.046042
+  type: 'test'
+  ...
+# Subtest: runtime rejects duplicate capability services
+ok 14 - runtime rejects duplicate capability services
+  ---
+  duration_ms: 0.070083
+  type: 'test'
+  ...
+# Subtest: runtime rejects missing services instead of silently ignoring them
+ok 15 - runtime rejects missing services instead of silently ignoring them
+  ---
+  duration_ms: 0.075292
+  type: 'test'
+  ...
+# Subtest: runtime checks installed package version against application range
+ok 16 - runtime checks installed package version against application range
+  ---
+  duration_ms: 0.069875
+  type: 'test'
+  ...
+# Subtest: runtime checks root export against declared capability entry
+ok 17 - runtime checks root export against declared capability entry
+  ---
+  duration_ms: 0.045208
+  type: 'test'
+  ...
+# Subtest: runtime composes declared provider services before creating capabilities
+ok 18 - runtime composes declared provider services before creating capabilities
+  ---
+  duration_ms: 0.248084
+  type: 'test'
+  ...
+# Subtest: runtime rejects missing, undeclared and invalid provider services
+ok 19 - runtime rejects missing, undeclared and invalid provider services
+  ---
+  duration_ms: 0.123167
+  type: 'test'
+  ...
+# Subtest: redirects unauthenticated page requests to the shared challenge page
+ok 20 - redirects unauthenticated page requests to the shared challenge page
+  ---
+  duration_ms: 10.142959
+  type: 'test'
+  ...
+# Subtest: verification issues a signed HttpOnly session and that session gates protected requests
+ok 21 - verification issues a signed HttpOnly session and that session gates protected requests
+  ---
+  duration_ms: 3.72975
+  type: 'test'
+  ...
+# Subtest: rejects invalid, expired and unavailable tokens without issuing a session
+ok 22 - rejects invalid, expired and unavailable tokens without issuing a session
+  ---
+  duration_ms: 0.433625
+  type: 'test'
+  ...
+# Subtest: enforces same-origin JSON and bounded verification bodies
+ok 23 - enforces same-origin JSON and bounded verification bodies
+  ---
+  duration_ms: 0.647375
+  type: 'test'
+  ...
+# Subtest: fails closed when any runtime configuration is missing and permits health checks
+ok 24 - fails closed when any runtime configuration is missing and permits health checks
+  ---
+  duration_ms: 0.120167
+  type: 'test'
+  ...
+# Subtest: does not let a return URL escape the application origin
+ok 25 - does not let a return URL escape the application origin
+  ---
+  duration_ms: 0.17525
+  type: 'test'
+  ...
+1..25
+# tests 25
+# suites 0
+# pass 25
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 78.25475
+
+> @creator-workspace/app-idea-garden@0.5.0 test
+> node --test tests/*.test.mjs
+
+TAP version 13
+# Subtest: AI endpoints reject unauthenticated requests before checking AI availability
+ok 1 - AI endpoints reject unauthenticated requests before checking AI availability
+  ---
+  duration_ms: 15.074167
+  type: 'test'
+  ...
+# Subtest: registered users can read an enabled AI availability status
+ok 2 - registered users can read an enabled AI availability status
+  ---
+  duration_ms: 1.938292
+  type: 'test'
+  ...
+# Subtest: AI availability status remains behind the shared Turnstile gate
+ok 3 - AI availability status remains behind the shared Turnstile gate
+  ---
+  duration_ms: 0.245625
+  type: 'test'
+  ...
+# Subtest: AI endpoints reject guest sessions before any AI or data capability call
+ok 4 - AI endpoints reject guest sessions before any AI or data capability call
+  ---
+  duration_ms: 1.611458
+  type: 'test'
+  ...
+# Subtest: AI endpoints fail closed when the Hub profile omits permanent-account status
+ok 5 - AI endpoints fail closed when the Hub profile omits permanent-account status
+  ---
+  duration_ms: 1.041125
+  type: 'test'
+  ...
+# Subtest: registered users can generate an improvement from their own idea without automatic persistence
+ok 6 - registered users can generate an improvement from their own idea without automatic persistence
+  ---
+  duration_ms: 2.646625
+  type: 'test'
+  ...
+# Subtest: collection summaries read only the selected user's collection and ideas
+ok 7 - collection summaries read only the selected user's collection and ideas
+  ---
+  duration_ms: 2.360041
+  type: 'test'
+  ...
+# Subtest: topic discovery is restricted to registered users and parses six plain-text suggestions
+ok 8 - topic discovery is restricted to registered users and parses six plain-text suggestions
+  ---
+  duration_ms: 3.535833
+  type: 'test'
+  ...
+# Subtest: topic discovery rejects incomplete plain-text output in one model call
+ok 9 - topic discovery rejects incomplete plain-text output in one model call
+  ---
+  duration_ms: 1.041709
+  type: 'test'
+  ...
+# Subtest: topic discovery accepts common line prefixes while filtering duplicate and malformed suggestions
+ok 10 - topic discovery accepts common line prefixes while filtering duplicate and malformed suggestions
+  ---
+  duration_ms: 1.332834
+  type: 'test'
+  ...
+# Subtest: choosing a topic creates a user-owned collection and five starter ideas
+ok 11 - choosing a topic creates a user-owned collection and five starter ideas
+  ---
+  duration_ms: 1.137583
+  type: 'test'
+  ...
+# Subtest: failed starter-garden persistence attempts compensating cleanup
+ok 12 - failed starter-garden persistence attempts compensating cleanup
+  ---
+  duration_ms: 0.930709
+  type: 'test'
+  ...
+# Subtest: starter-garden failure reports possible partial data when compensating cleanup also fails
+ok 13 - starter-garden failure reports possible partial data when compensating cleanup also fails
+  ---
+  duration_ms: 0.715417
+  type: 'test'
+  ...
+# Subtest: collection rename updates only the authenticated user's collection
+ok 14 - collection rename updates only the authenticated user's collection
+  ---
+  duration_ms: 0.628542
+  type: 'test'
+  ...
+# Subtest: collection deletion is owner-scoped and relies on database cascade for its ideas and tag links
+ok 15 - collection deletion is owner-scoped and relies on database cascade for its ideas and tag links
+  ---
+  duration_ms: 0.732958
+  type: 'test'
+  ...
+# Subtest: AI-disabled environments return unavailable without invoking generation
+ok 16 - AI-disabled environments return unavailable without invoking generation
+  ---
+  duration_ms: 0.65075
+  type: 'test'
+  ...
+# Subtest: collection idea generation saves five validated ideas only to the selected user's collection
+ok 17 - collection idea generation saves five validated ideas only to the selected user's collection
+  ---
+  duration_ms: 0.83725
+  type: 'test'
+  ...
+# Subtest: idea updates can move an idea only into a collection owned by the same identity
+ok 18 - idea updates can move an idea only into a collection owned by the same identity
+  ---
+  duration_ms: 0.8075
+  type: 'test'
+  ...
+# Subtest: topic discovery returns six plain-text suggestions in a single model call
+ok 19 - topic discovery returns six plain-text suggestions in a single model call
+  ---
+  duration_ms: 1.221584
+  type: 'test'
+  ...
+# Subtest: transient AI provider failures retry once for plain-text actions
+ok 20 - transient AI provider failures retry once for plain-text actions
+  ---
+  duration_ms: 201.804375
+  type: 'test'
+  ...
+# Subtest: Idea Garden AI enablement is fixed by its deployment profile
+ok 21 - Idea Garden AI enablement is fixed by its deployment profile
+  ---
+  duration_ms: 0.303542
+  type: 'test'
+  ...
+# Subtest: health advertises the data capability without requiring database credentials
+ok 22 - health advertises the data capability without requiring database credentials
+  ---
+  duration_ms: 11.309416
+  type: 'test'
+  ...
+# Subtest: garden endpoints reject absent identity before touching storage
+ok 23 - garden endpoints reject absent identity before touching storage
+  ---
+  duration_ms: 4.432125
+  type: 'test'
+  ...
+# Subtest: garden reads use the exact user returned by the Identity Hub
+ok 24 - garden reads use the exact user returned by the Identity Hub
+  ---
+  duration_ms: 1.813792
+  type: 'test'
+  ...
+# Subtest: idea creation writes owned rows across ideas, tags and the join table
+ok 25 - idea creation writes owned rows across ideas, tags and the join table
+  ---
+  duration_ms: 1.628209
+  type: 'test'
+  ...
+# Subtest: guest identities can save data under the same stable identity ID
+ok 26 - guest identities can save data under the same stable identity ID
+  ---
+  duration_ms: 0.903708
+  type: 'test'
+  ...
+# Subtest: garden API uses explicit method, validation, ownership and conflict statuses
+ok 27 - garden API uses explicit method, validation, ownership and conflict statuses
+  ---
+  duration_ms: 2.141208
+  type: 'test'
+  ...
+# Subtest: identity session endpoint forwards only the shared identity cookie through the Hub service binding
+ok 28 - identity session endpoint forwards only the shared identity cookie through the Hub service binding
+  ---
+  duration_ms: 15.885583
+  type: 'test'
+  ...
+# Subtest: identity session endpoint reports no user without contacting the hub when no shared cookie exists
+ok 29 - identity session endpoint reports no user without contacting the hub when no shared cookie exists
+  ---
+  duration_ms: 1.691541
+  type: 'test'
+  ...
+# Subtest: read-only identity session renewal is available without a Turnstile challenge
+ok 30 - read-only identity session renewal is available without a Turnstile challenge
+  ---
+  duration_ms: 0.84625
+  type: 'test'
+  ...
+# Subtest: identity route identifies an upstream Hub 404 without masking its response
+ok 31 - identity route identifies an upstream Hub 404 without masking its response
+  ---
+  duration_ms: 1.475291
+  type: 'test'
+  ...
+# Subtest: identity route reports a missing Hub service binding as a configuration error
+ok 32 - identity route reports a missing Hub service binding as a configuration error
+  ---
+  duration_ms: 1.033416
+  type: 'test'
+  ...
+# Subtest: Preview forwards only the Preview Identity Hub cookie name
+ok 33 - Preview forwards only the Preview Identity Hub cookie name
+  ---
+  duration_ms: 0.836959
+  type: 'test'
+  ...
+# Subtest: protected API responses preserve every Hub Set-Cookie header on success and application errors
+ok 34 - protected API responses preserve every Hub Set-Cookie header on success and application errors
+  ---
+  duration_ms: 2.171709
+  type: 'test'
+  ...
+# Subtest: Idea Garden declares build, tests, deployment and explicit migrations
+ok 35 - Idea Garden declares build, tests, deployment and explicit migrations
+  ---
+  duration_ms: 0.51125
+  type: 'test'
+  ...
+# Subtest: concurrent requests share one capability runtime initialization
+ok 36 - concurrent requests share one capability runtime initialization
+  ---
+  duration_ms: 10.218125
+  type: 'test'
+  ...
+# Subtest: failed runtime initialization is not cached permanently
+ok 37 - failed runtime initialization is not cached permanently
+  ---
+  duration_ms: 0.552208
+  type: 'test'
+  ...
+# Subtest: health reports the deployed source revision from its runtime binding
+ok 38 - health reports the deployed source revision from its runtime binding
+  ---
+  duration_ms: 11.2645
+  type: 'test'
+  ...
+# Subtest: concurrent requests share one capability runtime initialization
+ok 39 - concurrent requests share one capability runtime initialization
+  ---
+  duration_ms: 0.561959
+  type: 'test'
+  ...
+# Subtest: a failed capability runtime initialization can be retried
+ok 40 - a failed capability runtime initialization can be retried
+  ---
+  duration_ms: 0.429625
+  type: 'test'
+  ...
+# Subtest: the shared gate protects app pages and capability APIs by default
+ok 41 - the shared gate protects app pages and capability APIs by default
+  ---
+  duration_ms: 9.975166
+  type: 'test'
+  ...
+# Subtest: the shared verification route issues a session only after Siteverify succeeds
+ok 42 - the shared verification route issues a session only after Siteverify succeeds
+  ---
+  duration_ms: 1.4685
+  type: 'test'
+  ...
+# Subtest: rejected tokens and provider outages fail closed without a session
+ok 43 - rejected tokens and provider outages fail closed without a session
+  ---
+  duration_ms: 1.275042
+  type: 'test'
+  ...
+# Subtest: verification rejects malformed, oversized, wrong-origin and wrong-content-type requests
+ok 44 - verification rejects malformed, oversized, wrong-origin and wrong-content-type requests
+  ---
+  duration_ms: 0.6745
+  type: 'test'
+  ...
+# Subtest: missing runtime secrets fail closed for protected pages
+ok 45 - missing runtime secrets fail closed for protected pages
+  ---
+  duration_ms: 0.196416
+  type: 'test'
+  ...
+# Subtest: idea PATCH diffs tag relations and inserts only missing owner-scoped links
+ok 46 - idea PATCH diffs tag relations and inserts only missing owner-scoped links
+  ---
+  duration_ms: 2.159917
+  type: 'test'
+  ...
+# Subtest: workspace pages do not repeat the old identity banner or initial loading message
+ok 47 - workspace pages do not repeat the old identity banner or initial loading message
+  ---
+  duration_ms: 0.534416
+  type: 'test'
+  ...
+# Subtest: collection and idea breadcrumbs identify each resource type
+ok 48 - collection and idea breadcrumbs identify each resource type
+  ---
+  duration_ms: 0.065666
+  type: 'test'
+  ...
+# Subtest: collection and idea cards share resource action patterns and ideas can be deleted in-place
+ok 49 - collection and idea cards share resource action patterns and ideas can be deleted in-place
+  ---
+  duration_ms: 0.129292
+  type: 'test'
+  ...
+# Subtest: planting and editing use the same idea composer and the idea editor cannot move collections
+ok 50 - planting and editing use the same idea composer and the idea editor cannot move collections
+  ---
+  duration_ms: 0.122667
+  type: 'test'
+  ...
+# Subtest: destructive actions use the accessible in-app confirmation dialog
+ok 51 - destructive actions use the accessible in-app confirmation dialog
+  ---
+  duration_ms: 0.131
+  type: 'test'
+  ...
+# Subtest: shared cards, editor fields, breadcrumbs and loading feedback use readable typography
+ok 52 - shared cards, editor fields, breadcrumbs and loading feedback use readable typography
+  ---
+  duration_ms: 0.379666
+  type: 'test'
+  ...
+# Subtest: navigation scrolls to top and breadcrumbs stack resource type and title
+ok 53 - navigation scrolls to top and breadcrumbs stack resource type and title
+  ---
+  duration_ms: 0.069334
+  type: 'test'
+  ...
+# Subtest: idea creation and editing both support tags and tag suggestions
+ok 54 - idea creation and editing both support tags and tag suggestions
+  ---
+  duration_ms: 0.048958
+  type: 'test'
+  ...
+# Subtest: collection creation navigates directly to the created collection
+ok 55 - collection creation navigates directly to the created collection
+  ---
+  duration_ms: 0.187208
+  type: 'test'
+  ...
+# Subtest: plant and save actions expose busy states and completion feedback
+ok 56 - plant and save actions expose busy states and completion feedback
+  ---
+  duration_ms: 0.264667
+  type: 'test'
+  ...
+# Subtest: idea editor and AI panels use full available width
+ok 57 - idea editor and AI panels use full available width
+  ---
+  duration_ms: 0.083958
+  type: 'test'
+  ...
+# Subtest: identity refresh is serialized and signed-out state is explicit
+ok 58 - identity refresh is serialized and signed-out state is explicit
+  ---
+  duration_ms: 0.029834
+  type: 'test'
+  ...
+# Subtest: AI status distinguishes disabled environments from availability-check failures
+ok 59 - AI status distinguishes disabled environments from availability-check failures
+  ---
+  duration_ms: 0.048583
+  type: 'test'
+  ...
+# Subtest: expired shared identity reconnects through Identity Hub and prevents redirect loops
+ok 60 - expired shared identity reconnects through Identity Hub and prevents redirect loops
+  ---
+  duration_ms: 0.064916
+  type: 'test'
+  ...
+# Subtest: idea forms bind submit handlers directly and recover protected mutations after Turnstile expiry
+ok 61 - idea forms bind submit handlers directly and recover protected mutations after Turnstile expiry
+  ---
+  duration_ms: 0.04375
+  type: 'test'
+  ...
+# Subtest: idea composer uses a distinct capture heading and a visibly labelled tags field
+ok 62 - idea composer uses a distinct capture heading and a visibly labelled tags field
+  ---
+  duration_ms: 0.02475
+  type: 'test'
+  ...
+# Subtest: breadcrumbs remain left-aligned and vertically centered while resource cards separate actions
+ok 63 - breadcrumbs remain left-aligned and vertically centered while resource cards separate actions
+  ---
+  duration_ms: 0.03525
+  type: 'test'
+  ...
+# Subtest: idea submit handlers resolve the form element even when invoked by a delegated container
+ok 64 - idea submit handlers resolve the form element even when invoked by a delegated container
+  ---
+  duration_ms: 0.046791
+  type: 'test'
+  ...
+# Subtest: idea form submission resolves only a real form element and binds each rendered form once
+ok 65 - idea form submission resolves only a real form element and binds each rendered form once
+  ---
+  duration_ms: 0.0435
+  type: 'test'
+  ...
+# Subtest: rename and delete dialogs remain open and show busy labels until their requests finish
+ok 66 - rename and delete dialogs remain open and show busy labels until their requests finish
+  ---
+  duration_ms: 0.0555
+  type: 'test'
+  ...
+# Subtest: idea and collection use the same resource heading and AI output placement
+ok 67 - idea and collection use the same resource heading and AI output placement
+  ---
+  duration_ms: 0.0415
+  type: 'test'
+  ...
+# Subtest: breadcrumbs align vertically without centering the trail horizontally and collection previews have action spacing
+ok 68 - breadcrumbs align vertically without centering the trail horizontally and collection previews have action spacing
+  ---
+  duration_ms: 0.028333
+  type: 'test'
+  ...
+# Subtest: dialog backdrop and Escape cannot dismiss rename or delete while a mutation is running
+ok 69 - dialog backdrop and Escape cannot dismiss rename or delete while a mutation is running
+  ---
+  duration_ms: 0.040042
+  type: 'test'
+  ...
+# Subtest: idea detail separates its heading from the edit card and places delete in the page header
+ok 70 - idea detail separates its heading from the edit card and places delete in the page header
+  ---
+  duration_ms: 0.039458
+  type: 'test'
+  ...
+# Subtest: applying an improved note disables the action and shows an applying spinner until completion
+ok 71 - applying an improved note disables the action and shows an applying spinner until completion
+  ---
+  duration_ms: 0.049042
+  type: 'test'
+  ...
+# Subtest: AI-created and applied changes require a successful garden refresh before showing completion
+ok 72 - AI-created and applied changes require a successful garden refresh before showing completion
+  ---
+  duration_ms: 0.082
+  type: 'test'
+  ...
+# Subtest: topic discovery shares the white AI output surface and standard AI error presentation
+ok 73 - topic discovery shares the white AI output surface and standard AI error presentation
+  ---
+  duration_ms: 0.068458
+  type: 'test'
+  ...
+1..73
+# tests 73
+# suites 0
+# pass 73
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 313.794916
+
+> @creator-workspace/app-idea-garden@0.5.0 build
+> node scripts/build.mjs
+
+Built Idea Garden into /Users/sumit.gupta/Documents/myspace/quriospace/workspaces/creator-workspace/packages/apps/idea-garden/dist
+
+> @creator-workspace/app-identity-hub@0.2.0 test
+> node --test tests/*.test.mjs
+
+TAP version 13
+# Subtest: Identity Hub declares build, test and both deployment profiles
+ok 1 - Identity Hub declares build, test and both deployment profiles
+  ---
+  duration_ms: 0.493792
+  type: 'test'
+  ...
+# Subtest: asynchronous SIGNED_IN callback publishes the session and returns to the requesting app
+ok 2 - asynchronous SIGNED_IN callback publishes the session and returns to the requesting app
+  ---
+  duration_ms: 0.972916
+  type: 'test'
+  ...
+# Subtest: parallel initial-session and SIGNED_IN completion share one publication and redirect
+ok 3 - parallel initial-session and SIGNED_IN completion share one publication and redirect
+  ---
+  duration_ms: 0.153333
+  type: 'test'
+  ...
+# Subtest: TOKEN_REFRESHED publishes the SDK-managed access token without a second refresh
+ok 4 - TOKEN_REFRESHED publishes the SDK-managed access token without a second refresh
+  ---
+  duration_ms: 0.097416
+  type: 'test'
+  ...
+# Subtest: INITIAL_SESSION completes authentication and returns to the requesting app when a return is expected
+ok 5 - INITIAL_SESSION completes authentication and returns to the requesting app when a return is expected
+  ---
+  duration_ms: 0.089875
+  type: 'test'
+  ...
+# Subtest: INITIAL_SESSION does not leave account-management screens
+ok 6 - INITIAL_SESSION does not leave account-management screens
+  ---
+  duration_ms: 0.065084
+  type: 'test'
+  ...
+# Subtest: logout with an existing session and valid returnTo ignores INITIAL_SESSION auto-return and completes sign-out first
+ok 7 - logout with an existing session and valid returnTo ignores INITIAL_SESSION auto-return and completes sign-out first
+  ---
+  duration_ms: 0.084
+  type: 'test'
+  ...
+# Subtest: signed-out auth events clear the shared session without redirecting
+ok 8 - signed-out auth events clear the shared session without redirecting
+  ---
+  duration_ms: 0.078209
+  type: 'test'
+  ...
+# Subtest: password recovery events retain the recovery screen
+ok 9 - password recovery events retain the recovery screen
+  ---
+  duration_ms: 0.041209
+  type: 'test'
+  ...
+# Subtest: publication failures are surfaced instead of silently stalling the auth flow
+ok 10 - publication failures are surfaced instead of silently stalling the auth flow
+  ---
+  duration_ms: 0.257916
+  type: 'test'
+  ...
+# Subtest: initialization, SDK token renewal and sign-out keep the shared session in sync
+ok 11 - initialization, SDK token renewal and sign-out keep the shared session in sync
+  ---
+  duration_ms: 0.289625
+  type: 'test'
+  ...
+# Subtest: account-management flows publish signed-in sessions without returning to the app
+ok 12 - account-management flows publish signed-in sessions without returning to the app
+  ---
+  duration_ms: 0.106416
+  type: 'test'
+  ...
+# Subtest: health remains public
+ok 13 - health remains public
+  ---
+  duration_ms: 10.693958
+  type: 'test'
+  ...
+# Subtest: validates the central access token and issues an encrypted shared HttpOnly cookie
+ok 14 - validates the central access token and issues an encrypted shared HttpOnly cookie
+  ---
+  duration_ms: 3.386667
+  type: 'test'
+  ...
+# Subtest: accepts access tokens that fit within the browser cookie limit
+ok 15 - accepts access tokens that fit within the browser cookie limit
+  ---
+  duration_ms: 1.19025
+  type: 'test'
+  ...
+# Subtest: session creation reports missing cookie encryption configuration before contacting Supabase
+ok 16 - session creation reports missing cookie encryption configuration before contacting Supabase
+  ---
+  duration_ms: 0.574917
+  type: 'test'
+  ...
+# Subtest: invalid identity provider URL is identified before attempting the network request
+ok 17 - invalid identity provider URL is identified before attempting the network request
+  ---
+  duration_ms: 1.311792
+  type: 'test'
+  ...
+# [supabase-identity-provider] identity session verification failed {
+#   stage: 'fetch',
+#   errorType: 'TypeError',
+#   causeType: 'Error',
+#   causeCode: 'ECONNRESET',
+#   failureKind: 'connection',
+#   httpStatus: null,
+#   providerHost: 'project.supabase.co'
+# }
+# Subtest: session creation exposes sanitized identity provider network diagnostics without leaking credentials
+ok 18 - session creation exposes sanitized identity provider network diagnostics without leaking credentials
+  ---
+  duration_ms: 0.794041
+  type: 'test'
+  ...
+# [supabase-identity-provider] identity session verification failed {
+#   stage: 'response',
+#   errorType: 'Error',
+#   causeType: null,
+#   causeCode: null,
+#   failureKind: null,
+#   httpStatus: 503,
+#   providerHost: 'project.supabase.co'
+# }
+# Subtest: provider HTTP outages preserve the shared cookie and return a diagnostic 503
+ok 19 - provider HTTP outages preserve the shared cookie and return a diagnostic 503
+  ---
+  duration_ms: 0.824417
+  type: 'test'
+  ...
+# [identity-hub] shared session unavailable { reason: 'access_token_rejected' }
+# Subtest: reads and validates the encrypted shared cookie; invalid tokens clear it
+ok 20 - reads and validates the encrypted shared cookie; invalid tokens clear it
+  ---
+  duration_ms: 1.315
+  type: 'test'
+  ...
+# Subtest: rejects cross-origin session creation and logout
+ok 21 - rejects cross-origin session creation and logout
+  ---
+  duration_ms: 0.400333
+  type: 'test'
+  ...
+# Subtest: only redirects to explicitly allowed HTTPS application origins
+ok 22 - only redirects to explicitly allowed HTTPS application origins
+  ---
+  duration_ms: 0.357292
+  type: 'test'
+  ...
+# Subtest: static requests are delegated to the application asset binding
+ok 23 - static requests are delegated to the application asset binding
+  ---
+  duration_ms: 0.278834
+  type: 'test'
+  ...
+# [supabase-identity-provider] identity session verification failed {
+#   stage: 'fetch',
+#   errorType: 'Error',
+#   causeType: null,
+#   causeCode: null,
+#   failureKind: 'unknown',
+#   httpStatus: null,
+#   providerHost: 'project.supabase.co'
+# }
+# [identity-hub] shared session unavailable {
+#   reason: 'provider_unavailable',
+#   stage: 'fetch',
+#   failureKind: 'unknown',
+#   httpStatus: null
+# }
+# Subtest: identity provider outages do not invalidate the shared cookie
+ok 24 - identity provider outages do not invalidate the shared cookie
+  ---
+  duration_ms: 1.462833
+  type: 'test'
+  ...
+# [supabase-identity-provider] identity session verification failed {
+#   stage: 'redirect',
+#   errorType: 'Error',
+#   causeType: null,
+#   causeCode: null,
+#   failureKind: null,
+#   httpStatus: 307,
+#   providerHost: 'project.supabase.co'
+# }
+# Subtest: identity provider redirects are reported distinctly without following the redirect
+ok 25 - identity provider redirects are reported distinctly without following the redirect
+  ---
+  duration_ms: 0.887834
+  type: 'test'
+  ...
+# [supabase-identity-provider] identity session verification failed {
+#   stage: 'fetch',
+#   errorType: 'TypeError',
+#   causeType: 'Error',
+#   causeCode: 'ENOTFOUND',
+#   failureKind: 'dns',
+#   httpStatus: null,
+#   providerHost: 'project.supabase.co'
+# }
+# Subtest: identity provider DNS failures are classified without exposing the underlying error message
+ok 26 - identity provider DNS failures are classified without exposing the underlying error message
+  ---
+  duration_ms: 0.555125
+  type: 'test'
+  ...
+# [identity-hub] shared session unavailable { reason: 'cookie_absent' }
+# [identity-hub] shared session unavailable { reason: 'cookie_absent' }
+# Subtest: Preview and Production use separate cookie names on their shared parent domain
+ok 27 - Preview and Production use separate cookie names on their shared parent domain
+  ---
+  duration_ms: 1.233834
+  type: 'test'
+  ...
+# [supabase-identity-provider] identity session verification failed {
+#   stage: 'configuration',
+#   errorType: 'TypeError',
+#   causeType: null,
+#   causeCode: null,
+#   failureKind: null,
+#   httpStatus: null,
+#   providerHost: null,
+#   configurationHint: 'Configure IDENTITY_PROVIDER_URL as the HTTPS Supabase project URL and IDENTITY_PROVIDER_PUBLISHABLE_KEY as its public key on the Identity Hub Worker.'
+# }
+# Subtest: missing Identity Hub provider URL reports the required Worker variable
+ok 28 - missing Identity Hub provider URL reports the required Worker variable
+  ---
+  duration_ms: 0.550458
+  type: 'test'
+  ...
+# [identity-hub] shared session unavailable { reason: 'access_token_rejected' }
+# Subtest: legacy encrypted token-pair cookies are rejected
+ok 29 - legacy encrypted token-pair cookies are rejected
+  ---
+  duration_ms: 0.573458
+  type: 'test'
+  ...
+# [identity-hub] shared session unavailable { reason: 'access_token_rejected' }
+# Subtest: expired access tokens are rejected without a Worker-side refresh request
+ok 30 - expired access tokens are rejected without a Worker-side refresh request
+  ---
+  duration_ms: 0.601333
+  type: 'test'
+  ...
+# Subtest: identity page and JavaScript assets are not cached across session contract changes
+ok 31 - identity page and JavaScript assets are not cached across session contract changes
+  ---
+  duration_ms: 0.294791
+  type: 'test'
+  ...
+1..31
+# tests 31
+# suites 0
+# pass 31
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 86.536458
+
+> @creator-workspace/app-identity-hub@0.2.0 build
+> node scripts/build.mjs
+
+Built Identity Hub into /Users/sumit.gupta/Documents/myspace/quriospace/workspaces/creator-workspace/packages/apps/identity-hub/dist

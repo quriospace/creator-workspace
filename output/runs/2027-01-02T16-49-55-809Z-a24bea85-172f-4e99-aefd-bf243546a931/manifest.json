@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "runId": "a24bea85-172f-4e99-aefd-bf243546a931",
+  "command": "apps resolve",
+  "metadata": {
+    "applicationId": "idea-garden",
+    "profile": null,
+    "sourceCommit": null
+  },
+  "startedAt": "2027-01-02T16:49:55.809Z",
+  "completedAt": "2027-01-02T16:49:55.820Z",
+  "durationMs": 11,
+  "status": "success",
+  "eventCount": 4,
+  "operations": [],
+  "tasks": [
+    {
+      "taskId": "a24bea85-172f-4e99-aefd-bf243546a931",
+      "parentTaskId": null,
+      "source": "platform-cli",
+      "name": null,
+      "status": "success",
+      "startedAt": "2027-01-02T16:49:55.811Z",
+      "completedAt": "2027-01-02T16:49:55.819Z"
+    }
+  ],
+  "artifacts": [],
+  "storageErrors": []
+}

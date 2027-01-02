@@ -1,0 +1,1712 @@
+{
+  "scope": "workspaces",
+  "phase": "pre",
+  "selectedWorkspaces": [
+    "creator-workspace"
+  ],
+  "inventory": {
+    "workspaces": {
+      "discovered": [
+        {
+          "id": "creator-workspace",
+          "name": "creator-workspace",
+          "path": "."
+        }
+      ],
+      "selected": [
+        {
+          "id": "creator-workspace",
+          "name": "creator-workspace",
+          "path": "."
+        }
+      ]
+    },
+    "packages": {
+      "discovered": [
+        {
+          "id": "@creator-workspace/capability-ai",
+          "name": "@creator-workspace/capability-ai",
+          "path": "packages/capabilities/ai",
+          "workspaceId": "creator-workspace"
+        },
+        {
+          "id": "@creator-workspace/capability-data",
+          "name": "@creator-workspace/capability-data",
+          "path": "packages/capabilities/data",
+          "workspaceId": "creator-workspace"
+        },
+        {
+          "id": "@creator-workspace/capability-idea-tags",
+          "name": "@creator-workspace/capability-idea-tags",
+          "path": "packages/capabilities/idea-tags",
+          "workspaceId": "creator-workspace"
+        },
+        {
+          "id": "@creator-workspace/capability-identity",
+          "name": "@creator-workspace/capability-identity",
+          "path": "packages/capabilities/identity",
+          "workspaceId": "creator-workspace"
+        },
+        {
+          "id": "@creator-workspace/capability-turnstile",
+          "name": "@creator-workspace/capability-turnstile",
+          "path": "packages/capabilities/turnstile",
+          "workspaceId": "creator-workspace"
+        },
+        {
+          "id": "@creator-workspace/platform-build",
+          "name": "@creator-workspace/platform-build",
+          "path": "packages/platform/build",
+          "workspaceId": "creator-workspace"
+        },
+        {
+          "id": "@creator-workspace/platform-cli",
+          "name": "@creator-workspace/platform-cli",
+          "path": "packages/platform/cli",
+          "workspaceId": "creator-workspace"
+        },
+        {
+          "id": "@creator-workspace/platform-contracts",
+          "name": "@creator-workspace/platform-contracts",
+          "path": "packages/platform/contracts",
+          "workspaceId": "creator-workspace"
+        },
+        {
+          "id": "@creator-workspace/platform-deployment",
+          "name": "@creator-workspace/platform-deployment",
+          "path": "packages/platform/deployment",
+          "workspaceId": "creator-workspace"
+        },
+        {
+          "id": "@creator-workspace/platform-foundation",
+          "name": "@creator-workspace/platform-foundation",
+          "path": "packages/platform/foundation",
+          "workspaceId": "creator-workspace"
+        },
+        {
+          "id": "@creator-workspace/platform-migrations",
+          "name": "@creator-workspace/platform-migrations",
+          "path": "packages/platform/migrations",
+          "workspaceId": "creator-workspace"
+        },
+        {
+          "id": "@creator-workspace/platform-observability",
+          "name": "@creator-workspace/platform-observability",
+          "path": "packages/platform/observability",
+          "workspaceId": "creator-workspace"
+        },
+        {
+          "id": "@creator-workspace/platform-orchestration",
+          "name": "@creator-workspace/platform-orchestration",
+          "path": "packages/platform/orchestration",
+          "workspaceId": "creator-workspace"
+        },
+        {
+          "id": "@creator-workspace/platform-registry",
+          "name": "@creator-workspace/platform-registry",
+          "path": "packages/platform/registry",
+          "workspaceId": "creator-workspace"
+        },
+        {
+          "id": "@creator-workspace/platform-validation",
+          "name": "@creator-workspace/platform-validation",
+          "path": "packages/platform/validation",
+          "workspaceId": "creator-workspace"
+        },
+        {
+          "id": "@creator-workspace/platform-workspaces",
+          "name": "@creator-workspace/platform-workspaces",
+          "path": "packages/platform/workspaces",
+          "workspaceId": "creator-workspace"
+        },
+        {
+          "id": "@creator-workspace/provider-cloudflare-ai",
+          "name": "@creator-workspace/provider-cloudflare-ai",
+          "path": "packages/providers/cloudflare-ai",
+          "workspaceId": "creator-workspace"
+        },
+        {
+          "id": "@creator-workspace/provider-cloudflare-deployment",
+          "name": "@creator-workspace/provider-cloudflare-deployment",
+          "path": "packages/providers/cloudflare-deployment",
+          "workspaceId": "creator-workspace"
+        },
+        {
+          "id": "@creator-workspace/provider-cloudflare-turnstile",
+          "name": "@creator-workspace/provider-cloudflare-turnstile",
+          "path": "packages/providers/cloudflare-turnstile",
+          "workspaceId": "creator-workspace"
+        },
+        {
+          "id": "@creator-workspace/provider-supabase-data",
+          "name": "@creator-workspace/provider-supabase-data",
+          "path": "packages/providers/supabase-data",
+          "workspaceId": "creator-workspace"
+        },
+        {
+          "id": "@creator-workspace/provider-supabase-identity",
+          "name": "@creator-workspace/provider-supabase-identity",
+          "path": "packages/providers/supabase-identity",
+          "workspaceId": "creator-workspace"
+        },
+        {
+          "id": "@creator-workspace/provider-supabase-migrations",
+          "name": "@creator-workspace/provider-supabase-migrations",
+          "path": "packages/providers/supabase-migrations",
+          "workspaceId": "creator-workspace"
+        },
+        {
+          "id": "@creator-workspace/runtime",
+          "name": "@creator-workspace/runtime",
+          "path": "packages/runtime",
+          "workspaceId": "creator-workspace"
+        }
+      ],
+      "selected": [
+        {
+          "id": "@creator-workspace/capability-ai",
+          "name": "@creator-workspace/capability-ai",
+          "path": "packages/capabilities/ai",
+          "workspaceId": "creator-workspace"
+        },
+        {
+          "id": "@creator-workspace/capability-data",
+          "name": "@creator-workspace/capability-data",
+          "path": "packages/capabilities/data",
+          "workspaceId": "creator-workspace"
+        },
+        {
+          "id": "@creator-workspace/capability-idea-tags",
+          "name": "@creator-workspace/capability-idea-tags",
+          "path": "packages/capabilities/idea-tags",
+          "workspaceId": "creator-workspace"
+        },
+        {
+          "id": "@creator-workspace/capability-identity",
+          "name": "@creator-workspace/capability-identity",
+          "path": "packages/capabilities/identity",
+          "workspaceId": "creator-workspace"
+        },
+        {
+          "id": "@creator-workspace/capability-turnstile",
+          "name": "@creator-workspace/capability-turnstile",
+          "path": "packages/capabilities/turnstile",
+          "workspaceId": "creator-workspace"
+        },
+        {
+          "id": "@creator-workspace/platform-build",
+          "name": "@creator-workspace/platform-build",
+          "path": "packages/platform/build",
+          "workspaceId": "creator-workspace"
+        },
+        {
+          "id": "@creator-workspace/platform-cli",
+          "name": "@creator-workspace/platform-cli",
+          "path": "packages/platform/cli",
+          "workspaceId": "creator-workspace"
+        },
+        {
+          "id": "@creator-workspace/platform-contracts",
+          "name": "@creator-workspace/platform-contracts",
+          "path": "packages/platform/contracts",
+          "workspaceId": "creator-workspace"
+        },
+        {
+          "id": "@creator-workspace/platform-deployment",
+          "name": "@creator-workspace/platform-deployment",
+          "path": "packages/platform/deployment",
+          "workspaceId": "creator-workspace"
+        },
+        {
+          "id": "@creator-workspace/platform-foundation",
+          "name": "@creator-workspace/platform-foundation",
+          "path": "packages/platform/foundation",
+          "workspaceId": "creator-workspace"
+        },
+        {
+          "id": "@creator-workspace/platform-migrations",
+          "name": "@creator-workspace/platform-migrations",
+          "path": "packages/platform/migrations",
+          "workspaceId": "creator-workspace"
+        },
+        {
+          "id": "@creator-workspace/platform-observability",
+          "name": "@creator-workspace/platform-observability",
+          "path": "packages/platform/observability",
+          "workspaceId": "creator-workspace"
+        },
+        {
+          "id": "@creator-workspace/platform-orchestration",
+          "name": "@creator-workspace/platform-orchestration",
+          "path": "packages/platform/orchestration",
+          "workspaceId": "creator-workspace"
+        },
+        {
+          "id": "@creator-workspace/platform-registry",
+          "name": "@creator-workspace/platform-registry",
+          "path": "packages/platform/registry",
+          "workspaceId": "creator-workspace"
+        },
+        {
+          "id": "@creator-workspace/platform-validation",
+          "name": "@creator-workspace/platform-validation",
+          "path": "packages/platform/validation",
+          "workspaceId": "creator-workspace"
+        },
+        {
+          "id": "@creator-workspace/platform-workspaces",
+          "name": "@creator-workspace/platform-workspaces",
+          "path": "packages/platform/workspaces",
+          "workspaceId": "creator-workspace"
+        },
+        {
+          "id": "@creator-workspace/provider-cloudflare-ai",
+          "name": "@creator-workspace/provider-cloudflare-ai",
+          "path": "packages/providers/cloudflare-ai",
+          "workspaceId": "creator-workspace"
+        },
+        {
+          "id": "@creator-workspace/provider-cloudflare-deployment",
+          "name": "@creator-workspace/provider-cloudflare-deployment",
+          "path": "packages/providers/cloudflare-deployment",
+          "workspaceId": "creator-workspace"
+        },
+        {
+          "id": "@creator-workspace/provider-cloudflare-turnstile",
+          "name": "@creator-workspace/provider-cloudflare-turnstile",
+          "path": "packages/providers/cloudflare-turnstile",
+          "workspaceId": "creator-workspace"
+        },
+        {
+          "id": "@creator-workspace/provider-supabase-data",
+          "name": "@creator-workspace/provider-supabase-data",
+          "path": "packages/providers/supabase-data",
+          "workspaceId": "creator-workspace"
+        },
+        {
+          "id": "@creator-workspace/provider-supabase-identity",
+          "name": "@creator-workspace/provider-supabase-identity",
+          "path": "packages/providers/supabase-identity",
+          "workspaceId": "creator-workspace"
+        },
+        {
+          "id": "@creator-workspace/provider-supabase-migrations",
+          "name": "@creator-workspace/provider-supabase-migrations",
+          "path": "packages/providers/supabase-migrations",
+          "workspaceId": "creator-workspace"
+        },
+        {
+          "id": "@creator-workspace/runtime",
+          "name": "@creator-workspace/runtime",
+          "path": "packages/runtime",
+          "workspaceId": "creator-workspace"
+        }
+      ]
+    },
+    "applications": {
+      "discovered": [
+        {
+          "id": "idea-garden",
+          "name": "@creator-workspace/app-idea-garden",
+          "path": "packages/apps/idea-garden",
+          "workspaceId": "creator-workspace"
+        },
+        {
+          "id": "identity-hub",
+          "name": "@creator-workspace/app-identity-hub",
+          "path": "packages/apps/identity-hub",
+          "workspaceId": "creator-workspace"
+        }
+      ],
+      "selected": [
+        {
+          "id": "idea-garden",
+          "name": "@creator-workspace/app-idea-garden",
+          "path": "packages/apps/idea-garden",
+          "workspaceId": "creator-workspace"
+        },
+        {
+          "id": "identity-hub",
+          "name": "@creator-workspace/app-identity-hub",
+          "path": "packages/apps/identity-hub",
+          "workspaceId": "creator-workspace"
+        }
+      ]
+    },
+    "checks": {
+      "planned": [
+        {
+          "scope": "workspaces",
+          "workspaceId": "creator-workspace",
+          "ownerId": "creator-workspace",
+          "ownerPath": ".",
+          "checkId": "workspace-contract",
+          "executor": "contract",
+          "required": true
+        },
+        {
+          "scope": "workspaces",
+          "workspaceId": "creator-workspace",
+          "ownerId": "creator-workspace",
+          "ownerPath": ".",
+          "checkId": "unit-tests",
+          "executor": "script",
+          "script": "test",
+          "required": true,
+          "tags": []
+        },
+        {
+          "scope": "packages",
+          "workspaceId": "creator-workspace",
+          "ownerId": "@creator-workspace/capability-ai",
+          "ownerPath": "packages/capabilities/ai",
+          "checkId": "unit-tests",
+          "executor": "script",
+          "script": "test",
+          "required": true,
+          "tags": []
+        },
+        {
+          "scope": "packages",
+          "workspaceId": "creator-workspace",
+          "ownerId": "@creator-workspace/capability-data",
+          "ownerPath": "packages/capabilities/data",
+          "checkId": "unit-tests",
+          "executor": "script",
+          "script": "test",
+          "required": true,
+          "tags": []
+        },
+        {
+          "scope": "packages",
+          "workspaceId": "creator-workspace",
+          "ownerId": "@creator-workspace/capability-idea-tags",
+          "ownerPath": "packages/capabilities/idea-tags",
+          "checkId": "unit-tests",
+          "executor": "script",
+          "script": "test",
+          "required": true,
+          "tags": []
+        },
+        {
+          "scope": "packages",
+          "workspaceId": "creator-workspace",
+          "ownerId": "@creator-workspace/capability-identity",
+          "ownerPath": "packages/capabilities/identity",
+          "checkId": "unit-tests",
+          "executor": "script",
+          "script": "test",
+          "required": true,
+          "tags": []
+        },
+        {
+          "scope": "packages",
+          "workspaceId": "creator-workspace",
+          "ownerId": "@creator-workspace/capability-turnstile",
+          "ownerPath": "packages/capabilities/turnstile",
+          "checkId": "unit-tests",
+          "executor": "script",
+          "script": "test",
+          "required": true,
+          "tags": []
+        },
+        {
+          "scope": "packages",
+          "workspaceId": "creator-workspace",
+          "ownerId": "@creator-workspace/platform-build",
+          "ownerPath": "packages/platform/build",
+          "checkId": "unit-tests",
+          "executor": "script",
+          "script": "test",
+          "required": true,
+          "tags": []
+        },
+        {
+          "scope": "packages",
+          "workspaceId": "creator-workspace",
+          "ownerId": "@creator-workspace/platform-cli",
+          "ownerPath": "packages/platform/cli",
+          "checkId": "unit-tests",
+          "executor": "script",
+          "script": "test",
+          "required": true,
+          "tags": []
+        },
+        {
+          "scope": "packages",
+          "workspaceId": "creator-workspace",
+          "ownerId": "@creator-workspace/platform-contracts",
+          "ownerPath": "packages/platform/contracts",
+          "checkId": "unit-tests",
+          "executor": "script",
+          "script": "test",
+          "required": true,
+          "tags": []
+        },
+        {
+          "scope": "packages",
+          "workspaceId": "creator-workspace",
+          "ownerId": "@creator-workspace/platform-deployment",
+          "ownerPath": "packages/platform/deployment",
+          "checkId": "unit-tests",
+          "executor": "script",
+          "script": "test",
+          "required": true,
+          "tags": []
+        },
+        {
+          "scope": "packages",
+          "workspaceId": "creator-workspace",
+          "ownerId": "@creator-workspace/platform-foundation",
+          "ownerPath": "packages/platform/foundation",
+          "checkId": "unit-tests",
+          "executor": "script",
+          "script": "test",
+          "required": true,
+          "tags": []
+        },
+        {
+          "scope": "packages",
+          "workspaceId": "creator-workspace",
+          "ownerId": "@creator-workspace/platform-migrations",
+          "ownerPath": "packages/platform/migrations",
+          "checkId": "unit-tests",
+          "executor": "script",
+          "script": "test",
+          "required": true,
+          "tags": []
+        },
+        {
+          "scope": "packages",
+          "workspaceId": "creator-workspace",
+          "ownerId": "@creator-workspace/platform-observability",
+          "ownerPath": "packages/platform/observability",
+          "checkId": "unit-tests",
+          "executor": "script",
+          "script": "test",
+          "required": true,
+          "tags": []
+        },
+        {
+          "scope": "packages",
+          "workspaceId": "creator-workspace",
+          "ownerId": "@creator-workspace/platform-orchestration",
+          "ownerPath": "packages/platform/orchestration",
+          "checkId": "unit-tests",
+          "executor": "script",
+          "script": "test",
+          "required": true,
+          "tags": []
+        },
+        {
+          "scope": "packages",
+          "workspaceId": "creator-workspace",
+          "ownerId": "@creator-workspace/platform-registry",
+          "ownerPath": "packages/platform/registry",
+          "checkId": "unit-tests",
+          "executor": "script",
+          "script": "test",
+          "required": true,
+          "tags": []
+        },
+        {
+          "scope": "packages",
+          "workspaceId": "creator-workspace",
+          "ownerId": "@creator-workspace/platform-registry",
+          "ownerPath": "packages/platform/registry",
+          "checkId": "distribution",
+          "status": "skipped",
+          "reason": "Optional check was not selected; supply matching --tag values or --all."
+        },
+        {
+          "scope": "packages",
+          "workspaceId": "creator-workspace",
+          "ownerId": "@creator-workspace/platform-validation",
+          "ownerPath": "packages/platform/validation",
+          "checkId": "unit-tests",
+          "executor": "script",
+          "script": "test",
+          "required": true,
+          "tags": []
+        },
+        {
+          "scope": "packages",
+          "workspaceId": "creator-workspace",
+          "ownerId": "@creator-workspace/platform-workspaces",
+          "ownerPath": "packages/platform/workspaces",
+          "checkId": "unit-tests",
+          "executor": "script",
+          "script": "test",
+          "required": true,
+          "tags": []
+        },
+        {
+          "scope": "packages",
+          "workspaceId": "creator-workspace",
+          "ownerId": "@creator-workspace/provider-cloudflare-ai",
+          "ownerPath": "packages/providers/cloudflare-ai",
+          "checkId": "unit-tests",
+          "executor": "script",
+          "script": "test",
+          "required": true,
+          "tags": []
+        },
+        {
+          "scope": "packages",
+          "workspaceId": "creator-workspace",
+          "ownerId": "@creator-workspace/provider-cloudflare-deployment",
+          "ownerPath": "packages/providers/cloudflare-deployment",
+          "checkId": "unit-tests",
+          "executor": "script",
+          "script": "test",
+          "required": true,
+          "tags": []
+        },
+        {
+          "scope": "packages",
+          "workspaceId": "creator-workspace",
+          "ownerId": "@creator-workspace/provider-cloudflare-turnstile",
+          "ownerPath": "packages/providers/cloudflare-turnstile",
+          "checkId": "unit-tests",
+          "executor": "script",
+          "script": "test",
+          "required": true,
+          "tags": []
+        },
+        {
+          "scope": "packages",
+          "workspaceId": "creator-workspace",
+          "ownerId": "@creator-workspace/provider-supabase-data",
+          "ownerPath": "packages/providers/supabase-data",
+          "checkId": "unit-tests",
+          "executor": "script",
+          "script": "test",
+          "required": true,
+          "tags": []
+        },
+        {
+          "scope": "packages",
+          "workspaceId": "creator-workspace",
+          "ownerId": "@creator-workspace/provider-supabase-identity",
+          "ownerPath": "packages/providers/supabase-identity",
+          "checkId": "unit-tests",
+          "executor": "script",
+          "script": "test",
+          "required": true,
+          "tags": []
+        },
+        {
+          "scope": "packages",
+          "workspaceId": "creator-workspace",
+          "ownerId": "@creator-workspace/provider-supabase-migrations",
+          "ownerPath": "packages/providers/supabase-migrations",
+          "checkId": "unit-tests",
+          "executor": "script",
+          "script": "test",
+          "required": true,
+          "tags": []
+        },
+        {
+          "scope": "packages",
+          "workspaceId": "creator-workspace",
+          "ownerId": "@creator-workspace/runtime",
+          "ownerPath": "packages/runtime",
+          "checkId": "unit-tests",
+          "executor": "script",
+          "script": "test",
+          "required": true,
+          "tags": []
+        },
+        {
+          "scope": "apps",
+          "workspaceId": "creator-workspace",
+          "ownerId": "idea-garden",
+          "ownerPath": "packages/apps/idea-garden",
+          "checkId": "application-contract",
+          "executor": "contract",
+          "required": true,
+          "phase": "pre"
+        },
+        {
+          "scope": "apps",
+          "workspaceId": "creator-workspace",
+          "ownerId": "idea-garden",
+          "ownerPath": "packages/apps/idea-garden",
+          "checkId": "unit-tests",
+          "executor": "script",
+          "script": "test",
+          "required": true,
+          "tags": []
+        },
+        {
+          "scope": "apps",
+          "workspaceId": "creator-workspace",
+          "ownerId": "idea-garden",
+          "ownerPath": "packages/apps/idea-garden",
+          "checkId": "live-preview",
+          "status": "skipped",
+          "reason": "Optional check was not selected; supply matching --tag values or --all."
+        },
+        {
+          "scope": "apps",
+          "workspaceId": "creator-workspace",
+          "ownerId": "idea-garden",
+          "ownerPath": "packages/apps/idea-garden",
+          "checkId": "live-production",
+          "status": "skipped",
+          "reason": "Optional check was not selected; supply matching --tag values or --all."
+        },
+        {
+          "scope": "apps",
+          "workspaceId": "creator-workspace",
+          "ownerId": "idea-garden",
+          "ownerPath": "packages/apps/idea-garden",
+          "checkId": "deploy-dry-run-preview",
+          "status": "skipped",
+          "reason": "Optional check was not selected; supply matching --tag values or --all."
+        },
+        {
+          "scope": "apps",
+          "workspaceId": "creator-workspace",
+          "ownerId": "idea-garden",
+          "ownerPath": "packages/apps/idea-garden",
+          "checkId": "deploy-dry-run-production",
+          "status": "skipped",
+          "reason": "Optional check was not selected; supply matching --tag values or --all."
+        },
+        {
+          "scope": "apps",
+          "workspaceId": "creator-workspace",
+          "ownerId": "idea-garden",
+          "ownerPath": "packages/apps/idea-garden",
+          "checkId": "application-build",
+          "executor": "build",
+          "required": true,
+          "phase": "pre"
+        },
+        {
+          "scope": "apps",
+          "workspaceId": "creator-workspace",
+          "ownerId": "identity-hub",
+          "ownerPath": "packages/apps/identity-hub",
+          "checkId": "application-contract",
+          "executor": "contract",
+          "required": true,
+          "phase": "pre"
+        },
+        {
+          "scope": "apps",
+          "workspaceId": "creator-workspace",
+          "ownerId": "identity-hub",
+          "ownerPath": "packages/apps/identity-hub",
+          "checkId": "unit-tests",
+          "executor": "script",
+          "script": "test",
+          "required": true,
+          "tags": []
+        },
+        {
+          "scope": "apps",
+          "workspaceId": "creator-workspace",
+          "ownerId": "identity-hub",
+          "ownerPath": "packages/apps/identity-hub",
+          "checkId": "live-preview",
+          "status": "skipped",
+          "reason": "Optional check was not selected; supply matching --tag values or --all."
+        },
+        {
+          "scope": "apps",
+          "workspaceId": "creator-workspace",
+          "ownerId": "identity-hub",
+          "ownerPath": "packages/apps/identity-hub",
+          "checkId": "live-production",
+          "status": "skipped",
+          "reason": "Optional check was not selected; supply matching --tag values or --all."
+        },
+        {
+          "scope": "apps",
+          "workspaceId": "creator-workspace",
+          "ownerId": "identity-hub",
+          "ownerPath": "packages/apps/identity-hub",
+          "checkId": "deploy-dry-run-preview",
+          "status": "skipped",
+          "reason": "Optional check was not selected; supply matching --tag values or --all."
+        },
+        {
+          "scope": "apps",
+          "workspaceId": "creator-workspace",
+          "ownerId": "identity-hub",
+          "ownerPath": "packages/apps/identity-hub",
+          "checkId": "deploy-dry-run-production",
+          "status": "skipped",
+          "reason": "Optional check was not selected; supply matching --tag values or --all."
+        },
+        {
+          "scope": "apps",
+          "workspaceId": "creator-workspace",
+          "ownerId": "identity-hub",
+          "ownerPath": "packages/apps/identity-hub",
+          "checkId": "application-build",
+          "executor": "build",
+          "required": true,
+          "phase": "pre"
+        }
+      ],
+      "executed": [
+        {
+          "scope": "workspaces",
+          "workspaceId": "creator-workspace",
+          "ownerId": "creator-workspace",
+          "ownerPath": ".",
+          "checkId": "workspace-contract",
+          "executor": "contract",
+          "required": true
+        },
+        {
+          "scope": "workspaces",
+          "workspaceId": "creator-workspace",
+          "ownerId": "creator-workspace",
+          "ownerPath": ".",
+          "checkId": "unit-tests",
+          "executor": "script",
+          "script": "test",
+          "required": true,
+          "tags": []
+        },
+        {
+          "scope": "packages",
+          "workspaceId": "creator-workspace",
+          "ownerId": "@creator-workspace/capability-ai",
+          "ownerPath": "packages/capabilities/ai",
+          "checkId": "unit-tests",
+          "executor": "script",
+          "script": "test",
+          "required": true,
+          "tags": []
+        },
+        {
+          "scope": "packages",
+          "workspaceId": "creator-workspace",
+          "ownerId": "@creator-workspace/capability-data",
+          "ownerPath": "packages/capabilities/data",
+          "checkId": "unit-tests",
+          "executor": "script",
+          "script": "test",
+          "required": true,
+          "tags": []
+        },
+        {
+          "scope": "packages",
+          "workspaceId": "creator-workspace",
+          "ownerId": "@creator-workspace/capability-idea-tags",
+          "ownerPath": "packages/capabilities/idea-tags",
+          "checkId": "unit-tests",
+          "executor": "script",
+          "script": "test",
+          "required": true,
+          "tags": []
+        },
+        {
+          "scope": "packages",
+          "workspaceId": "creator-workspace",
+          "ownerId": "@creator-workspace/capability-identity",
+          "ownerPath": "packages/capabilities/identity",
+          "checkId": "unit-tests",
+          "executor": "script",
+          "script": "test",
+          "required": true,
+          "tags": []
+        },
+        {
+          "scope": "packages",
+          "workspaceId": "creator-workspace",
+          "ownerId": "@creator-workspace/capability-turnstile",
+          "ownerPath": "packages/capabilities/turnstile",
+          "checkId": "unit-tests",
+          "executor": "script",
+          "script": "test",
+          "required": true,
+          "tags": []
+        },
+        {
+          "scope": "packages",
+          "workspaceId": "creator-workspace",
+          "ownerId": "@creator-workspace/platform-build",
+          "ownerPath": "packages/platform/build",
+          "checkId": "unit-tests",
+          "executor": "script",
+          "script": "test",
+          "required": true,
+          "tags": []
+        },
+        {
+          "scope": "packages",
+          "workspaceId": "creator-workspace",
+          "ownerId": "@creator-workspace/platform-cli",
+          "ownerPath": "packages/platform/cli",
+          "checkId": "unit-tests",
+          "executor": "script",
+          "script": "test",
+          "required": true,
+          "tags": []
+        },
+        {
+          "scope": "packages",
+          "workspaceId": "creator-workspace",
+          "ownerId": "@creator-workspace/platform-contracts",
+          "ownerPath": "packages/platform/contracts",
+          "checkId": "unit-tests",
+          "executor": "script",
+          "script": "test",
+          "required": true,
+          "tags": []
+        },
+        {
+          "scope": "packages",
+          "workspaceId": "creator-workspace",
+          "ownerId": "@creator-workspace/platform-deployment",
+          "ownerPath": "packages/platform/deployment",
+          "checkId": "unit-tests",
+          "executor": "script",
+          "script": "test",
+          "required": true,
+          "tags": []
+        },
+        {
+          "scope": "packages",
+          "workspaceId": "creator-workspace",
+          "ownerId": "@creator-workspace/platform-foundation",
+          "ownerPath": "packages/platform/foundation",
+          "checkId": "unit-tests",
+          "executor": "script",
+          "script": "test",
+          "required": true,
+          "tags": []
+        },
+        {
+          "scope": "packages",
+          "workspaceId": "creator-workspace",
+          "ownerId": "@creator-workspace/platform-migrations",
+          "ownerPath": "packages/platform/migrations",
+          "checkId": "unit-tests",
+          "executor": "script",
+          "script": "test",
+          "required": true,
+          "tags": []
+        },
+        {
+          "scope": "packages",
+          "workspaceId": "creator-workspace",
+          "ownerId": "@creator-workspace/platform-observability",
+          "ownerPath": "packages/platform/observability",
+          "checkId": "unit-tests",
+          "executor": "script",
+          "script": "test",
+          "required": true,
+          "tags": []
+        },
+        {
+          "scope": "packages",
+          "workspaceId": "creator-workspace",
+          "ownerId": "@creator-workspace/platform-orchestration",
+          "ownerPath": "packages/platform/orchestration",
+          "checkId": "unit-tests",
+          "executor": "script",
+          "script": "test",
+          "required": true,
+          "tags": []
+        },
+        {
+          "scope": "packages",
+          "workspaceId": "creator-workspace",
+          "ownerId": "@creator-workspace/platform-registry",
+          "ownerPath": "packages/platform/registry",
+          "checkId": "unit-tests",
+          "executor": "script",
+          "script": "test",
+          "required": true,
+          "tags": []
+        },
+        {
+          "scope": "packages",
+          "workspaceId": "creator-workspace",
+          "ownerId": "@creator-workspace/platform-validation",
+          "ownerPath": "packages/platform/validation",
+          "checkId": "unit-tests",
+          "executor": "script",
+          "script": "test",
+          "required": true,
+          "tags": []
+        },
+        {
+          "scope": "packages",
+          "workspaceId": "creator-workspace",
+          "ownerId": "@creator-workspace/platform-workspaces",
+          "ownerPath": "packages/platform/workspaces",
+          "checkId": "unit-tests",
+          "executor": "script",
+          "script": "test",
+          "required": true,
+          "tags": []
+        },
+        {
+          "scope": "packages",
+          "workspaceId": "creator-workspace",
+          "ownerId": "@creator-workspace/provider-cloudflare-ai",
+          "ownerPath": "packages/providers/cloudflare-ai",
+          "checkId": "unit-tests",
+          "executor": "script",
+          "script": "test",
+          "required": true,
+          "tags": []
+        },
+        {
+          "scope": "packages",
+          "workspaceId": "creator-workspace",
+          "ownerId": "@creator-workspace/provider-cloudflare-deployment",
+          "ownerPath": "packages/providers/cloudflare-deployment",
+          "checkId": "unit-tests",
+          "executor": "script",
+          "script": "test",
+          "required": true,
+          "tags": []
+        },
+        {
+          "scope": "packages",
+          "workspaceId": "creator-workspace",
+          "ownerId": "@creator-workspace/provider-cloudflare-turnstile",
+          "ownerPath": "packages/providers/cloudflare-turnstile",
+          "checkId": "unit-tests",
+          "executor": "script",
+          "script": "test",
+          "required": true,
+          "tags": []
+        },
+        {
+          "scope": "packages",
+          "workspaceId": "creator-workspace",
+          "ownerId": "@creator-workspace/provider-supabase-data",
+          "ownerPath": "packages/providers/supabase-data",
+          "checkId": "unit-tests",
+          "executor": "script",
+          "script": "test",
+          "required": true,
+          "tags": []
+        },
+        {
+          "scope": "packages",
+          "workspaceId": "creator-workspace",
+          "ownerId": "@creator-workspace/provider-supabase-identity",
+          "ownerPath": "packages/providers/supabase-identity",
+          "checkId": "unit-tests",
+          "executor": "script",
+          "script": "test",
+          "required": true,
+          "tags": []
+        },
+        {
+          "scope": "packages",
+          "workspaceId": "creator-workspace",
+          "ownerId": "@creator-workspace/provider-supabase-migrations",
+          "ownerPath": "packages/providers/supabase-migrations",
+          "checkId": "unit-tests",
+          "executor": "script",
+          "script": "test",
+          "required": true,
+          "tags": []
+        },
+        {
+          "scope": "packages",
+          "workspaceId": "creator-workspace",
+          "ownerId": "@creator-workspace/runtime",
+          "ownerPath": "packages/runtime",
+          "checkId": "unit-tests",
+          "executor": "script",
+          "script": "test",
+          "required": true,
+          "tags": []
+        },
+        {
+          "scope": "apps",
+          "workspaceId": "creator-workspace",
+          "ownerId": "idea-garden",
+          "ownerPath": "packages/apps/idea-garden",
+          "checkId": "application-contract",
+          "executor": "contract",
+          "required": true,
+          "phase": "pre"
+        },
+        {
+          "scope": "apps",
+          "workspaceId": "creator-workspace",
+          "ownerId": "idea-garden",
+          "ownerPath": "packages/apps/idea-garden",
+          "checkId": "unit-tests",
+          "executor": "script",
+          "script": "test",
+          "required": true,
+          "tags": []
+        },
+        {
+          "scope": "apps",
+          "workspaceId": "creator-workspace",
+          "ownerId": "idea-garden",
+          "ownerPath": "packages/apps/idea-garden",
+          "checkId": "application-build",
+          "executor": "build",
+          "required": true,
+          "phase": "pre"
+        },
+        {
+          "scope": "apps",
+          "workspaceId": "creator-workspace",
+          "ownerId": "identity-hub",
+          "ownerPath": "packages/apps/identity-hub",
+          "checkId": "application-contract",
+          "executor": "contract",
+          "required": true,
+          "phase": "pre"
+        },
+        {
+          "scope": "apps",
+          "workspaceId": "creator-workspace",
+          "ownerId": "identity-hub",
+          "ownerPath": "packages/apps/identity-hub",
+          "checkId": "unit-tests",
+          "executor": "script",
+          "script": "test",
+          "required": true,
+          "tags": []
+        },
+        {
+          "scope": "apps",
+          "workspaceId": "creator-workspace",
+          "ownerId": "identity-hub",
+          "ownerPath": "packages/apps/identity-hub",
+          "checkId": "application-build",
+          "executor": "build",
+          "required": true,
+          "phase": "pre"
+        }
+      ]
+    }
+  },
+  "status": "failure",
+  "counts": {
+    "passed": 29,
+    "failed": 2,
+    "blocked": 0,
+    "skipped": 9
+  },
+  "results": [
+    {
+      "scope": "workspaces",
+      "workspaceId": "creator-workspace",
+      "ownerId": "creator-workspace",
+      "ownerPath": ".",
+      "checkId": "workspace-contract",
+      "executor": "contract",
+      "required": true,
+      "status": "passed"
+    },
+    {
+      "scope": "workspaces",
+      "workspaceId": "creator-workspace",
+      "ownerId": "creator-workspace",
+      "ownerPath": ".",
+      "checkId": "unit-tests",
+      "executor": "script",
+      "script": "test",
+      "required": true,
+      "tags": [],
+      "startedAt": "2027-01-02T16:49:42.253Z",
+      "status": "failed",
+      "exitCode": 1,
+      "completedAt": "2027-01-02T16:49:54.229Z",
+      "durationMs": 11976,
+      "diagnostic": "Script exited with code 1"
+    },
+    {
+      "scope": "packages",
+      "workspaceId": "creator-workspace",
+      "ownerId": "@creator-workspace/capability-ai",
+      "ownerPath": "packages/capabilities/ai",
+      "checkId": "unit-tests",
+      "executor": "script",
+      "script": "test",
+      "required": true,
+      "tags": [],
+      "startedAt": "2027-01-02T16:49:54.229Z",
+      "status": "passed",
+      "exitCode": 0,
+      "completedAt": "2027-01-02T16:49:54.437Z",
+      "durationMs": 208
+    },
+    {
+      "scope": "packages",
+      "workspaceId": "creator-workspace",
+      "ownerId": "@creator-workspace/capability-data",
+      "ownerPath": "packages/capabilities/data",
+      "checkId": "unit-tests",
+      "executor": "script",
+      "script": "test",
+      "required": true,
+      "tags": [],
+      "startedAt": "2027-01-02T16:49:54.437Z",
+      "status": "passed",
+      "exitCode": 0,
+      "completedAt": "2027-01-02T16:49:54.654Z",
+      "durationMs": 217
+    },
+    {
+      "scope": "packages",
+      "workspaceId": "creator-workspace",
+      "ownerId": "@creator-workspace/capability-idea-tags",
+      "ownerPath": "packages/capabilities/idea-tags",
+      "checkId": "unit-tests",
+      "executor": "script",
+      "script": "test",
+      "required": true,
+      "tags": [],
+      "startedAt": "2027-01-02T16:49:54.654Z",
+      "status": "passed",
+      "exitCode": 0,
+      "completedAt": "2027-01-02T16:49:54.879Z",
+      "durationMs": 225
+    },
+    {
+      "scope": "packages",
+      "workspaceId": "creator-workspace",
+      "ownerId": "@creator-workspace/capability-identity",
+      "ownerPath": "packages/capabilities/identity",
+      "checkId": "unit-tests",
+      "executor": "script",
+      "script": "test",
+      "required": true,
+      "tags": [],
+      "startedAt": "2027-01-02T16:49:54.879Z",
+      "status": "passed",
+      "exitCode": 0,
+      "completedAt": "2027-01-02T16:49:55.115Z",
+      "durationMs": 236
+    },
+    {
+      "scope": "packages",
+      "workspaceId": "creator-workspace",
+      "ownerId": "@creator-workspace/capability-turnstile",
+      "ownerPath": "packages/capabilities/turnstile",
+      "checkId": "unit-tests",
+      "executor": "script",
+      "script": "test",
+      "required": true,
+      "tags": [],
+      "startedAt": "2027-01-02T16:49:55.115Z",
+      "status": "passed",
+      "exitCode": 0,
+      "completedAt": "2027-01-02T16:49:55.330Z",
+      "durationMs": 215
+    },
+    {
+      "scope": "packages",
+      "workspaceId": "creator-workspace",
+      "ownerId": "@creator-workspace/platform-build",
+      "ownerPath": "packages/platform/build",
+      "checkId": "unit-tests",
+      "executor": "script",
+      "script": "test",
+      "required": true,
+      "tags": [],
+      "startedAt": "2027-01-02T16:49:55.330Z",
+      "status": "passed",
+      "exitCode": 0,
+      "completedAt": "2027-01-02T16:49:55.568Z",
+      "durationMs": 238
+    },
+    {
+      "scope": "packages",
+      "workspaceId": "creator-workspace",
+      "ownerId": "@creator-workspace/platform-cli",
+      "ownerPath": "packages/platform/cli",
+      "checkId": "unit-tests",
+      "executor": "script",
+      "script": "test",
+      "required": true,
+      "tags": [],
+      "startedAt": "2027-01-02T16:49:55.568Z",
+      "status": "passed",
+      "exitCode": 0,
+      "completedAt": "2027-01-02T16:49:56.362Z",
+      "durationMs": 794
+    },
+    {
+      "scope": "packages",
+      "workspaceId": "creator-workspace",
+      "ownerId": "@creator-workspace/platform-contracts",
+      "ownerPath": "packages/platform/contracts",
+      "checkId": "unit-tests",
+      "executor": "script",
+      "script": "test",
+      "required": true,
+      "tags": [],
+      "startedAt": "2027-01-02T16:49:56.363Z",
+      "status": "passed",
+      "exitCode": 0,
+      "completedAt": "2027-01-02T16:49:56.620Z",
+      "durationMs": 257
+    },
+    {
+      "scope": "packages",
+      "workspaceId": "creator-workspace",
+      "ownerId": "@creator-workspace/platform-deployment",
+      "ownerPath": "packages/platform/deployment",
+      "checkId": "unit-tests",
+      "executor": "script",
+      "script": "test",
+      "required": true,
+      "tags": [],
+      "startedAt": "2027-01-02T16:49:56.621Z",
+      "status": "passed",
+      "exitCode": 0,
+      "completedAt": "2027-01-02T16:49:56.836Z",
+      "durationMs": 215
+    },
+    {
+      "scope": "packages",
+      "workspaceId": "creator-workspace",
+      "ownerId": "@creator-workspace/platform-foundation",
+      "ownerPath": "packages/platform/foundation",
+      "checkId": "unit-tests",
+      "executor": "script",
+      "script": "test",
+      "required": true,
+      "tags": [],
+      "startedAt": "2027-01-02T16:49:56.837Z",
+      "status": "passed",
+      "exitCode": 0,
+      "completedAt": "2027-01-02T16:49:57.053Z",
+      "durationMs": 216
+    },
+    {
+      "scope": "packages",
+      "workspaceId": "creator-workspace",
+      "ownerId": "@creator-workspace/platform-migrations",
+      "ownerPath": "packages/platform/migrations",
+      "checkId": "unit-tests",
+      "executor": "script",
+      "script": "test",
+      "required": true,
+      "tags": [],
+      "startedAt": "2027-01-02T16:49:57.053Z",
+      "status": "passed",
+      "exitCode": 0,
+      "completedAt": "2027-01-02T16:49:57.282Z",
+      "durationMs": 229
+    },
+    {
+      "scope": "packages",
+      "workspaceId": "creator-workspace",
+      "ownerId": "@creator-workspace/platform-observability",
+      "ownerPath": "packages/platform/observability",
+      "checkId": "unit-tests",
+      "executor": "script",
+      "script": "test",
+      "required": true,
+      "tags": [],
+      "startedAt": "2027-01-02T16:49:57.282Z",
+      "status": "passed",
+      "exitCode": 0,
+      "completedAt": "2027-01-02T16:49:57.544Z",
+      "durationMs": 262
+    },
+    {
+      "scope": "packages",
+      "workspaceId": "creator-workspace",
+      "ownerId": "@creator-workspace/platform-orchestration",
+      "ownerPath": "packages/platform/orchestration",
+      "checkId": "unit-tests",
+      "executor": "script",
+      "script": "test",
+      "required": true,
+      "tags": [],
+      "startedAt": "2027-01-02T16:49:57.544Z",
+      "status": "passed",
+      "exitCode": 0,
+      "completedAt": "2027-01-02T16:49:57.906Z",
+      "durationMs": 362
+    },
+    {
+      "scope": "packages",
+      "workspaceId": "creator-workspace",
+      "ownerId": "@creator-workspace/platform-registry",
+      "ownerPath": "packages/platform/registry",
+      "checkId": "unit-tests",
+      "executor": "script",
+      "script": "test",
+      "required": true,
+      "tags": [],
+      "startedAt": "2027-01-02T16:49:57.906Z",
+      "status": "passed",
+      "exitCode": 0,
+      "completedAt": "2027-01-02T16:49:58.225Z",
+      "durationMs": 319
+    },
+    {
+      "scope": "packages",
+      "workspaceId": "creator-workspace",
+      "ownerId": "@creator-workspace/platform-registry",
+      "ownerPath": "packages/platform/registry",
+      "checkId": "distribution",
+      "status": "skipped",
+      "reason": "Optional check was not selected; supply matching --tag values or --all."
+    },
+    {
+      "scope": "packages",
+      "workspaceId": "creator-workspace",
+      "ownerId": "@creator-workspace/platform-validation",
+      "ownerPath": "packages/platform/validation",
+      "checkId": "unit-tests",
+      "executor": "script",
+      "script": "test",
+      "required": true,
+      "tags": [],
+      "startedAt": "2027-01-02T16:49:58.225Z",
+      "status": "failed",
+      "exitCode": 1,
+      "completedAt": "2027-01-02T16:49:58.526Z",
+      "durationMs": 301,
+      "diagnostic": "Script exited with code 1"
+    },
+    {
+      "scope": "packages",
+      "workspaceId": "creator-workspace",
+      "ownerId": "@creator-workspace/platform-workspaces",
+      "ownerPath": "packages/platform/workspaces",
+      "checkId": "unit-tests",
+      "executor": "script",
+      "script": "test",
+      "required": true,
+      "tags": [],
+      "startedAt": "2027-01-02T16:49:58.527Z",
+      "status": "passed",
+      "exitCode": 0,
+      "completedAt": "2027-01-02T16:50:00.177Z",
+      "durationMs": 1650
+    },
+    {
+      "scope": "packages",
+      "workspaceId": "creator-workspace",
+      "ownerId": "@creator-workspace/provider-cloudflare-ai",
+      "ownerPath": "packages/providers/cloudflare-ai",
+      "checkId": "unit-tests",
+      "executor": "script",
+      "script": "test",
+      "required": true,
+      "tags": [],
+      "startedAt": "2027-01-02T16:50:00.177Z",
+      "status": "passed",
+      "exitCode": 0,
+      "completedAt": "2027-01-02T16:50:00.394Z",
+      "durationMs": 217
+    },
+    {
+      "scope": "packages",
+      "workspaceId": "creator-workspace",
+      "ownerId": "@creator-workspace/provider-cloudflare-deployment",
+      "ownerPath": "packages/providers/cloudflare-deployment",
+      "checkId": "unit-tests",
+      "executor": "script",
+      "script": "test",
+      "required": true,
+      "tags": [],
+      "startedAt": "2027-01-02T16:50:00.394Z",
+      "status": "passed",
+      "exitCode": 0,
+      "completedAt": "2027-01-02T16:50:00.649Z",
+      "durationMs": 255
+    },
+    {
+      "scope": "packages",
+      "workspaceId": "creator-workspace",
+      "ownerId": "@creator-workspace/provider-cloudflare-turnstile",
+      "ownerPath": "packages/providers/cloudflare-turnstile",
+      "checkId": "unit-tests",
+      "executor": "script",
+      "script": "test",
+      "required": true,
+      "tags": [],
+      "startedAt": "2027-01-02T16:50:00.649Z",
+      "status": "passed",
+      "exitCode": 0,
+      "completedAt": "2027-01-02T16:50:00.859Z",
+      "durationMs": 210
+    },
+    {
+      "scope": "packages",
+      "workspaceId": "creator-workspace",
+      "ownerId": "@creator-workspace/provider-supabase-data",
+      "ownerPath": "packages/providers/supabase-data",
+      "checkId": "unit-tests",
+      "executor": "script",
+      "script": "test",
+      "required": true,
+      "tags": [],
+      "startedAt": "2027-01-02T16:50:00.859Z",
+      "status": "passed",
+      "exitCode": 0,
+      "completedAt": "2027-01-02T16:50:01.102Z",
+      "durationMs": 243
+    },
+    {
+      "scope": "packages",
+      "workspaceId": "creator-workspace",
+      "ownerId": "@creator-workspace/provider-supabase-identity",
+      "ownerPath": "packages/providers/supabase-identity",
+      "checkId": "unit-tests",
+      "executor": "script",
+      "script": "test",
+      "required": true,
+      "tags": [],
+      "startedAt": "2027-01-02T16:50:01.102Z",
+      "status": "passed",
+      "exitCode": 0,
+      "completedAt": "2027-01-02T16:50:01.361Z",
+      "durationMs": 259
+    },
+    {
+      "scope": "packages",
+      "workspaceId": "creator-workspace",
+      "ownerId": "@creator-workspace/provider-supabase-migrations",
+      "ownerPath": "packages/providers/supabase-migrations",
+      "checkId": "unit-tests",
+      "executor": "script",
+      "script": "test",
+      "required": true,
+      "tags": [],
+      "startedAt": "2027-01-02T16:50:01.361Z",
+      "status": "passed",
+      "exitCode": 0,
+      "completedAt": "2027-01-02T16:50:01.577Z",
+      "durationMs": 216
+    },
+    {
+      "scope": "packages",
+      "workspaceId": "creator-workspace",
+      "ownerId": "@creator-workspace/runtime",
+      "ownerPath": "packages/runtime",
+      "checkId": "unit-tests",
+      "executor": "script",
+      "script": "test",
+      "required": true,
+      "tags": [],
+      "startedAt": "2027-01-02T16:50:01.578Z",
+      "status": "passed",
+      "exitCode": 0,
+      "completedAt": "2027-01-02T16:50:01.835Z",
+      "durationMs": 257
+    },
+    {
+      "scope": "apps",
+      "workspaceId": "creator-workspace",
+      "ownerId": "idea-garden",
+      "ownerPath": "packages/apps/idea-garden",
+      "checkId": "application-contract",
+      "executor": "contract",
+      "required": true,
+      "phase": "pre",
+      "status": "passed"
+    },
+    {
+      "scope": "apps",
+      "workspaceId": "creator-workspace",
+      "ownerId": "idea-garden",
+      "ownerPath": "packages/apps/idea-garden",
+      "checkId": "unit-tests",
+      "executor": "script",
+      "script": "test",
+      "required": true,
+      "tags": [],
+      "startedAt": "2027-01-02T16:50:01.836Z",
+      "status": "passed",
+      "exitCode": 0,
+      "completedAt": "2027-01-02T16:50:02.322Z",
+      "durationMs": 486
+    },
+    {
+      "scope": "apps",
+      "workspaceId": "creator-workspace",
+      "ownerId": "idea-garden",
+      "ownerPath": "packages/apps/idea-garden",
+      "checkId": "live-preview",
+      "status": "skipped",
+      "reason": "Optional check was not selected; supply matching --tag values or --all."
+    },
+    {
+      "scope": "apps",
+      "workspaceId": "creator-workspace",
+      "ownerId": "idea-garden",
+      "ownerPath": "packages/apps/idea-garden",
+      "checkId": "live-production",
+      "status": "skipped",
+      "reason": "Optional check was not selected; supply matching --tag values or --all."
+    },
+    {
+      "scope": "apps",
+      "workspaceId": "creator-workspace",
+      "ownerId": "idea-garden",
+      "ownerPath": "packages/apps/idea-garden",
+      "checkId": "deploy-dry-run-preview",
+      "status": "skipped",
+      "reason": "Optional check was not selected; supply matching --tag values or --all."
+    },
+    {
+      "scope": "apps",
+      "workspaceId": "creator-workspace",
+      "ownerId": "idea-garden",
+      "ownerPath": "packages/apps/idea-garden",
+      "checkId": "deploy-dry-run-production",
+      "status": "skipped",
+      "reason": "Optional check was not selected; supply matching --tag values or --all."
+    },
+    {
+      "scope": "apps",
+      "workspaceId": "creator-workspace",
+      "ownerId": "idea-garden",
+      "ownerPath": "packages/apps/idea-garden",
+      "checkId": "application-build",
+      "executor": "build",
+      "phase": "pre",
+      "required": true,
+      "startedAt": "2027-01-02T16:50:02.323Z",
+      "status": "passed",
+      "completedAt": "2027-01-02T16:50:02.603Z",
+      "durationMs": 280,
+      "data": {
+        "artifact": {
+          "directory": "/Users/sumit.gupta/Documents/myspace/quriospace/workspaces/creator-workspace/packages/apps/idea-garden/dist",
+          "entry": "index.html",
+          "files": [
+            "app.js",
+            "config.js",
+            "index.html",
+            "styles.css"
+          ],
+          "checksum": null,
+          "metadata": {
+            "deploymentSources": [
+              {
+                "directory": "/Users/sumit.gupta/Documents/myspace/quriospace/workspaces/creator-workspace/packages/apps/idea-garden/worker",
+                "files": [
+                  "worker/ai-prompts.mjs",
+                  "worker/index.mjs"
+                ]
+              }
+            ]
+          }
+        },
+        "artifactManifest": ".creator-workspace/artifact.json"
+      }
+    },
+    {
+      "scope": "apps",
+      "workspaceId": "creator-workspace",
+      "ownerId": "identity-hub",
+      "ownerPath": "packages/apps/identity-hub",
+      "checkId": "application-contract",
+      "executor": "contract",
+      "required": true,
+      "phase": "pre",
+      "status": "passed"
+    },
+    {
+      "scope": "apps",
+      "workspaceId": "creator-workspace",
+      "ownerId": "identity-hub",
+      "ownerPath": "packages/apps/identity-hub",
+      "checkId": "unit-tests",
+      "executor": "script",
+      "script": "test",
+      "required": true,
+      "tags": [],
+      "startedAt": "2027-01-02T16:50:02.603Z",
+      "status": "passed",
+      "exitCode": 0,
+      "completedAt": "2027-01-02T16:50:02.870Z",
+      "durationMs": 267
+    },
+    {
+      "scope": "apps",
+      "workspaceId": "creator-workspace",
+      "ownerId": "identity-hub",
+      "ownerPath": "packages/apps/identity-hub",
+      "checkId": "live-preview",
+      "status": "skipped",
+      "reason": "Optional check was not selected; supply matching --tag values or --all."
+    },
+    {
+      "scope": "apps",
+      "workspaceId": "creator-workspace",
+      "ownerId": "identity-hub",
+      "ownerPath": "packages/apps/identity-hub",
+      "checkId": "live-production",
+      "status": "skipped",
+      "reason": "Optional check was not selected; supply matching --tag values or --all."
+    },
+    {
+      "scope": "apps",
+      "workspaceId": "creator-workspace",
+      "ownerId": "identity-hub",
+      "ownerPath": "packages/apps/identity-hub",
+      "checkId": "deploy-dry-run-preview",
+      "status": "skipped",
+      "reason": "Optional check was not selected; supply matching --tag values or --all."
+    },
+    {
+      "scope": "apps",
+      "workspaceId": "creator-workspace",
+      "ownerId": "identity-hub",
+      "ownerPath": "packages/apps/identity-hub",
+      "checkId": "deploy-dry-run-production",
+      "status": "skipped",
+      "reason": "Optional check was not selected; supply matching --tag values or --all."
+    },
+    {
+      "scope": "apps",
+      "workspaceId": "creator-workspace",
+      "ownerId": "identity-hub",
+      "ownerPath": "packages/apps/identity-hub",
+      "checkId": "application-build",
+      "executor": "build",
+      "phase": "pre",
+      "required": true,
+      "startedAt": "2027-01-02T16:50:02.871Z",
+      "status": "passed",
+      "completedAt": "2027-01-02T16:50:03.085Z",
+      "durationMs": 214,
+      "data": {
+        "artifact": {
+          "directory": "/Users/sumit.gupta/Documents/myspace/quriospace/workspaces/creator-workspace/packages/apps/identity-hub/dist",
+          "entry": "index.html",
+          "files": [
+            "app.js",
+            "config.js",
+            "index.html",
+            "session-flow.js",
+            "styles.css"
+          ],
+          "checksum": null,
+          "metadata": {
+            "deploymentSources": [
+              {
+                "directory": "/Users/sumit.gupta/Documents/myspace/quriospace/workspaces/creator-workspace/packages/apps/identity-hub/worker",
+                "files": [
+                  "worker/index.mjs"
+                ]
+              }
+            ]
+          }
+        },
+        "artifactManifest": ".creator-workspace/artifact.json"
+      }
+    }
+  ]
+}

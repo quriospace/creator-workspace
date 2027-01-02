@@ -1,0 +1,7 @@
+npm error Lifecycle script `test` failed with error:
+npm error code 1
+npm error path /Users/sumit.gupta/Documents/myspace/quriospace/workspaces/creator-workspace/packages/platform/validation
+npm error workspace @creator-workspace/platform-validation@0.2.0
+npm error location /Users/sumit.gupta/Documents/myspace/quriospace/workspaces/creator-workspace/packages/platform/validation
+npm error command failed
+npm error command sh -c node --test tests/*.test.mjs
