@@ -54,7 +54,7 @@ export async function startObservabilityViewer({
         send(response, run ? 200 : 404, run || { error: "Run not found." });
         return;
       }
-       send(response, 404, { error: "Not found." });
+      send(response, 404, { error: "Not found." });
     } catch (error) {
       send(response, 400, { error: error?.message || "Request failed." });
     }

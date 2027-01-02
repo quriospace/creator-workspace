@@ -23,7 +23,7 @@ async function fixture() {
   await writeFile(path.join(run, "events.jsonl"), JSON.stringify({ type: "command.completed" }) + "\n");
   await writeFile(path.join(run, "tasks", taskSegment, "task.json"), JSON.stringify({ taskId, status: "success" }));
   await writeFile(path.join(run, "tasks", taskSegment, "stdout.log"), "finished");
-   return { root, run, runId, taskSegment };
+  return { root, run, runId, taskSegment };
 }
 
 test("serves the inspector and discovers CLI runs on loopback", async () => {
@@ -40,7 +40,7 @@ test("serves the inspector and discovers CLI runs on loopback", async () => {
     const listing = await fetch(viewer.url + "api/runs").then(response => response.json());
     assert.equal(listing.runs.length, 1);
     assert.equal(listing.runs[0].id, runId);
-     const detail = await fetch(viewer.url + "api/runs/" + encodeURIComponent(runId)).then(response => response.json());
+    const detail = await fetch(viewer.url + "api/runs/" + encodeURIComponent(runId)).then(response => response.json());
     assert.equal(detail.events[0].type, "command.completed");
     assert.equal(detail.files["tasks/" + taskSegment + "/stdout.log"], "finished");
     assert.equal(detail.files["result.json"], JSON.stringify({ status: "success" }));

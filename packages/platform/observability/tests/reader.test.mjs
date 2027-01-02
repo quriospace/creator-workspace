@@ -13,8 +13,8 @@ test("public observability reader discovers task-first CLI runs", async () => {
   const taskId = "validation-task-1";
   const taskSegment = "validation-task-1-" + createHash("sha256").update(taskId).digest("hex").slice(0, 8);
   const taskDirectory = path.join(runDirectory, "tasks", taskSegment);
-   await mkdir(taskDirectory, { recursive: true });
-   await writeFile(path.join(runDirectory, "manifest.json"), JSON.stringify({
+  await mkdir(taskDirectory, { recursive: true });
+  await writeFile(path.join(runDirectory, "manifest.json"), JSON.stringify({
     schemaVersion: 2, command: "validate workspaces", status: "failure",
     startedAt: "2027-01-02T10:00:00Z", eventCount: 1, storageErrors: [],
     tasks: [{ taskId, parentTaskId: null, status: "failure", outputs: [
@@ -25,16 +25,16 @@ test("public observability reader discovers task-first CLI runs", async () => {
   await writeFile(path.join(runDirectory, "events.jsonl"), JSON.stringify({ type: "command.failed" }) + "\n");
   await writeFile(path.join(taskDirectory, "task.json"), JSON.stringify({ taskId, status: "failure" }));
   await writeFile(path.join(taskDirectory, "stdout.log"), "test failed");
-   try {
+  try {
     const reader = await createObservabilityReader({ workspaceRoot });
     const listing = await reader.listRuns();
     assert.equal(listing.runs[0].id, runId);
     assert.equal(listing.runs[0].taskCount, 1);
-     const run = await reader.readRun(runId);
+    const run = await reader.readRun(runId);
     assert.equal(run.events[0].type, "command.failed");
     assert.equal(run.files["result.json"], JSON.stringify({ status: "failure" }));
     assert.equal(run.files["tasks/" + taskSegment + "/stdout.log"], "test failed");
-     assert.equal(await reader.readRun("../outside"), null);
+    assert.equal(await reader.readRun("../outside"), null);
   } finally {
     await rm(workspaceRoot, { recursive: true, force: true });
   }
