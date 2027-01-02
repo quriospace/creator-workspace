@@ -155,7 +155,7 @@ test("the CLI diagnostics command verifies captured output without GitHub creden
   const resultFile = path.join(outputRoot, "github-workflow-e2e-result-" + id + ".json");
   const reportFile = path.join(outputRoot, "github-workflow-e2e-diagnostics-" + id + ".json");
   const cli = path.join(root, "packages/platform/cli/bin/cw.mjs");
-  const commandText = "cw validate packages --output-dir " +
+  const commandText = "cw packages list --output-dir " +
     path.relative(root, outputDirectory).split(path.sep).join("/");
   const environment = {
     PATH: process.env.PATH || "",
@@ -184,8 +184,9 @@ test("the CLI diagnostics command verifies captured output without GitHub creden
     const operationResult = JSON.parse(await readFile(resultFile, "utf8"));
     assert.equal(operationResult.schemaVersion, 1);
     assert.equal(operationResult.command, commandText);
-    assert.equal(operationResult.data.scope, "packages");
-    assert.ok(operationResult.data.inventory.packages.discovered.length > 0);
+    assert.ok(Array.isArray(operationResult.data.result));
+    assert.ok(operationResult.data.result.length > 0);
+    assert.ok(operationResult.data.result.every(item => item.id && item.name));
     const diagnosticsEnvironment = { ...environment };
     delete diagnosticsEnvironment.CW_RESULT_FILE;
     invoke(["diagnostics", "verify", "--directory", outputDirectory, "--report", reportFile], diagnosticsEnvironment);
@@ -197,7 +198,7 @@ test("the CLI diagnostics command verifies captured output without GitHub creden
       EXECUTE_OUTCOME: "success", DIAGNOSTICS_OUTCOME: "success"
     });
     assert.equal(report.success, true, report.lines.join("\n"));
-    assert.ok(report.lines.some(line => line.includes("Validation: ")));
+    assert.ok(report.lines.some(line => line.includes(commandText + " completed with status success.")));
   } finally {
     await rm(outputDirectory, { recursive: true, force: true });
     await rm(resultFile, { force: true });
