@@ -17,3 +17,6 @@ The server binds only to `127.0.0.1`. It prints the local URL; open that URL in 
 The package exposes `startObservabilityViewer()` for the platform CLI. Its HTTP API is independent of the presentation layer so the UI can be replaced without changing run discovery or file access. The current UI is a small self-contained page; an STML integration should be added only once the workspace has a concrete STML package and public integration contract.
 
 The viewer depends on `@creator-workspace/platform-observability` for the run data contract. It does not own event persistence, diagnostics verification or artifact integrity rules.
+
+
+The page does not poll automatically: use **Refresh** when you want to reload the run list and details. This avoids resetting expanded task/output sections while you inspect a run.

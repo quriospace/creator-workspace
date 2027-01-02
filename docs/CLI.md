@@ -203,3 +203,6 @@ npm run deploy:idea-garden:dry-run
 ```
 
 The root `npm run validate` is a direct alias for `cw validate workspaces`. Workspace validation automatically runs the workspace root's required `scripts.test` when present, alongside package and application checks. The platform CLI owns discovery, execution and reporting; no root validation wrapper is required.
+
+
+Validation output is grouped into a concise summary, inventory/check counts, and a task-results list (including passed, failed, blocked and skipped checks). Captured stdout/stderr is not printed by default. Use `--raw-output` to stream it; raw output wraps each task with explicit `TASK START` and `TASK END` markers. The local inspector refreshes only when requested, so expanded task details remain open while browsing.

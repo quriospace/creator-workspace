@@ -852,6 +852,33 @@ test("CLI event rendering redacts secrets from live text and JSON output", () =>
   }
 });
 
+test("validation summary lists every task without printing captured stdout", () => {
+  const original = process.stdout.write;
+  let printed = "";
+  process.stdout.write = value => { printed += String(value); return true; };
+  try {
+    outputValidationSummary({
+      scope: "packages", status: "failure",
+      counts: { passed: 1, failed: 1, blocked: 0, skipped: 1 },
+      inventory: {
+        workspaces: [], packages: [], applications: [],
+        checks: { planned: [], executed: [] }
+      },
+      results: [
+        { ownerId: "pkg-a", checkId: "unit", status: "passed", taskId: "task-a", durationMs: 12 },
+        { ownerId: "pkg-b", checkId: "lint", status: "failed", taskId: "task-b", diagnostic: "lint failed" },
+        { ownerId: "pkg-c", checkId: "optional", status: "skipped", taskId: "task-c", reason: "not selected" }
+      ]
+    });
+    assert.match(printed, /Task results \\(3\\):/);
+    assert.match(printed, /PASS pkg-a \\/ unit task=task-a/);
+    assert.match(printed, /FAIL pkg-b \\/ lint task=task-b.*lint failed/);
+    assert.match(printed, /SKIP pkg-c \\/ optional task=task-c.*not selected/);
+    assert.match(printed, /Summary: 1 failed or blocked check/);
+    assert.doesNotMatch(printed, /raw stdout payload/);
+  } finally { process.stdout.write = original; }
+});
+
 test("validation event output is hidden by default and shown only with raw-output", () => {
   const original = process.stdout.write;
   let printed = "";
@@ -862,6 +889,22 @@ test("validation event output is hidden by default and shown only with raw-outpu
     assert.equal(printed, "");
     renderPlatformEvent(event, false, createPlatformRedactor(), true);
     assert.equal(printed, "verbose test output");
+    printed = "";
+    renderPlatformEvent({
+      type: "task.started", taskId: "task-123",
+      data: { name: "packages: example / unit-tests" }
+    }, false, createPlatformRedactor(), true);
+    renderPlatformEvent({
+      type: "task.output", taskId: "task-123",
+      data: { stream: "stdout", chunk: "test output" }
+    }, false, createPlatformRedactor(), true);
+    renderPlatformEvent({
+      type: "task.completed", taskId: "task-123",
+      data: { status: "passed" }
+    }, false, createPlatformRedactor(), true);
+    assert.match(printed, /TASK START: packages: example \\/ unit-tests \\[task-123\\]/);
+    assert.match(printed, /test output/);
+    assert.match(printed, /TASK END: PASSED \\[task-123\\]/);
   } finally { process.stdout.write = original; }
 });
 

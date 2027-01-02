@@ -57,20 +57,20 @@ export function outputValidationSummary(result, json = false, redactor = createP
 
   const failures = safeSummary.results.filter(item => item.status === "failed" || item.status === "blocked");
   const skipped = safeSummary.results.filter(item => item.status === "skipped").length;
-  if (!failures.length) {
-    process.stdout.write("All executed validation checks passed.\n");
-  } else {
-    process.stdout.write("Failures (" + failures.length + "):\n");
-    for (const item of failures) {
-      const ownerPath = item.ownerPath ? " [" + item.ownerPath + "]" : "";
-      const timing = item.durationMs === undefined ? "" : " (" + item.durationMs + " ms)";
-      const exitCode = item.exitCode === undefined ? "" : " exit=" + item.exitCode;
-      const detail = item.diagnostic || item.reason || "Validation check failed.";
-      const task = item.taskId ? " task=" + item.taskId : "";
-      process.stdout.write("  " + (item.status === "blocked" ? "BLOCKED " : "FAIL ") +
-        item.ownerId + ownerPath + " / " + item.checkId + task + exitCode + timing + " — " + detail + "\n");
-    }
+  process.stdout.write("\nTask results (" + safeSummary.results.length + "):\n");
+  for (const item of safeSummary.results) {
+    const ownerPath = item.ownerPath ? " [" + item.ownerPath + "]" : "";
+    const timing = item.durationMs === undefined ? "" : " (" + item.durationMs + " ms)";
+    const task = item.taskId ? " task=" + item.taskId : "";
+    const label = item.status === "passed" ? "PASS" :
+      item.status === "failed" ? "FAIL" :
+      item.status === "blocked" ? "BLOCKED" : "SKIP";
+    const detail = item.diagnostic || (item.status === "skipped" ? item.reason : null);
+    process.stdout.write("  " + label + " " + item.ownerId + ownerPath + " / " +
+      item.checkId + task + timing + (detail ? " — " + detail : "") + "\n");
   }
+  if (!failures.length) process.stdout.write("\nSummary: all executed validation checks passed.\n");
+  else process.stdout.write("\nSummary: " + failures.length + " failed or blocked check(s).\n");
   if (skipped) process.stdout.write("Skipped: " + skipped + " optional checks not selected.\n");
 
 }
@@ -129,6 +129,19 @@ export function renderPlatformEvent(event, json = false, redactor = createPlatfo
   const safeEvent = redactor.value(event);
   if (json) { process.stdout.write(JSON.stringify({ event: safeEvent }) + "\n"); return; }
   if (!rawOutput) return;
+  if (event.type === "task.started") {
+    const name = event.data.name || event.taskId || "unnamed task";
+    process.stdout.write("\n========== TASK START: " + redactor.text(name) +
+      " [" + event.taskId + "] ==========\n");
+    return;
+  }
+  if (event.type === "task.completed" || event.type === "task.failed") {
+    const status = event.type === "task.failed" ? "FAILED" :
+      String(event.data.status || "completed").toUpperCase();
+    process.stdout.write("========== TASK END: " + status +
+      " [" + event.taskId + "] ==========\n");
+    return;
+  }
   if (event.type.endsWith(".output") && typeof event.data.chunk === "string") {
     (event.data.stream === "stderr" ? process.stderr : process.stdout).write(redactor.text(event.data.chunk));
     return;
