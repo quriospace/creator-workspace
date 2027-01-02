@@ -1,0 +1,98 @@
+
+> @creator-workspace/provider-cloudflare-deployment@0.2.0 test
+> node --test tests/*.test.mjs
+
+TAP version 13
+# Subtest: Cloudflare adapter reports missing deployment credentials without invoking Wrangler
+ok 1 - Cloudflare adapter reports missing deployment credentials without invoking Wrangler
+  ---
+  duration_ms: 4.933167
+  type: 'test'
+  ...
+# Subtest: Cloudflare adapter rejects provider config paths outside the application
+ok 2 - Cloudflare adapter rejects provider config paths outside the application
+  ---
+  duration_ms: 1.891625
+  type: 'test'
+  ...
+# Subtest: Cloudflare adapter deploys the Worker and declared secrets in one Wrangler operation
+ok 3 - Cloudflare adapter deploys the Worker and declared secrets in one Wrangler operation
+  ---
+  duration_ms: 3.959
+  type: 'test'
+  ...
+# Subtest: Cloudflare adapter treats SOURCE_COMMIT as optional observability metadata
+ok 4 - Cloudflare adapter treats SOURCE_COMMIT as optional observability metadata
+  ---
+  duration_ms: 2.12225
+  type: 'test'
+  ...
+# Subtest: Cloudflare adapter removes its temporary secrets file when deployment fails
+ok 5 - Cloudflare adapter removes its temporary secrets file when deployment fails
+  ---
+  duration_ms: 2.734584
+  type: 'test'
+  ...
+# Subtest: Cloudflare adapter fails before deployment when a declared runtime value is missing
+ok 6 - Cloudflare adapter fails before deployment when a declared runtime value is missing
+  ---
+  duration_ms: 1.216167
+  type: 'test'
+  ...
+# Subtest: Cloudflare adapter rejects invalid runtime binding names
+ok 7 - Cloudflare adapter rejects invalid runtime binding names
+  ---
+  duration_ms: 1.531542
+  type: 'test'
+  ...
+# Subtest: Cloudflare dry run builds the deployment without uploading a Worker or writing secrets
+ok 8 - Cloudflare dry run builds the deployment without uploading a Worker or writing secrets
+  ---
+  duration_ms: 2.037042
+  type: 'test'
+  ...
+# Subtest: deployment credentials cannot be declared as Worker runtime bindings
+ok 9 - deployment credentials cannot be declared as Worker runtime bindings
+  ---
+  duration_ms: 4.0535
+  type: 'test'
+  ...
+# Subtest: deployment config paths cannot traverse symlinked directories
+ok 10 - deployment config paths cannot traverse symlinked directories
+  ---
+  duration_ms: 2.35575
+  type: 'test'
+  ...
+# Subtest: Wrangler main and asset paths must match contained application declarations
+ok 11 - Wrangler main and asset paths must match contained application declarations
+  ---
+  duration_ms: 3.607625
+  type: 'test'
+  ...
+# Subtest: accepts JSONC comments and trailing commas while validating Wrangler paths
+ok 12 - accepts JSONC comments and trailing commas while validating Wrangler paths
+  ---
+  duration_ms: 2.605292
+  type: 'test'
+  ...
+# Subtest: removes Wrangler's empty tmp parent after a deployment command exits
+ok 13 - removes Wrangler's empty tmp parent after a deployment command exits
+  ---
+  duration_ms: 5.161875
+  type: 'test'
+  ...
+# Subtest: preserves a non-empty Wrangler tmp directory owned by another process
+ok 14 - preserves a non-empty Wrangler tmp directory owned by another process
+  ---
+  duration_ms: 3.327125
+  type: 'test'
+  ...
+1..14
+# tests 14
+# suites 0
+# pass 14
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 72.774833

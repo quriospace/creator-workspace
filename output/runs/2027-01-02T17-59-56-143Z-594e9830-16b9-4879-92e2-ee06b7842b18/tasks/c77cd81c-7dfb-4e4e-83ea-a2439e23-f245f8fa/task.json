@@ -1,0 +1,24 @@
+{
+  "taskId": "c77cd81c-7dfb-4e4e-83ea-a2439e23273d",
+  "parentTaskId": "594e9830-16b9-4879-92e2-ee06b7842b18",
+  "source": "platform-validation",
+  "name": "apps: idea-garden / application-build",
+  "status": "passed",
+  "startedAt": "2027-01-02T18:00:16.157Z",
+  "completedAt": "2027-01-02T18:00:16.400Z",
+  "outputs": [
+    {
+      "stream": "stdout",
+      "path": "tasks/c77cd81c-7dfb-4e4e-83ea-a2439e23-f245f8fa/stdout.log"
+    }
+  ],
+  "details": {
+    "name": "apps: idea-garden / application-build",
+    "scope": "apps",
+    "workspaceId": "creator-workspace",
+    "ownerId": "idea-garden",
+    "ownerPath": "packages/apps/idea-garden",
+    "checkId": "application-build"
+  },
+  "durationMs": 243
+}

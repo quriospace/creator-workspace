@@ -1,0 +1,44 @@
+
+> @creator-workspace/platform-build@0.2.0 test
+> node --test tests/*.test.mjs
+
+TAP version 13
+# Subtest: build manifest binds application, source revision, artifact and deployment source hashes
+ok 1 - build manifest binds application, source revision, artifact and deployment source hashes
+  ---
+  duration_ms: 7.472792
+  type: 'test'
+  ...
+# Subtest: artifact manifest writing remains an internal build helper
+ok 2 - artifact manifest writing remains an internal build helper
+  ---
+  duration_ms: 0.330625
+  type: 'test'
+  ...
+# Subtest: inspects portable output and rejects secret files and symlinks
+ok 3 - inspects portable output and rejects secret files and symlinks
+  ---
+  duration_ms: 4.3365
+  type: 'test'
+  ...
+# Subtest: build passes only declared application config and source revision to app code
+ok 4 - build passes only declared application config and source revision to app code
+  ---
+  duration_ms: 3.8875
+  type: 'test'
+  ...
+# Subtest: deployment source inspection rejects symlinked files and nested directories
+ok 5 - deployment source inspection rejects symlinked files and nested directories
+  ---
+  duration_ms: 1.124667
+  type: 'test'
+  ...
+1..5
+# tests 5
+# suites 0
+# pass 5
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 67.844208

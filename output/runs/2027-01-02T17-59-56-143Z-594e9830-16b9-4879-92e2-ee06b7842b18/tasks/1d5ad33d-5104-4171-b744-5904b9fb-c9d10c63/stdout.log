@@ -1,0 +1,56 @@
+
+> @creator-workspace/platform-foundation@0.2.0 test
+> node --test tests/*.test.mjs
+
+TAP version 13
+# Subtest: platform process runner always disables shell interpolation
+ok 1 - platform process runner always disables shell interpolation
+  ---
+  duration_ms: 0.621334
+  type: 'test'
+  ...
+# Subtest: event bus delivers in order, supports unsubscribe and closes explicitly
+ok 2 - event bus delivers in order, supports unsubscribe and closes explicitly
+  ---
+  duration_ms: 1.248084
+  type: 'test'
+  ...
+# Subtest: event listener failures propagate to the publisher
+ok 3 - event listener failures propagate to the publisher
+  ---
+  duration_ms: 0.120042
+  type: 'test'
+  ...
+# Subtest: task scopes publish only immediate parent links across nested task ancestry
+ok 4 - task scopes publish only immediate parent links across nested task ancestry
+  ---
+  duration_ms: 0.416125
+  type: 'test'
+  ...
+# Subtest: CI revision takes precedence over local Git metadata
+ok 5 - CI revision takes precedence over local Git metadata
+  ---
+  duration_ms: 0.354416
+  type: 'test'
+  ...
+# Subtest: local revision is read from the selected app's owning repository
+ok 6 - local revision is read from the selected app's owning repository
+  ---
+  duration_ms: 0.263792
+  type: 'test'
+  ...
+# Subtest: missing Git metadata returns null instead of blocking deployment
+ok 7 - missing Git metadata returns null instead of blocking deployment
+  ---
+  duration_ms: 0.048958
+  type: 'test'
+  ...
+1..7
+# tests 7
+# suites 0
+# pass 7
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 55.666917

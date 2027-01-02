@@ -1,0 +1,20 @@
+{
+  "taskId": "05653079-f265-43be-a0b6-27c2483d57cd",
+  "parentTaskId": "594e9830-16b9-4879-92e2-ee06b7842b18",
+  "source": "platform-validation",
+  "name": "apps: idea-garden / live-production",
+  "status": "skipped",
+  "startedAt": "2027-01-02T18:00:16.155Z",
+  "completedAt": "2027-01-02T18:00:16.155Z",
+  "outputs": [],
+  "details": {
+    "name": "apps: idea-garden / live-production",
+    "scope": "apps",
+    "workspaceId": "creator-workspace",
+    "ownerId": "idea-garden",
+    "ownerPath": "packages/apps/idea-garden",
+    "checkId": "live-production"
+  },
+  "diagnostic": "Optional check was not selected; supply matching --tag values or --all.",
+  "durationMs": 0
+}

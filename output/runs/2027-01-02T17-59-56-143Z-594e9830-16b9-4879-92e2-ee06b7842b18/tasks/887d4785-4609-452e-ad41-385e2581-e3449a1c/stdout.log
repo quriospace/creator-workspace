@@ -1,0 +1,261 @@
+
+> creator-workspace@2.0.0 test
+> node --test tests/*.test.mjs
+
+TAP version 13
+# Subtest: shared runner invokes the declared npm script without a shell and records its result
+ok 1 - shared runner invokes the declared npm script without a shell and records its result
+  ---
+  duration_ms: 5.79375
+  type: 'test'
+  ...
+# Subtest: shared runner rejects undeclared npm commands before invoking npm
+ok 2 - shared runner rejects undeclared npm commands before invoking npm
+  ---
+  duration_ms: 1.172709
+  type: 'test'
+  ...
+# Subtest: shared runner delegates CW commands to the platform CLI with the complete command text
+ok 3 - shared runner delegates CW commands to the platform CLI with the complete command text
+  ---
+  duration_ms: 1.354
+  type: 'test'
+  ...
+# Subtest: npm adapter writes a failure envelope and reports the exit code to GitHub
+ok 4 - npm adapter writes a failure envelope and reports the exit code to GitHub
+  ---
+  duration_ms: 2.569208
+  type: 'test'
+  ...
+# Subtest: npm adapter preserves validation counts and deployment URLs in its result envelope
+ok 5 - npm adapter preserves validation counts and deployment URLs in its result envelope
+  ---
+  duration_ms: 1.8915
+  type: 'test'
+  ...
+# Subtest: npm adapter rejects unsupported structured result statuses
+ok 6 - npm adapter rejects unsupported structured result statuses
+  ---
+  duration_ms: 5.746292
+  type: 'test'
+  ...
+# Subtest: npm adapter rejects malformed structured results but allows scripts without a result file
+ok 7 - npm adapter rejects malformed structured results but allows scripts without a result file
+  ---
+  duration_ms: 3.300875
+  type: 'test'
+  ...
+# Subtest: CW adapter rejects a stale result when the CLI does not write a new result
+ok 8 - CW adapter rejects a stale result when the CLI does not write a new result
+  ---
+  duration_ms: 0.676542
+  type: 'test'
+  ...
+# Subtest: npm adapter resolves relative result paths against the command working directory
+ok 9 - npm adapter resolves relative result paths against the command working directory
+  ---
+  duration_ms: 1.498792
+  type: 'test'
+  ...
+# Subtest: generic report renders command-owned summary without interpreting command data
+ok 10 - generic report renders command-owned summary without interpreting command data
+  ---
+  duration_ms: 3.476209
+  type: 'test'
+  ...
+# Subtest: generic report rejects missing, malformed and mismatched command results
+ok 11 - generic report rejects missing, malformed and mismatched command results
+  ---
+  duration_ms: 3.823125
+  type: 'test'
+  ...
+# Subtest: generic report renders npm and CW summaries identically
+ok 12 - generic report renders npm and CW summaries identically
+  ---
+  duration_ms: 1.791542
+  type: 'test'
+  ...
+# Verified 1 run(s), 3 file(s), SHA-256 2c78bfda02c6863b16b67300e697b3992cb5227d06c40a30a0662d9ce0e85b3d
+# Subtest: diagnostics CLI verifies complete runs and writes a stable inventory
+ok 13 - diagnostics CLI verifies complete runs and writes a stable inventory
+  ---
+  duration_ms: 6.272541
+  type: 'test'
+  ...
+# Subtest: diagnostics verifier rejects storage errors, incomplete events, malformed JSON and missing files
+ok 14 - diagnostics verifier rejects storage errors, incomplete events, malformed JSON and missing files
+  ---
+  duration_ms: 4.451333
+  type: 'test'
+  ...
+# Subtest: command success is independent of diagnostic verification
+ok 15 - command success is independent of diagnostic verification
+  ---
+  duration_ms: 0.912166
+  type: 'test'
+  ...
+# Subtest: shared resolution preserves authorization and exact-source checkout in both workflows
+ok 16 - shared resolution preserves authorization and exact-source checkout in both workflows
+  ---
+  duration_ms: 2.419709
+  type: 'test'
+  ...
+# Subtest: the privileged CW workflow rejects npm commands before checkout or credential release
+ok 17 - the privileged CW workflow rejects npm commands before checkout or credential release
+  ---
+  duration_ms: 0.27525
+  type: 'test'
+  ...
+# Subtest: pinned workspace commits reachable only from non-default branches are fetched explicitly
+ok 18 - pinned workspace commits reachable only from non-default branches are fetched explicitly
+  ---
+  duration_ms: 664.3615
+  type: 'test'
+  ...
+# Subtest: CW adapter validates its canonical envelope and removes stale results before execution
+ok 19 - CW adapter validates its canonical envelope and removes stale results before execution
+  ---
+  duration_ms: 5.049041
+  type: 'test'
+  ...
+# Subtest: GitHub reports structured command and validation failure details
+ok 20 - GitHub reports structured command and validation failure details
+  ---
+  duration_ms: 0.965709
+  type: 'test'
+  ...
+# Subtest: GitHub report output is bounded when failure diagnostics and summaries are large
+ok 21 - GitHub report output is bounded when failure diagnostics and summaries are large
+  ---
+  duration_ms: 2253.919208
+  type: 'test'
+  ...
+# Subtest: GitHub renders the same command-owned summary for CW and npm
+ok 22 - GitHub renders the same command-owned summary for CW and npm
+  ---
+  duration_ms: 1.446875
+  type: 'test'
+  ...
+# Subtest: generic reports reject malformed results and fail closed when execution output is absent
+ok 23 - generic reports reject malformed results and fail closed when execution output is absent
+  ---
+  duration_ms: 2.135209
+  type: 'test'
+  ...
+# Subtest: the CLI diagnostics command verifies captured output without GitHub credentials
+ok 24 - the CLI diagnostics command verifies captured output without GitHub credentials
+  ---
+  duration_ms: 7988.196292
+  type: 'test'
+  ...
+# Subtest: publisher creates a failure report when command resolution fails before an artifact exists
+ok 25 - publisher creates a failure report when command resolution fails before an artifact exists
+  ---
+  duration_ms: 0.636959
+  type: 'test'
+  ...
+# Subtest: environment migration imports repository-scoped source secrets into the target Environment
+ok 26 - environment migration imports repository-scoped source secrets into the target Environment
+  ---
+  duration_ms: 707.075125
+  type: 'test'
+  ...
+# Subtest: environment migration verifies copied target names without exposing secret values
+ok 27 - environment migration verifies copied target names without exposing secret values
+  ---
+  duration_ms: 15.486875
+  type: 'test'
+  ...
+# Subtest: CW and npm adapters use parallel family names and flat action layouts
+ok 28 - CW and npm adapters use parallel family names and flat action layouts
+  ---
+  duration_ms: 1.199709
+  type: 'test'
+  ...
+# Subtest: platform package dependencies preserve the workspace's one-way architecture
+ok 29 - platform package dependencies preserve the workspace's one-way architecture
+  ---
+  duration_ms: 12.917542
+  type: 'test'
+  ...
+# Subtest: capabilities remain provider-neutral and applications declare providers separately
+ok 30 - capabilities remain provider-neutral and applications declare providers separately
+  ---
+  duration_ms: 9.437584
+  type: 'test'
+  ...
+# Subtest: application runtime dependency graphs include only the providers each app needs
+ok 31 - application runtime dependency graphs include only the providers each app needs
+  ---
+  duration_ms: 8.319333
+  type: 'test'
+  ...
+# Subtest: Preview and Production applications use separate Worker identities and session configuration
+ok 32 - Preview and Production applications use separate Worker identities and session configuration
+  ---
+  duration_ms: 1.092459
+  type: 'test'
+  ...
+# Subtest: applications consume public capability and provider package entry points
+ok 33 - applications consume public capability and provider package entry points
+  ---
+  duration_ms: 0.801333
+  type: 'test'
+  ...
+# Subtest: applications do not duplicate build, deployment, live-test or migration CLI operations
+ok 34 - applications do not duplicate build, deployment, live-test or migration CLI operations
+  ---
+  duration_ms: 0.664958
+  type: 'test'
+  ...
+# Subtest: artifact production and deployment remain connected through the manifest verification contract
+ok 35 - artifact production and deployment remain connected through the manifest verification contract
+  ---
+  duration_ms: 0.330667
+  type: 'test'
+  ...
+# Subtest: root operational npm scripts delegate directly to the platform CLI
+ok 36 - root operational npm scripts delegate directly to the platform CLI
+  ---
+  duration_ms: 3.040667
+  type: 'test'
+  ...
+# Subtest: root does not retain local command implementation modules
+ok 37 - root does not retain local command implementation modules
+  ---
+  duration_ms: 0.421
+  type: 'test'
+  ...
+# Subtest: Preview environment template and ignore rules agree
+ok 38 - Preview environment template and ignore rules agree
+  ---
+  duration_ms: 0.895833
+  type: 'test'
+  ...
+# Subtest: creates missing path segments individually beneath the canonical workspace boundary
+ok 39 - creates missing path segments individually beneath the canonical workspace boundary
+  ---
+  duration_ms: 4.777917
+  type: 'test'
+  ...
+# Subtest: accepts a requested path expressed through a symlinked boundary and creates beneath its canonical target
+ok 40 - accepts a requested path expressed through a symlinked boundary and creates beneath its canonical target
+  ---
+  duration_ms: 2.554791
+  type: 'test'
+  ...
+# Subtest: rejects an existing symlink ancestor before creating descendants
+ok 41 - rejects an existing symlink ancestor before creating descendants
+  ---
+  duration_ms: 1.661875
+  type: 'test'
+  ...
+1..41
+# tests 41
+# suites 0
+# pass 41
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 11728.135583

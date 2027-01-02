@@ -1,0 +1,20 @@
+{
+  "taskId": "9a0fd583-94a4-4c19-90da-ae0cbd27c5e7",
+  "parentTaskId": "594e9830-16b9-4879-92e2-ee06b7842b18",
+  "source": "platform-validation",
+  "name": "apps: identity-hub / deploy-dry-run-production",
+  "status": "skipped",
+  "startedAt": "2027-01-02T18:00:16.655Z",
+  "completedAt": "2027-01-02T18:00:16.655Z",
+  "outputs": [],
+  "details": {
+    "name": "apps: identity-hub / deploy-dry-run-production",
+    "scope": "apps",
+    "workspaceId": "creator-workspace",
+    "ownerId": "identity-hub",
+    "ownerPath": "packages/apps/identity-hub",
+    "checkId": "deploy-dry-run-production"
+  },
+  "diagnostic": "Optional check was not selected; supply matching --tag values or --all.",
+  "durationMs": 0
+}

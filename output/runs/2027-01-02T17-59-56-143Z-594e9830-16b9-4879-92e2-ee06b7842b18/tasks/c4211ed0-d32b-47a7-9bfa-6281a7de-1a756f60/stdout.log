@@ -1,0 +1,50 @@
+
+> @creator-workspace/platform-workspaces@0.2.0 test
+> node --test tests/*.test.mjs
+
+TAP version 13
+# Subtest: materializes transitive local and remote workspaces and verifies pinned non-default commits
+ok 1 - materializes transitive local and remote workspaces and verifies pinned non-default commits
+  ---
+  duration_ms: 1375.033833
+  type: 'test'
+  ...
+# Subtest: rejects an intermediate symlink before materializing a registered workspace
+ok 2 - rejects an intermediate symlink before materializing a registered workspace
+  ---
+  duration_ms: 2.609167
+  type: 'test'
+  ...
+# Subtest: rejects pre-existing remote targets unless the platform explicitly trusts the bootstrap root
+ok 3 - rejects pre-existing remote targets unless the platform explicitly trusts the bootstrap root
+  ---
+  duration_ms: 2.413667
+  type: 'test'
+  ...
+# Subtest: cleans generated workspace, package and application artifacts without removing source or config
+ok 4 - cleans generated workspace, package and application artifacts without removing source or config
+  ---
+  duration_ms: 9.662084
+  type: 'test'
+  ...
+# Subtest: cleanup honors every configured application root
+ok 5 - cleanup honors every configured application root
+  ---
+  duration_ms: 9.043709
+  type: 'test'
+  ...
+# Subtest: cleanup rejects symlinked application roots and their parents
+ok 6 - cleanup rejects symlinked application roots and their parents
+  ---
+  duration_ms: 4.509917
+  type: 'test'
+  ...
+1..6
+# tests 6
+# suites 0
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1456.408875

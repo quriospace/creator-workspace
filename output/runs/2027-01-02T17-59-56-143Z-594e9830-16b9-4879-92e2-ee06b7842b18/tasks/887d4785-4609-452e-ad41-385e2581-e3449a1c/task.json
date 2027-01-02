@@ -1,0 +1,24 @@
+{
+  "taskId": "887d4785-4609-452e-ad41-385e25810882",
+  "parentTaskId": "594e9830-16b9-4879-92e2-ee06b7842b18",
+  "source": "platform-validation",
+  "name": "workspaces: creator-workspace / unit-tests",
+  "status": "passed",
+  "startedAt": "2027-01-02T17:59:56.163Z",
+  "completedAt": "2027-01-02T18:00:08.056Z",
+  "outputs": [
+    {
+      "stream": "stdout",
+      "path": "tasks/887d4785-4609-452e-ad41-385e2581-e3449a1c/stdout.log"
+    }
+  ],
+  "details": {
+    "name": "workspaces: creator-workspace / unit-tests",
+    "scope": "workspaces",
+    "workspaceId": "creator-workspace",
+    "ownerId": "creator-workspace",
+    "ownerPath": ".",
+    "checkId": "unit-tests"
+  },
+  "durationMs": 11893
+}

@@ -1,0 +1,24 @@
+{
+  "taskId": "77966a82-ec9a-4e5b-a4fe-46164ed95712",
+  "parentTaskId": "594e9830-16b9-4879-92e2-ee06b7842b18",
+  "source": "platform-validation",
+  "name": "packages: @creator-workspace/platform-orchestration / unit-tests",
+  "status": "passed",
+  "startedAt": "2027-01-02T18:00:11.412Z",
+  "completedAt": "2027-01-02T18:00:11.796Z",
+  "outputs": [
+    {
+      "stream": "stdout",
+      "path": "tasks/77966a82-ec9a-4e5b-a4fe-46164ed9-bcc51c6c/stdout.log"
+    }
+  ],
+  "details": {
+    "name": "packages: @creator-workspace/platform-orchestration / unit-tests",
+    "scope": "packages",
+    "workspaceId": "creator-workspace",
+    "ownerId": "@creator-workspace/platform-orchestration",
+    "ownerPath": "packages/platform/orchestration",
+    "checkId": "unit-tests"
+  },
+  "durationMs": 384
+}

@@ -1,0 +1,5 @@
+
+> @creator-workspace/app-identity-hub@0.2.0 build
+> node scripts/build.mjs
+
+Built Identity Hub into /Users/sumit.gupta/Documents/myspace/quriospace/workspaces/creator-workspace/packages/apps/identity-hub/dist

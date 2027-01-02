@@ -1,0 +1,128 @@
+
+> @creator-workspace/platform-observability@0.2.0 test
+> node --test tests/*.test.mjs
+
+TAP version 13
+# Subtest: verifies run manifests, event streams and deterministic file inventory
+ok 1 - verifies run manifests, event streams and deterministic file inventory
+  ---
+  duration_ms: 7.278792
+  type: 'test'
+  ...
+# Subtest: continues to verify schema-v1 command-layout runs
+ok 2 - continues to verify schema-v1 command-layout runs
+  ---
+  duration_ms: 3.03175
+  type: 'test'
+  ...
+# Subtest: rejects incomplete event streams
+ok 3 - rejects incomplete event streams
+  ---
+  duration_ms: 2.193208
+  type: 'test'
+  ...
+# Subtest: rejects invalid event JSON
+ok 4 - rejects invalid event JSON
+  ---
+  duration_ms: 2.903584
+  type: 'test'
+  ...
+# Subtest: rejects storage errors in a run manifest
+ok 5 - rejects storage errors in a run manifest
+  ---
+  duration_ms: 1.954709
+  type: 'test'
+  ...
+# Subtest: rejects a terminal event that conflicts with the final manifest
+ok 6 - rejects a terminal event that conflicts with the final manifest
+  ---
+  duration_ms: 1.903375
+  type: 'test'
+  ...
+# Subtest: rejects symlinks anywhere in diagnostics
+ok 7 - rejects symlinks anywhere in diagnostics
+  ---
+  duration_ms: 2.380083
+  type: 'test'
+  ...
+# Subtest: rejects an artifact inventory that differs from the pre-upload report
+ok 8 - rejects an artifact inventory that differs from the pre-upload report
+  ---
+  duration_ms: 0.095333
+  type: 'test'
+  ...
+# Subtest: filesystem store remains an internal implementation detail
+ok 9 - filesystem store remains an internal implementation detail
+  ---
+  duration_ms: 0.39475
+  type: 'test'
+  ...
+# Subtest: persists task-scoped output, one run result and a task-first manifest
+ok 10 - persists task-scoped output, one run result and a task-first manifest
+  ---
+  duration_ms: 15.112458
+  type: 'test'
+  ...
+# Subtest: redacts environment secrets and sensitive fields before persistence
+ok 11 - redacts environment secrets and sensitive fields before persistence
+  ---
+  duration_ms: 0.593125
+  type: 'test'
+  ...
+# Subtest: storage failures preserve event delivery but fail finalization and the run manifest
+ok 12 - storage failures preserve event delivery but fail finalization and the run manifest
+  ---
+  duration_ms: 0.415042
+  type: 'test'
+  ...
+# Subtest: duplicate terminal event-stream write failure produces a failed manifest and fails verification
+ok 13 - duplicate terminal event-stream write failure produces a failed manifest and fails verification
+  ---
+  duration_ms: 3.322042
+  type: 'test'
+  ...
+# Subtest: uses concise readable package identifiers in observability paths
+ok 14 - uses concise readable package identifiers in observability paths
+  ---
+  duration_ms: 0.452916
+  type: 'test'
+  ...
+# Subtest: finalization publishes exactly one terminal command event
+ok 15 - finalization publishes exactly one terminal command event
+  ---
+  duration_ms: 0.208834
+  type: 'test'
+  ...
+# Subtest: final manifest persistence failure publishes one failed terminal event
+ok 16 - final manifest persistence failure publishes one failed terminal event
+  ---
+  duration_ms: 0.254917
+  type: 'test'
+  ...
+# Subtest: cleans CW command artifacts without deleting application sources
+ok 17 - cleans CW command artifacts without deleting application sources
+  ---
+  duration_ms: 3.085792
+  type: 'test'
+  ...
+# Subtest: attached subprocess managers append into the parent run and leave finalization to its owner
+ok 18 - attached subprocess managers append into the parent run and leave finalization to its owner
+  ---
+  duration_ms: 4.75925
+  type: 'test'
+  ...
+# Subtest: diagnostics verification supports the owning active run before finalization
+ok 19 - diagnostics verification supports the owning active run before finalization
+  ---
+  duration_ms: 4.356958
+  type: 'test'
+  ...
+1..19
+# tests 19
+# suites 0
+# pass 19
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 92.876292

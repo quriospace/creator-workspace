@@ -1,0 +1,19 @@
+{
+  "taskId": "eefb6529-d69b-4486-ba48-1f465ea9e6a7",
+  "parentTaskId": "594e9830-16b9-4879-92e2-ee06b7842b18",
+  "source": "platform-validation",
+  "name": "apps: idea-garden / application-contract",
+  "status": "passed",
+  "startedAt": "2027-01-02T18:00:15.672Z",
+  "completedAt": "2027-01-02T18:00:15.673Z",
+  "outputs": [],
+  "details": {
+    "name": "apps: idea-garden / application-contract",
+    "scope": "apps",
+    "workspaceId": "creator-workspace",
+    "ownerId": "idea-garden",
+    "ownerPath": "packages/apps/idea-garden",
+    "checkId": "application-contract"
+  },
+  "durationMs": 1
+}

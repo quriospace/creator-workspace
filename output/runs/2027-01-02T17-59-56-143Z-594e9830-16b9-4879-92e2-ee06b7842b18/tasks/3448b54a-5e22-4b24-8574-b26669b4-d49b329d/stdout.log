@@ -1,0 +1,68 @@
+
+> @creator-workspace/platform-migrations@0.2.0 test
+> node --test tests/*.test.mjs
+
+TAP version 13
+# Subtest: migration discovery and execution helpers are not public package exports
+ok 1 - migration discovery and execution helpers are not public package exports
+  ---
+  duration_ms: 0.326917
+  type: 'test'
+  ...
+# Subtest: migration mode is explicit
+ok 2 - migration mode is explicit
+  ---
+  duration_ms: 0.264291
+  type: 'test'
+  ...
+# Subtest: discovers migrations in numeric order and computes checksums
+ok 3 - discovers migrations in numeric order and computes checksums
+  ---
+  duration_ms: 3.91625
+  type: 'test'
+  ...
+# Subtest: rejects symbolic-link migration files and directories
+ok 4 - rejects symbolic-link migration files and directories
+  ---
+  duration_ms: 2.049416
+  type: 'test'
+  ...
+# Subtest: rejects invalid names, empty migrations and duplicate numeric sequences
+ok 5 - rejects invalid names, empty migrations and duplicate numeric sequences
+  ---
+  duration_ms: 1.487458
+  type: 'test'
+  ...
+# Subtest: plan mode reports pending checksums without applying migrations
+ok 6 - plan mode reports pending checksums without applying migrations
+  ---
+  duration_ms: 0.311625
+  type: 'test'
+  ...
+# Subtest: rejects an applied later migration when an earlier source migration is pending
+ok 7 - rejects an applied later migration when an earlier source migration is pending
+  ---
+  duration_ms: 0.177083
+  type: 'test'
+  ...
+# Subtest: apply mode delegates each pending migration to the provider session
+ok 8 - apply mode delegates each pending migration to the provider session
+  ---
+  duration_ms: 0.085375
+  type: 'test'
+  ...
+# Subtest: fails closed when applied migration source is missing or checksum changes
+ok 9 - fails closed when applied migration source is missing or checksum changes
+  ---
+  duration_ms: 0.291125
+  type: 'test'
+  ...
+1..9
+# tests 9
+# suites 0
+# pass 9
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 64.77975

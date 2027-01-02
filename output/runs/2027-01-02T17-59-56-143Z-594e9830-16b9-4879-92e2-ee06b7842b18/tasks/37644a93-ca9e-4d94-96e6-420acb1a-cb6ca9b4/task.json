@@ -1,0 +1,19 @@
+{
+  "taskId": "37644a93-ca9e-4d94-96e6-420acb1a5701",
+  "parentTaskId": "594e9830-16b9-4879-92e2-ee06b7842b18",
+  "source": "platform-validation",
+  "name": "apps: identity-hub / application-contract",
+  "status": "passed",
+  "startedAt": "2027-01-02T18:00:16.400Z",
+  "completedAt": "2027-01-02T18:00:16.401Z",
+  "outputs": [],
+  "details": {
+    "name": "apps: identity-hub / application-contract",
+    "scope": "apps",
+    "workspaceId": "creator-workspace",
+    "ownerId": "identity-hub",
+    "ownerPath": "packages/apps/identity-hub",
+    "checkId": "application-contract"
+  },
+  "durationMs": 1
+}

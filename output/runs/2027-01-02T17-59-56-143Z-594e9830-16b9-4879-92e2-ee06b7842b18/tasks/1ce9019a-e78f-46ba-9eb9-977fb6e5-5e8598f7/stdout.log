@@ -1,0 +1,212 @@
+
+> @creator-workspace/platform-registry@0.2.0 test
+> node --test tests/applications.test.mjs tests/packages.test.mjs tests/registry.test.mjs tests/workspace-ownership.test.mjs tests/workspaces.test.mjs
+
+TAP version 13
+# Subtest: discovers direct applications from default roots and sorts by ID
+ok 1 - discovers direct applications from default roots and sorts by ID
+  ---
+  duration_ms: 15.884625
+  type: 'test'
+  ...
+# Subtest: discovers root-level apps and configured application roots
+ok 2 - discovers root-level apps and configured application roots
+  ---
+  duration_ms: 4.395541
+  type: 'test'
+  ...
+# Subtest: rejects duplicate IDs, unsafe roots and symlinked application directories
+ok 3 - rejects duplicate IDs, unsafe roots and symlinked application directories
+  ---
+  duration_ms: 11.425208
+  type: 'test'
+  ...
+# Subtest: resolves by ID or path and does not inspect unrelated broken manifests for direct paths
+ok 4 - resolves by ID or path and does not inspect unrelated broken manifests for direct paths
+  ---
+  duration_ms: 6.871291
+  type: 'test'
+  ...
+# Subtest: combines applications from the current workspace and recursively declared workspaces
+ok 5 - combines applications from the current workspace and recursively declared workspaces
+  ---
+  duration_ms: 17.54875
+  type: 'test'
+  ...
+# Subtest: rejects duplicate application IDs across workspaces and invalid workspace references
+ok 6 - rejects duplicate application IDs across workspaces and invalid workspace references
+  ---
+  duration_ms: 7.762666
+  type: 'test'
+  ...
+# Subtest: workspace discovery is deterministic and deduplicates cycles
+ok 7 - workspace discovery is deterministic and deduplicates cycles
+  ---
+  duration_ms: 9.266167
+  type: 'test'
+  ...
+# Subtest: resolves a registered workspace source descriptor by its relative path
+ok 8 - resolves a registered workspace source descriptor by its relative path
+  ---
+  duration_ms: 3.884916
+  type: 'test'
+  ...
+# Subtest: application discovery rejects an intermediate symlink in a configured root
+ok 9 - application discovery rejects an intermediate symlink in a configured root
+  ---
+  duration_ms: 2.814041
+  type: 'test'
+  ...
+# Subtest: workspace discovery rejects an intermediate symlink in a registered path
+ok 10 - workspace discovery rejects an intermediate symlink in a registered path
+  ---
+  duration_ms: 3.402125
+  type: 'test'
+  ...
+# Subtest: registry discovers all package manifests and classifies app packages separately
+ok 11 - registry discovers all package manifests and classifies app packages separately
+  ---
+  duration_ms: 0.325916
+  type: 'test'
+  ...
+# Subtest: registry discovers ordinary npm packages without validation opt-in
+ok 12 - registry discovers ordinary npm packages without validation opt-in
+  ---
+  duration_ms: 4.452
+  type: 'test'
+  ...
+# Subtest: package targeting selects exactly the requested package
+ok 13 - package targeting selects exactly the requested package
+  ---
+  duration_ms: 0.331458
+  type: 'test'
+  ...
+# Subtest: registry returns manifest declarations without interpreting validation policy
+ok 14 - registry returns manifest declarations without interpreting validation policy
+  ---
+  duration_ms: 0.053083
+  type: 'test'
+  ...
+# Subtest: packages without opt-in declarations remain discoverable as ordinary npm packages
+ok 15 - packages without opt-in declarations remain discoverable as ordinary npm packages
+  ---
+  duration_ms: 3.979291
+  type: 'test'
+  ...
+# Subtest: registry leaves validation declaration validation to platform-validation
+ok 16 - registry leaves validation declaration validation to platform-validation
+  ---
+  duration_ms: 2.3065
+  type: 'test'
+  ...
+# Subtest: package discovery enforces complete semantic-version syntax
+ok 17 - package discovery enforces complete semantic-version syntax
+  ---
+  duration_ms: 17.3075
+  type: 'test'
+  ...
+# Subtest: discovers direct applications from default roots and sorts by ID
+ok 18 - discovers direct applications from default roots and sorts by ID
+  ---
+  duration_ms: 15.913834
+  type: 'test'
+  ...
+# Subtest: discovers root-level apps and configured application roots
+ok 19 - discovers root-level apps and configured application roots
+  ---
+  duration_ms: 5.700291
+  type: 'test'
+  ...
+# Subtest: rejects duplicate IDs, unsafe roots and symlinked application directories
+ok 20 - rejects duplicate IDs, unsafe roots and symlinked application directories
+  ---
+  duration_ms: 11.06375
+  type: 'test'
+  ...
+# Subtest: resolves by ID or path and does not inspect unrelated broken manifests for direct paths
+ok 21 - resolves by ID or path and does not inspect unrelated broken manifests for direct paths
+  ---
+  duration_ms: 5.73575
+  type: 'test'
+  ...
+# Subtest: combines applications from the current workspace and recursively declared workspaces
+ok 22 - combines applications from the current workspace and recursively declared workspaces
+  ---
+  duration_ms: 16.312125
+  type: 'test'
+  ...
+# Subtest: rejects duplicate application IDs across workspaces and invalid workspace references
+ok 23 - rejects duplicate application IDs across workspaces and invalid workspace references
+  ---
+  duration_ms: 6.857958
+  type: 'test'
+  ...
+# Subtest: workspace discovery is deterministic and deduplicates cycles
+ok 24 - workspace discovery is deterministic and deduplicates cycles
+  ---
+  duration_ms: 9.147667
+  type: 'test'
+  ...
+# Subtest: resolves a registered workspace source descriptor by its relative path
+ok 25 - resolves a registered workspace source descriptor by its relative path
+  ---
+  duration_ms: 4.017375
+  type: 'test'
+  ...
+# Subtest: application discovery rejects an intermediate symlink in a configured root
+ok 26 - application discovery rejects an intermediate symlink in a configured root
+  ---
+  duration_ms: 2.517792
+  type: 'test'
+  ...
+# Subtest: workspace discovery rejects an intermediate symlink in a registered path
+ok 27 - workspace discovery rejects an intermediate symlink in a registered path
+  ---
+  duration_ms: 3.114958
+  type: 'test'
+  ...
+# Subtest: workspace discovery returns contract metadata and stable workspace-relative paths
+ok 28 - workspace discovery returns contract metadata and stable workspace-relative paths
+  ---
+  duration_ms: 7.971875
+  type: 'test'
+  ...
+# Subtest: workspace discovery rejects duplicate workspace IDs and unknown selectors
+ok 29 - workspace discovery rejects duplicate workspace IDs and unknown selectors
+  ---
+  duration_ms: 4.997709
+  type: 'test'
+  ...
+# Subtest: registry resolves workspaces and app ownership through the shared discovery graph
+ok 30 - registry resolves workspaces and app ownership through the shared discovery graph
+  ---
+  duration_ms: 14.973083
+  type: 'test'
+  ...
+# Subtest: workspace graph discovery is deterministic and deduplicates cycles
+ok 31 - workspace graph discovery is deterministic and deduplicates cycles
+  ---
+  duration_ms: 8.269333
+  type: 'test'
+  ...
+# Subtest: workspace graph rejects missing registered directories and intermediate symlinks
+ok 32 - workspace graph rejects missing registered directories and intermediate symlinks
+  ---
+  duration_ms: 3.802042
+  type: 'test'
+  ...
+# Subtest: workspace resolution returns exactly one registered workspace
+ok 33 - workspace resolution returns exactly one registered workspace
+  ---
+  duration_ms: 2.422958
+  type: 'test'
+  ...
+1..33
+# tests 33
+# suites 0
+# pass 33
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 140.786417

@@ -1,0 +1,942 @@
+{
+  "schemaVersion": 2,
+  "runId": "594e9830-16b9-4879-92e2-ee06b7842b18",
+  "command": "validate workspaces",
+  "metadata": {
+    "applicationId": null,
+    "profile": null,
+    "sourceCommit": null
+  },
+  "startedAt": "2027-01-02T17:59:56.143Z",
+  "completedAt": "2027-01-02T18:00:16.871Z",
+  "durationMs": 20728,
+  "status": "success",
+  "eventCount": 184,
+  "tasks": [
+    {
+      "taskId": "594e9830-16b9-4879-92e2-ee06b7842b18",
+      "parentTaskId": null,
+      "source": "platform-cli",
+      "name": null,
+      "status": "success",
+      "startedAt": "2027-01-02T17:59:56.146Z",
+      "completedAt": "2027-01-02T18:00:16.868Z",
+      "outputs": [],
+      "details": {
+        "command": "validate workspaces"
+      },
+      "durationMs": 20722
+    },
+    {
+      "taskId": "e8dc9bec-d012-4451-8244-c5a5c806a395",
+      "parentTaskId": "594e9830-16b9-4879-92e2-ee06b7842b18",
+      "source": "platform-validation",
+      "name": "workspaces: creator-workspace / workspace-contract",
+      "status": "passed",
+      "startedAt": "2027-01-02T17:59:56.160Z",
+      "completedAt": "2027-01-02T17:59:56.163Z",
+      "outputs": [],
+      "details": {
+        "name": "workspaces: creator-workspace / workspace-contract",
+        "scope": "workspaces",
+        "workspaceId": "creator-workspace",
+        "ownerId": "creator-workspace",
+        "ownerPath": ".",
+        "checkId": "workspace-contract"
+      },
+      "durationMs": 3
+    },
+    {
+      "taskId": "887d4785-4609-452e-ad41-385e25810882",
+      "parentTaskId": "594e9830-16b9-4879-92e2-ee06b7842b18",
+      "source": "platform-validation",
+      "name": "workspaces: creator-workspace / unit-tests",
+      "status": "passed",
+      "startedAt": "2027-01-02T17:59:56.163Z",
+      "completedAt": "2027-01-02T18:00:08.056Z",
+      "outputs": [
+        {
+          "stream": "stdout",
+          "path": "tasks/887d4785-4609-452e-ad41-385e2581-e3449a1c/stdout.log"
+        }
+      ],
+      "details": {
+        "name": "workspaces: creator-workspace / unit-tests",
+        "scope": "workspaces",
+        "workspaceId": "creator-workspace",
+        "ownerId": "creator-workspace",
+        "ownerPath": ".",
+        "checkId": "unit-tests"
+      },
+      "durationMs": 11893
+    },
+    {
+      "taskId": "0ed183bd-8749-462b-8188-fbe6532088f5",
+      "parentTaskId": "594e9830-16b9-4879-92e2-ee06b7842b18",
+      "source": "platform-validation",
+      "name": "packages: @creator-workspace/capability-ai / unit-tests",
+      "status": "passed",
+      "startedAt": "2027-01-02T18:00:08.057Z",
+      "completedAt": "2027-01-02T18:00:08.276Z",
+      "outputs": [
+        {
+          "stream": "stdout",
+          "path": "tasks/0ed183bd-8749-462b-8188-fbe65320-9d89f2f0/stdout.log"
+        }
+      ],
+      "details": {
+        "name": "packages: @creator-workspace/capability-ai / unit-tests",
+        "scope": "packages",
+        "workspaceId": "creator-workspace",
+        "ownerId": "@creator-workspace/capability-ai",
+        "ownerPath": "packages/capabilities/ai",
+        "checkId": "unit-tests"
+      },
+      "durationMs": 219
+    },
+    {
+      "taskId": "2dfc1427-1032-4e11-b437-caebe473c69b",
+      "parentTaskId": "594e9830-16b9-4879-92e2-ee06b7842b18",
+      "source": "platform-validation",
+      "name": "packages: @creator-workspace/capability-data / unit-tests",
+      "status": "passed",
+      "startedAt": "2027-01-02T18:00:08.276Z",
+      "completedAt": "2027-01-02T18:00:08.489Z",
+      "outputs": [
+        {
+          "stream": "stdout",
+          "path": "tasks/2dfc1427-1032-4e11-b437-caebe473-13495d39/stdout.log"
+        }
+      ],
+      "details": {
+        "name": "packages: @creator-workspace/capability-data / unit-tests",
+        "scope": "packages",
+        "workspaceId": "creator-workspace",
+        "ownerId": "@creator-workspace/capability-data",
+        "ownerPath": "packages/capabilities/data",
+        "checkId": "unit-tests"
+      },
+      "durationMs": 213
+    },
+    {
+      "taskId": "9b737509-cfea-44f2-b094-b71d59811ea4",
+      "parentTaskId": "594e9830-16b9-4879-92e2-ee06b7842b18",
+      "source": "platform-validation",
+      "name": "packages: @creator-workspace/capability-idea-tags / unit-tests",
+      "status": "passed",
+      "startedAt": "2027-01-02T18:00:08.489Z",
+      "completedAt": "2027-01-02T18:00:08.714Z",
+      "outputs": [
+        {
+          "stream": "stdout",
+          "path": "tasks/9b737509-cfea-44f2-b094-b71d5981-5e6d7b25/stdout.log"
+        }
+      ],
+      "details": {
+        "name": "packages: @creator-workspace/capability-idea-tags / unit-tests",
+        "scope": "packages",
+        "workspaceId": "creator-workspace",
+        "ownerId": "@creator-workspace/capability-idea-tags",
+        "ownerPath": "packages/capabilities/idea-tags",
+        "checkId": "unit-tests"
+      },
+      "durationMs": 225
+    },
+    {
+      "taskId": "d5b31970-5647-41ad-9a7f-fa9e60ed0c1b",
+      "parentTaskId": "594e9830-16b9-4879-92e2-ee06b7842b18",
+      "source": "platform-validation",
+      "name": "packages: @creator-workspace/capability-identity / unit-tests",
+      "status": "passed",
+      "startedAt": "2027-01-02T18:00:08.714Z",
+      "completedAt": "2027-01-02T18:00:08.949Z",
+      "outputs": [
+        {
+          "stream": "stdout",
+          "path": "tasks/d5b31970-5647-41ad-9a7f-fa9e60ed-cfcb382e/stdout.log"
+        }
+      ],
+      "details": {
+        "name": "packages: @creator-workspace/capability-identity / unit-tests",
+        "scope": "packages",
+        "workspaceId": "creator-workspace",
+        "ownerId": "@creator-workspace/capability-identity",
+        "ownerPath": "packages/capabilities/identity",
+        "checkId": "unit-tests"
+      },
+      "durationMs": 235
+    },
+    {
+      "taskId": "ea66d574-090b-45af-9a13-e1262b70529f",
+      "parentTaskId": "594e9830-16b9-4879-92e2-ee06b7842b18",
+      "source": "platform-validation",
+      "name": "packages: @creator-workspace/capability-turnstile / unit-tests",
+      "status": "passed",
+      "startedAt": "2027-01-02T18:00:08.949Z",
+      "completedAt": "2027-01-02T18:00:09.149Z",
+      "outputs": [
+        {
+          "stream": "stdout",
+          "path": "tasks/ea66d574-090b-45af-9a13-e1262b70-bc8e0807/stdout.log"
+        }
+      ],
+      "details": {
+        "name": "packages: @creator-workspace/capability-turnstile / unit-tests",
+        "scope": "packages",
+        "workspaceId": "creator-workspace",
+        "ownerId": "@creator-workspace/capability-turnstile",
+        "ownerPath": "packages/capabilities/turnstile",
+        "checkId": "unit-tests"
+      },
+      "durationMs": 200
+    },
+    {
+      "taskId": "3900a753-c47b-455e-9dd1-6a26dd315c45",
+      "parentTaskId": "594e9830-16b9-4879-92e2-ee06b7842b18",
+      "source": "platform-validation",
+      "name": "packages: @creator-workspace/platform-build / unit-tests",
+      "status": "passed",
+      "startedAt": "2027-01-02T18:00:09.150Z",
+      "completedAt": "2027-01-02T18:00:09.382Z",
+      "outputs": [
+        {
+          "stream": "stdout",
+          "path": "tasks/3900a753-c47b-455e-9dd1-6a26dd31-e4b44f3e/stdout.log"
+        }
+      ],
+      "details": {
+        "name": "packages: @creator-workspace/platform-build / unit-tests",
+        "scope": "packages",
+        "workspaceId": "creator-workspace",
+        "ownerId": "@creator-workspace/platform-build",
+        "ownerPath": "packages/platform/build",
+        "checkId": "unit-tests"
+      },
+      "durationMs": 232
+    },
+    {
+      "taskId": "2471b236-812b-4a39-b8fc-a2b3d59405c5",
+      "parentTaskId": "594e9830-16b9-4879-92e2-ee06b7842b18",
+      "source": "platform-validation",
+      "name": "packages: @creator-workspace/platform-cli / unit-tests",
+      "status": "passed",
+      "startedAt": "2027-01-02T18:00:09.382Z",
+      "completedAt": "2027-01-02T18:00:10.213Z",
+      "outputs": [
+        {
+          "stream": "stdout",
+          "path": "tasks/2471b236-812b-4a39-b8fc-a2b3d594-25b5fb10/stdout.log"
+        }
+      ],
+      "details": {
+        "name": "packages: @creator-workspace/platform-cli / unit-tests",
+        "scope": "packages",
+        "workspaceId": "creator-workspace",
+        "ownerId": "@creator-workspace/platform-cli",
+        "ownerPath": "packages/platform/cli",
+        "checkId": "unit-tests"
+      },
+      "durationMs": 831
+    },
+    {
+      "taskId": "69fe3133-39cb-4c2e-92a7-80f94aace335",
+      "parentTaskId": "594e9830-16b9-4879-92e2-ee06b7842b18",
+      "source": "platform-validation",
+      "name": "packages: @creator-workspace/platform-contracts / unit-tests",
+      "status": "passed",
+      "startedAt": "2027-01-02T18:00:10.214Z",
+      "completedAt": "2027-01-02T18:00:10.472Z",
+      "outputs": [
+        {
+          "stream": "stdout",
+          "path": "tasks/69fe3133-39cb-4c2e-92a7-80f94aac-c4b25b53/stdout.log"
+        }
+      ],
+      "details": {
+        "name": "packages: @creator-workspace/platform-contracts / unit-tests",
+        "scope": "packages",
+        "workspaceId": "creator-workspace",
+        "ownerId": "@creator-workspace/platform-contracts",
+        "ownerPath": "packages/platform/contracts",
+        "checkId": "unit-tests"
+      },
+      "durationMs": 258
+    },
+    {
+      "taskId": "b61f87da-af05-4a76-9d3d-d2011f20ae8d",
+      "parentTaskId": "594e9830-16b9-4879-92e2-ee06b7842b18",
+      "source": "platform-validation",
+      "name": "packages: @creator-workspace/platform-deployment / unit-tests",
+      "status": "passed",
+      "startedAt": "2027-01-02T18:00:10.472Z",
+      "completedAt": "2027-01-02T18:00:10.687Z",
+      "outputs": [
+        {
+          "stream": "stdout",
+          "path": "tasks/b61f87da-af05-4a76-9d3d-d2011f20-61a7ed24/stdout.log"
+        }
+      ],
+      "details": {
+        "name": "packages: @creator-workspace/platform-deployment / unit-tests",
+        "scope": "packages",
+        "workspaceId": "creator-workspace",
+        "ownerId": "@creator-workspace/platform-deployment",
+        "ownerPath": "packages/platform/deployment",
+        "checkId": "unit-tests"
+      },
+      "durationMs": 215
+    },
+    {
+      "taskId": "1d5ad33d-5104-4171-b744-5904b9fbe60f",
+      "parentTaskId": "594e9830-16b9-4879-92e2-ee06b7842b18",
+      "source": "platform-validation",
+      "name": "packages: @creator-workspace/platform-foundation / unit-tests",
+      "status": "passed",
+      "startedAt": "2027-01-02T18:00:10.687Z",
+      "completedAt": "2027-01-02T18:00:10.915Z",
+      "outputs": [
+        {
+          "stream": "stdout",
+          "path": "tasks/1d5ad33d-5104-4171-b744-5904b9fb-c9d10c63/stdout.log"
+        }
+      ],
+      "details": {
+        "name": "packages: @creator-workspace/platform-foundation / unit-tests",
+        "scope": "packages",
+        "workspaceId": "creator-workspace",
+        "ownerId": "@creator-workspace/platform-foundation",
+        "ownerPath": "packages/platform/foundation",
+        "checkId": "unit-tests"
+      },
+      "durationMs": 228
+    },
+    {
+      "taskId": "3448b54a-5e22-4b24-8574-b26669b4af2c",
+      "parentTaskId": "594e9830-16b9-4879-92e2-ee06b7842b18",
+      "source": "platform-validation",
+      "name": "packages: @creator-workspace/platform-migrations / unit-tests",
+      "status": "passed",
+      "startedAt": "2027-01-02T18:00:10.915Z",
+      "completedAt": "2027-01-02T18:00:11.151Z",
+      "outputs": [
+        {
+          "stream": "stdout",
+          "path": "tasks/3448b54a-5e22-4b24-8574-b26669b4-d49b329d/stdout.log"
+        }
+      ],
+      "details": {
+        "name": "packages: @creator-workspace/platform-migrations / unit-tests",
+        "scope": "packages",
+        "workspaceId": "creator-workspace",
+        "ownerId": "@creator-workspace/platform-migrations",
+        "ownerPath": "packages/platform/migrations",
+        "checkId": "unit-tests"
+      },
+      "durationMs": 236
+    },
+    {
+      "taskId": "581784e1-c101-419d-970f-c03730ee4bae",
+      "parentTaskId": "594e9830-16b9-4879-92e2-ee06b7842b18",
+      "source": "platform-validation",
+      "name": "packages: @creator-workspace/platform-observability / unit-tests",
+      "status": "passed",
+      "startedAt": "2027-01-02T18:00:11.151Z",
+      "completedAt": "2027-01-02T18:00:11.412Z",
+      "outputs": [
+        {
+          "stream": "stdout",
+          "path": "tasks/581784e1-c101-419d-970f-c03730ee-119821e2/stdout.log"
+        }
+      ],
+      "details": {
+        "name": "packages: @creator-workspace/platform-observability / unit-tests",
+        "scope": "packages",
+        "workspaceId": "creator-workspace",
+        "ownerId": "@creator-workspace/platform-observability",
+        "ownerPath": "packages/platform/observability",
+        "checkId": "unit-tests"
+      },
+      "durationMs": 261
+    },
+    {
+      "taskId": "77966a82-ec9a-4e5b-a4fe-46164ed95712",
+      "parentTaskId": "594e9830-16b9-4879-92e2-ee06b7842b18",
+      "source": "platform-validation",
+      "name": "packages: @creator-workspace/platform-orchestration / unit-tests",
+      "status": "passed",
+      "startedAt": "2027-01-02T18:00:11.412Z",
+      "completedAt": "2027-01-02T18:00:11.796Z",
+      "outputs": [
+        {
+          "stream": "stdout",
+          "path": "tasks/77966a82-ec9a-4e5b-a4fe-46164ed9-bcc51c6c/stdout.log"
+        }
+      ],
+      "details": {
+        "name": "packages: @creator-workspace/platform-orchestration / unit-tests",
+        "scope": "packages",
+        "workspaceId": "creator-workspace",
+        "ownerId": "@creator-workspace/platform-orchestration",
+        "ownerPath": "packages/platform/orchestration",
+        "checkId": "unit-tests"
+      },
+      "durationMs": 384
+    },
+    {
+      "taskId": "1ce9019a-e78f-46ba-9eb9-977fb6e53d66",
+      "parentTaskId": "594e9830-16b9-4879-92e2-ee06b7842b18",
+      "source": "platform-validation",
+      "name": "packages: @creator-workspace/platform-registry / unit-tests",
+      "status": "passed",
+      "startedAt": "2027-01-02T18:00:11.796Z",
+      "completedAt": "2027-01-02T18:00:12.098Z",
+      "outputs": [
+        {
+          "stream": "stdout",
+          "path": "tasks/1ce9019a-e78f-46ba-9eb9-977fb6e5-5e8598f7/stdout.log"
+        }
+      ],
+      "details": {
+        "name": "packages: @creator-workspace/platform-registry / unit-tests",
+        "scope": "packages",
+        "workspaceId": "creator-workspace",
+        "ownerId": "@creator-workspace/platform-registry",
+        "ownerPath": "packages/platform/registry",
+        "checkId": "unit-tests"
+      },
+      "durationMs": 302
+    },
+    {
+      "taskId": "e23a4619-5a08-4727-b894-980f85e719c7",
+      "parentTaskId": "594e9830-16b9-4879-92e2-ee06b7842b18",
+      "source": "platform-validation",
+      "name": "packages: @creator-workspace/platform-registry / distribution",
+      "status": "skipped",
+      "startedAt": "2027-01-02T18:00:12.098Z",
+      "completedAt": "2027-01-02T18:00:12.098Z",
+      "outputs": [],
+      "details": {
+        "name": "packages: @creator-workspace/platform-registry / distribution",
+        "scope": "packages",
+        "workspaceId": "creator-workspace",
+        "ownerId": "@creator-workspace/platform-registry",
+        "ownerPath": "packages/platform/registry",
+        "checkId": "distribution"
+      },
+      "diagnostic": "Optional check was not selected; supply matching --tag values or --all.",
+      "durationMs": 0
+    },
+    {
+      "taskId": "f94dae06-080f-4b95-bf96-2fcccf62ed77",
+      "parentTaskId": "594e9830-16b9-4879-92e2-ee06b7842b18",
+      "source": "platform-validation",
+      "name": "packages: @creator-workspace/platform-validation / unit-tests",
+      "status": "passed",
+      "startedAt": "2027-01-02T18:00:12.099Z",
+      "completedAt": "2027-01-02T18:00:12.398Z",
+      "outputs": [
+        {
+          "stream": "stdout",
+          "path": "tasks/f94dae06-080f-4b95-bf96-2fcccf62-df264f0b/stdout.log"
+        }
+      ],
+      "details": {
+        "name": "packages: @creator-workspace/platform-validation / unit-tests",
+        "scope": "packages",
+        "workspaceId": "creator-workspace",
+        "ownerId": "@creator-workspace/platform-validation",
+        "ownerPath": "packages/platform/validation",
+        "checkId": "unit-tests"
+      },
+      "durationMs": 299
+    },
+    {
+      "taskId": "c4211ed0-d32b-47a7-9bfa-6281a7de3885",
+      "parentTaskId": "594e9830-16b9-4879-92e2-ee06b7842b18",
+      "source": "platform-validation",
+      "name": "packages: @creator-workspace/platform-workspaces / unit-tests",
+      "status": "passed",
+      "startedAt": "2027-01-02T18:00:12.398Z",
+      "completedAt": "2027-01-02T18:00:14.028Z",
+      "outputs": [
+        {
+          "stream": "stdout",
+          "path": "tasks/c4211ed0-d32b-47a7-9bfa-6281a7de-1a756f60/stdout.log"
+        }
+      ],
+      "details": {
+        "name": "packages: @creator-workspace/platform-workspaces / unit-tests",
+        "scope": "packages",
+        "workspaceId": "creator-workspace",
+        "ownerId": "@creator-workspace/platform-workspaces",
+        "ownerPath": "packages/platform/workspaces",
+        "checkId": "unit-tests"
+      },
+      "durationMs": 1630
+    },
+    {
+      "taskId": "76625788-1b05-4833-934b-7bf0d77a43e3",
+      "parentTaskId": "594e9830-16b9-4879-92e2-ee06b7842b18",
+      "source": "platform-validation",
+      "name": "packages: @creator-workspace/provider-cloudflare-ai / unit-tests",
+      "status": "passed",
+      "startedAt": "2027-01-02T18:00:14.029Z",
+      "completedAt": "2027-01-02T18:00:14.234Z",
+      "outputs": [
+        {
+          "stream": "stdout",
+          "path": "tasks/76625788-1b05-4833-934b-7bf0d77a-009bdb33/stdout.log"
+        }
+      ],
+      "details": {
+        "name": "packages: @creator-workspace/provider-cloudflare-ai / unit-tests",
+        "scope": "packages",
+        "workspaceId": "creator-workspace",
+        "ownerId": "@creator-workspace/provider-cloudflare-ai",
+        "ownerPath": "packages/providers/cloudflare-ai",
+        "checkId": "unit-tests"
+      },
+      "durationMs": 205
+    },
+    {
+      "taskId": "b6c09bb7-bb53-4426-bb30-f60b27574493",
+      "parentTaskId": "594e9830-16b9-4879-92e2-ee06b7842b18",
+      "source": "platform-validation",
+      "name": "packages: @creator-workspace/provider-cloudflare-deployment / unit-tests",
+      "status": "passed",
+      "startedAt": "2027-01-02T18:00:14.235Z",
+      "completedAt": "2027-01-02T18:00:14.476Z",
+      "outputs": [
+        {
+          "stream": "stdout",
+          "path": "tasks/b6c09bb7-bb53-4426-bb30-f60b2757-75a432cb/stdout.log"
+        }
+      ],
+      "details": {
+        "name": "packages: @creator-workspace/provider-cloudflare-deployment / unit-tests",
+        "scope": "packages",
+        "workspaceId": "creator-workspace",
+        "ownerId": "@creator-workspace/provider-cloudflare-deployment",
+        "ownerPath": "packages/providers/cloudflare-deployment",
+        "checkId": "unit-tests"
+      },
+      "durationMs": 241
+    },
+    {
+      "taskId": "fcf2d43a-bcf9-46bf-a723-601c4ed638a7",
+      "parentTaskId": "594e9830-16b9-4879-92e2-ee06b7842b18",
+      "source": "platform-validation",
+      "name": "packages: @creator-workspace/provider-cloudflare-turnstile / unit-tests",
+      "status": "passed",
+      "startedAt": "2027-01-02T18:00:14.477Z",
+      "completedAt": "2027-01-02T18:00:14.696Z",
+      "outputs": [
+        {
+          "stream": "stdout",
+          "path": "tasks/fcf2d43a-bcf9-46bf-a723-601c4ed6-bb5010cd/stdout.log"
+        }
+      ],
+      "details": {
+        "name": "packages: @creator-workspace/provider-cloudflare-turnstile / unit-tests",
+        "scope": "packages",
+        "workspaceId": "creator-workspace",
+        "ownerId": "@creator-workspace/provider-cloudflare-turnstile",
+        "ownerPath": "packages/providers/cloudflare-turnstile",
+        "checkId": "unit-tests"
+      },
+      "durationMs": 219
+    },
+    {
+      "taskId": "cf279ae9-184c-48c5-9869-8db50b2a14ff",
+      "parentTaskId": "594e9830-16b9-4879-92e2-ee06b7842b18",
+      "source": "platform-validation",
+      "name": "packages: @creator-workspace/provider-supabase-data / unit-tests",
+      "status": "passed",
+      "startedAt": "2027-01-02T18:00:14.696Z",
+      "completedAt": "2027-01-02T18:00:14.941Z",
+      "outputs": [
+        {
+          "stream": "stdout",
+          "path": "tasks/cf279ae9-184c-48c5-9869-8db50b2a-6d559966/stdout.log"
+        }
+      ],
+      "details": {
+        "name": "packages: @creator-workspace/provider-supabase-data / unit-tests",
+        "scope": "packages",
+        "workspaceId": "creator-workspace",
+        "ownerId": "@creator-workspace/provider-supabase-data",
+        "ownerPath": "packages/providers/supabase-data",
+        "checkId": "unit-tests"
+      },
+      "durationMs": 245
+    },
+    {
+      "taskId": "07b9583c-f2b0-4fa9-ad1f-fcc463cea4b9",
+      "parentTaskId": "594e9830-16b9-4879-92e2-ee06b7842b18",
+      "source": "platform-validation",
+      "name": "packages: @creator-workspace/provider-supabase-identity / unit-tests",
+      "status": "passed",
+      "startedAt": "2027-01-02T18:00:14.941Z",
+      "completedAt": "2027-01-02T18:00:15.174Z",
+      "outputs": [
+        {
+          "stream": "stdout",
+          "path": "tasks/07b9583c-f2b0-4fa9-ad1f-fcc463ce-71323a02/stdout.log"
+        }
+      ],
+      "details": {
+        "name": "packages: @creator-workspace/provider-supabase-identity / unit-tests",
+        "scope": "packages",
+        "workspaceId": "creator-workspace",
+        "ownerId": "@creator-workspace/provider-supabase-identity",
+        "ownerPath": "packages/providers/supabase-identity",
+        "checkId": "unit-tests"
+      },
+      "durationMs": 233
+    },
+    {
+      "taskId": "6691d093-46f5-4f46-b604-250edc435826",
+      "parentTaskId": "594e9830-16b9-4879-92e2-ee06b7842b18",
+      "source": "platform-validation",
+      "name": "packages: @creator-workspace/provider-supabase-migrations / unit-tests",
+      "status": "passed",
+      "startedAt": "2027-01-02T18:00:15.174Z",
+      "completedAt": "2027-01-02T18:00:15.415Z",
+      "outputs": [
+        {
+          "stream": "stdout",
+          "path": "tasks/6691d093-46f5-4f46-b604-250edc43-6551b19c/stdout.log"
+        }
+      ],
+      "details": {
+        "name": "packages: @creator-workspace/provider-supabase-migrations / unit-tests",
+        "scope": "packages",
+        "workspaceId": "creator-workspace",
+        "ownerId": "@creator-workspace/provider-supabase-migrations",
+        "ownerPath": "packages/providers/supabase-migrations",
+        "checkId": "unit-tests"
+      },
+      "durationMs": 241
+    },
+    {
+      "taskId": "fcfd9b5a-3071-49b4-a1d1-bf46c3f127cd",
+      "parentTaskId": "594e9830-16b9-4879-92e2-ee06b7842b18",
+      "source": "platform-validation",
+      "name": "packages: @creator-workspace/runtime / unit-tests",
+      "status": "passed",
+      "startedAt": "2027-01-02T18:00:15.415Z",
+      "completedAt": "2027-01-02T18:00:15.672Z",
+      "outputs": [
+        {
+          "stream": "stdout",
+          "path": "tasks/fcfd9b5a-3071-49b4-a1d1-bf46c3f1-29258a4a/stdout.log"
+        }
+      ],
+      "details": {
+        "name": "packages: @creator-workspace/runtime / unit-tests",
+        "scope": "packages",
+        "workspaceId": "creator-workspace",
+        "ownerId": "@creator-workspace/runtime",
+        "ownerPath": "packages/runtime",
+        "checkId": "unit-tests"
+      },
+      "durationMs": 257
+    },
+    {
+      "taskId": "eefb6529-d69b-4486-ba48-1f465ea9e6a7",
+      "parentTaskId": "594e9830-16b9-4879-92e2-ee06b7842b18",
+      "source": "platform-validation",
+      "name": "apps: idea-garden / application-contract",
+      "status": "passed",
+      "startedAt": "2027-01-02T18:00:15.672Z",
+      "completedAt": "2027-01-02T18:00:15.673Z",
+      "outputs": [],
+      "details": {
+        "name": "apps: idea-garden / application-contract",
+        "scope": "apps",
+        "workspaceId": "creator-workspace",
+        "ownerId": "idea-garden",
+        "ownerPath": "packages/apps/idea-garden",
+        "checkId": "application-contract"
+      },
+      "durationMs": 1
+    },
+    {
+      "taskId": "fdb49785-b60a-47a6-8d15-2ee01c4917d2",
+      "parentTaskId": "594e9830-16b9-4879-92e2-ee06b7842b18",
+      "source": "platform-validation",
+      "name": "apps: idea-garden / unit-tests",
+      "status": "passed",
+      "startedAt": "2027-01-02T18:00:15.673Z",
+      "completedAt": "2027-01-02T18:00:16.154Z",
+      "outputs": [
+        {
+          "stream": "stdout",
+          "path": "tasks/fdb49785-b60a-47a6-8d15-2ee01c49-eb3af273/stdout.log"
+        }
+      ],
+      "details": {
+        "name": "apps: idea-garden / unit-tests",
+        "scope": "apps",
+        "workspaceId": "creator-workspace",
+        "ownerId": "idea-garden",
+        "ownerPath": "packages/apps/idea-garden",
+        "checkId": "unit-tests"
+      },
+      "durationMs": 481
+    },
+    {
+      "taskId": "fb84dc48-98d8-4be2-8f9a-407f468b70c8",
+      "parentTaskId": "594e9830-16b9-4879-92e2-ee06b7842b18",
+      "source": "platform-validation",
+      "name": "apps: idea-garden / live-preview",
+      "status": "skipped",
+      "startedAt": "2027-01-02T18:00:16.154Z",
+      "completedAt": "2027-01-02T18:00:16.155Z",
+      "outputs": [],
+      "details": {
+        "name": "apps: idea-garden / live-preview",
+        "scope": "apps",
+        "workspaceId": "creator-workspace",
+        "ownerId": "idea-garden",
+        "ownerPath": "packages/apps/idea-garden",
+        "checkId": "live-preview"
+      },
+      "diagnostic": "Optional check was not selected; supply matching --tag values or --all.",
+      "durationMs": 1
+    },
+    {
+      "taskId": "05653079-f265-43be-a0b6-27c2483d57cd",
+      "parentTaskId": "594e9830-16b9-4879-92e2-ee06b7842b18",
+      "source": "platform-validation",
+      "name": "apps: idea-garden / live-production",
+      "status": "skipped",
+      "startedAt": "2027-01-02T18:00:16.155Z",
+      "completedAt": "2027-01-02T18:00:16.155Z",
+      "outputs": [],
+      "details": {
+        "name": "apps: idea-garden / live-production",
+        "scope": "apps",
+        "workspaceId": "creator-workspace",
+        "ownerId": "idea-garden",
+        "ownerPath": "packages/apps/idea-garden",
+        "checkId": "live-production"
+      },
+      "diagnostic": "Optional check was not selected; supply matching --tag values or --all.",
+      "durationMs": 0
+    },
+    {
+      "taskId": "b950d3a6-e96e-4731-b23e-2875d946d0aa",
+      "parentTaskId": "594e9830-16b9-4879-92e2-ee06b7842b18",
+      "source": "platform-validation",
+      "name": "apps: idea-garden / deploy-dry-run-preview",
+      "status": "skipped",
+      "startedAt": "2027-01-02T18:00:16.156Z",
+      "completedAt": "2027-01-02T18:00:16.156Z",
+      "outputs": [],
+      "details": {
+        "name": "apps: idea-garden / deploy-dry-run-preview",
+        "scope": "apps",
+        "workspaceId": "creator-workspace",
+        "ownerId": "idea-garden",
+        "ownerPath": "packages/apps/idea-garden",
+        "checkId": "deploy-dry-run-preview"
+      },
+      "diagnostic": "Optional check was not selected; supply matching --tag values or --all.",
+      "durationMs": 0
+    },
+    {
+      "taskId": "60747e47-3443-4d45-852a-42ff0a1a9bd1",
+      "parentTaskId": "594e9830-16b9-4879-92e2-ee06b7842b18",
+      "source": "platform-validation",
+      "name": "apps: idea-garden / deploy-dry-run-production",
+      "status": "skipped",
+      "startedAt": "2027-01-02T18:00:16.156Z",
+      "completedAt": "2027-01-02T18:00:16.157Z",
+      "outputs": [],
+      "details": {
+        "name": "apps: idea-garden / deploy-dry-run-production",
+        "scope": "apps",
+        "workspaceId": "creator-workspace",
+        "ownerId": "idea-garden",
+        "ownerPath": "packages/apps/idea-garden",
+        "checkId": "deploy-dry-run-production"
+      },
+      "diagnostic": "Optional check was not selected; supply matching --tag values or --all.",
+      "durationMs": 1
+    },
+    {
+      "taskId": "c77cd81c-7dfb-4e4e-83ea-a2439e23273d",
+      "parentTaskId": "594e9830-16b9-4879-92e2-ee06b7842b18",
+      "source": "platform-validation",
+      "name": "apps: idea-garden / application-build",
+      "status": "passed",
+      "startedAt": "2027-01-02T18:00:16.157Z",
+      "completedAt": "2027-01-02T18:00:16.400Z",
+      "outputs": [
+        {
+          "stream": "stdout",
+          "path": "tasks/c77cd81c-7dfb-4e4e-83ea-a2439e23-f245f8fa/stdout.log"
+        }
+      ],
+      "details": {
+        "name": "apps: idea-garden / application-build",
+        "scope": "apps",
+        "workspaceId": "creator-workspace",
+        "ownerId": "idea-garden",
+        "ownerPath": "packages/apps/idea-garden",
+        "checkId": "application-build"
+      },
+      "durationMs": 243
+    },
+    {
+      "taskId": "37644a93-ca9e-4d94-96e6-420acb1a5701",
+      "parentTaskId": "594e9830-16b9-4879-92e2-ee06b7842b18",
+      "source": "platform-validation",
+      "name": "apps: identity-hub / application-contract",
+      "status": "passed",
+      "startedAt": "2027-01-02T18:00:16.400Z",
+      "completedAt": "2027-01-02T18:00:16.401Z",
+      "outputs": [],
+      "details": {
+        "name": "apps: identity-hub / application-contract",
+        "scope": "apps",
+        "workspaceId": "creator-workspace",
+        "ownerId": "identity-hub",
+        "ownerPath": "packages/apps/identity-hub",
+        "checkId": "application-contract"
+      },
+      "durationMs": 1
+    },
+    {
+      "taskId": "cdda144c-3165-4bd3-8a6f-00ea7abda311",
+      "parentTaskId": "594e9830-16b9-4879-92e2-ee06b7842b18",
+      "source": "platform-validation",
+      "name": "apps: identity-hub / unit-tests",
+      "status": "passed",
+      "startedAt": "2027-01-02T18:00:16.401Z",
+      "completedAt": "2027-01-02T18:00:16.653Z",
+      "outputs": [
+        {
+          "stream": "stdout",
+          "path": "tasks/cdda144c-3165-4bd3-8a6f-00ea7abd-925e0c4d/stdout.log"
+        }
+      ],
+      "details": {
+        "name": "apps: identity-hub / unit-tests",
+        "scope": "apps",
+        "workspaceId": "creator-workspace",
+        "ownerId": "identity-hub",
+        "ownerPath": "packages/apps/identity-hub",
+        "checkId": "unit-tests"
+      },
+      "durationMs": 252
+    },
+    {
+      "taskId": "37bbe05f-1041-4713-a6e9-eb86d52936a6",
+      "parentTaskId": "594e9830-16b9-4879-92e2-ee06b7842b18",
+      "source": "platform-validation",
+      "name": "apps: identity-hub / live-preview",
+      "status": "skipped",
+      "startedAt": "2027-01-02T18:00:16.653Z",
+      "completedAt": "2027-01-02T18:00:16.654Z",
+      "outputs": [],
+      "details": {
+        "name": "apps: identity-hub / live-preview",
+        "scope": "apps",
+        "workspaceId": "creator-workspace",
+        "ownerId": "identity-hub",
+        "ownerPath": "packages/apps/identity-hub",
+        "checkId": "live-preview"
+      },
+      "diagnostic": "Optional check was not selected; supply matching --tag values or --all.",
+      "durationMs": 1
+    },
+    {
+      "taskId": "fd8cfbd9-3e6a-4100-bb4f-ccf31959abdf",
+      "parentTaskId": "594e9830-16b9-4879-92e2-ee06b7842b18",
+      "source": "platform-validation",
+      "name": "apps: identity-hub / live-production",
+      "status": "skipped",
+      "startedAt": "2027-01-02T18:00:16.654Z",
+      "completedAt": "2027-01-02T18:00:16.654Z",
+      "outputs": [],
+      "details": {
+        "name": "apps: identity-hub / live-production",
+        "scope": "apps",
+        "workspaceId": "creator-workspace",
+        "ownerId": "identity-hub",
+        "ownerPath": "packages/apps/identity-hub",
+        "checkId": "live-production"
+      },
+      "diagnostic": "Optional check was not selected; supply matching --tag values or --all.",
+      "durationMs": 0
+    },
+    {
+      "taskId": "be762f4f-016b-4f12-9f9d-e3704acf7e13",
+      "parentTaskId": "594e9830-16b9-4879-92e2-ee06b7842b18",
+      "source": "platform-validation",
+      "name": "apps: identity-hub / deploy-dry-run-preview",
+      "status": "skipped",
+      "startedAt": "2027-01-02T18:00:16.655Z",
+      "completedAt": "2027-01-02T18:00:16.655Z",
+      "outputs": [],
+      "details": {
+        "name": "apps: identity-hub / deploy-dry-run-preview",
+        "scope": "apps",
+        "workspaceId": "creator-workspace",
+        "ownerId": "identity-hub",
+        "ownerPath": "packages/apps/identity-hub",
+        "checkId": "deploy-dry-run-preview"
+      },
+      "diagnostic": "Optional check was not selected; supply matching --tag values or --all.",
+      "durationMs": 0
+    },
+    {
+      "taskId": "9a0fd583-94a4-4c19-90da-ae0cbd27c5e7",
+      "parentTaskId": "594e9830-16b9-4879-92e2-ee06b7842b18",
+      "source": "platform-validation",
+      "name": "apps: identity-hub / deploy-dry-run-production",
+      "status": "skipped",
+      "startedAt": "2027-01-02T18:00:16.655Z",
+      "completedAt": "2027-01-02T18:00:16.655Z",
+      "outputs": [],
+      "details": {
+        "name": "apps: identity-hub / deploy-dry-run-production",
+        "scope": "apps",
+        "workspaceId": "creator-workspace",
+        "ownerId": "identity-hub",
+        "ownerPath": "packages/apps/identity-hub",
+        "checkId": "deploy-dry-run-production"
+      },
+      "diagnostic": "Optional check was not selected; supply matching --tag values or --all.",
+      "durationMs": 0
+    },
+    {
+      "taskId": "e9e8666c-7b69-4311-bda9-ed6222bdc586",
+      "parentTaskId": "594e9830-16b9-4879-92e2-ee06b7842b18",
+      "source": "platform-validation",
+      "name": "apps: identity-hub / application-build",
+      "status": "passed",
+      "startedAt": "2027-01-02T18:00:16.655Z",
+      "completedAt": "2027-01-02T18:00:16.868Z",
+      "outputs": [
+        {
+          "stream": "stdout",
+          "path": "tasks/e9e8666c-7b69-4311-bda9-ed6222bd-192b2082/stdout.log"
+        }
+      ],
+      "details": {
+        "name": "apps: identity-hub / application-build",
+        "scope": "apps",
+        "workspaceId": "creator-workspace",
+        "ownerId": "identity-hub",
+        "ownerPath": "packages/apps/identity-hub",
+        "checkId": "application-build"
+      },
+      "durationMs": 213
+    }
+  ],
+  "artifacts": [],
+  "storageErrors": []
+}

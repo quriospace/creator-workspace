@@ -1,0 +1,68 @@
+
+> @creator-workspace/provider-supabase-data@1.0.0 test
+> node --test tests/*.test.mjs
+
+TAP version 13
+# Subtest: requires a valid project URL and server-only key when the service is initialized
+ok 1 - requires a valid project URL and server-only key when the service is initialized
+  ---
+  duration_ms: 0.580541
+  type: 'test'
+  ...
+# Subtest: scopes reads by the trusted user and selected schema
+ok 2 - scopes reads by the trusted user and selected schema
+  ---
+  duration_ms: 10.567083
+  type: 'test'
+  ...
+# Subtest: injects user ownership on insert and rejects missing identities before I/O
+ok 3 - injects user ownership on insert and rejects missing identities before I/O
+  ---
+  duration_ms: 1.118708
+  type: 'test'
+  ...
+# Subtest: scopes updates and deletes by both user and row ID
+ok 4 - scopes updates and deletes by both user and row ID
+  ---
+  duration_ms: 0.891875
+  type: 'test'
+  ...
+# Subtest: rejects unsafe schema, table, filter and operation identifiers
+ok 5 - rejects unsafe schema, table, filter and operation identifiers
+  ---
+  duration_ms: 0.353375
+  type: 'test'
+  ...
+# Subtest: delete supports owner-scoped filters for composite-key relation rows
+ok 6 - delete supports owner-scoped filters for composite-key relation rows
+  ---
+  duration_ms: 0.580666
+  type: 'test'
+  ...
+# Subtest: delete refuses unbounded requests
+ok 7 - delete refuses unbounded requests
+  ---
+  duration_ms: 0.217792
+  type: 'test'
+  ...
+# Subtest: rejects invalid filter containers, ordering flags and immutable update columns
+ok 8 - rejects invalid filter containers, ordering flags and immutable update columns
+  ---
+  duration_ms: 0.359042
+  type: 'test'
+  ...
+# Subtest: runtime factory declares a lazy Data API host service from non-secret config
+ok 9 - runtime factory declares a lazy Data API host service from non-secret config
+  ---
+  duration_ms: 0.245667
+  type: 'test'
+  ...
+1..9
+# tests 9
+# suites 0
+# pass 9
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 71.653375

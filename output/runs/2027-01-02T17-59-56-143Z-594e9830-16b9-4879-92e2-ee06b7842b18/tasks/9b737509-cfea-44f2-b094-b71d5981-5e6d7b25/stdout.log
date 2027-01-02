@@ -1,0 +1,20 @@
+
+> @creator-workspace/capability-idea-tags@1.0.0 test
+> node --test tests/*.test.mjs
+
+TAP version 13
+# Subtest: idea tags capability returns deterministic relevant tags
+ok 1 - idea tags capability returns deterministic relevant tags
+  ---
+  duration_ms: 4.249791
+  type: 'test'
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 1
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 52.003542

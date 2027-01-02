@@ -1,0 +1,5 @@
+
+> @creator-workspace/app-idea-garden@0.5.0 build
+> node scripts/build.mjs
+
+Built Idea Garden into /Users/sumit.gupta/Documents/myspace/quriospace/workspaces/creator-workspace/packages/apps/idea-garden/dist

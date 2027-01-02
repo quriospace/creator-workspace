@@ -1,0 +1,24 @@
+{
+  "taskId": "cdda144c-3165-4bd3-8a6f-00ea7abda311",
+  "parentTaskId": "594e9830-16b9-4879-92e2-ee06b7842b18",
+  "source": "platform-validation",
+  "name": "apps: identity-hub / unit-tests",
+  "status": "passed",
+  "startedAt": "2027-01-02T18:00:16.401Z",
+  "completedAt": "2027-01-02T18:00:16.653Z",
+  "outputs": [
+    {
+      "stream": "stdout",
+      "path": "tasks/cdda144c-3165-4bd3-8a6f-00ea7abd-925e0c4d/stdout.log"
+    }
+  ],
+  "details": {
+    "name": "apps: identity-hub / unit-tests",
+    "scope": "apps",
+    "workspaceId": "creator-workspace",
+    "ownerId": "identity-hub",
+    "ownerPath": "packages/apps/identity-hub",
+    "checkId": "unit-tests"
+  },
+  "durationMs": 252
+}

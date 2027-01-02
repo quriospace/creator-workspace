@@ -1,0 +1,56 @@
+
+> @creator-workspace/capability-ai@1.0.0 test
+> node --test tests/*.test.mjs
+
+TAP version 13
+# Subtest: exposes only the provider-neutral status and generation services
+ok 1 - exposes only the provider-neutral status and generation services
+  ---
+  duration_ms: 0.484208
+  type: 'test'
+  ...
+# Subtest: delegates validated role-based generation and normalizes the result
+ok 2 - delegates validated role-based generation and normalizes the result
+  ---
+  duration_ms: 0.406125
+  type: 'test'
+  ...
+# Subtest: disabled AI never invokes the provider
+ok 3 - disabled AI never invokes the provider
+  ---
+  duration_ms: 0.178416
+  type: 'test'
+  ...
+# Subtest: rejects malformed roles, empty messages, excessive input and invalid options before inference
+ok 4 - rejects malformed roles, empty messages, excessive input and invalid options before inference
+  ---
+  duration_ms: 0.125333
+  type: 'test'
+  ...
+# Subtest: requires provider host services and rejects output beyond the request-derived safety bound
+ok 5 - requires provider host services and rejects output beyond the request-derived safety bound
+  ---
+  duration_ms: 0.209792
+  type: 'test'
+  ...
+# Subtest: accepts responses larger than the former fixed limit when permitted by the token budget
+ok 6 - accepts responses larger than the former fixed limit when permitted by the token budget
+  ---
+  duration_ms: 0.06075
+  type: 'test'
+  ...
+# Subtest: applies the output bound to the requested token budget
+ok 7 - applies the output bound to the requested token budget
+  ---
+  duration_ms: 0.099291
+  type: 'test'
+  ...
+1..7
+# tests 7
+# suites 0
+# pass 7
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 51.024709

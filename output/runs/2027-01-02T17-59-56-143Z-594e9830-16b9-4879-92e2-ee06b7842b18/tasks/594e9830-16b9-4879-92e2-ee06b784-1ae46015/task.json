@@ -1,0 +1,14 @@
+{
+  "taskId": "594e9830-16b9-4879-92e2-ee06b7842b18",
+  "parentTaskId": null,
+  "source": "platform-cli",
+  "name": null,
+  "status": "success",
+  "startedAt": "2027-01-02T17:59:56.146Z",
+  "completedAt": "2027-01-02T18:00:16.868Z",
+  "outputs": [],
+  "details": {
+    "command": "validate workspaces"
+  },
+  "durationMs": 20722
+}

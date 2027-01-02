@@ -1,0 +1,116 @@
+
+> @creator-workspace/platform-contracts@0.2.0 test
+> node --test tests/*.test.mjs
+
+TAP version 13
+# Subtest: validates v2 application declarations and explicit profiles
+ok 1 - validates v2 application declarations and explicit profiles
+  ---
+  duration_ms: 0.696875
+  type: 'test'
+  ...
+# Subtest: rejects missing profiles, duplicate bindings and build credentials
+ok 2 - rejects missing profiles, duplicate bindings and build credentials
+  ---
+  duration_ms: 0.289375
+  type: 'test'
+  ...
+# Subtest: operation context and results conform to shared platform contracts
+ok 3 - operation context and results conform to shared platform contracts
+  ---
+  duration_ms: 0.930625
+  type: 'test'
+  ...
+# Subtest: artifact descriptors require an absolute root and contained files
+ok 4 - artifact descriptors require an absolute root and contained files
+  ---
+  duration_ms: 0.136209
+  type: 'test'
+  ...
+# Subtest: provider interfaces fail closed on missing required methods
+ok 5 - provider interfaces fail closed on missing required methods
+  ---
+  duration_ms: 0.487834
+  type: 'test'
+  ...
+# Subtest: path containment rejects traversal and symlinked path components
+ok 6 - path containment rejects traversal and symlinked path components
+  ---
+  duration_ms: 4.228916
+  type: 'test'
+  ...
+# Subtest: manifest-declared artifact, test, config, source and migration paths reject symlinks
+ok 7 - manifest-declared artifact, test, config, source and migration paths reject symlinks
+  ---
+  duration_ms: 24.130708
+  type: 'test'
+  ...
+# Subtest: application package.json itself cannot be a symlink
+ok 8 - application package.json itself cannot be a symlink
+  ---
+  duration_ms: 1.265917
+  type: 'test'
+  ...
+# Subtest: operation requests normalize inputs and require explicit profiles
+ok 9 - operation requests normalize inputs and require explicit profiles
+  ---
+  duration_ms: 0.303
+  type: 'test'
+  ...
+# Subtest: runtime provider declarations require installed packages and object configuration
+ok 10 - runtime provider declarations require installed packages and object configuration
+  ---
+  duration_ms: 0.339667
+  type: 'test'
+  ...
+# Subtest: platform events include optional immediate task ancestry
+ok 11 - platform events include optional immediate task ancestry
+  ---
+  duration_ms: 1.289709
+  type: 'test'
+  ...
+# Subtest: event creation freezes a clone without freezing caller-owned nested data
+ok 12 - event creation freezes a clone without freezing caller-owned nested data
+  ---
+  duration_ms: 0.133125
+  type: 'test'
+  ...
+# Subtest: operation kinds describe implemented platform operations, not future CLI placeholders
+ok 13 - operation kinds describe implemented platform operations, not future CLI placeholders
+  ---
+  duration_ms: 0.660417
+  type: 'test'
+  ...
+# Subtest: workspace manifest supports local paths, branch-following and pinned external workspace sources
+ok 14 - workspace manifest supports local paths, branch-following and pinned external workspace sources
+  ---
+  duration_ms: 0.830958
+  type: 'test'
+  ...
+# Subtest: workspace manifest defaults application roots and additional workspaces
+ok 15 - workspace manifest defaults application roots and additional workspaces
+  ---
+  duration_ms: 0.113875
+  type: 'test'
+  ...
+# Subtest: workspace manifest rejects unsupported versions, unsafe paths and invalid source pins
+ok 16 - workspace manifest rejects unsupported versions, unsafe paths and invalid source pins
+  ---
+  duration_ms: 0.28175
+  type: 'test'
+  ...
+# Subtest: workspace reader loads creatorWorkspace from the root package.json
+ok 17 - workspace reader loads creatorWorkspace from the root package.json
+  ---
+  duration_ms: 3.737
+  type: 'test'
+  ...
+1..17
+# tests 17
+# suites 0
+# pass 17
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 77.785917

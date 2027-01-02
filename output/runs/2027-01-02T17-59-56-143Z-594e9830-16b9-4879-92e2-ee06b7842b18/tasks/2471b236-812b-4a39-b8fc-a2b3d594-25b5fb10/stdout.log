@@ -1,0 +1,456 @@
+
+> @creator-workspace/platform-cli@0.2.0 test
+> node --test tests/*.test.mjs
+
+TAP version 13
+# Removed .output
+# Subtest: clean reports paths relative to the canonical workspace root
+ok 1 - clean reports paths relative to the canonical workspace root
+  ---
+  duration_ms: 6.801917
+  type: 'test'
+  ...
+# Subtest: subprocess preparation and diagnostics environments use an explicit allowlist
+ok 2 - subprocess preparation and diagnostics environments use an explicit allowlist
+  ---
+  duration_ms: 0.93025
+  type: 'test'
+  ...
+# Subtest: thin executable delegates to an importable CLI entrypoint
+ok 3 - thin executable delegates to an importable CLI entrypoint
+  ---
+  duration_ms: 0.126791
+  type: 'test'
+  ...
+# Subtest: clean is a platform CLI command
+ok 4 - clean is a platform CLI command
+  ---
+  duration_ms: 0.1615
+  type: 'test'
+  ...
+# Subtest: diagnostics verification is available as a platform CLI command
+ok 5 - diagnostics verification is available as a platform CLI command
+  ---
+  duration_ms: 0.185291
+  type: 'test'
+  ...
+# [
+#   {
+#     "id": "fixture-workspace",
+#     "name": "fixture-workspace",
+#     "path": "../../../../../../private/var/folders/6f/l46d5h8131ng639sm49kgsbc0000gn/T/cw-read-only-cli-k5cGoA"
+#   }
+# ]
+# [cw] task.completed
+# {
+#   "scope": "workspaces",
+#   "phase": "pre",
+#   "workspaces": [
+#     {
+#       "id": "fixture-workspace",
+#       "name": "fixture-workspace",
+#       "path": "."
+#     }
+#   ],
+#   "checks": [
+#     {
+#       "scope": "workspaces",
+#       "workspaceId": "fixture-workspace",
+#       "ownerId": "fixture-workspace",
+#       "ownerPath": ".",
+#       "checkId": "workspace-contract",
+#       "executor": "contract",
+#       "required": true
+#     }
+#   ],
+#   "inventory": {
+#     "workspaces": {
+#       "discovered": [
+#         {
+#           "id": "fixture-workspace",
+#           "name": "fixture-workspace",
+#           "path": "."
+#         }
+#       ],
+#       "selected": [
+#         {
+#           "id": "fixture-workspace",
+#           "name": "fixture-workspace",
+#           "path": "."
+#         }
+#       ]
+#     },
+#     "packages": {
+#       "discovered": [],
+#       "selected": []
+#     },
+#     "applications": {
+#       "discovered": [],
+#       "selected": []
+#     },
+#     "checks": {
+#       "planned": [
+#         {
+#           "scope": "workspaces",
+#           "workspaceId": "fixture-workspace",
+#           "ownerId": "fixture-workspace",
+#           "ownerPath": ".",
+#           "checkId": "workspace-contract",
+#           "executor": "contract",
+#           "required": true
+#         }
+#       ],
+#       "executed": []
+#     }
+#   },
+#   "status": "success"
+# }
+# [
+#   {
+#     "id": "fixture-workspace",
+#     "name": "fixture-workspace",
+#     "path": "../../../../../../private/var/folders/6f/l46d5h8131ng639sm49kgsbc0000gn/T/cw-read-only-cli-k5cGoA"
+#   }
+# ]
+# Subtest: read-only registry and validation-plan commands do not create execution runs by default
+ok 6 - read-only registry and validation-plan commands do not create execution runs by default
+  ---
+  duration_ms: 14.406166
+  type: 'test'
+  ...
+# Subtest: workspace preparation is a platform CLI command and planning is not exposed as an adapter API
+ok 7 - workspace preparation is a platform CLI command and planning is not exposed as an adapter API
+  ---
+  duration_ms: 0.160667
+  type: 'test'
+  ...
+# {
+#   "id": "idea-garden",
+#   "name": "@creator-workspace/app-idea-garden",
+#   "version": "0.5.0",
+#   "path": "packages/apps/idea-garden",
+#   "workspace": "."
+# }
+# Subtest: application resolution writes GitHub outputs through the command module
+ok 8 - application resolution writes GitHub outputs through the command module
+  ---
+  duration_ms: 7.796125
+  type: 'test'
+  ...
+# Subtest: command preparation discovers and resolves applications across registered workspaces
+ok 9 - command preparation discovers and resolves applications across registered workspaces
+  ---
+  duration_ms: 9.12125
+  type: 'test'
+  ...
+# Subtest: prints concise operation summaries while preserving JSON output on request
+ok 10 - prints concise operation summaries while preserving JSON output on request
+  ---
+  duration_ms: 0.350875
+  type: 'test'
+  ...
+# Subtest: prints concise validation summaries without exposing manifests
+ok 11 - prints concise validation summaries without exposing manifests
+  ---
+  duration_ms: 0.436083
+  type: 'test'
+  ...
+# Subtest: validation diagnostics are redacted in text, JSON and structured result files
+ok 12 - validation diagnostics are redacted in text, JSON and structured result files
+  ---
+  duration_ms: 1.259958
+  type: 'test'
+  ...
+# Subtest: validation summaries report inventory and plan counts without enumerating every owner
+ok 13 - validation summaries report inventory and plan counts without enumerating every owner
+  ---
+  duration_ms: 0.274208
+  type: 'test'
+  ...
+# Subtest: parses standalone operation commands
+ok 14 - parses standalone operation commands
+  ---
+  duration_ms: 0.075625
+  type: 'test'
+  ...
+# Subtest: parses application, package and workspace registry commands and selectors
+ok 15 - parses application, package and workspace registry commands and selectors
+  ---
+  duration_ms: 0.276208
+  type: 'test'
+  ...
+# Subtest: parses registry-driven validation scopes, selectors and tags
+ok 16 - parses registry-driven validation scopes, selectors and tags
+  ---
+  duration_ms: 0.107792
+  type: 'test'
+  ...
+# Subtest: parses named workflow commands and security-separated stages
+ok 17 - parses named workflow commands and security-separated stages
+  ---
+  duration_ms: 0.035458
+  type: 'test'
+  ...
+# [cw] --profile production conflicts with the selected preview execution environment.
+# Subtest: rejects an explicit profile that conflicts with the selected execution environment
+ok 18 - rejects an explicit profile that conflicts with the selected execution environment
+  ---
+  duration_ms: 0.59575
+  type: 'test'
+  ...
+# Subtest: rejects unsupported selectors, flags and missing values
+ok 19 - rejects unsupported selectors, flags and missing values
+  ---
+  duration_ms: 0.076875
+  type: 'test'
+  ...
+# [cw] task.started
+# [cw] validation.check.started
+# > @example/package@1.0.0 test
+# > node -e 'process.exit(0)'
+# [cw] validation.check.completed
+# [cw] task.completed
+# [cw] task.completed
+# [cw] command.completed
+# packages validation success: 1 passed, 0 failed, 0 blocked, 0 skipped.
+# Inventory: 1 workspaces discovered, 1 packages discovered, 0 applications discovered.
+# Checks: 1 planned, 1 executed.
+# All executed validation checks passed.
+# Run artifacts: /private/var/folders/6f/l46d5h8131ng639sm49kgsbc0000gn/T/cw-validation-discovery-1lL8Rz/.output/runs/2027-01-02T18-00-09-661Z-2b47bf39-6f8f-4074-bb03-775200854db7
+# Subtest: targeting a package with scripts.test runs inferred unit tests without opt-in metadata
+ok 20 - targeting a package with scripts.test runs inferred unit tests without opt-in metadata
+  ---
+  duration_ms: 158.464667
+  type: 'test'
+  ...
+# [cw] task.started
+# [cw] validation.check.started
+# > @example/package@1.0.0 test
+# > node -e "process.exit(0)"
+# [cw] validation.check.completed
+# [cw] task.completed
+# [cw] task.completed
+# [cw] command.completed
+# packages validation success: 1 passed, 0 failed, 0 blocked, 0 skipped.
+# Inventory: 1 workspaces discovered, 1 packages discovered, 0 applications discovered.
+# Checks: 1 planned, 1 executed.
+# All executed validation checks passed.
+# Run artifacts: /private/var/folders/6f/l46d5h8131ng639sm49kgsbc0000gn/T/cw-validation-output-PVOyfH/capture/runs/2027-01-02T18-00-09-819Z-57e4aaff-38eb-4392-854a-ebdf8fb7e0ec
+# Subtest: direct cw validate still loads the default .env and records check events
+ok 21 - direct cw validate still loads the default .env and records check events
+  ---
+  duration_ms: 156.9965
+  type: 'test'
+  ...
+# Subtest: read-only validation plans do not load the default environment file
+ok 22 - read-only validation plans do not load the default environment file
+  ---
+  duration_ms: 1.377333
+  type: 'test'
+  ...
+# [{"id":"registry-only-workspace","name":"registry-only-workspace","path":"../../../../../../private/var/folders/6f/l46d5h8131ng639sm49kgsbc0000gn/T/cw-registry-no-env-3UyvyF"}]
+# Subtest: registry-only commands do not load the default environment file
+ok 23 - registry-only commands do not load the default environment file
+  ---
+  duration_ms: 1.375958
+  type: 'test'
+  ...
+# [{"id":"global-options-workspace","name":"global-options-workspace","path":"../../../../../../private/var/folders/6f/l46d5h8131ng639sm49kgsbc0000gn/T/cw-global-options-1e6LEE"}]
+# Subtest: global CLI options apply before and after commands and load environment for discovery
+ok 24 - global CLI options apply before and after commands and load environment for discovery
+  ---
+  duration_ms: 4.776917
+  type: 'test'
+  ...
+# [cw] task.started
+# [cw] validation.check.started
+# > @example/failing-package@1.0.0 test
+# > node -e 'process.exit(1)'
+# [cw] validation.check.failed
+# [cw] task.failed
+# [cw] task.completed
+# [cw] command.failed
+# packages validation failure: 0 passed, 1 failed, 0 blocked, 0 skipped.
+# Inventory: 1 workspaces discovered, 1 packages discovered, 0 applications discovered.
+# Checks: 1 planned, 1 executed.
+# Failures (1):
+#   FAIL @example/failing-package [packages/example] / unit-tests task=2aba3f4b-f9b7-43ff-a044-e73a25d52e07 exit=1 (155 ms) — > @example/failing-package@1.0.0 test > node -e 'process.exit(1)'
+# Run artifacts: /private/var/folders/6f/l46d5h8131ng639sm49kgsbc0000gn/T/cw-validation-failure-Touht1/.output/runs/2027-01-02T18-00-09-984Z-e3a0c863-1d9d-4f4d-88c9-9775ed790504
+# Subtest: failed validation is persisted as a failed observability run
+ok 25 - failed validation is persisted as a failed observability run
+  ---
+  duration_ms: 161.696417
+  type: 'test'
+  ...
+# [cw] Required command output capture could not be initialized: Output directories must not contain symbolic links or non-directory entries.
+# Subtest: fails a command when requested observability output cannot be initialized
+ok 26 - fails a command when requested observability output cannot be initialized
+  ---
+  duration_ms: 0.720625
+  type: 'test'
+  ...
+# Subtest: the executable package exposes only the supported cw bin command
+ok 27 - the executable package exposes only the supported cw bin command
+  ---
+  duration_ms: 0.294709
+  type: 'test'
+  ...
+# Subtest: repository-wide validation remains outside the platform CLI command surface
+ok 28 - repository-wide validation remains outside the platform CLI command surface
+  ---
+  duration_ms: 0.057791
+  type: 'test'
+  ...
+# [cw] --profile preview conflicts with the selected production execution environment.
+# Subtest: direct profile-sensitive commands reject a profile that conflicts with the loaded environment file
+ok 29 - direct profile-sensitive commands reject a profile that conflicts with the loaded environment file
+  ---
+  duration_ms: 0.667375
+  type: 'test'
+  ...
+# Subtest: explicit artifact paths resolve against the selected application root
+ok 30 - explicit artifact paths resolve against the selected application root
+  ---
+  duration_ms: 0.061625
+  type: 'test'
+  ...
+# [RUN] Prepare requested CW command
+# [RUN] Execute requested CW command
+# [RUN] Verify command diagnostics
+# command-lifecycle: SUCCESS
+# PASS Prepare requested CW command
+# PASS Execute requested CW command
+# PASS Verify command diagnostics
+# Subtest: preparation and diagnostics subprocesses receive only the explicit runtime environment allowlist
+ok 31 - preparation and diagnostics subprocesses receive only the explicit runtime environment allowlist
+  ---
+  duration_ms: 7.604625
+  type: 'test'
+  ...
+# [cw] CW_EXECUTION_PROFILE must be preview or production.
+# Subtest: command preparation does not load environment files
+ok 32 - command preparation does not load environment files
+  ---
+  duration_ms: 0.885459
+  type: 'test'
+  ...
+# Removed dist
+# Removed .output
+# Removed nested/.output
+# Subtest: cw clean delegates workspace and command-artifact cleanup to platform packages
+ok 33 - cw clean delegates workspace and command-artifact cleanup to platform packages
+  ---
+  duration_ms: 4.648375
+  type: 'test'
+  ...
+# Subtest: command lifecycle uses the platform orchestration sequence runner
+ok 34 - command lifecycle uses the platform orchestration sequence runner
+  ---
+  duration_ms: 7.049875
+  type: 'test'
+  ...
+# Subtest: failed orchestration diagnostics and failure tails are redacted in CLI and persisted JSON output
+ok 35 - failed orchestration diagnostics and failure tails are redacted in CLI and persisted JSON output
+  ---
+  duration_ms: 6.374791
+  type: 'test'
+  ...
+# Subtest: CLI event rendering redacts secrets from live text and JSON output
+ok 36 - CLI event rendering redacts secrets from live text and JSON output
+  ---
+  duration_ms: 0.136125
+  type: 'test'
+  ...
+# Subtest: command lifecycle fails closed when the underlying CW result is missing, stale or unsupported
+ok 37 - command lifecycle fails closed when the underlying CW result is missing, stale or unsupported
+  ---
+  duration_ms: 17.939333
+  type: 'test'
+  ...
+# Subtest: diagnostics failure is recorded in the lifecycle task events and final run status
+ok 38 - diagnostics failure is recorded in the lifecycle task events and final run status
+  ---
+  duration_ms: 6.1025
+  type: 'test'
+  ...
+# Subtest: command lifecycle fails closed when the stale result cannot be removed
+ok 39 - command lifecycle fails closed when the stale result cannot be removed
+  ---
+  duration_ms: 0.683083
+  type: 'test'
+  ...
+# Subtest: command lifecycle preserves structured results and deployment URLs
+ok 40 - command lifecycle preserves structured results and deployment URLs
+  ---
+  duration_ms: 5.990209
+  type: 'test'
+  ...
+# Subtest: parses cw commands and quoted arguments without shell evaluation
+ok 41 - parses cw commands and quoted arguments without shell evaluation
+  ---
+  duration_ms: 0.646208
+  type: 'test'
+  ...
+# Subtest: rejects command text without a prefix, multiline text and shell operators
+ok 42 - rejects command text without a prefix, multiline text and shell operators
+  ---
+  duration_ms: 0.227209
+  type: 'test'
+  ...
+# Subtest: command adapter accepts prepare, execute and run lifecycle modes
+ok 43 - command adapter accepts prepare, execute and run lifecycle modes
+  ---
+  duration_ms: 0.125
+  type: 'test'
+  ...
+# Subtest: parses comments, export syntax, quoted values and empty values
+ok 44 - parses comments, export syntax, quoted values and empty values
+  ---
+  duration_ms: 0.773125
+  type: 'test'
+  ...
+# Subtest: keeps prototype-sensitive keys as ordinary environment keys
+ok 45 - keeps prototype-sensitive keys as ordinary environment keys
+  ---
+  duration_ms: 0.418667
+  type: 'test'
+  ...
+# Subtest: rejects malformed assignments and unterminated quotes
+ok 46 - rejects malformed assignments and unterminated quotes
+  ---
+  duration_ms: 0.270166
+  type: 'test'
+  ...
+# Subtest: optional environment files load when present and are ignored only when absent
+ok 47 - optional environment files load when present and are ignored only when absent
+  ---
+  duration_ms: 3.9125
+  type: 'test'
+  ...
+# Subtest: missing required environment files and CW_ENV_FILE remain errors
+ok 48 - missing required environment files and CW_ENV_FILE remain errors
+  ---
+  duration_ms: 0.539041
+  type: 'test'
+  ...
+# Subtest: shell environment wins over file values and symlinks are rejected
+ok 49 - shell environment wins over file values and symlinks are rejected
+  ---
+  duration_ms: 1.443959
+  type: 'test'
+  ...
+# Subtest: CLI operation journal appends lifecycle events without recording environment values
+ok 50 - CLI operation journal appends lifecycle events without recording environment values
+  ---
+  duration_ms: 4.576833
+  type: 'test'
+  ...
+1..50
+# tests 50
+# suites 0
+# pass 50
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 653.869875

@@ -1,0 +1,116 @@
+
+> @creator-workspace/platform-orchestration@0.2.0 test
+> node --test tests/*.test.mjs
+
+TAP version 13
+# Subtest: command sequence publishes parent-child task events and delegates output capture
+ok 1 - command sequence publishes parent-child task events and delegates output capture
+  ---
+  duration_ms: 1.610416
+  type: 'test'
+  ...
+# Subtest: command sequences block dependent tasks after preparation failure
+ok 2 - command sequences block dependent tasks after preparation failure
+  ---
+  duration_ms: 0.606166
+  type: 'test'
+  ...
+# Subtest: failed subprocess output is published without writing orchestration-owned files
+ok 3 - failed subprocess output is published without writing orchestration-owned files
+  ---
+  duration_ms: 0.224375
+  type: 'test'
+  ...
+# Subtest: skipped task reasons are redacted in records, task events and CLI output
+ok 4 - skipped task reasons are redacted in records, task events and CLI output
+  ---
+  duration_ms: 0.206792
+  type: 'test'
+  ...
+# Subtest: orchestration exposes workflow APIs only
+ok 5 - orchestration exposes workflow APIs only
+  ---
+  duration_ms: 0.360792
+  type: 'test'
+  ...
+# Subtest: deploy workflow has one canonical E2E sequence
+ok 6 - deploy workflow has one canonical E2E sequence
+  ---
+  duration_ms: 0.397291
+  type: 'test'
+  ...
+# Subtest: migration workflow requires explicit plan or apply intent
+ok 7 - migration workflow requires explicit plan or apply intent
+  ---
+  duration_ms: 0.081791
+  type: 'test'
+  ...
+# Subtest: unknown workflows and stages fail closed
+ok 8 - unknown workflows and stages fail closed
+  ---
+  duration_ms: 0.045792
+  type: 'test'
+  ...
+# Subtest: deploy executes pre-validation, deployment and live verification in order
+ok 9 - deploy executes pre-validation, deployment and live verification in order
+  ---
+  duration_ms: 36.102125
+  type: 'test'
+  ...
+# Subtest: dry-run deploy skips live verification and pre-validation failure prevents deployment
+ok 10 - dry-run deploy skips live verification and pre-validation failure prevents deployment
+  ---
+  duration_ms: 50.7615
+  type: 'test'
+  ...
+# Subtest: migration apply validates before migration and has no empty post-validation stage
+ok 11 - migration apply validates before migration and has no empty post-validation stage
+  ---
+  duration_ms: 23.400791
+  type: 'test'
+  ...
+# Subtest: deploy workflow forwards the provider-returned URL to live verification
+ok 12 - deploy workflow forwards the provider-returned URL to live verification
+  ---
+  duration_ms: 0.069792
+  type: 'test'
+  ...
+# Subtest: deploy workflow leaves standalone live-test configuration unchanged without a deployment URL
+ok 13 - deploy workflow leaves standalone live-test configuration unchanged without a deployment URL
+  ---
+  duration_ms: 0.19625
+  type: 'test'
+  ...
+# Subtest: workflow artifact paths resolve from the selected application root
+ok 14 - workflow artifact paths resolve from the selected application root
+  ---
+  duration_ms: 0.241875
+  type: 'test'
+  ...
+# Subtest: workflow forwards the resolved source revision to live validation
+ok 15 - workflow forwards the resolved source revision to live validation
+  ---
+  duration_ms: 2.251458
+  type: 'test'
+  ...
+# Subtest: workflow preserves explicit source provenance and resolves it only when absent
+ok 16 - workflow preserves explicit source provenance and resolves it only when absent
+  ---
+  duration_ms: 3.581083
+  type: 'test'
+  ...
+# Subtest: workflow operations run as child tasks of the command task
+ok 17 - workflow operations run as child tasks of the command task
+  ---
+  duration_ms: 24.565125
+  type: 'test'
+  ...
+1..17
+# tests 17
+# suites 0
+# pass 17
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 205.936167

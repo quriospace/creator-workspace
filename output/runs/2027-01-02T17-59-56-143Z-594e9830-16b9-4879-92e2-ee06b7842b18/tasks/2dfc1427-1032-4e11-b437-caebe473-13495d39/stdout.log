@@ -1,0 +1,38 @@
+
+> @creator-workspace/capability-data@1.0.0 test
+> node --test tests/*.test.mjs
+
+TAP version 13
+# Subtest: requires its narrow data store service
+ok 1 - requires its narrow data store service
+  ---
+  duration_ms: 0.423334
+  type: 'test'
+  ...
+# Subtest: only exposes declared tables and requires an authenticated user
+ok 2 - only exposes declared tables and requires an authenticated user
+  ---
+  duration_ms: 0.1455
+  type: 'test'
+  ...
+# Subtest: forwards validated operations and trusted user scope to the provider
+ok 3 - forwards validated operations and trusted user scope to the provider
+  ---
+  duration_ms: 0.60075
+  type: 'test'
+  ...
+# Subtest: rejects invalid allowed-table declarations
+ok 4 - rejects invalid allowed-table declarations
+  ---
+  duration_ms: 0.074625
+  type: 'test'
+  ...
+1..4
+# tests 4
+# suites 0
+# pass 4
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 48.503042

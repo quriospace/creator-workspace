@@ -1,0 +1,24 @@
+{
+  "taskId": "1ce9019a-e78f-46ba-9eb9-977fb6e53d66",
+  "parentTaskId": "594e9830-16b9-4879-92e2-ee06b7842b18",
+  "source": "platform-validation",
+  "name": "packages: @creator-workspace/platform-registry / unit-tests",
+  "status": "passed",
+  "startedAt": "2027-01-02T18:00:11.796Z",
+  "completedAt": "2027-01-02T18:00:12.098Z",
+  "outputs": [
+    {
+      "stream": "stdout",
+      "path": "tasks/1ce9019a-e78f-46ba-9eb9-977fb6e5-5e8598f7/stdout.log"
+    }
+  ],
+  "details": {
+    "name": "packages: @creator-workspace/platform-registry / unit-tests",
+    "scope": "packages",
+    "workspaceId": "creator-workspace",
+    "ownerId": "@creator-workspace/platform-registry",
+    "ownerPath": "packages/platform/registry",
+    "checkId": "unit-tests"
+  },
+  "durationMs": 302
+}

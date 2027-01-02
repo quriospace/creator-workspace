@@ -1,0 +1,63 @@
+
+> @creator-workspace/provider-cloudflare-ai@1.0.0 test
+> node --test tests/*.test.mjs
+
+TAP version 13
+# Cloudflare Workers AI inference failed { errorName: 'Error', status: undefined, code: undefined }
+# Subtest: uses the trusted model and canonical role-based message input
+ok 1 - uses the trusted model and canonical role-based message input
+  ---
+  duration_ms: 0.768834
+  type: 'test'
+  ...
+# Subtest: normalizes common provider text response shapes
+ok 2 - normalizes common provider text response shapes
+  ---
+  duration_ms: 0.166542
+  type: 'test'
+  ...
+# Subtest: reports unavailable when disabled or when the binding is missing
+ok 3 - reports unavailable when disabled or when the binding is missing
+  ---
+  duration_ms: 0.130417
+  type: 'test'
+  ...
+# Subtest: disabled provider never invokes inference
+ok 4 - disabled provider never invokes inference
+  ---
+  duration_ms: 0.246875
+  type: 'test'
+  ...
+# Subtest: normalizes provider failures without exposing provider details
+ok 5 - normalizes provider failures without exposing provider details
+  ---
+  duration_ms: 0.458458
+  type: 'test'
+  ...
+# Subtest: rejects malformed responses with content-free diagnostics
+ok 6 - rejects malformed responses with content-free diagnostics
+  ---
+  duration_ms: 0.244
+  type: 'test'
+  ...
+# Subtest: does not impose a provider-specific character limit
+ok 7 - does not impose a provider-specific character limit
+  ---
+  duration_ms: 0.065
+  type: 'test'
+  ...
+# Subtest: runtime factory maps declared Worker bindings into AI capability host services
+ok 8 - runtime factory maps declared Worker bindings into AI capability host services
+  ---
+  duration_ms: 0.148667
+  type: 'test'
+  ...
+1..8
+# tests 8
+# suites 0
+# pass 8
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 47.759

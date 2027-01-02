@@ -1,0 +1,19 @@
+{
+  "taskId": "e8dc9bec-d012-4451-8244-c5a5c806a395",
+  "parentTaskId": "594e9830-16b9-4879-92e2-ee06b7842b18",
+  "source": "platform-validation",
+  "name": "workspaces: creator-workspace / workspace-contract",
+  "status": "passed",
+  "startedAt": "2027-01-02T17:59:56.160Z",
+  "completedAt": "2027-01-02T17:59:56.163Z",
+  "outputs": [],
+  "details": {
+    "name": "workspaces: creator-workspace / workspace-contract",
+    "scope": "workspaces",
+    "workspaceId": "creator-workspace",
+    "ownerId": "creator-workspace",
+    "ownerPath": ".",
+    "checkId": "workspace-contract"
+  },
+  "durationMs": 3
+}

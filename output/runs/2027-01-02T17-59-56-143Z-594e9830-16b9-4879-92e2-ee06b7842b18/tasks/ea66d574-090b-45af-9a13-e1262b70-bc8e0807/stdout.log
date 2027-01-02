@@ -1,0 +1,44 @@
+
+> @creator-workspace/capability-turnstile@1.0.0 test
+> node --test tests/*.test.mjs
+
+TAP version 13
+# Subtest: requires its narrow host service
+ok 1 - requires its narrow host service
+  ---
+  duration_ms: 0.650667
+  type: 'test'
+  ...
+# Subtest: verifies only successful results with exact action and hostname
+ok 2 - verifies only successful results with exact action and hostname
+  ---
+  duration_ms: 0.299958
+  type: 'test'
+  ...
+# Subtest: rejects invalid input before calling the host service
+ok 3 - rejects invalid input before calling the host service
+  ---
+  duration_ms: 0.141709
+  type: 'test'
+  ...
+# Subtest: distinguishes expired tokens and action/hostname mismatches
+ok 4 - distinguishes expired tokens and action/hostname mismatches
+  ---
+  duration_ms: 0.163042
+  type: 'test'
+  ...
+# Subtest: normalizes host-service failures and malformed results to unavailable
+ok 5 - normalizes host-service failures and malformed results to unavailable
+  ---
+  duration_ms: 0.113166
+  type: 'test'
+  ...
+1..5
+# tests 5
+# suites 0
+# pass 5
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 38.828916

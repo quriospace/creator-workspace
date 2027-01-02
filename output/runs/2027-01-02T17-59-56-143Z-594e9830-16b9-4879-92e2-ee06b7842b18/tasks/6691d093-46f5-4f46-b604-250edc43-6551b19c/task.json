@@ -1,0 +1,24 @@
+{
+  "taskId": "6691d093-46f5-4f46-b604-250edc435826",
+  "parentTaskId": "594e9830-16b9-4879-92e2-ee06b7842b18",
+  "source": "platform-validation",
+  "name": "packages: @creator-workspace/provider-supabase-migrations / unit-tests",
+  "status": "passed",
+  "startedAt": "2027-01-02T18:00:15.174Z",
+  "completedAt": "2027-01-02T18:00:15.415Z",
+  "outputs": [
+    {
+      "stream": "stdout",
+      "path": "tasks/6691d093-46f5-4f46-b604-250edc43-6551b19c/stdout.log"
+    }
+  ],
+  "details": {
+    "name": "packages: @creator-workspace/provider-supabase-migrations / unit-tests",
+    "scope": "packages",
+    "workspaceId": "creator-workspace",
+    "ownerId": "@creator-workspace/provider-supabase-migrations",
+    "ownerPath": "packages/providers/supabase-migrations",
+    "checkId": "unit-tests"
+  },
+  "durationMs": 241
+}

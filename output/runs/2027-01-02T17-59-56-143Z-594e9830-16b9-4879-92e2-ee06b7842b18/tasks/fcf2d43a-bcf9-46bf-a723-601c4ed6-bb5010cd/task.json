@@ -1,0 +1,24 @@
+{
+  "taskId": "fcf2d43a-bcf9-46bf-a723-601c4ed638a7",
+  "parentTaskId": "594e9830-16b9-4879-92e2-ee06b7842b18",
+  "source": "platform-validation",
+  "name": "packages: @creator-workspace/provider-cloudflare-turnstile / unit-tests",
+  "status": "passed",
+  "startedAt": "2027-01-02T18:00:14.477Z",
+  "completedAt": "2027-01-02T18:00:14.696Z",
+  "outputs": [
+    {
+      "stream": "stdout",
+      "path": "tasks/fcf2d43a-bcf9-46bf-a723-601c4ed6-bb5010cd/stdout.log"
+    }
+  ],
+  "details": {
+    "name": "packages: @creator-workspace/provider-cloudflare-turnstile / unit-tests",
+    "scope": "packages",
+    "workspaceId": "creator-workspace",
+    "ownerId": "@creator-workspace/provider-cloudflare-turnstile",
+    "ownerPath": "packages/providers/cloudflare-turnstile",
+    "checkId": "unit-tests"
+  },
+  "durationMs": 219
+}

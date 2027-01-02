@@ -1,0 +1,24 @@
+{
+  "taskId": "b61f87da-af05-4a76-9d3d-d2011f20ae8d",
+  "parentTaskId": "594e9830-16b9-4879-92e2-ee06b7842b18",
+  "source": "platform-validation",
+  "name": "packages: @creator-workspace/platform-deployment / unit-tests",
+  "status": "passed",
+  "startedAt": "2027-01-02T18:00:10.472Z",
+  "completedAt": "2027-01-02T18:00:10.687Z",
+  "outputs": [
+    {
+      "stream": "stdout",
+      "path": "tasks/b61f87da-af05-4a76-9d3d-d2011f20-61a7ed24/stdout.log"
+    }
+  ],
+  "details": {
+    "name": "packages: @creator-workspace/platform-deployment / unit-tests",
+    "scope": "packages",
+    "workspaceId": "creator-workspace",
+    "ownerId": "@creator-workspace/platform-deployment",
+    "ownerPath": "packages/platform/deployment",
+    "checkId": "unit-tests"
+  },
+  "durationMs": 215
+}

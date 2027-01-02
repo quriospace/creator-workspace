@@ -1,0 +1,127 @@
+
+> @creator-workspace/provider-supabase-identity@1.0.0 test
+> node --test tests/*.test.mjs
+
+TAP version 13
+# [supabase-identity-provider] identity session verification failed {
+#   stage: 'fetch',
+#   errorType: 'TypeError',
+#   causeType: 'Error',
+#   causeCode: 'ECONNRESET',
+#   failureKind: 'connection',
+#   httpStatus: null,
+#   providerHost: 'project.supabase.co'
+# }
+# [supabase-identity-provider] identity session verification failed {
+#   stage: 'response',
+#   errorType: 'Error',
+#   causeType: null,
+#   causeCode: null,
+#   failureKind: null,
+#   httpStatus: 503,
+#   providerHost: 'project.supabase.co'
+# }
+# [supabase-identity-provider] identity session verification failed {
+#   stage: 'redirect',
+#   errorType: 'Error',
+#   causeType: null,
+#   causeCode: null,
+#   failureKind: null,
+#   httpStatus: 307,
+#   providerHost: 'project.supabase.co'
+# }
+# [supabase-identity-provider] identity session verification failed {
+#   stage: 'configuration',
+#   errorType: 'TypeError',
+#   causeType: null,
+#   causeCode: null,
+#   failureKind: null,
+#   httpStatus: null,
+#   providerHost: null,
+#   configurationHint: 'Configure IDENTITY_PROVIDER_URL as the HTTPS Supabase project URL and IDENTITY_PROVIDER_PUBLISHABLE_KEY as its public key on the Identity Hub Worker.'
+# }
+# [supabase-identity-provider] identity session verification failed {
+#   stage: 'configuration',
+#   errorType: 'TypeError',
+#   causeType: null,
+#   causeCode: 'ERR_INVALID_URL',
+#   failureKind: null,
+#   httpStatus: null,
+#   providerHost: null,
+#   configurationHint: 'Configure IDENTITY_PROVIDER_URL as the HTTPS Supabase project URL and IDENTITY_PROVIDER_PUBLISHABLE_KEY as its public key on the Identity Hub Worker.'
+# }
+# Subtest: constructs the SDK client inside the provider and exposes normalized identity sessions
+ok 1 - constructs the SDK client inside the provider and exposes normalized identity sessions
+  ---
+  duration_ms: 0.667833
+  type: 'test'
+  ...
+# Subtest: maps auth operations and auth-state sessions to the provider-neutral contract
+ok 2 - maps auth operations and auth-state sessions to the provider-neutral contract
+  ---
+  duration_ms: 0.391083
+  type: 'test'
+  ...
+# Subtest: links only the email first and exposes pending confirmation without setting a password
+ok 3 - links only the email first and exposes pending confirmation without setting a password
+  ---
+  duration_ms: 0.080709
+  type: 'test'
+  ...
+# Subtest: explains password reuse without suggesting that the guest identity was lost
+ok 4 - explains password reuse without suggesting that the guest identity was lost
+  ---
+  duration_ms: 0.235916
+  type: 'test'
+  ...
+# Subtest: translates email rate limits into a wait-and-retry instruction
+ok 5 - translates email rate limits into a wait-and-retry instruction
+  ---
+  duration_ms: 0.1535
+  type: 'test'
+  ...
+# Subtest: requires an HTTPS provider URL and publishable key
+ok 6 - requires an HTTPS provider URL and publishable key
+  ---
+  duration_ms: 0.056584
+  type: 'test'
+  ...
+# Subtest: worker verifier validates access tokens and returns a provider-neutral user
+ok 7 - worker verifier validates access tokens and returns a provider-neutral user
+  ---
+  duration_ms: 7.630583
+  type: 'test'
+  ...
+# Subtest: worker verifier distinguishes invalid tokens from sanitized provider outages
+ok 8 - worker verifier distinguishes invalid tokens from sanitized provider outages
+  ---
+  duration_ms: 0.535917
+  type: 'test'
+  ...
+# Subtest: worker verifier treats provider HTTP outages as outages rather than expired sessions
+ok 9 - worker verifier treats provider HTTP outages as outages rather than expired sessions
+  ---
+  duration_ms: 1.181167
+  type: 'test'
+  ...
+# Subtest: worker verifier refuses redirects without exposing the redirect target
+ok 10 - worker verifier refuses redirects without exposing the redirect target
+  ---
+  duration_ms: 0.557875
+  type: 'test'
+  ...
+# Subtest: worker verifier reports actionable configuration hints for missing or malformed provider URLs
+ok 11 - worker verifier reports actionable configuration hints for missing or malformed provider URLs
+  ---
+  duration_ms: 0.371584
+  type: 'test'
+  ...
+1..11
+# tests 11
+# suites 0
+# pass 11
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 74.25225

@@ -1,0 +1,24 @@
+{
+  "taskId": "9b737509-cfea-44f2-b094-b71d59811ea4",
+  "parentTaskId": "594e9830-16b9-4879-92e2-ee06b7842b18",
+  "source": "platform-validation",
+  "name": "packages: @creator-workspace/capability-idea-tags / unit-tests",
+  "status": "passed",
+  "startedAt": "2027-01-02T18:00:08.489Z",
+  "completedAt": "2027-01-02T18:00:08.714Z",
+  "outputs": [
+    {
+      "stream": "stdout",
+      "path": "tasks/9b737509-cfea-44f2-b094-b71d5981-5e6d7b25/stdout.log"
+    }
+  ],
+  "details": {
+    "name": "packages: @creator-workspace/capability-idea-tags / unit-tests",
+    "scope": "packages",
+    "workspaceId": "creator-workspace",
+    "ownerId": "@creator-workspace/capability-idea-tags",
+    "ownerPath": "packages/capabilities/idea-tags",
+    "checkId": "unit-tests"
+  },
+  "durationMs": 225
+}

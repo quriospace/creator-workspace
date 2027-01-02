@@ -1,0 +1,24 @@
+{
+  "taskId": "b6c09bb7-bb53-4426-bb30-f60b27574493",
+  "parentTaskId": "594e9830-16b9-4879-92e2-ee06b7842b18",
+  "source": "platform-validation",
+  "name": "packages: @creator-workspace/provider-cloudflare-deployment / unit-tests",
+  "status": "passed",
+  "startedAt": "2027-01-02T18:00:14.235Z",
+  "completedAt": "2027-01-02T18:00:14.476Z",
+  "outputs": [
+    {
+      "stream": "stdout",
+      "path": "tasks/b6c09bb7-bb53-4426-bb30-f60b2757-75a432cb/stdout.log"
+    }
+  ],
+  "details": {
+    "name": "packages: @creator-workspace/provider-cloudflare-deployment / unit-tests",
+    "scope": "packages",
+    "workspaceId": "creator-workspace",
+    "ownerId": "@creator-workspace/provider-cloudflare-deployment",
+    "ownerPath": "packages/providers/cloudflare-deployment",
+    "checkId": "unit-tests"
+  },
+  "durationMs": 241
+}

@@ -1,0 +1,164 @@
+
+> @creator-workspace/runtime@0.1.0 test
+> node --test tests/*.test.mjs
+
+TAP version 13
+# Subtest: runtime provider declarations require exact package, contract and explicit factory export
+ok 1 - runtime provider declarations require exact package, contract and explicit factory export
+  ---
+  duration_ms: 0.492416
+  type: 'test'
+  ...
+# Subtest: low-level runtime composition and provider validation are not package-root exports
+ok 2 - low-level runtime composition and provider validation are not package-root exports
+  ---
+  duration_ms: 0.4115
+  type: 'test'
+  ...
+# Subtest: runtime registers capability services behind stable names
+ok 3 - runtime registers capability services behind stable names
+  ---
+  duration_ms: 0.417125
+  type: 'test'
+  ...
+# Subtest: runtime composes capability packages from the application manifest
+ok 4 - runtime composes capability packages from the application manifest
+  ---
+  duration_ms: 0.27525
+  type: 'test'
+  ...
+# Subtest: runtime rejects a declared capability package that is not loaded
+ok 5 - runtime rejects a declared capability package that is not loaded
+  ---
+  duration_ms: 0.165833
+  type: 'test'
+  ...
+# Subtest: runtime rejects loaded packages not declared by the application
+ok 6 - runtime rejects loaded packages not declared by the application
+  ---
+  duration_ms: 0.058375
+  type: 'test'
+  ...
+# Subtest: runtime rejects package metadata that does not match the application declaration
+ok 7 - runtime rejects package metadata that does not match the application declaration
+  ---
+  duration_ms: 0.062458
+  type: 'test'
+  ...
+# Subtest: runtime rejects a manifest-declared capability that is not registered
+ok 8 - runtime rejects a manifest-declared capability that is not registered
+  ---
+  duration_ms: 0.051
+  type: 'test'
+  ...
+# Subtest: runtime rejects a registered capability that is not declared
+ok 9 - runtime rejects a registered capability that is not declared
+  ---
+  duration_ms: 0.057209
+  type: 'test'
+  ...
+# Subtest: runtime checks registered services against capability package metadata
+ok 10 - runtime checks registered services against capability package metadata
+  ---
+  duration_ms: 0.491583
+  type: 'test'
+  ...
+# Subtest: capabilities receive only the host services declared in requires
+ok 11 - capabilities receive only the host services declared in requires
+  ---
+  duration_ms: 0.383416
+  type: 'test'
+  ...
+# Subtest: runtime rejects unavailable required host services
+ok 12 - runtime rejects unavailable required host services
+  ---
+  duration_ms: 0.113333
+  type: 'test'
+  ...
+# Subtest: runtime rejects invalid platform service registries
+ok 13 - runtime rejects invalid platform service registries
+  ---
+  duration_ms: 0.045459
+  type: 'test'
+  ...
+# Subtest: runtime rejects duplicate capability services
+ok 14 - runtime rejects duplicate capability services
+  ---
+  duration_ms: 0.070667
+  type: 'test'
+  ...
+# Subtest: runtime rejects missing services instead of silently ignoring them
+ok 15 - runtime rejects missing services instead of silently ignoring them
+  ---
+  duration_ms: 0.07275
+  type: 'test'
+  ...
+# Subtest: runtime checks installed package version against application range
+ok 16 - runtime checks installed package version against application range
+  ---
+  duration_ms: 0.066375
+  type: 'test'
+  ...
+# Subtest: runtime checks root export against declared capability entry
+ok 17 - runtime checks root export against declared capability entry
+  ---
+  duration_ms: 0.043042
+  type: 'test'
+  ...
+# Subtest: runtime composes declared provider services before creating capabilities
+ok 18 - runtime composes declared provider services before creating capabilities
+  ---
+  duration_ms: 0.248875
+  type: 'test'
+  ...
+# Subtest: runtime rejects missing, undeclared and invalid provider services
+ok 19 - runtime rejects missing, undeclared and invalid provider services
+  ---
+  duration_ms: 0.122125
+  type: 'test'
+  ...
+# Subtest: redirects unauthenticated page requests to the shared challenge page
+ok 20 - redirects unauthenticated page requests to the shared challenge page
+  ---
+  duration_ms: 8.871292
+  type: 'test'
+  ...
+# Subtest: verification issues a signed HttpOnly session and that session gates protected requests
+ok 21 - verification issues a signed HttpOnly session and that session gates protected requests
+  ---
+  duration_ms: 3.632958
+  type: 'test'
+  ...
+# Subtest: rejects invalid, expired and unavailable tokens without issuing a session
+ok 22 - rejects invalid, expired and unavailable tokens without issuing a session
+  ---
+  duration_ms: 0.443458
+  type: 'test'
+  ...
+# Subtest: enforces same-origin JSON and bounded verification bodies
+ok 23 - enforces same-origin JSON and bounded verification bodies
+  ---
+  duration_ms: 0.667167
+  type: 'test'
+  ...
+# Subtest: fails closed when any runtime configuration is missing and permits health checks
+ok 24 - fails closed when any runtime configuration is missing and permits health checks
+  ---
+  duration_ms: 0.1215
+  type: 'test'
+  ...
+# Subtest: does not let a return URL escape the application origin
+ok 25 - does not let a return URL escape the application origin
+  ---
+  duration_ms: 0.170833
+  type: 'test'
+  ...
+1..25
+# tests 25
+# suites 0
+# pass 25
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 84.117958

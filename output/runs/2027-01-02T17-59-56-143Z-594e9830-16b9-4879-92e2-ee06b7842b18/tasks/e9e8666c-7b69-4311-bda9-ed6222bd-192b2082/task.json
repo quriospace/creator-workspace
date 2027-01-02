@@ -1,0 +1,24 @@
+{
+  "taskId": "e9e8666c-7b69-4311-bda9-ed6222bdc586",
+  "parentTaskId": "594e9830-16b9-4879-92e2-ee06b7842b18",
+  "source": "platform-validation",
+  "name": "apps: identity-hub / application-build",
+  "status": "passed",
+  "startedAt": "2027-01-02T18:00:16.655Z",
+  "completedAt": "2027-01-02T18:00:16.868Z",
+  "outputs": [
+    {
+      "stream": "stdout",
+      "path": "tasks/e9e8666c-7b69-4311-bda9-ed6222bd-192b2082/stdout.log"
+    }
+  ],
+  "details": {
+    "name": "apps: identity-hub / application-build",
+    "scope": "apps",
+    "workspaceId": "creator-workspace",
+    "ownerId": "identity-hub",
+    "ownerPath": "packages/apps/identity-hub",
+    "checkId": "application-build"
+  },
+  "durationMs": 213
+}

@@ -1,0 +1,452 @@
+
+> @creator-workspace/app-idea-garden@0.5.0 test
+> node --test tests/*.test.mjs
+
+TAP version 13
+# Subtest: AI endpoints reject unauthenticated requests before checking AI availability
+ok 1 - AI endpoints reject unauthenticated requests before checking AI availability
+  ---
+  duration_ms: 14.370625
+  type: 'test'
+  ...
+# Subtest: registered users can read an enabled AI availability status
+ok 2 - registered users can read an enabled AI availability status
+  ---
+  duration_ms: 1.88475
+  type: 'test'
+  ...
+# Subtest: AI availability status remains behind the shared Turnstile gate
+ok 3 - AI availability status remains behind the shared Turnstile gate
+  ---
+  duration_ms: 0.2785
+  type: 'test'
+  ...
+# Subtest: AI endpoints reject guest sessions before any AI or data capability call
+ok 4 - AI endpoints reject guest sessions before any AI or data capability call
+  ---
+  duration_ms: 1.333125
+  type: 'test'
+  ...
+# Subtest: AI endpoints fail closed when the Hub profile omits permanent-account status
+ok 5 - AI endpoints fail closed when the Hub profile omits permanent-account status
+  ---
+  duration_ms: 0.883458
+  type: 'test'
+  ...
+# Subtest: registered users can generate an improvement from their own idea without automatic persistence
+ok 6 - registered users can generate an improvement from their own idea without automatic persistence
+  ---
+  duration_ms: 1.182875
+  type: 'test'
+  ...
+# Subtest: collection summaries read only the selected user's collection and ideas
+ok 7 - collection summaries read only the selected user's collection and ideas
+  ---
+  duration_ms: 0.889125
+  type: 'test'
+  ...
+# Subtest: topic discovery is restricted to registered users and parses six plain-text suggestions
+ok 8 - topic discovery is restricted to registered users and parses six plain-text suggestions
+  ---
+  duration_ms: 1.757375
+  type: 'test'
+  ...
+# Subtest: topic discovery rejects incomplete plain-text output in one model call
+ok 9 - topic discovery rejects incomplete plain-text output in one model call
+  ---
+  duration_ms: 1.017042
+  type: 'test'
+  ...
+# Subtest: topic discovery accepts common line prefixes while filtering duplicate and malformed suggestions
+ok 10 - topic discovery accepts common line prefixes while filtering duplicate and malformed suggestions
+  ---
+  duration_ms: 1.085958
+  type: 'test'
+  ...
+# Subtest: choosing a topic creates a user-owned collection and five starter ideas
+ok 11 - choosing a topic creates a user-owned collection and five starter ideas
+  ---
+  duration_ms: 0.92325
+  type: 'test'
+  ...
+# Subtest: failed starter-garden persistence attempts compensating cleanup
+ok 12 - failed starter-garden persistence attempts compensating cleanup
+  ---
+  duration_ms: 0.694958
+  type: 'test'
+  ...
+# Subtest: starter-garden failure reports possible partial data when compensating cleanup also fails
+ok 13 - starter-garden failure reports possible partial data when compensating cleanup also fails
+  ---
+  duration_ms: 0.588292
+  type: 'test'
+  ...
+# Subtest: collection rename updates only the authenticated user's collection
+ok 14 - collection rename updates only the authenticated user's collection
+  ---
+  duration_ms: 0.516166
+  type: 'test'
+  ...
+# Subtest: collection deletion is owner-scoped and relies on database cascade for its ideas and tag links
+ok 15 - collection deletion is owner-scoped and relies on database cascade for its ideas and tag links
+  ---
+  duration_ms: 0.62725
+  type: 'test'
+  ...
+# Subtest: AI-disabled environments return unavailable without invoking generation
+ok 16 - AI-disabled environments return unavailable without invoking generation
+  ---
+  duration_ms: 0.515708
+  type: 'test'
+  ...
+# Subtest: collection idea generation saves five validated ideas only to the selected user's collection
+ok 17 - collection idea generation saves five validated ideas only to the selected user's collection
+  ---
+  duration_ms: 0.581083
+  type: 'test'
+  ...
+# Subtest: idea updates can move an idea only into a collection owned by the same identity
+ok 18 - idea updates can move an idea only into a collection owned by the same identity
+  ---
+  duration_ms: 0.756042
+  type: 'test'
+  ...
+# Subtest: topic discovery returns six plain-text suggestions in a single model call
+ok 19 - topic discovery returns six plain-text suggestions in a single model call
+  ---
+  duration_ms: 1.419916
+  type: 'test'
+  ...
+# Subtest: transient AI provider failures retry once for plain-text actions
+ok 20 - transient AI provider failures retry once for plain-text actions
+  ---
+  duration_ms: 202.144083
+  type: 'test'
+  ...
+# Subtest: Idea Garden AI enablement is fixed by its deployment profile
+ok 21 - Idea Garden AI enablement is fixed by its deployment profile
+  ---
+  duration_ms: 0.305083
+  type: 'test'
+  ...
+# Subtest: health advertises the data capability without requiring database credentials
+ok 22 - health advertises the data capability without requiring database credentials
+  ---
+  duration_ms: 10.884625
+  type: 'test'
+  ...
+# Subtest: garden endpoints reject absent identity before touching storage
+ok 23 - garden endpoints reject absent identity before touching storage
+  ---
+  duration_ms: 3.610583
+  type: 'test'
+  ...
+# Subtest: garden reads use the exact user returned by the Identity Hub
+ok 24 - garden reads use the exact user returned by the Identity Hub
+  ---
+  duration_ms: 1.890667
+  type: 'test'
+  ...
+# Subtest: idea creation writes owned rows across ideas, tags and the join table
+ok 25 - idea creation writes owned rows across ideas, tags and the join table
+  ---
+  duration_ms: 1.623208
+  type: 'test'
+  ...
+# Subtest: guest identities can save data under the same stable identity ID
+ok 26 - guest identities can save data under the same stable identity ID
+  ---
+  duration_ms: 0.870666
+  type: 'test'
+  ...
+# Subtest: garden API uses explicit method, validation, ownership and conflict statuses
+ok 27 - garden API uses explicit method, validation, ownership and conflict statuses
+  ---
+  duration_ms: 2.102125
+  type: 'test'
+  ...
+# Subtest: identity session endpoint forwards only the shared identity cookie through the Hub service binding
+ok 28 - identity session endpoint forwards only the shared identity cookie through the Hub service binding
+  ---
+  duration_ms: 14.644125
+  type: 'test'
+  ...
+# Subtest: identity session endpoint reports no user without contacting the hub when no shared cookie exists
+ok 29 - identity session endpoint reports no user without contacting the hub when no shared cookie exists
+  ---
+  duration_ms: 1.74675
+  type: 'test'
+  ...
+# Subtest: read-only identity session renewal is available without a Turnstile challenge
+ok 30 - read-only identity session renewal is available without a Turnstile challenge
+  ---
+  duration_ms: 0.7185
+  type: 'test'
+  ...
+# Subtest: identity route identifies an upstream Hub 404 without masking its response
+ok 31 - identity route identifies an upstream Hub 404 without masking its response
+  ---
+  duration_ms: 1.426708
+  type: 'test'
+  ...
+# Subtest: identity route reports a missing Hub service binding as a configuration error
+ok 32 - identity route reports a missing Hub service binding as a configuration error
+  ---
+  duration_ms: 0.912667
+  type: 'test'
+  ...
+# Subtest: Preview forwards only the Preview Identity Hub cookie name
+ok 33 - Preview forwards only the Preview Identity Hub cookie name
+  ---
+  duration_ms: 0.764458
+  type: 'test'
+  ...
+# Subtest: protected API responses preserve every Hub Set-Cookie header on success and application errors
+ok 34 - protected API responses preserve every Hub Set-Cookie header on success and application errors
+  ---
+  duration_ms: 1.814583
+  type: 'test'
+  ...
+# Subtest: Idea Garden declares build, tests, deployment and explicit migrations
+ok 35 - Idea Garden declares build, tests, deployment and explicit migrations
+  ---
+  duration_ms: 0.523167
+  type: 'test'
+  ...
+# Subtest: concurrent requests share one capability runtime initialization
+ok 36 - concurrent requests share one capability runtime initialization
+  ---
+  duration_ms: 9.432333
+  type: 'test'
+  ...
+# Subtest: failed runtime initialization is not cached permanently
+ok 37 - failed runtime initialization is not cached permanently
+  ---
+  duration_ms: 0.415375
+  type: 'test'
+  ...
+# Subtest: health reports the deployed source revision from its runtime binding
+ok 38 - health reports the deployed source revision from its runtime binding
+  ---
+  duration_ms: 10.145375
+  type: 'test'
+  ...
+# Subtest: concurrent requests share one capability runtime initialization
+ok 39 - concurrent requests share one capability runtime initialization
+  ---
+  duration_ms: 0.532
+  type: 'test'
+  ...
+# Subtest: a failed capability runtime initialization can be retried
+ok 40 - a failed capability runtime initialization can be retried
+  ---
+  duration_ms: 0.412167
+  type: 'test'
+  ...
+# Subtest: the shared gate protects app pages and capability APIs by default
+ok 41 - the shared gate protects app pages and capability APIs by default
+  ---
+  duration_ms: 9.485209
+  type: 'test'
+  ...
+# Subtest: the shared verification route issues a session only after Siteverify succeeds
+ok 42 - the shared verification route issues a session only after Siteverify succeeds
+  ---
+  duration_ms: 1.242583
+  type: 'test'
+  ...
+# Subtest: rejected tokens and provider outages fail closed without a session
+ok 43 - rejected tokens and provider outages fail closed without a session
+  ---
+  duration_ms: 0.973167
+  type: 'test'
+  ...
+# Subtest: verification rejects malformed, oversized, wrong-origin and wrong-content-type requests
+ok 44 - verification rejects malformed, oversized, wrong-origin and wrong-content-type requests
+  ---
+  duration_ms: 0.53825
+  type: 'test'
+  ...
+# Subtest: missing runtime secrets fail closed for protected pages
+ok 45 - missing runtime secrets fail closed for protected pages
+  ---
+  duration_ms: 0.159333
+  type: 'test'
+  ...
+# Subtest: idea PATCH diffs tag relations and inserts only missing owner-scoped links
+ok 46 - idea PATCH diffs tag relations and inserts only missing owner-scoped links
+  ---
+  duration_ms: 1.571917
+  type: 'test'
+  ...
+# Subtest: workspace pages do not repeat the old identity banner or initial loading message
+ok 47 - workspace pages do not repeat the old identity banner or initial loading message
+  ---
+  duration_ms: 0.55725
+  type: 'test'
+  ...
+# Subtest: collection and idea breadcrumbs identify each resource type
+ok 48 - collection and idea breadcrumbs identify each resource type
+  ---
+  duration_ms: 0.069459
+  type: 'test'
+  ...
+# Subtest: collection and idea cards share resource action patterns and ideas can be deleted in-place
+ok 49 - collection and idea cards share resource action patterns and ideas can be deleted in-place
+  ---
+  duration_ms: 0.1365
+  type: 'test'
+  ...
+# Subtest: planting and editing use the same idea composer and the idea editor cannot move collections
+ok 50 - planting and editing use the same idea composer and the idea editor cannot move collections
+  ---
+  duration_ms: 0.120584
+  type: 'test'
+  ...
+# Subtest: destructive actions use the accessible in-app confirmation dialog
+ok 51 - destructive actions use the accessible in-app confirmation dialog
+  ---
+  duration_ms: 0.145417
+  type: 'test'
+  ...
+# Subtest: shared cards, editor fields, breadcrumbs and loading feedback use readable typography
+ok 52 - shared cards, editor fields, breadcrumbs and loading feedback use readable typography
+  ---
+  duration_ms: 0.408708
+  type: 'test'
+  ...
+# Subtest: navigation scrolls to top and breadcrumbs stack resource type and title
+ok 53 - navigation scrolls to top and breadcrumbs stack resource type and title
+  ---
+  duration_ms: 0.119208
+  type: 'test'
+  ...
+# Subtest: idea creation and editing both support tags and tag suggestions
+ok 54 - idea creation and editing both support tags and tag suggestions
+  ---
+  duration_ms: 0.063
+  type: 'test'
+  ...
+# Subtest: collection creation navigates directly to the created collection
+ok 55 - collection creation navigates directly to the created collection
+  ---
+  duration_ms: 0.205334
+  type: 'test'
+  ...
+# Subtest: plant and save actions expose busy states and completion feedback
+ok 56 - plant and save actions expose busy states and completion feedback
+  ---
+  duration_ms: 0.272042
+  type: 'test'
+  ...
+# Subtest: idea editor and AI panels use full available width
+ok 57 - idea editor and AI panels use full available width
+  ---
+  duration_ms: 0.085541
+  type: 'test'
+  ...
+# Subtest: identity refresh is serialized and signed-out state is explicit
+ok 58 - identity refresh is serialized and signed-out state is explicit
+  ---
+  duration_ms: 0.031542
+  type: 'test'
+  ...
+# Subtest: AI status distinguishes disabled environments from availability-check failures
+ok 59 - AI status distinguishes disabled environments from availability-check failures
+  ---
+  duration_ms: 0.052667
+  type: 'test'
+  ...
+# Subtest: expired shared identity reconnects through Identity Hub and prevents redirect loops
+ok 60 - expired shared identity reconnects through Identity Hub and prevents redirect loops
+  ---
+  duration_ms: 0.074083
+  type: 'test'
+  ...
+# Subtest: idea forms bind submit handlers directly and recover protected mutations after Turnstile expiry
+ok 61 - idea forms bind submit handlers directly and recover protected mutations after Turnstile expiry
+  ---
+  duration_ms: 0.044959
+  type: 'test'
+  ...
+# Subtest: idea composer uses a distinct capture heading and a visibly labelled tags field
+ok 62 - idea composer uses a distinct capture heading and a visibly labelled tags field
+  ---
+  duration_ms: 0.025958
+  type: 'test'
+  ...
+# Subtest: breadcrumbs remain left-aligned and vertically centered while resource cards separate actions
+ok 63 - breadcrumbs remain left-aligned and vertically centered while resource cards separate actions
+  ---
+  duration_ms: 0.035208
+  type: 'test'
+  ...
+# Subtest: idea submit handlers resolve the form element even when invoked by a delegated container
+ok 64 - idea submit handlers resolve the form element even when invoked by a delegated container
+  ---
+  duration_ms: 0.047708
+  type: 'test'
+  ...
+# Subtest: idea form submission resolves only a real form element and binds each rendered form once
+ok 65 - idea form submission resolves only a real form element and binds each rendered form once
+  ---
+  duration_ms: 0.045125
+  type: 'test'
+  ...
+# Subtest: rename and delete dialogs remain open and show busy labels until their requests finish
+ok 66 - rename and delete dialogs remain open and show busy labels until their requests finish
+  ---
+  duration_ms: 0.052875
+  type: 'test'
+  ...
+# Subtest: idea and collection use the same resource heading and AI output placement
+ok 67 - idea and collection use the same resource heading and AI output placement
+  ---
+  duration_ms: 0.042167
+  type: 'test'
+  ...
+# Subtest: breadcrumbs align vertically without centering the trail horizontally and collection previews have action spacing
+ok 68 - breadcrumbs align vertically without centering the trail horizontally and collection previews have action spacing
+  ---
+  duration_ms: 0.030625
+  type: 'test'
+  ...
+# Subtest: dialog backdrop and Escape cannot dismiss rename or delete while a mutation is running
+ok 69 - dialog backdrop and Escape cannot dismiss rename or delete while a mutation is running
+  ---
+  duration_ms: 0.040708
+  type: 'test'
+  ...
+# Subtest: idea detail separates its heading from the edit card and places delete in the page header
+ok 70 - idea detail separates its heading from the edit card and places delete in the page header
+  ---
+  duration_ms: 0.03975
+  type: 'test'
+  ...
+# Subtest: applying an improved note disables the action and shows an applying spinner until completion
+ok 71 - applying an improved note disables the action and shows an applying spinner until completion
+  ---
+  duration_ms: 0.048792
+  type: 'test'
+  ...
+# Subtest: AI-created and applied changes require a successful garden refresh before showing completion
+ok 72 - AI-created and applied changes require a successful garden refresh before showing completion
+  ---
+  duration_ms: 0.084
+  type: 'test'
+  ...
+# Subtest: topic discovery shares the white AI output surface and standard AI error presentation
+ok 73 - topic discovery shares the white AI output surface and standard AI error presentation
+  ---
+  duration_ms: 0.071291
+  type: 'test'
+  ...
+1..73
+# tests 73
+# suites 0
+# pass 73
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 309.6495

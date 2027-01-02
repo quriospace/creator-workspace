@@ -1,0 +1,24 @@
+{
+  "taskId": "d5b31970-5647-41ad-9a7f-fa9e60ed0c1b",
+  "parentTaskId": "594e9830-16b9-4879-92e2-ee06b7842b18",
+  "source": "platform-validation",
+  "name": "packages: @creator-workspace/capability-identity / unit-tests",
+  "status": "passed",
+  "startedAt": "2027-01-02T18:00:08.714Z",
+  "completedAt": "2027-01-02T18:00:08.949Z",
+  "outputs": [
+    {
+      "stream": "stdout",
+      "path": "tasks/d5b31970-5647-41ad-9a7f-fa9e60ed-cfcb382e/stdout.log"
+    }
+  ],
+  "details": {
+    "name": "packages: @creator-workspace/capability-identity / unit-tests",
+    "scope": "packages",
+    "workspaceId": "creator-workspace",
+    "ownerId": "@creator-workspace/capability-identity",
+    "ownerPath": "packages/capabilities/identity",
+    "checkId": "unit-tests"
+  },
+  "durationMs": 235
+}
