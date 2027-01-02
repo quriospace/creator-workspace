@@ -38,9 +38,10 @@ test("serves the inspector and discovers both output layouts on loopback", async
     assert.match(viewer.url, /^http:\/\/127\.0\.0\.1:/);
     const page = await fetch(viewer.url);
     assert.equal(page.status, 200);
-    assert.match(await page.text(), /Creator Workspace Inspector/);
-    assert.doesNotMatch(await page.text(), /setInterval\\(refresh/);
-    assert.match(await page.text(), /Refresh/);
+    const pageHtml = await page.text();
+    assert.match(pageHtml, /Creator Workspace Inspector/);
+    assert.equal(pageHtml.includes("setInterval(refresh"), false);
+    assert.match(pageHtml, /Refresh/);
     const listing = await fetch(viewer.url + "api/runs").then(response => response.json());
     assert.equal(listing.runs.length, 1);
     assert.equal(listing.runs[0].id, runId);
