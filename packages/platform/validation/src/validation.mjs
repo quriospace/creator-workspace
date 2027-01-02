@@ -14,6 +14,11 @@ const PHASES = new Set(["pre", "live"]);
 const SAFE_ENVIRONMENT = ["PATH", "HOME", "TMPDIR", "NODE_ENV", "CI", "GITHUB_ACTIONS"];
 const PLAN_OWNERS = new WeakMap();
 
+function hasScript(scripts, name) {
+  return Boolean(scripts && typeof scripts === "object" && !Array.isArray(scripts) &&
+    Object.hasOwn(scripts, name) && typeof scripts[name] === "string" && scripts[name].trim());
+}
+
 function ownerKey(scope, workspaceId, ownerPath) {
   return workspaceId + ":" + scope + ":" + ownerPath;
 }
@@ -36,18 +41,25 @@ export function parseValidationChecks(manifest, relative = "package.json") {
       throw new Error(relative + ": creatorWorkspaceValidation.checks must be an array when provided.");
     }
   }
+  const scripts = manifest.scripts;
+  if (scripts !== undefined && (!scripts || typeof scripts !== "object" || Array.isArray(scripts))) {
+    throw new Error(relative + ": scripts must be an object.");
+  }
   const checks = [...(declared?.checks || [])];
   if (checks.some(check => check?.id === "unit-tests" || check?.script === "test")) {
     throw new Error(relative + ": unit-tests is reserved for the inferred scripts.test check and cannot be declared.");
   }
-  if (manifest.scripts?.test) {
+  if (scripts && Object.hasOwn(scripts, "test")) {
+    if (!hasScript(scripts, "test")) {
+      throw new Error(relative + ": scripts.test must be a non-empty string.");
+    }
     checks.unshift({ id: "unit-tests", script: "test", required: true });
   }
   const ids = new Set();
   return Object.freeze(checks.map((check, index) => {
     if (!check || typeof check !== "object" || Array.isArray(check) ||
       typeof check.id !== "string" || !ID.test(check.id) || ids.has(check.id) ||
-      typeof check.script !== "string" || !check.script.trim() || !manifest.scripts?.[check.script] ||
+      typeof check.script !== "string" || !check.script.trim() || !hasScript(scripts, check.script) ||
       typeof check.required !== "boolean" ||
       Object.keys(check).some(key => !["id", "script", "required", "tags"].includes(key)) ||
       (check.tags !== undefined && (!Array.isArray(check.tags) || !check.tags.every(tag => typeof tag === "string" && ID.test(tag)) || new Set(check.tags).size !== check.tags.length))) {

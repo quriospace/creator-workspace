@@ -286,3 +286,25 @@ test("attached subprocess managers append into the parent run and leave finaliza
     await rm(workspaceRoot, { recursive: true, force: true });
   }
 });
+
+test("diagnostics verification supports the owning active run before finalization", async () => {
+  const workspaceRoot = await mkdtemp(path.join(os.tmpdir(), "cw-observability-active-"));
+  const run = await createPlatformObservability({
+    workspaceRoot,
+    outputDirectory: ".output",
+    command: "command lifecycle",
+    runId: "active-run-123"
+  });
+  try {
+    const active = await verifyDiagnostics(path.join(workspaceRoot, ".output"), {
+      allowActiveRunId: run.runId
+    });
+    assert.equal(active.runCount, 1);
+    assert.equal(await run.finalize({ status: "success" }), true);
+    const finalized = await verifyDiagnostics(path.join(workspaceRoot, ".output"));
+    assert.equal(finalized.runCount, 1);
+  } finally {
+    await run.close();
+    await rm(workspaceRoot, { recursive: true, force: true });
+  }
+});

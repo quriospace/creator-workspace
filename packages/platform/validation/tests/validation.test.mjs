@@ -20,6 +20,16 @@ test("scripts.test is inferred without a validation declaration", () => {
   assert.throws(() => parseValidationChecks({
     creatorWorkspaceValidation: { checks: {} }
   }), /checks must be an array/);
+  for (const scripts of [null, false, [], "invalid"]) {
+    assert.throws(() => parseValidationChecks({ scripts }), /scripts must be an object/);
+  }
+  for (const script of [null, false, "", "   ", {}]) {
+    assert.throws(() => parseValidationChecks({ scripts: { test: script } }), /scripts.test must be a non-empty string/);
+    assert.throws(() => parseValidationChecks({
+      scripts: { verify: script },
+      creatorWorkspaceValidation: { checks: [{ id: "verify", script: "verify", required: true }] }
+    }), /invalid validation check/);
+  }
   assert.throws(() => parseValidationChecks({
     creatorWorkspaceValidation: { check: [] }
   }), /unsupported creatorWorkspaceValidation properties: "check"; only checks is supported/);

@@ -137,6 +137,9 @@ workspace, package, and application roots, plus application `.wrangler/` and
 `.creator-workspace/` metadata and captured command artifacts. Application roots are discovered
 from workspace configuration. It preserves source files, configuration, and `node_modules/`.
 
-The run manifest records the prepare/execute result before post-run diagnostics verification. The
-overall CLI exit status also includes diagnostics verification; a diagnostics failure can therefore
-fail the command after a successful execution manifest has been finalized.
+The command lifecycle validates the underlying CW result before writing its canonical result
+envelope; missing, unreadable, malformed, statusless or unsupported results fail the execute task.
+Diagnostics verification is a task in the same prepare/execute/diagnostics sequence and runs before
+the owning observability manager finalizes. Its outcome is recorded in task events and contributes
+to the final run manifest and CLI exit status. The verifier permits the one owning run to remain
+active while checking its files and event stream; the manager then performs the single finalization.

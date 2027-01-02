@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import path from "node:path";
 import { appendFile, readFile, writeFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import { createRestrictedSubprocessEnvironment } from "./subprocess-environment.mjs";
@@ -137,6 +138,8 @@ export async function runCommandLifecycle({
   commandText, cwd, environment, outputDirectory, execute = spawnSync,
   write = (stream, value) => stream.write(value), stdout = process.stdout, stderr = process.stderr
 }) {
+  if (!environment.CW_RESULT_FILE) throw new Error("CW command result file is required.");
+  const resultFile = path.resolve(cwd, environment.CW_RESULT_FILE);
   const cliPath = fileURLToPath(new URL("../bin/cw.mjs", import.meta.url));
   const restrictedEnvironment = createRestrictedSubprocessEnvironment(environment);
   const manager = await createPlatformObservability({
@@ -148,6 +151,23 @@ export async function runCommandLifecycle({
   });
   const preparationFailed = records =>
     records.find(record => record.id === "prepare")?.status !== "passed";
+  let underlyingResult = null;
+  let resultError = null;
+  const validateUnderlyingResult = async () => {
+    try {
+      const data = JSON.parse(await readFile(resultFile, "utf8"));
+      if (!data || typeof data !== "object" || Array.isArray(data) ||
+          !Object.hasOwn(data, "status") || !["success", "failure"].includes(data.status)) {
+        throw new Error("Underlying CW command result must be an object with status success or failure.");
+      }
+      underlyingResult = data;
+      if (data.status !== "success") throw new Error("Underlying CW command reported failure.");
+    } catch (error) {
+      resultError = error?.message || String(error);
+      throw error;
+    }
+  };
+
   let result;
   try {
     result = await runSteps({
@@ -181,9 +201,23 @@ export async function runCommandLifecycle({
             CW_RUN_PATH: manager.runPath,
             CW_PARENT_TASK_ID: manager.runId
           },
+          validate: validateUnderlyingResult,
           skipIf: preparationFailed,
           skipStatus: "blocked",
           captureOutput: false
+        },
+        {
+          id: "diagnostics",
+          label: "Verify command diagnostics",
+          command: process.execPath,
+          args: [
+            cliPath, "diagnostics", "verify", "--directory",
+            outputDirectory || environment.CW_OUTPUT_DIR || ".output",
+            "--allow-active-run", manager.runId
+          ],
+          environment: restrictedEnvironment,
+          skipIf: preparationFailed,
+          skipStatus: "skipped"
         }
       ]
     });
@@ -198,50 +232,31 @@ export async function runCommandLifecycle({
     prepare: stepStatus("prepare") === "passed" ? "success" : "failure",
     execute: stepStatus("execute") === "passed" ? "success" :
       stepStatus("execute") === "failed" ? "failure" : "skipped",
-    diagnostics: "skipped"
+    diagnostics: stepStatus("diagnostics") === "passed" ? "success" :
+      stepStatus("diagnostics") === "failed" ? "failure" : "skipped"
   };
-
-  if (outcomes.execute === "success" && environment.CW_RESULT_FILE) {
-    let data = null;
-    try { data = JSON.parse(await readFile(environment.CW_RESULT_FILE, "utf8")); } catch {}
-    const urls = deploymentUrls(data);
-    const resultStatus = data?.status === "failure" ? "failure" : "success";
-    const summary = [
-      commandText + " completed with status " + resultStatus + ".",
-      ...(data?.scope && data?.counts ? [
-        "Validation: " + (data.counts.passed || 0) + " passed, " +
-        (data.counts.failed || 0) + " failed, " + (data.counts.blocked || 0) +
-        " blocked, " + (data.counts.skipped || 0) + " skipped."
-      ] : []),
-      ...urls.map(url => "Deployment URL: " + url)
-    ];
-    await writeFile(environment.CW_RESULT_FILE, JSON.stringify({
-      schemaVersion: 1, command: commandText, status: resultStatus, summary, data
-    }, null, 2) + "\n", { mode: 0o600 });
-    if (resultStatus === "failure") outcomes.execute = "failure";
-  }
-
-  await manager.finalize({
-    status: outcomes.prepare === "success" && outcomes.execute === "success" ? "success" : "failure"
-  });
+  const status = Object.values(outcomes).some(value => value === "failure") ? "failure" : "success";
+  const urls = deploymentUrls(underlyingResult);
+  const summary = [
+    commandText + " completed with status " + status + ".",
+    ...(underlyingResult?.scope && underlyingResult?.counts ? [
+      "Validation: " + (underlyingResult.counts.passed || 0) + " passed, " +
+      (underlyingResult.counts.failed || 0) + " failed, " + (underlyingResult.counts.blocked || 0) +
+      " blocked, " + (underlyingResult.counts.skipped || 0) + " skipped."
+    ] : []),
+    ...urls.map(url => "Deployment URL: " + url)
+  ];
+  const envelope = {
+    schemaVersion: 1,
+    command: commandText,
+    status,
+    summary,
+    data: underlyingResult,
+    ...(resultError ? { resultError } : {})
+  };
+  await writeFile(resultFile, JSON.stringify(envelope, null, 2) + "\n", { mode: 0o600 });
+  const finalized = await manager.finalize({ status, result: envelope });
   await manager.close();
-
-  if (outcomes.prepare === "success") {
-    const diagnostics = await execute(
-      process.execPath,
-      [cliPath, "diagnostics", "verify", "--directory", outputDirectory || ".output"],
-      {
-        cwd,
-        env: restrictedEnvironment,
-        encoding: "utf8",
-        maxBuffer: 32 * 1024 * 1024,
-        shell: false
-      }
-    );
-    if (diagnostics.stdout) write(stdout, diagnostics.stdout);
-    if (diagnostics.stderr) write(stderr, diagnostics.stderr);
-    outcomes.diagnostics = diagnostics.status === 0 && !diagnostics.error ? "success" : "failure";
-  }
 
   if (environment.GITHUB_OUTPUT) {
     await appendFile(environment.GITHUB_OUTPUT,
@@ -249,7 +264,7 @@ export async function runCommandLifecycle({
       "execute-outcome=" + outcomes.execute + "\n" +
       "diagnostics-outcome=" + outcomes.diagnostics + "\n");
   }
-  if (Object.values(outcomes).some(value => value === "failure")) process.exitCode = 1;
+  if (status === "failure" || !finalized || manager.storageErrors.length) process.exitCode = 1;
   return outcomes;
 }
 

@@ -562,8 +562,12 @@ test("preparation and diagnostics subprocesses receive only the explicit runtime
       cwd: directory,
       environment,
       outputDirectory: ".output",
-      execute(command, args, options) {
+      async execute(command, args, options) {
         invocations.push({ command, args, environment: options.env });
+        if (args[1] === "command" && args[2] === "execute") {
+          await mkdir(path.dirname(options.env.CW_RESULT_FILE), { recursive: true });
+          await writeFile(options.env.CW_RESULT_FILE, JSON.stringify({ status: "success" }));
+        }
         return { status: 0, error: undefined };
       }
     });
@@ -578,7 +582,7 @@ test("preparation and diagnostics subprocesses receive only the explicit runtime
     assert.equal(invocations[1].environment.CLOUDFLARE_API_TOKEN, "environment-file-cloudflare-secret");
     assert.equal(invocations[1].environment.CUSTOM_ENV_FILE_SECRET, "environment-file-custom-secret");
     assert.equal(invocations[2].environment.CW_RESULT_FILE, undefined);
-    assert.match(invocations[2].args.join(" "), /diagnostics verify --directory \.output/);
+    assert.match(invocations[2].args.join(" "), /diagnostics verify --directory \.output --allow-active-run/);
     assert.match(await readFile(outputFile, "utf8"), /diagnostics-outcome=success/);
   } finally {
     process.exitCode = previous;
@@ -647,6 +651,7 @@ test("command lifecycle uses the platform orchestration sequence runner", async 
         PATH: process.env.PATH,
         HOME: process.env.HOME,
         GITHUB_OUTPUT: outputFile,
+        CW_RESULT_FILE: path.join(workspaceRoot, ".output", "result.json"),
         CLOUDFLARE_API_TOKEN: "test-secret-token"
       },
       stdout,
@@ -687,6 +692,88 @@ test("command lifecycle uses the platform orchestration sequence runner", async 
     assert.match(printed, /command-lifecycle: FAILURE/);
     assert.match(await readFile(outputFile, "utf8"), /execute-outcome=failure/);
     assert.equal(process.exitCode, 1);
+  } finally {
+    process.exitCode = previousExitCode;
+    await rm(workspaceRoot, { recursive: true, force: true });
+  }
+});
+
+test("command lifecycle fails closed when the underlying CW result is missing or unsupported", async () => {
+  const previousExitCode = process.exitCode;
+  for (const scenario of ["missing", "unsupported"]) {
+    const workspaceRoot = await mkdtemp(path.join(tmpdir(), "cw-command-invalid-result-"));
+    const resultFile = path.join(workspaceRoot, ".output", "result.json");
+    try {
+      process.exitCode = previousExitCode;
+      const outcomes = await runCommandLifecycle({
+        commandText: "cw validate packages",
+        cwd: workspaceRoot,
+        outputDirectory: ".output",
+        environment: { PATH: process.env.PATH, HOME: process.env.HOME, CW_RESULT_FILE: resultFile },
+        write() {},
+        stdout: {},
+        stderr: {},
+        async execute(command, args, options) {
+          if (args[1] === "command" && args[2] === "execute" && scenario === "unsupported") {
+            await mkdir(path.dirname(options.env.CW_RESULT_FILE), { recursive: true });
+            await writeFile(options.env.CW_RESULT_FILE, JSON.stringify({ status: "passed" }));
+          }
+          return { status: 0, signal: null, stdout: "", stderr: "" };
+        }
+      });
+      assert.equal(outcomes.execute, "failure");
+      const envelope = JSON.parse(await readFile(resultFile, "utf8"));
+      assert.equal(envelope.status, "failure");
+      assert.match(envelope.resultError, scenario === "missing" ? /ENOENT/ : /status success or failure/);
+      const [runId] = await readdir(path.join(workspaceRoot, ".output", "runs"));
+      const runPath = path.join(workspaceRoot, ".output", "runs", runId);
+      const manifest = JSON.parse(await readFile(path.join(runPath, "manifest.json"), "utf8"));
+      assert.equal(manifest.status, "failure");
+      const events = await readFile(path.join(runPath, "events.jsonl"), "utf8");
+      assert.match(events, /task\.failed/);
+    } finally {
+      process.exitCode = previousExitCode;
+      await rm(workspaceRoot, { recursive: true, force: true });
+    }
+  }
+});
+
+test("diagnostics failure is recorded in the lifecycle task events and final run status", async () => {
+  const workspaceRoot = await mkdtemp(path.join(tmpdir(), "cw-command-diagnostics-failure-"));
+  const resultFile = path.join(workspaceRoot, ".output", "result.json");
+  const previousExitCode = process.exitCode;
+  try {
+    process.exitCode = previousExitCode;
+    const outcomes = await runCommandLifecycle({
+      commandText: "cw validate packages",
+      cwd: workspaceRoot,
+      outputDirectory: ".output",
+      environment: { PATH: process.env.PATH, HOME: process.env.HOME, CW_RESULT_FILE: resultFile },
+      write() {},
+      stdout: {},
+      stderr: {},
+      async execute(command, args, options) {
+        if (args[1] === "command" && args[2] === "execute") {
+          await mkdir(path.dirname(options.env.CW_RESULT_FILE), { recursive: true });
+          await writeFile(options.env.CW_RESULT_FILE, JSON.stringify({ status: "success" }));
+          return { status: 0, signal: null, stdout: "", stderr: "" };
+        }
+        if (args[1] === "diagnostics") {
+          return { status: 1, signal: null, stdout: "", stderr: "diagnostics failed" };
+        }
+        return { status: 0, signal: null, stdout: "", stderr: "" };
+      }
+    });
+    assert.deepEqual(outcomes, { prepare: "success", execute: "success", diagnostics: "failure" });
+    const envelope = JSON.parse(await readFile(resultFile, "utf8"));
+    assert.equal(envelope.status, "failure");
+    const [runId] = await readdir(path.join(workspaceRoot, ".output", "runs"));
+    const runPath = path.join(workspaceRoot, ".output", "runs", runId);
+    const manifest = JSON.parse(await readFile(path.join(runPath, "manifest.json"), "utf8"));
+    assert.equal(manifest.status, "failure");
+    const events = await readFile(path.join(runPath, "events.jsonl"), "utf8");
+    assert.match(events, /Verify command diagnostics/);
+    assert.match(events, /task\.failed/);
   } finally {
     process.exitCode = previousExitCode;
     await rm(workspaceRoot, { recursive: true, force: true });

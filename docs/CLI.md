@@ -177,7 +177,7 @@ The GitHub command adapter uses an explicit environment allowlist for preparatio
 
 ## Optional run output
 
-CLI commands persist a complete run under `.output/runs/` by default. Pass the global `--output-dir <path>` or set `CW_OUTPUT_DIR` to select another location. The `diagnostics verify` command reads an existing capture directory and is not captured into that directory. When enabled, storage failures are command failures. Captured events, results and stdout/stderr are redacted; treat them as operational data and review before sharing.
+CLI commands persist a complete run under `.output/runs/` by default. Pass the global `--output-dir <path>` or set `CW_OUTPUT_DIR` to select another location. The `diagnostics verify` command reads an existing capture directory and is not captured into that directory. The command lifecycle uses `--allow-active-run` to verify its own run before the owning manager performs finalization; all other runs must already have valid terminal manifests and events. When enabled, storage failures are command failures. Captured events, results and stdout/stderr are redacted; treat them as operational data and review before sharing.
 
 ## Project commands
 

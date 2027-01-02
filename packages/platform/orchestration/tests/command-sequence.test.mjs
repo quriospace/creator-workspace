@@ -10,15 +10,17 @@ test("command sequence publishes parent-child task events and delegates output c
   events.subscribe(event => received.push(event));
   const stdout = {}, stderr = {};
   let printed = "";
+  let stepParentTaskId;
   const result = await runSteps({
     name: "deploy",
     events,
     steps: [{ id: "build", label: "Build application", command: "node" }],
     stdout, stderr,
     write(stream, value) { if (stream === stdout) printed += value; },
-    execute: () => ({
-      status: 0, signal: null, stdout: "build output\n", stderr: ""
-    })
+    execute: (command, args, options) => {
+      stepParentTaskId = options.env.CW_PARENT_TASK_ID;
+      return { status: 0, signal: null, stdout: "build output\n", stderr: "" };
+    }
   });
   assert.equal(result.success, true);
   assert.equal(result.summary.steps[0].status, "passed");
@@ -27,6 +29,7 @@ test("command sequence publishes parent-child task events and delegates output c
   const starts = received.filter(event => event.type === "task.started");
   assert.equal(starts.length, 2);
   assert.equal(starts[1].parentTaskId, starts[0].taskId);
+  assert.equal(stepParentTaskId, starts[1].taskId);
   assert.ok(received.some(event => event.type === "task.output" && event.data.chunk === "build output\n"));
   assert.equal(received.at(-1).type, "task.completed");
 });

@@ -77,7 +77,10 @@ export async function runSteps({
       }
 
       write(stdout, "[RUN] " + record.label + "\n");
-      const stepEnvironment = step.environment || environment;
+      const stepEnvironment = {
+        ...(step.environment || environment),
+        CW_PARENT_TASK_ID: task.taskId
+      };
       try {
         const result = await execute(step.command, step.args || [], {
           cwd: workspaceRoot,
@@ -92,6 +95,7 @@ export async function runSteps({
           if (out) await task.output("stdout", out);
           if (err) await task.output("stderr", err);
         }
+        if (typeof step.validate === "function") await step.validate({ result, record, records });
         const diagnostic = diagnosticFor(result);
         record.status = diagnostic ? "failed" : "passed";
         record.exitCode = result.status ?? null;
