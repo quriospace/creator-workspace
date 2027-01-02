@@ -799,7 +799,7 @@ test("failed orchestration diagnostics and failure tails are redacted in CLI and
     const failedStep = envelope.lifecycle.steps.find(step => step.id === "execute");
     assert.match(failedStep.diagnostic, /ENOENT/);
     assert.match(failedStep.diagnostic, /Process exited with status 1/);
-    assert.match(failedStep.failureTail, /\\[redacted\\]/);
+    assert.match(failedStep.failureTail, /\[redacted\]/);
     assert.doesNotMatch(JSON.stringify(envelope), new RegExp(secret));
   } finally {
     process.exitCode = previousExitCode;
