@@ -20,6 +20,7 @@ async function cleanupApplication(root, id) {
   await writeFile(path.join(root, "package.json"), JSON.stringify({
     name: "@example/" + id,
     version: "1.0.0",
+    dependencies: { "@example/deployment": "1.0.0" },
     creatorWorkspaceApp: {
       contractVersion: 2,
       id,
@@ -210,8 +211,12 @@ test("cleanup rejects symlinked application roots and their parents", async () =
       await mkdir(path.join(appRoot, "example", "dist"), { recursive: true });
       const artifact = path.join(appRoot, "example", "dist", "generated.txt");
       await writeFile(artifact, "keep");
-      if (parentLink) await symlink(external, path.join(root, "packages"), "dir");
-      else await symlink(external, path.join(root, "packages", "apps"), "dir");
+      if (parentLink) {
+        await symlink(external, path.join(root, "packages"), "dir");
+      } else {
+        await mkdir(path.join(root, "packages"), { recursive: true });
+        await symlink(external, path.join(root, "packages", "apps"), "dir");
+      }
       await assert.rejects(cleanApplicationArtifacts(root), /symbolic-link component/);
       assert.equal(await readFile(artifact, "utf8"), "keep");
     } finally {

@@ -310,6 +310,6 @@ test("CW and npm adapters use parallel family names and flat action layouts", as
   assert.deepEqual((await readdir(path.join(root, ".github/actions/resolve-command"))).sort(), ["action.yml", "cw.mjs", "index.mjs", "npm.mjs"]);
   assert.deepEqual((await readdir(path.join(root, ".github/actions/run-command"))).sort(), ["action.yml", "cw.mjs", "index.mjs", "npm.mjs"]);
   assert.deepEqual(resolveNpmCommand("npm run validate"), { commandType: "npm", command: "validate" });
-  assert.match(npmWorkflow(), /command-type: npm/);
+  assert.match(workflow() + npmWorkflow(), /command-type:.*needs.resolve.outputs/);
   assert.doesNotMatch(workflow() + npmWorkflow() + entry(), /npm-script/);
 });

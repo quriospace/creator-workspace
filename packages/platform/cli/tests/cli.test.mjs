@@ -634,6 +634,28 @@ test("cw clean delegates generated-artifact cleanup to platform workspaces", asy
   try {
     const appRoot = path.join(workspaceRoot, "packages", "apps", "example");
     await mkdir(path.join(appRoot, "dist"), { recursive: true });
+    await writeFile(path.join(workspaceRoot, "package.json"), JSON.stringify({
+      name: "cleanup-workspace", version: "1.0.0",
+      creatorWorkspace: { contractVersion: 1, workspaces: [], applications: { roots: ["packages/apps"] } }
+    }));
+    await writeFile(path.join(appRoot, "package.json"), JSON.stringify({
+      name: "@example/example", version: "1.0.0",
+      dependencies: { "@example/deployment": "1.0.0" },
+      creatorWorkspaceApp: {
+        contractVersion: 2,
+        id: "example",
+        artifact: { directory: "dist", entry: "index.html" },
+        build: { command: "node", args: ["-e", "process.exit(0)"] },
+        tests: { live: { preview: "./tests/live.mjs", production: "./tests/live.mjs" } },
+        deployment: {
+          provider: "@example/deployment",
+          profiles: {
+            preview: { configFile: "./wrangler.preview.jsonc" },
+            production: { configFile: "./wrangler.jsonc" }
+          }
+        }
+      }
+    }));
     await writeFile(path.join(appRoot, "dist", "index.html"), "generated");
     await mkdir(path.join(workspaceRoot, ".output", "runs", "run-1"), { recursive: true });
     await writeFile(path.join(workspaceRoot, ".output", "runs", "run-1", "manifest.json"), "{}");

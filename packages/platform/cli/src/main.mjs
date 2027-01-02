@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { appendFile, readFile, rm, writeFile } from "node:fs/promises";
+import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { createRestrictedSubprocessEnvironment } from "./subprocess-environment.mjs";
 import { fileURLToPath } from "node:url";
