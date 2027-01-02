@@ -35,7 +35,6 @@ runs:
     - id: report
       shell: bash
       env:
-        REPORT_FILE: ${{ inputs.report-file }}
         SHA: ${{ inputs.sha }}
         WORKFLOW_RUN_URL: ${{ inputs.workflow-run-url }}
         COMMAND_TEXT: ${{ inputs.command }}

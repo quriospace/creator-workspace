@@ -53,8 +53,8 @@ test("event renderer redacts live output with the observability redaction policy
       data: { stream: "stdout", chunk: "Bearer live-secret-token token=live-secret-token\n" }
     }, false, redactor);
     assert.doesNotMatch(printed, /live-secret-token/);
-    assert.match(printed, /Bearer \\[redacted\\]/);
-    assert.match(printed, /token=\\[redacted\\]/);
+    assert.match(printed, /Bearer \[redacted\]/);
+    assert.match(printed, /token=\[redacted\]/);
   } finally {
     process.stdout.write = originalWrite;
   }
