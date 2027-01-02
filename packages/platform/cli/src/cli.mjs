@@ -17,7 +17,7 @@ const COMMANDS = Object.freeze({
   },
   diagnostics: {
     modes: {
-      verify: { flags: [], values: ["directory", "report", "allow-active-run"] }
+      verify: { flags: [], values: ["directory", "report"] }
     }
   },
   workspaces: {

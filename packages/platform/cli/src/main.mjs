@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { appendFile, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { appendFile, readFile, writeFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import { createRestrictedSubprocessEnvironment } from "./subprocess-environment.mjs";
 import { fileURLToPath } from "node:url";
@@ -19,32 +19,10 @@ import {
   output, outputValidationSummary, relative, safeMessage, writeResult, renderPlatformEvent
 } from "./runtime.mjs";
 import { createOperationResult } from "@creator-workspace/platform-contracts";
-import { createPlatformEventBus, createPlatformTask } from "@creator-workspace/platform-foundation";
+import { createPlatformEventBus } from "@creator-workspace/platform-foundation";
 import { createPlatformObservability, createPlatformRedactor } from "@creator-workspace/platform-observability";
 import { appendOperationEvent } from "./operation-journal.mjs";
-import { runSteps } from "@creator-workspace/platform-orchestration";
 
-
-function deploymentUrls(result) {
-  const candidates = [
-    result?.deployment?.url,
-    result?.data?.deployment?.url,
-    ...(Array.isArray(result?.results)
-      ? result.results
-        .filter(item => item?.operation === "deploy")
-        .map(item => item?.result?.data?.deployment?.url || item?.result?.deployment?.url)
-      : [])
-  ];
-  const urls = new Set();
-  for (const candidate of candidates) {
-    if (typeof candidate !== "string") continue;
-    try {
-      const url = new URL(candidate);
-      if (url.protocol === "https:" && !url.username && !url.password) urls.add(url.href);
-    } catch {}
-  }
-  return [...urls];
-}
 
 function shouldLoadEnvironment(parsed, baseEnvironment) {
   if (parsed.options["env-file"] || parsed.options["env-file-if-present"] || baseEnvironment.CW_ENV_FILE) {
@@ -134,142 +112,110 @@ async function prepareCommand({ parsed, workspaceRoot }) {
 }
 
 
-export async function runCommandLifecycle({
-  commandText, cwd, environment, outputDirectory, execute = spawnSync,
-  write = (stream, value) => stream.write(value), stdout = process.stdout, stderr = process.stderr
-}) {
-  if (!environment.CW_RESULT_FILE) throw new Error("CW command result file is required.");
-  const resultFile = path.resolve(cwd, environment.CW_RESULT_FILE);
+export async function runCommandLifecycle({ commandText, cwd, environment, outputDirectory, execute = spawnSync }) {
   const cliPath = fileURLToPath(new URL("../bin/cw.mjs", import.meta.url));
   const restrictedEnvironment = createRestrictedSubprocessEnvironment(environment);
-  const manager = await createPlatformObservability({
-    workspaceRoot: cwd,
-    outputDirectory: outputDirectory || environment.CW_OUTPUT_DIR || ".output",
-    command: commandText,
-    environment,
-    metadata: { lifecycle: "prepare-execute-diagnostics" }
-  });
-  const preparationFailed = records =>
-    records.find(record => record.id === "prepare")?.status !== "passed";
-  let underlyingResult = null;
-  let resultError = null;
-  const validateUnderlyingResult = async () => {
+  const invoke = (args, env = restrictedEnvironment) => {
     try {
-      const data = JSON.parse(await readFile(resultFile, "utf8"));
-      if (!data || typeof data !== "object" || Array.isArray(data) ||
-          !Object.hasOwn(data, "status") || !["success", "failure"].includes(data.status)) {
-        throw new Error("Underlying CW command result must be an object with status success or failure.");
-      }
-      underlyingResult = data;
-      if (data.status !== "success") throw new Error("Underlying CW command reported failure.");
+      const result = execute(process.execPath, [cliPath, ...args], {
+        cwd,
+        env,
+        stdio: "inherit"
+      });
+      if (result.error) throw result.error;
+      return result.status === 0 ? "success" : "failure";
     } catch (error) {
-      resultError = error?.message || String(error);
-      throw error;
+      process.stderr.write("[cw] " + safeMessage(error) + "\n");
+      return "failure";
     }
   };
-
-  let result;
-  try {
-    result = await runSteps({
-      name: "command-lifecycle",
-      workspaceRoot: cwd,
-      environment,
-      events: manager.events,
-      taskId: manager.runId,
-      execute,
-      write,
-      stdout,
-      stderr,
-      continueOnError: true,
-      steps: [
-        {
-          id: "prepare",
-          label: "Prepare requested CW command",
-          command: process.execPath,
-          args: [cliPath, "command", "prepare", "--text", commandText],
-          environment: restrictedEnvironment
-        },
-        {
-          id: "execute",
-          label: "Execute requested CW command",
-          command: process.execPath,
-          args: [cliPath, "command", "execute", "--text", commandText],
-          environment: {
-            ...environment,
-            CW_OUTPUT_DIR: environment.CW_OUTPUT_DIR || outputDirectory || ".output",
-            CW_RUN_ID: manager.runId,
-            CW_RUN_PATH: manager.runPath,
-            CW_PARENT_TASK_ID: manager.runId
-          },
-          validate: validateUnderlyingResult,
-          skipIf: preparationFailed,
-          skipStatus: "blocked",
-          captureOutput: false
-        },
-        {
-          id: "diagnostics",
-          label: "Verify command diagnostics",
-          command: process.execPath,
-          args: [
-            cliPath, "diagnostics", "verify", "--directory",
-            outputDirectory || environment.CW_OUTPUT_DIR || ".output",
-            "--allow-active-run", manager.runId
-          ],
-          environment: restrictedEnvironment,
-          skipIf: preparationFailed,
-          skipStatus: "skipped"
-        }
-      ]
-    });
-  } catch (error) {
-    await manager.finalize({ status: "failure", error });
-    await manager.close();
-    throw error;
+  const outcomes = { prepare: "failure", execute: "skipped", diagnostics: "skipped" };
+  if (environment.CW_RESULT_FILE) {
+    await rm(path.resolve(cwd, environment.CW_RESULT_FILE), { force: true });
+  }
+  outcomes.prepare = invoke(["command", "prepare", "--text", commandText]);
+  if (outcomes.prepare === "success") {
+    const executionEnvironment = {
+      ...environment,
+      CW_OUTPUT_DIR: environment.CW_OUTPUT_DIR || outputDirectory
+    };
+    outcomes.execute = invoke(["command", "execute", "--text", commandText], executionEnvironment);
+    const diagnosticsArgs = ["diagnostics", "verify", "--directory", outputDirectory];
+    if (environment.CW_DIAGNOSTICS_REPORT) {
+      diagnosticsArgs.push("--report", environment.CW_DIAGNOSTICS_REPORT);
+    }
+    outcomes.diagnostics = invoke(diagnosticsArgs);
   }
 
-  const stepStatus = id => result.summary.steps.find(step => step.id === id)?.status;
-  const outcomes = {
-    prepare: stepStatus("prepare") === "passed" ? "success" : "failure",
-    execute: stepStatus("execute") === "passed" ? "success" :
-      stepStatus("execute") === "failed" ? "failure" : "skipped",
-    diagnostics: stepStatus("diagnostics") === "passed" ? "success" :
-      stepStatus("diagnostics") === "failed" ? "failure" : "skipped"
-  };
-  const status = Object.values(outcomes).some(value => value === "failure") ? "failure" : "success";
-  const urls = deploymentUrls(underlyingResult);
+  let data = null;
+  let resultError = null;
+  if (environment.CW_RESULT_FILE) {
+    try {
+      data = JSON.parse(await readFile(environment.CW_RESULT_FILE, "utf8"));
+      if (!data || typeof data !== "object" || Array.isArray(data) ||
+          !["success", "failure"].includes(data.status)) {
+        throw new Error("Command result must be an object with a success or failure status.");
+      }
+      if (data.status === "failure") outcomes.execute = "failure";
+    } catch (error) {
+      data = null;
+      resultError = "Command result is missing or invalid: " + safeMessage(error);
+      outcomes.execute = "failure";
+    }
+  } else if (outcomes.execute === "success") {
+    resultError = "Command result file was not configured.";
+    outcomes.execute = "failure";
+  }
+
+  const deploymentCandidates = [
+    data?.deployment?.url,
+    data?.data?.deployment?.url,
+    ...(Array.isArray(data?.results)
+      ? data.results
+        .filter(item => item?.operation === "deploy")
+        .map(item => item?.result?.data?.deployment?.url || item?.result?.deployment?.url)
+      : [])
+  ];
+  const urls = new Set();
+  for (const candidate of deploymentCandidates) {
+    if (typeof candidate !== "string") continue;
+    try {
+      const url = new URL(candidate);
+      if (url.protocol === "https:" && !url.username && !url.password) urls.add(url.href);
+    } catch {}
+  }
+  const status = outcomes.prepare === "success" && outcomes.execute === "success"
+    ? "success"
+    : "failure";
   const summary = [
     commandText + " completed with status " + status + ".",
-    ...(underlyingResult?.scope && underlyingResult?.counts ? [
-      "Validation: " + (underlyingResult.counts.passed || 0) + " passed, " +
-      (underlyingResult.counts.failed || 0) + " failed, " + (underlyingResult.counts.blocked || 0) +
-      " blocked, " + (underlyingResult.counts.skipped || 0) + " skipped."
+    ...(resultError ? [resultError] : []),
+    ...(data?.scope && data?.counts ? [
+      "Validation: " + (data.counts.passed || 0) + " passed, " +
+      (data.counts.failed || 0) + " failed, " + (data.counts.blocked || 0) +
+      " blocked, " + (data.counts.skipped || 0) + " skipped."
     ] : []),
-    ...urls.map(url => "Deployment URL: " + url)
+    ...[...urls].map(url => "Deployment URL: " + url)
   ];
-  const envelope = {
-    schemaVersion: 1,
-    command: commandText,
-    status,
-    summary,
-    data: underlyingResult,
-    ...(resultError ? { resultError } : {})
-  };
-  await writeFile(resultFile, JSON.stringify(envelope, null, 2) + "\n", { mode: 0o600 });
-  const finalized = await manager.finalize({ status, result: envelope });
-  await manager.close();
-
-  if (environment.GITHUB_OUTPUT) {
-    await appendFile(environment.GITHUB_OUTPUT,
-      "prepare-outcome=" + outcomes.prepare + "\n" +
-      "execute-outcome=" + outcomes.execute + "\n" +
-      "diagnostics-outcome=" + outcomes.diagnostics + "\n");
+  if (environment.CW_RESULT_FILE) {
+    const result = {
+      schemaVersion: 1,
+      command: commandText,
+      status,
+      summary,
+      data: data || (resultError ? { status: "failure", diagnostic: resultError } : null),
+      lifecycle: outcomes
+    };
+    await writeFile(environment.CW_RESULT_FILE, JSON.stringify(result, null, 2) + "\n", { mode: 0o600 });
   }
-  if (status === "failure" || !finalized || manager.storageErrors.length) process.exitCode = 1;
+  if (status === "failure") process.exitCode = 1;
   return outcomes;
 }
 
 async function createCommandEvents(parsed, workspaceRoot, environment) {
-  const outputDirectory = parsed.options["output-dir"] || environment.CW_OUTPUT_DIR || ".output";
+  const redactor = createPlatformRedactor(environment);
+  const outputDirectory = parsed.options["output-dir"] || environment.CW_OUTPUT_DIR ||
+    (parsed.command === "validate" ? ".output" : undefined);
   if (outputDirectory) {
     try {
       const manager = await createPlatformObservability({
@@ -281,28 +227,14 @@ async function createCommandEvents(parsed, workspaceRoot, environment) {
           profile: parsed.options.profile || null,
           sourceCommit: environment.SOURCE_COMMIT || null
         },
-        environment,
-        runId: environment.CW_RUN_ID || undefined,
-        runPath: environment.CW_RUN_PATH,
-        attach: Boolean(environment.CW_RUN_ID && environment.CW_RUN_PATH)
+        environment
       });
-      const parent = environment.CW_PARENT_TASK_ID ? { taskId: environment.CW_PARENT_TASK_ID } : null;
-      const task = createPlatformTask({
-        events: manager.events,
-        taskId: parent ? undefined : manager.runId,
-        parent,
-        source: "platform-cli"
-      });
-      await task.start({ command: [parsed.command, parsed.mode].filter(Boolean).join(" ") });
-      return { events: task.events, manager, task };
+      return { events: manager.events, manager, redactor };
     } catch (error) {
       throw new Error("Required command output capture could not be initialized: " + safeMessage(error));
     }
   }
-  const events = createPlatformEventBus();
-  const task = createPlatformTask({ events, source: "platform-cli" });
-  await task.start({ command: [parsed.command, parsed.mode].filter(Boolean).join(" ") });
-  return { events: task.events, manager: null, task };
+  return { events: createPlatformEventBus(), manager: null, redactor };
 }
 
 async function closeCommandEvents(context) {
@@ -359,7 +291,7 @@ export async function runCli(
     if (resultFile && !parsed.options["result-file"]) parsed = { ...parsed, options: { ...parsed.options, "result-file": resultFile } };
     if (parsed.command === "clean") {
       const result = await runCleanCommand({ workspaceRoot: cwd });
-      await writeResult(resultFile, result, cwd);
+      await writeResult(resultFile, { status: "success", ...result }, cwd);
       return;
     }
     if (parsed.command === "diagnostics") {
@@ -373,10 +305,8 @@ export async function runCli(
         const result = await runWorkspacesCommand({ parsed, workspaceRoot: cwd, environment });
         const status = Array.isArray(result) && result.length === 0 ? "failure" : "success";
         await writeResult(resultFile, { status, result }, cwd);
-        await context.task.complete({ status });
         await context.manager?.finalize({ status, result });
       } catch (error) {
-        try { await context.task.fail(error); } catch {}
         try { await context.manager?.finalize({ status: "failure", error }); } catch {}
         throw error;
       } finally {
@@ -386,8 +316,7 @@ export async function runCli(
     }
     if (parsed.command === "validate") {
       const context = await createCommandEvents(parsed, cwd, environment);
-      const redactor = createPlatformRedactor(environment);
-      const unsubscribe = context.events.subscribe(event => renderPlatformEvent(event, parsed.options.json, redactor));
+      const unsubscribe = context.events.subscribe(event => renderPlatformEvent(event, parsed.options.json, context.redactor));
       try {
         const result = await runValidationCommand({
           mode: parsed.mode,
@@ -397,18 +326,16 @@ export async function runCli(
           events: context.events
         });
         const status = result.status === "failure" ? "failure" : "success";
-        await context.task.complete({ status });
-        const safeResult = redactor.value(result);
+        const safeResult = context.redactor.value(result);
         await context.manager?.finalize({ status, result: safeResult });
         await writeResult(resultFile, safeResult, cwd);
         if (parsed.mode === "plan") output(safeResult, parsed.options.json);
         else {
-          outputValidationSummary(result, parsed.options.json, redactor);
+          outputValidationSummary(safeResult, parsed.options.json, context.redactor);
           if (status === "failure") process.exitCode = 1;
         }
       } catch (error) {
-        try { await context.task.fail(error); } catch {}
-        try { await context.manager?.finalize({ status: "failure", error }); } catch {}
+        try { try { await context.manager?.finalize({ status: "failure", error }); } catch {} } catch {}
         throw error;
       } finally {
         unsubscribe();
@@ -422,10 +349,8 @@ export async function runCli(
         const result = await runPackagesCommand({ parsed, workspaceRoot: cwd });
         const status = Array.isArray(result) && result.length === 0 ? "failure" : "success";
         await writeResult(resultFile, { status, result }, cwd);
-        await context.task.complete({ status });
         await context.manager?.finalize({ status, result });
       } catch (error) {
-        try { await context.task.fail(error); } catch {}
         try { await context.manager?.finalize({ status: "failure", error }); } catch {}
         throw error;
       } finally {
@@ -439,10 +364,8 @@ export async function runCli(
         const result = await runApplicationsCommand({ parsed, workspaceRoot: cwd });
         const status = Array.isArray(result) && result.length === 0 ? "failure" : "success";
         await writeResult(resultFile, { status, result }, cwd);
-        await context.task.complete({ status });
         await context.manager?.finalize({ status, result });
       } catch (error) {
-        try { await context.task.fail(error); } catch {}
         try { await context.manager?.finalize({ status: "failure", error }); } catch {}
         throw error;
       } finally {
@@ -452,8 +375,7 @@ export async function runCli(
     }
     parsed = applyExecutionProfile(parsed, environment);
     const context = await createCommandEvents(parsed, cwd, environment);
-    const redactor = createPlatformRedactor(environment);
-      const unsubscribe = context.events.subscribe(event => renderPlatformEvent(event, parsed.options.json, redactor));
+    const unsubscribe = context.events.subscribe(event => renderPlatformEvent(event, parsed.options.json, context.redactor));
     try {
       const result = await runOperationCommand({
         parsed,
@@ -463,16 +385,10 @@ export async function runCli(
         events: context.events,
         outputManager: context.manager
       });
-      const status = result?.status === "failure" ? "failure" : "success";
-      if (status === "failure") {
-        await context.task.fail(new Error("Operation reported failure."), { status });
-        process.exitCode = 1;
-      } else {
-        await context.task.complete({ status });
-      }
-      await context.manager?.finalize({ status, result });
+      await writeResult(resultFile, result, cwd);
+      await context.manager?.finalize({ status: result.status || "success", result });
+      if (result.status === "failure") process.exitCode = 1;
     } catch (error) {
-      try { await context.task.fail(error); } catch {}
       try { await context.manager?.finalize({ status: "failure", error }); } catch {}
       throw error;
     } finally {

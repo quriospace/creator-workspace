@@ -37,6 +37,7 @@ jobs:
       sha: ${{ steps.target.outputs.sha }}
       repository-name: ${{ steps.target.outputs['repository-name'] }}
       command: ${{ steps.target.outputs.command }}
+      command-type: ${{ steps.target.outputs['command-type'] }}
     steps:
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -93,7 +94,7 @@ jobs:
         id: command
         uses: quriospace/creator-workspace/.github/actions/run-command@main
         with:
-          command-type: npm
+          command-type: ${{ needs.resolve.outputs['command-type'] }}
           command: ${{ needs.resolve.outputs.command }}
           working-directory: ${{ steps.workspaces.outputs.primary }}
           result-file: ${{ runner.temp }}/npm-command-result.json
@@ -111,4 +112,3 @@ jobs:
           result-file: ${{ runner.temp }}/npm-command-result.json
           prepare-outcome: ${{ steps.command.outputs['prepare-outcome'] }}
           execute-outcome: ${{ steps.command.outputs['execute-outcome'] }}
-

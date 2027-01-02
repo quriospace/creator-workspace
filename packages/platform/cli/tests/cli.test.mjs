@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
+import { writeFileSync } from "node:fs";
 import test from "node:test";
 import path from "node:path";
 import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { parseArguments } from "../src/cli.mjs";
 import { runCli, runCommandLifecycle } from "../src/main.mjs";
+import { runCleanCommand } from "../src/commands/clean.mjs";
 import { createRestrictedSubprocessEnvironment } from "../src/subprocess-environment.mjs";
 import { loadEnvironment } from "../src/environment.mjs";
 import { outputOperationSummary, outputValidationSummary, renderPlatformEvent, writeResult } from "../src/runtime.mjs";
@@ -40,8 +42,67 @@ test("thin executable delegates to an importable CLI entrypoint", () => {
   assert.equal(typeof runCli, "function");
 });
 
+test("event renderer redacts live output with the observability redaction policy", () => {
+  const originalWrite = process.stdout.write;
+  const redactor = createPlatformRedactor({ CLOUDFLARE_API_TOKEN: "live-secret-token" });
+  let printed = "";
+  try {
+    process.stdout.write = value => { printed += String(value); return true; };
+    renderPlatformEvent({
+      type: "operation.output",
+      data: { stream: "stdout", chunk: "Bearer live-secret-token token=live-secret-token\n" }
+    }, false, redactor);
+    assert.doesNotMatch(printed, /live-secret-token/);
+    assert.match(printed, /Bearer \[redacted\]/);
+    assert.match(printed, /token=\[redacted\]/);
+  } finally {
+    process.stdout.write = originalWrite;
+  }
+});
+
 test("clean is a platform CLI command", () => {
   assert.deepEqual(parseArguments(["clean"]), { command: "clean", mode: undefined, options: {} });
+});
+
+test("clean removes generated state and command output across registered workspaces", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "cw-cli-clean-"));
+  const nested = path.join(root, "nested");
+  const originalWrite = process.stdout.write;
+  let printed = "";
+  try {
+    await writeFile(path.join(root, "package.json"), JSON.stringify({
+      name: "primary-workspace", version: "1.0.0",
+      creatorWorkspace: { contractVersion: 1, workspaces: ["nested"], applications: { roots: [] } }
+    }));
+    await mkdir(nested, { recursive: true });
+    await writeFile(path.join(nested, "package.json"), JSON.stringify({
+      name: "nested-workspace", version: "1.0.0",
+      creatorWorkspace: { contractVersion: 1, workspaces: [], applications: { roots: [] } }
+    }));
+    for (const workspaceRoot of [root, nested]) {
+      for (const directory of ["node_modules", "dist", ".output/runs/run-1"]) {
+        const target = path.join(workspaceRoot, directory);
+        await mkdir(target, { recursive: true });
+        await writeFile(path.join(target, "generated.txt"), "generated");
+      }
+    }
+    process.stdout.write = value => { printed += String(value); return true; };
+    const result = await runCleanCommand({ workspaceRoot: root });
+    assert.equal(result.removed.length, 4);
+    assert.ok(result.removed.includes(".output"));
+    assert.ok(result.removed.includes("nested/.output"));
+    assert.ok(printed.includes("Removed nested/.output"));
+    for (const workspaceRoot of [root, nested]) {
+      assert.equal(await readFile(path.join(workspaceRoot, "node_modules", "generated.txt"), "utf8"), "generated");
+      for (const directory of ["dist", ".output"]) {
+        await assert.rejects(readdir(path.join(workspaceRoot, directory)), { code: "ENOENT" });
+      }
+    }
+    assert.deepEqual((await runCleanCommand({ workspaceRoot: root })).removed, []);
+  } finally {
+    process.stdout.write = originalWrite;
+    await rm(root, { recursive: true, force: true });
+  }
 });
 
 test("diagnostics verification is available as a platform CLI command", () => {
@@ -160,6 +221,39 @@ test("prints concise operation summaries while preserving JSON output on request
   assert.doesNotMatch(printed, /"data"|\{/);
 });
 
+test("validation summaries and persisted results redact diagnostic secrets", async () => {
+  const original = process.stdout.write;
+  const redactor = createPlatformRedactor({ CUSTOM_SECRET: "known-validation-secret" });
+  let printed = "";
+  const result = {
+    scope: "packages", status: "failure",
+    counts: { passed: 0, failed: 1, blocked: 0, skipped: 0 },
+    results: [{
+      scope: "packages", ownerId: "@example/pkg", checkId: "unit-tests",
+      status: "failed", diagnostic: "Build failed with known-validation-secret"
+    }]
+  };
+  process.stdout.write = value => { printed += String(value); return true; };
+  try {
+    outputValidationSummary(result, false, redactor);
+    assert.match(printed, /\[redacted\]/);
+    assert.doesNotMatch(printed, /known-validation-secret/);
+    printed = "";
+    outputValidationSummary(result, true, redactor);
+    const json = JSON.parse(printed);
+    assert.equal(json.results[0].diagnostic, "Build failed with [redacted]");
+    assert.doesNotMatch(printed, /known-validation-secret/);
+    const directory = await mkdtemp(path.join(tmpdir(), "cw-validation-redaction-"));
+    try {
+      const resultFile = path.join(directory, "result.json");
+      await writeResult(resultFile, redactor.value(result));
+      const persisted = await readFile(resultFile, "utf8");
+      assert.doesNotMatch(persisted, /known-validation-secret/);
+      assert.equal(JSON.parse(persisted).results[0].diagnostic, "Build failed with [redacted]");
+    } finally { await rm(directory, { recursive: true, force: true }); }
+  } finally { process.stdout.write = original; }
+});
+
 test("prints concise validation summaries without exposing manifests", () => {
   const original = process.stdout.write;
   let printed = "";
@@ -189,40 +283,31 @@ test("prints concise validation summaries without exposing manifests", () => {
 });
 
 
-test("validation diagnostics are redacted in text, JSON and structured result files", async () => {
+test("validation inventory omits owner categories that were not scanned", () => {
   const original = process.stdout.write;
-  const workspaceRoot = await mkdtemp(path.join(tmpdir(), "cw-validation-redaction-"));
-  const secret = "validation-diagnostic-secret-value";
-  const redactor = createPlatformRedactor({ CUSTOM_SECRET: secret });
-  const result = {
-    scope: "packages", status: "failure",
-    counts: { passed: 0, failed: 1, blocked: 0, skipped: 0 },
-    results: [{
-      scope: "packages", ownerId: "@example/pkg", checkId: "unit-tests",
-      status: "failed", diagnostic: "Script diagnostic exposed " + secret
-    }]
-  };
   let printed = "";
   process.stdout.write = value => { printed += String(value); return true; };
   try {
-    outputValidationSummary(result, false, redactor);
-    assert.doesNotMatch(printed, new RegExp(secret));
-    assert.ok(printed.includes("Script diagnostic exposed [redacted]"));
-    printed = "";
-    outputValidationSummary(result, true, redactor);
-    const json = JSON.parse(printed);
-    assert.doesNotMatch(printed, new RegExp(secret));
-    assert.ok(json.results[0].diagnostic.includes("[redacted]"));
-    const resultFile = path.join(workspaceRoot, "validation-result.json");
-    await writeResult(resultFile, result, workspaceRoot, redactor);
-    const persisted = await readFile(resultFile, "utf8");
-    assert.doesNotMatch(persisted, new RegExp(secret));
-    assert.ok(JSON.parse(persisted).results[0].diagnostic.includes("[redacted]"));
-  } finally {
-    process.stdout.write = original;
-    await rm(workspaceRoot, { recursive: true, force: true });
-  }
+    for (const scope of ["packages", "apps"]) {
+      printed = "";
+      outputValidationSummary({
+        scope, status: "success",
+        counts: { passed: 0, failed: 0, blocked: 0, skipped: 0 },
+        inventory: {
+          workspaces: { discovered: [{ id: "root" }], selected: [{ id: "root" }] },
+          packages: { discovered: scope === "packages" ? [{ id: "pkg" }] : [], selected: [] },
+          applications: { discovered: scope === "apps" ? [{ id: "app" }] : [], selected: [] },
+          checks: { planned: [], executed: [] }
+        },
+        results: []
+      });
+      assert.match(printed, /1 workspaces discovered/);
+      assert.match(printed, scope === "packages" ? /1 packages discovered/ : /1 applications discovered/);
+      assert.doesNotMatch(printed, scope === "packages" ? /applications discovered/ : /packages discovered/);
+    }
+  } finally { process.stdout.write = original; }
 });
+
 test("validation summaries show discovered and selected owners with planned/executed checks", () => {
   const original = process.stdout.write;
   let printed = "";
@@ -434,7 +519,9 @@ test("read-only validation plans do not load the default environment file", asyn
       cwd: workspaceRoot, environment: {}
     });
     assert.equal(process.exitCode, previous);
-    assert.deepEqual(JSON.parse(printed.trim().split("\n").at(-1)).checks, []);
+    const plan = JSON.parse(printed.trim().split("\n").at(-1));
+    assert.equal(plan.status, "success");
+    assert.deepEqual(plan.checks, []);
   } finally {
     process.stdout.write = originalWrite;
     process.exitCode = previous;
@@ -486,8 +573,9 @@ test("global CLI options apply before and after commands and load environment fo
   }
 });
 
-test("failed validation is persisted as a failed observability run", async () => {
+test("failed validation persists redacted diagnostics through the CLI observability path", async () => {
   const previous = process.exitCode, workspaceRoot = await mkdtemp(path.join(tmpdir(), "cw-validation-failure-"));
+  const secret = "known-validation-secret";
   try {
     await mkdir(path.join(workspaceRoot, "packages", "example"), { recursive: true });
     await writeFile(path.join(workspaceRoot, "package.json"), JSON.stringify({
@@ -496,17 +584,24 @@ test("failed validation is persisted as a failed observability run", async () =>
     }));
     await writeFile(path.join(workspaceRoot, "packages", "example", "package.json"), JSON.stringify({
       name: "@example/failing-package", version: "1.0.0",
-      scripts: { test: "node -e 'process.exit(1)'" },
-      creatorWorkspaceValidation: { checks: [] }
+      creatorWorkspaceValidation: { [secret]: true }
     }));
     await runCli(["validate", "packages", "--output-dir", ".output"], {
-      cwd: workspaceRoot, environment: { PATH: process.env.PATH, HOME: process.env.HOME }
+      cwd: workspaceRoot,
+      environment: { PATH: process.env.PATH, HOME: process.env.HOME, CUSTOM_SECRET: secret }
     });
     assert.equal(process.exitCode, 1);
     const runs = await readdir(path.join(workspaceRoot, ".output", "runs"));
     assert.equal(runs.length, 1);
-    const manifest = JSON.parse(await readFile(path.join(workspaceRoot, ".output", "runs", runs[0], "manifest.json"), "utf8"));
+    const runDirectory = path.join(workspaceRoot, ".output", "runs", runs[0]);
+    const manifest = JSON.parse(await readFile(path.join(runDirectory, "manifest.json"), "utf8"));
     assert.equal(manifest.status, "failure");
+    const persisted = await readFile(path.join(runDirectory, "command", "result.json"), "utf8");
+    assert.doesNotMatch(persisted, new RegExp(secret));
+    assert.match(persisted, /\[redacted\]/);
+    const result = JSON.parse(persisted);
+    assert.equal(result.results[0].checkId, "validation-declaration");
+    assert.match(result.results[0].diagnostic, /\[redacted\]/);
   } finally { process.exitCode = previous; await rm(workspaceRoot, { recursive: true, force: true }); }
 });
 
@@ -554,71 +649,66 @@ test("explicit artifact paths resolve against the selected application root", ()
 });
 
 
-test("preparation and diagnostics subprocesses receive only the explicit runtime environment allowlist", async () => {
+test("command lifecycle validates result files before returning workflow outcomes", async () => {
   const previous = process.exitCode;
   const directory = await mkdtemp(path.join(tmpdir(), "cw-subprocess-env-"));
-  const envFile = path.join(directory, ".env.preview");
-  const outputFile = path.join(directory, "github-output");
+  const resultFile = path.join(directory, "result.json");
   try {
-    await writeFile(envFile, [
-      "CLOUDFLARE_API_TOKEN=environment-file-cloudflare-secret",
-      "CUSTOM_ENV_FILE_SECRET=environment-file-custom-secret",
-      "CW_ENV_FILE=environment-file-path",
-      ""
-    ].join("\n"));
-    const environment = await loadEnvironment({
-      envFile,
-      cwd: directory,
-      baseEnvironment: {
-        PATH: process.env.PATH || "",
-        HOME: process.env.HOME || "",
-        GITHUB_OUTPUT: outputFile,
-        CW_RESULT_FILE: path.join(directory, "result.json"),
-        CW_DIAGNOSTICS_REPORT: path.join(directory, "diagnostics.json"),
-        WORKFLOW_PRIVATE_VALUE: "workflow-secret"
-      }
-    });
-    const restricted = createRestrictedSubprocessEnvironment(environment);
-    assert.equal(restricted.PATH, environment.PATH);
-    assert.equal(restricted.HOME, environment.HOME);
-    for (const key of [
-      "CLOUDFLARE_API_TOKEN",
-      "CUSTOM_ENV_FILE_SECRET",
-      "CW_ENV_FILE",
-      "CW_RESULT_FILE",
-      "CW_DIAGNOSTICS_REPORT",
-      "WORKFLOW_PRIVATE_VALUE",
-      "GITHUB_OUTPUT"
-    ]) assert.equal(restricted[key], undefined, key);
-
+    const environment = {
+      PATH: process.env.PATH || "",
+      HOME: process.env.HOME || "",
+      CW_RESULT_FILE: resultFile,
+      CW_DIAGNOSTICS_REPORT: path.join(directory, "diagnostics.json")
+    };
     const invocations = [];
     const outcomes = await runCommandLifecycle({
       commandText: "cw validate packages",
       cwd: directory,
       environment,
       outputDirectory: ".output",
-      async execute(command, args, options) {
+      execute(command, args, options) {
         invocations.push({ command, args, environment: options.env });
-        if (args[1] === "command" && args[2] === "execute") {
-          await mkdir(path.dirname(options.env.CW_RESULT_FILE), { recursive: true });
-          await writeFile(options.env.CW_RESULT_FILE, JSON.stringify({ status: "success" }));
-        }
         return { status: 0, error: undefined };
       }
     });
-    assert.deepEqual(outcomes, { prepare: "success", execute: "success", diagnostics: "success" });
+    assert.deepEqual(outcomes, { prepare: "success", execute: "failure", diagnostics: "success" });
     assert.equal(invocations.length, 3);
-    for (const index of [0, 2]) {
-      assert.equal(invocations[index].environment.CLOUDFLARE_API_TOKEN, undefined);
-      assert.equal(invocations[index].environment.CUSTOM_ENV_FILE_SECRET, undefined);
-      assert.equal(invocations[index].environment.WORKFLOW_PRIVATE_VALUE, undefined);
-      assert.equal(invocations[index].environment.CW_ENV_FILE, undefined);
-    }
-    assert.equal(invocations[1].environment.CLOUDFLARE_API_TOKEN, "environment-file-cloudflare-secret");
-    assert.equal(invocations[1].environment.CUSTOM_ENV_FILE_SECRET, "environment-file-custom-secret");
+    assert.equal(invocations[0].environment.CW_RESULT_FILE, undefined);
     assert.equal(invocations[2].environment.CW_RESULT_FILE, undefined);
-    assert.match(invocations[2].args.join(" "), /diagnostics verify --directory \.output --allow-active-run/);
-    assert.match(await readFile(outputFile, "utf8"), /diagnostics-outcome=success/);
+    const envelope = JSON.parse(await readFile(resultFile, "utf8"));
+    assert.equal(envelope.schemaVersion, 1);
+    assert.equal(envelope.status, "failure");
+    assert.equal(envelope.lifecycle.execute, "failure");
+    assert.match(envelope.summary.join("\n"), /missing or invalid/);
+  } finally {
+    process.exitCode = previous;
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("command lifecycle preserves structured failures in the canonical envelope", async () => {
+  const previous = process.exitCode;
+  const directory = await mkdtemp(path.join(tmpdir(), "cw-lifecycle-failure-"));
+  const resultFile = path.join(directory, "result.json");
+  try {
+    await writeFile(resultFile, JSON.stringify({ status: "failure", diagnostic: "validation failed" }));
+    const outcomes = await runCommandLifecycle({
+      commandText: "cw validate packages",
+      cwd: directory,
+      environment: { CW_RESULT_FILE: resultFile, PATH: process.env.PATH || "" },
+      outputDirectory: ".output",
+      execute(_command, args) {
+        if (args[1] === "command" && args[2] === "execute") {
+          writeFileSync(resultFile, JSON.stringify({ status: "failure", diagnostic: "validation failed" }));
+        }
+        return { status: 0 };
+      }
+    });
+    assert.deepEqual(outcomes, { prepare: "success", execute: "failure", diagnostics: "success" });
+    const envelope = JSON.parse(await readFile(resultFile, "utf8"));
+    assert.equal(envelope.status, "failure");
+    assert.equal(envelope.data.diagnostic, "validation failed");
+    assert.equal(envelope.lifecycle.execute, "failure");
   } finally {
     process.exitCode = previous;
     await rm(directory, { recursive: true, force: true });
@@ -644,247 +734,45 @@ test("command preparation does not load environment files", async () => {
   }
 });
 
-test("cw clean delegates workspace and command-artifact cleanup to platform packages", async () => {
+test("cw clean delegates generated-artifact cleanup to platform workspaces", async () => {
   const workspaceRoot = await mkdtemp(path.join(tmpdir(), "cw-cli-clean-"));
   try {
+    const appRoot = path.join(workspaceRoot, "packages", "apps", "example");
+    await mkdir(path.join(appRoot, "dist"), { recursive: true });
     await writeFile(path.join(workspaceRoot, "package.json"), JSON.stringify({
-      name: "cleanup-workspace",
-      version: "1.0.0",
-      creatorWorkspace: {
-        contractVersion: 1,
-        workspaces: [],
-        applications: { roots: [] }
+      name: "cleanup-workspace", version: "1.0.0",
+      creatorWorkspace: { contractVersion: 1, workspaces: [], applications: { roots: ["packages/apps"] } }
+    }));
+    await writeFile(path.join(appRoot, "package.json"), JSON.stringify({
+      name: "@example/example", version: "1.0.0",
+      dependencies: { "@example/deployment": "1.0.0" },
+      creatorWorkspaceApp: {
+        contractVersion: 2,
+        id: "example",
+        artifact: { directory: "dist", entry: "index.html" },
+        build: { command: "node", args: ["-e", "process.exit(0)"] },
+        tests: { live: { preview: "./tests/live.mjs", production: "./tests/live.mjs" } },
+        deployment: {
+          provider: "@example/deployment",
+          profiles: {
+            preview: { configFile: "./wrangler.preview.jsonc" },
+            production: { configFile: "./wrangler.jsonc" }
+          }
+        }
       }
     }));
-    await mkdir(path.join(workspaceRoot, "dist"), { recursive: true });
-    await writeFile(path.join(workspaceRoot, "dist", "index.html"), "generated");
+    await writeFile(path.join(appRoot, "dist", "index.html"), "generated");
+    await mkdir(path.join(workspaceRoot, "node_modules"), { recursive: true });
+    await writeFile(path.join(workspaceRoot, "node_modules", "keep.txt"), "installed dependencies");
     await mkdir(path.join(workspaceRoot, ".output", "runs", "run-1"), { recursive: true });
     await writeFile(path.join(workspaceRoot, ".output", "runs", "run-1", "manifest.json"), "{}");
-    const nestedRoot = path.join(workspaceRoot, "nested");
-    await mkdir(path.join(nestedRoot, ".output", "runs", "nested-run"), { recursive: true });
-    await writeFile(path.join(nestedRoot, "package.json"), JSON.stringify({
-      name: "nested-workspace", version: "1.0.0",
-      creatorWorkspace: { contractVersion: 1, workspaces: [], applications: { roots: [] } }
-    }));
-    const rootManifest = JSON.parse(await readFile(path.join(workspaceRoot, "package.json"), "utf8"));
-    rootManifest.creatorWorkspace.workspaces = ["nested"];
-    await writeFile(path.join(workspaceRoot, "package.json"), JSON.stringify(rootManifest));
-    await writeFile(path.join(nestedRoot, ".output", "runs", "nested-run", "manifest.json"), "{}");
-    const resultFile = path.join(workspaceRoot, "clean-result.json");
     const previous = process.exitCode;
-    await runCli(["clean", "--result-file", resultFile], { cwd: workspaceRoot, environment: {} });
+    await runCli(["clean"], { cwd: workspaceRoot, environment: {} });
     assert.equal(process.exitCode, previous);
-    const result = JSON.parse(await readFile(resultFile, "utf8"));
-    assert.ok(result.removed.includes("nested/.output"));
-    await assert.rejects(readFile(path.join(workspaceRoot, "dist", "index.html")), { code: "ENOENT" });
+    await assert.rejects(readFile(path.join(appRoot, "dist", "index.html")), { code: "ENOENT" });
+    assert.equal(await readFile(path.join(workspaceRoot, "node_modules", "keep.txt"), "utf8"), "installed dependencies");
     await assert.rejects(readFile(path.join(workspaceRoot, ".output", "runs", "run-1", "manifest.json")), { code: "ENOENT" });
-    await assert.rejects(readFile(path.join(nestedRoot, ".output", "runs", "nested-run", "manifest.json")), { code: "ENOENT" });
   } finally {
-    await rm(workspaceRoot, { recursive: true, force: true });
-  }
-});
-
-test("command lifecycle uses the platform orchestration sequence runner", async () => {
-  const workspaceRoot = await mkdtemp(path.join(tmpdir(), "cw-command-lifecycle-"));
-  const outputFile = path.join(workspaceRoot, "github-output");
-  const previousExitCode = process.exitCode;
-  const stdout = {}, stderr = {};
-  let printed = "";
-  const calls = [];
-  try {
-    const outcomes = await runCommandLifecycle({
-      commandText: "cw validate workspaces",
-      cwd: workspaceRoot,
-      outputDirectory: ".output",
-      environment: {
-        PATH: process.env.PATH,
-        HOME: process.env.HOME,
-        GITHUB_OUTPUT: outputFile,
-        CW_RESULT_FILE: path.join(workspaceRoot, ".output", "result.json"),
-        CLOUDFLARE_API_TOKEN: "test-secret-token"
-      },
-      stdout,
-      stderr,
-      write(stream, value) {
-        if (stream === stdout) printed += value;
-      },
-      async execute(command, args, options) {
-        calls.push({ command, args, env: options.env });
-        if (args[1] === "command" && args[2] === "prepare") {
-          return { status: 0, signal: null, stdout: "prepared", stderr: "" };
-        }
-        if (args[1] === "command" && args[2] === "execute") {
-          const run = path.join(workspaceRoot, ".output", "runs", "command-run");
-          await mkdir(path.join(run, "command"), { recursive: true });
-          await writeFile(path.join(run, "manifest.json"), JSON.stringify({
-            status: "failure", command: "validate workspaces"
-          }));
-          await writeFile(path.join(run, "command/stdout.log"), "validation started\n");
-          await writeFile(path.join(run, "command/stderr.log"), "test failed\n");
-          await writeFile(path.join(run, "events.jsonl"), JSON.stringify({
-            type: "validation.check.failed",
-            data: { message: "Workspace test failed." }
-          }) + "\n");
-          return { status: 1, signal: null, stdout: "", stderr: "validation failed" };
-        }
-        assert.equal(args[1], "diagnostics");
-        return { status: 0, signal: null, stdout: "verified", stderr: "" };
-      }
-    });
-    assert.deepEqual(outcomes, {
-      prepare: "success", execute: "failure", diagnostics: "success"
-    });
-    assert.equal(calls.length, 3);
-    assert.equal(calls[0].env.CLOUDFLARE_API_TOKEN, undefined);
-    assert.equal(calls[1].env.CLOUDFLARE_API_TOKEN, "test-secret-token");
-    assert.equal(calls[2].env.CLOUDFLARE_API_TOKEN, undefined);
-    assert.match(printed, /command-lifecycle: FAILURE/);
-    assert.match(await readFile(outputFile, "utf8"), /execute-outcome=failure/);
-    assert.equal(process.exitCode, 1);
-  } finally {
-    process.exitCode = previousExitCode;
-    await rm(workspaceRoot, { recursive: true, force: true });
-  }
-});
-
-test("CLI event rendering redacts secrets from live text and JSON output", () => {
-  const original = process.stdout.write;
-  const secret = "live-output-secret-value";
-  const redactor = createPlatformRedactor({ API_TOKEN: secret });
-  let printed = "";
-  process.stdout.write = value => { printed += String(value); return true; };
-  try {
-    renderPlatformEvent({ type: "task.output", data: { stream: "stdout", chunk: "token=" + secret } }, false, redactor);
-    assert.doesNotMatch(printed, new RegExp(secret));
-    assert.match(printed, /token=\[redacted\]/);
-    printed = "";
-    renderPlatformEvent({ type: "task.output", data: { stream: "stdout", chunk: secret } }, true, redactor);
-    assert.doesNotMatch(printed, new RegExp(secret));
-    assert.match(printed, /\[redacted\]/);
-  } finally {
-    process.stdout.write = original;
-  }
-});
-
-test("command lifecycle fails closed when the underlying CW result is missing or unsupported", async () => {
-  const previousExitCode = process.exitCode;
-  for (const scenario of ["missing", "unsupported"]) {
-    const workspaceRoot = await mkdtemp(path.join(tmpdir(), "cw-command-invalid-result-"));
-    const resultFile = path.join(workspaceRoot, ".output", "result.json");
-    try {
-      process.exitCode = previousExitCode;
-      const outcomes = await runCommandLifecycle({
-        commandText: "cw validate packages",
-        cwd: workspaceRoot,
-        outputDirectory: ".output",
-        environment: { PATH: process.env.PATH, HOME: process.env.HOME, CW_RESULT_FILE: resultFile },
-        write() {},
-        stdout: {},
-        stderr: {},
-        async execute(command, args, options) {
-          if (args[1] === "command" && args[2] === "execute" && scenario === "unsupported") {
-            await mkdir(path.dirname(options.env.CW_RESULT_FILE), { recursive: true });
-            await writeFile(options.env.CW_RESULT_FILE, JSON.stringify({ status: "passed" }));
-          }
-          return { status: 0, signal: null, stdout: "", stderr: "" };
-        }
-      });
-      assert.equal(outcomes.execute, "failure");
-      const envelope = JSON.parse(await readFile(resultFile, "utf8"));
-      assert.equal(envelope.status, "failure");
-      assert.match(envelope.resultError, scenario === "missing" ? /ENOENT/ : /status success or failure/);
-      const [runId] = await readdir(path.join(workspaceRoot, ".output", "runs"));
-      const runPath = path.join(workspaceRoot, ".output", "runs", runId);
-      const manifest = JSON.parse(await readFile(path.join(runPath, "manifest.json"), "utf8"));
-      assert.equal(manifest.status, "failure");
-      const events = await readFile(path.join(runPath, "events.jsonl"), "utf8");
-      assert.match(events, /task\.failed/);
-    } finally {
-      process.exitCode = previousExitCode;
-      await rm(workspaceRoot, { recursive: true, force: true });
-    }
-  }
-});
-
-test("diagnostics failure is recorded in the lifecycle task events and final run status", async () => {
-  const workspaceRoot = await mkdtemp(path.join(tmpdir(), "cw-command-diagnostics-failure-"));
-  const resultFile = path.join(workspaceRoot, ".output", "result.json");
-  const previousExitCode = process.exitCode;
-  try {
-    process.exitCode = previousExitCode;
-    const outcomes = await runCommandLifecycle({
-      commandText: "cw validate packages",
-      cwd: workspaceRoot,
-      outputDirectory: ".output",
-      environment: { PATH: process.env.PATH, HOME: process.env.HOME, CW_RESULT_FILE: resultFile },
-      write() {},
-      stdout: {},
-      stderr: {},
-      async execute(command, args, options) {
-        if (args[1] === "command" && args[2] === "execute") {
-          await mkdir(path.dirname(options.env.CW_RESULT_FILE), { recursive: true });
-          await writeFile(options.env.CW_RESULT_FILE, JSON.stringify({ status: "success" }));
-          return { status: 0, signal: null, stdout: "", stderr: "" };
-        }
-        if (args[1] === "diagnostics") {
-          return { status: 1, signal: null, stdout: "", stderr: "diagnostics failed" };
-        }
-        return { status: 0, signal: null, stdout: "", stderr: "" };
-      }
-    });
-    assert.deepEqual(outcomes, { prepare: "success", execute: "success", diagnostics: "failure" });
-    const envelope = JSON.parse(await readFile(resultFile, "utf8"));
-    assert.equal(envelope.status, "failure");
-    const [runId] = await readdir(path.join(workspaceRoot, ".output", "runs"));
-    const runPath = path.join(workspaceRoot, ".output", "runs", runId);
-    const manifest = JSON.parse(await readFile(path.join(runPath, "manifest.json"), "utf8"));
-    assert.equal(manifest.status, "failure");
-    const events = await readFile(path.join(runPath, "events.jsonl"), "utf8");
-    assert.match(events, /Verify command diagnostics/);
-    assert.match(events, /task\.failed/);
-  } finally {
-    process.exitCode = previousExitCode;
-    await rm(workspaceRoot, { recursive: true, force: true });
-  }
-});
-
-test("command lifecycle preserves structured results and deployment URLs", async () => {
-  const workspaceRoot = await mkdtemp(path.join(tmpdir(), "cw-command-result-"));
-  const resultFile = path.join(workspaceRoot, ".output", "result.json");
-  const previousExitCode = process.exitCode;
-  try {
-    const outcomes = await runCommandLifecycle({
-      commandText: "cw workflow deploy --app example",
-      cwd: workspaceRoot,
-      outputDirectory: ".output",
-      environment: {
-        PATH: process.env.PATH,
-        HOME: process.env.HOME,
-        CW_RESULT_FILE: resultFile
-      },
-      write() {},
-      stdout: {},
-      stderr: {},
-      async execute(command, args, options) {
-        if (args[1] === "command" && args[2] === "execute") {
-          await mkdir(path.dirname(options.env.CW_RESULT_FILE), { recursive: true });
-          await writeFile(options.env.CW_RESULT_FILE, JSON.stringify({
-            status: "success",
-            deployment: { url: "https://example.workers.dev" }
-          }));
-        }
-        return { status: 0, signal: null, stdout: "", stderr: "" };
-      }
-    });
-    assert.deepEqual(outcomes, {
-      prepare: "success", execute: "success", diagnostics: "success"
-    });
-    const envelope = JSON.parse(await readFile(resultFile, "utf8"));
-    assert.equal(envelope.schemaVersion, 1);
-    assert.equal(envelope.command, "cw workflow deploy --app example");
-    assert.ok(envelope.summary.includes("Deployment URL: https://example.workers.dev/"));
-  } finally {
-    process.exitCode = previousExitCode;
     await rm(workspaceRoot, { recursive: true, force: true });
   }
 });

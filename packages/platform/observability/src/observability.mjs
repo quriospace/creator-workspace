@@ -35,8 +35,6 @@ export async function createPlatformObservability({
   metadata = {},
   environment = process.env,
   runId = randomUUID(),
-  runPath: attachedRunPath,
-  attach = false,
   store,
   events
 } = {}) {
@@ -49,16 +47,11 @@ export async function createPlatformObservability({
 
   const bus = events || createPlatformEventBus();
   const ownsBus = !events;
-  const redactor = createPlatformRedactor(environment);
-  const redact = redactor.text;
+  const redact = createPlatformRedactor(environment);
   const startedAt = new Date().toISOString();
   const runName = startedAt.replace(/[:.]/g, "-") + "-" + runId;
-  const runPath = attach ? attachedRunPath : "runs/" + runName;
-  if (attach && (typeof runPath !== "string" || !/^runs\/[a-zA-Z0-9-]+$/.test(runPath))) {
-    throw new TypeError("Attached observability run path is invalid.");
-  }
+  const runPath = "runs/" + runName;
   const operations = new Map();
-  const tasks = new Map();
   const artifacts = [];
   const storageErrors = [];
   let eventCount = 0;
@@ -70,7 +63,7 @@ export async function createPlatformObservability({
       await outputStore.writeFile(runPath + "/" + relativePath, content, options);
       return true;
     } catch (error) {
-      storageErrors.push(redact(error?.message || error));
+      storageErrors.push(redact.text(error?.message || error));
       return false;
     }
   }
@@ -102,72 +95,19 @@ export async function createPlatformObservability({
     return record;
   }
 
-  function updateTask(event) {
-    if (!event.taskId) return;
-    let task = tasks.get(event.taskId);
-    if (!task) {
-      task = {
-        taskId: event.taskId,
-        parentTaskId: event.parentTaskId || null,
-        source: event.source,
-        name: event.data?.name || null,
-        status: "running",
-        startedAt: event.timestamp,
-        completedAt: null
-      };
-      tasks.set(event.taskId, task);
-    }
-    if (event.type === "task.started" && event.data?.name) task.name = event.data.name;
-    if (event.type === "task.completed") {
-      task.status = event.data?.status || "success";
-      task.completedAt = event.timestamp;
-    } else if (event.type === "task.failed") {
-      task.status = "failure";
-      task.completedAt = event.timestamp;
-    } else if (event.type === "task.skipped") {
-      task.status = event.data?.status || "skipped";
-      task.completedAt = event.timestamp;
-    }
-  }
-
-  async function refreshPersistedEvents() {
-    if (typeof outputStore.readFile !== "function") return;
-    try {
-      const content = await outputStore.readFile(runPath + "/events.jsonl");
-      const persisted = content.split(/\r?\n/).filter(Boolean).map(line => JSON.parse(line));
-      eventCount = persisted.length;
-      for (const event of persisted) {
-        updateTask(event);
-        const key = operationKey(event);
-        if (key) operationRecord(event, key);
-      }
-    } catch (error) {
-      storageErrors.push(redact("Could not read the persisted event stream: " + (error?.message || error)));
-    }
-  }
-
   const eventHistory = [];
   let terminalRecoveryRequired = false;
 
   const unsubscribe = bus.subscribe(async event => {
-    const safeEvent = redactor.value(event);
-    if (event.type?.endsWith(".output") && typeof event.data?.chunk === "string") {
-      const chunk = redact(event.data.chunk);
-      safeEvent.data.chunkBytes = Buffer.byteLength(chunk);
-      safeEvent.data.truncated = chunk.length > 2048;
-      safeEvent.data.chunk = chunk.length > 2048 ? chunk.slice(0, 2048) + " [truncated]" : chunk;
-    }
-    updateTask(event);
+    const safeEvent = redact.value(event);
     const terminal = event.type === "command.completed" || event.type === "command.failed";
     const serialized = JSON.stringify(safeEvent) + "\n";
 
     if (terminal && terminalRecoveryRequired) {
       eventHistory.push(safeEvent);
-      const existingStream = typeof outputStore.readFile === "function"
-        ? await outputStore.readFile(runPath + "/events.jsonl").catch(() => "")
-        : eventHistory.slice(0, -1).map(item => JSON.stringify(item)).join("\n") + (eventHistory.length > 1 ? "\n" : "");
-      const completeStream = existingStream + serialized;
+      const completeStream = eventHistory.map(item => JSON.stringify(item)).join("\n") + "\n";
       const eventWritten = await persist("events.jsonl", completeStream);
+      await persist("command/events.jsonl", completeStream);
       if (eventWritten) eventCount = eventHistory.length;
       terminalRecoveryRequired = false;
       return;
@@ -181,6 +121,13 @@ export async function createPlatformObservability({
         error.code = "COMMAND_EVENT_STREAM_PERSISTENCE_FAILED";
         throw error;
       }
+      const commandEventWritten = await persist("command/events.jsonl", serialized, { append: true });
+      if (!commandEventWritten) {
+        terminalRecoveryRequired = true;
+        const error = new Error("Terminal command event could not be persisted to the command event stream.");
+        error.code = "COMMAND_EVENT_STREAM_PERSISTENCE_FAILED";
+        throw error;
+      }
       eventHistory.push(safeEvent);
       eventCount += 1;
       return;
@@ -188,15 +135,20 @@ export async function createPlatformObservability({
 
     eventHistory.push(safeEvent);
     const eventWritten = await persist("events.jsonl", serialized, { append: true });
+    await persist("command/events.jsonl", serialized, { append: true });
     if (eventWritten) eventCount += 1;
 
     const key = operationKey(event);
-    if (key) operationRecord(event, key);
+    if (key) {
+      operationRecord(event, key);
+      await persist("operations/" + key + "/events.jsonl", serialized, { append: true });
+    }
 
     if (event.type.endsWith(".output") && typeof event.data?.chunk === "string") {
       const stream = event.data.stream === "stderr" ? "stderr" : "stdout";
-      const chunk = redact(event.data.chunk);
+      const chunk = redact.text(event.data.chunk);
       await persist("command/" + stream + ".log", chunk, { append: true });
+      if (key) await persist("operations/" + key + "/" + stream + ".log", chunk, { append: true });
     }
   });;
 
@@ -204,27 +156,25 @@ export async function createPlatformObservability({
     schemaVersion: 1,
     runId,
     command: command.trim(),
-    metadata: redactor.value(metadata),
+    metadata: redact.value(metadata),
     startedAt,
     status: "running"
   };
-  if (!attach) {
-    await persist("manifest.json", serialize(initialManifest, redactor));
-    await persist("command/stdout.log", "");
-    await persist("command/stderr.log", "");
-    await bus.publish({
-      type: "command.started",
-      source: "platform-observability",
-      correlationId: runId,
-      data: { command: command.trim(), runId, metadata: initialManifest.metadata }
-    });
-  }
+  await persist("manifest.json", serialize(initialManifest, redact));
+  await persist("command/stdout.log", "");
+  await persist("command/stderr.log", "");
+  await bus.publish({
+    type: "command.started",
+    source: "platform-observability",
+    correlationId: runId,
+    data: { command: command.trim(), runId, metadata: initialManifest.metadata }
+  });
 
   async function writeResult(relativePath, result) {
     try {
-      return await persist(relativePath, serialize(result, redactor));
+      return await persist(relativePath, serialize(result, redact));
     } catch (error) {
-      storageErrors.push(redact(error?.message || error));
+      storageErrors.push(redact.text(error?.message || error));
       return false;
     }
   }
@@ -258,7 +208,7 @@ export async function createPlatformObservability({
         record.status = "success";
         record.completedAt ||= new Date().toISOString();
       }
-      return true;
+      return writeResult("operations/" + key + "/result.json", result);
     },
     async writeArtifact({ path, content, operationId = null, mediaType = null } = {}) {
       if (typeof content !== "string" && !(content instanceof Uint8Array)) {
@@ -290,29 +240,26 @@ export async function createPlatformObservability({
       if (finalized) return false;
       if (!["success", "failure", "cancelled"].includes(status)) throw new TypeError("Run status must be success, failure or cancelled.");
       if (result !== undefined) await writeResult("command/result.json", result);
-      if (attach) return storageErrors.length === 0;
-      await refreshPersistedEvents();
       let finalStatus = storageErrors.length ? "failure" : status;
       const completedAt = new Date().toISOString();
       const createManifest = (count = eventCount + 1) => ({
         schemaVersion: 1,
         runId,
         command: command.trim(),
-        metadata: redactor.value(metadata),
+        metadata: redact.value(metadata),
         startedAt,
         completedAt,
         durationMs: Date.parse(completedAt) - Date.parse(startedAt),
         status: finalStatus,
         eventCount: count,
-        operations: [...operations.values()].map(record => redactor.value(record)),
-        tasks: [...tasks.values()].map(record => redactor.value(record)),
-        artifacts: redactor.value(artifacts),
+        operations: [...operations.values()].map(record => redact.value(record)),
+        artifacts: redact.value(artifacts),
         storageErrors: [...storageErrors]
       });
-      let manifestWritten = await persist("manifest.json", serialize(createManifest(), redactor));
+      let manifestWritten = await persist("manifest.json", serialize(createManifest(), redact));
       if (!manifestWritten) {
         finalStatus = "failure";
-        manifestWritten = await persist("manifest.json", serialize(createManifest(), redactor));
+        manifestWritten = await persist("manifest.json", serialize(createManifest(), redact));
       }
 
       const manifestStatus = finalStatus;
@@ -328,7 +275,7 @@ export async function createPlatformObservability({
             runId,
             status: finalStatus,
             ...(error
-              ? { message: redact(error?.message || error) }
+              ? { message: redact.text(error?.message || error) }
               : finalStatus === "failure"
                 ? { message: "Required command diagnostics could not be persisted." }
                 : {})
@@ -353,10 +300,10 @@ export async function createPlatformObservability({
       }
 
       if (finalStatus !== manifestStatus || storageErrors.length !== storageErrorCount) {
-        const rewritten = await persist("manifest.json", serialize(createManifest(eventCount), redactor));
+        const rewritten = await persist("manifest.json", serialize(createManifest(eventCount), redact));
         if (!rewritten) {
           finalStatus = "failure";
-          await persist("manifest.json", serialize(createManifest(eventCount), redactor));
+          await persist("manifest.json", serialize(createManifest(eventCount), redact));
         }
       }
       finalized = true;

@@ -20,7 +20,7 @@ GitHub Actions owns the command trigger trust boundary and GitHub Environment se
 Install dependencies from the repository root before running commands:
 
 ```sh
-npm install --ignore-scripts --no-audit --no-fund
+npm ci --ignore-scripts --no-audit --no-fund
 ```
 
 The npm workspace graph links internal packages by package name and declared version. Application packages do not run monorepo bootstrap scripts from `postinstall`. Deployment, migration and package validation do not install provider/package dependencies dynamically; they load the dependency graph already installed by the package manager.
@@ -81,7 +81,7 @@ No migration is silently included in deployment.
 
 ## Run output and operation journal
 
-Run output is owned by platform-observability and is separate from the operation journal. CLI commands write to `.output` by default, with `--output-dir` or `CW_OUTPUT_DIR` selecting another workspace-local directory. Each run has one event stream, shared stdout/stderr logs, a command result and explicitly registered artifacts. Task ancestry and operation status are aggregated into the flat run manifest; there are no per-operation output directories. Child CLI processes attach to the parent run ID and path, and only the owning manager finalizes the run. When capture is enabled, storage errors fail the CLI command. The GitHub CW command lifecycle requires an empty manifest storage-error list and an event count matching the persisted JSONL stream. It keeps the output on the execution runner rather than uploading the full directory; redacted operation-failure diagnostics are printed directly into the workflow job log. Output is ignored by Git locally and is not required when capture is disabled.
+Run output is owned by platform-observability and is separate from the operation journal. CLI commands write to `.output` by default, with `--output-dir` or `CW_OUTPUT_DIR` selecting another workspace-local directory. Each run has one event stream, shared stdout/stderr logs, a command result and explicitly registered artifacts. Task ancestry and operation status are aggregated into the flat run manifest; there are no per-operation output directories. Child CLI processes attach to the parent run ID and path, and only the owning manager finalizes the run. When capture is enabled, storage errors fail the CLI command. The verifier checks completed runs for an empty storage-error inventory and an event count matching the persisted JSONL stream. The owning run is allowed to remain active during pre-finalization verification; its manager then reconciles the persisted stream and finalizes the run. Storage failures remain command failures. The output stays on the execution runner rather than uploading the full directory. Output is ignored by Git locally and is not required when capture is disabled.
 
 ## Application build output
 

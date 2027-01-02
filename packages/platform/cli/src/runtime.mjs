@@ -41,18 +41,26 @@ export function outputValidationSummary(result, json = false, redactor = createP
     const packages = inventory.packages || {};
     const applications = inventory.applications || {};
     const checks = inventory.checks || {};
-    process.stdout.write("Inventory: " +
-      (workspaces.discovered || []).length + " workspaces discovered, " +
-      (packages.discovered || []).length + " packages discovered, " +
-      (applications.discovered || []).length + " applications discovered.\n");
+    const inventoryCounts = [
+      (workspaces.discovered || []).length + " workspaces discovered",
+      ...(safeSummary.scope === "packages" || safeSummary.scope === "workspaces"
+        ? [(packages.discovered || []).length + " packages discovered"] : []),
+      ...(safeSummary.scope === "apps" || safeSummary.scope === "workspaces"
+        ? [(applications.discovered || []).length + " applications discovered"] : [])
+    ];
+    process.stdout.write("Inventory: " + inventoryCounts.join(", ") + ".\n");
     for (const item of workspaces.selected || []) {
       process.stdout.write("  WORKSPACE " + item.id + " (" + item.path + ")\n");
     }
-    for (const item of packages.selected || []) {
-      process.stdout.write("  PACKAGE " + item.id + " (" + item.path + ")\n");
+    if (safeSummary.scope === "packages" || safeSummary.scope === "workspaces") {
+      for (const item of packages.selected || []) {
+        process.stdout.write("  PACKAGE " + item.id + " (" + item.path + ")\n");
+      }
     }
-    for (const item of applications.selected || []) {
-      process.stdout.write("  APPLICATION " + item.id + " (" + item.path + ")\n");
+    if (safeSummary.scope === "apps" || safeSummary.scope === "workspaces") {
+      for (const item of applications.selected || []) {
+        process.stdout.write("  APPLICATION " + item.id + " (" + item.path + ")\n");
+      }
     }
     for (const item of checks.planned || []) {
       const executor = item.executor || item.status || "unresolved";
@@ -87,18 +95,14 @@ export function outputOperationSummary(result, json = false) {
     process.stdout.write((result.dryRun ? "DRY RUN " : "") +
       result.workflow + " workflow" + profile + ": " + result.status + "\n");
     const urls = new Set();
-    function collectUrls(value, depth = 0) {
-      if (!value || typeof value !== "object" || depth > 8) return;
-      for (const [key, child] of Object.entries(value)) {
-        if (key === "url" && typeof child === "string") {
-          try {
-            const url = new URL(child);
-            if (url.protocol === "https:" && !url.username && !url.password) urls.add(url.href);
-          } catch {}
-        } else if (child && typeof child === "object") collectUrls(child, depth + 1);
-      }
+    for (const item of result.results || []) {
+      const candidate = item?.result?.data?.deployment?.url || item?.result?.deployment?.url;
+      if (typeof candidate !== "string") continue;
+      try {
+        const url = new URL(candidate);
+        if (url.protocol === "https:" && !url.username && !url.password) urls.add(url.href);
+      } catch {}
     }
-    collectUrls(result);
     for (const item of result.results || []) {
       process.stdout.write("  " + (item.result?.status === "success" ? "PASS " : "FAIL ") + item.operation + "\n");
     }
@@ -122,17 +126,13 @@ export function relative(root, directory) {
   return path.relative(root, directory) || ".";
 }
 
-export async function writeResult(file, result, cwd = process.cwd(), redactor) {
-  if (file) {
-    const value = redactor ? redactor.value(result) : result;
-    await writeFile(path.resolve(cwd, file), JSON.stringify(value, null, 2) + "\n");
-  }
+export async function writeResult(file, result, cwd = process.cwd()) {
+  if (file) await writeFile(path.resolve(cwd, file), JSON.stringify(result, null, 2) + "\n");
 }
 
 /** Render platform events at the CLI boundary; platform packages never own presentation. */
 export function renderPlatformEvent(event, json = false, redactor = createPlatformRedactor()) {
-  const safeEvent = redactor.value(event);
-  if (json) { process.stdout.write(JSON.stringify({ event: safeEvent }) + "\n"); return; }
+  if (json) { process.stdout.write(JSON.stringify({ event: redactor.value(event) }) + "\n"); return; }
   if (event.type.endsWith(".output") && typeof event.data.chunk === "string") {
     (event.data.stream === "stderr" ? process.stderr : process.stdout).write(redactor.text(event.data.chunk));
     return;
