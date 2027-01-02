@@ -129,6 +129,9 @@ function scriptFailureDiagnostic(stdout, stderr, status) {
     } else {
       detail = section.match(/^\s*(?:error:\s*)?(?:Expected values? to be|AssertionError:|Error:)(.+)$/m)?.[0]?.trim();
     }
+    if (!detail) {
+      detail = section.trim().split(/\r?\n/).slice(-8).map(line => line.trim()).filter(Boolean).join(" ");
+    }
     return "Test failed: " + failedTest[1] + (detail ? " — " + detail : "");
   }
   const tail = String(stderr || stdout || "").trim().split(/\r?\n/).slice(-8).join(" ");
