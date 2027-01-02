@@ -43,13 +43,12 @@ export async function runNpmCommand({
   await mkdir(path.dirname(outputFile), { recursive: true, mode: 0o700 });
   await rm(outputFile, { force: true });
   const startedAt = new Date().toISOString();
-  const result = execute("npm",
-    ["run", command], {
-      cwd,
-      env: { ...environment, CI: "true", CW_RESULT_FILE: outputFile },
-      stdio: "inherit",
-      shell: false
-    });
+  const result = execute("npm", ["run", command], {
+    cwd,
+    env: { ...environment, CI: "true", CW_RESULT_FILE: outputFile },
+    stdio: "inherit",
+    shell: false
+  });
   const completedAt = new Date().toISOString();
   if (result.error) {
     process.stderr.write("[run-command] " + (result.error.message || String(result.error)) + "\n");
@@ -59,8 +58,9 @@ export async function runNpmCommand({
   let resultError = null;
   try {
     data = JSON.parse(await readFile(outputFile, "utf8"));
-    if (!data || typeof data !== "object" || Array.isArray(data) || !Object.hasOwn(data, "status")) {
-      throw new Error("Structured npm command result must be an object with a status.");
+    if (!data || typeof data !== "object" || Array.isArray(data) ||
+        !Object.hasOwn(data, "status") || !["success", "failure"].includes(data.status)) {
+      throw new Error("Structured npm command result must be an object with status success or failure.");
     }
   } catch (error) {
     if (error?.code !== "ENOENT") resultError = error?.message || String(error);

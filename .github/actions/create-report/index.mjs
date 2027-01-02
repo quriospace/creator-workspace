@@ -25,6 +25,64 @@ async function readResult(file, command) {
   }
 }
 
+const MAX_REPORT_BYTES = 32 * 1024;
+const MAX_REPORT_LINE_BYTES = 2048;
+
+function compactReport(title, success, sourceLines) {
+  const lines = sourceLines.map(line => {
+    let value = String(line);
+    if (Buffer.byteLength(value) <= MAX_REPORT_LINE_BYTES) return value;
+    while (Buffer.byteLength(value) > MAX_REPORT_LINE_BYTES - 32) value = value.slice(0, -128);
+    return value + " … [line truncated]";
+  });
+  let omitted = 0;
+  const create = () => ({ title, success, lines: [...lines] });
+  let result = create();
+  while (Buffer.byteLength(JSON.stringify(result)) > MAX_REPORT_BYTES && lines.length > 1) {
+    lines.pop();
+    omitted++;
+    result = create();
+  }
+  if (omitted) {
+    const notice = "[" + omitted + " additional report line(s) omitted to stay within the GitHub output budget.]";
+    lines.push(notice);
+    result = create();
+    while (Buffer.byteLength(JSON.stringify(result)) > MAX_REPORT_BYTES && lines.length > 1) {
+      lines.splice(lines.length - 2, 1);
+      omitted++;
+      lines[lines.length - 1] = "[" + omitted + " additional report line(s) omitted to stay within the GitHub output budget.]";
+      result = create();
+    }
+  }
+  return result;
+}
+
+function failureDetails(value) {
+  const lines = [];
+  if (typeof value?.resultError === "string" && value.resultError) {
+    lines.push("Command diagnostic: " + value.resultError);
+  }
+  if (Number.isInteger(value?.exitCode) && value.exitCode !== 0) {
+    lines.push("Subprocess exit: " + value.exitCode);
+  }
+  if (typeof value?.signal === "string" && value.signal) {
+    lines.push("Subprocess signal: " + value.signal);
+  }
+  for (const step of Array.isArray(value?.lifecycle?.steps) ? value.lifecycle.steps : []) {
+    if (step.status !== "failed") continue;
+    lines.push("Failed step: " + step.label + (step.diagnostic ? " — " + step.diagnostic : ""));
+    if (step.failureTail) lines.push("Failure output: " + step.failureTail);
+  }
+  for (const item of Array.isArray(value?.data?.results) ? value.data.results : []) {
+    if (item.status !== "failed") continue;
+    const owner = item.ownerId || item.ownerPath || item.workspaceId || item.scope;
+    const check = [owner, item.checkId].filter(Boolean).join(" / ");
+    lines.push("Failed check: " + (check || "validation") +
+      (item.diagnostic ? " — " + item.diagnostic : ""));
+  }
+  return lines;
+}
+
 export async function createCommandReport(environment = process.env) {
   const command = environment.COMMAND_TEXT || "";
   const prepare = environment.PREPARE_OUTCOME || "unknown";
@@ -41,9 +99,9 @@ export async function createCommandReport(environment = process.env) {
   ];
   if (diagnostics) lines.push("Diagnostics verification: " + diagnostics);
   if (error) lines.push("Structured result: " + error);
-  if (value) lines.push(...value.summary);
+  if (value) lines.push(...failureDetails(value), ...value.summary);
   if (environment.WORKFLOW_RUN_URL) lines.push("Workflow run: " + environment.WORKFLOW_RUN_URL);
-  return { title: "Command", success, lines };
+  return compactReport("Command", success, lines);
 }
 
 async function main() {

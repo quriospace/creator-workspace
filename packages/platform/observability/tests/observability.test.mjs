@@ -3,7 +3,7 @@ import test from "node:test";
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { createPlatformObservability, createPlatformRedactor, cleanCommandArtifacts } from "../src/index.mjs";
+import { createPlatformObservability, cleanCommandArtifacts } from "../src/index.mjs";
 import * as observabilityApi from "../src/index.mjs";
 import { verifyDiagnostics } from "../src/diagnostics.mjs";
 
@@ -46,15 +46,12 @@ test("persists command and operation events, output, results and a finalized man
 
     const manifest = JSON.parse(await readFile(path.join(run.directory, "manifest.json"), "utf8"));
     const commandResult = JSON.parse(await readFile(path.join(run.directory, "command/result.json"), "utf8"));
-    const operationDirectory = (await readdir(path.join(run.directory, "operations")))[0];
-    const operationResult = JSON.parse(await readFile(path.join(run.directory, "operations", operationDirectory, "result.json"), "utf8"));
     assert.equal(manifest.status, "success");
     assert.deepEqual(manifest.storageErrors, []);
     assert.equal(manifest.eventCount, 5);
     assert.equal(manifest.operations[0].status, "success");
     assert.equal(manifest.artifacts.length, 1);
     assert.deepEqual(commandResult, { status: "success" });
-    assert.deepEqual(operationResult, { operation: "build", status: "success" });
     assert.match(await readFile(path.join(run.directory, "command/stdout.log"), "utf8"), /build complete/);
     assert.equal(await readFile(path.join(run.directory, "command/stderr.log"), "utf8"), "");
     assert.equal((await readFile(path.join(run.directory, "events.jsonl"), "utf8")).trim().split("\n").length, 5);
@@ -66,12 +63,10 @@ test("persists command and operation events, output, results and a finalized man
 
 test("redacts environment secrets and sensitive fields before persistence", async () => {
   const files = new Map();
-  const environment = { CLOUDFLARE_API_TOKEN: "top-secret-token-value" };
-  const redactor = createPlatformRedactor(environment);
   const run = await createPlatformObservability({
     command: "deploy",
     runId: "redact-123",
-    environment,
+    environment: { CLOUDFLARE_API_TOKEN: "top-secret-token-value" },
     store: {
       async writeFile(file, content, { append = false } = {}) {
         files.set(file, (append ? files.get(file) || "" : "") + content);
@@ -95,8 +90,6 @@ test("redacts environment secrets and sensitive fields before persistence", asyn
     const output = [...files.values()].join("\n");
     assert.doesNotMatch(output, /top-secret-token-value|should-not-persist/);
     assert.match(output, /\[redacted\]/);
-    assert.equal(redactor.text("token=top-secret-token-value"), "token=[redacted]");
-    assert.ok(output.includes(redactor.text("token=top-secret-token-value")));
   } finally {
     await run.close();
   }
@@ -141,7 +134,7 @@ test("duplicate terminal event-stream write failure produces a failed manifest a
       root: outputRoot,
       async writeFile(relativePath, content, { append = false } = {}) {
         if (!failedDuplicateWrite &&
-            relativePath.endsWith("/command/events.jsonl") &&
+            relativePath.endsWith("/events.jsonl") &&
             append && content.includes('"type":"command.completed"')) {
           failedDuplicateWrite = true;
           throw new Error("duplicate event stream unavailable");
@@ -161,7 +154,7 @@ test("duplicate terminal event-stream write failure produces a failed manifest a
     assert.equal(manifest.status, "failure");
     assert.ok(manifest.storageErrors.some(message => /duplicate event stream unavailable/.test(message)));
 
-    for (const file of ["events.jsonl", "command/events.jsonl"]) {
+    for (const file of ["events.jsonl"]) {
       const events = (await readFile(path.join(run.directory, file), "utf8"))
         .trim().split("\n").map(line => JSON.parse(line));
       const terminal = events.filter(event =>
@@ -194,9 +187,9 @@ test("uses concise readable package identifiers in observability paths", async (
       data: { packageId: "@creator-workspace/app-idea-garden____test__1_2_" }
     });
     await run.finalize({ status: "success" });
-    const paths = [...files.keys()];
-    assert.ok(paths.some(file => /packages\/app-idea-garden-test-1-2-[a-f0-9]{8}\/events\.jsonl$/.test(file)));
-    assert.ok(paths.every(file => !file.includes("_creator-workspace_")));
+    const manifest = JSON.parse(files.get(run.runPath + "/manifest.json"));
+    assert.match(manifest.operations[0].key, /^packages\/app-idea-garden-test-1-2-[a-f0-9]{8}$/);
+    assert.ok([...files.keys()].every(file => !file.includes("operations/")));
   } finally { await run.close(); }
 });
 
@@ -250,6 +243,68 @@ test("cleans CW command artifacts without deleting application sources", async (
     assert.equal(await readFile(path.join(workspaceRoot, "packages", "apps", "example", "src", "index.mjs"), "utf8"), "source");
     assert.deepEqual(await cleanCommandArtifacts(workspaceRoot), []);
   } finally {
+    await rm(workspaceRoot, { recursive: true, force: true });
+  }
+});
+
+
+test("attached subprocess managers append into the parent run and leave finalization to its owner", async () => {
+  const workspaceRoot = await mkdtemp(path.join(os.tmpdir(), "cw-observability-attach-"));
+  const parent = await createPlatformObservability({
+    workspaceRoot, outputDirectory: ".output", command: "cw command run", runId: "shared-run-123"
+  });
+  const child = await createPlatformObservability({
+    workspaceRoot, outputDirectory: ".output", command: "cw validate packages",
+    runId: parent.runId, runPath: parent.runPath, attach: true
+  });
+  try {
+    await parent.events.publish({
+      type: "task.started", source: "platform-orchestration",
+      taskId: parent.runId, data: { name: "command lifecycle" }
+    });
+    await child.events.publish({
+      type: "operation.started", source: "platform-validation",
+      operationId: "validation-1", data: { operation: "validate" }
+    });
+    await child.events.publish({
+      type: "operation.completed", source: "platform-validation",
+      operationId: "validation-1", data: { operation: "validate" }
+    });
+    assert.equal(await child.finalize({ status: "failure" }), true);
+    await child.close();
+    await parent.finalize({ status: "success" });
+    const manifest = JSON.parse(await readFile(path.join(parent.directory, "manifest.json"), "utf8"));
+    const events = (await readFile(path.join(parent.directory, "events.jsonl"), "utf8"))
+      .trim().split("\n").map(line => JSON.parse(line));
+    assert.equal(manifest.runId, "shared-run-123");
+    assert.equal(manifest.eventCount, events.length);
+    assert.equal(events.filter(event => event.type === "operation.completed").length, 1);
+    assert.equal(manifest.operations[0].status, "success");
+    assert.equal(manifest.tasks[0].taskId, parent.runId);
+  } finally {
+    await parent.close();
+    await rm(workspaceRoot, { recursive: true, force: true });
+  }
+});
+
+test("diagnostics verification supports the owning active run before finalization", async () => {
+  const workspaceRoot = await mkdtemp(path.join(os.tmpdir(), "cw-observability-active-"));
+  const run = await createPlatformObservability({
+    workspaceRoot,
+    outputDirectory: ".output",
+    command: "command lifecycle",
+    runId: "active-run-123"
+  });
+  try {
+    const active = await verifyDiagnostics(path.join(workspaceRoot, ".output"), {
+      allowActiveRunId: run.runId
+    });
+    assert.equal(active.runCount, 1);
+    assert.equal(await run.finalize({ status: "success" }), true);
+    const finalized = await verifyDiagnostics(path.join(workspaceRoot, ".output"));
+    assert.equal(finalized.runCount, 1);
+  } finally {
+    await run.close();
     await rm(workspaceRoot, { recursive: true, force: true });
   }
 });

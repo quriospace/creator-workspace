@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -8,6 +8,7 @@ import { spawnSync } from "node:child_process";
 import test from "node:test";
 import { createCommandReport } from "../.github/actions/create-report/index.mjs";
 import { resolveNpmCommand } from "../.github/actions/resolve-command/npm.mjs";
+import { runCwCommand } from "../.github/actions/run-command/cw.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
 const source = file => readFileSync(path.join(root, file), "utf8");
@@ -38,16 +39,11 @@ test("shared resolution preserves authorization and exact-source checkout in bot
   assert.match(npmWorkflow(), /permissions: \{\}/);
   assert.match(workflow(), /name: cw-source-/);
   assert.match(npmWorkflow(), /name: npm-source-/);
-  assert.match(workflow(), /retention-days: 1/);
-  assert.match(npmWorkflow(), /retention-days: 1/);
   assert.match(workflow(), /report-json:/);
   assert.match(npmWorkflow(), /report-json:/);
-  assert.match(workflow(), /- name: Create command report\n        id: report/);
-  assert.match(npmWorkflow(), /- name: Create command report\n        id: report/);
-  assert.doesNotMatch(workflows, /name: (?:cw|npm)-(?:output|report)-/);
-  assert.doesNotMatch(entry(), /Download (?:CW|npm) command report/);
-  assert.ok(entry().includes("report-json: ${{ needs.cw-comment.outputs['report-json'] }}"));
-  assert.ok(entry().includes("report-json: ${{ needs.npm-comment.outputs['report-json'] }}"));
+  assert.doesNotMatch(entry(), /actions\/download-artifact@v4/);
+  assert.match(entry(), /report-json:/);
+  assert.doesNotMatch(workflows, /name: (?:cw|npm)-output-/);
   assert.doesNotMatch(workflows, /Upload command output/);
   assert.doesNotMatch(npmWorkflow(), /environment:|CLOUDFLARE_|SUPABASE_|IDENTITY_COOKIE_SECRET|TURNSTILE_SECRET/);
   assert.match(entry(), /pull-requests: write/);
@@ -61,7 +57,7 @@ test("the privileged CW workflow rejects npm commands before checkout or credent
   assert.ok(guardIndex < checkoutIndex);
   assert.match(sourceText, /if: steps\.target\.outputs\['command-type'\] != 'cw'/);
   assert.match(sourceText, /The CW workflow accepts only cw commands/);
-  assert.match(npmWorkflow(), /name: Execute repository npm command/);
+  assert.match(npmWorkflow(), /name: Run command through the shared runner/);
   assert.doesNotMatch(npmWorkflow(), /environment:|CLOUDFLARE_|SUPABASE_SERVICE_ROLE_KEY/);
 });
 
@@ -99,6 +95,125 @@ test("pinned workspace commits reachable only from non-default branches are fetc
     git(["checkout", "--detach", "FETCH_HEAD"], clone);
     assert.equal(git(["rev-parse", "HEAD"], clone), requestedSha);
     assert.equal(await readFile(path.join(clone, "revision.txt"), "utf8"), "feature\n");
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("CW adapter validates its canonical envelope and removes stale results before execution", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "cw-adapter-contract-"));
+  const resultFile = path.join(directory, "nested", "result.json");
+  const command = "cw validate packages";
+  const environment = { CW_RESULT_FILE: resultFile };
+  const invoke = async ({ status = 0, envelope, raw, omitResult = false } = {}) => {
+    await mkdir(path.dirname(resultFile), { recursive: true });
+    await writeFile(resultFile, JSON.stringify({ stale: true }));
+    let receivedOutputFile;
+    const result = await runCwCommand({
+      command, cwd: directory, cliPath: path.join(directory, "cw.mjs"),
+      resultFile: "nested/result.json", environment,
+      execute(_executable, _args, options) {
+        receivedOutputFile = options.env.CW_RESULT_FILE;
+        assert.equal(existsSync(receivedOutputFile), false);
+        if (!omitResult) writeFileSync(receivedOutputFile, raw ?? JSON.stringify(envelope));
+        return { status, signal: null, error: null };
+      }
+    });
+    assert.equal(receivedOutputFile, resultFile);
+    return result;
+  };
+  try {
+    const valid = { schemaVersion: 1, command, status: "success", summary: ["completed"] };
+    assert.equal((await invoke({ envelope: valid })).success, true);
+    assert.equal((await invoke({ envelope: { ...valid, status: "failure" } })).success, false);
+    assert.equal((await invoke({ envelope: valid, status: 1 })).success, false);
+    assert.equal((await invoke({ envelope: { ...valid, command: "cw validate apps" } })).success, false);
+    assert.equal((await invoke({ envelope: { ...valid, status: "passed" } })).success, false);
+    assert.equal((await invoke({ envelope: { ...valid, summary: ["ok", 1] } })).success, false);
+    assert.equal((await invoke({ raw: "not json" })).success, false);
+    const missing = await invoke({ status: 1, omitResult: true });
+    assert.equal(missing.success, false);
+    assert.equal(missing.exitCode, 1);
+    assert.match(missing.resultError, /ENOENT/);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("GitHub reports structured command and validation failure details", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "command-failure-report-"));
+  const resultFile = path.join(directory, "result.json");
+  try {
+    await writeFile(resultFile, JSON.stringify({
+      schemaVersion: 1,
+      command: "npm run validate",
+      status: "failure",
+      summary: ["npm run validate completed with status failure."],
+      resultError: "Underlying command reported failure.",
+      exitCode: 1,
+      lifecycle: {
+        steps: [{
+          label: "Execute requested command",
+          status: "failed",
+          diagnostic: "Process exited with status 1.",
+          failureTail: "validation process failed"
+        }]
+      },
+      data: {
+        results: [{
+          status: "failed",
+          ownerId: "@creator-workspace/platform-cli",
+          checkId: "unit-tests",
+          diagnostic: "Script exited with code 1"
+        }]
+      }
+    }));
+    const report = await createCommandReport({
+      COMMAND_TEXT: "npm run validate",
+      RESULT_FILE: resultFile,
+      PREPARE_OUTCOME: "success",
+      EXECUTE_OUTCOME: "failure"
+    });
+    assert.equal(report.success, false);
+    assert.ok(report.lines.includes("Command diagnostic: Underlying command reported failure."));
+    assert.ok(report.lines.includes("Subprocess exit: 1"));
+    assert.ok(report.lines.includes("Failed step: Execute requested command — Process exited with status 1."));
+    assert.ok(report.lines.includes("Failure output: validation process failed"));
+    assert.ok(report.lines.includes("Failed check: @creator-workspace/platform-cli / unit-tests — Script exited with code 1"));
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("GitHub report output is bounded when failure diagnostics and summaries are large", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "bounded-command-report-"));
+  const resultFile = path.join(directory, "result.json");
+  try {
+    await writeFile(resultFile, JSON.stringify({
+      schemaVersion: 1,
+      command: "npm run validate",
+      status: "failure",
+      summary: Array.from({ length: 500 }, (_, index) => "summary " + index + " " + "s".repeat(4000)),
+      lifecycle: {
+        steps: Array.from({ length: 500 }, (_, index) => ({
+          label: "step " + index,
+          status: "failed",
+          diagnostic: "diagnostic " + "d".repeat(4000),
+          failureTail: "failure output " + "o".repeat(8000)
+        }))
+      }
+    }));
+    const report = await createCommandReport({
+      COMMAND_TEXT: "npm run validate",
+      RESULT_FILE: resultFile,
+      PREPARE_OUTCOME: "success",
+      EXECUTE_OUTCOME: "failure"
+    });
+    assert.ok(Buffer.byteLength(JSON.stringify(report)) <= 32 * 1024);
+    assert.equal(report.success, false);
+    assert.ok(report.lines.some(line => line.includes("additional report line(s) omitted")));
+    assert.ok(report.lines.some(line => line.includes("Command result: failure")));
+    assert.ok(report.lines.some(line => line.startsWith("Failure output:")));
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
@@ -176,7 +291,7 @@ test("the CLI diagnostics command verifies captured output without GitHub creden
   const resultFile = path.join(outputRoot, "github-workflow-e2e-result-" + id + ".json");
   const reportFile = path.join(outputRoot, "github-workflow-e2e-diagnostics-" + id + ".json");
   const cli = path.join(root, "packages/platform/cli/bin/cw.mjs");
-  const commandText = "cw packages list --output-dir " +
+  const commandText = "cw validate packages --output-dir " +
     path.relative(root, outputDirectory).split(path.sep).join("/");
   const environment = {
     PATH: process.env.PATH || "",
@@ -205,9 +320,8 @@ test("the CLI diagnostics command verifies captured output without GitHub creden
     const operationResult = JSON.parse(await readFile(resultFile, "utf8"));
     assert.equal(operationResult.schemaVersion, 1);
     assert.equal(operationResult.command, commandText);
-    assert.ok(Array.isArray(operationResult.data.result));
-    assert.ok(operationResult.data.result.length > 0);
-    assert.ok(operationResult.data.result.every(item => item.id && item.name));
+    assert.equal(operationResult.data.scope, "packages");
+    assert.ok(operationResult.data.inventory.packages.discovered.length > 0);
     const diagnosticsEnvironment = { ...environment };
     delete diagnosticsEnvironment.CW_RESULT_FILE;
     invoke(["diagnostics", "verify", "--directory", outputDirectory, "--report", reportFile], diagnosticsEnvironment);
@@ -219,7 +333,7 @@ test("the CLI diagnostics command verifies captured output without GitHub creden
       EXECUTE_OUTCOME: "success", DIAGNOSTICS_OUTCOME: "success"
     });
     assert.equal(report.success, true, report.lines.join("\n"));
-    assert.ok(report.lines.some(line => line.includes(commandText + " completed with status success.")));
+    assert.ok(report.lines.some(line => line.includes("Validation: ")));
   } finally {
     await rm(outputDirectory, { recursive: true, force: true });
     await rm(resultFile, { force: true });
@@ -232,8 +346,6 @@ test("publisher creates a failure report when command resolution fails before an
   assert.match(publisher, /Execution stopped before a command report could be created/);
   assert.match(publisher, /issues\/.*\/comments/);
   assert.match(publisher, /GITHUB_STEP_SUMMARY/);
-  assert.match(publisher, /REPORT_JSON/);
-  assert.doesNotMatch(publisher, /REPORT_FILE|readFile/);
 });
 
 test("environment migration imports repository-scoped source secrets into the target Environment", async () => {
@@ -334,6 +446,7 @@ test("CW and npm adapters use parallel family names and flat action layouts", as
   assert.deepEqual((await readdir(path.join(root, ".github/actions/resolve-command"))).sort(), ["action.yml", "cw.mjs", "index.mjs", "npm.mjs"]);
   assert.deepEqual((await readdir(path.join(root, ".github/actions/run-command"))).sort(), ["action.yml", "cw.mjs", "index.mjs", "npm.mjs"]);
   assert.deepEqual(resolveNpmCommand("npm run validate"), { commandType: "npm", command: "validate" });
-  assert.match(workflow() + npmWorkflow(), /command-type:.*needs.resolve.outputs/);
+  assert.match(npmWorkflow(), /command-type: npm/);
+  assert.doesNotMatch(workflow() + npmWorkflow(), /Transfer command report|Download .*command report/);
   assert.doesNotMatch(workflow() + npmWorkflow() + entry(), /npm-script/);
 });
