@@ -238,13 +238,11 @@ test("cleans CW command artifacts without deleting application sources", async (
   try {
     await mkdir(path.join(workspaceRoot, ".output", "runs", "run-1"), { recursive: true });
     await writeFile(path.join(workspaceRoot, ".output", "runs", "run-1", "manifest.json"), "{}");
-    await mkdir(path.join(workspaceRoot, ".cw-command-runs", "command-lifecycle"), { recursive: true });
-    await writeFile(path.join(workspaceRoot, ".cw-command-runs", "command-lifecycle", "summary.json"), "{}");
     await mkdir(path.join(workspaceRoot, "packages", "apps", "example", "src"), { recursive: true });
     await writeFile(path.join(workspaceRoot, "packages", "apps", "example", "src", "index.mjs"), "source");
 
     const removed = await cleanCommandArtifacts(workspaceRoot);
-    assert.deepEqual(removed, [".output", ".cw-command-runs"]);
+    assert.deepEqual(removed, [".output"]);
     assert.equal(await readFile(path.join(workspaceRoot, "packages", "apps", "example", "src", "index.mjs"), "utf8"), "source");
     assert.deepEqual(await cleanCommandArtifacts(workspaceRoot), []);
   } finally {

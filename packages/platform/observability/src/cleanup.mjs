@@ -2,7 +2,7 @@ import { lstat, rm } from "node:fs/promises";
 import path from "node:path";
 
 export async function cleanCommandArtifacts(workspaceRoot = process.cwd()) {
-  const targets = [".output", ".cw-command-runs"];
+  const targets = [".output"];
   const removed = [];
   for (const relativePath of targets) {
     const target = path.join(workspaceRoot, relativePath);
