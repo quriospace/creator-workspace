@@ -71,9 +71,9 @@ cw workflow migrate <plan|apply> [--app <id-or-path>] [--profile <preview|produc
 
 Validation has three scopes:
 
-- **Packages** discovers every npm package in the selected workspace, validates its package manifest, infers a required `unit-tests` check when `scripts.test` exists, and runs declared required checks.
-- **Apps** discovers every application in the selected workspace, validates each application contract, runs the build and any inferred `scripts.test` unit-test check, then runs selected app-owned checks.
-- **Workspaces** discovers and validates the registered workspace graph, validates each workspace contract, and composes package and app validation for every selected workspace.
+- **Packages** discovers every npm package in the selected workspace, validates its package manifest, infers a required `unit-tests` check when `scripts.test` exists, and runs required checks plus any optional checks selected by tags or `--all`.
+- **Apps** discovers every application in the selected workspace, validates each application contract, runs the build and any inferred `scripts.test` unit-test check, then runs required and selected optional app-owned script checks.
+- **Workspaces** discovers and validates the registered workspace graph, runs each selected workspace root's required and selected optional script checks, validates each workspace contract, and composes package and app validation for every selected workspace.
 
 For package and app validation, omitting the entity selector means all packages or apps in the selected workspace. The current workspace is selected by default; use `--workspace` to target another registered workspace.
 
@@ -112,7 +112,7 @@ Workspaces, packages and applications may declare additional script checks in `c
 }
 ```
 
-Each check points to a script in the same manifest's `scripts` object. A required `unit-tests` check is inferred automatically when `scripts.test` exists; do not declare it again. `required` must be a boolean. Required checks always run. Optional script checks run only when at least one `--tag` is supplied and every requested tag is present in that check's `tags` array. `--all` selects every declared script check, including optional ones. The optional `creatorWorkspaceValidation` object supports only the `checks` property; unknown properties are rejected.
+Each check points to a script in the same manifest's `scripts` object. A required `unit-tests` check is inferred automatically when `scripts.test` exists; do not declare it again. `required` must be a boolean. Required checks always run, regardless of tags. Optional script checks run only when at least one `--tag` is supplied and every requested tag is present in that check's `tags` array. `--all` selects every declared script check, including optional ones. Tags are additive filters for optional checks, not an exclusive mode: a tagged validation run still includes all required checks in its selected scope. The optional `creatorWorkspaceValidation` object supports only the `checks` property; unknown properties are rejected.
 
 Application contract validation and builds are automatic native pre-validation checks. An application's `scripts.test` is inferred automatically; optional application scripts use the same owner-declared check shape and may be selected with tags, for example:
 
@@ -213,4 +213,3 @@ npm run deploy:idea-garden
 npm run deploy:idea-garden:dry-run
 ```
 
-The root `npm run validate` is a direct alias for `cw validate workspaces`. Workspace validation automatically runs the workspace root's required `scripts.test` when present, alongside package and application checks. The platform CLI owns discovery, execution and reporting; no root validation wrapper is required.
