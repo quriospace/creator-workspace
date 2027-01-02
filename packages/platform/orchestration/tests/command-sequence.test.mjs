@@ -89,3 +89,37 @@ test("failed subprocess output is published without writing orchestration-owned 
   assert.ok(received.some(event => event.type === "task.output" && event.data.stream === "stderr"));
   assert.equal(result.summaryFile, null);
 });
+
+test("skipped task reasons are redacted in records, task events and CLI output", async () => {
+  const events = createPlatformEventBus();
+  const received = [];
+  events.subscribe(event => received.push(event));
+  const secret = "skip-branch-known-secret";
+  const stdout = {}, stderr = {};
+  let printed = "";
+  const redactor = {
+    text(value) { return String(value).replaceAll(secret, "[redacted]"); }
+  };
+  const result = await runSteps({
+    name: "command-lifecycle",
+    events,
+    redactor,
+    steps: [{
+      id: "execute",
+      label: "Execute requested command",
+      command: "node",
+      skipReason: "Preparation failed because " + secret
+    }],
+    stdout,
+    stderr,
+    write(stream, value) { if (stream === stdout || stream === stderr) printed += value; },
+    execute() { throw new Error("Skipped task must not execute."); }
+  });
+  assert.equal(result.summary.steps[0].status, "skipped");
+  assert.equal(result.summary.steps[0].diagnostic, "Preparation failed because [redacted]");
+  assert.doesNotMatch(printed, new RegExp(secret));
+  assert.ok(printed.includes("Preparation failed because [redacted]"));
+  assert.doesNotMatch(JSON.stringify(received), new RegExp(secret));
+  assert.ok(received.some(event => event.type === "task.completed" &&
+    event.data.reason === "Preparation failed because [redacted]"));
+});

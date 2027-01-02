@@ -185,6 +185,39 @@ test("GitHub reports structured command and validation failure details", async (
   }
 });
 
+test("GitHub report output is bounded when failure diagnostics and summaries are large", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "bounded-command-report-"));
+  const resultFile = path.join(directory, "result.json");
+  try {
+    await writeFile(resultFile, JSON.stringify({
+      schemaVersion: 1,
+      command: "npm run validate",
+      status: "failure",
+      summary: Array.from({ length: 500 }, (_, index) => "summary " + index + " " + "s".repeat(4000)),
+      lifecycle: {
+        steps: Array.from({ length: 500 }, (_, index) => ({
+          label: "step " + index,
+          status: "failed",
+          diagnostic: "diagnostic " + "d".repeat(4000),
+          failureTail: "failure output " + "o".repeat(8000)
+        }))
+      }
+    }));
+    const report = await createCommandReport({
+      COMMAND_TEXT: "npm run validate",
+      RESULT_FILE: resultFile,
+      PREPARE_OUTCOME: "success",
+      EXECUTE_OUTCOME: "failure"
+    });
+    assert.ok(Buffer.byteLength(JSON.stringify(report)) <= 32 * 1024);
+    assert.equal(report.success, false);
+    assert.ok(report.lines.some(line => line.includes("additional report line(s) omitted")));
+    assert.ok(report.lines.some(line => line.includes("Command result: failure")));
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 test("GitHub renders the same command-owned summary for CW and npm", async () => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "canonical-command-report-"));
   const resultFile = path.join(directory, "result.json");

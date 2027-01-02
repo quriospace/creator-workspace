@@ -25,6 +25,38 @@ async function readResult(file, command) {
   }
 }
 
+const MAX_REPORT_BYTES = 32 * 1024;
+const MAX_REPORT_LINE_BYTES = 2048;
+
+function compactReport(title, success, sourceLines) {
+  const lines = sourceLines.map(line => {
+    let value = String(line);
+    if (Buffer.byteLength(value) <= MAX_REPORT_LINE_BYTES) return value;
+    while (Buffer.byteLength(value) > MAX_REPORT_LINE_BYTES - 32) value = value.slice(0, -128);
+    return value + " … [line truncated]";
+  });
+  let omitted = 0;
+  const create = () => ({ title, success, lines: [...lines] });
+  let result = create();
+  while (Buffer.byteLength(JSON.stringify(result)) > MAX_REPORT_BYTES && lines.length > 1) {
+    lines.pop();
+    omitted++;
+    result = create();
+  }
+  if (omitted) {
+    const notice = "[" + omitted + " additional report line(s) omitted to stay within the GitHub output budget.]";
+    lines.push(notice);
+    result = create();
+    while (Buffer.byteLength(JSON.stringify(result)) > MAX_REPORT_BYTES && lines.length > 1) {
+      lines.splice(lines.length - 2, 1);
+      omitted++;
+      lines[lines.length - 1] = "[" + omitted + " additional report line(s) omitted to stay within the GitHub output budget.]";
+      result = create();
+    }
+  }
+  return result;
+}
+
 function failureDetails(value) {
   const lines = [];
   if (typeof value?.resultError === "string" && value.resultError) {
@@ -69,7 +101,7 @@ export async function createCommandReport(environment = process.env) {
   if (error) lines.push("Structured result: " + error);
   if (value) lines.push(...value.summary, ...failureDetails(value));
   if (environment.WORKFLOW_RUN_URL) lines.push("Workflow run: " + environment.WORKFLOW_RUN_URL);
-  return { title: "Command", success, lines };
+  return compactReport("Command", success, lines);
 }
 
 async function main() {

@@ -70,10 +70,11 @@ export async function runSteps({
         if (!["blocked", "skipped"].includes(record.status)) {
           throw new Error("Skipped task status must be blocked or skipped.");
         }
-        record.diagnostic = redact(skipReason);
+        const safeSkipReason = redact(skipReason);
+        record.diagnostic = safeSkipReason;
         record.completedAt = new Date().toISOString();
-        await task.complete({ name: record.label, status: record.status, reason: skipReason });
-        write(stdout, "[" + record.status.toUpperCase() + "] " + record.label + " — " + skipReason + "\n");
+        await task.complete({ name: record.label, status: record.status, reason: safeSkipReason });
+        write(stdout, "[" + record.status.toUpperCase() + "] " + record.label + " — " + safeSkipReason + "\n");
         continue;
       }
 
