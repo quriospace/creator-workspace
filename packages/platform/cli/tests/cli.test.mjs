@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { writeFileSync } from "node:fs";
 import test from "node:test";
 import path from "node:path";
 import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
@@ -592,9 +593,9 @@ test("command lifecycle preserves structured failures in the canonical envelope"
       cwd: directory,
       environment: { CW_RESULT_FILE: resultFile, PATH: process.env.PATH || "" },
       outputDirectory: ".output",
-      async execute(_command, args) {
+      execute(_command, args) {
         if (args[0] === "command" && args[1] === "execute") {
-          await writeFile(resultFile, JSON.stringify({ status: "failure", diagnostic: "validation failed" }));
+          writeFileSync(resultFile, JSON.stringify({ status: "failure", diagnostic: "validation failed" }));
         }
         return { status: 0 };
       }
