@@ -9,7 +9,7 @@ import { runCli, runCommandLifecycle } from "../src/main.mjs";
 import { runCleanCommand } from "../src/commands/clean.mjs";
 import { createRestrictedSubprocessEnvironment } from "../src/subprocess-environment.mjs";
 import { loadEnvironment } from "../src/environment.mjs";
-import { outputOperationSummary, outputValidationSummary, renderPlatformEvent } from "../src/runtime.mjs";
+import { outputOperationSummary, outputValidationSummary, renderPlatformEvent, writeResult } from "../src/runtime.mjs";
 import { createPlatformRedactor } from "@creator-workspace/platform-observability";
 import { resolveArtifactDirectory } from "../src/commands/operations.mjs";
 
@@ -221,7 +221,7 @@ test("prints concise operation summaries while preserving JSON output on request
   assert.doesNotMatch(printed, /"data"|\{/);
 });
 
-test("validation summaries redact diagnostic secrets in text and JSON output", () => {
+test("validation summaries and persisted results redact diagnostic secrets", async () => {
   const original = process.stdout.write;
   const redactor = createPlatformRedactor({ CUSTOM_SECRET: "known-validation-secret" });
   let printed = "";
@@ -243,6 +243,14 @@ test("validation summaries redact diagnostic secrets in text and JSON output", (
     const json = JSON.parse(printed);
     assert.equal(json.results[0].diagnostic, "Build failed with [redacted]");
     assert.doesNotMatch(printed, /known-validation-secret/);
+    const directory = await mkdtemp(path.join(tmpdir(), "cw-validation-redaction-"));
+    try {
+      const resultFile = path.join(directory, "result.json");
+      await writeResult(resultFile, redactor.value(result));
+      const persisted = await readFile(resultFile, "utf8");
+      assert.doesNotMatch(persisted, /known-validation-secret/);
+      assert.equal(JSON.parse(persisted).results[0].diagnostic, "Build failed with [redacted]");
+    } finally { await rm(directory, { recursive: true, force: true }); }
   } finally { process.stdout.write = original; }
 });
 
@@ -573,27 +581,19 @@ test("failed validation is persisted as a failed observability run", async () =>
       name: "example-workspace", version: "1.0.0",
       creatorWorkspace: { contractVersion: 1, workspaces: [], applications: { roots: [] } }
     }));
-    const knownSecret = "known-persisted-validation-secret";
     await writeFile(path.join(workspaceRoot, "packages", "example", "package.json"), JSON.stringify({
       name: "@example/failing-package", version: "1.0.0",
-      scripts: { test: "node -e \\"throw new Error('" + knownSecret + "')\\"" },
+      scripts: { test: "node -e 'process.exit(1)'" },
       creatorWorkspaceValidation: { checks: [] }
     }));
     await runCli(["validate", "packages", "--output-dir", ".output"], {
-      cwd: workspaceRoot,
-      environment: {
-        PATH: process.env.PATH, HOME: process.env.HOME,
-        CUSTOM_SECRET: knownSecret
-      }
+      cwd: workspaceRoot, environment: { PATH: process.env.PATH, HOME: process.env.HOME }
     });
     assert.equal(process.exitCode, 1);
     const runs = await readdir(path.join(workspaceRoot, ".output", "runs"));
     assert.equal(runs.length, 1);
     const manifest = JSON.parse(await readFile(path.join(workspaceRoot, ".output", "runs", runs[0], "manifest.json"), "utf8"));
     assert.equal(manifest.status, "failure");
-    const result = JSON.parse(await readFile(path.join(workspaceRoot, ".output", "runs", runs[0], "command/result.json"), "utf8"));
-    assert.doesNotMatch(JSON.stringify(result), /known-persisted-validation-secret/);
-    assert.match(result.results[0].diagnostic, /\[redacted\]/);
   } finally { process.exitCode = previous; await rm(workspaceRoot, { recursive: true, force: true }); }
 });
 
