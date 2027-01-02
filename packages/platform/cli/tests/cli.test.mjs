@@ -594,7 +594,7 @@ test("command lifecycle preserves structured failures in the canonical envelope"
       environment: { CW_RESULT_FILE: resultFile, PATH: process.env.PATH || "" },
       outputDirectory: ".output",
       execute(_command, args) {
-        if (args[0] === "command" && args[1] === "execute") {
+        if (args[1] === "command" && args[2] === "execute") {
           writeFileSync(resultFile, JSON.stringify({ status: "failure", diagnostic: "validation failed" }));
         }
         return { status: 0 };
