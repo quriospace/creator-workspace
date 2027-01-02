@@ -212,15 +212,10 @@ export async function createPlatformObservability({
     },
     async writeTaskResult(taskId, result) {
       if (typeof taskId !== "string" || !taskId) throw new TypeError("Task result requires a task ID.");
-      const record = tasks.get(taskId) || {
-        taskId, parentTaskId: null, source: "platform-observability",
-        name: result?.name || taskId, status: "running",
-        startedAt: new Date().toISOString(), completedAt: null, outputs: []
-      };
+      const record = tasks.get(taskId);
+      if (!record) throw new Error("Cannot write a result for unknown task " + taskId + ".");
       if (result?.status) record.status = result.status;
       if (result?.diagnostic) record.diagnostic = redact(result.diagnostic);
-      record.completedAt = new Date().toISOString();
-      tasks.set(taskId, record);
       return true;
     },
     async writeArtifact({ path, content, taskId = null, mediaType = null } = {}) {

@@ -110,7 +110,7 @@ npm run deploy:identity-hub
 ```
 
 - `npm run clean` delegates to `cw clean`. Application `dist/`, `.wrangler/` and `.creator-workspace/` directories are cleaned by `@creator-workspace/platform-workspaces`; `.output/` is cleaned by `@creator-workspace/platform-observability`. This also deletes each app's local append-only operation journal under `.creator-workspace/`; preserve a copy first if that audit history is needed. It does not remove dependencies, source files, configuration or other package data.
-- `npm test` runs root-level implementation and repository-architecture tests directly under `tests/`.
+- `npm test` runs root-level implementation and repository-architecture tests directly under `tests/`. Integration tests that exercise the validation CLI use isolated fixture workspaces; they must not invoke full repository package validation, which would run package tests a second time during `npm run validate`.
 - `npm run validate` invokes `cw validate workspaces`; platform validation automatically includes the workspace root's `scripts.test`, package test scripts and application checks.
 - The `:dry-run` deployment aliases run prepare tests and build, then Wrangler's local `deploy --dry-run` checks. They skip Worker uploads, secret writes, activation and live verification, so they should complete substantially faster than a real deployment.
 - Each deployment command invokes `cw workflow deploy` for only the selected app's Preview `prepare -> deploy -> live verify` workflow. The Preview profile and `.env.preview` file are explicit in the corresponding script; `SOURCE_COMMIT` is pinned before execution.

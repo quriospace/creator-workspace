@@ -204,6 +204,31 @@ test("uses concise readable package identifiers in observability paths", async (
 });
 
 
+test("task results cannot create records without a task lifecycle", async () => {
+  const files = new Map();
+  const run = await createPlatformObservability({
+    command: "workflow deploy",
+    runId: "known-task-required-123",
+    store: {
+      async writeFile(file, content, { append = false } = {}) {
+        files.set(file, (append ? files.get(file) || "" : "") + content);
+      }
+    }
+  });
+  try {
+    await assert.rejects(
+      run.writeTaskResult("operation-without-task", { status: "success" }),
+      /unknown task operation-without-task/
+    );
+    await run.finalize({ status: "success" });
+    const manifest = JSON.parse(files.get(run.runPath + "/manifest.json"));
+    assert.deepEqual(manifest.tasks, []);
+  } finally {
+    await run.close();
+  }
+});
+
+
 test("finalization publishes exactly one terminal command event", async () => { const files = new Map(); const run = await createPlatformObservability({ command: "test", runId: "one-terminal-123", store: { async writeFile(file, content, { append = false } = {}) { files.set(file, (append ? files.get(file) || "" : "") + content); } } }); try { await run.finalize({ status: "success" }); const events = files.get(run.runPath + "/events.jsonl").trim().split("\n").map(line => JSON.parse(line)); assert.equal(events.filter(event => event.type === "command.completed" || event.type === "command.failed").length, 1); const manifest = JSON.parse(files.get(run.runPath + "/manifest.json")); assert.equal(manifest.eventCount, events.length); } finally { await run.close(); } });
 
 

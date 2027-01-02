@@ -25,7 +25,7 @@ The CLI summary and JSON output are projections of this result. Platform observa
 
 ## Repository validation
 
-The root `npm run validate` is a direct alias for `cw validate workspaces`. Platform validation discovers and executes each registered workspace root's `scripts.test` during pre-validation, alongside package and application checks; it does not require a root wrapper or a separate root-test step. `npm test` remains the independent root implementation and architecture test command.
+The root `npm run validate` is a direct alias for `cw validate workspaces`. Platform validation discovers and executes each registered workspace root's `scripts.test` during pre-validation, alongside package and application checks; it does not require a root wrapper or a separate root-test step. Root integration tests that exercise validation use isolated fixture workspaces and narrow package selectors; they must not recursively validate the repository's full package inventory, because workspace validation runs those package tests separately. `npm test` remains the independent root implementation and architecture test command.
 
 ## Workflow validation
 

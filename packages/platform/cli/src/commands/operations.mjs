@@ -52,7 +52,7 @@ async function runJournaledOperation({
   await event("started");
   try {
     const result = await execute(operationId, task?.events || events);
-    await outputManager?.writeTaskResult(task?.taskId || "operation-" + operationId, result);
+    if (task?.taskId) await outputManager?.writeTaskResult(task.taskId, result);
     await event("completed", result);
     if (result.status === "failure") {
       await task?.fail(new Error(result.diagnostic || "Operation reported failure."), { operationId });
@@ -62,7 +62,7 @@ async function runJournaledOperation({
     return result;
   } catch (error) {
     try {
-      await outputManager?.writeTaskResult(task?.taskId || "operation-" + operationId, {
+      if (task?.taskId) await outputManager?.writeTaskResult(task.taskId, {
         operation,
         status: "failure",
         diagnostic: safeMessage(error)
@@ -113,7 +113,7 @@ export async function runOperationCommand({ parsed, workspaceRoot, environment, 
         });
         if (event.sourceCommit) state.sourceCommit = event.sourceCommit;
         if (event.phase === "completed") {
-          await outputManager?.writeTaskResult(event.taskId || "operation-" + event.operationId, event.result);
+          if (event.taskId) await outputManager?.writeTaskResult(event.taskId, event.result);
         }
       }
     });
