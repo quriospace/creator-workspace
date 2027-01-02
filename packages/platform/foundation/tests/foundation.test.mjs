@@ -2,13 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createPlatformEventBus, publishPlatformEvent, runPlatformCommand } from "../src/index.mjs";
 
-test("platform process runner enables command shims on Windows only", () => {
+test("platform process runner always executes argv without a shell", () => {
   const calls = [];
   const runner = (...args) => { calls.push(args); return { status: 0 }; };
-  runPlatformCommand("npm", ["run", "build"], {}, runner, "win32");
-  runPlatformCommand("npm", ["run", "build"], {}, runner, "linux");
-  assert.equal(calls[0][2].shell, true);
-  assert.equal(calls[1][2].shell, false);
+  runPlatformCommand("npm", ["run", "build"], {}, runner);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0][2].shell, false);
 });
 
 test("event bus delivers in order, supports unsubscribe and closes explicitly", async () => {

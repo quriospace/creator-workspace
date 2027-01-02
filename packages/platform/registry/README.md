@@ -15,3 +15,5 @@ Validation declarations are returned as raw package manifests. Platform validati
 The registry exposes `discover...` APIs for collections, `resolve...` APIs for one entity and `select...` APIs for selected collections. `resolvePackage` returns exactly one ordinary package. `selectPackages` selects exactly the requested package when a selector is supplied. It does not execute package scripts, perform Git operations, clone repositories or install workspace dependencies.
 
 Import APIs from `@creator-workspace/platform-registry`.
+
+Distribution validation (`test:distribution`) checks package archive contents and installs dependency-free packed artifacts in isolated consumer directories. It is declared as an optional `distribution`-tagged validation check so routine workspace validation does not pay this packaging cost; run it with `cw validate packages --package @creator-workspace/platform-registry --tag distribution` or `cw validate workspaces --tag distribution`.

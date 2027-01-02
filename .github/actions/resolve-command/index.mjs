@@ -1,5 +1,7 @@
 import { appendFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
+import { resolveCwCommand } from "./cw.mjs";
+import { resolveNpmCommand } from "./npm.mjs";
 
 function required(name) {
   const value = process.env[name];
@@ -26,28 +28,24 @@ const [owner, repository] = required("GITHUB_REPOSITORY").split("/");
 if (!owner || !repository) throw new Error("GITHUB_REPOSITORY must be owner/repository.");
 
 let sha = required("GITHUB_SHA");
-let command = String(process.env.COMMAND || "").trim();
+const requestedCommand = String(process.env.COMMAND || "").trim();
 
 if (process.env.EVENT_NAME === "issue_comment") {
   if (!["OWNER", "MEMBER", "COLLABORATOR"].includes(process.env.ASSOCIATION)) {
     throw new Error("Only repository owners, members and collaborators may run PR commands.");
   }
-
   const pullRequest = await getPullRequest(owner, repository, Number(required("PR_NUMBER")));
   if (pullRequest.head.repo?.full_name !== owner + "/" + repository) {
     throw new Error("PR commands are limited to pull requests whose head branch is in this repository.");
   }
-
   sha = pullRequest.head.sha;
 }
 
-if (command.startsWith("cw ")) {
-  // Keep the complete cw command for the platform CLI.
-} else if (command.startsWith("npm run ")) {
-  command = command.slice("npm run ".length).trim();
-  if (!/^[A-Za-z0-9][A-Za-z0-9:_-]*$/.test(command)) {
-    throw new Error("Use exactly: npm run <declared-script-name>.");
-  }
+let resolved;
+if (requestedCommand.startsWith("cw ")) {
+  resolved = resolveCwCommand(requestedCommand);
+} else if (requestedCommand.startsWith("npm run ")) {
+  resolved = resolveNpmCommand(requestedCommand);
 } else {
   throw new Error("Commands must start with cw or npm run.");
 }
@@ -57,5 +55,6 @@ await appendFile(
   required("GITHUB_OUTPUT"),
   "sha=" + sha +
     "\nrepository-name=" + repository +
-    "\ncommand<<" + delimiter + "\n" + command + "\n" + delimiter + "\n"
+    "\ncommand-type=" + resolved.commandType +
+    "\ncommand<<" + delimiter + "\n" + resolved.command + "\n" + delimiter + "\n"
 );

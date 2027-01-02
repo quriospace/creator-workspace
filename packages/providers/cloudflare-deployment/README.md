@@ -7,14 +7,14 @@ generic operation contract.
 Import from `@creator-workspace/provider-cloudflare-deployment`. Its dependencies must be installed
 before deployment operations execute.
 
-
 ## Dry runs
 
-Use `cw deploy --dry-run` or `cw workflow deploy --dry-run` to execute deployment preflight and
-Wrangler's `deploy --dry-run` build checks. The provider validates the deployment configuration and
-required runtime values but does not upload a Worker, write secrets, or activate routes. Workflow
-dry runs still run prepare tests and the application build, but skip live verification because no
-deployment was published.
+Use `cw deploy --profile preview --app idea-garden --dry-run` or
+`cw workflow deploy --profile preview --app idea-garden --dry-run` to execute deployment
+preflight and Wrangler's `deploy --dry-run` build checks. The provider validates the deployment
+configuration and artifact but does not require deployment credentials or runtime binding values,
+upload a Worker, write secrets, or activate routes. Workflow dry runs still run prepare tests and the application build, but skip live
+verification because no deployment was published.
 
 ## Runtime secrets
 

@@ -2,12 +2,12 @@ import { discoverWorkspaces, resolveWorkspace } from "@creator-workspace/platfor
 import { prepareWorkspaces } from "@creator-workspace/platform-workspaces";
 import { output, relative } from "../runtime.mjs";
 
-export async function runWorkspacesCommand({ parsed, workspaceRoot = process.cwd() } = {}) {
+export async function runWorkspacesCommand({ parsed, workspaceRoot = process.cwd(), environment = process.env } = {}) {
   if (parsed.mode === "prepare") {
     return prepareWorkspaces({
       workspaceRoot,
-      boundary: process.env.CW_WORKSPACES_BOUNDARY,
-      platformRoot: process.env.CW_PLATFORM_ROOT
+      boundary: environment.CW_WORKSPACES_BOUNDARY,
+      platformRoot: environment.CW_PLATFORM_ROOT
     });
   }
   if (parsed.mode === "list") {

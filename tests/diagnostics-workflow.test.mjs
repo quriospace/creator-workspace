@@ -5,7 +5,7 @@ import path from "node:path";
 import test from "node:test";
 import { verifyDiagnostics } from "@creator-workspace/platform-observability";
 import { runDiagnosticsCommand } from "../packages/platform/cli/src/commands/diagnostics.mjs";
-import { createCwCommandReport } from "../.github/actions/create-report/create-cw-command-report.mjs";
+import { createCommandReport } from "../.github/actions/create-report/index.mjs";
 
 async function fixture() {
   const root = await mkdtemp(path.join(os.tmpdir(), "cw-diagnostics-"));
@@ -48,21 +48,37 @@ test("diagnostics verifier rejects storage errors, incomplete events, malformed 
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
-test("command success is independent of diagnostic verification and artifact retention", async () => {
+test("command success is independent of diagnostic verification", async () => {
   const resultFile = path.join(os.tmpdir(), "cw-report-" + process.pid + ".json");
   try {
-    await writeFile(resultFile, JSON.stringify({ status: "success", operation: "deploy" }));
-    const base = { COMMAND_TEXT: "cw deploy --app idea-garden", PREPARE_OUTCOME: "success", EXECUTE_OUTCOME: "success", DIAGNOSTICS_OUTCOME: "success", UPLOAD_OUTCOME: "success", RESULT_FILE: resultFile };
-    assert.equal((await createCwCommandReport(base)).success, true);
-    const retentionFailure = await createCwCommandReport({ ...base, DIAGNOSTICS_OUTCOME: "failure", UPLOAD_OUTCOME: "failure" });
+    const command = "cw deploy --app idea-garden";
+    await writeFile(resultFile, JSON.stringify({
+      schemaVersion: 1,
+      command,
+      status: "success",
+      summary: ["Deployment completed.", "Deployment URL: https://idea-garden.example/"],
+      data: { operation: "deploy" }
+    }));
+    const base = {
+      COMMAND_TEXT: command,
+      PREPARE_OUTCOME: "success",
+      EXECUTE_OUTCOME: "success",
+      DIAGNOSTICS_OUTCOME: "success",
+      RESULT_FILE: resultFile
+    };
+    const success = await createCommandReport(base);
+    assert.equal(success.success, true);
+    assert.ok(success.lines.includes("Deployment URL: https://idea-garden.example/"));
+    const retentionFailure = await createCommandReport({
+      ...base, DIAGNOSTICS_OUTCOME: "failure"
+    });
     assert.equal(retentionFailure.success, true);
-    assert.equal(retentionFailure.diagnostics.verified, false);
-    assert.equal(retentionFailure.diagnostics.artifactUploaded, false);
-    assert.equal((await createCwCommandReport({ ...base, RESULT_FILE: resultFile + ".missing" })).success, false);
-  } finally { await rm(resultFile, { force: true }); }
-});
+    assert.ok(retentionFailure.lines.includes("Diagnostics verification: failure"));
+    assert.equal((await createCommandReport({
+      ...base, RESULT_FILE: resultFile + ".missing"
+    })).success, false);
+  } finally {
+    await rm(resultFile, { force: true });
+  }
+});;
 
-test("validation commands do not require a structured operation result", async () => {
-  const report = await createCwCommandReport({ COMMAND_TEXT: "cw validate packages", PREPARE_OUTCOME: "success", EXECUTE_OUTCOME: "success", DIAGNOSTICS_OUTCOME: "success", UPLOAD_OUTCOME: "success", DOWNLOAD_OUTCOME: "success", ARTIFACT_VERIFY_OUTCOME: "success" });
-  assert.equal(report.success, true);
-});

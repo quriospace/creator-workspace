@@ -11,30 +11,48 @@ import { runLiveTests } from "./live-tests.mjs";
 
 const ID = /^[a-z][a-z0-9-]*$/;
 const PHASES = new Set(["pre", "live"]);
-const SAFE_ENVIRONMENT = ["PATH", "HOME", "SystemRoot", "TEMP", "TMP", "TMPDIR", "NODE_ENV", "CI", "GITHUB_ACTIONS"];
+const SAFE_ENVIRONMENT = ["PATH", "HOME", "TMPDIR", "NODE_ENV", "CI", "GITHUB_ACTIONS"];
 const PLAN_OWNERS = new WeakMap();
 
 function ownerKey(scope, workspaceId, ownerPath) {
   return workspaceId + ":" + scope + ":" + ownerPath;
 }
 
+function hasScript(scripts, name) {
+  return Boolean(scripts && typeof scripts === "object" &&
+    Object.hasOwn(scripts, name) && typeof scripts[name] === "string" && scripts[name].trim());
+}
+
 export function parseValidationChecks(manifest, relative = "package.json") {
   const declared = manifest.creatorWorkspaceValidation;
-  if (declared !== undefined && (!declared || typeof declared !== "object" || Array.isArray(declared) || !Array.isArray(declared.checks))) {
-    throw new Error(relative + ": creatorWorkspaceValidation.checks must be an array.");
+  if (declared !== undefined && (!declared || typeof declared !== "object" || Array.isArray(declared))) {
+    throw new Error(relative + ": creatorWorkspaceValidation must be an object.");
+  }
+  if (declared !== undefined) {
+    const unsupportedProperties = Object.keys(declared).filter(key => key !== "checks");
+    if (unsupportedProperties.length) {
+      throw new Error(
+        relative + ": unsupported creatorWorkspaceValidation properties: " +
+        unsupportedProperties.map(key => JSON.stringify(key)).join(", ") +
+        "; only checks is supported."
+      );
+    }
+    if (declared.checks !== undefined && !Array.isArray(declared.checks)) {
+      throw new Error(relative + ": creatorWorkspaceValidation.checks must be an array when provided.");
+    }
   }
   const checks = [...(declared?.checks || [])];
   if (checks.some(check => check?.id === "unit-tests" || check?.script === "test")) {
     throw new Error(relative + ": unit-tests is reserved for the inferred scripts.test check and cannot be declared.");
   }
-  if (manifest.scripts?.test) {
+  if (hasScript(manifest.scripts, "test")) {
     checks.unshift({ id: "unit-tests", script: "test", required: true });
   }
   const ids = new Set();
   return Object.freeze(checks.map((check, index) => {
     if (!check || typeof check !== "object" || Array.isArray(check) ||
       typeof check.id !== "string" || !ID.test(check.id) || ids.has(check.id) ||
-      typeof check.script !== "string" || !check.script.trim() || !manifest.scripts?.[check.script] ||
+      typeof check.script !== "string" || !check.script.trim() || !hasScript(manifest.scripts, check.script) ||
       typeof check.required !== "boolean" ||
       Object.keys(check).some(key => !["id", "script", "required", "tags"].includes(key)) ||
       (check.tags !== undefined && (!Array.isArray(check.tags) || !check.tags.every(tag => typeof tag === "string" && ID.test(tag)) || new Set(check.tags).size !== check.tags.length))) {
@@ -52,11 +70,10 @@ export function selectValidationChecks(record, { tags = [], all = false } = {}) 
   ));
 }
 
-function environmentFor(environment, platform) {
+function environmentFor(environment) {
   const safe = Object.fromEntries(SAFE_ENVIRONMENT.filter(name => typeof environment[name] === "string").map(name => [name, environment[name]]));
-  const emptyConfig = platform === "win32" ? "NUL" : "/dev/null";
   safe.NODE_ENV = "test";
-  safe.NPM_CONFIG_USERCONFIG = emptyConfig;
+  safe.NPM_CONFIG_USERCONFIG = "/dev/null";
   safe.NPM_CONFIG_GLOBALCONFIG = path.join(os.tmpdir(), "cw-validation-global-" + randomUUID() + ".npmrc");
   return safe;
 }
@@ -72,43 +89,70 @@ async function recordResult(results, item, events) {
   await publishPlatformEvent(events, { type: "validation.check." + (item.status === "passed" ? "completed" : item.status), source: "platform-validation", data: item });
 }
 
-async function runScriptCheck({ owner, check, environment, npmCommand, runner, platform, events, results, scope }) {
-  const context = { scope, workspaceId: check.workspaceId, ownerId: owner.id, ownerPath: owner.relative || owner.workspacePath || ".", checkId: check.id, executor: "script", script: check.script, required: check.required, tags: check.tags };
+async function runScriptCheck({ owner, check, environment, npmCommand, runner, events, results, scope }) {
+  const startedAt = new Date().toISOString();
+  const context = { scope, workspaceId: check.workspaceId, ownerId: owner.id, ownerPath: owner.relative || owner.workspacePath || ".", checkId: check.id, executor: "script", script: check.script, required: check.required, tags: check.tags, startedAt };
   await publishPlatformEvent(events, { type: "validation.check.started", source: "platform-validation", data: context });
   let result;
   try {
     result = runPlatformCommand(npmCommand, ["run", check.script], {
-      cwd: owner.dir || owner.root, env: environmentFor(environment, platform),
-      encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], shell: platform === "win32"
-    }, runner, platform);
+      cwd: owner.dir || owner.root, env: environmentFor(environment),
+      encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], shell: false
+    }, runner);
   } catch (error) {
-    await recordResult(results, { ...context, status: "failed", diagnostic: error?.message || String(error) }, events);
+    await recordResult(results, {
+      ...context,
+      status: "failed",
+      diagnostic: error?.message || String(error),
+      completedAt: new Date().toISOString()
+    }, events);
     return;
   }
   for (const [stream, value] of [["stdout", result.stdout], ["stderr", result.stderr]]) {
     if (value && String(value).length) await publishPlatformEvent(events, { type: "validation.check.output", source: "platform-validation", data: { ...context, stream, chunk: String(value) } });
   }
-  if (result.error || result.status !== 0) await recordResult(results, { ...context, status: "failed", diagnostic: result.error?.message || "Script exited with code " + result.status }, events);
-  else await recordResult(results, { ...context, status: "passed" }, events);
+  const completedAt = new Date().toISOString();
+  await recordResult(results, {
+    ...context,
+    status: result.error || result.status !== 0 ? "failed" : "passed",
+    exitCode: result.status ?? null,
+    ...(result.signal ? { signal: result.signal } : {}),
+    completedAt,
+    durationMs: Date.parse(completedAt) - Date.parse(startedAt),
+    ...(result.error || result.status !== 0
+      ? { diagnostic: result.error?.message || "Script exited with code " + result.status }
+      : {})
+  }, events);
 }
 
 async function runNativeCheck({ owner, check, execute, events, results, scope }) {
-  const context = { scope, workspaceId: check.workspaceId, ownerId: owner.id, ownerPath: owner.relative || ".", checkId: check.id, executor: check.executor, phase: check.phase, required: check.required };
+  const startedAt = new Date().toISOString();
+  const context = { scope, workspaceId: check.workspaceId, ownerId: owner.id, ownerPath: owner.relative || ".", checkId: check.id, executor: check.executor, phase: check.phase, required: check.required, startedAt };
   await publishPlatformEvent(events, { type: "validation.check.started", source: "platform-validation", data: context });
   try {
     const result = await execute();
+    const completedAt = new Date().toISOString();
     await recordResult(results, {
       ...context,
       status: "passed",
+      completedAt,
+      durationMs: Date.parse(completedAt) - Date.parse(startedAt),
       ...(result?.sourceCommit ? { sourceCommit: result.sourceCommit } : {}),
       ...(result?.data ? { data: result.data } : {})
     }, events);
   } catch (error) {
-    await recordResult(results, { ...context, status: "failed", diagnostic: error?.message || String(error) }, events);
+    const completedAt = new Date().toISOString();
+    await recordResult(results, {
+      ...context,
+      status: "failed",
+      completedAt,
+      durationMs: Date.parse(completedAt) - Date.parse(startedAt),
+      diagnostic: error?.message || String(error)
+    }, events);
   }
 }
 
-function appChecks(phase, includeBuild = true) {
+function appChecks(phase) {
   const checks = [];
   if (phase === "pre") checks.push({ id: "application-contract", executor: "contract", phase: "pre", required: true });
   if (phase === "live") checks.push({ id: "live-tests", executor: "live", phase: "live", required: true });
@@ -122,10 +166,41 @@ export async function createValidationPlan({ scope = "workspaces", workspaceRoot
   const owners = scope === "workspaces" ? (workspaceId ? [await resolveWorkspace({ workspaceRoot, selector: workspaceId, workspaces })] : workspaces) : [await resolveWorkspace({ workspaceRoot, selector: workspaceId, workspaces })];
   const checks = [];
   const resolvedOwners = new Map();
+  const inventory = {
+    workspaces: {
+      discovered: workspaces.map(item => ({ id: item.id, name: item.name, path: item.workspacePath })),
+      selected: owners.map(item => ({ id: item.id, name: item.name, path: item.workspacePath }))
+    },
+    packages: { discovered: [], selected: [] },
+    applications: { discovered: [], selected: [] },
+    checks: { planned: [], executed: [] }
+  };
   for (const workspace of owners) {
     if (scope === "workspaces") {
       resolvedOwners.set(ownerKey("workspaces", workspace.id, workspace.workspacePath), workspace);
       checks.push({ scope, workspaceId: workspace.id, ownerId: workspace.id, ownerPath: workspace.workspacePath, checkId: "workspace-contract", executor: "contract", required: true });
+      if (phase === "pre") {
+        try {
+          const declaredChecks = parseValidationChecks(workspace.manifest, path.join(workspace.workspacePath, "package.json"));
+          const selectedIds = new Set(selectValidationChecks({ validation: declaredChecks }, { tags, all }).map(check => check.id));
+          for (const check of declaredChecks) {
+            checks.push({
+              scope: "workspaces", workspaceId: workspace.id, ownerId: workspace.id,
+              ownerPath: workspace.workspacePath, checkId: check.id,
+              ...(selectedIds.has(check.id)
+                ? { executor: "script", script: check.script, required: check.required, tags: check.tags }
+                : { status: "skipped", reason: "Optional check was not selected; supply matching --tag values or --all." })
+            });
+          }
+        } catch (error) {
+          checks.push({
+            scope: "workspaces", workspaceId: workspace.id, ownerId: workspace.id,
+            ownerPath: workspace.workspacePath, checkId: "validation-declaration",
+            status: "failed", diagnostic: error?.message || String(error)
+          });
+        }
+      }
+
     }
     if ((scope === "packages" || scope === "workspaces") && phase === "pre") {
       let packages;
@@ -134,10 +209,32 @@ export async function createValidationPlan({ scope = "workspaces", workspaceRoot
         if (scope !== "workspaces") throw error;
         checks.push({ scope: "packages", workspaceId: workspace.id, ownerId: workspace.id, ownerPath: workspace.workspacePath, checkId: "package-discovery", status: "failed", diagnostic: error?.message || String(error) });
       }
-      for (const owner of packages ? selectPackages(packages, { packageId }) : []) {
+      const availablePackages = packages ? selectPackages(packages) : [];
+      const selectedPackages = packages ? selectPackages(packages, { packageId }) : [];
+      const packageInventory = availablePackages.map(owner => ({
+        id: owner.id,
+        name: owner.manifest.name,
+        path: owner.relative,
+        workspaceId: workspace.id
+      }));
+      const selectedPackageIds = new Set(selectedPackages.map(owner => owner.id));
+      inventory.packages.discovered.push(...packageInventory);
+      inventory.packages.selected.push(...packageInventory.filter(item => selectedPackageIds.has(item.id)));
+      for (const owner of selectedPackages) {
         resolvedOwners.set(ownerKey("packages", workspace.id, owner.relative), owner);
         try {
-          for (const check of selectValidationChecks({ validation: parseValidationChecks(owner.manifest, owner.relative) }, { tags, all })) checks.push({ scope: "packages", workspaceId: workspace.id, ownerId: owner.id, ownerPath: owner.relative, checkId: check.id, executor: "script", script: check.script, required: check.required, tags: check.tags });
+          const declaredChecks = parseValidationChecks(owner.manifest, owner.relative);
+          const selectedIds = new Set(selectValidationChecks({ validation: declaredChecks }, { tags, all }).map(check => check.id));
+          for (const check of declaredChecks) {
+            const selected = selectedIds.has(check.id);
+            checks.push({
+              scope: "packages", workspaceId: workspace.id, ownerId: owner.id,
+              ownerPath: owner.relative, checkId: check.id,
+              ...(selected
+                ? { executor: "script", script: check.script, required: check.required, tags: check.tags }
+                : { status: "skipped", reason: "Optional check was not selected; supply matching --tag values or --all." })
+            });
+          }
         } catch (error) {
           checks.push({ scope: "packages", workspaceId: workspace.id, ownerId: owner.id, ownerPath: owner.relative, checkId: "validation-declaration", status: "failed", diagnostic: error?.message || String(error) });
         }
@@ -145,17 +242,38 @@ export async function createValidationPlan({ scope = "workspaces", workspaceRoot
     }
     if (scope === "apps" || scope === "workspaces") {
       try {
+        const discoveredApps = await discoverApplications({ workspace });
         const apps = appId
-          ? [await resolveApplication({ workspace, selector: appId })]
-          : await discoverApplications({ workspace });
+          ? [await resolveApplication({ workspace, selector: appId, applications: discoveredApps })]
+          : discoveredApps;
+        const applicationInventory = discoveredApps.map(app => ({
+          id: app.application.id,
+          name: app.application.name,
+          path: path.relative(workspace.root, app.root).split(path.sep).join("/"),
+          workspaceId: workspace.id
+        }));
+        const selectedApplicationIds = new Set(apps.map(app => app.application.id));
+        inventory.applications.discovered.push(...applicationInventory);
+        inventory.applications.selected.push(...applicationInventory.filter(item => selectedApplicationIds.has(item.id)));
         for (const app of apps) {
           const ownerPath = path.relative(workspace.root, app.root).split(path.sep).join("/");
           resolvedOwners.set(ownerKey("apps", workspace.id, ownerPath), app);
-          for (const check of appChecks(phase, includeBuild)) {
+          for (const check of appChecks(phase)) {
             checks.push({ scope: "apps", workspaceId: workspace.id, ownerId: app.application.id, ownerPath, checkId: check.id, executor: check.executor, required: check.required, phase: check.phase });
           }
           if (phase === "pre") try {
-            for (const check of selectValidationChecks({ validation: parseValidationChecks(app.manifest, app.application.id) }, { tags, all })) checks.push({ scope: "apps", workspaceId: workspace.id, ownerId: app.application.id, ownerPath, checkId: check.id, executor: "script", script: check.script, required: check.required, tags: check.tags });
+            const declaredChecks = parseValidationChecks(app.manifest, app.application.id);
+            const selectedIds = new Set(selectValidationChecks({ validation: declaredChecks }, { tags, all }).map(check => check.id));
+            for (const check of declaredChecks) {
+              const selected = selectedIds.has(check.id);
+              checks.push({
+                scope: "apps", workspaceId: workspace.id, ownerId: app.application.id,
+                ownerPath, checkId: check.id,
+                ...(selected
+                  ? { executor: "script", script: check.script, required: check.required, tags: check.tags }
+                  : { status: "skipped", reason: "Optional check was not selected; supply matching --tag values or --all." })
+              });
+            }
           } catch (error) {
             checks.push({ scope: "apps", workspaceId: workspace.id, ownerId: app.application.id, ownerPath, checkId: "validation-declaration", status: "failed", diagnostic: error?.message || String(error) });
           }
@@ -169,7 +287,14 @@ export async function createValidationPlan({ scope = "workspaces", workspaceRoot
       }
     }
   }
-  const plan = Object.freeze({ scope, phase, workspaces: owners.map(item => ({ id: item.id, name: item.name, path: item.workspacePath })), checks: Object.freeze(checks) });
+  inventory.checks.planned = checks.map(check => ({ ...check }));
+  const plan = Object.freeze({
+    scope,
+    phase,
+    workspaces: owners.map(item => ({ id: item.id, name: item.name, path: item.workspacePath })),
+    checks: Object.freeze(checks),
+    inventory: Object.freeze(inventory)
+  });
   PLAN_OWNERS.set(plan, resolvedOwners);
   return plan;
 }
@@ -177,7 +302,7 @@ export async function createValidationPlan({ scope = "workspaces", workspaceRoot
 export async function runValidation({
   scope = "packages", workspaceRoot = process.cwd(), workspaceId, packageId, appId,
   tags = [], all = false, phase = "pre", includeBuild = true, profile, sourceCommit,
-  environment = process.env, npmCommand = "npm", runner, platform = process.platform, events
+  environment = process.env, npmCommand = "npm", runner, events
 } = {}) {
   if (phase === "live" && !profile) throw new Error("Live validation requires an explicit preview or production profile.");
   const plan = await createValidationPlan({
@@ -185,12 +310,18 @@ export async function runValidation({
   });
   const owners = PLAN_OWNERS.get(plan) || new Map();
   const results = [];
+  const executed = [];
   for (const check of plan.checks) {
+    if (check.status === "skipped") {
+      await recordResult(results, { ...check, status: "skipped" }, events);
+      continue;
+    }
     if (check.status === "failed") {
       await recordResult(results, { ...check, status: "failed" }, events);
       continue;
     }
     if (check.executor === "contract") {
+      executed.push({ ...check });
       await recordResult(results, { ...check, status: "passed" }, events);
       continue;
     }
@@ -204,12 +335,14 @@ export async function runValidation({
       continue;
     }
     if (check.executor === "script") {
+      executed.push({ ...check });
       await runScriptCheck({
         owner: { ...owner, id: check.ownerId, relative: check.ownerPath, dir: owner.dir || owner.root },
         check: { id: check.checkId, script: check.script, required: check.required, tags: check.tags || [], workspaceId: check.workspaceId },
-        environment, npmCommand, runner, platform, events, results, scope: check.scope
+        environment, npmCommand, runner, events, results, scope: check.scope
       });
     } else if (check.executor === "build") {
+      executed.push({ ...check });
       await runNativeCheck({
         owner: { id: check.ownerId, relative: check.ownerPath },
         check: { id: check.checkId, executor: check.executor, phase: check.phase, required: check.required, workspaceId: check.workspaceId },
@@ -223,6 +356,7 @@ export async function runValidation({
         })
       });
     } else if (check.executor === "live") {
+      executed.push({ ...check });
       await runNativeCheck({
         owner: { id: check.ownerId, relative: check.ownerPath },
         check: { id: check.checkId, executor: check.executor, phase: check.phase, required: check.required },
@@ -243,11 +377,19 @@ export async function runValidation({
       }, events);
     }
   }
+  const resultInventory = {
+    ...plan.inventory,
+    checks: {
+      planned: plan.inventory.checks.planned,
+      executed: executed.map(check => ({ ...check }))
+    }
+  };
   if (scope === "workspaces") {
     return {
       scope,
       phase,
       selectedWorkspaces: plan.workspaces.map(item => item.name),
+      inventory: resultInventory,
       ...summarize(results)
     };
   }
@@ -255,8 +397,17 @@ export async function runValidation({
     ? [...new Set(plan.checks
       .filter(check => check.scope === "apps" && check.checkId !== "app-discovery")
       .map(check => check.ownerId))]
-    : [...new Set([...owners.entries()]
-      .filter(([key]) => key.startsWith(plan.workspaces[0]?.id + ":" + scope + ":"))
-      .map(([, owner]) => owner.id))];
-  return { scope, phase, workspace: plan.workspaces[0]?.name, selected, ...summarize(results) };
+    : packageId
+      ? [packageId]
+      : [...new Set([...owners.entries()]
+        .filter(([key]) => key.startsWith(plan.workspaces[0]?.id + ":" + scope + ":"))
+        .map(([, owner]) => owner.id))];
+  return {
+    scope,
+    phase,
+    workspace: plan.workspaces[0]?.name,
+    selected,
+    inventory: resultInventory,
+    ...summarize(results)
+  };
 }
