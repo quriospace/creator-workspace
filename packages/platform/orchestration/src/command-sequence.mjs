@@ -32,7 +32,8 @@ export async function runSteps({
   taskId,
   write = (stream, value) => stream.write(value),
   stdout = process.stdout,
-  stderr = process.stderr
+  stderr = process.stderr,
+  redactor
 }) {
   if (typeof name !== "string" || !name.trim()) throw new TypeError("A task sequence name is required.");
   if (!Array.isArray(steps)) throw new TypeError("Task sequence steps must be an array.");
@@ -40,6 +41,7 @@ export async function runSteps({
   const rootTask = parentTask
     ? parentTask.child({ source: "platform-orchestration" })
     : createPlatformTask({ events, taskId, source: "platform-orchestration" });
+  const redact = value => redactor?.text ? redactor.text(String(value || "")) : String(value || "");
   const records = [];
   let failure = null;
   const startedAt = new Date().toISOString();
@@ -68,7 +70,7 @@ export async function runSteps({
         if (!["blocked", "skipped"].includes(record.status)) {
           throw new Error("Skipped task status must be blocked or skipped.");
         }
-        record.diagnostic = skipReason;
+        record.diagnostic = redact(skipReason);
         record.completedAt = new Date().toISOString();
         await task.complete({ name: record.label, status: record.status, reason: skipReason });
         write(stdout, "[" + record.status.toUpperCase() + "] " + record.label + " — " + skipReason + "\n");
@@ -99,12 +101,12 @@ export async function runSteps({
         record.status = diagnostic ? "failed" : "passed";
         record.exitCode = result.status ?? null;
         record.signal = result.signal || null;
-        record.diagnostic = diagnostic;
-        record.failureTail = diagnostic ? tail(err) || tail(out) : null;
+        record.diagnostic = diagnostic ? redact(diagnostic) : null;
+        record.failureTail = diagnostic ? redact(tail(err) || tail(out)) : null;
       } catch (error) {
         record.status = "failed";
-        record.diagnostic = error?.message || String(error);
-        record.failureTail = tail(record.diagnostic);
+        record.diagnostic = redact(error?.message || String(error));
+        record.failureTail = redact(tail(record.diagnostic));
       }
       record.completedAt = new Date().toISOString();
       if (record.status === "failed") {

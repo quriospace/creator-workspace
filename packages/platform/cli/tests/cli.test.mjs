@@ -747,6 +747,60 @@ test("command lifecycle uses the platform orchestration sequence runner", async 
   }
 });
 
+test("failed orchestration diagnostics and failure tails are redacted in CLI and persisted JSON output", async () => {
+  const workspaceRoot = await mkdtemp(path.join(tmpdir(), "cw-command-secret-failure-"));
+  const resultFile = path.join(workspaceRoot, ".output", "result.json");
+  const secret = "failing-subprocess-known-environment-secret";
+  const previousExitCode = process.exitCode;
+  const stdout = {}, stderr = {};
+  let printed = "";
+  try {
+    process.exitCode = previousExitCode;
+    const outcomes = await runCommandLifecycle({
+      commandText: "cw validate packages",
+      cwd: workspaceRoot,
+      outputDirectory: ".output",
+      environment: {
+        PATH: process.env.PATH,
+        HOME: process.env.HOME,
+        CW_RESULT_FILE: resultFile,
+        API_TOKEN: secret
+      },
+      write(stream, value) {
+        if (stream === stderr) printed += value;
+      },
+      stdout,
+      stderr,
+      async execute(command, args) {
+        if (args[1] === "command" && args[2] === "execute") {
+          return {
+            status: 1,
+            signal: null,
+            stdout: "stdout " + secret,
+            stderr: "subprocess failed with " + secret
+          };
+        }
+        return { status: 0, signal: null, stdout: "", stderr: "" };
+      }
+    });
+    assert.equal(outcomes.execute, "failure");
+    assert.doesNotMatch(printed, new RegExp(secret));
+    assert.match(printed, /\[redacted\]/);
+    const [runId] = await readdir(path.join(workspaceRoot, ".output", "runs"));
+    const runPath = path.join(workspaceRoot, ".output", "runs", runId);
+    const events = await readFile(path.join(runPath, "events.jsonl"), "utf8");
+    const stderrLog = await readFile(path.join(runPath, "command/stderr.log"), "utf8");
+    assert.doesNotMatch(events, new RegExp(secret));
+    assert.doesNotMatch(stderrLog, new RegExp(secret));
+    assert.match(events, /\[redacted\]/);
+    const envelope = JSON.parse(await readFile(resultFile, "utf8"));
+    assert.doesNotMatch(JSON.stringify(envelope), new RegExp(secret));
+  } finally {
+    process.exitCode = previousExitCode;
+    await rm(workspaceRoot, { recursive: true, force: true });
+  }
+});
+
 test("CLI event rendering redacts secrets from live text and JSON output", () => {
   const original = process.stdout.write;
   const secret = "live-output-secret-value";
@@ -766,13 +820,17 @@ test("CLI event rendering redacts secrets from live text and JSON output", () =>
   }
 });
 
-test("command lifecycle fails closed when the underlying CW result is missing or unsupported", async () => {
+test("command lifecycle fails closed when the underlying CW result is missing, stale or unsupported", async () => {
   const previousExitCode = process.exitCode;
-  for (const scenario of ["missing", "unsupported"]) {
+  for (const scenario of ["missing", "stale", "unsupported"]) {
     const workspaceRoot = await mkdtemp(path.join(tmpdir(), "cw-command-invalid-result-"));
     const resultFile = path.join(workspaceRoot, ".output", "result.json");
     try {
       process.exitCode = previousExitCode;
+      if (scenario === "stale") {
+        await mkdir(path.dirname(resultFile), { recursive: true });
+        await writeFile(resultFile, JSON.stringify({ status: "success", stale: true }));
+      }
       const outcomes = await runCommandLifecycle({
         commandText: "cw validate packages",
         cwd: workspaceRoot,
@@ -792,7 +850,7 @@ test("command lifecycle fails closed when the underlying CW result is missing or
       assert.equal(outcomes.execute, "failure");
       const envelope = JSON.parse(await readFile(resultFile, "utf8"));
       assert.equal(envelope.status, "failure");
-      assert.match(envelope.resultError, scenario === "missing" ? /ENOENT/ : /status success or failure/);
+      assert.match(envelope.resultError, scenario === "unsupported" ? /status success or failure/ : /ENOENT/);
       const [runId] = await readdir(path.join(workspaceRoot, ".output", "runs"));
       const runPath = path.join(workspaceRoot, ".output", "runs", runId);
       const manifest = JSON.parse(await readFile(path.join(runPath, "manifest.json"), "utf8"));
@@ -844,6 +902,30 @@ test("diagnostics failure is recorded in the lifecycle task events and final run
     assert.match(events, /task\.failed/);
   } finally {
     process.exitCode = previousExitCode;
+    await rm(workspaceRoot, { recursive: true, force: true });
+  }
+});
+
+test("command lifecycle fails closed when the stale result cannot be removed", async () => {
+  const workspaceRoot = await mkdtemp(path.join(tmpdir(), "cw-command-result-removal-"));
+  const resultFile = path.join(workspaceRoot, ".output", "result.json");
+  let executed = false;
+  try {
+    await mkdir(resultFile, { recursive: true });
+    await assert.rejects(runCommandLifecycle({
+      commandText: "cw validate packages",
+      cwd: workspaceRoot,
+      outputDirectory: ".output",
+      environment: { PATH: process.env.PATH, HOME: process.env.HOME, CW_RESULT_FILE: resultFile },
+      stdout: {},
+      stderr: {},
+      execute() {
+        executed = true;
+        return { status: 0, signal: null, stdout: "", stderr: "" };
+      }
+    }));
+    assert.equal(executed, false);
+  } finally {
     await rm(workspaceRoot, { recursive: true, force: true });
   }
 });

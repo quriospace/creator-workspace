@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import path from "node:path";
-import { appendFile, readFile, writeFile } from "node:fs/promises";
+import { appendFile, readFile, rm, writeFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import { createRestrictedSubprocessEnvironment } from "./subprocess-environment.mjs";
 import { fileURLToPath } from "node:url";
@@ -140,6 +140,8 @@ export async function runCommandLifecycle({
 }) {
   if (!environment.CW_RESULT_FILE) throw new Error("CW command result file is required.");
   const resultFile = path.resolve(cwd, environment.CW_RESULT_FILE);
+  await rm(resultFile, { force: true });
+  const redactor = createPlatformRedactor(environment);
   const cliPath = fileURLToPath(new URL("../bin/cw.mjs", import.meta.url));
   const restrictedEnvironment = createRestrictedSubprocessEnvironment(environment);
   const manager = await createPlatformObservability({
@@ -180,6 +182,7 @@ export async function runCommandLifecycle({
       write,
       stdout,
       stderr,
+      redactor,
       continueOnError: true,
       steps: [
         {
