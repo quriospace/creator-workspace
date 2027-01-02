@@ -51,6 +51,30 @@ test("diagnostics verification is available as a platform CLI command", () => {
   assert.throws(() => parseArguments(["diagnostics", "inspect"]), /Diagnostics command must be verify/);
 });
 
+
+test("read-only registry and validation-plan commands do not create execution runs by default", async () => {
+  const workspaceRoot = await mkdtemp(path.join(tmpdir(), "cw-read-only-cli-"));
+  const previousExitCode = process.exitCode;
+  try {
+    await writeFile(path.join(workspaceRoot, "package.json"), JSON.stringify({
+      name: "fixture-workspace", version: "1.0.0",
+      creatorWorkspace: {
+        contractVersion: 1,
+        workspaces: [],
+        applications: { roots: [] }
+      }
+    }));
+    await runCli(["workspaces", "list"], { cwd: workspaceRoot, environment: {} });
+    await runCli(["validate", "plan"], { cwd: workspaceRoot, environment: {} });
+    assert.deepEqual((await readdir(workspaceRoot)).sort(), ["package.json"]);
+    await runCli(["workspaces", "list", "--output-dir", ".capture"], { cwd: workspaceRoot, environment: {} });
+    assert.equal((await readdir(path.join(workspaceRoot, ".capture", "runs"))).length, 1);
+  } finally {
+    process.exitCode = previousExitCode;
+    await rm(workspaceRoot, { recursive: true, force: true });
+  }
+});
+
 test("workspace preparation is a platform CLI command and planning is not exposed as an adapter API", () => {
   assert.deepEqual(parseArguments(["workspaces", "prepare"]), {
     command: "workspaces", mode: "prepare", options: {}
@@ -175,7 +199,7 @@ test("prints concise validation summaries without exposing manifests", () => {
   try {
     outputValidationSummary(result, false);
     assert.match(printed, /packages validation success: 2 passed, 0 failed/);
-    assert.match(printed, /SKIP @example[/]pkg.*browser-tests.*requires browser tag/);
+    assert.match(printed, /Skipped: 1 optional checks not selected/);
     assert.doesNotMatch(printed, /manifest|scripts|\{/);
     printed = "";
     outputValidationSummary(result, true);
@@ -199,7 +223,7 @@ test("validation diagnostics are redacted in text, JSON and structured result fi
     counts: { passed: 0, failed: 1, blocked: 0, skipped: 0 },
     results: [{
       scope: "packages", ownerId: "@example/pkg", checkId: "unit-tests",
-      status: "failed", diagnostic: "Script diagnostic exposed " + secret
+      status: "failed", taskId: "validation-task-123", diagnostic: "Script diagnostic exposed " + secret
     }]
   };
   let printed = "";
@@ -208,6 +232,7 @@ test("validation diagnostics are redacted in text, JSON and structured result fi
     outputValidationSummary(result, false, redactor);
     assert.doesNotMatch(printed, new RegExp(secret));
     assert.ok(printed.includes("Script diagnostic exposed [redacted]"));
+    assert.ok(printed.includes("task=validation-task-123"));
     printed = "";
     outputValidationSummary(result, true, redactor);
     const json = JSON.parse(printed);
@@ -223,7 +248,7 @@ test("validation diagnostics are redacted in text, JSON and structured result fi
     await rm(workspaceRoot, { recursive: true, force: true });
   }
 });
-test("validation summaries show discovered and selected owners with planned/executed checks", () => {
+test("validation summaries report inventory and plan counts without enumerating every owner", () => {
   const original = process.stdout.write;
   let printed = "";
   const result = {
@@ -247,9 +272,9 @@ test("validation summaries show discovered and selected owners with planned/exec
   process.stdout.write = value => { printed += String(value); return true; };
   try {
     outputValidationSummary(result, false);
-    assert.ok(printed.includes("PACKAGE ordinary (packages/ordinary)"));
+    assert.match(printed, /Inventory: 1 workspaces discovered, 2 packages discovered, 0 applications discovered/);
     assert.doesNotMatch(printed, /eligible|excluded/i);
-    assert.match(printed, /PLAN @example\/opted \[packages\/opted\] \/ unit-tests — script \(test\) required/);
+    assert.doesNotMatch(printed, /PACKAGE ordinary|PLAN @example/);
     assert.match(printed, /Checks: 1 planned, 1 executed/);
     printed = "";
     outputValidationSummary(result, true);
@@ -411,7 +436,7 @@ test("direct cw validate still loads the default .env and records check events",
     const events = await readFile(path.join(runDirectory, "events.jsonl"), "utf8");
     assert.equal(manifest.status, "success");
     assert.match(events, /validation\.check\.completed/);
-    assert.ok(await readFile(path.join(runDirectory, "command/result.json"), "utf8"));
+    assert.ok(await readFile(path.join(runDirectory, "result.json"), "utf8"));
   } finally {
     process.exitCode = previous;
     await rm(workspaceRoot, { recursive: true, force: true });
@@ -715,12 +740,11 @@ test("command lifecycle uses the platform orchestration sequence runner", async 
         }
         if (args[1] === "command" && args[2] === "execute") {
           const run = path.join(workspaceRoot, ".output", "runs", "command-run");
-          await mkdir(path.join(run, "command"), { recursive: true });
+          await mkdir(path.join(run, "tasks"), { recursive: true });
           await writeFile(path.join(run, "manifest.json"), JSON.stringify({
-            status: "failure", command: "validate workspaces"
+            schemaVersion: 2, status: "failure", command: "validate workspaces", tasks: []
           }));
-          await writeFile(path.join(run, "command/stdout.log"), "validation started\n");
-          await writeFile(path.join(run, "command/stderr.log"), "test failed\n");
+          await writeFile(path.join(run, "result.json"), JSON.stringify({ status: "failure" }));
           await writeFile(path.join(run, "events.jsonl"), JSON.stringify({
             type: "validation.check.failed",
             data: { message: "Workspace test failed." }
@@ -791,9 +815,7 @@ test("failed orchestration diagnostics and failure tails are redacted in CLI and
     const [runId] = await readdir(path.join(workspaceRoot, ".output", "runs"));
     const runPath = path.join(workspaceRoot, ".output", "runs", runId);
     const events = await readFile(path.join(runPath, "events.jsonl"), "utf8");
-    const stderrLog = await readFile(path.join(runPath, "command/stderr.log"), "utf8");
     assert.doesNotMatch(events, new RegExp(secret));
-    assert.doesNotMatch(stderrLog, new RegExp(secret));
     assert.match(events, /\[redacted\]/);
     const envelope = JSON.parse(await readFile(resultFile, "utf8"));
     const failedStep = envelope.lifecycle.steps.find(step => step.id === "execute");
