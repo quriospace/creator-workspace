@@ -1,35 +1,9 @@
 import { createHash, randomUUID } from "node:crypto";
 import { createPlatformEventBus } from "@creator-workspace/platform-foundation";
 import { createFilesystemOutputStore } from "./filesystem-store.mjs";
+import { createPlatformRedactor } from "./redaction.mjs";
 
 const SENSITIVE_KEY = /(secret|token|password|credential|authorization|cookie|private.?key|service.?role.?key|database.?url|api.?key)/i;
-const SENSITIVE_ENVIRONMENT_KEY = /(secret|token|password|credential|private.?key|service.?role.?key|database.?url|api.?key)/i;
-
-function safeSegment(value) {
-  const input = String(value);
-  const readable = input.replace(/^@[^/]+\//, "");
-  const slug = readable.replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 32) || "item";
-  const digest = createHash("sha256").update(input).digest("hex").slice(0, 8);
-  return slug + "-" + digest;
-}
-
-function createRedactor(environment) {
-  const secrets = Object.entries(environment || {})
-    .filter(([key, value]) => SENSITIVE_ENVIRONMENT_KEY.test(key) && typeof value === "string" && value.length > 0)
-    .map(([, value]) => value)
-    .sort((a, b) => b.length - a.length);
-
-  return value => {
-    let result = String(value)
-      .replace(/(postgres(?:ql)?:\/\/)[^@\s]+@/gi, "$1[redacted]@")
-      .replace(/(https?:\/\/)[^/@\s]+:[^/@\s]+@/gi, "$1[redacted]@")
-      .replace(/\bBearer\s+[A-Za-z0-9._~+\/-]+=*/gi, "Bearer [redacted]")
-      .replace(/((?:token|secret|password|authorization|api[_-]?key)\s*[:=]\s*)["']?[^\s"'&,;]+/gi, "$1[redacted]");
-    for (const secret of secrets) result = result.split(secret).join("[redacted]");
-    return result;
-  };
-}
-
 function sanitize(value, redact, key = "") {
   if (SENSITIVE_KEY.test(key)) return "[redacted]";
   if (typeof value === "string") return redact(value);
@@ -78,7 +52,7 @@ export async function createPlatformObservability({
 
   const bus = events || createPlatformEventBus();
   const ownsBus = !events;
-  const redact = createRedactor(environment);
+  const redact = createPlatformRedactor(environment).text;
   const startedAt = new Date().toISOString();
   const runName = startedAt.replace(/[:.]/g, "-") + "-" + runId;
   const runPath = attach ? attachedRunPath : "runs/" + runName;

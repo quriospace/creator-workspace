@@ -11,7 +11,7 @@ import { runLiveTests } from "./live-tests.mjs";
 
 const ID = /^[a-z][a-z0-9-]*$/;
 const PHASES = new Set(["pre", "live"]);
-const SAFE_ENVIRONMENT = ["PATH", "HOME", "SystemRoot", "TEMP", "TMP", "TMPDIR", "NODE_ENV", "CI", "GITHUB_ACTIONS"];
+const SAFE_ENVIRONMENT = ["PATH", "HOME", "TMPDIR", "NODE_ENV", "CI", "GITHUB_ACTIONS"];
 const PLAN_OWNERS = new WeakMap();
 
 function ownerKey(scope, workspaceId, ownerPath) {
@@ -65,9 +65,9 @@ export function selectValidationChecks(record, { tags = [], all = false } = {}) 
   ));
 }
 
-function environmentFor(environment, platform) {
+function environmentFor(environment) {
   const safe = Object.fromEntries(SAFE_ENVIRONMENT.filter(name => typeof environment[name] === "string").map(name => [name, environment[name]]));
-  const emptyConfig = platform === "win32" ? "NUL" : "/dev/null";
+  const emptyConfig = "/dev/null";
   safe.NODE_ENV = "test";
   safe.NPM_CONFIG_USERCONFIG = emptyConfig;
   safe.NPM_CONFIG_GLOBALCONFIG = path.join(os.tmpdir(), "cw-validation-global-" + randomUUID() + ".npmrc");
@@ -92,9 +92,9 @@ async function runScriptCheck({ owner, check, environment, npmCommand, runner, p
   let result;
   try {
     result = runPlatformCommand(npmCommand, ["run", check.script], {
-      cwd: owner.dir || owner.root, env: environmentFor(environment, platform),
-      encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], shell: platform === "win32"
-    }, runner, platform);
+      cwd: owner.dir || owner.root, env: environmentFor(environment),
+      encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], shell: false
+    }, runner);
   } catch (error) {
     await recordResult(results, {
       ...context,
@@ -298,7 +298,7 @@ export async function createValidationPlan({ scope = "workspaces", workspaceRoot
 export async function runValidation({
   scope = "packages", workspaceRoot = process.cwd(), workspaceId, packageId, appId,
   tags = [], all = false, phase = "pre", includeBuild = true, profile, sourceCommit,
-  environment = process.env, npmCommand = "npm", runner, platform = process.platform, events
+  environment = process.env, npmCommand = "npm", runner, events
 } = {}) {
   if (phase === "live" && !profile) throw new Error("Live validation requires an explicit preview or production profile.");
   const plan = await createValidationPlan({
@@ -335,7 +335,7 @@ export async function runValidation({
       await runScriptCheck({
         owner: { ...owner, id: check.ownerId, relative: check.ownerPath, dir: owner.dir || owner.root },
         check: { id: check.checkId, script: check.script, required: check.required, tags: check.tags || [], workspaceId: check.workspaceId },
-        environment, npmCommand, runner, platform, events, results, scope: check.scope
+        environment, npmCommand, runner, events, results, scope: check.scope
       });
     } else if (check.executor === "build") {
       executed.push({ ...check });

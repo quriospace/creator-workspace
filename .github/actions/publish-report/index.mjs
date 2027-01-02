@@ -28,7 +28,12 @@ if (!owner || !repository) throw new Error("GITHUB_REPOSITORY must be owner/repo
 
 let report;
 try {
-  report = JSON.parse(await readFile(required("REPORT_FILE"), "utf8"));
+  if (!process.env.REPORT_FILE) {
+    const missing = new Error("REPORT_FILE is not available.");
+    missing.code = "ENOENT";
+    throw missing;
+  }
+  report = JSON.parse(await readFile(process.env.REPORT_FILE, "utf8"));
 } catch (error) {
   if (error?.code !== "ENOENT") throw error;
   const command = process.env.COMMAND || "requested command";

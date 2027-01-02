@@ -38,10 +38,26 @@ test("shared resolution preserves authorization and exact-source checkout in bot
   assert.match(npmWorkflow(), /permissions: \{\}/);
   assert.match(workflow(), /name: cw-source-/);
   assert.match(npmWorkflow(), /name: npm-source-/);
+  assert.match(workflow(), /name: cw-report-/);
+  assert.match(npmWorkflow(), /name: npm-report-/);
+  assert.match(entry(), /actions\/download-artifact@v4/);
+  assert.match(entry(), /report-file:/);
   assert.doesNotMatch(workflows, /name: (?:cw|npm)-output-/);
   assert.doesNotMatch(workflows, /Upload command output/);
   assert.doesNotMatch(npmWorkflow(), /environment:|CLOUDFLARE_|SUPABASE_|IDENTITY_COOKIE_SECRET|TURNSTILE_SECRET/);
   assert.match(entry(), /pull-requests: write/);
+});
+
+test("the privileged CW workflow rejects npm commands before checkout or credential release", () => {
+  const sourceText = workflow();
+  const guardIndex = sourceText.indexOf("name: Enforce CW-only command boundary");
+  const checkoutIndex = sourceText.indexOf("name: Check out caller source");
+  assert.notEqual(guardIndex, -1);
+  assert.ok(guardIndex < checkoutIndex);
+  assert.match(sourceText, /if: steps\\.target\\.outputs\\['command-type'\\] != 'cw'/);
+  assert.match(sourceText, /The CW workflow accepts only cw commands/);
+  assert.match(npmWorkflow(), /name: Run command through the shared runner/);
+  assert.doesNotMatch(npmWorkflow(), /environment:|CLOUDFLARE_|SUPABASE_SERVICE_ROLE_KEY/);
 });
 
 test("pinned workspace commits reachable only from non-default branches are fetched explicitly", async () => {

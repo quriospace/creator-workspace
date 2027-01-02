@@ -24,6 +24,27 @@ import { appendOperationEvent } from "./operation-journal.mjs";
 import { runSteps } from "@creator-workspace/platform-orchestration";
 
 
+function deploymentUrls(result) {
+  const candidates = [
+    result?.deployment?.url,
+    result?.data?.deployment?.url,
+    ...(Array.isArray(result?.results)
+      ? result.results
+        .filter(item => item?.operation === "deploy")
+        .map(item => item?.result?.data?.deployment?.url || item?.result?.deployment?.url)
+      : [])
+  ];
+  const urls = new Set();
+  for (const candidate of candidates) {
+    if (typeof candidate !== "string") continue;
+    try {
+      const url = new URL(candidate);
+      if (url.protocol === "https:" && !url.username && !url.password) urls.add(url.href);
+    } catch {}
+  }
+  return [...urls];
+}
+
 function shouldLoadEnvironment(parsed, baseEnvironment) {
   if (parsed.options["env-file"] || parsed.options["env-file-if-present"] || baseEnvironment.CW_ENV_FILE) {
     return true;
@@ -183,21 +204,7 @@ export async function runCommandLifecycle({
   if (outcomes.execute === "success" && environment.CW_RESULT_FILE) {
     let data = null;
     try { data = JSON.parse(await readFile(environment.CW_RESULT_FILE, "utf8")); } catch {}
-    const urls = new Set();
-    function collectUrls(value, depth = 0) {
-      if (!value || typeof value !== "object" || depth > 8) return;
-      for (const [key, child] of Object.entries(value)) {
-        if (key === "url" && typeof child === "string") {
-          try {
-            const url = new URL(child);
-            if (url.protocol === "https:" && !url.username && !url.password) urls.add(url.href);
-          } catch {}
-        } else if (child && typeof child === "object") {
-          collectUrls(child, depth + 1);
-        }
-      }
-    }
-    collectUrls(data);
+    const urls = deploymentUrls(data);
     const resultStatus = data?.status === "failure" ? "failure" : "success";
     const summary = [
       commandText + " completed with status " + resultStatus + ".",
@@ -206,7 +213,7 @@ export async function runCommandLifecycle({
         (data.counts.failed || 0) + " failed, " + (data.counts.blocked || 0) +
         " blocked, " + (data.counts.skipped || 0) + " skipped."
       ] : []),
-      ...[...urls].map(url => "Deployment URL: " + url)
+      ...urls.map(url => "Deployment URL: " + url)
     ];
     await writeFile(environment.CW_RESULT_FILE, JSON.stringify({
       schemaVersion: 1, command: commandText, status: resultStatus, summary, data

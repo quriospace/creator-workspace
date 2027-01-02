@@ -119,3 +119,24 @@ npm run deploy:identity-hub
 - Direct `cw` validation and workflow commands write their authoritative run artifacts under `.output/runs/`. There is no additional root-level step wrapper or duplicate summary layer.
 
 Copy `.env.sample` to `.env.preview` and replace the placeholders before running these commands.
+
+
+## Command result and cleanup contracts
+
+The npm adapter accepts a missing structured result when the invoked script intentionally does not
+produce one. If a result file is present, it must be a JSON object with an explicit `success` or
+`failure` status; malformed, statusless, or unsupported results fail the adapter. Result paths are
+resolved relative to the command working directory. CW command adapters remove any previous result
+before execution and require a fresh result matching the requested command.
+
+Deployment URLs in command summaries are taken only from the documented deployment result fields,
+not arbitrary nested `url` properties.
+
+`cw clean` preserves registry-driven cleanup: it removes generated `dist/` directories at
+workspace, package, and application roots, plus application `.wrangler/` and
+`.creator-workspace/` metadata and captured command artifacts. Application roots are discovered
+from workspace configuration. It preserves source files, configuration, and `node_modules/`.
+
+The run manifest records the prepare/execute result before post-run diagnostics verification. The
+overall CLI exit status also includes diagnostics verification; a diagnostics failure can therefore
+fail the command after a successful execution manifest has been finalized.

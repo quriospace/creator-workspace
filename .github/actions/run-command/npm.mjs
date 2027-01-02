@@ -2,19 +2,25 @@ import { appendFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 
-function collectHttpsUrls(value, urls = new Set(), depth = 0) {
-  if (!value || typeof value !== "object" || depth > 8) return urls;
-  for (const [key, child] of Object.entries(value)) {
-    if (key === "url" && typeof child === "string") {
-      try {
-        const url = new URL(child);
-        if (url.protocol === "https:" && !url.username && !url.password) urls.add(url.href);
-      } catch {}
-    } else if (child && typeof child === "object") {
-      collectHttpsUrls(child, urls, depth + 1);
-    }
+function deploymentUrls(result) {
+  const candidates = [
+    result?.deployment?.url,
+    result?.data?.deployment?.url,
+    ...(Array.isArray(result?.results)
+      ? result.results
+        .filter(item => item?.operation === "deploy")
+        .map(item => item?.result?.data?.deployment?.url || item?.result?.deployment?.url)
+      : [])
+  ];
+  const urls = new Set();
+  for (const candidate of candidates) {
+    if (typeof candidate !== "string") continue;
+    try {
+      const url = new URL(candidate);
+      if (url.protocol === "https:" && !url.username && !url.password) urls.add(url.href);
+    } catch {}
   }
-  return urls;
+  return [...urls];
 }
 
 export async function runNpmCommand({
@@ -33,28 +39,36 @@ export async function runNpmCommand({
   }
   if (!resultFile) throw new Error("A command result file is required.");
 
-  await mkdir(path.dirname(resultFile), { recursive: true, mode: 0o700 });
-  await rm(resultFile, { force: true });
+  const outputFile = path.resolve(cwd, resultFile);
+  await mkdir(path.dirname(outputFile), { recursive: true, mode: 0o700 });
+  await rm(outputFile, { force: true });
   const startedAt = new Date().toISOString();
-  const result = execute(process.platform === "win32" ? "npm.cmd" : "npm",
-    ["run", command], {
-      cwd,
-      env: { ...environment, CI: "true", CW_RESULT_FILE: resultFile },
-      stdio: "inherit",
-      shell: false
-    });
+  const result = execute("npm", ["run", command], {
+    cwd,
+    env: { ...environment, CI: "true", CW_RESULT_FILE: outputFile },
+    stdio: "inherit",
+    shell: false
+  });
   const completedAt = new Date().toISOString();
   if (result.error) {
     process.stderr.write("[run-command] " + (result.error.message || String(result.error)) + "\n");
   }
 
   let data = null;
+  let resultError = null;
   try {
-    data = JSON.parse(await readFile(resultFile, "utf8"));
-  } catch {}
-  const status = !result.error && result.status === 0 && data?.status !== "failure"
+    data = JSON.parse(await readFile(outputFile, "utf8"));
+    if (!data || typeof data !== "object" || Array.isArray(data) ||
+        !Object.hasOwn(data, "status") || !["success", "failure"].includes(data.status)) {
+      throw new Error("Structured npm command result must be an object with status success or failure.");
+    }
+  } catch (error) {
+    if (error?.code !== "ENOENT") resultError = error?.message || String(error);
+  }
+  const status = !result.error && result.status === 0 && !resultError &&
+      (!data || data.status === "success")
     ? "success" : "failure";
-  const urls = [...collectHttpsUrls(data)];
+  const urls = deploymentUrls(data);
   const summary = [
     "npm run " + command + " completed with status " + status + ".",
     ...(Number.isInteger(data?.counts?.passed) ? [
@@ -70,13 +84,14 @@ export async function runNpmCommand({
     status,
     summary,
     data,
+    ...(resultError ? { resultError } : {}),
     exitCode: result.status ?? null,
     signal: result.signal || null,
     startedAt,
     completedAt,
     durationMs: Date.parse(completedAt) - Date.parse(startedAt)
   };
-  await writeFile(resultFile, JSON.stringify(envelope, null, 2) + "\n", { mode: 0o600 });
+  await writeFile(outputFile, JSON.stringify(envelope, null, 2) + "\n", { mode: 0o600 });
   if (environment.GITHUB_OUTPUT) {
     await appendFile(environment.GITHUB_OUTPUT, [
       "prepare-outcome=success",
