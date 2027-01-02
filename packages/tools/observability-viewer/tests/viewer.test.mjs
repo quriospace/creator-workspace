@@ -45,6 +45,8 @@ test("serves the inspector and discovers CLI runs on loopback", async () => {
     assert.equal(detail.files["tasks/" + taskSegment + "/stdout.log"], "finished");
     assert.equal(detail.files["result.json"], JSON.stringify({ status: "success" }));
     assert.equal(pageHtml.includes("Workspace runs"), false);
+    const removedRoute = await fetch(viewer.url + "api/workspace-runs/test-run-1");
+    assert.equal(removedRoute.status, 404);
   } finally {
     await viewer.close();
     await rm(root, { recursive: true, force: true });

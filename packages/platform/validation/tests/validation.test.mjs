@@ -75,6 +75,14 @@ test("application validation plans contain only executable pre and live checks",
   const workspaceRoot = new URL("../../../../", import.meta.url).pathname;
   const pre = await createValidationPlan({ scope: "apps", workspaceRoot, appId: "idea-garden", phase: "pre" });
   const noBuild = await createValidationPlan({ scope: "apps", workspaceRoot, appId: "idea-garden", phase: "pre", includeBuild: false });
+  const packageNameSelection = await createValidationPlan({
+    scope: "apps", workspaceRoot, appId: "@creator-workspace/app-idea-garden",
+    phase: "pre", includeBuild: false
+  });
+  assert.deepEqual(
+    packageNameSelection.inventory.applications.filter(item => item.selected).map(item => item.id),
+    ["idea-garden"]
+  );
   const live = await createValidationPlan({ scope: "apps", workspaceRoot, appId: "idea-garden", phase: "live" });
   assert.deepEqual(pre.checks.map(check => check.checkId), [
     "application-contract", "unit-tests", "live-preview", "live-production",
