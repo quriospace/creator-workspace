@@ -5,23 +5,13 @@ import { createPlatformRedactor } from "./redaction.mjs";
 
 function safeSegment(value) {
   const input = String(value);
-  const readable = input.replace(/^@[^/]+\//, "");
-  const slug = readable.replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 32) || "item";
+  const slug = input.replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 32) || "item";
   const digest = createHash("sha256").update(input).digest("hex").slice(0, 8);
   return slug + "-" + digest;
 }
 
 function serialize(value, redactor) {
   return JSON.stringify(redactor.value(value), null, 2) + "\n";
-}
-
-function operationKey(event) {
-  if (event.operationId) return safeSegment(event.operationId);
-  if (typeof event.data?.check === "string") return "checks/" + safeSegment(event.data.check);
-  if (typeof event.data?.packageId === "string" && event.type.startsWith("validation.package.")) {
-    return "packages/" + safeSegment(event.data.packageId);
-  }
-  return null;
 }
 
 /**
@@ -57,7 +47,6 @@ export async function createPlatformObservability({
   if (attach && (typeof runPath !== "string" || !/^runs\/[a-zA-Z0-9-]+$/.test(runPath))) {
     throw new TypeError("Attached observability run path is invalid.");
   }
-  const operations = new Map();
   const tasks = new Map();
   const artifacts = [];
   const storageErrors = [];
@@ -75,58 +64,40 @@ export async function createPlatformObservability({
     }
   }
 
-  function operationRecord(event, key) {
-    let record = operations.get(key);
-    if (!record) {
-      record = {
-        id: event.operationId || null,
-        key,
-        operation: event.data?.operation || event.data?.check || event.data?.packageId || null,
-        source: event.source,
-        status: "running",
-        startedAt: event.timestamp,
-        completedAt: null
-      };
-      operations.set(key, record);
-    }
-    if (event.type?.endsWith(".failed")) {
-      record.status = "failure";
-      record.completedAt = event.timestamp;
-    } else if (event.type?.endsWith(".completed")) {
-      record.status = "success";
-      record.completedAt = event.timestamp;
-    } else if (event.type?.endsWith(".skipped")) {
-      record.status = "skipped";
-      record.completedAt = event.timestamp;
-    }
-    return record;
-  }
-
   function updateTask(event) {
-    if (!event.taskId) return;
-    let task = tasks.get(event.taskId);
+    const taskId = event.taskId || (event.operationId ? "operation-" + event.operationId : null);
+    if (!taskId) return;
+    let task = tasks.get(taskId);
     if (!task) {
       task = {
-        taskId: event.taskId,
-        parentTaskId: event.parentTaskId || null,
-        source: event.source,
-        name: event.data?.name || null,
-        status: "running",
-        startedAt: event.timestamp,
-        completedAt: null
+        taskId, parentTaskId: event.parentTaskId || null, source: event.source,
+        name: event.data?.name || event.data?.operation || event.data?.checkId || null,
+        status: "running", startedAt: event.timestamp, completedAt: null, outputs: []
       };
-      tasks.set(event.taskId, task);
+      tasks.set(taskId, task);
     }
-    if (event.type === "task.started" && event.data?.name) task.name = event.data.name;
-    if (event.type === "task.completed") {
+    if (event.type === "task.started") {
+      if (event.data?.name) task.name = event.data.name;
+      task.details = redactor.value(event.data || {});
+    }
+    if (["task.completed", "operation.completed", "validation.check.completed"].includes(event.type)) {
       task.status = event.data?.status || "success";
       task.completedAt = event.timestamp;
-    } else if (event.type === "task.failed") {
-      task.status = "failure";
-      task.completedAt = event.timestamp;
-    } else if (event.type === "task.skipped") {
-      task.status = event.data?.status || "skipped";
-      task.completedAt = event.timestamp;
+    } else if (["task.failed", "operation.failed", "validation.check.failed"].includes(event.type)) {
+      task.status = "failure"; task.completedAt = event.timestamp;
+      task.diagnostic = redact(event.data?.message || event.data?.diagnostic || "Task failed.");
+      if (event.data?.failureTail) task.failureTail = redact(event.data.failureTail);
+    } else if (["task.skipped", "validation.check.skipped"].includes(event.type)) {
+      task.status = "skipped"; task.completedAt = event.timestamp;
+      task.diagnostic = redact(event.data?.reason || "");
+    }
+    if (task.completedAt && task.startedAt) {
+      task.durationMs = Date.parse(task.completedAt) - Date.parse(task.startedAt);
+    }
+    if (event.type?.endsWith(".output") && typeof event.data?.chunk === "string") {
+      const stream = event.data.stream === "stderr" ? "stderr" : "stdout";
+      const relativePath = "tasks/" + safeSegment(taskId) + "/" + stream + ".log";
+      if (!task.outputs.some(output => output.stream === stream)) task.outputs.push({ stream, path: relativePath });
     }
   }
 
@@ -138,8 +109,6 @@ export async function createPlatformObservability({
       eventCount = persisted.length;
       for (const event of persisted) {
         updateTask(event);
-        const key = operationKey(event);
-        if (key) operationRecord(event, key);
       }
     } catch (error) {
       storageErrors.push(redact("Could not read the persisted event stream: " + (error?.message || error)));
@@ -190,28 +159,27 @@ export async function createPlatformObservability({
     const eventWritten = await persist("events.jsonl", serialized, { append: true });
     if (eventWritten) eventCount += 1;
 
-    const key = operationKey(event);
-    if (key) operationRecord(event, key);
-
     if (event.type.endsWith(".output") && typeof event.data?.chunk === "string") {
-      const stream = event.data.stream === "stderr" ? "stderr" : "stdout";
-      const chunk = redact(event.data.chunk);
-      await persist("command/" + stream + ".log", chunk, { append: true });
+      const taskId = event.taskId || (event.operationId ? "operation-" + event.operationId : null);
+      if (taskId) {
+        const stream = event.data.stream === "stderr" ? "stderr" : "stdout";
+        await persist("tasks/" + safeSegment(taskId) + "/" + stream + ".log", redact(event.data.chunk), { append: true });
+      }
     }
   });;
 
   const initialManifest = {
-    schemaVersion: 1,
+    schemaVersion: 2,
     runId,
     command: command.trim(),
     metadata: redactor.value(metadata),
     startedAt,
-    status: "running"
+    status: "running",
+    tasks: []
   };
   if (!attach) {
     await persist("manifest.json", serialize(initialManifest, redactor));
-    await persist("command/stdout.log", "");
-    await persist("command/stderr.log", "");
+    await persist("result.json", serialize({ command: command.trim(), status: "running" }, redactor));
     await bus.publish({
       type: "command.started",
       source: "platform-observability",
@@ -240,27 +208,22 @@ export async function createPlatformObservability({
       return Object.freeze([...storageErrors]);
     },
     async writeCommandResult(result) {
-      return writeResult("command/result.json", result);
+      return writeResult("result.json", result);
     },
-    async writeOperationResult(operationId, result) {
-      if (typeof operationId !== "string" || !operationId) throw new TypeError("Operation result requires an operation ID.");
-      const key = safeSegment(operationId);
-      const record = operationRecord({
-        operationId,
-        source: "platform-observability",
-        timestamp: new Date().toISOString(),
-        data: { operation: result?.operation || null }
-      }, key);
-      if (result?.status === "failure") {
-        record.status = "failure";
-        record.completedAt = new Date().toISOString();
-      } else if (result?.status === "success") {
-        record.status = "success";
-        record.completedAt ||= new Date().toISOString();
-      }
+    async writeTaskResult(taskId, result) {
+      if (typeof taskId !== "string" || !taskId) throw new TypeError("Task result requires a task ID.");
+      const record = tasks.get(taskId) || {
+        taskId, parentTaskId: null, source: "platform-observability",
+        name: result?.name || taskId, status: "running",
+        startedAt: new Date().toISOString(), completedAt: null, outputs: []
+      };
+      if (result?.status) record.status = result.status;
+      if (result?.diagnostic) record.diagnostic = redact(result.diagnostic);
+      record.completedAt = new Date().toISOString();
+      tasks.set(taskId, record);
       return true;
     },
-    async writeArtifact({ path, content, operationId = null, mediaType = null } = {}) {
+    async writeArtifact({ path, content, taskId = null, mediaType = null } = {}) {
       if (typeof content !== "string" && !(content instanceof Uint8Array)) {
         throw new TypeError("Artifact content must be a string or Uint8Array.");
       }
@@ -273,14 +236,14 @@ export async function createPlatformObservability({
       if (segments.some(segment => !segment || segment === "." || segment === "..")) {
         throw new Error("Artifact path contains an unsafe segment.");
       }
-      const prefix = operationId ? "artifacts/" + safeSegment(operationId) : "artifacts";
+      const prefix = taskId ? "tasks/" + safeSegment(taskId) + "/artifacts" : "artifacts";
       const relativePath = prefix + "/" + segments.join("/");
       const written = await persist(relativePath, content);
       if (written) {
         artifacts.push({
           path: relativePath,
           mediaType,
-          operationId,
+          taskId,
           size: typeof content === "string" ? Buffer.byteLength(content) : content.byteLength
         });
       }
@@ -289,13 +252,13 @@ export async function createPlatformObservability({
     async finalize({ status = "success", result, error } = {}) {
       if (finalized) return false;
       if (!["success", "failure", "cancelled"].includes(status)) throw new TypeError("Run status must be success, failure or cancelled.");
-      if (result !== undefined) await writeResult("command/result.json", result);
+      await writeResult("result.json", result ?? { command: command.trim(), status });
       if (attach) return storageErrors.length === 0;
       await refreshPersistedEvents();
       let finalStatus = storageErrors.length ? "failure" : status;
       const completedAt = new Date().toISOString();
       const createManifest = (count = eventCount + 1) => ({
-        schemaVersion: 1,
+        schemaVersion: 2,
         runId,
         command: command.trim(),
         metadata: redactor.value(metadata),
@@ -304,11 +267,13 @@ export async function createPlatformObservability({
         durationMs: Date.parse(completedAt) - Date.parse(startedAt),
         status: finalStatus,
         eventCount: count,
-        operations: [...operations.values()].map(record => redactor.value(record)),
         tasks: [...tasks.values()].map(record => redactor.value(record)),
         artifacts: redactor.value(artifacts),
         storageErrors: [...storageErrors]
       });
+      for (const task of tasks.values()) {
+        await persist("tasks/" + safeSegment(task.taskId) + "/task.json", serialize(task, redactor));
+      }
       let manifestWritten = await persist("manifest.json", serialize(createManifest(), redactor));
       if (!manifestWritten) {
         finalStatus = "failure";
