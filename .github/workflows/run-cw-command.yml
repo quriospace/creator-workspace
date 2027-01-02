@@ -47,6 +47,7 @@ jobs:
       sha: ${{ steps.target.outputs.sha }}
       repository-name: ${{ steps.target.outputs['repository-name'] }}
       command: ${{ steps.target.outputs.command }}
+      command-type: ${{ steps.target.outputs['command-type'] }}
     steps:
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -105,7 +106,7 @@ jobs:
         id: command
         uses: quriospace/creator-workspace/.github/actions/run-command@main
         with:
-          command-type: cw
+          command-type: ${{ needs.resolve.outputs['command-type'] }}
           command: ${{ needs.resolve.outputs.command }}
           working-directory: ${{ steps.workspaces.outputs.primary }}
           cli-path: ${{ github.workspace }}/${{ steps.workspaces.outputs.platform }}/packages/platform/cli/bin/cw.mjs
@@ -113,7 +114,6 @@ jobs:
         env:
           CW_RESULT_FILE: ${{ runner.temp }}/cw-command-result.json
           CW_OUTPUT_DIR: .output
-          CW_DIAGNOSTICS_REPORT: ${{ runner.temp }}/cw-diagnostics-report.json
           SOURCE_COMMIT: ${{ needs.resolve.outputs.sha }}
           CW_EXECUTION_PROFILE: ${{ inputs.event-name == 'issue_comment' && 'preview' || 'production' }}
           APP_BASE_URL: ${{ vars.APP_BASE_URL }}

@@ -107,7 +107,7 @@ npm run deploy:idea-garden
 npm run deploy:identity-hub
 ```
 
-- `npm run clean` removes each app's generated `dist/`, `.wrangler/` and `.creator-workspace/` directories, plus the root `.output/` directory. This also deletes each app's local append-only operation journal under `.creator-workspace/`; preserve a copy first if that audit history is needed. It does not remove dependencies, source files, configuration or other package data.
+- `npm run clean` discovers registered workspaces and each workspace's configured `creatorWorkspace.applications.roots`, then removes generated `dist/`, `.wrangler/` and `.creator-workspace/` directories from application folders under those roots, plus the primary workspace's `.output/` directory. It rejects symbolic-link path components rather than traversing outside a workspace. This also deletes each app's local append-only operation journal under `.creator-workspace/`; preserve a copy first if that audit history is needed. It does not remove dependencies, source files, configuration or other package data.
 - `npm test` runs root-level implementation and repository-architecture tests directly under `tests/`.
 - `npm run validate` invokes `cw validate workspaces`; platform validation automatically includes the workspace root's `scripts.test`, package test scripts and application checks.
 - The `:dry-run` deployment aliases run prepare tests and build, then Wrangler's local `deploy --dry-run` checks. They skip Worker uploads, secret writes, activation and live verification, so they should complete substantially faster than a real deployment.

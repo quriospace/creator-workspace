@@ -39,18 +39,26 @@ export function outputValidationSummary(result, json = false) {
     const packages = inventory.packages || {};
     const applications = inventory.applications || {};
     const checks = inventory.checks || {};
-    process.stdout.write("Inventory: " +
-      (workspaces.discovered || []).length + " workspaces discovered, " +
-      (packages.discovered || []).length + " packages discovered, " +
-      (applications.discovered || []).length + " applications discovered.\n");
+    const inventoryCounts = [
+      (workspaces.discovered || []).length + " workspaces discovered",
+      ...(summary.scope === "packages" || summary.scope === "workspaces"
+        ? [(packages.discovered || []).length + " packages discovered"] : []),
+      ...(summary.scope === "apps" || summary.scope === "workspaces"
+        ? [(applications.discovered || []).length + " applications discovered"] : [])
+    ];
+    process.stdout.write("Inventory: " + inventoryCounts.join(", ") + ".\n");
     for (const item of workspaces.selected || []) {
       process.stdout.write("  WORKSPACE " + item.id + " (" + item.path + ")\n");
     }
-    for (const item of packages.selected || []) {
-      process.stdout.write("  PACKAGE " + item.id + " (" + item.path + ")\n");
+    if (summary.scope === "packages" || summary.scope === "workspaces") {
+      for (const item of packages.selected || []) {
+        process.stdout.write("  PACKAGE " + item.id + " (" + item.path + ")\n");
+      }
     }
-    for (const item of applications.selected || []) {
-      process.stdout.write("  APPLICATION " + item.id + " (" + item.path + ")\n");
+    if (summary.scope === "apps" || summary.scope === "workspaces") {
+      for (const item of applications.selected || []) {
+        process.stdout.write("  APPLICATION " + item.id + " (" + item.path + ")\n");
+      }
     }
     for (const item of checks.planned || []) {
       const executor = item.executor || item.status || "unresolved";
@@ -85,18 +93,14 @@ export function outputOperationSummary(result, json = false) {
     process.stdout.write((result.dryRun ? "DRY RUN " : "") +
       result.workflow + " workflow" + profile + ": " + result.status + "\n");
     const urls = new Set();
-    function collectUrls(value, depth = 0) {
-      if (!value || typeof value !== "object" || depth > 8) return;
-      for (const [key, child] of Object.entries(value)) {
-        if (key === "url" && typeof child === "string") {
-          try {
-            const url = new URL(child);
-            if (url.protocol === "https:" && !url.username && !url.password) urls.add(url.href);
-          } catch {}
-        } else if (child && typeof child === "object") collectUrls(child, depth + 1);
-      }
+    for (const item of result.results || []) {
+      const candidate = item?.result?.data?.deployment?.url || item?.result?.deployment?.url;
+      if (typeof candidate !== "string") continue;
+      try {
+        const url = new URL(candidate);
+        if (url.protocol === "https:" && !url.username && !url.password) urls.add(url.href);
+      } catch {}
     }
-    collectUrls(result);
     for (const item of result.results || []) {
       process.stdout.write("  " + (item.result?.status === "success" ? "PASS " : "FAIL ") + item.operation + "\n");
     }

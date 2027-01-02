@@ -188,6 +188,31 @@ test("prints concise validation summaries without exposing manifests", () => {
 });
 
 
+test("validation inventory omits owner categories that were not scanned", () => {
+  const original = process.stdout.write;
+  let printed = "";
+  process.stdout.write = value => { printed += String(value); return true; };
+  try {
+    for (const scope of ["packages", "apps"]) {
+      printed = "";
+      outputValidationSummary({
+        scope, status: "success",
+        counts: { passed: 0, failed: 0, blocked: 0, skipped: 0 },
+        inventory: {
+          workspaces: { discovered: [{ id: "root" }], selected: [{ id: "root" }] },
+          packages: { discovered: scope === "packages" ? [{ id: "pkg" }] : [], selected: [] },
+          applications: { discovered: scope === "apps" ? [{ id: "app" }] : [], selected: [] },
+          checks: { planned: [], executed: [] }
+        },
+        results: []
+      });
+      assert.match(printed, /1 workspaces discovered/);
+      assert.match(printed, scope === "packages" ? /1 packages discovered/ : /1 applications discovered/);
+      assert.doesNotMatch(printed, scope === "packages" ? /applications discovered/ : /packages discovered/);
+    }
+  } finally { process.stdout.write = original; }
+});
+
 test("validation summaries show discovered and selected owners with planned/executed checks", () => {
   const original = process.stdout.write;
   let printed = "";
@@ -567,7 +592,12 @@ test("command lifecycle preserves structured failures in the canonical envelope"
       cwd: directory,
       environment: { CW_RESULT_FILE: resultFile, PATH: process.env.PATH || "" },
       outputDirectory: ".output",
-      execute() { return { status: 0 }; }
+      async execute(_command, args) {
+        if (args[0] === "command" && args[1] === "execute") {
+          await writeFile(resultFile, JSON.stringify({ status: "failure", diagnostic: "validation failed" }));
+        }
+        return { status: 0 };
+      }
     });
     assert.deepEqual(outcomes, { prepare: "success", execute: "failure", diagnostics: "success" });
     const envelope = JSON.parse(await readFile(resultFile, "utf8"));

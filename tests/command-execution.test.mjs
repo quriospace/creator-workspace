@@ -64,6 +64,28 @@ test("shared runner rejects undeclared npm commands before invoking npm", async 
   }
 });
 
+test("CW adapter rejects a stale success result when the CLI writes no new result", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "cw-command-runner-stale-"));
+  const resultFile = path.join(root, "result.json");
+  const outputFile = path.join(root, "github-output");
+  try {
+    await writeFile(resultFile, JSON.stringify({
+      schemaVersion: 1, command: "cw validate packages", status: "success",
+      summary: ["stale success"],
+      lifecycle: { prepare: "success", execute: "success", diagnostics: "success" }
+    }));
+    const result = await runCommand({
+      commandType: "cw", command: "cw validate packages", cwd: root,
+      cliPath: "/platform/cli/bin/cw.mjs", resultFile,
+      environment: { GITHUB_OUTPUT: outputFile },
+      execute: () => ({ status: 0 })
+    });
+    assert.equal(result.success, false);
+    assert.equal(result.outcomes.execute, "failure");
+    assert.match(await readFile(outputFile, "utf8"), /execute-outcome=failure/);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
 test("shared runner delegates CW commands to the platform CLI with the complete command text", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "cw-command-runner-"));
   try {
@@ -144,7 +166,8 @@ test("npm adapter preserves validation counts and deployment URLs in its result 
         writeFileSync(options.env.CW_RESULT_FILE, JSON.stringify({
           status: "success",
           counts: { passed: 3, failed: 0, blocked: 1, skipped: 2 },
-          deployment: { url: "https://example.workers.dev" }
+          deployment: { url: "https://example.workers.dev" },
+          metadata: { url: "https://unrelated.example.test/" }
         }));
         return { status: 0, signal: null };
       }
@@ -152,6 +175,7 @@ test("npm adapter preserves validation counts and deployment URLs in its result 
     assert.equal(result.success, true);
     assert.ok(result.summary.includes("Validation: 3 passed, 0 failed, 1 blocked, 2 skipped."));
     assert.ok(result.summary.includes("Deployment URL: https://example.workers.dev/"));
+    assert.equal(result.summary.some(line => line.includes("unrelated.example.test")), false);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

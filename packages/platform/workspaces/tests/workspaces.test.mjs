@@ -7,11 +7,11 @@ import { planWorkspaceMaterialization } from "@creator-workspace/platform-regist
 import { materializeWorkspaceGraph } from "../src/prepare.mjs";
 import { cleanApplicationArtifacts } from "../src/clean.mjs";
 
-async function workspace(root, name, workspaces = []) {
+async function workspace(root, name, workspaces = [], applicationRoots = ["packages/apps"]) {
   await mkdir(root, { recursive: true });
   await writeFile(path.join(root, "package.json"), JSON.stringify({
     name, version: "1.0.0",
-    creatorWorkspace: { contractVersion: 1, workspaces }
+    creatorWorkspace: { contractVersion: 1, workspaces, applications: { roots: applicationRoots } }
   }));
 }
 
@@ -141,6 +141,7 @@ test("cleans generated app artifacts without removing source files", async () =>
   const root = await mkdtemp(path.join(os.tmpdir(), "cw-workspace-clean-"));
   const appRoot = path.join(root, "packages", "apps", "example");
   try {
+    await workspace(root, "cleanup-workspace");
     await mkdir(path.join(appRoot, "src"), { recursive: true });
     await writeFile(path.join(appRoot, "package.json"), "{}");
     await writeFile(path.join(appRoot, "src", "index.mjs"), "source");
@@ -160,19 +161,38 @@ test("cleans generated app artifacts without removing source files", async () =>
 });
 
 
-test("cleanup refuses an application root that is a symbolic link", async () => {
-  const root = await mkdtemp(path.join(os.tmpdir(), "cw-workspace-clean-link-"));
-  const external = await mkdtemp(path.join(os.tmpdir(), "cw-workspace-clean-external-"));
+test("cleanup honors every configured application root", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "cw-workspace-clean-roots-"));
   try {
-    await mkdir(path.join(external, "example", "dist"), { recursive: true });
-    const artifact = path.join(external, "example", "dist", "generated.txt");
-    await writeFile(artifact, "keep");
-    await mkdir(path.join(root, "packages"), { recursive: true });
-    await symlink(external, path.join(root, "packages", "apps"), "dir");
-    await assert.rejects(cleanApplicationArtifacts(root), /Application root must be a regular directory/);
-    assert.equal(await readFile(artifact, "utf8"), "keep");
-  } finally {
-    await rm(root, { recursive: true, force: true });
-    await rm(external, { recursive: true, force: true });
+    await workspace(root, "cleanup-workspace", [], ["packages/apps", "apps"]);
+    for (const applicationRoot of ["packages/apps/first", "apps/second"]) {
+      const artifact = path.join(root, applicationRoot, "dist", "generated.txt");
+      await mkdir(path.dirname(artifact), { recursive: true });
+      await writeFile(artifact, "generated");
+    }
+    assert.equal((await cleanApplicationArtifacts(root)).length, 2);
+    await assert.rejects(readFile(path.join(root, "packages/apps/first/dist/generated.txt")), { code: "ENOENT" });
+    await assert.rejects(readFile(path.join(root, "apps/second/dist/generated.txt")), { code: "ENOENT" });
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test("cleanup rejects symlinked application roots and their parents", async () => {
+  for (const parentLink of [false, true]) {
+    const root = await mkdtemp(path.join(os.tmpdir(), "cw-workspace-clean-link-"));
+    const external = await mkdtemp(path.join(os.tmpdir(), "cw-workspace-clean-external-"));
+    try {
+      await workspace(root, "cleanup-workspace");
+      const appRoot = parentLink ? path.join(external, "apps") : external;
+      await mkdir(path.join(appRoot, "example", "dist"), { recursive: true });
+      const artifact = path.join(appRoot, "example", "dist", "generated.txt");
+      await writeFile(artifact, "keep");
+      if (parentLink) await symlink(external, path.join(root, "packages"), "dir");
+      else await symlink(external, path.join(root, "packages", "apps"), "dir");
+      await assert.rejects(cleanApplicationArtifacts(root), /symbolic-link component/);
+      assert.equal(await readFile(artifact, "utf8"), "keep");
+    } finally {
+      await rm(root, { recursive: true, force: true });
+      await rm(external, { recursive: true, force: true });
+    }
   }
 });

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { appendFile, readFile, writeFile } from "node:fs/promises";
+import { appendFile, readFile, rm, writeFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import { createRestrictedSubprocessEnvironment } from "./subprocess-environment.mjs";
 import { fileURLToPath } from "node:url";
@@ -129,6 +129,9 @@ export async function runCommandLifecycle({ commandText, cwd, environment, outpu
     }
   };
   const outcomes = { prepare: "failure", execute: "skipped", diagnostics: "skipped" };
+  if (environment.CW_RESULT_FILE) {
+    await rm(path.resolve(cwd, environment.CW_RESULT_FILE), { force: true });
+  }
   outcomes.prepare = invoke(["command", "prepare", "--text", commandText]);
   if (outcomes.prepare === "success") {
     const executionEnvironment = {
@@ -163,19 +166,23 @@ export async function runCommandLifecycle({ commandText, cwd, environment, outpu
     outcomes.execute = "failure";
   }
 
+  const deploymentCandidates = [
+    data?.deployment?.url,
+    data?.data?.deployment?.url,
+    ...(Array.isArray(data?.results)
+      ? data.results
+        .filter(item => item?.operation === "deploy")
+        .map(item => item?.result?.data?.deployment?.url || item?.result?.deployment?.url)
+      : [])
+  ];
   const urls = new Set();
-  function collectUrls(value, depth = 0) {
-    if (!value || typeof value !== "object" || depth > 8) return;
-    for (const [key, child] of Object.entries(value)) {
-      if (key === "url" && typeof child === "string") {
-        try {
-          const url = new URL(child);
-          if (url.protocol === "https:" && !url.username && !url.password) urls.add(url.href);
-        } catch {}
-      } else if (child && typeof child === "object") collectUrls(child, depth + 1);
-    }
+  for (const candidate of deploymentCandidates) {
+    if (typeof candidate !== "string") continue;
+    try {
+      const url = new URL(candidate);
+      if (url.protocol === "https:" && !url.username && !url.password) urls.add(url.href);
+    } catch {}
   }
-  collectUrls(data);
   const status = outcomes.prepare === "success" && outcomes.execute === "success"
     ? "success"
     : "failure";

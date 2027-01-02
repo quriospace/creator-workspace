@@ -1,4 +1,5 @@
-import { appendFile, readFile } from "node:fs/promises";
+import { appendFile, mkdir, readFile, rm } from "node:fs/promises";
+import path from "node:path";
 import { spawnSync } from "node:child_process";
 
 export async function runCwCommand({
@@ -15,9 +16,11 @@ export async function runCwCommand({
   if (!cliPath) throw new Error("The bootstrapped CW CLI path is required.");
   const commandEnvironment = {
     ...environment,
-    CW_RESULT_FILE: environment.CW_RESULT_FILE || resultFile,
+    CW_RESULT_FILE: path.resolve(cwd, environment.CW_RESULT_FILE || resultFile),
     CW_OUTPUT_DIR: environment.CW_OUTPUT_DIR || ".output"
   };
+  await mkdir(path.dirname(commandEnvironment.CW_RESULT_FILE), { recursive: true, mode: 0o700 });
+  await rm(commandEnvironment.CW_RESULT_FILE, { force: true });
   const result = execute(process.execPath, [
     cliPath, "command", "run", "--text", command
   ], { cwd, env: commandEnvironment, stdio: "inherit" });
