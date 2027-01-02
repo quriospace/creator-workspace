@@ -598,10 +598,10 @@ test("failed validation persists redacted diagnostics through the CLI observabil
     assert.equal(manifest.status, "failure");
     const persisted = await readFile(path.join(runDirectory, "command", "result.json"), "utf8");
     assert.doesNotMatch(persisted, new RegExp(secret));
-    assert.match(persisted, /\\[redacted\\]/);
+    assert.match(persisted, /\[redacted\]/);
     const result = JSON.parse(persisted);
     assert.equal(result.results[0].checkId, "validation-declaration");
-    assert.match(result.results[0].diagnostic, /\\[redacted\\]/);
+    assert.match(result.results[0].diagnostic, /\[redacted\]/);
   } finally { process.exitCode = previous; await rm(workspaceRoot, { recursive: true, force: true }); }
 });
 
