@@ -69,12 +69,13 @@ test("clean removes generated state and command output across registered workspa
     }
     process.stdout.write = value => { printed += String(value); return true; };
     const result = await runCleanCommand({ workspaceRoot: root });
-    assert.equal(result.removed.length, 6);
+    assert.equal(result.removed.length, 4);
     assert.ok(result.removed.includes(".output"));
     assert.ok(result.removed.includes("nested/.output"));
     assert.ok(printed.includes("Removed nested/.output"));
     for (const workspaceRoot of [root, nested]) {
-      for (const directory of ["node_modules", "dist", ".output"]) {
+      assert.equal(await readFile(path.join(workspaceRoot, "node_modules", "generated.txt"), "utf8"), "generated");
+      for (const directory of ["dist", ".output"]) {
         await assert.rejects(readdir(path.join(workspaceRoot, directory)), { code: "ENOENT" });
       }
     }
@@ -699,12 +700,15 @@ test("cw clean delegates generated-artifact cleanup to platform workspaces", asy
       }
     }));
     await writeFile(path.join(appRoot, "dist", "index.html"), "generated");
+    await mkdir(path.join(workspaceRoot, "node_modules"), { recursive: true });
+    await writeFile(path.join(workspaceRoot, "node_modules", "keep.txt"), "installed dependencies");
     await mkdir(path.join(workspaceRoot, ".output", "runs", "run-1"), { recursive: true });
     await writeFile(path.join(workspaceRoot, ".output", "runs", "run-1", "manifest.json"), "{}");
     const previous = process.exitCode;
     await runCli(["clean"], { cwd: workspaceRoot, environment: {} });
     assert.equal(process.exitCode, previous);
     await assert.rejects(readFile(path.join(appRoot, "dist", "index.html")), { code: "ENOENT" });
+    assert.equal(await readFile(path.join(workspaceRoot, "node_modules", "keep.txt"), "utf8"), "installed dependencies");
     await assert.rejects(readFile(path.join(workspaceRoot, ".output", "runs", "run-1", "manifest.json")), { code: "ENOENT" });
   } finally {
     await rm(workspaceRoot, { recursive: true, force: true });
