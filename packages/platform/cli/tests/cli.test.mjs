@@ -605,18 +605,26 @@ test("command preparation does not load environment files", async () => {
   }
 });
 
-test("cw clean delegates application and command-artifact cleanup to platform packages", async () => {
+test("cw clean delegates workspace and command-artifact cleanup to platform packages", async () => {
   const workspaceRoot = await mkdtemp(path.join(tmpdir(), "cw-cli-clean-"));
   try {
-    const appRoot = path.join(workspaceRoot, "packages", "apps", "example");
-    await mkdir(path.join(appRoot, "dist"), { recursive: true });
-    await writeFile(path.join(appRoot, "dist", "index.html"), "generated");
+    await writeFile(path.join(workspaceRoot, "package.json"), JSON.stringify({
+      name: "cleanup-workspace",
+      version: "1.0.0",
+      creatorWorkspace: {
+        contractVersion: 1,
+        workspaces: [],
+        applications: { roots: [] }
+      }
+    }));
+    await mkdir(path.join(workspaceRoot, "dist"), { recursive: true });
+    await writeFile(path.join(workspaceRoot, "dist", "index.html"), "generated");
     await mkdir(path.join(workspaceRoot, ".output", "runs", "run-1"), { recursive: true });
     await writeFile(path.join(workspaceRoot, ".output", "runs", "run-1", "manifest.json"), "{}");
     const previous = process.exitCode;
     await runCli(["clean"], { cwd: workspaceRoot, environment: {} });
     assert.equal(process.exitCode, previous);
-    await assert.rejects(readFile(path.join(appRoot, "dist", "index.html")), { code: "ENOENT" });
+    await assert.rejects(readFile(path.join(workspaceRoot, "dist", "index.html")), { code: "ENOENT" });
     await assert.rejects(readFile(path.join(workspaceRoot, ".output", "runs", "run-1", "manifest.json")), { code: "ENOENT" });
   } finally {
     await rm(workspaceRoot, { recursive: true, force: true });
