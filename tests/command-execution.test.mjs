@@ -27,7 +27,7 @@ test("shared runner invokes the declared npm script without a shell and records 
       }
     });
     assert.equal(result.success, true);
-    assert.equal(invocation.command, process.platform === "win32" ? "npm.cmd" : "npm");
+    assert.equal(invocation.command, "npm");
     assert.deepEqual(invocation.args, ["run", "validate"]);
     assert.equal(invocation.options.shell, false);
     assert.equal(invocation.options.env.CI, "true");

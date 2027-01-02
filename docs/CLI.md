@@ -170,7 +170,7 @@ The CLI loads the default `.env` file for operations and validation commands tha
 
 ## Command adapter subprocess environment
 
-The GitHub command adapter uses an explicit environment allowlist for preparation and diagnostics subprocesses: `PATH`/`Path`, home and Windows system variables, temporary-directory variables, `PATHEXT`, `ComSpec`, `CI`, `GITHUB_ACTIONS`, `GITHUB_WORKSPACE`, `RUNNER_TEMP` and `RUNNER_TOOL_CACHE`. Arbitrary values loaded from `.env` or `.env.preview`, including credentials with names the CLI does not know about, are excluded. The operational execution subprocess retains the loaded environment because deployment and validation commands may require those values. This allowlist limits inherited variables; it is not a sandbox. Subprocess code still runs with the runner's operating-system permissions and can access files and network resources available to that process.
+The GitHub command adapter uses an explicit environment allowlist for preparation and diagnostics subprocesses: `PATH`, `HOME`, `TMPDIR`, `CI`, `GITHUB_ACTIONS`, `GITHUB_WORKSPACE`, `RUNNER_TEMP` and `RUNNER_TOOL_CACHE`. Arbitrary values loaded from `.env` or `.env.preview`, including credentials with names the CLI does not know about, are excluded. The operational execution subprocess retains the loaded environment because deployment and validation commands may require those values. This allowlist limits inherited variables; it is not a sandbox. Subprocess code still runs with the runner's operating-system permissions and can access files and network resources available to that process.
 
 ## Optional run output
 

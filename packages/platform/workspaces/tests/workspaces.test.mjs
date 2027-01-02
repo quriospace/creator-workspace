@@ -5,7 +5,7 @@ import path from "node:path";
 import { mkdir, mkdtemp, readFile, readdir, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { planWorkspaceMaterialization } from "@creator-workspace/platform-registry";
 import { materializeWorkspaceGraph } from "../src/prepare.mjs";
-import { cleanApplicationArtifacts } from "../src/clean.mjs";
+import { cleanWorkspaceArtifacts } from "../src/clean.mjs";
 
 async function workspace(root, name, workspaces = [], applicationRoots = ["packages/apps"]) {
   await mkdir(root, { recursive: true });

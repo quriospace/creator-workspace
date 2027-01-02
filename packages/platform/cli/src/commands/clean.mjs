@@ -1,4 +1,4 @@
-import { cleanApplicationArtifacts } from "@creator-workspace/platform-workspaces";
+import { cleanWorkspaceArtifacts } from "@creator-workspace/platform-workspaces";
 import { cleanCommandArtifacts } from "@creator-workspace/platform-observability";
 
 export async function runCleanCommand({ workspaceRoot = process.cwd() } = {}) {

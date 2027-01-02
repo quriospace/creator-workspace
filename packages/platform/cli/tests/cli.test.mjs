@@ -6,6 +6,7 @@ import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promis
 import { tmpdir } from "node:os";
 import { parseArguments } from "../src/cli.mjs";
 import { runCli, runCommandLifecycle } from "../src/main.mjs";
+import { runCleanCommand } from "../src/commands/clean.mjs";
 import { createRestrictedSubprocessEnvironment } from "../src/subprocess-environment.mjs";
 import { loadEnvironment } from "../src/environment.mjs";
 import { outputOperationSummary, outputValidationSummary } from "../src/runtime.mjs";
@@ -42,6 +43,46 @@ test("thin executable delegates to an importable CLI entrypoint", () => {
 
 test("clean is a platform CLI command", () => {
   assert.deepEqual(parseArguments(["clean"]), { command: "clean", mode: undefined, options: {} });
+});
+
+test("clean removes generated state and command output across registered workspaces", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "cw-cli-clean-"));
+  const nested = path.join(root, "nested");
+  const originalWrite = process.stdout.write;
+  let printed = "";
+  try {
+    await writeFile(path.join(root, "package.json"), JSON.stringify({
+      name: "primary-workspace", version: "1.0.0",
+      creatorWorkspace: { contractVersion: 1, workspaces: ["nested"], applications: { roots: [] } }
+    }));
+    await mkdir(nested, { recursive: true });
+    await writeFile(path.join(nested, "package.json"), JSON.stringify({
+      name: "nested-workspace", version: "1.0.0",
+      creatorWorkspace: { contractVersion: 1, workspaces: [], applications: { roots: [] } }
+    }));
+    for (const workspaceRoot of [root, nested]) {
+      for (const directory of ["node_modules", "dist", ".output/runs/run-1"]) {
+        const target = path.join(workspaceRoot, directory);
+        await mkdir(target, { recursive: true });
+        await writeFile(path.join(target, "generated.txt"), "generated");
+      }
+    }
+    process.stdout.write = value => { printed += String(value); return true; };
+    const result = await runCleanCommand({ workspaceRoot: root });
+    assert.equal(result.removed.length, 6);
+    assert.ok(result.removed.includes(".output"));
+    assert.ok(result.removed.includes("nested/.output"));
+    assert.match(printed, /Removed nested\\/\\.output/);
+    for (const workspaceRoot of [root, nested]) {
+      for (const directory of ["node_modules", "dist", ".output"]) {
+        await assert.rejects(readdir(path.join(workspaceRoot, directory)), { code: "ENOENT" });
+      }
+    }
+    assert.deepEqual((await runCleanCommand({ workspaceRoot: root })).removed, []);
+  } finally {
+    process.stdout.write = originalWrite;
+    await rm(root, { recursive: true, force: true });
+  }
 });
 
 test("diagnostics verification is available as a platform CLI command", () => {

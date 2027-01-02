@@ -4,7 +4,7 @@ import { discoverApplications } from "@creator-workspace/platform-registry";
 
 const APP_ARTIFACTS = ["dist", ".wrangler", ".creator-workspace"];
 
-export async function cleanApplicationArtifacts(workspaceRoot = process.cwd()) {
+export async function cleanWorkspaceArtifacts(workspaceRoot = process.cwd()) {
   const applications = await discoverApplications({ workspaceRoot });
   const removed = [];
   for (const application of applications) {

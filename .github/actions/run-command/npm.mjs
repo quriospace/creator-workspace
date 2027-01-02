@@ -43,7 +43,7 @@ export async function runNpmCommand({
   await mkdir(path.dirname(outputFile), { recursive: true, mode: 0o700 });
   await rm(outputFile, { force: true });
   const startedAt = new Date().toISOString();
-  const result = execute(process.platform === "win32" ? "npm.cmd" : "npm",
+  const result = execute("npm",
     ["run", command], {
       cwd,
       env: { ...environment, CI: "true", CW_RESULT_FILE: outputFile },
