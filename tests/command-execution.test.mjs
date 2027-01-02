@@ -68,15 +68,25 @@ test("shared runner delegates CW commands to the platform CLI with the complete 
   const root = await mkdtemp(path.join(os.tmpdir(), "cw-command-runner-"));
   try {
     let invocation;
+    const resultFile = path.join(root, "result.json");
+    const outputFile = path.join(root, "github-output");
     const result = await runCommand({
       commandType: "cw",
       command: "cw validate packages --all",
       cwd: root,
       cliPath: "/platform/cli/bin/cw.mjs",
-      resultFile: path.join(root, "result.json"),
-      environment: { SOURCE_COMMIT: "revision" },
+      resultFile,
+      environment: { SOURCE_COMMIT: "revision", GITHUB_OUTPUT: outputFile },
       execute(command, args, options) {
         invocation = { command, args, options };
+        writeFileSync(resultFile, JSON.stringify({
+          schemaVersion: 1,
+          command: "cw validate packages --all",
+          status: "success",
+          summary: ["cw validate packages --all completed with status success."],
+          data: { status: "success" },
+          lifecycle: { prepare: "success", execute: "success", diagnostics: "success" }
+        }));
         return { status: 0 };
       }
     });
@@ -86,6 +96,7 @@ test("shared runner delegates CW commands to the platform CLI with the complete 
       "command", "run", "--text", "cw validate packages --all"
     ]);
     assert.equal(invocation.options.env.SOURCE_COMMIT, "revision");
+    assert.match(await readFile(outputFile, "utf8"), /execute-outcome=success/);
   } finally {
     await rm(root, { recursive: true, force: true });
   }
