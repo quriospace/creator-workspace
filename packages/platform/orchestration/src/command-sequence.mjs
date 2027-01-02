@@ -70,8 +70,7 @@ export async function runSteps({
         }
         record.diagnostic = skipReason;
         record.completedAt = new Date().toISOString();
-        await task.publish("task.skipped", { name: record.label, reason: skipReason, status: record.status });
-        await task.complete({ status: record.status });
+        await task.complete({ name: record.label, status: record.status, reason: skipReason });
         write(stdout, "[" + record.status.toUpperCase() + "] " + record.label + " — " + skipReason + "\n");
         continue;
       }
@@ -130,7 +129,11 @@ export async function runSteps({
       completedAt: new Date().toISOString(),
       steps: records
     };
-    await rootTask.complete({ status: summary.status, counts: summary.counts });
+    if (summary.status === "failure") {
+      await rootTask.fail(new Error(name + " failed."), { counts: summary.counts });
+    } else {
+      await rootTask.complete({ status: summary.status, counts: summary.counts });
+    }
     write(stdout, "\n" + name + ": " + summary.status.toUpperCase() + "\n");
     for (const item of records) {
       write(stdout, (item.status === "passed" ? "PASS " : item.status === "failed" ? "FAIL " : item.status === "blocked" ? "BLOCKED " : "SKIP ") + item.label + "\n");

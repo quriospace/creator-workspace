@@ -38,10 +38,10 @@ test("shared resolution preserves authorization and exact-source checkout in bot
   assert.match(npmWorkflow(), /permissions: \{\}/);
   assert.match(workflow(), /name: cw-source-/);
   assert.match(npmWorkflow(), /name: npm-source-/);
-  assert.match(workflow(), /name: cw-report-/);
-  assert.match(npmWorkflow(), /name: npm-report-/);
-  assert.match(entry(), /actions\/download-artifact@v4/);
-  assert.match(entry(), /report-file:/);
+  assert.match(workflow(), /report-json:/);
+  assert.match(npmWorkflow(), /report-json:/);
+  assert.doesNotMatch(entry(), /actions\/download-artifact@v4/);
+  assert.match(entry(), /report-json:/);
   assert.doesNotMatch(workflows, /name: (?:cw|npm)-output-/);
   assert.doesNotMatch(workflows, /Upload command output/);
   assert.doesNotMatch(npmWorkflow(), /environment:|CLOUDFLARE_|SUPABASE_|IDENTITY_COOKIE_SECRET|TURNSTILE_SECRET/);
@@ -327,5 +327,6 @@ test("CW and npm adapters use parallel family names and flat action layouts", as
   assert.deepEqual((await readdir(path.join(root, ".github/actions/run-command"))).sort(), ["action.yml", "cw.mjs", "index.mjs", "npm.mjs"]);
   assert.deepEqual(resolveNpmCommand("npm run validate"), { commandType: "npm", command: "validate" });
   assert.match(npmWorkflow(), /command-type: npm/);
+  assert.doesNotMatch(workflow() + npmWorkflow(), /Transfer command report|Download .*command report/);
   assert.doesNotMatch(workflow() + npmWorkflow() + entry(), /npm-script/);
 });

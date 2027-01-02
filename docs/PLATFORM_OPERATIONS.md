@@ -99,7 +99,7 @@ The sibling `.creator-workspace/artifact.json` is different: each successful bui
 
 ## Root project commands
 
-Root npm aliases are thin entry points into the platform CLI: `clean` invokes `cw clean`, `validate` invokes `cw validate workspaces`, and deployment aliases invoke `cw workflow deploy`. The npm-specific result-envelope adapter exists only in `.github/actions/run-command/npm.mjs`, where it is consumed by the GitHub composite action. The `cw command run` lifecycle uses `runSteps` from `@creator-workspace/platform-orchestration` to sequence preparation and execution as child tasks. Diagnostics verification runs after the owning manager finalizes the single shared run. There is no separate lifecycle-summary directory or second output store.
+Root npm aliases are thin entry points into the platform CLI: `clean` invokes `cw clean`, `validate` invokes `cw validate workspaces`, and deployment aliases invoke `cw workflow deploy`. The npm-specific result-envelope adapter exists only in `.github/actions/run-command/npm.mjs`, where it is consumed by the GitHub composite action. The `cw command run` lifecycle uses `runSteps` from `@creator-workspace/platform-orchestration` to sequence preparation and execution as child tasks. Diagnostics verification runs before the owning manager finalizes the single shared run. There is no separate lifecycle-summary directory or second output store.
 
 ```sh
 npm run clean

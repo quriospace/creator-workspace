@@ -66,8 +66,9 @@ test("command sequences block dependent tasks after preparation failure", async 
   });
   assert.deepEqual(calls, [[]]);
   assert.deepEqual(result.summary.steps.map(step => step.status), ["failed", "blocked", "blocked"]);
-  assert.equal(received.filter(event => event.type === "task.skipped").length, 2);
-  assert.equal(received.at(-1).type, "task.completed");
+  assert.equal(received.filter(event => event.type === "task.skipped").length, 0);
+  assert.equal(received.filter(event => event.type === "task.completed").length, 2);
+  assert.equal(received.at(-1).type, "task.failed");
 });
 
 test("failed subprocess output is published without writing orchestration-owned files", async () => {

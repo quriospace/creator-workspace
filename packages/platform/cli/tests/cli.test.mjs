@@ -7,7 +7,8 @@ import { parseArguments } from "../src/cli.mjs";
 import { runCli, runCommandLifecycle } from "../src/main.mjs";
 import { createRestrictedSubprocessEnvironment } from "../src/subprocess-environment.mjs";
 import { loadEnvironment } from "../src/environment.mjs";
-import { outputOperationSummary, outputValidationSummary } from "../src/runtime.mjs";
+import { outputOperationSummary, outputValidationSummary, renderPlatformEvent } from "../src/runtime.mjs";
+import { createPlatformRedactor } from "@creator-workspace/platform-observability";
 import { resolveArtifactDirectory } from "../src/commands/operations.mjs";
 
 
@@ -625,11 +626,25 @@ test("cw clean delegates workspace and command-artifact cleanup to platform pack
     await writeFile(path.join(workspaceRoot, "dist", "index.html"), "generated");
     await mkdir(path.join(workspaceRoot, ".output", "runs", "run-1"), { recursive: true });
     await writeFile(path.join(workspaceRoot, ".output", "runs", "run-1", "manifest.json"), "{}");
+    const nestedRoot = path.join(workspaceRoot, "nested");
+    await mkdir(path.join(nestedRoot, ".output", "runs", "nested-run"), { recursive: true });
+    await writeFile(path.join(nestedRoot, "package.json"), JSON.stringify({
+      name: "nested-workspace", version: "1.0.0",
+      creatorWorkspace: { contractVersion: 1, workspaces: [], applications: { roots: [] } }
+    }));
+    const rootManifest = JSON.parse(await readFile(path.join(workspaceRoot, "package.json"), "utf8"));
+    rootManifest.creatorWorkspace.workspaces = ["nested"];
+    await writeFile(path.join(workspaceRoot, "package.json"), JSON.stringify(rootManifest));
+    await writeFile(path.join(nestedRoot, ".output", "runs", "nested-run", "manifest.json"), "{}");
+    const resultFile = path.join(workspaceRoot, "clean-result.json");
     const previous = process.exitCode;
-    await runCli(["clean"], { cwd: workspaceRoot, environment: {} });
+    await runCli(["clean", "--result-file", resultFile], { cwd: workspaceRoot, environment: {} });
     assert.equal(process.exitCode, previous);
+    const result = JSON.parse(await readFile(resultFile, "utf8"));
+    assert.ok(result.removed.includes("nested/.output"));
     await assert.rejects(readFile(path.join(workspaceRoot, "dist", "index.html")), { code: "ENOENT" });
     await assert.rejects(readFile(path.join(workspaceRoot, ".output", "runs", "run-1", "manifest.json")), { code: "ENOENT" });
+    await assert.rejects(readFile(path.join(nestedRoot, ".output", "runs", "nested-run", "manifest.json")), { code: "ENOENT" });
   } finally {
     await rm(workspaceRoot, { recursive: true, force: true });
   }
@@ -695,6 +710,25 @@ test("command lifecycle uses the platform orchestration sequence runner", async 
   } finally {
     process.exitCode = previousExitCode;
     await rm(workspaceRoot, { recursive: true, force: true });
+  }
+});
+
+test("CLI event rendering redacts secrets from live text and JSON output", () => {
+  const original = process.stdout.write;
+  const secret = "live-output-secret-value";
+  const redactor = createPlatformRedactor({ API_TOKEN: secret });
+  let printed = "";
+  process.stdout.write = value => { printed += String(value); return true; };
+  try {
+    renderPlatformEvent({ type: "task.output", data: { stream: "stdout", chunk: "token=" + secret } }, false, redactor);
+    assert.doesNotMatch(printed, new RegExp(secret));
+    assert.match(printed, /token=\[redacted\]/);
+    printed = "";
+    renderPlatformEvent({ type: "task.output", data: { stream: "stdout", chunk: secret } }, true, redactor);
+    assert.doesNotMatch(printed, new RegExp(secret));
+    assert.match(printed, /\[redacted\]/);
+  } finally {
+    process.stdout.write = original;
   }
 });
 

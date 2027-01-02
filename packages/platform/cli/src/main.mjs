@@ -20,7 +20,7 @@ import {
 } from "./runtime.mjs";
 import { createOperationResult } from "@creator-workspace/platform-contracts";
 import { createPlatformEventBus, createPlatformTask } from "@creator-workspace/platform-foundation";
-import { createPlatformObservability } from "@creator-workspace/platform-observability";
+import { createPlatformObservability, createPlatformRedactor } from "@creator-workspace/platform-observability";
 import { appendOperationEvent } from "./operation-journal.mjs";
 import { runSteps } from "@creator-workspace/platform-orchestration";
 
@@ -358,7 +358,8 @@ export async function runCli(
     resultFile = parsed.options["result-file"] || environment.CW_RESULT_FILE;
     if (resultFile && !parsed.options["result-file"]) parsed = { ...parsed, options: { ...parsed.options, "result-file": resultFile } };
     if (parsed.command === "clean") {
-      await runCleanCommand({ workspaceRoot: cwd });
+      const result = await runCleanCommand({ workspaceRoot: cwd });
+      await writeResult(resultFile, result, cwd);
       return;
     }
     if (parsed.command === "diagnostics") {
@@ -385,7 +386,8 @@ export async function runCli(
     }
     if (parsed.command === "validate") {
       const context = await createCommandEvents(parsed, cwd, environment);
-      const unsubscribe = context.events.subscribe(event => renderPlatformEvent(event, parsed.options.json));
+      const redactor = createPlatformRedactor(environment);
+    const unsubscribe = context.events.subscribe(event => renderPlatformEvent(event, parsed.options.json, redactor));
       try {
         const result = await runValidationCommand({
           mode: parsed.mode,
@@ -449,7 +451,8 @@ export async function runCli(
     }
     parsed = applyExecutionProfile(parsed, environment);
     const context = await createCommandEvents(parsed, cwd, environment);
-    const unsubscribe = context.events.subscribe(event => renderPlatformEvent(event, parsed.options.json));
+    const redactor = createPlatformRedactor(environment);
+      const unsubscribe = context.events.subscribe(event => renderPlatformEvent(event, parsed.options.json, redactor));
     try {
       const result = await runOperationCommand({
         parsed,
@@ -459,8 +462,14 @@ export async function runCli(
         events: context.events,
         outputManager: context.manager
       });
-      await context.task.complete({ status: "success" });
-      await context.manager?.finalize({ status: "success", result });
+      const status = result?.status === "failure" ? "failure" : "success";
+      if (status === "failure") {
+        await context.task.fail(new Error("Operation reported failure."), { status });
+        process.exitCode = 1;
+      } else {
+        await context.task.complete({ status });
+      }
+      await context.manager?.finalize({ status, result });
     } catch (error) {
       try { await context.task.fail(error); } catch {}
       try { await context.manager?.finalize({ status: "failure", error }); } catch {}

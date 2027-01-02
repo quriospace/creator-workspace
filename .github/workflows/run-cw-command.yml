@@ -34,6 +34,9 @@ on:
       sha:
         description: Resolved source revision.
         value: ${{ jobs.resolve.outputs.sha }}
+      report-json:
+        description: Compact command report for the trigger workflow.
+        value: ${{ jobs.execute.outputs['report-json'] }}
 
 permissions: {}
 
@@ -87,6 +90,8 @@ jobs:
 
   execute:
     needs: resolve
+    outputs:
+      report-json: ${{ steps.report.outputs['report-json'] }}
     runs-on: ${{ vars.PREFERRED_RUNNER || 'ubuntu-latest' }}
     environment: ${{ inputs.event-name == 'issue_comment' && 'Development' || 'Production' }}
     concurrency:
@@ -147,10 +152,10 @@ jobs:
           APP_CONFIG_IDENTITY_TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
           APP_CONFIG_IDENTITY_HUB_URL: ${{ vars.IDENTITY_HUB_URL }}
       - name: Create command report
+        id: report
         if: always()
         uses: quriospace/creator-workspace/.github/actions/create-report@main
         with:
-          report-file: ${{ runner.temp }}/cw-command-report.json
           sha: ${{ needs.resolve.outputs.sha }}
           workflow-run-url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           command: ${{ needs.resolve.outputs.command }}
@@ -158,11 +163,4 @@ jobs:
           prepare-outcome: ${{ steps.command.outputs['prepare-outcome'] }}
           execute-outcome: ${{ steps.command.outputs['execute-outcome'] }}
           diagnostics-outcome: ${{ steps.command.outputs['diagnostics-outcome'] }}
-      - name: Transfer command report to publisher
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: cw-report-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/cw-command-report.json
-          if-no-files-found: warn
-          retention-days: 1
+

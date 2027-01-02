@@ -68,7 +68,7 @@ cw workflow migrate <plan|apply> [--app <id-or-path>] [--profile <preview|produc
 
 `--result-file` writes registry command results as an object containing `status` and `result`; validation and operation commands write their structured result directly. The `--env-file` and `--env-file-if-present` options are mutually exclusive.
 
-`cw clean` removes generated app `dist/`, `.wrangler/` and `.creator-workspace/` directories, the workspace `.output/` command artifacts. It preserves source files, package manifests and configuration. `npm run clean` is a root convenience alias for this platform command.
+`cw clean` removes generated app `dist/`, `.wrangler/` and `.creator-workspace/` directories, plus `.output/` command artifacts in every registered workspace. It preserves source files, package manifests and configuration. It also writes its removed-path summary when `--result-file` is supplied. `npm run clean` is a root convenience alias for this platform command.
 
 ## Validation scopes and target resolution
 

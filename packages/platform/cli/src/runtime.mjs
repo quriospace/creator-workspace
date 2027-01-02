@@ -1,5 +1,6 @@
 import path from "node:path";
 import { writeFile } from "node:fs/promises";
+import { createPlatformRedactor } from "@creator-workspace/platform-observability";
 
 export function safeMessage(error) {
   return String(error instanceof Error ? error.message : error)
@@ -125,10 +126,11 @@ export async function writeResult(file, result, cwd = process.cwd()) {
 }
 
 /** Render platform events at the CLI boundary; platform packages never own presentation. */
-export function renderPlatformEvent(event, json = false) {
-  if (json) { process.stdout.write(JSON.stringify({ event }) + "\n"); return; }
+export function renderPlatformEvent(event, json = false, redactor = createPlatformRedactor()) {
+  const safeEvent = redactor.value(event);
+  if (json) { process.stdout.write(JSON.stringify({ event: safeEvent }) + "\n"); return; }
   if (event.type.endsWith(".output") && typeof event.data.chunk === "string") {
-    (event.data.stream === "stderr" ? process.stderr : process.stdout).write(event.data.chunk);
+    (event.data.stream === "stderr" ? process.stderr : process.stdout).write(redactor.text(event.data.chunk));
     return;
   }
   const details = event.data.packageId || event.data.applicationId || event.data.operation || event.data.workflow || "";

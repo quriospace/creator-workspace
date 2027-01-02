@@ -54,7 +54,11 @@ async function runJournaledOperation({
     const result = await execute(operationId, task?.events || events);
     await outputManager?.writeOperationResult(operationId, result);
     await event("completed", result);
-    await task?.complete({ status: result.status || "success", operationId });
+    if (result.status === "failure") {
+      await task?.fail(new Error("Operation reported failure."), { operationId });
+    } else {
+      await task?.complete({ status: result.status || "success", operationId });
+    }
     return result;
   } catch (error) {
     try {
@@ -161,7 +165,7 @@ export async function runOperationCommand({ parsed, workspaceRoot, environment, 
     }
     const aggregate = {
       operation: state.operation,
-      status: "success",
+      status: results.some(result => result.status === "failure") ? "failure" : "success",
       applications: applications.map(app => ({
         id: app.application.id,
         name: app.application.name,

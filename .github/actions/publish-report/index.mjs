@@ -1,4 +1,4 @@
-import { appendFile, readFile } from "node:fs/promises";
+import { appendFile } from "node:fs/promises";
 
 function required(name) {
   const value = process.env[name];
@@ -27,15 +27,14 @@ const [owner, repository] = required("GITHUB_REPOSITORY").split("/");
 if (!owner || !repository) throw new Error("GITHUB_REPOSITORY must be owner/repository.");
 
 let report;
-try {
-  if (!process.env.REPORT_FILE) {
-    const missing = new Error("REPORT_FILE is not available.");
-    missing.code = "ENOENT";
-    throw missing;
+if (process.env.REPORT_JSON) {
+  report = JSON.parse(process.env.REPORT_JSON);
+  if (!report || typeof report !== "object" || typeof report.success !== "boolean" ||
+      typeof report.title !== "string" || !Array.isArray(report.lines) ||
+      report.lines.some(line => typeof line !== "string")) {
+    throw new Error("REPORT_JSON does not match the command report contract.");
   }
-  report = JSON.parse(await readFile(process.env.REPORT_FILE, "utf8"));
-} catch (error) {
-  if (error?.code !== "ENOENT") throw error;
+} else {
   const command = process.env.COMMAND || "requested command";
   report = {
     title: "Command",
