@@ -1,9 +1,10 @@
 name: Publish command report
 description: Publish a command report or an early workflow failure to the workflow summary and PR.
 inputs:
-  report-file:
-    required: true
-    description: Report JSON path; a missing file produces an early-failure comment.
+  report-json:
+    required: false
+    default: ""
+    description: Compact report JSON from the reusable workflow; empty means execution stopped early.
   sha:
     required: false
     default: ""
@@ -24,7 +25,7 @@ runs:
   steps:
     - shell: bash
       env:
-        REPORT_FILE: ${{ inputs.report-file }}
+        REPORT_JSON: ${{ inputs.report-json }}
         SHA: ${{ inputs.sha }}
         GITHUB_TOKEN: ${{ inputs.token }}
         PR_NUMBER: ${{ inputs.pr-number }}

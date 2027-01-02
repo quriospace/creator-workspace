@@ -1,9 +1,6 @@
 name: Create command report
 description: Render a command-owned result for workflow summaries and PR comments.
 inputs:
-  report-file:
-    required: true
-    description: Output report JSON path.
   sha:
     required: true
     description: Executed source revision.
@@ -29,6 +26,9 @@ outputs:
   success:
     description: Whether the command succeeded.
     value: ${{ steps.report.outputs.success }}
+  report-json:
+    description: Compact command report for the calling workflow.
+    value: ${{ steps.report.outputs['report-json'] }}
 runs:
   using: composite
   steps:

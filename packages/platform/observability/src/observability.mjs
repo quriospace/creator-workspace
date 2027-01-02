@@ -1,9 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { createPlatformEventBus } from "@creator-workspace/platform-foundation";
 import { createFilesystemOutputStore } from "./filesystem-store.mjs";
-
-const SENSITIVE_KEY = /(secret|token|password|credential|authorization|cookie|private.?key|service.?role.?key|database.?url|api.?key)/i;
-const SENSITIVE_ENVIRONMENT_KEY = /(secret|token|password|credential|private.?key|service.?role.?key|database.?url|api.?key)/i;
+import { createPlatformRedactor } from "./redaction.mjs";
 
 function safeSegment(value) {
   const input = String(value);
@@ -13,35 +11,8 @@ function safeSegment(value) {
   return slug + "-" + digest;
 }
 
-function createRedactor(environment) {
-  const secrets = Object.entries(environment || {})
-    .filter(([key, value]) => SENSITIVE_ENVIRONMENT_KEY.test(key) && typeof value === "string" && value.length > 0)
-    .map(([, value]) => value)
-    .sort((a, b) => b.length - a.length);
-
-  return value => {
-    let result = String(value)
-      .replace(/(postgres(?:ql)?:\/\/)[^@\s]+@/gi, "$1[redacted]@")
-      .replace(/(https?:\/\/)[^/@\s]+:[^/@\s]+@/gi, "$1[redacted]@")
-      .replace(/\bBearer\s+[A-Za-z0-9._~+\/-]+=*/gi, "Bearer [redacted]")
-      .replace(/((?:token|secret|password|authorization|api[_-]?key)\s*[:=]\s*)["']?[^\s"'&,;]+/gi, "$1[redacted]");
-    for (const secret of secrets) result = result.split(secret).join("[redacted]");
-    return result;
-  };
-}
-
-function sanitize(value, redact, key = "") {
-  if (SENSITIVE_KEY.test(key)) return "[redacted]";
-  if (typeof value === "string") return redact(value);
-  if (Array.isArray(value)) return value.map(item => sanitize(item, redact));
-  if (value && typeof value === "object") {
-    return Object.fromEntries(Object.entries(value).map(([name, child]) => [name, sanitize(child, redact, name)]));
-  }
-  return value;
-}
-
-function serialize(value, redact) {
-  return JSON.stringify(sanitize(value, redact), null, 2) + "\n";
+function serialize(value, redactor) {
+  return JSON.stringify(redactor.value(value), null, 2) + "\n";
 }
 
 function operationKey(event) {
@@ -76,7 +47,7 @@ export async function createPlatformObservability({
 
   const bus = events || createPlatformEventBus();
   const ownsBus = !events;
-  const redact = createRedactor(environment);
+  const redact = createPlatformRedactor(environment);
   const startedAt = new Date().toISOString();
   const runName = startedAt.replace(/[:.]/g, "-") + "-" + runId;
   const runPath = "runs/" + runName;
@@ -92,7 +63,7 @@ export async function createPlatformObservability({
       await outputStore.writeFile(runPath + "/" + relativePath, content, options);
       return true;
     } catch (error) {
-      storageErrors.push(redact(error?.message || error));
+      storageErrors.push(redact.text(error?.message || error));
       return false;
     }
   }
@@ -128,7 +99,7 @@ export async function createPlatformObservability({
   let terminalRecoveryRequired = false;
 
   const unsubscribe = bus.subscribe(async event => {
-    const safeEvent = sanitize(event, redact);
+    const safeEvent = redact.value(event);
     const terminal = event.type === "command.completed" || event.type === "command.failed";
     const serialized = JSON.stringify(safeEvent) + "\n";
 
@@ -175,7 +146,7 @@ export async function createPlatformObservability({
 
     if (event.type.endsWith(".output") && typeof event.data?.chunk === "string") {
       const stream = event.data.stream === "stderr" ? "stderr" : "stdout";
-      const chunk = redact(event.data.chunk);
+      const chunk = redact.text(event.data.chunk);
       await persist("command/" + stream + ".log", chunk, { append: true });
       if (key) await persist("operations/" + key + "/" + stream + ".log", chunk, { append: true });
     }
@@ -185,7 +156,7 @@ export async function createPlatformObservability({
     schemaVersion: 1,
     runId,
     command: command.trim(),
-    metadata: sanitize(metadata, redact),
+    metadata: redact.value(metadata),
     startedAt,
     status: "running"
   };
@@ -203,7 +174,7 @@ export async function createPlatformObservability({
     try {
       return await persist(relativePath, serialize(result, redact));
     } catch (error) {
-      storageErrors.push(redact(error?.message || error));
+      storageErrors.push(redact.text(error?.message || error));
       return false;
     }
   }
@@ -275,14 +246,14 @@ export async function createPlatformObservability({
         schemaVersion: 1,
         runId,
         command: command.trim(),
-        metadata: sanitize(metadata, redact),
+        metadata: redact.value(metadata),
         startedAt,
         completedAt,
         durationMs: Date.parse(completedAt) - Date.parse(startedAt),
         status: finalStatus,
         eventCount: count,
-        operations: [...operations.values()].map(record => sanitize(record, redact)),
-        artifacts: sanitize(artifacts, redact),
+        operations: [...operations.values()].map(record => redact.value(record)),
+        artifacts: redact.value(artifacts),
         storageErrors: [...storageErrors]
       });
       let manifestWritten = await persist("manifest.json", serialize(createManifest(), redact));
@@ -304,7 +275,7 @@ export async function createPlatformObservability({
             runId,
             status: finalStatus,
             ...(error
-              ? { message: redact(error?.message || error) }
+              ? { message: redact.text(error?.message || error) }
               : finalStatus === "failure"
                 ? { message: "Required command diagnostics could not be persisted." }
                 : {})

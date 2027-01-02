@@ -21,6 +21,9 @@ on:
       sha:
         description: Resolved source revision.
         value: ${{ jobs.resolve.outputs.sha }}
+      report-json:
+        description: Compact command report for the trigger workflow.
+        value: ${{ jobs.execute.outputs['report-json'] }}
 
 permissions: {}
 
@@ -68,6 +71,8 @@ jobs:
 
   execute:
     needs: resolve
+    outputs:
+      report-json: ${{ steps.report.outputs['report-json'] }}
     runs-on: ubuntu-latest
     permissions: {}
     steps:
@@ -100,18 +105,9 @@ jobs:
         if: always()
         uses: quriospace/creator-workspace/.github/actions/create-report@main
         with:
-          report-file: ${{ runner.temp }}/npm-command-report.json
           sha: ${{ needs.resolve.outputs.sha }}
           workflow-run-url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           command: npm run ${{ needs.resolve.outputs.command }}
           result-file: ${{ runner.temp }}/npm-command-result.json
           prepare-outcome: ${{ steps.command.outputs['prepare-outcome'] }}
           execute-outcome: ${{ steps.command.outputs['execute-outcome'] }}
-      - name: Transfer command report to publisher
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: npm-report-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/npm-command-report.json
-          if-no-files-found: warn
-          retention-days: 1

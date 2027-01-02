@@ -38,7 +38,14 @@ test("shared resolution preserves authorization and exact-source checkout in bot
   assert.match(npmWorkflow(), /permissions: \{\}/);
   assert.match(workflow(), /name: cw-source-/);
   assert.match(npmWorkflow(), /name: npm-source-/);
-  assert.doesNotMatch(workflows, /name: (?:cw|npm)-output-/);
+  assert.match(workflow(), /retention-days: 1/);
+  assert.match(npmWorkflow(), /retention-days: 1/);
+  assert.match(workflow(), /report-json:/);
+  assert.match(npmWorkflow(), /report-json:/);
+  assert.doesNotMatch(workflows, /name: (?:cw|npm)-(?:output|report)-/);
+  assert.doesNotMatch(entry(), /Download (?:CW|npm) command report/);
+  assert.match(entry(), /report-json: \\$\\{\\{ needs\\.cw-comment\\.outputs/);
+  assert.match(entry(), /report-json: \\$\\{\\{ needs\\.npm-comment\\.outputs/);
   assert.doesNotMatch(workflows, /Upload command output/);
   assert.doesNotMatch(npmWorkflow(), /environment:|CLOUDFLARE_|SUPABASE_|IDENTITY_COOKIE_SECRET|TURNSTILE_SECRET/);
   assert.match(entry(), /pull-requests: write/);
@@ -223,6 +230,8 @@ test("publisher creates a failure report when command resolution fails before an
   assert.match(publisher, /Execution stopped before a command report could be created/);
   assert.match(publisher, /issues\/.*\/comments/);
   assert.match(publisher, /GITHUB_STEP_SUMMARY/);
+  assert.match(publisher, /REPORT_JSON/);
+  assert.doesNotMatch(publisher, /REPORT_FILE|readFile/);
 });
 
 test("environment migration imports repository-scoped source secrets into the target Environment", async () => {

@@ -9,7 +9,8 @@ import { runCli, runCommandLifecycle } from "../src/main.mjs";
 import { runCleanCommand } from "../src/commands/clean.mjs";
 import { createRestrictedSubprocessEnvironment } from "../src/subprocess-environment.mjs";
 import { loadEnvironment } from "../src/environment.mjs";
-import { outputOperationSummary, outputValidationSummary } from "../src/runtime.mjs";
+import { outputOperationSummary, outputValidationSummary, renderPlatformEvent } from "../src/runtime.mjs";
+import { createPlatformRedactor } from "@creator-workspace/platform-observability";
 import { resolveArtifactDirectory } from "../src/commands/operations.mjs";
 
 
@@ -39,6 +40,24 @@ test("subprocess preparation and diagnostics environments use an explicit allowl
 
 test("thin executable delegates to an importable CLI entrypoint", () => {
   assert.equal(typeof runCli, "function");
+});
+
+test("event renderer redacts live output with the observability redaction policy", () => {
+  const originalWrite = process.stdout.write;
+  const redactor = createPlatformRedactor({ CLOUDFLARE_API_TOKEN: "live-secret-token" });
+  let printed = "";
+  try {
+    process.stdout.write = value => { printed += String(value); return true; };
+    renderPlatformEvent({
+      type: "operation.output",
+      data: { stream: "stdout", chunk: "Bearer live-secret-token token=live-secret-token\n" }
+    }, false, redactor);
+    assert.doesNotMatch(printed, /live-secret-token/);
+    assert.match(printed, /Bearer \\[redacted\\]/);
+    assert.match(printed, /token=\\[redacted\\]/);
+  } finally {
+    process.stdout.write = originalWrite;
+  }
 });
 
 test("clean is a platform CLI command", () => {
@@ -467,7 +486,9 @@ test("read-only validation plans do not load the default environment file", asyn
       cwd: workspaceRoot, environment: {}
     });
     assert.equal(process.exitCode, previous);
-    assert.deepEqual(JSON.parse(printed.trim().split("\n").at(-1)).checks, []);
+    const plan = JSON.parse(printed.trim().split("\n").at(-1));
+    assert.equal(plan.status, "success");
+    assert.deepEqual(plan.checks, []);
   } finally {
     process.stdout.write = originalWrite;
     process.exitCode = previous;

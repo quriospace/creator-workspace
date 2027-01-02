@@ -3,7 +3,7 @@ import test from "node:test";
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { createPlatformObservability, cleanCommandArtifacts } from "../src/index.mjs";
+import { createPlatformObservability, createPlatformRedactor, cleanCommandArtifacts } from "../src/index.mjs";
 import * as observabilityApi from "../src/index.mjs";
 import { verifyDiagnostics } from "../src/diagnostics.mjs";
 
@@ -66,10 +66,12 @@ test("persists command and operation events, output, results and a finalized man
 
 test("redacts environment secrets and sensitive fields before persistence", async () => {
   const files = new Map();
+  const environment = { CLOUDFLARE_API_TOKEN: "top-secret-token-value" };
+  const redactor = createPlatformRedactor(environment);
   const run = await createPlatformObservability({
     command: "deploy",
     runId: "redact-123",
-    environment: { CLOUDFLARE_API_TOKEN: "top-secret-token-value" },
+    environment,
     store: {
       async writeFile(file, content, { append = false } = {}) {
         files.set(file, (append ? files.get(file) || "" : "") + content);
@@ -93,6 +95,8 @@ test("redacts environment secrets and sensitive fields before persistence", asyn
     const output = [...files.values()].join("\n");
     assert.doesNotMatch(output, /top-secret-token-value|should-not-persist/);
     assert.match(output, /\[redacted\]/);
+    assert.equal(redactor.text("token=top-secret-token-value"), "token=[redacted]");
+    assert.ok(output.includes(redactor.text("token=top-secret-token-value")));
   } finally {
     await run.close();
   }

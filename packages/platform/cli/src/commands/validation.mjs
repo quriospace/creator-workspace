@@ -12,11 +12,12 @@ export async function runValidationCommand({
 }) {
   const selectedTags = tags(options.tag);
   if (mode === "plan") {
-    return createValidationPlan({
+    const plan = await createValidationPlan({
       scope: options.scope || "workspaces", workspaceRoot,
       workspaceId: options.workspace, packageId: options.package, appId: options.app,
       tags: selectedTags, all: Boolean(options.all)
     });
+    return { ...plan, status: "success" };
   }
   return runValidation({
     scope: mode, workspaceRoot, workspaceId: options.workspace,

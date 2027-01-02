@@ -20,7 +20,7 @@ import {
 } from "./runtime.mjs";
 import { createOperationResult } from "@creator-workspace/platform-contracts";
 import { createPlatformEventBus } from "@creator-workspace/platform-foundation";
-import { createPlatformObservability } from "@creator-workspace/platform-observability";
+import { createPlatformObservability, createPlatformRedactor } from "@creator-workspace/platform-observability";
 import { appendOperationEvent } from "./operation-journal.mjs";
 
 
@@ -213,6 +213,7 @@ export async function runCommandLifecycle({ commandText, cwd, environment, outpu
 }
 
 async function createCommandEvents(parsed, workspaceRoot, environment) {
+  const redactor = createPlatformRedactor(environment);
   const outputDirectory = parsed.options["output-dir"] || environment.CW_OUTPUT_DIR ||
     (parsed.command === "validate" ? ".output" : undefined);
   if (outputDirectory) {
@@ -228,12 +229,12 @@ async function createCommandEvents(parsed, workspaceRoot, environment) {
         },
         environment
       });
-      return { events: manager.events, manager };
+      return { events: manager.events, manager, redactor };
     } catch (error) {
       throw new Error("Required command output capture could not be initialized: " + safeMessage(error));
     }
   }
-  return { events: createPlatformEventBus(), manager: null };
+  return { events: createPlatformEventBus(), manager: null, redactor };
 }
 
 async function closeCommandEvents(context) {
@@ -315,7 +316,7 @@ export async function runCli(
     }
     if (parsed.command === "validate") {
       const context = await createCommandEvents(parsed, cwd, environment);
-      const unsubscribe = context.events.subscribe(event => renderPlatformEvent(event, parsed.options.json));
+      const unsubscribe = context.events.subscribe(event => renderPlatformEvent(event, parsed.options.json, context.redactor));
       try {
         const result = await runValidationCommand({
           mode: parsed.mode,
@@ -373,7 +374,7 @@ export async function runCli(
     }
     parsed = applyExecutionProfile(parsed, environment);
     const context = await createCommandEvents(parsed, cwd, environment);
-    const unsubscribe = context.events.subscribe(event => renderPlatformEvent(event, parsed.options.json));
+    const unsubscribe = context.events.subscribe(event => renderPlatformEvent(event, parsed.options.json, context.redactor));
     try {
       const result = await runOperationCommand({
         parsed,

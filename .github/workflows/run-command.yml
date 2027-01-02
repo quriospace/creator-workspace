@@ -75,16 +75,10 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Download CW command report
-        continue-on-error: true
-        uses: actions/download-artifact@v4
-        with:
-          name: cw-report-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}
       - name: Publish CW command result
         uses: quriospace/creator-workspace/.github/actions/publish-report@main
         with:
-          report-file: ${{ runner.temp }}/cw-command-report.json
+          report-json: ${{ needs.cw-comment.outputs['report-json'] }}
           sha: ${{ needs.cw-comment.outputs.sha }}
           token: ${{ secrets.GITHUB_TOKEN }}
           pr-number: ${{ github.event.issue.number }}
@@ -100,16 +94,10 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Download npm command report
-        continue-on-error: true
-        uses: actions/download-artifact@v4
-        with:
-          name: npm-report-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}
       - name: Publish npm command result
         uses: quriospace/creator-workspace/.github/actions/publish-report@main
         with:
-          report-file: ${{ runner.temp }}/npm-command-report.json
+          report-json: ${{ needs.npm-comment.outputs['report-json'] }}
           sha: ${{ needs.npm-comment.outputs.sha }}
           token: ${{ secrets.GITHUB_TOKEN }}
           pr-number: ${{ github.event.issue.number }}

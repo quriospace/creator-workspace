@@ -1,10 +1,58 @@
 import assert from "node:assert/strict";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { runCommand } from "../.github/actions/run-command/index.mjs";
+
+test("CW command adapter runs validate plan and renders lifecycle events", async () => {
+  const root = path.resolve(import.meta.dirname, "..");
+  const cliPath = path.join(root, "packages", "platform", "cli", "bin", "cw.mjs");
+  const id = process.pid + "-" + Date.now();
+  const resultFile = path.join(os.tmpdir(), "cw-plan-adapter-" + id + ".json");
+  const outputDirectory = ".output/command-adapter-integration-" + id;
+  let stdout = "";
+  let stderr = "";
+  try {
+    const result = await runCommand({
+      commandType: "cw",
+      command: "cw validate plan --scope packages",
+      cwd: root,
+      cliPath,
+      resultFile,
+      environment: {
+        PATH: process.env.PATH || "",
+        ...(process.env.HOME ? { HOME: process.env.HOME } : {}),
+        ...(process.env.TMPDIR ? { TMPDIR: process.env.TMPDIR } : {}),
+        CI: "true",
+        GITHUB_ACTIONS: "true",
+        CW_RESULT_FILE: resultFile,
+        CW_OUTPUT_DIR: outputDirectory
+      },
+      execute(command, args, options) {
+        const child = spawnSync(command, args, {
+          ...options,
+          stdio: "pipe",
+          encoding: "utf8",
+          timeout: 120000
+        });
+        stdout = child.stdout || "";
+        stderr = child.stderr || "";
+        return { status: child.status, signal: child.signal, error: child.error };
+      }
+    });
+    assert.equal(result.success, true, stderr);
+    const envelope = JSON.parse(await readFile(resultFile, "utf8"));
+    assert.equal(envelope.status, "success");
+    assert.equal(envelope.data.status, "success");
+    assert.match(stdout, /\[cw\] command\.completed/);
+  } finally {
+    await rm(path.join(root, outputDirectory), { recursive: true, force: true });
+    await rm(resultFile, { force: true });
+  }
+});
 
 test("shared runner invokes the declared npm script without a shell and records its result", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "cw-command-runner-"));
