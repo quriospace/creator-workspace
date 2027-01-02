@@ -152,6 +152,7 @@ jobs:
           APP_CONFIG_IDENTITY_TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
           APP_CONFIG_IDENTITY_HUB_URL: ${{ vars.IDENTITY_HUB_URL }}
       - name: Create command report
+        id: report
         if: always()
         uses: quriospace/creator-workspace/.github/actions/create-report@main
         with:

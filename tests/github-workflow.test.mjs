@@ -42,6 +42,8 @@ test("shared resolution preserves authorization and exact-source checkout in bot
   assert.match(npmWorkflow(), /retention-days: 1/);
   assert.match(workflow(), /report-json:/);
   assert.match(npmWorkflow(), /report-json:/);
+  assert.match(workflow(), /- name: Create command report\n        id: report/);
+  assert.match(npmWorkflow(), /- name: Create command report\n        id: report/);
   assert.doesNotMatch(workflows, /name: (?:cw|npm)-(?:output|report)-/);
   assert.doesNotMatch(entry(), /Download (?:CW|npm) command report/);
   assert.ok(entry().includes("report-json: ${{ needs.cw-comment.outputs['report-json'] }}"));

@@ -102,6 +102,7 @@ jobs:
           CI: "true"
           CW_OUTPUT_DIR: .output
       - name: Create command report
+        id: report
         if: always()
         uses: quriospace/creator-workspace/.github/actions/create-report@main
         with:
