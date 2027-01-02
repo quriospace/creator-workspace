@@ -160,24 +160,34 @@ test("rejects pre-existing remote targets unless the platform explicitly trusts 
   } finally { await rm(boundary, { recursive: true, force: true }); }
 });
 
-test("cleans generated app artifacts without removing source files", async () => {
+test("cleans generated workspace, package and application artifacts without removing source or config", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "cw-workspace-clean-"));
   const appRoot = path.join(root, "packages", "apps", "example");
+  const packageRoot = path.join(root, "packages", "example-package");
   try {
     await workspace(root, "cleanup-workspace");
     await mkdir(path.join(appRoot, "src"), { recursive: true });
     await cleanupApplication(appRoot, "example");
     await writeFile(path.join(appRoot, "src", "index.mjs"), "source");
-    for (const directory of ["dist", ".wrangler", ".creator-workspace"]) {
-      await mkdir(path.join(appRoot, directory), { recursive: true });
-      await writeFile(path.join(appRoot, directory, "generated.txt"), "generated");
+    await mkdir(packageRoot, { recursive: true });
+    const packageManifest = { name: "@example/package", version: "1.0.0" };
+    await writeFile(path.join(packageRoot, "package.json"), JSON.stringify(packageManifest));
+    const generated = [
+      path.join(root, "node_modules"), path.join(root, "dist"),
+      path.join(packageRoot, "node_modules"), path.join(packageRoot, "dist"),
+      ...["node_modules", "dist", ".wrangler", ".creator-workspace"].map(name => path.join(appRoot, name))
+    ];
+    for (const directory of generated) {
+      await mkdir(directory, { recursive: true });
+      await writeFile(path.join(directory, "generated.txt"), "generated");
     }
 
-    const removed = await cleanApplicationArtifacts(root);
-    assert.equal(removed.length, 3);
+    const removed = await cleanWorkspaceArtifacts(root);
+    assert.equal(removed.length, 8);
     assert.deepEqual((await readdir(appRoot)).sort(), ["package.json", "src"]);
     assert.equal(await readFile(path.join(appRoot, "src", "index.mjs"), "utf8"), "source");
-    assert.deepEqual(await cleanApplicationArtifacts(root), []);
+    assert.equal(await readFile(path.join(packageRoot, "package.json"), "utf8"), JSON.stringify(packageManifest));
+    assert.deepEqual(await cleanWorkspaceArtifacts(root), []);
   } finally {
     await rm(root, { recursive: true, force: true });
   }
@@ -195,7 +205,7 @@ test("cleanup honors every configured application root", async () => {
       await mkdir(path.dirname(artifact), { recursive: true });
       await writeFile(artifact, "generated");
     }
-    assert.equal((await cleanApplicationArtifacts(root)).length, 2);
+    assert.equal((await cleanWorkspaceArtifacts(root)).length, 2);
     await assert.rejects(readFile(path.join(root, "packages/apps/first/dist/generated.txt")), { code: "ENOENT" });
     await assert.rejects(readFile(path.join(root, "apps/second/dist/generated.txt")), { code: "ENOENT" });
   } finally { await rm(root, { recursive: true, force: true }); }
@@ -217,7 +227,7 @@ test("cleanup rejects symlinked application roots and their parents", async () =
         await mkdir(path.join(root, "packages"), { recursive: true });
         await symlink(external, path.join(root, "packages", "apps"), "dir");
       }
-      await assert.rejects(cleanApplicationArtifacts(root), /symbolic-link component/);
+      await assert.rejects(cleanWorkspaceArtifacts(root), /symbolic-link component/);
       assert.equal(await readFile(artifact, "utf8"), "keep");
     } finally {
       await rm(root, { recursive: true, force: true });
