@@ -27,7 +27,7 @@ outputs:
     description: Whether the command succeeded.
     value: ${{ steps.report.outputs.success }}
   report-json:
-    description: Compact command report for the calling workflow.
+    description: Command report capped at 32 KiB for the calling workflow.
     value: ${{ steps.report.outputs['report-json'] }}
 runs:
   using: composite
