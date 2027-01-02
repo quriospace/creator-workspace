@@ -584,8 +584,7 @@ test("failed validation persists redacted diagnostics through the CLI observabil
     }));
     await writeFile(path.join(workspaceRoot, "packages", "example", "package.json"), JSON.stringify({
       name: "@example/failing-package", version: "1.0.0",
-      scripts: { test: "node -e 'console.error(\"known-validation-secret\"); process.exit(1)'" },
-      creatorWorkspaceValidation: { checks: [] }
+      creatorWorkspaceValidation: { [secret]: true }
     }));
     await runCli(["validate", "packages", "--output-dir", ".output"], {
       cwd: workspaceRoot,
@@ -600,7 +599,9 @@ test("failed validation persists redacted diagnostics through the CLI observabil
     const persisted = await readFile(path.join(runDirectory, "command", "result.json"), "utf8");
     assert.doesNotMatch(persisted, new RegExp(secret));
     assert.match(persisted, /\\[redacted\\]/);
-    assert.equal(JSON.parse(persisted).results[0].diagnostic, "[redacted]");
+    const result = JSON.parse(persisted);
+    assert.equal(result.results[0].checkId, "validation-declaration");
+    assert.match(result.results[0].diagnostic, /\\[redacted\\]/);
   } finally { process.exitCode = previous; await rm(workspaceRoot, { recursive: true, force: true }); }
 });
 
