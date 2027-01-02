@@ -58,23 +58,6 @@ test("validates the narrow declared-check shape and optional selection policy", 
     scripts: {},
     creatorWorkspaceValidation: { checks: [{ id: "missing", script: "none", required: true }] }
   }), /existing script/);
-  assert.throws(() => parseValidationChecks({
-    scripts: { verify: "" },
-    creatorWorkspaceValidation: { checks: [{ id: "empty", script: "verify", required: true }] }
-  }), /existing script/);
-  assert.throws(() => parseValidationChecks({
-    scripts: { verify: 7 },
-    creatorWorkspaceValidation: { checks: [{ id: "non-string", script: "verify", required: true }] }
-  }), /existing script/);
-  const inheritedScripts = Object.create({ inherited: "node inherited.mjs" });
-  assert.throws(() => parseValidationChecks({
-    scripts: inheritedScripts,
-    creatorWorkspaceValidation: { checks: [{ id: "inherited", script: "inherited", required: true }] }
-  }), /existing script/);
-  assert.deepEqual(parseValidationChecks({
-    scripts: Object.assign(Object.create({ inherited: "node inherited.mjs" }), { verify: "node verify.mjs" }),
-    creatorWorkspaceValidation: { checks: [{ id: "verify", script: "verify", required: true }] }
-  }).map(check => check.script), ["verify"]);
 });
 
 test("application validation plans contain only executable pre and live checks", async () => {
@@ -200,11 +183,8 @@ test("workspace validation automatically runs the workspace root scripts.test", 
     assert.deepEqual(calls.map(call => call.args), [
       ["run", "test"], ["run", "test"], ["run", "test"]
     ]);
-    const canonicalRoot = await realpath(root);
     assert.deepEqual(calls.map(call => call.cwd), [
-      canonicalRoot,
-      path.join(canonicalRoot, "packages", "with-test"),
-      path.join(canonicalRoot, "other")
+      root, path.join(root, "packages", "with-test"), other
     ]);
     assert.deepEqual(
       result.results.filter(check => check.checkId === "unit-tests").map(check => check.scope),

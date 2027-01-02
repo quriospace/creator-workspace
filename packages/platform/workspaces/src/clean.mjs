@@ -1,46 +1,33 @@
-import { lstat, rm } from "node:fs/promises";
+import { lstat, readdir, rm } from "node:fs/promises";
 import path from "node:path";
-import {
-  discoverApplications, discoverPackages, discoverWorkspaces
-} from "@creator-workspace/platform-registry";
 
-const WORKSPACE_ARTIFACTS = ["dist"];
-const PACKAGE_ARTIFACTS = ["dist"];
 const APP_ARTIFACTS = ["dist", ".wrangler", ".creator-workspace"];
 
-async function removeDirectory(target, workspaceRoot, removed) {
-  let stat;
-  try { stat = await lstat(target); }
-  catch (error) {
-    if (error?.code === "ENOENT") return;
-    throw error;
+export async function cleanApplicationArtifacts(workspaceRoot = process.cwd()) {
+  const appsRoot = path.join(workspaceRoot, "packages", "apps");
+  let appEntries = [];
+  try {
+    appEntries = await readdir(appsRoot, { withFileTypes: true });
+  } catch (error) {
+    if (error?.code !== "ENOENT") throw error;
   }
-  if (!stat.isDirectory() && !stat.isSymbolicLink()) {
-    throw new Error("Refusing to remove a generated-artifact path that is not a directory: " + target);
-  }
-  await rm(target, { recursive: true, force: true });
-  removed.push(path.relative(workspaceRoot, target).split(path.sep).join("/"));
-}
-
-export async function cleanWorkspaceArtifacts(workspaceRoot = process.cwd(), workspaces) {
-  const root = path.resolve(workspaceRoot);
-  const discoveredWorkspaces = workspaces || await discoverWorkspaces({ workspaceRoot: root });
-  const applications = await discoverApplications({ workspaceRoot: root });
-  const targets = new Set();
-
-  for (const workspace of discoveredWorkspaces) {
-    for (const artifact of WORKSPACE_ARTIFACTS) targets.add(path.join(workspace.root, artifact));
-    const packages = await discoverPackages({ workspaceRoot: workspace.root });
-    for (const owner of packages) {
-      if (owner.entityType !== "package") continue;
-      for (const artifact of PACKAGE_ARTIFACTS) targets.add(path.join(owner.dir, artifact));
-    }
-  }
-  for (const application of applications) {
-    for (const artifact of APP_ARTIFACTS) targets.add(path.join(application.root, artifact));
-  }
-
+  const targets = appEntries
+    .filter(entry => entry.isDirectory())
+    .flatMap(entry => APP_ARTIFACTS.map(name => path.join(appsRoot, entry.name, name)));
   const removed = [];
-  for (const target of targets) await removeDirectory(target, root, removed);
+  for (const target of targets) {
+    let stat;
+    try {
+      stat = await lstat(target);
+    } catch (error) {
+      if (error?.code === "ENOENT") continue;
+      throw error;
+    }
+    if (!stat.isDirectory() && !stat.isSymbolicLink()) {
+      throw new Error("Refusing to remove a generated-artifact path that is not a directory: " + target);
+    }
+    await rm(target, { recursive: true, force: true });
+    removed.push(path.relative(workspaceRoot, target).split(path.sep).join("/"));
+  }
   return removed;
 }
