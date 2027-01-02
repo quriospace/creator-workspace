@@ -21,9 +21,6 @@ on:
       sha:
         description: Resolved source revision.
         value: ${{ jobs.resolve.outputs.sha }}
-      report-json:
-        description: Compact command report for the trigger workflow.
-        value: ${{ jobs.execute.outputs['report-json'] }}
 
 permissions: {}
 
@@ -37,7 +34,6 @@ jobs:
       sha: ${{ steps.target.outputs.sha }}
       repository-name: ${{ steps.target.outputs['repository-name'] }}
       command: ${{ steps.target.outputs.command }}
-      command-type: ${{ steps.target.outputs['command-type'] }}
     steps:
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -71,8 +67,6 @@ jobs:
 
   execute:
     needs: resolve
-    outputs:
-      report-json: ${{ steps.report.outputs['report-json'] }}
     runs-on: ubuntu-latest
     permissions: {}
     steps:
@@ -94,7 +88,7 @@ jobs:
         id: command
         uses: quriospace/creator-workspace/.github/actions/run-command@main
         with:
-          command-type: ${{ needs.resolve.outputs['command-type'] }}
+          command-type: npm
           command: ${{ needs.resolve.outputs.command }}
           working-directory: ${{ steps.workspaces.outputs.primary }}
           result-file: ${{ runner.temp }}/npm-command-result.json
@@ -102,13 +96,21 @@ jobs:
           CI: "true"
           CW_OUTPUT_DIR: .output
       - name: Create command report
-        id: report
         if: always()
         uses: quriospace/creator-workspace/.github/actions/create-report@main
         with:
+          report-file: ${{ runner.temp }}/npm-command-report.json
           sha: ${{ needs.resolve.outputs.sha }}
           workflow-run-url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           command: npm run ${{ needs.resolve.outputs.command }}
           result-file: ${{ runner.temp }}/npm-command-result.json
           prepare-outcome: ${{ steps.command.outputs['prepare-outcome'] }}
           execute-outcome: ${{ steps.command.outputs['execute-outcome'] }}
+      - name: Transfer command report to publisher
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: npm-report-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/npm-command-report.json
+          if-no-files-found: warn
+          retention-days: 1

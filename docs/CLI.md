@@ -21,7 +21,7 @@ The following options are global to the CLI and may appear before the command or
 
 - `--env-file` loads a required environment file; a missing file is an error.
 - `--env-file-if-present` loads the selected file when present and ignores only a missing-file error.
-- `--output-dir` enables command observability capture for commands that produce operational runs. The `diagnostics verify` command reads an existing capture directory and is intentionally not captured into that same directory.
+- `--output-dir` selects the command observability directory; `.output` is the default. The `diagnostics verify` command reads an existing capture directory and is intentionally not captured into that same directory.
 - `--result-file` writes the command's structured result when that command produces one.
 
 The root `cw` npm script is intentionally a pass-through to the platform CLI. Use the same options through `npm run cw --` or invoke the `cw` executable directly:
@@ -44,6 +44,7 @@ cw packages resolve --package <package-id> [--json]
 cw workspaces list [--json]
 cw workspaces resolve --workspace <workspace-id> [--json]
 cw workspaces prepare
+cw clean
 
 cw validate packages [--package <package-id>] [--workspace <workspace-id>]
   [--tag <tag[,tag...]>] [--all] [--json]
@@ -67,13 +68,15 @@ cw workflow migrate <plan|apply> [--app <id-or-path>] [--profile <preview|produc
 
 `--result-file` writes registry command results as an object containing `status` and `result`; validation and operation commands write their structured result directly. The `--env-file` and `--env-file-if-present` options are mutually exclusive.
 
+`cw clean` removes generated app `dist/`, `.wrangler/` and `.creator-workspace/` directories, the workspace `.output/` command artifacts. It preserves source files, package manifests and configuration. `npm run clean` is a root convenience alias for this platform command.
+
 ## Validation scopes and target resolution
 
 Validation has three scopes:
 
-- **Packages** discovers every npm package in the selected workspace, validates its package manifest, infers a required `unit-tests` check when `scripts.test` exists, and runs required checks plus any optional checks selected by tags or `--all`.
-- **Apps** discovers every application in the selected workspace, validates each application contract, runs the build and any inferred `scripts.test` unit-test check, then runs required and selected optional app-owned script checks.
-- **Workspaces** discovers and validates the registered workspace graph, runs each selected workspace root's required and selected optional script checks, validates each workspace contract, and composes package and app validation for every selected workspace.
+- **Packages** discovers every npm package in the selected workspace, validates its package manifest, infers a required `unit-tests` check when `scripts.test` exists, and runs declared required checks.
+- **Apps** discovers every application in the selected workspace, validates each application contract, runs the build and any inferred `scripts.test` unit-test check, then runs selected app-owned checks.
+- **Workspaces** discovers and validates the registered workspace graph, validates each workspace contract, runs each workspace root's inferred `scripts.test` and declared script checks, and composes package and app validation for every selected workspace.
 
 For package and app validation, omitting the entity selector means all packages or apps in the selected workspace. The current workspace is selected by default; use `--workspace` to target another registered workspace.
 
@@ -112,7 +115,7 @@ Workspaces, packages and applications may declare additional script checks in `c
 }
 ```
 
-Each check points to a script in the same manifest's `scripts` object. A required `unit-tests` check is inferred automatically when `scripts.test` exists; do not declare it again. `required` must be a boolean. Required checks always run, regardless of tags. Optional script checks run only when at least one `--tag` is supplied and every requested tag is present in that check's `tags` array. `--all` selects every declared script check, including optional ones. Tags are additive filters for optional checks, not an exclusive mode: a tagged validation run still includes all required checks in its selected scope. The optional `creatorWorkspaceValidation` object supports only the `checks` property; unknown properties are rejected.
+Each check points to a script in the same manifest's `scripts` object. A required `unit-tests` check is inferred automatically when `scripts.test` exists; do not declare it again. `required` must be a boolean. Required checks always run. Optional script checks run only when at least one `--tag` is supplied and every requested tag is present in that check's `tags` array. `--all` selects every declared script check, including optional ones. The optional `creatorWorkspaceValidation` object supports only the `checks` property; unknown properties are rejected.
 
 Application contract validation and builds are automatic native pre-validation checks. An application's `scripts.test` is inferred automatically; optional application scripts use the same owner-declared check shape and may be selected with tags, for example:
 
@@ -128,21 +131,6 @@ Native live validation is not an optional script check and is not selected by `-
 `cw validate plan` uses the same registry discovery and selection rules but does not execute checks. It reports the selected workspaces, automatic contract/app checks and declared scripts.
 
 Independent checks continue after failures. The result records each check as passed, failed or skipped and provides one aggregate status and report. Packages without inferred or declared checks do not produce synthetic empty results. A prerequisite failure should be treated as a failure of that check; validation does not silently claim a complete pass.
-
-## Cleanup
-
-`cw clean` removes generated `dist/` output at workspace, package and application roots, application `.wrangler/` and `.creator-workspace/` metadata, and command output under `.output/`. It deliberately preserves all `node_modules/` directories so cleanup does not force dependency reinstalls.
-
-## Optional distribution validation
-
-The default `npm run validate` runs required workspace, package and application tests, contract checks and application builds. The registry package's packaging and clean-consumer installation checks are useful release/distribution coverage, but are not needed on every routine validation run. They remain available as an optional tagged check:
-
-```sh
-cw validate packages --package @creator-workspace/platform-registry --tag distribution
-cw validate workspaces --tag distribution
-```
-
-Use `--all` to run every declared optional check in addition to required checks. The distribution suite verifies npm pack contents and installs packed dependency-free libraries into isolated consumer directories; it is not deleted or weakened, only moved out of the default validation path.
 
 ## Registry discovery and resolution
 
@@ -185,11 +173,11 @@ The CLI loads the default `.env` file for operations and validation commands tha
 
 ## Command adapter subprocess environment
 
-The GitHub command adapter uses an explicit environment allowlist for preparation and diagnostics subprocesses: `PATH`, `HOME`, `TMPDIR`, `CI`, `GITHUB_ACTIONS`, `GITHUB_WORKSPACE`, `RUNNER_TEMP` and `RUNNER_TOOL_CACHE`. Arbitrary values loaded from `.env` or `.env.preview`, including credentials with names the CLI does not know about, are excluded. The operational execution subprocess retains the loaded environment because deployment and validation commands may require those values. This allowlist limits inherited variables; it is not a sandbox. Subprocess code still runs with the runner's operating-system permissions and can access files and network resources available to that process.
+The GitHub command adapter uses an explicit environment allowlist for preparation and diagnostics subprocesses: `PATH`/`Path`, home and Windows system variables, temporary-directory variables, `PATHEXT`, `ComSpec`, `CI`, `GITHUB_ACTIONS`, `GITHUB_WORKSPACE`, `RUNNER_TEMP` and `RUNNER_TOOL_CACHE`. Arbitrary values loaded from `.env` or `.env.preview`, including credentials with names the CLI does not know about, are excluded. The operational execution subprocess retains the loaded environment because deployment and validation commands may require those values. This allowlist limits inherited variables; it is not a sandbox. Subprocess code still runs with the runner's operating-system permissions and can access files and network resources available to that process.
 
 ## Optional run output
 
-Pass the global `--output-dir <path>` to commands that produce operational runs, or set `CW_OUTPUT_DIR`, to persist a complete run under `.output/runs/`. The `diagnostics verify` command reads an existing capture directory and is not captured into that directory. When enabled, storage failures are command failures. Captured events, results and stdout/stderr are redacted; treat them as operational data and review before sharing.
+CLI commands persist a complete run under `.output/runs/` by default. Pass the global `--output-dir <path>` or set `CW_OUTPUT_DIR` to select another location. The `diagnostics verify` command reads an existing capture directory and is not captured into that directory. When enabled, storage failures are command failures. Captured events, results and stdout/stderr are redacted; treat them as operational data and review before sharing.
 
 ## Project commands
 
@@ -213,3 +201,4 @@ npm run deploy:idea-garden
 npm run deploy:idea-garden:dry-run
 ```
 
+The root `npm run validate` is a direct alias for `cw validate workspaces`. Workspace validation automatically runs the workspace root's required `scripts.test` when present, alongside package and application checks. The platform CLI owns discovery, execution and reporting; no root validation wrapper is required.

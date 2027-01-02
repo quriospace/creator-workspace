@@ -40,18 +40,21 @@ export function resolveArtifactDirectory(applicationRoot, artifact) {
 }
 
 async function runJournaledOperation({
-  application, operation, profile, sourceCommit, environment, state, execute, outputManager
+  application, operation, profile, sourceCommit, environment, state, execute, outputManager, events
 }) {
   const operationId = randomUUID();
+  const task = typeof events?.child === "function" ? events.child({ source: "platform-cli-operation" }) : null;
+  await task?.start({ name: operation, applicationId: application.application.id });
   const event = (phase, result, error) => recordOperationEvent({
     application, operation, operationId, phase, result, error,
     profile, sourceCommit, environment, state
   });
   await event("started");
   try {
-    const result = await execute(operationId);
+    const result = await execute(operationId, task?.events || events);
     await outputManager?.writeOperationResult(operationId, result);
     await event("completed", result);
+    await task?.complete({ status: result.status || "success", operationId });
     return result;
   } catch (error) {
     try {
@@ -62,6 +65,7 @@ async function runJournaledOperation({
       });
     } catch {}
     try { await event("failed", undefined, error); } catch {}
+    try { await task?.fail(error, { operationId }); } catch {}
     throw error;
   }
 }
@@ -140,7 +144,8 @@ export async function runOperationCommand({ parsed, workspaceRoot, environment, 
         environment,
         state,
         outputManager,
-        execute: operationId => handlers[parsed.command]({
+        events,
+        execute: (operationId, operationEvents) => handlers[parsed.command]({
           applicationDirectory: app.root,
           applicationId: app.application.id,
           workspaceRoot,
@@ -149,7 +154,7 @@ export async function runOperationCommand({ parsed, workspaceRoot, environment, 
           environment,
           sourceCommit: appSourceCommit,
           operationId,
-          events
+          events: operationEvents
         })
       });
       results.push(result);
@@ -191,12 +196,13 @@ export async function runOperationCommand({ parsed, workspaceRoot, environment, 
     environment,
     state,
     outputManager,
-    execute: operationId => handlers[parsed.command]({
+    events,
+    execute: (operationId, operationEvents) => handlers[parsed.command]({
       ...options,
       operationId,
       ...(parsed.command === "migrate" ? { mode: parsed.mode } : {}),
       ...(parsed.command === "deploy" ? { dryRun: Boolean(parsed.options["dry-run"]) } : {}),
-      events
+      events: operationEvents
     })
   });
   await writeResult(parsed.options["result-file"], result, workspaceRoot);
