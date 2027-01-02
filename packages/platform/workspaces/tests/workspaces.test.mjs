@@ -15,6 +15,28 @@ async function workspace(root, name, workspaces = [], applicationRoots = ["packa
   }));
 }
 
+async function cleanupApplication(root, id) {
+  await mkdir(root, { recursive: true });
+  await writeFile(path.join(root, "package.json"), JSON.stringify({
+    name: "@example/" + id,
+    version: "1.0.0",
+    creatorWorkspaceApp: {
+      contractVersion: 2,
+      id,
+      artifact: { directory: "dist", entry: "index.html" },
+      build: { command: "node", args: ["-e", "process.exit(0)"] },
+      tests: { live: { preview: "./tests/live.mjs", production: "./tests/live.mjs" } },
+      deployment: {
+        provider: "@example/deployment",
+        profiles: {
+          preview: { configFile: "./wrangler.preview.jsonc" },
+          production: { configFile: "./wrangler.jsonc" }
+        }
+      }
+    }
+  }));
+}
+
 function git(args, cwd, env = process.env) {
   const result = spawnSync("git", args, { cwd, env, encoding: "utf8" });
   assert.equal(result.status, 0, result.stderr || result.stdout);
@@ -143,7 +165,7 @@ test("cleans generated app artifacts without removing source files", async () =>
   try {
     await workspace(root, "cleanup-workspace");
     await mkdir(path.join(appRoot, "src"), { recursive: true });
-    await writeFile(path.join(appRoot, "package.json"), "{}");
+    await cleanupApplication(appRoot, "example");
     await writeFile(path.join(appRoot, "src", "index.mjs"), "source");
     for (const directory of ["dist", ".wrangler", ".creator-workspace"]) {
       await mkdir(path.join(appRoot, directory), { recursive: true });
@@ -166,7 +188,9 @@ test("cleanup honors every configured application root", async () => {
   try {
     await workspace(root, "cleanup-workspace", [], ["packages/apps", "apps"]);
     for (const applicationRoot of ["packages/apps/first", "apps/second"]) {
-      const artifact = path.join(root, applicationRoot, "dist", "generated.txt");
+      const appRoot = path.join(root, applicationRoot);
+      await cleanupApplication(appRoot, path.basename(appRoot));
+      const artifact = path.join(appRoot, "dist", "generated.txt");
       await mkdir(path.dirname(artifact), { recursive: true });
       await writeFile(artifact, "generated");
     }
