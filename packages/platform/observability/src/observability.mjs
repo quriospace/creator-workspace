@@ -4,6 +4,15 @@ import { createFilesystemOutputStore } from "./filesystem-store.mjs";
 import { createPlatformRedactor } from "./redaction.mjs";
 
 const SENSITIVE_KEY = /(secret|token|password|credential|authorization|cookie|private.?key|service.?role.?key|database.?url|api.?key)/i;
+
+function safeSegment(value) {
+  const input = String(value);
+  const readable = input.replace(/^@[^/]+\//, "");
+  const slug = readable.replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 32) || "item";
+  const digest = createHash("sha256").update(input).digest("hex").slice(0, 8);
+  return slug + "-" + digest;
+}
+
 function sanitize(value, redact, key = "") {
   if (SENSITIVE_KEY.test(key)) return "[redacted]";
   if (typeof value === "string") return redact(value);

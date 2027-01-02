@@ -3,7 +3,7 @@ import { cleanCommandArtifacts } from "@creator-workspace/platform-observability
 
 export async function runCleanCommand({ workspaceRoot = process.cwd() } = {}) {
   const removed = [
-    ...await cleanApplicationArtifacts(workspaceRoot),
+    ...await cleanWorkspaceArtifacts(workspaceRoot),
     ...await cleanCommandArtifacts(workspaceRoot)
   ];
   if (removed.length) {
