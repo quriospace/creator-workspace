@@ -870,12 +870,12 @@ test("validation summary lists every task without printing captured stdout", () 
         { ownerId: "pkg-c", checkId: "optional", status: "skipped", taskId: "task-c", reason: "not selected" }
       ]
     });
-    assert.match(printed, /Task results \\(3\\):/);
-    assert.match(printed, /PASS pkg-a \\/ unit task=task-a/);
-    assert.match(printed, /FAIL pkg-b \\/ lint task=task-b.*lint failed/);
-    assert.match(printed, /SKIP pkg-c \\/ optional task=task-c.*not selected/);
-    assert.match(printed, /Summary: 1 failed or blocked check/);
-    assert.doesNotMatch(printed, /raw stdout payload/);
+    assert.ok(printed.includes("Task results (3):"), printed);
+    assert.ok(printed.includes("PASS pkg-a / unit task=task-a"), printed);
+    assert.ok(printed.includes("FAIL pkg-b / lint task=task-b — lint failed"), printed);
+    assert.ok(printed.includes("SKIP pkg-c / optional task=task-c — not selected"), printed);
+    assert.ok(printed.includes("Summary: 1 failed or blocked check"), printed);
+    assert.equal(printed.includes("raw stdout payload"), false);
   } finally { process.stdout.write = original; }
 });
 
@@ -902,9 +902,9 @@ test("validation event output is hidden by default and shown only with raw-outpu
       type: "task.completed", taskId: "task-123",
       data: { status: "passed" }
     }, false, createPlatformRedactor(), true);
-    assert.match(printed, /TASK START: packages: example \\/ unit-tests \\[task-123\\]/);
-    assert.match(printed, /test output/);
-    assert.match(printed, /TASK END: PASSED \\[task-123\\]/);
+    assert.ok(printed.includes("TASK START: packages: example / unit-tests [task-123]"), printed);
+    assert.ok(printed.includes("test output"), printed);
+    assert.ok(printed.includes("TASK END: PASSED [task-123]"), printed);
   } finally { process.stdout.write = original; }
 });
 
