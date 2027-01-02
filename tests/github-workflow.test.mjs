@@ -54,7 +54,7 @@ test("the privileged CW workflow rejects npm commands before checkout or credent
   const checkoutIndex = sourceText.indexOf("name: Check out caller source");
   assert.notEqual(guardIndex, -1);
   assert.ok(guardIndex < checkoutIndex);
-  assert.match(sourceText, /if: steps\\.target\\.outputs\\['command-type'\\] != 'cw'/);
+  assert.match(sourceText, /if: steps\.target\.outputs\['command-type'\] != 'cw'/);
   assert.match(sourceText, /The CW workflow accepts only cw commands/);
   assert.match(npmWorkflow(), /name: Run command through the shared runner/);
   assert.doesNotMatch(npmWorkflow(), /environment:|CLOUDFLARE_|SUPABASE_SERVICE_ROLE_KEY/);

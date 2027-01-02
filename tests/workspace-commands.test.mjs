@@ -37,7 +37,7 @@ test("Preview environment template and ignore rules agree", async () => {
   assert.match(sample, /^CW_OUTPUT_DIR=\.output$/m);
   for (const required of [
     "node_modules/", "dist/", ".wrangler/", ".dev.vars", ".env", ".env.*",
-    "!.env.sample", ".creator-workspace/", ".output/", ".cw-command-runs/"
+    "!.env.sample", ".creator-workspace/", ".output/"
   ]) {
     assert.ok(ignore.includes(required), "missing ignore rule: " + required);
   }

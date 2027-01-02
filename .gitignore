@@ -7,4 +7,3 @@ dist/
 !.env.sample
 .creator-workspace/
 .output/
-.cw-command-runs/

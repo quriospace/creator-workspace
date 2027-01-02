@@ -77,6 +77,12 @@ test("shared runner delegates CW commands to the platform CLI with the complete 
       environment: { SOURCE_COMMIT: "revision" },
       execute(command, args, options) {
         invocation = { command, args, options };
+        writeFileSync(options.env.CW_RESULT_FILE, JSON.stringify({
+          schemaVersion: 1,
+          command: "cw validate packages --all",
+          status: "success",
+          summary: ["validation completed"]
+        }));
         return { status: 0 };
       }
     });
