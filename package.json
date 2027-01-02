@@ -13,14 +13,14 @@
     "npm": ">=10.0.0"
   },
   "scripts": {
-    "clean": "npm run cw -- clean",
     "cw": "node node_modules/@creator-workspace/platform-cli/bin/cw.mjs",
+    "clean": "npm run cw -- clean",
+    "test": "node --test tests/*.test.mjs",
+    "validate": "npm run cw -- validate workspaces --output-dir .output",
     "deploy:idea-garden": "npm run cw -- workflow deploy --app idea-garden --profile preview --env-file-if-present .env.preview --output-dir .output",
     "deploy:idea-garden:dry-run": "npm run deploy:idea-garden -- --dry-run",
     "deploy:identity-hub": "npm run cw -- workflow deploy --app identity-hub --profile preview --env-file-if-present .env.preview --output-dir .output",
-    "deploy:identity-hub:dry-run": "npm run deploy:identity-hub -- --dry-run",
-    "test": "node --test tests/*.test.mjs",
-    "validate": "npm run cw -- validate workspaces --output-dir .output"
+    "deploy:identity-hub:dry-run": "npm run deploy:identity-hub -- --dry-run"
   },
   "devDependencies": {
     "@creator-workspace/platform-cli": "^0.2.0"
