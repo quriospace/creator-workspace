@@ -22,13 +22,13 @@ async function removeDirectory(target, workspaceRoot, removed) {
   removed.push(path.relative(workspaceRoot, target).split(path.sep).join("/"));
 }
 
-export async function cleanWorkspaceArtifacts(workspaceRoot = process.cwd()) {
+export async function cleanWorkspaceArtifacts(workspaceRoot = process.cwd(), workspaces) {
   const root = path.resolve(workspaceRoot);
-  const workspaces = await discoverWorkspaces({ workspaceRoot: root });
+  const discoveredWorkspaces = workspaces || await discoverWorkspaces({ workspaceRoot: root });
   const applications = await discoverApplications({ workspaceRoot: root });
   const targets = new Set();
 
-  for (const workspace of workspaces) {
+  for (const workspace of discoveredWorkspaces) {
     for (const artifact of WORKSPACE_ARTIFACTS) targets.add(path.join(workspace.root, artifact));
     const packages = await discoverPackages({ workspaceRoot: workspace.root });
     for (const owner of packages) {

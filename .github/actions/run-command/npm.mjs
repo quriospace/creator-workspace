@@ -56,10 +56,17 @@ export async function runNpmCommand({
   }
 
   let data = null;
+  let resultError = null;
   try {
     data = JSON.parse(await readFile(outputFile, "utf8"));
-  } catch {}
-  const status = !result.error && result.status === 0 && data?.status !== "failure"
+    if (!data || typeof data !== "object" || Array.isArray(data) || !Object.hasOwn(data, "status")) {
+      throw new Error("Structured npm command result must be an object with a status.");
+    }
+  } catch (error) {
+    if (error?.code !== "ENOENT") resultError = error?.message || String(error);
+  }
+  const status = !result.error && result.status === 0 && !resultError &&
+      (!data || data.status === "success")
     ? "success" : "failure";
   const urls = deploymentUrls(data);
   const summary = [
@@ -77,6 +84,7 @@ export async function runNpmCommand({
     status,
     summary,
     data,
+    ...(resultError ? { resultError } : {}),
     exitCode: result.status ?? null,
     signal: result.signal || null,
     startedAt,

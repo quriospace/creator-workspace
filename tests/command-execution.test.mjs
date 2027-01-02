@@ -198,6 +198,77 @@ test("npm adapter writes a failure envelope and reports the exit code to GitHub"
   }
 });
 
+test("npm adapter rejects unsupported structured result statuses", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "cw-command-runner-status-"));
+  const resultFile = path.join(root, ".output", "result.json");
+  try {
+    await writeFile(path.join(root, "package.json"), JSON.stringify({
+      scripts: { validate: "node validate.mjs" }
+    }));
+    for (const status of ["failure", "passed", "failed", "unknown", "", null]) {
+      const result = await runCommand({
+        commandType: "npm",
+        command: "validate",
+        cwd: root,
+        resultFile,
+        execute(command, args, options) {
+          writeFileSync(options.env.CW_RESULT_FILE, JSON.stringify({ status }));
+          return { status: 0, signal: null };
+        }
+      });
+      assert.equal(result.success, false, "status " + JSON.stringify(status) + " must fail");
+      assert.equal(result.status, "failure");
+      assert.equal(JSON.parse(await readFile(resultFile, "utf8")).status, "failure");
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("npm adapter fails malformed structured results but allows scripts with no result file", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "cw-command-runner-result-"));
+  const resultFile = path.join(root, ".output", "result.json");
+  try {
+    await writeFile(path.join(root, "package.json"), JSON.stringify({
+      scripts: { validate: "node validate.mjs" }
+    }));
+    const absent = await runCommand({
+      commandType: "npm",
+      command: "validate",
+      cwd: root,
+      resultFile,
+      execute: () => ({ status: 0, signal: null })
+    });
+    assert.equal(absent.success, true);
+    const malformed = await runCommand({
+      commandType: "npm",
+      command: "validate",
+      cwd: root,
+      resultFile,
+      execute(command, args, options) {
+        writeFileSync(options.env.CW_RESULT_FILE, "{ malformed");
+        return { status: 0, signal: null };
+      }
+    });
+    assert.equal(malformed.success, false);
+    assert.match(malformed.resultError, /JSON|position|property/i);
+    const statusless = await runCommand({
+      commandType: "npm",
+      command: "validate",
+      cwd: root,
+      resultFile,
+      execute(command, args, options) {
+        writeFileSync(options.env.CW_RESULT_FILE, JSON.stringify({ counts: { passed: 2 } }));
+        return { status: 0, signal: null };
+      }
+    });
+    assert.equal(statusless.success, false);
+    assert.match(statusless.resultError, /with a status/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test("npm adapter preserves validation counts and deployment URLs in its result envelope", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "cw-command-runner-"));
   const resultFile = path.join(root, ".output", "result.json");

@@ -18,6 +18,11 @@ function ownerKey(scope, workspaceId, ownerPath) {
   return workspaceId + ":" + scope + ":" + ownerPath;
 }
 
+function hasScript(scripts, name) {
+  return Boolean(scripts && typeof scripts === "object" &&
+    Object.hasOwn(scripts, name) && typeof scripts[name] === "string" && scripts[name].trim());
+}
+
 export function parseValidationChecks(manifest, relative = "package.json") {
   const declared = manifest.creatorWorkspaceValidation;
   if (declared !== undefined && (!declared || typeof declared !== "object" || Array.isArray(declared))) {
@@ -40,14 +45,14 @@ export function parseValidationChecks(manifest, relative = "package.json") {
   if (checks.some(check => check?.id === "unit-tests" || check?.script === "test")) {
     throw new Error(relative + ": unit-tests is reserved for the inferred scripts.test check and cannot be declared.");
   }
-  if (manifest.scripts?.test) {
+  if (hasScript(manifest.scripts, "test")) {
     checks.unshift({ id: "unit-tests", script: "test", required: true });
   }
   const ids = new Set();
   return Object.freeze(checks.map((check, index) => {
     if (!check || typeof check !== "object" || Array.isArray(check) ||
       typeof check.id !== "string" || !ID.test(check.id) || ids.has(check.id) ||
-      typeof check.script !== "string" || !check.script.trim() || !manifest.scripts?.[check.script] ||
+      typeof check.script !== "string" || !check.script.trim() || !hasScript(manifest.scripts, check.script) ||
       typeof check.required !== "boolean" ||
       Object.keys(check).some(key => !["id", "script", "required", "tags"].includes(key)) ||
       (check.tags !== undefined && (!Array.isArray(check.tags) || !check.tags.every(tag => typeof tag === "string" && ID.test(tag)) || new Set(check.tags).size !== check.tags.length))) {
@@ -147,7 +152,7 @@ async function runNativeCheck({ owner, check, execute, events, results, scope })
   }
 }
 
-function appChecks(phase, includeBuild = true) {
+function appChecks(phase) {
   const checks = [];
   if (phase === "pre") checks.push({ id: "application-contract", executor: "contract", phase: "pre", required: true });
   if (phase === "live") checks.push({ id: "live-tests", executor: "live", phase: "live", required: true });
@@ -253,7 +258,7 @@ export async function createValidationPlan({ scope = "workspaces", workspaceRoot
         for (const app of apps) {
           const ownerPath = path.relative(workspace.root, app.root).split(path.sep).join("/");
           resolvedOwners.set(ownerKey("apps", workspace.id, ownerPath), app);
-          for (const check of appChecks(phase, includeBuild)) {
+          for (const check of appChecks(phase)) {
             checks.push({ scope: "apps", workspaceId: workspace.id, ownerId: app.application.id, ownerPath, checkId: check.id, executor: check.executor, required: check.required, phase: check.phase });
           }
           if (phase === "pre") try {

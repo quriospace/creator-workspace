@@ -5,8 +5,8 @@ import { cleanCommandArtifacts } from "@creator-workspace/platform-observability
 
 export async function runCleanCommand({ workspaceRoot = process.cwd() } = {}) {
   const root = path.resolve(workspaceRoot);
-  const removed = await cleanWorkspaceArtifacts(root);
   const workspaces = await discoverWorkspaces({ workspaceRoot: root });
+  const removed = await cleanWorkspaceArtifacts(root, workspaces);
   for (const workspace of workspaces) {
     const artifacts = await cleanCommandArtifacts(workspace.root);
     removed.push(...artifacts.map(artifact =>
