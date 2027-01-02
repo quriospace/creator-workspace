@@ -209,12 +209,12 @@ export async function createValidationPlan({ scope = "workspaces", workspaceRoot
   const checks = [];
   const resolvedOwners = new Map();
   const inventory = {
-    workspaces: {
-      discovered: workspaces.map(item => ({ id: item.id, name: item.name, path: item.workspacePath })),
-      selected: owners.map(item => ({ id: item.id, name: item.name, path: item.workspacePath }))
-    },
-    packages: { discovered: [], selected: [] },
-    applications: { discovered: [], selected: [] },
+    workspaces: workspaces.map(item => ({
+      id: item.id, name: item.name, path: item.workspacePath,
+      selected: owners.some(owner => owner.id === item.id)
+    })),
+    packages: [],
+    applications: [],
     checks: { planned: [], executed: [] }
   };
   for (const workspace of owners) {
@@ -260,8 +260,9 @@ export async function createValidationPlan({ scope = "workspaces", workspaceRoot
         workspaceId: workspace.id
       }));
       const selectedPackageIds = new Set(selectedPackages.map(owner => owner.id));
-      inventory.packages.discovered.push(...packageInventory);
-      inventory.packages.selected.push(...packageInventory.filter(item => selectedPackageIds.has(item.id)));
+      inventory.packages.push(...packageInventory.map(item => ({
+        ...item, selected: selectedPackageIds.has(item.id)
+      })));
       for (const owner of selectedPackages) {
         resolvedOwners.set(ownerKey("packages", workspace.id, owner.relative), owner);
         try {
@@ -295,8 +296,9 @@ export async function createValidationPlan({ scope = "workspaces", workspaceRoot
           workspaceId: workspace.id
         }));
         const selectedApplicationIds = new Set(apps.map(app => app.application.id));
-        inventory.applications.discovered.push(...applicationInventory);
-        inventory.applications.selected.push(...applicationInventory.filter(item => selectedApplicationIds.has(item.id)));
+        inventory.applications.push(...applicationInventory.map(item => ({
+          ...item, selected: selectedApplicationIds.has(item.id)
+        })));
         for (const app of apps) {
           const ownerPath = path.relative(workspace.root, app.root).split(path.sep).join("/");
           resolvedOwners.set(ownerKey("apps", workspace.id, ownerPath), app);

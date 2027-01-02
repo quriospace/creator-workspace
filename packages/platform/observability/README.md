@@ -61,3 +61,7 @@ Storage errors are isolated from event producers and collected in the run manage
 Terminal event persistence is part of finalization: if either event-stream write fails while publishing `command.completed`, the run emits `command.failed` instead and repairs both streams where possible. The final manifest records the persistence error and failure status. `verifyDiagnostics()` also checks that the single terminal event agrees with the manifest status, so a stale or contradictory final record cannot pass artifact verification.
 
 Operation lifecycle events are projected into the same task inventory for compatibility; there is no parallel operations collection or operations directory. The package does not change the application operation journal.
+
+## Local inspector
+
+The public `createObservabilityReader()` API reads both schema-v1 command-layout runs and schema-v2 task-first runs without mutating output. The separate `@creator-workspace/tool-observability-viewer` package provides a read-only loopback HTTP UI over that API. The viewer owns presentation; observability owns file discovery, path safety and run-layout interpretation.

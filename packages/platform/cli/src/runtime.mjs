@@ -41,10 +41,16 @@ export function outputValidationSummary(result, json = false, redactor = createP
     const packages = inventory.packages || {};
     const applications = inventory.applications || {};
     const checks = inventory.checks || {};
+    const inventoryLine = (items, label) => {
+      const values = items || [];
+      const selected = values.filter(item => item.selected).length;
+      return values.length + " " + label + (values.length === 1 ? "" : "s") +
+        " discovered (" + selected + " selected)";
+    };
     process.stdout.write("Inventory: " +
-      (workspaces.discovered || []).length + " workspaces discovered, " +
-      (packages.discovered || []).length + " packages discovered, " +
-      (applications.discovered || []).length + " applications discovered.\n");
+      inventoryLine(workspaces, "workspace") + ", " +
+      inventoryLine(packages, "package") + ", " +
+      inventoryLine(applications, "application") + ".\n");
     process.stdout.write("Checks: " + (checks.planned || []).length + " planned, " +
       (checks.executed || []).length + " executed.\n");
   }
@@ -119,9 +125,10 @@ export async function writeResult(file, result, cwd = process.cwd(), redactor) {
 }
 
 /** Render platform events at the CLI boundary; platform packages never own presentation. */
-export function renderPlatformEvent(event, json = false, redactor = createPlatformRedactor()) {
+export function renderPlatformEvent(event, json = false, redactor = createPlatformRedactor(), rawOutput = true) {
   const safeEvent = redactor.value(event);
   if (json) { process.stdout.write(JSON.stringify({ event: safeEvent }) + "\n"); return; }
+  if (!rawOutput) return;
   if (event.type.endsWith(".output") && typeof event.data.chunk === "string") {
     (event.data.stream === "stderr" ? process.stderr : process.stdout).write(redactor.text(event.data.chunk));
     return;

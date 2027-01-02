@@ -35,6 +35,7 @@ cw --output-dir .output validate workspaces
 Command-specific options are:
 
 ```text
+cw inspect [--output-dir <path>] [--port <port>]
 cw apps list [--json]
 cw apps resolve --app <id-or-path> [--require-migrations] [--json]
 
@@ -51,7 +52,7 @@ cw validate packages [--package <package-id>] [--workspace <workspace-id>]
 cw validate apps [--app <app-id-or-path>] [--workspace <workspace-id>]
   [--tag <tag[,tag...]>] [--all] [--json]
 cw validate workspaces [--workspace <workspace-id>]
-  [--tag <tag[,tag...]>] [--all] [--json]
+  [--tag <tag[,tag...]>] [--all] [--json] [--raw-output]
 cw validate plan [--scope <packages|apps|workspaces>] [--workspace <workspace-id>]
   [--package <package-id>] [--app <app-id-or-path>] [--tag <tag[,tag...]>] [--all] [--json]
 
@@ -130,7 +131,7 @@ Native live validation is not an optional script check and is not selected by `-
 
 `cw validate plan` uses the same registry discovery and selection rules but does not execute checks. It reports the selected workspaces, automatic contract/app checks and declared scripts.
 
-Independent checks continue after failures. The result records each check as passed, failed or skipped and provides one aggregate status and report. Packages without inferred or declared checks do not produce synthetic empty results. A prerequisite failure should be treated as a failure of that check; validation does not silently claim a complete pass.
+Independent checks continue after failures. The result records each check as passed, failed or skipped and provides one aggregate status and report. The terminal summary is concise by default and suppresses check lifecycle chatter and raw stdout/stderr; add `--raw-output` to a validation command when the full live stream is useful. Captured task logs remain available in the run directory and through `npm run inspect`, which starts the local read-only inspector on loopback. Packages without inferred or declared checks do not produce synthetic empty results. A prerequisite failure should be treated as a failure of that check; validation does not silently claim a complete pass.
 
 ## Registry discovery and resolution
 

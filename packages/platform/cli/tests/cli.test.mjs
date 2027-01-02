@@ -256,12 +256,12 @@ test("validation summaries report inventory and plan counts without enumerating 
     status: "success",
     counts: { passed: 1, failed: 0, blocked: 0, skipped: 1 },
     inventory: {
-      workspaces: { discovered: [{ id: "workspace", path: "." }], selected: [{ id: "workspace", path: "." }] },
-      packages: {
-        discovered: [{ id: "opted", path: "packages/opted" }, { id: "ordinary", path: "packages/ordinary" }],
-        selected: [{ id: "opted", path: "packages/opted" }, { id: "ordinary", path: "packages/ordinary" }],
-      },
-      applications: { discovered: [], selected: [] },
+      workspaces: [{ id: "workspace", path: ".", selected: true }],
+      packages: [
+        { id: "opted", path: "packages/opted", selected: true },
+        { id: "ordinary", path: "packages/ordinary", selected: false }
+      ],
+      applications: [],
       checks: {
         planned: [{ ownerId: "@example/opted", ownerPath: "packages/opted", checkId: "unit-tests", executor: "script", script: "test", required: true }],
         executed: [{ ownerId: "@example/opted", checkId: "unit-tests" }]
@@ -272,7 +272,7 @@ test("validation summaries report inventory and plan counts without enumerating 
   process.stdout.write = value => { printed += String(value); return true; };
   try {
     outputValidationSummary(result, false);
-    assert.match(printed, /Inventory: 1 workspaces discovered, 2 packages discovered, 0 applications discovered/);
+    assert.match(printed, /Inventory: 1 workspace discovered \(1 selected\), 2 packages discovered \(1 selected\), 0 applications discovered \(0 selected\)/);
     assert.doesNotMatch(printed, /eligible|excluded/i);
     assert.doesNotMatch(printed, /PACKAGE ordinary|PLAN @example/);
     assert.match(printed, /Checks: 1 planned, 1 executed/);
@@ -347,6 +347,10 @@ test("parses registry-driven validation scopes, selectors and tags", () => {
     command: "validate", mode: "plan", options: { scope: "apps", tag: "live" }
   });
   assert.equal(parseArguments(["validate", "workspaces", "--all"]).options.all, true);
+  assert.equal(parseArguments(["validate", "workspaces", "--raw-output"]).options["raw-output"], true);
+  assert.deepEqual(parseArguments(["inspect", "--port", "4321"]), {
+    command: "inspect", mode: undefined, options: { port: "4321" }
+  });
   assert.throws(() => parseArguments(["validate", "packages", "--scope", "apps"]), /Unsupported option/);
   assert.throws(() => parseArguments(["validate", "apps", "--package", "x"]), /Unsupported option/);
   assert.throws(() => parseArguments(["validate", "packages", "--include-dependents"]), /Unsupported option/);
@@ -846,6 +850,19 @@ test("CLI event rendering redacts secrets from live text and JSON output", () =>
   } finally {
     process.stdout.write = original;
   }
+});
+
+test("validation event output is hidden by default and shown only with raw-output", () => {
+  const original = process.stdout.write;
+  let printed = "";
+  process.stdout.write = value => { printed += String(value); return true; };
+  try {
+    const event = { type: "validation.check.output", data: { stream: "stdout", chunk: "verbose test output" } };
+    renderPlatformEvent(event, false, createPlatformRedactor(), false);
+    assert.equal(printed, "");
+    renderPlatformEvent(event, false, createPlatformRedactor(), true);
+    assert.equal(printed, "verbose test output");
+  } finally { process.stdout.write = original; }
 });
 
 test("command lifecycle fails closed when the underlying CW result is missing, stale or unsupported", async () => {

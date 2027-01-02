@@ -23,6 +23,7 @@ import { createPlatformEventBus, createPlatformTask } from "@creator-workspace/p
 import { createPlatformObservability, createPlatformRedactor } from "@creator-workspace/platform-observability";
 import { appendOperationEvent } from "./operation-journal.mjs";
 import { runSteps } from "@creator-workspace/platform-orchestration";
+import { startObservabilityViewer } from "@creator-workspace/tool-observability-viewer";
 
 
 function deploymentUrls(result) {
@@ -366,6 +367,25 @@ export async function runCli(
     const environment = await commandEnvironment(parsed, cwd, baseEnvironment);
     resultFile = parsed.options["result-file"] || environment.CW_RESULT_FILE;
     if (resultFile && !parsed.options["result-file"]) parsed = { ...parsed, options: { ...parsed.options, "result-file": resultFile } };
+    if (parsed.command === "inspect") {
+      const outputDirectory = parsed.options["output-dir"] || environment.CW_OUTPUT_DIR || ".output";
+      const port = parsed.options.port === undefined ? 4173 : Number(parsed.options.port);
+      const viewer = await startObservabilityViewer({ workspaceRoot: cwd, outputDirectory, port });
+      process.stdout.write("Observability inspector: " + viewer.url + "\nPress Ctrl+C to stop.\n");
+      await new Promise(resolve => {
+        let stopping = false;
+        const stop = async () => {
+          if (stopping) return;
+          stopping = true;
+          process.off("SIGINT", stop);
+          process.off("SIGTERM", stop);
+          try { await viewer.close(); } finally { resolve(); }
+        };
+        process.once("SIGINT", stop);
+        process.once("SIGTERM", stop);
+      });
+      return;
+    }
     if (parsed.command === "clean") {
       const result = await runCleanCommand({ workspaceRoot: cwd });
       await writeResult(resultFile, result, cwd);
@@ -396,7 +416,8 @@ export async function runCli(
     if (parsed.command === "validate") {
       const context = await createCommandEvents(parsed, cwd, environment);
       const redactor = createPlatformRedactor(environment);
-      const unsubscribe = context.events.subscribe(event => renderPlatformEvent(event, parsed.options.json, redactor));
+      const unsubscribe = context.events.subscribe(event =>
+        renderPlatformEvent(event, parsed.options.json, redactor, Boolean(parsed.options["raw-output"])));
       try {
         const result = await runValidationCommand({
           mode: parsed.mode,

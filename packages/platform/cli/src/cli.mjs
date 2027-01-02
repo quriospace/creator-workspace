@@ -27,11 +27,12 @@ const COMMANDS = Object.freeze({
       resolve: { flags: ["json"], values: ["workspace"] }
     }
   },
+  inspect: { flags: [], values: ["port"] },
   validate: {
     modes: {
-      packages: { flags: ["all", "json"], values: ["package", "workspace", "tag"] },
-      apps: { flags: ["all", "json"], values: ["app", "workspace", "tag"] },
-      workspaces: { flags: ["all", "json"], values: ["workspace", "tag"] },
+      packages: { flags: ["all", "json", "raw-output"], values: ["package", "workspace", "tag"] },
+      apps: { flags: ["all", "json", "raw-output"], values: ["app", "workspace", "tag"] },
+      workspaces: { flags: ["all", "json", "raw-output"], values: ["workspace", "tag"] },
       plan: {
         flags: ["all", "json"],
         values: ["scope", "package", "app", "workspace", "tag"]
