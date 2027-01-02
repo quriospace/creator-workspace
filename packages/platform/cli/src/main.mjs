@@ -275,7 +275,10 @@ export async function runCommandLifecycle({
 }
 
 async function createCommandEvents(parsed, workspaceRoot, environment) {
-  const outputDirectory = parsed.options["output-dir"] || environment.CW_OUTPUT_DIR || ".output";
+  const explicitOutputDirectory = parsed.options["output-dir"] || environment.CW_OUTPUT_DIR;
+  const readOnlyCommand = (parsed.command === "validate" && parsed.mode === "plan") ||
+    (["apps", "packages", "workspaces"].includes(parsed.command) && ["list", "resolve"].includes(parsed.mode));
+  const outputDirectory = explicitOutputDirectory || (readOnlyCommand ? null : ".output");
   if (outputDirectory) {
     try {
       const manager = await createPlatformObservability({
@@ -410,6 +413,9 @@ export async function runCli(
         if (parsed.mode === "plan") output(safeResult, parsed.options.json);
         else {
           outputValidationSummary(result, parsed.options.json, redactor);
+          if (!parsed.options.json && context.manager) {
+            process.stdout.write("Run artifacts: " + context.manager.directory + "\n");
+          }
           if (status === "failure") process.exitCode = 1;
         }
       } catch (error) {

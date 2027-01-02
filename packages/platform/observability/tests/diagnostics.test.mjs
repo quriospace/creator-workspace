@@ -8,11 +8,10 @@ import { assertDiagnosticsMatch, verifyDiagnostics } from "../src/index.mjs";
 async function createDiagnostics() {
   const root = await mkdtemp(path.join(os.tmpdir(), "cw-diagnostics-"));
   const run = path.join(root, "runs", "run-1");
-  await mkdir(path.join(run, "command"), { recursive: true });
-  await writeFile(path.join(run, "manifest.json"), JSON.stringify({ status: "success", storageErrors: [], eventCount: 1 }));
+  await mkdir(path.join(run, "tasks"), { recursive: true });
+  await writeFile(path.join(run, "manifest.json"), JSON.stringify({ schemaVersion: 2, status: "success", storageErrors: [], eventCount: 1, tasks: [] }));
   await writeFile(path.join(run, "events.jsonl"), JSON.stringify({ type: "command.completed", data: { status: "success" } }) + "\n");
-  await writeFile(path.join(run, "command/stdout.log"), "");
-  await writeFile(path.join(run, "command/stderr.log"), "");
+  await writeFile(path.join(run, "result.json"), JSON.stringify({ status: "success" }));
   return { root, run };
 }
 
@@ -22,10 +21,32 @@ test("verifies run manifests, event streams and deterministic file inventory", a
     const first = await verifyDiagnostics(root);
     const second = await verifyDiagnostics(root);
     assert.equal(first.runCount, 1);
-    assert.equal(first.fileCount, 4);
+    assert.equal(first.fileCount, 3);
     assert.match(first.digest, /^[a-f0-9]{64}$/);
     assert.deepEqual(first, second);
     assert.equal(assertDiagnosticsMatch(first, second), true);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("continues to verify schema-v1 command-layout runs", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "cw-diagnostics-v1-"));
+  const run = path.join(root, "runs", "legacy-run");
+  try {
+    await mkdir(path.join(run, "command"), { recursive: true });
+    await writeFile(path.join(run, "manifest.json"), JSON.stringify({
+      schemaVersion: 1, runId: "legacy-run", status: "success",
+      storageErrors: [], eventCount: 1
+    }));
+    await writeFile(path.join(run, "events.jsonl"), JSON.stringify({
+      type: "command.completed", data: { status: "success" }
+    }) + "\n");
+    await writeFile(path.join(run, "command/stdout.log"), "");
+    await writeFile(path.join(run, "command/stderr.log"), "");
+    await writeFile(path.join(run, "command/result.json"), JSON.stringify({ status: "success" }));
+    const inventory = await verifyDiagnostics(root);
+    assert.equal(inventory.runCount, 1);
   } finally {
     await rm(root, { recursive: true, force: true });
   }
@@ -54,7 +75,7 @@ test("rejects invalid event JSON", async () => {
 test("rejects storage errors in a run manifest", async () => {
   const { root, run } = await createDiagnostics();
   try {
-    await writeFile(path.join(run, "manifest.json"), JSON.stringify({ storageErrors: ["write failed"], eventCount: 1 }));
+    await writeFile(path.join(run, "manifest.json"), JSON.stringify({ schemaVersion: 2, storageErrors: ["write failed"], eventCount: 1, tasks: [] }));
     await assert.rejects(verifyDiagnostics(root), /reports storage errors/);
   } finally {
     await rm(root, { recursive: true, force: true });
@@ -85,7 +106,7 @@ test("rejects symlinks anywhere in diagnostics", async () => {
   const outside = path.join(root, "outside.log");
   try {
     await writeFile(outside, "outside");
-    await symlink(outside, path.join(run, "command", "linked.log"));
+    await symlink(outside, path.join(run, "tasks", "linked.log"));
     await assert.rejects(verifyDiagnostics(root), /symbolic link/);
   } finally {
     await rm(root, { recursive: true, force: true });
