@@ -7,6 +7,10 @@ export async function cleanApplicationArtifacts(workspaceRoot = process.cwd()) {
   const appsRoot = path.join(workspaceRoot, "packages", "apps");
   let appEntries = [];
   try {
+    const rootStat = await lstat(appsRoot);
+    if (rootStat.isSymbolicLink() || !rootStat.isDirectory()) {
+      throw new Error("Application root must be a regular directory: " + appsRoot);
+    }
     appEntries = await readdir(appsRoot, { withFileTypes: true });
   } catch (error) {
     if (error?.code !== "ENOENT") throw error;

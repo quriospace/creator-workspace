@@ -41,8 +41,6 @@ cw workflow migrate plan --app idea-garden --profile preview
 cw validate workspaces
 npm test
 npm run validate
-npm run command -- npm run test
-npm run command -- npm run deploy:idea-garden:dry-run
 ```
 
 See [CLI reference](CLI.md) for every supported command combination.
@@ -51,7 +49,7 @@ See [CLI reference](CLI.md) for every supported command combination.
 
 The `.github/workflows/run-command.yml` trigger routes PR comments and manual dispatch to the retained `run-cw-command.yml` and `run-npm-command.yml` reusable workflows. Each workflow owns its own resolve and execution jobs, source/artifact transfer and reporting lifecycle. Shared composite actions keep common authorization and result reporting generic while dispatching command-family parsing and execution to separate internal modules. CW retains its GitHub Environment, deployment credential mapping and preferred runner; npm remains credential-free and has no GitHub Environment. The trigger workflow owns PR-comment publication.
 
-The npm workflow and local `npm run command -- npm run <script>` entry point both use `scripts/npm-runner.mjs`. It validates a declared root script, invokes npm without shell interpolation, forwards optional script arguments, and writes the canonical command-result envelope even when the script fails. CW commands remain owned by the CW CLI and its observability diagnostics; npm diagnostics are `not-applicable`, not a CW-specific no-op.
+The GitHub npm workflow uses `.github/actions/run-command/npm.mjs` to validate and invoke declared root scripts without shell interpolation. Local scripts use the standard `npm run <script>` interface. CW commands remain owned by the CW CLI and its observability diagnostics; npm diagnostics are `not-applicable`, not a CW-specific no-op.
 
 ## Named workflows
 
@@ -91,7 +89,7 @@ Wrangler owns its `.wrangler/` working directory and creates `.wrangler/tmp/` fo
 
 ## Results and operation journal
 
-Every operation returns a structured result with operation, application ID, profile where applicable, source revision, status, timestamps, data and normalized diagnostics. Use `--json` for compact output or `--result-file` to write a result. Results must never contain credential values.
+Every operation returns a structured result with operation, application ID, profile where applicable, source revision, status, timestamps, data and normalized diagnostics. Use `--json` for compact output or `--result-file` to write a result. `cw clean` also writes its removal summary when `--result-file` is supplied; it does not create a diagnostics run. Results must never contain credential values.
 
 The CLI appends one JSON object per lifecycle event to `.creator-workspace/operations.jsonl` within the application package. The file is append-only and persists across command runs; each line records an operation ID, operation, application, profile, source revision, status and (on failure) a safe diagnostic. The current CLI writes this journal but does not read it to reconstruct state or trigger retries, so it is an audit trail for manual inspection rather than an automatic recovery engine. It is not rotated or pruned automatically.
 
@@ -99,13 +97,12 @@ The sibling `.creator-workspace/artifact.json` is different: each successful bui
 
 ## Root project commands
 
-The root `scripts/npm-runner.mjs` is the generic single-script execution adapter used by the local `command` shortcut and GitHub npm command action. It verifies the requested script in the root `package.json`, invokes it with an argument array and no shell, and writes the same versioned result envelope on success or failure. Use `npm run command -- npm run <script> [-- <script arguments>]` to get a local structured result. The reusable command-sequence executor lives in `@creator-workspace/platform-orchestration`, alongside application workflow coordination. It owns redacted step logs, continue-after-failure behavior, aggregate summaries and inspection of CLI observability runs created by the current invocation. Root validation and deployment scripts do not need local wrapper modules: their npm aliases invoke the platform CLI directly.
+Local npm scripts run directly through npm; the GitHub npm action owns workflow-side script validation, execution and result-envelope creation. The reusable command-sequence executor lives in `@creator-workspace/platform-orchestration`, alongside application workflow coordination. It owns redacted step logs, continue-after-failure behavior, aggregate summaries and inspection of CLI observability runs created by the current invocation. Root validation and deployment scripts do not need local wrapper modules: their npm aliases invoke the platform CLI directly.
 
 ```sh
 npm run clean
 npm test
 npm run validate
-npm run command -- npm run test
 npm run deploy:idea-garden
 npm run deploy:identity-hub
 ```

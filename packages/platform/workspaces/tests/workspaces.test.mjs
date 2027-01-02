@@ -158,3 +158,21 @@ test("cleans generated app artifacts without removing source files", async () =>
     await rm(root, { recursive: true, force: true });
   }
 });
+
+
+test("cleanup refuses an application root that is a symbolic link", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "cw-workspace-clean-link-"));
+  const external = await mkdtemp(path.join(os.tmpdir(), "cw-workspace-clean-external-"));
+  try {
+    await mkdir(path.join(external, "example", "dist"), { recursive: true });
+    const artifact = path.join(external, "example", "dist", "generated.txt");
+    await writeFile(artifact, "keep");
+    await mkdir(path.join(root, "packages"), { recursive: true });
+    await symlink(external, path.join(root, "packages", "apps"), "dir");
+    await assert.rejects(cleanApplicationArtifacts(root), /Application root must be a regular directory/);
+    assert.equal(await readFile(artifact, "utf8"), "keep");
+  } finally {
+    await rm(root, { recursive: true, force: true });
+    await rm(external, { recursive: true, force: true });
+  }
+});

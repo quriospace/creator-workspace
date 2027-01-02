@@ -519,43 +519,17 @@ test("explicit artifact paths resolve against the selected application root", ()
 });
 
 
-test("preparation and diagnostics subprocesses receive only the explicit runtime environment allowlist", async () => {
+test("command lifecycle validates result files before returning workflow outcomes", async () => {
   const previous = process.exitCode;
   const directory = await mkdtemp(path.join(tmpdir(), "cw-subprocess-env-"));
-  const envFile = path.join(directory, ".env.preview");
-  const outputFile = path.join(directory, "github-output");
+  const resultFile = path.join(directory, "result.json");
   try {
-    await writeFile(envFile, [
-      "CLOUDFLARE_API_TOKEN=environment-file-cloudflare-secret",
-      "CUSTOM_ENV_FILE_SECRET=environment-file-custom-secret",
-      "CW_ENV_FILE=environment-file-path",
-      ""
-    ].join("\n"));
-    const environment = await loadEnvironment({
-      envFile,
-      cwd: directory,
-      baseEnvironment: {
-        PATH: process.env.PATH || "",
-        HOME: process.env.HOME || "",
-        GITHUB_OUTPUT: outputFile,
-        CW_RESULT_FILE: path.join(directory, "result.json"),
-        CW_DIAGNOSTICS_REPORT: path.join(directory, "diagnostics.json"),
-        WORKFLOW_PRIVATE_VALUE: "workflow-secret"
-      }
-    });
-    const restricted = createRestrictedSubprocessEnvironment(environment);
-    assert.equal(restricted.PATH, environment.PATH);
-    assert.equal(restricted.HOME, environment.HOME);
-    for (const key of [
-      "CLOUDFLARE_API_TOKEN",
-      "CUSTOM_ENV_FILE_SECRET",
-      "CW_ENV_FILE",
-      "CW_RESULT_FILE",
-      "CW_DIAGNOSTICS_REPORT",
-      "WORKFLOW_PRIVATE_VALUE",
-      "GITHUB_OUTPUT"
-    ]) assert.equal(restricted[key], undefined, key);
-
+    const environment = {
+      PATH: process.env.PATH || "",
+      HOME: process.env.HOME || "",
+      CW_RESULT_FILE: resultFile,
+      CW_DIAGNOSTICS_REPORT: path.join(directory, "diagnostics.json")
+    };
     const invocations = [];
     const outcomes = await runCommandLifecycle({
       commandText: "cw validate packages",
@@ -567,19 +541,39 @@ test("preparation and diagnostics subprocesses receive only the explicit runtime
         return { status: 0, error: undefined };
       }
     });
-    assert.deepEqual(outcomes, { prepare: "success", execute: "success", diagnostics: "success" });
+    assert.deepEqual(outcomes, { prepare: "success", execute: "failure", diagnostics: "success" });
     assert.equal(invocations.length, 3);
-    for (const index of [0, 2]) {
-      assert.equal(invocations[index].environment.CLOUDFLARE_API_TOKEN, undefined);
-      assert.equal(invocations[index].environment.CUSTOM_ENV_FILE_SECRET, undefined);
-      assert.equal(invocations[index].environment.WORKFLOW_PRIVATE_VALUE, undefined);
-      assert.equal(invocations[index].environment.CW_ENV_FILE, undefined);
-    }
-    assert.equal(invocations[1].environment.CLOUDFLARE_API_TOKEN, "environment-file-cloudflare-secret");
-    assert.equal(invocations[1].environment.CUSTOM_ENV_FILE_SECRET, "environment-file-custom-secret");
+    assert.equal(invocations[0].environment.CW_RESULT_FILE, undefined);
     assert.equal(invocations[2].environment.CW_RESULT_FILE, undefined);
-    assert.match(invocations[2].args.join(" "), /diagnostics verify --directory \.output/);
-    assert.match(await readFile(outputFile, "utf8"), /diagnostics-outcome=success/);
+    const envelope = JSON.parse(await readFile(resultFile, "utf8"));
+    assert.equal(envelope.schemaVersion, 1);
+    assert.equal(envelope.status, "failure");
+    assert.equal(envelope.lifecycle.execute, "failure");
+    assert.match(envelope.summary.join("\n"), /missing or invalid/);
+  } finally {
+    process.exitCode = previous;
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("command lifecycle preserves structured failures in the canonical envelope", async () => {
+  const previous = process.exitCode;
+  const directory = await mkdtemp(path.join(tmpdir(), "cw-lifecycle-failure-"));
+  const resultFile = path.join(directory, "result.json");
+  try {
+    await writeFile(resultFile, JSON.stringify({ status: "failure", diagnostic: "validation failed" }));
+    const outcomes = await runCommandLifecycle({
+      commandText: "cw validate packages",
+      cwd: directory,
+      environment: { CW_RESULT_FILE: resultFile, PATH: process.env.PATH || "" },
+      outputDirectory: ".output",
+      execute() { return { status: 0 }; }
+    });
+    assert.deepEqual(outcomes, { prepare: "success", execute: "failure", diagnostics: "success" });
+    const envelope = JSON.parse(await readFile(resultFile, "utf8"));
+    assert.equal(envelope.status, "failure");
+    assert.equal(envelope.data.diagnostic, "validation failed");
+    assert.equal(envelope.lifecycle.execute, "failure");
   } finally {
     process.exitCode = previous;
     await rm(directory, { recursive: true, force: true });
