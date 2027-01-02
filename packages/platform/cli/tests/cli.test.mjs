@@ -573,8 +573,9 @@ test("global CLI options apply before and after commands and load environment fo
   }
 });
 
-test("failed validation is persisted as a failed observability run", async () => {
+test("failed validation persists redacted diagnostics through the CLI observability path", async () => {
   const previous = process.exitCode, workspaceRoot = await mkdtemp(path.join(tmpdir(), "cw-validation-failure-"));
+  const secret = "known-validation-secret";
   try {
     await mkdir(path.join(workspaceRoot, "packages", "example"), { recursive: true });
     await writeFile(path.join(workspaceRoot, "package.json"), JSON.stringify({
@@ -583,17 +584,23 @@ test("failed validation is persisted as a failed observability run", async () =>
     }));
     await writeFile(path.join(workspaceRoot, "packages", "example", "package.json"), JSON.stringify({
       name: "@example/failing-package", version: "1.0.0",
-      scripts: { test: "node -e 'process.exit(1)'" },
+      scripts: { test: "node -e 'console.error(\"known-validation-secret\"); process.exit(1)'" },
       creatorWorkspaceValidation: { checks: [] }
     }));
     await runCli(["validate", "packages", "--output-dir", ".output"], {
-      cwd: workspaceRoot, environment: { PATH: process.env.PATH, HOME: process.env.HOME }
+      cwd: workspaceRoot,
+      environment: { PATH: process.env.PATH, HOME: process.env.HOME, CUSTOM_SECRET: secret }
     });
     assert.equal(process.exitCode, 1);
     const runs = await readdir(path.join(workspaceRoot, ".output", "runs"));
     assert.equal(runs.length, 1);
-    const manifest = JSON.parse(await readFile(path.join(workspaceRoot, ".output", "runs", runs[0], "manifest.json"), "utf8"));
+    const runDirectory = path.join(workspaceRoot, ".output", "runs", runs[0]);
+    const manifest = JSON.parse(await readFile(path.join(runDirectory, "manifest.json"), "utf8"));
     assert.equal(manifest.status, "failure");
+    const persisted = await readFile(path.join(runDirectory, "command", "result.json"), "utf8");
+    assert.doesNotMatch(persisted, new RegExp(secret));
+    assert.match(persisted, /\\[redacted\\]/);
+    assert.equal(JSON.parse(persisted).results[0].diagnostic, "[redacted]");
   } finally { process.exitCode = previous; await rm(workspaceRoot, { recursive: true, force: true }); }
 });
 
