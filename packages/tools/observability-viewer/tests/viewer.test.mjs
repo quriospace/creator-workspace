@@ -28,11 +28,11 @@ async function fixture() {
   await writeFile(path.join(workspace, "summary.json"), JSON.stringify({
     name: "validate", status: "success", steps: [], observabilityRuns: ["runs/" + runId]
   }));
-  return { root, run, runId };
+  return { root, run, runId, taskSegment };
 }
 
 test("serves the inspector and discovers both output layouts on loopback", async () => {
-  const { root, runId } = await fixture();
+  const { root, runId, taskSegment } = await fixture();
   const viewer = await startObservabilityViewer({ workspaceRoot: root, port: 0 });
   try {
     assert.match(viewer.url, /^http:\/\/127\.0\.0\.1:/);
