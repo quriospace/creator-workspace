@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -8,6 +8,7 @@ import { spawnSync } from "node:child_process";
 import test from "node:test";
 import { createCommandReport } from "../.github/actions/create-report/index.mjs";
 import { resolveNpmCommand } from "../.github/actions/resolve-command/npm.mjs";
+import { runCwCommand } from "../.github/actions/run-command/cw.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
 const source = file => readFileSync(path.join(root, file), "utf8");
@@ -94,6 +95,91 @@ test("pinned workspace commits reachable only from non-default branches are fetc
     git(["checkout", "--detach", "FETCH_HEAD"], clone);
     assert.equal(git(["rev-parse", "HEAD"], clone), requestedSha);
     assert.equal(await readFile(path.join(clone, "revision.txt"), "utf8"), "feature\n");
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("CW adapter validates its canonical envelope and removes stale results before execution", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "cw-adapter-contract-"));
+  const resultFile = path.join(directory, "nested", "result.json");
+  const command = "cw validate packages";
+  const environment = { CW_RESULT_FILE: resultFile };
+  const invoke = async ({ status = 0, envelope, raw, omitResult = false } = {}) => {
+    await mkdir(path.dirname(resultFile), { recursive: true });
+    await writeFile(resultFile, JSON.stringify({ stale: true }));
+    let receivedOutputFile;
+    const result = await runCwCommand({
+      command, cwd: directory, cliPath: path.join(directory, "cw.mjs"),
+      resultFile: "nested/result.json", environment,
+      execute(_executable, _args, options) {
+        receivedOutputFile = options.env.CW_RESULT_FILE;
+        assert.equal(existsSync(receivedOutputFile), false);
+        if (!omitResult) writeFileSync(receivedOutputFile, raw ?? JSON.stringify(envelope));
+        return { status, signal: null, error: null };
+      }
+    });
+    assert.equal(receivedOutputFile, resultFile);
+    return result;
+  };
+  try {
+    const valid = { schemaVersion: 1, command, status: "success", summary: ["completed"] };
+    assert.equal((await invoke({ envelope: valid })).success, true);
+    assert.equal((await invoke({ envelope: { ...valid, status: "failure" } })).success, false);
+    assert.equal((await invoke({ envelope: valid, status: 1 })).success, false);
+    assert.equal((await invoke({ envelope: { ...valid, command: "cw validate apps" } })).success, false);
+    assert.equal((await invoke({ envelope: { ...valid, status: "passed" } })).success, false);
+    assert.equal((await invoke({ envelope: { ...valid, summary: ["ok", 1] } })).success, false);
+    assert.equal((await invoke({ raw: "not json" })).success, false);
+    const missing = await invoke({ status: 1, omitResult: true });
+    assert.equal(missing.success, false);
+    assert.equal(missing.exitCode, 1);
+    assert.match(missing.resultError, /ENOENT/);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("GitHub reports structured command and validation failure details", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "command-failure-report-"));
+  const resultFile = path.join(directory, "result.json");
+  try {
+    await writeFile(resultFile, JSON.stringify({
+      schemaVersion: 1,
+      command: "npm run validate",
+      status: "failure",
+      summary: ["npm run validate completed with status failure."],
+      resultError: "Underlying command reported failure.",
+      exitCode: 1,
+      lifecycle: {
+        steps: [{
+          label: "Execute requested command",
+          status: "failed",
+          diagnostic: "Process exited with status 1.",
+          failureTail: "validation process failed"
+        }]
+      },
+      data: {
+        results: [{
+          status: "failed",
+          ownerId: "@creator-workspace/platform-cli",
+          checkId: "unit-tests",
+          diagnostic: "Script exited with code 1"
+        }]
+      }
+    }));
+    const report = await createCommandReport({
+      COMMAND_TEXT: "npm run validate",
+      RESULT_FILE: resultFile,
+      PREPARE_OUTCOME: "success",
+      EXECUTE_OUTCOME: "failure"
+    });
+    assert.equal(report.success, false);
+    assert.ok(report.lines.includes("Command diagnostic: Underlying command reported failure."));
+    assert.ok(report.lines.includes("Subprocess exit: 1"));
+    assert.ok(report.lines.includes("Failed step: Execute requested command — Process exited with status 1."));
+    assert.ok(report.lines.includes("Failure output: validation process failed"));
+    assert.ok(report.lines.includes("Failed check: @creator-workspace/platform-cli / unit-tests — Script exited with code 1"));
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

@@ -786,6 +786,8 @@ test("failed orchestration diagnostics and failure tails are redacted in CLI and
     assert.equal(outcomes.execute, "failure");
     assert.doesNotMatch(printed, new RegExp(secret));
     assert.match(printed, /\[redacted\]/);
+    assert.match(printed, /Process exited with status 1/);
+    assert.match(printed, /ENOENT/);
     const [runId] = await readdir(path.join(workspaceRoot, ".output", "runs"));
     const runPath = path.join(workspaceRoot, ".output", "runs", runId);
     const events = await readFile(path.join(runPath, "events.jsonl"), "utf8");
@@ -794,6 +796,10 @@ test("failed orchestration diagnostics and failure tails are redacted in CLI and
     assert.doesNotMatch(stderrLog, new RegExp(secret));
     assert.match(events, /\[redacted\]/);
     const envelope = JSON.parse(await readFile(resultFile, "utf8"));
+    const failedStep = envelope.lifecycle.steps.find(step => step.id === "execute");
+    assert.match(failedStep.diagnostic, /ENOENT/);
+    assert.match(failedStep.diagnostic, /Process exited with status 1/);
+    assert.match(failedStep.failureTail, /\\[redacted\\]/);
     assert.doesNotMatch(JSON.stringify(envelope), new RegExp(secret));
   } finally {
     process.exitCode = previousExitCode;

@@ -82,31 +82,41 @@ export async function runSteps({
         ...(step.environment || environment),
         CW_PARENT_TASK_ID: task.taskId
       };
+      let subprocessResult = null;
+      let out = "";
+      let err = "";
       try {
-        const result = await execute(step.command, step.args || [], {
+        subprocessResult = await execute(step.command, step.args || [], {
           cwd: workspaceRoot,
           env: stepEnvironment,
           encoding: "utf8",
           maxBuffer: 32 * 1024 * 1024,
           shell: Boolean(step.shell)
         });
-        const out = String(result.stdout || "");
-        const err = String(result.stderr || "");
+        out = String(subprocessResult.stdout || "");
+        err = String(subprocessResult.stderr || "");
         if (step.captureOutput !== false) {
           if (out) await task.output("stdout", out);
           if (err) await task.output("stderr", err);
         }
-        if (typeof step.validate === "function") await step.validate({ result, record, records });
-        const diagnostic = diagnosticFor(result);
+        if (typeof step.validate === "function") await step.validate({ result: subprocessResult, record, records });
+        const diagnostic = diagnosticFor(subprocessResult);
         record.status = diagnostic ? "failed" : "passed";
-        record.exitCode = result.status ?? null;
-        record.signal = result.signal || null;
+        record.exitCode = subprocessResult.status ?? null;
+        record.signal = subprocessResult.signal || null;
         record.diagnostic = diagnostic ? redact(diagnostic) : null;
         record.failureTail = diagnostic ? redact(tail(err) || tail(out)) : null;
       } catch (error) {
+        const validationDiagnostic = error?.message || String(error);
+        const processDiagnostic = subprocessResult ? diagnosticFor(subprocessResult) : null;
         record.status = "failed";
-        record.diagnostic = redact(error?.message || String(error));
-        record.failureTail = redact(tail(record.diagnostic));
+        record.exitCode = subprocessResult?.status ?? null;
+        record.signal = subprocessResult?.signal || null;
+        record.diagnostic = redact([
+          validationDiagnostic,
+          processDiagnostic && processDiagnostic !== validationDiagnostic ? processDiagnostic : null
+        ].filter(Boolean).join("; "));
+        record.failureTail = redact(tail(err) || tail(out) || tail(record.diagnostic));
       }
       record.completedAt = new Date().toISOString();
       if (record.status === "failed") {

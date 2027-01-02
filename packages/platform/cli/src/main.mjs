@@ -239,7 +239,9 @@ export async function runCommandLifecycle({
       stepStatus("diagnostics") === "failed" ? "failure" : "skipped"
   };
   const status = Object.values(outcomes).some(value => value === "failure") ? "failure" : "success";
-  const urls = deploymentUrls(underlyingResult);
+  const safeUnderlyingResult = redactor.value(underlyingResult);
+  resultError = resultError ? redactor.text(resultError) : null;
+  const urls = deploymentUrls(safeUnderlyingResult);
   const summary = [
     commandText + " completed with status " + status + ".",
     ...(underlyingResult?.scope && underlyingResult?.counts ? [
@@ -254,7 +256,8 @@ export async function runCommandLifecycle({
     command: commandText,
     status,
     summary,
-    data: underlyingResult,
+    data: safeUnderlyingResult,
+    lifecycle: result.summary,
     ...(resultError ? { resultError } : {})
   };
   await writeFile(resultFile, JSON.stringify(envelope, null, 2) + "\n", { mode: 0o600 });
