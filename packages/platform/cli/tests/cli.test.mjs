@@ -7,7 +7,7 @@ import { parseArguments } from "../src/cli.mjs";
 import { runCli, runCommandLifecycle } from "../src/main.mjs";
 import { createRestrictedSubprocessEnvironment } from "../src/subprocess-environment.mjs";
 import { loadEnvironment } from "../src/environment.mjs";
-import { outputOperationSummary, outputValidationSummary, renderPlatformEvent } from "../src/runtime.mjs";
+import { outputOperationSummary, outputValidationSummary, renderPlatformEvent, writeResult } from "../src/runtime.mjs";
 import { createPlatformRedactor } from "@creator-workspace/platform-observability";
 import { resolveArtifactDirectory } from "../src/commands/operations.mjs";
 
@@ -189,6 +189,40 @@ test("prints concise validation summaries without exposing manifests", () => {
 });
 
 
+test("validation diagnostics are redacted in text, JSON and structured result files", async () => {
+  const original = process.stdout.write;
+  const workspaceRoot = await mkdtemp(path.join(tmpdir(), "cw-validation-redaction-"));
+  const secret = "validation-diagnostic-secret-value";
+  const redactor = createPlatformRedactor({ CUSTOM_SECRET: secret });
+  const result = {
+    scope: "packages", status: "failure",
+    counts: { passed: 0, failed: 1, blocked: 0, skipped: 0 },
+    results: [{
+      scope: "packages", ownerId: "@example/pkg", checkId: "unit-tests",
+      status: "failed", diagnostic: "Script diagnostic exposed " + secret
+    }]
+  };
+  let printed = "";
+  process.stdout.write = value => { printed += String(value); return true; };
+  try {
+    outputValidationSummary(result, false, redactor);
+    assert.doesNotMatch(printed, new RegExp(secret));
+    assert.match(printed, /Script diagnostic exposed \\[redacted\\]/);
+    printed = "";
+    outputValidationSummary(result, true, redactor);
+    const json = JSON.parse(printed);
+    assert.doesNotMatch(printed, new RegExp(secret));
+    assert.match(json.results[0].diagnostic, /\\[redacted\\]/);
+    const resultFile = path.join(workspaceRoot, "validation-result.json");
+    await writeResult(resultFile, result, workspaceRoot, redactor);
+    const persisted = await readFile(resultFile, "utf8");
+    assert.doesNotMatch(persisted, new RegExp(secret));
+    assert.match(JSON.parse(persisted).results[0].diagnostic, /\\[redacted\\]/);
+  } finally {
+    process.stdout.write = original;
+    await rm(workspaceRoot, { recursive: true, force: true });
+  }
+});
 test("validation summaries show discovered and selected owners with planned/executed checks", () => {
   const original = process.stdout.write;
   let printed = "";

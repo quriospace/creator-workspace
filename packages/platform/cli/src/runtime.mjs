@@ -12,7 +12,7 @@ export function output(value, json = false) {
   process.stdout.write(JSON.stringify(value, null, json ? 0 : 2) + "\n");
 }
 
-export function outputValidationSummary(result, json = false) {
+export function outputValidationSummary(result, json = false, redactor = createPlatformRedactor()) {
   const summary = {
     scope: result.scope || "packages",
     phase: result.phase || "pre",
@@ -27,14 +27,15 @@ export function outputValidationSummary(result, json = false) {
       "exitCode", "signal", "startedAt", "completedAt", "durationMs", "sourceCommit", "data"
     ].filter(key => item[key] !== undefined).map(key => [key, item[key]])))
   };
-  if (json) return output(summary, true);
+  const safeSummary = redactor.value(summary);
+  if (json) return output(safeSummary, true);
 
-  const counts = summary.counts;
-  process.stdout.write(summary.scope + " validation " + summary.status + ": " +
+  const counts = safeSummary.counts;
+  process.stdout.write(safeSummary.scope + " validation " + safeSummary.status + ": " +
     counts.passed + " passed, " + counts.failed + " failed, " +
     counts.blocked + " blocked, " + counts.skipped + " skipped.\n");
 
-  const inventory = summary.inventory;
+  const inventory = safeSummary.inventory;
   if (inventory) {
     const workspaces = inventory.workspaces || {};
     const packages = inventory.packages || {};
@@ -66,7 +67,7 @@ export function outputValidationSummary(result, json = false) {
       (checks.executed || []).length + " executed.\n");
   }
 
-  for (const item of summary.results) {
+  for (const item of safeSummary.results) {
     const marker = item.status === "passed" ? "PASS" :
       item.status === "failed" ? "FAIL" :
       item.status === "blocked" ? "BLOCKED" : "SKIP";
@@ -121,8 +122,11 @@ export function relative(root, directory) {
   return path.relative(root, directory) || ".";
 }
 
-export async function writeResult(file, result, cwd = process.cwd()) {
-  if (file) await writeFile(path.resolve(cwd, file), JSON.stringify(result, null, 2) + "\n");
+export async function writeResult(file, result, cwd = process.cwd(), redactor) {
+  if (file) {
+    const value = redactor ? redactor.value(result) : result;
+    await writeFile(path.resolve(cwd, file), JSON.stringify(value, null, 2) + "\n");
+  }
 }
 
 /** Render platform events at the CLI boundary; platform packages never own presentation. */

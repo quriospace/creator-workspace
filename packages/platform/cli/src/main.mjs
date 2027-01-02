@@ -387,7 +387,7 @@ export async function runCli(
     if (parsed.command === "validate") {
       const context = await createCommandEvents(parsed, cwd, environment);
       const redactor = createPlatformRedactor(environment);
-    const unsubscribe = context.events.subscribe(event => renderPlatformEvent(event, parsed.options.json, redactor));
+      const unsubscribe = context.events.subscribe(event => renderPlatformEvent(event, parsed.options.json, redactor));
       try {
         const result = await runValidationCommand({
           mode: parsed.mode,
@@ -398,11 +398,12 @@ export async function runCli(
         });
         const status = result.status === "failure" ? "failure" : "success";
         await context.task.complete({ status });
-        await context.manager?.finalize({ status, result });
-        await writeResult(resultFile, result, cwd);
-        if (parsed.mode === "plan") output(result, parsed.options.json);
+        const safeResult = redactor.value(result);
+        await context.manager?.finalize({ status, result: safeResult });
+        await writeResult(resultFile, safeResult, cwd);
+        if (parsed.mode === "plan") output(safeResult, parsed.options.json);
         else {
-          outputValidationSummary(result, parsed.options.json);
+          outputValidationSummary(result, parsed.options.json, redactor);
           if (status === "failure") process.exitCode = 1;
         }
       } catch (error) {
