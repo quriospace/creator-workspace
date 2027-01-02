@@ -1,10 +1,11 @@
 import path from "node:path";
+import { realpath } from "node:fs/promises";
 import { discoverWorkspaces } from "@creator-workspace/platform-registry";
 import { cleanWorkspaceArtifacts } from "@creator-workspace/platform-workspaces";
 import { cleanCommandArtifacts } from "@creator-workspace/platform-observability";
 
 export async function runCleanCommand({ workspaceRoot = process.cwd() } = {}) {
-  const root = path.resolve(workspaceRoot);
+  const root = await realpath(path.resolve(workspaceRoot));
   const workspaces = await discoverWorkspaces({ workspaceRoot: root });
   const removed = await cleanWorkspaceArtifacts(root, workspaces);
   for (const workspace of workspaces) {
