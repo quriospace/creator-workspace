@@ -72,7 +72,7 @@ test("clean removes generated state and command output across registered workspa
     assert.equal(result.removed.length, 6);
     assert.ok(result.removed.includes(".output"));
     assert.ok(result.removed.includes("nested/.output"));
-    assert.match(printed, /Removed nested\\/\\.output/);
+    assert.ok(printed.includes("Removed nested/.output"));
     for (const workspaceRoot of [root, nested]) {
       for (const directory of ["node_modules", "dist", ".output"]) {
         await assert.rejects(readdir(path.join(workspaceRoot, directory)), { code: "ENOENT" });
