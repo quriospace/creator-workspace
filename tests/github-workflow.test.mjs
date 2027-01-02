@@ -44,6 +44,18 @@ test("shared resolution preserves authorization and exact-source checkout in bot
   assert.match(entry(), /pull-requests: write/);
 });
 
+test("the privileged CW workflow rejects npm commands before checkout or credential release", () => {
+  const sourceText = workflow();
+  const guardIndex = sourceText.indexOf("name: Enforce CW-only command boundary");
+  const checkoutIndex = sourceText.indexOf("name: Check out caller source");
+  assert.notEqual(guardIndex, -1);
+  assert.ok(guardIndex < checkoutIndex);
+  assert.match(sourceText, /if: steps\.target\.outputs\['command-type'\] != 'cw'/);
+  assert.match(sourceText, /The CW workflow accepts only cw commands/);
+  assert.match(npmWorkflow(), /name: Run npm command/);
+  assert.doesNotMatch(npmWorkflow(), /environment:|CLOUDFLARE_|SUPABASE_SERVICE_ROLE_KEY/);
+});
+
 test("pinned workspace commits reachable only from non-default branches are fetched explicitly", async () => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "cw-workspace-sha-fetch-"));
   const remote = path.join(directory, "remote.git");
