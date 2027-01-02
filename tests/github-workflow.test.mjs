@@ -52,7 +52,7 @@ test("the privileged CW workflow rejects npm commands before checkout or credent
   assert.ok(guardIndex < checkoutIndex);
   assert.match(sourceText, /if: steps\.target\.outputs\['command-type'\] != 'cw'/);
   assert.match(sourceText, /The CW workflow accepts only cw commands/);
-  assert.match(npmWorkflow(), /name: Run npm command/);
+  assert.match(npmWorkflow(), /name: Execute repository npm command/);
   assert.doesNotMatch(npmWorkflow(), /environment:|CLOUDFLARE_|SUPABASE_SERVICE_ROLE_KEY/);
 });
 
