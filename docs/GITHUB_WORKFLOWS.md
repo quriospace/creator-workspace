@@ -5,7 +5,7 @@
 The trigger workflow and the two reusable command workflows retain distinct responsibilities:
 
 - `.github/workflows/run-command.yml` handles PR-comment and manual-dispatch triggers, routes the exact supported command prefixes, and publishes PR-comment results.
-- `.github/workflows/run-cw-command.yml` owns the Creator Workspace command lifecycle, its GitHub Environment selection, explicit deployment credential mapping, runner selection and report artifact transfer.
+- `.github/workflows/run-cw-command.yml` owns the Creator Workspace command lifecycle, its GitHub Environment selection, explicit deployment credential mapping, runner selection and command-report output.
 - `.github/workflows/run-npm-command.yml` owns declared root npm execution and its credential-free execution job. It has no GitHub Environment or deployment secrets.
 - Shared composite actions provide implementation reuse without moving workflow orchestration: `resolve-command` owns common authorization/source resolution and delegates CW/npm command parsing to separate modules; `run-command` is a thin dispatcher to separate CW and npm execution modules; `create-report` validates and renders the common result envelope.
 
