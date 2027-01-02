@@ -200,8 +200,11 @@ test("workspace validation automatically runs the workspace root scripts.test", 
     assert.deepEqual(calls.map(call => call.args), [
       ["run", "test"], ["run", "test"], ["run", "test"]
     ]);
+    const canonicalRoot = await realpath(root);
     assert.deepEqual(calls.map(call => call.cwd), [
-      root, path.join(root, "packages", "with-test"), other
+      canonicalRoot,
+      path.join(canonicalRoot, "packages", "with-test"),
+      path.join(canonicalRoot, "other")
     ]);
     assert.deepEqual(
       result.results.filter(check => check.checkId === "unit-tests").map(check => check.scope),
