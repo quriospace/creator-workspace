@@ -205,8 +205,8 @@ export async function createDeploymentProvider({ wranglerEntry, run } = {}) {
       const configPath = resolveWithin(appRoot, configFile, "Cloudflare config");
       const token = environment.CLOUDFLARE_API_TOKEN;
       const accountId = environment.CLOUDFLARE_ACCOUNT_ID;
-      if (!token) throw new Error("CLOUDFLARE_API_TOKEN is required for Cloudflare deployment.");
-      if (!accountId) throw new Error("CLOUDFLARE_ACCOUNT_ID is required for Cloudflare deployment.");
+      if (!dryRun && !token) throw new Error("CLOUDFLARE_API_TOKEN is required for Cloudflare deployment.");
+      if (!dryRun && !accountId) throw new Error("CLOUDFLARE_ACCOUNT_ID is required for Cloudflare deployment.");
       const bindings = deploymentConfig.runtimeBindings || {};
       if (
         !bindings ||
@@ -224,7 +224,7 @@ export async function createDeploymentProvider({ wranglerEntry, run } = {}) {
       if (new Set([...variables, ...secrets]).size !== variables.length + secrets.length) {
         throw new Error("Cloudflare runtime binding names must be unique.");
       }
-      const resolvedVariables = variables.flatMap(name => {
+      const resolvedVariables = dryRun ? [] : variables.flatMap(name => {
         const value = name === "SOURCE_COMMIT" ? sourceCommit : name === "APP_ID" ? application.id : environment[name];
         if ((typeof value !== "string" || !value) && name === "SOURCE_COMMIT") return [];
         if (typeof value !== "string" || !value) {
@@ -232,7 +232,7 @@ export async function createDeploymentProvider({ wranglerEntry, run } = {}) {
         }
         return [[name, value]];
       });
-      const resolvedSecrets = secrets.map(name => {
+      const resolvedSecrets = dryRun ? [] : secrets.map(name => {
         const value = environment[name];
         if (typeof value !== "string" || !value) {
           throw new Error("Cloudflare deployment requires runtime secret " + name + ".");
@@ -269,8 +269,10 @@ export async function createDeploymentProvider({ wranglerEntry, run } = {}) {
         PATH: environment.PATH || process.env.PATH || "",
         HOME: environment.HOME || process.env.HOME || "",
         ...(environment.SystemRoot ? { SystemRoot: environment.SystemRoot } : {}),
-        CLOUDFLARE_API_TOKEN: token,
-        CLOUDFLARE_ACCOUNT_ID: accountId,
+        ...(!dryRun ? {
+          CLOUDFLARE_API_TOKEN: token,
+          CLOUDFLARE_ACCOUNT_ID: accountId
+        } : {}),
         WRANGLER_SEND_METRICS: "false"
       };
       const options = { cwd: appRoot, env: deployEnvironment, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] };

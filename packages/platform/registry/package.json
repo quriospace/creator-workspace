@@ -11,9 +11,22 @@
     "@creator-workspace/platform-contracts": "^0.2.0"
   },
   "scripts": {
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/applications.test.mjs tests/packages.test.mjs tests/registry.test.mjs tests/workspace-ownership.test.mjs tests/workspaces.test.mjs",
+    "test:distribution": "node --test tests/package-distribution.test.mjs"
   },
   "engines": {
     "node": ">=22.0.0"
+  },
+  "creatorWorkspaceValidation": {
+    "checks": [
+      {
+        "id": "distribution",
+        "script": "test:distribution",
+        "required": false,
+        "tags": [
+          "distribution"
+        ]
+      }
+    ]
   }
 }

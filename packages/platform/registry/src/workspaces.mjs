@@ -126,7 +126,7 @@ export async function discoverWorkspaces({ workspaceRoot = process.cwd() } = {})
     if (ids.has(id)) throw new Error("Duplicate workspace ID discovered: " + id);
     ids.add(id);
     workspaces.push(Object.freeze({
-      ...item, id, name: id,
+      ...item, id, name: id, manifest,
       workspacePath: path.relative(primary, item.root) || ".",
       contract
     }));

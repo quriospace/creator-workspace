@@ -58,6 +58,23 @@ test("validates the narrow declared-check shape and optional selection policy", 
     scripts: {},
     creatorWorkspaceValidation: { checks: [{ id: "missing", script: "none", required: true }] }
   }), /existing script/);
+  assert.throws(() => parseValidationChecks({
+    scripts: { verify: "" },
+    creatorWorkspaceValidation: { checks: [{ id: "empty", script: "verify", required: true }] }
+  }), /existing script/);
+  assert.throws(() => parseValidationChecks({
+    scripts: { verify: 7 },
+    creatorWorkspaceValidation: { checks: [{ id: "non-string", script: "verify", required: true }] }
+  }), /existing script/);
+  const inheritedScripts = Object.create({ inherited: "node inherited.mjs" });
+  assert.throws(() => parseValidationChecks({
+    scripts: inheritedScripts,
+    creatorWorkspaceValidation: { checks: [{ id: "inherited", script: "inherited", required: true }] }
+  }), /existing script/);
+  assert.deepEqual(parseValidationChecks({
+    scripts: Object.assign(Object.create({ inherited: "node inherited.mjs" }), { verify: "node verify.mjs" }),
+    creatorWorkspaceValidation: { checks: [{ id: "verify", script: "verify", required: true }] }
+  }).map(check => check.script), ["verify"]);
 });
 
 test("application validation plans contain only executable pre and live checks", async () => {
@@ -99,6 +116,8 @@ test("application validation plans contain only executable pre and live checks",
     "passed", "passed", "skipped", "skipped", "skipped", "skipped"
   ]);
   assert.deepEqual(execution.selected, ["idea-garden"]);
+  assert.deepEqual(execution.inventory.applications.selected.map(item => item.id), ["idea-garden"]);
+  assert.equal(execution.inventory.checks.executed.length, 2);
   const executionOrder = [];
   const orderedExecution = await runValidation({
     scope: "apps", workspaceRoot, appId: "idea-garden", phase: "pre",
@@ -140,6 +159,60 @@ test("application validation plans contain only executable pre and live checks",
     "deploy-dry-run-preview", "deploy-dry-run-production"
   ]);
   await assert.rejects(createValidationPlan({ scope: "apps", workspaceRoot, appId: "idea-garden", phase: "post" }), /phase must be pre/);
+});
+
+test("workspace validation automatically runs the workspace root scripts.test", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "cw-workspace-root-tests-"));
+  try {
+    await writeFile(path.join(root, "package.json"), JSON.stringify({
+      name: "fixture-workspace", version: "1.0.0",
+      scripts: { test: "node --test" },
+      creatorWorkspace: { contractVersion: 1, workspaces: ["other"], applications: { roots: [] } }
+    }));
+    const other = path.join(root, "other");
+    await mkdir(other, { recursive: true });
+    await writeFile(path.join(other, "package.json"), JSON.stringify({
+      name: "other-workspace", version: "1.0.0",
+      scripts: { test: "node --test" },
+      creatorWorkspace: { contractVersion: 1, workspaces: [], applications: { roots: [] } }
+    }));
+    await mkdir(path.join(root, "packages", "with-test"), { recursive: true });
+    await writeFile(path.join(root, "packages", "with-test", "package.json"), JSON.stringify({
+      name: "@fixture/with-test", version: "1.0.0", scripts: { test: "node --test" }
+    }));
+    const plan = await createValidationPlan({ scope: "workspaces", workspaceRoot: root });
+    const rootCheck = plan.checks.find(check => check.scope === "workspaces" && check.checkId === "unit-tests");
+    assert.equal(rootCheck.executor, "script");
+    assert.equal(rootCheck.ownerId, "fixture-workspace");
+    assert.equal(rootCheck.ownerPath, ".");
+    const livePlan = await createValidationPlan({ scope: "workspaces", workspaceRoot: root, phase: "live" });
+    assert.equal(livePlan.checks.some(check => check.scope === "workspaces" && check.checkId === "unit-tests"), false);
+    const calls = [];
+    const result = await runValidation({
+      scope: "workspaces", workspaceRoot: root,
+      environment: { PATH: "/safe/bin", HOME: "/safe/home" },
+      runner(command, args, options) {
+        calls.push({ args, cwd: options.cwd });
+        return { status: 0, stdout: "", stderr: "" };
+      }
+    });
+    assert.equal(result.status, "success");
+    assert.deepEqual(calls.map(call => call.args), [
+      ["run", "test"], ["run", "test"], ["run", "test"]
+    ]);
+    const canonicalRoot = await realpath(root);
+    assert.deepEqual(calls.map(call => call.cwd), [
+      canonicalRoot,
+      path.join(canonicalRoot, "packages", "with-test"),
+      path.join(canonicalRoot, "other")
+    ]);
+    assert.deepEqual(
+      result.results.filter(check => check.checkId === "unit-tests").map(check => check.scope),
+      ["workspaces", "packages", "workspaces"]
+    );
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });
 
 test("package validation automatically discovers scripts.test without opt-in metadata", async () => {

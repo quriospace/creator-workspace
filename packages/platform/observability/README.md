@@ -39,6 +39,9 @@ assertDiagnosticsMatch(inventory, expectedPreUploadInventory);
 
 The default filesystem store writes under `.output/runs/<run-id>/`. A custom store can be supplied with a single `writeFile(relativePath, content, { append })` method, allowing remote or in-memory storage without changing producers.
 
+The command result passed to `finalize({ result })` is persisted as `command/result.json` in the same run as the event stream, logs and manifest. For validation commands this is the platform-validation result, including discovered/selected targets, planned/executed checks and per-check outcomes. Local CLI output and GitHub command reporting consume this same persisted result; GitHub does not create a second validation result.
+CLI validation commands capture observability output in `.output` by default. Other command families retain their existing opt-in output behaviour unless `--output-dir` or `CW_OUTPUT_DIR` is supplied.
+
 ## Diagnostics verification
 
 `verifyDiagnostics(directory)` validates the regular directory tree, every run manifest, required command logs, storage-error inventory, event JSONL syntax and event count. It rejects symbolic links and unsupported filesystem entries. It returns a deterministic SHA-256 digest, file inventory, file count and run count.

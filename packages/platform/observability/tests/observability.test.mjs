@@ -3,7 +3,7 @@ import test from "node:test";
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { createPlatformObservability } from "../src/index.mjs";
+import { createPlatformObservability, createPlatformRedactor, cleanCommandArtifacts } from "../src/index.mjs";
 import * as observabilityApi from "../src/index.mjs";
 import { verifyDiagnostics } from "../src/diagnostics.mjs";
 
@@ -66,10 +66,12 @@ test("persists command and operation events, output, results and a finalized man
 
 test("redacts environment secrets and sensitive fields before persistence", async () => {
   const files = new Map();
+  const environment = { CLOUDFLARE_API_TOKEN: "top-secret-token-value" };
+  const redactor = createPlatformRedactor(environment);
   const run = await createPlatformObservability({
     command: "deploy",
     runId: "redact-123",
-    environment: { CLOUDFLARE_API_TOKEN: "top-secret-token-value" },
+    environment,
     store: {
       async writeFile(file, content, { append = false } = {}) {
         files.set(file, (append ? files.get(file) || "" : "") + content);
@@ -93,6 +95,8 @@ test("redacts environment secrets and sensitive fields before persistence", asyn
     const output = [...files.values()].join("\n");
     assert.doesNotMatch(output, /top-secret-token-value|should-not-persist/);
     assert.match(output, /\[redacted\]/);
+    assert.equal(redactor.text("token=top-secret-token-value"), "token=[redacted]");
+    assert.ok(output.includes(redactor.text("token=top-secret-token-value")));
   } finally {
     await run.close();
   }
@@ -230,5 +234,22 @@ test("final manifest persistence failure publishes one failed terminal event", a
     assert.match(manifest.storageErrors.join(" "), /manifest unavailable/);
   } finally {
     await run.close();
+  }
+});
+
+test("cleans CW command artifacts without deleting application sources", async () => {
+  const workspaceRoot = await mkdtemp(path.join(os.tmpdir(), "cw-observability-clean-"));
+  try {
+    await mkdir(path.join(workspaceRoot, ".output", "runs", "run-1"), { recursive: true });
+    await writeFile(path.join(workspaceRoot, ".output", "runs", "run-1", "manifest.json"), "{}");
+    await mkdir(path.join(workspaceRoot, "packages", "apps", "example", "src"), { recursive: true });
+    await writeFile(path.join(workspaceRoot, "packages", "apps", "example", "src", "index.mjs"), "source");
+
+    const removed = await cleanCommandArtifacts(workspaceRoot);
+    assert.deepEqual(removed, [".output"]);
+    assert.equal(await readFile(path.join(workspaceRoot, "packages", "apps", "example", "src", "index.mjs"), "utf8"), "source");
+    assert.deepEqual(await cleanCommandArtifacts(workspaceRoot), []);
+  } finally {
+    await rm(workspaceRoot, { recursive: true, force: true });
   }
 });
