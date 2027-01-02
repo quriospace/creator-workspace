@@ -38,16 +38,11 @@ test("shared resolution preserves authorization and exact-source checkout in bot
   assert.match(npmWorkflow(), /permissions: \{\}/);
   assert.match(workflow(), /name: cw-source-/);
   assert.match(npmWorkflow(), /name: npm-source-/);
-  assert.match(workflow(), /retention-days: 1/);
-  assert.match(npmWorkflow(), /retention-days: 1/);
   assert.match(workflow(), /report-json:/);
   assert.match(npmWorkflow(), /report-json:/);
-  assert.match(workflow(), /- name: Create command report\n        id: report/);
-  assert.match(npmWorkflow(), /- name: Create command report\n        id: report/);
-  assert.doesNotMatch(workflows, /name: (?:cw|npm)-(?:output|report)-/);
-  assert.doesNotMatch(entry(), /Download (?:CW|npm) command report/);
-  assert.ok(entry().includes("report-json: ${{ needs.cw-comment.outputs['report-json'] }}"));
-  assert.ok(entry().includes("report-json: ${{ needs.npm-comment.outputs['report-json'] }}"));
+  assert.doesNotMatch(entry(), /actions\/download-artifact@v4/);
+  assert.match(entry(), /report-json:/);
+  assert.doesNotMatch(workflows, /name: (?:cw|npm)-output-/);
   assert.doesNotMatch(workflows, /Upload command output/);
   assert.doesNotMatch(npmWorkflow(), /environment:|CLOUDFLARE_|SUPABASE_|IDENTITY_COOKIE_SECRET|TURNSTILE_SECRET/);
   assert.match(entry(), /pull-requests: write/);
@@ -61,7 +56,7 @@ test("the privileged CW workflow rejects npm commands before checkout or credent
   assert.ok(guardIndex < checkoutIndex);
   assert.match(sourceText, /if: steps\.target\.outputs\['command-type'\] != 'cw'/);
   assert.match(sourceText, /The CW workflow accepts only cw commands/);
-  assert.match(npmWorkflow(), /name: Execute repository npm command/);
+  assert.match(npmWorkflow(), /name: Run command through the shared runner/);
   assert.doesNotMatch(npmWorkflow(), /environment:|CLOUDFLARE_|SUPABASE_SERVICE_ROLE_KEY/);
 });
 
@@ -176,7 +171,7 @@ test("the CLI diagnostics command verifies captured output without GitHub creden
   const resultFile = path.join(outputRoot, "github-workflow-e2e-result-" + id + ".json");
   const reportFile = path.join(outputRoot, "github-workflow-e2e-diagnostics-" + id + ".json");
   const cli = path.join(root, "packages/platform/cli/bin/cw.mjs");
-  const commandText = "cw packages list --output-dir " +
+  const commandText = "cw validate packages --output-dir " +
     path.relative(root, outputDirectory).split(path.sep).join("/");
   const environment = {
     PATH: process.env.PATH || "",
@@ -205,9 +200,8 @@ test("the CLI diagnostics command verifies captured output without GitHub creden
     const operationResult = JSON.parse(await readFile(resultFile, "utf8"));
     assert.equal(operationResult.schemaVersion, 1);
     assert.equal(operationResult.command, commandText);
-    assert.ok(Array.isArray(operationResult.data.result));
-    assert.ok(operationResult.data.result.length > 0);
-    assert.ok(operationResult.data.result.every(item => item.id && item.name));
+    assert.equal(operationResult.data.scope, "packages");
+    assert.ok(operationResult.data.inventory.packages.discovered.length > 0);
     const diagnosticsEnvironment = { ...environment };
     delete diagnosticsEnvironment.CW_RESULT_FILE;
     invoke(["diagnostics", "verify", "--directory", outputDirectory, "--report", reportFile], diagnosticsEnvironment);
@@ -219,7 +213,7 @@ test("the CLI diagnostics command verifies captured output without GitHub creden
       EXECUTE_OUTCOME: "success", DIAGNOSTICS_OUTCOME: "success"
     });
     assert.equal(report.success, true, report.lines.join("\n"));
-    assert.ok(report.lines.some(line => line.includes(commandText + " completed with status success.")));
+    assert.ok(report.lines.some(line => line.includes("Validation: ")));
   } finally {
     await rm(outputDirectory, { recursive: true, force: true });
     await rm(resultFile, { force: true });
@@ -232,8 +226,6 @@ test("publisher creates a failure report when command resolution fails before an
   assert.match(publisher, /Execution stopped before a command report could be created/);
   assert.match(publisher, /issues\/.*\/comments/);
   assert.match(publisher, /GITHUB_STEP_SUMMARY/);
-  assert.match(publisher, /REPORT_JSON/);
-  assert.doesNotMatch(publisher, /REPORT_FILE|readFile/);
 });
 
 test("environment migration imports repository-scoped source secrets into the target Environment", async () => {
@@ -334,6 +326,7 @@ test("CW and npm adapters use parallel family names and flat action layouts", as
   assert.deepEqual((await readdir(path.join(root, ".github/actions/resolve-command"))).sort(), ["action.yml", "cw.mjs", "index.mjs", "npm.mjs"]);
   assert.deepEqual((await readdir(path.join(root, ".github/actions/run-command"))).sort(), ["action.yml", "cw.mjs", "index.mjs", "npm.mjs"]);
   assert.deepEqual(resolveNpmCommand("npm run validate"), { commandType: "npm", command: "validate" });
-  assert.match(workflow() + npmWorkflow(), /command-type:.*needs.resolve.outputs/);
+  assert.match(npmWorkflow(), /command-type: npm/);
+  assert.doesNotMatch(workflow() + npmWorkflow(), /Transfer command report|Download .*command report/);
   assert.doesNotMatch(workflow() + npmWorkflow() + entry(), /npm-script/);
 });

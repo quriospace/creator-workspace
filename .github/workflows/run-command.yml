@@ -76,6 +76,7 @@ jobs:
         with:
           node-version: 22
       - name: Publish CW command result
+        if: always()
         uses: quriospace/creator-workspace/.github/actions/publish-report@main
         with:
           report-json: ${{ needs.cw-comment.outputs['report-json'] }}
@@ -95,6 +96,7 @@ jobs:
         with:
           node-version: 22
       - name: Publish npm command result
+        if: always()
         uses: quriospace/creator-workspace/.github/actions/publish-report@main
         with:
           report-json: ${{ needs.npm-comment.outputs['report-json'] }}

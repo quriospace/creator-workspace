@@ -14,6 +14,8 @@ Every event has:
 - `source`: package or subsystem that produced it.
 - `operationId`: operation correlation identifier when applicable.
 - `correlationId`: defaults to `operationId`, and may link related work.
+- `taskId`: optional task that produced the event.
+- `parentTaskId`: optional immediate parent task; full ancestry is reconstructed by walking task IDs.
 - `timestamp`: ISO-8601 timestamp.
 - `data`: immutable domain payload.
 
@@ -25,7 +27,8 @@ Event creation clones caller-owned payload data before recursively freezing the 
 - **Consumers** decide whether to render, persist, forward, aggregate or ignore events.
 - **CLI** is a presentation consumer. Human-readable and JSON-lines output are implemented at the CLI boundary.
 - **Operation journal** remains durable history, distinct from the live event channel. It can be implemented as an event consumer without becoming the event transport.
-- **Orchestration** coordinates workflows and forwards the same bus to the underlying operation packages.
+- **Orchestration** creates child task scopes, coordinates workflows and publishes task lifecycle/output events.
+- **Observability** is the sole consumer responsible for capture, redaction, persistence, task ancestry reconstruction and aggregate run results.
 
 Event payloads must not contain credentials, tokens, secret values or provider-private configuration. Use safe diagnostics and stable identifiers. Do not publish large result objects; publish the relevant status and identifiers instead.
 
@@ -40,4 +43,4 @@ Consumers should tolerate unknown event types so packages can add domain events 
 
 `@creator-workspace/platform-observability` is an optional consumer package layered over this contract. It creates a run-scoped event bus, persists the ordered event stream, captures command and operation stdout/stderr, writes structured results and explicitly supplied artifacts, and finalizes a run manifest.
 
-Producers remain unchanged: they publish through the platform event bus and do not write files. The package defaults to a workspace-local filesystem store and accepts a pluggable store implementing `writeFile(relativePath, content, { append })`. Storage failures are isolated from event producers and reported in the run manager's `storageErrors`; they are not silently treated as successful capture. When output capture is enabled, CLI finalization and close fail the command if any required write fails. The run manifest records the storage errors when it can still be persisted. The CLI enables capture only when `--output-dir` or `CW_OUTPUT_DIR` is supplied.
+Producers remain unchanged: they publish through the platform event bus and do not write files. The package defaults to a workspace-local filesystem store and accepts a pluggable store implementing `writeFile(relativePath, content, { append })`. Storage failures are isolated from event producers and reported in the run manager's `storageErrors`; they are not silently treated as successful capture. When output capture is enabled, CLI finalization and close fail the command if any required write fails. The run manifest records the storage errors when it can still be persisted. CLI commands capture to `.output` by default. Child CLI processes attach to the owning run ID/path and append to its single event stream; only the owning manager finalizes the manifest. The manifest reconstructs task ancestry and aggregates operation statuses. Output events retain a bounded event preview while the shared stdout/stderr logs retain the redacted output stream.

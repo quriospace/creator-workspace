@@ -117,7 +117,7 @@ jobs:
         id: command
         uses: quriospace/creator-workspace/.github/actions/run-command@main
         with:
-          command-type: ${{ needs.resolve.outputs['command-type'] }}
+          command-type: cw
           command: ${{ needs.resolve.outputs.command }}
           working-directory: ${{ steps.workspaces.outputs.primary }}
           cli-path: ${{ github.workspace }}/${{ steps.workspaces.outputs.platform }}/packages/platform/cli/bin/cw.mjs
@@ -163,3 +163,4 @@ jobs:
           prepare-outcome: ${{ steps.command.outputs['prepare-outcome'] }}
           execute-outcome: ${{ steps.command.outputs['execute-outcome'] }}
           diagnostics-outcome: ${{ steps.command.outputs['diagnostics-outcome'] }}
+
