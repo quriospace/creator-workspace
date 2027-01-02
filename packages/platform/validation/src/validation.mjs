@@ -450,11 +450,7 @@ export async function runValidation({
     ? [...new Set(plan.checks
       .filter(check => check.scope === "apps" && check.checkId !== "app-discovery")
       .map(check => check.ownerId))]
-    : packageId
-      ? [packageId]
-      : [...new Set([...owners.entries()]
-        .filter(([key]) => key.startsWith(plan.workspaces[0]?.id + ":" + scope + ":"))
-        .map(([, owner]) => owner.id))];
+    : [...new Set(plan.inventory.packages.filter(item => item.selected).map(item => item.id))];
   return {
     scope,
     phase,

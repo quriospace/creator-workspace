@@ -23,15 +23,10 @@ async function fixture() {
   await writeFile(path.join(run, "events.jsonl"), JSON.stringify({ type: "command.completed" }) + "\n");
   await writeFile(path.join(run, "tasks", taskSegment, "task.json"), JSON.stringify({ taskId, status: "success" }));
   await writeFile(path.join(run, "tasks", taskSegment, "stdout.log"), "finished");
-  const workspace = path.join(root, ".output", "workspace-runs", "test-run-1");
-  await mkdir(workspace, { recursive: true });
-  await writeFile(path.join(workspace, "summary.json"), JSON.stringify({
-    name: "validate", status: "success", steps: [], observabilityRuns: ["runs/" + runId]
-  }));
-  return { root, run, runId, taskSegment };
+   return { root, run, runId, taskSegment };
 }
 
-test("serves the inspector and discovers both output layouts on loopback", async () => {
+test("serves the inspector and discovers CLI runs on loopback", async () => {
   const { root, runId, taskSegment } = await fixture();
   const viewer = await startObservabilityViewer({ workspaceRoot: root, port: 0 });
   try {
@@ -45,13 +40,11 @@ test("serves the inspector and discovers both output layouts on loopback", async
     const listing = await fetch(viewer.url + "api/runs").then(response => response.json());
     assert.equal(listing.runs.length, 1);
     assert.equal(listing.runs[0].id, runId);
-    assert.equal(listing.workspaceRuns.length, 1);
-    const detail = await fetch(viewer.url + "api/runs/" + encodeURIComponent(runId)).then(response => response.json());
+     const detail = await fetch(viewer.url + "api/runs/" + encodeURIComponent(runId)).then(response => response.json());
     assert.equal(detail.events[0].type, "command.completed");
     assert.equal(detail.files["tasks/" + taskSegment + "/stdout.log"], "finished");
     assert.equal(detail.files["result.json"], JSON.stringify({ status: "success" }));
-    const summary = await fetch(viewer.url + "api/workspace-runs/test-run-1").then(response => response.json());
-    assert.equal(summary.name, "validate");
+    assert.equal(pageHtml.includes("Workspace runs"), false);
   } finally {
     await viewer.close();
     await rm(root, { recursive: true, force: true });

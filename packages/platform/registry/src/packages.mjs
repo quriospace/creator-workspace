@@ -44,23 +44,31 @@ export async function discoverPackages({ workspaceRoot = process.cwd() } = {}) {
   return Object.freeze(packages);
 }
 
-/** Select all ordinary packages or one exact package by npm ID. */
+function packageMatchesSelector(record, selector) {
+  return record.id === selector || record.id.split("/").at(-1) === selector;
+}
+
+function resolvePackageRecord(available, selector) {
+  const matches = available.filter(record => record.entityType === "package" && packageMatchesSelector(record, selector));
+  if (matches.length > 1) {
+    throw new Error("Package selector " + selector + " is ambiguous; use its full npm package name.");
+  }
+  if (!matches.length) throw new Error("No Creator Workspace package matches --package " + selector + ".");
+  return matches[0];
+}
+
+/** Select all ordinary packages or one package by npm name or unscoped name. */
 export function selectPackages(packages, { packageId } = {}) {
   const available = packages.filter(record => record.entityType === "package");
   if (!packageId) return Object.freeze([...available].sort((a, b) => a.relative.localeCompare(b.relative)));
-  const target = available.find(record => record.id === packageId);
-  if (!target) throw new Error("Unknown package ID: " + packageId);
-  return Object.freeze([target]);
+  return Object.freeze([resolvePackageRecord(available, packageId)]);
 }
 
-
-/** Resolve exactly one ordinary package by its npm package ID. */
+/** Resolve exactly one ordinary package by npm name or unscoped name. */
 export async function resolvePackage({ workspaceRoot = process.cwd(), selector, packages } = {}) {
   if (typeof selector !== "string" || !selector.trim()) {
     throw new TypeError("Package resolution requires a non-empty --package selector.");
   }
   const available = packages || await discoverPackages({ workspaceRoot });
-  const match = available.find(record => record.entityType === "package" && record.id === selector);
-  if (!match) throw new Error("No Creator Workspace package matches --package " + selector + ".");
-  return match;
+  return resolvePackageRecord(available, selector);
 }

@@ -1,6 +1,6 @@
 # Observability viewer
 
-Local, read-only developer UI for Creator Workspace output. The viewer presents both CLI run artifacts under `.output/runs/` and root runner summaries under `.output/workspace-runs/`, including links from workspace steps to their CLI runs.
+Local, read-only developer UI for Creator Workspace CLI run artifacts under `.output/runs/`.
 
 ## Usage
 

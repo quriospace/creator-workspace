@@ -54,13 +54,7 @@ export async function startObservabilityViewer({
         send(response, run ? 200 : 404, run || { error: "Run not found." });
         return;
       }
-      const workspaceMatch = url.pathname.match(/^\/api\/workspace-runs\/([^/]+)$/);
-      if (workspaceMatch) {
-        const summary = await reader.readWorkspaceRun(decodeURIComponent(workspaceMatch[1]));
-        send(response, summary ? 200 : 404, summary || { error: "Workspace run not found." });
-        return;
-      }
-      send(response, 404, { error: "Not found." });
+       send(response, 404, { error: "Not found." });
     } catch (error) {
       send(response, 400, { error: error?.message || "Request failed." });
     }

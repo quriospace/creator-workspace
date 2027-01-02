@@ -119,24 +119,6 @@ function parseEvents(content) {
   });
 }
 
-async function readWorkspaceSummary(outputRoot, id) {
-  if (!SAFE_ID.test(id) || id === "." || id === "..") return null;
-  const directory = path.join(outputRoot, "workspace-runs", id);
-  try {
-    const directoryStat = await lstat(directory);
-    if (directoryStat.isSymbolicLink() || !directoryStat.isDirectory()) {
-      throw new Error("Workspace run must be a regular directory.");
-    }
-  } catch (error) {
-    if (error?.code === "ENOENT") return null;
-    throw error;
-  }
-  const summaryFile = path.join(directory, "summary.json");
-  const stat = await regularFile(summaryFile);
-  if (!stat) return null;
-  return readJson(summaryFile);
-}
-
 async function listRuns(outputRoot) {
   const runIds = await directoryEntries(path.join(outputRoot, "runs"));
   const runs = [];
@@ -156,22 +138,7 @@ async function listRuns(outputRoot) {
     });
   }
 
-  const workspaceIds = await directoryEntries(path.join(outputRoot, "workspace-runs"));
-  const workspaceRuns = [];
-  for (const id of workspaceIds) {
-    const summary = await readWorkspaceSummary(outputRoot, id);
-    if (!summary) continue;
-    workspaceRuns.push({
-      id,
-      name: summary.name || id,
-      status: summary.status || "unknown",
-      startedAt: summary.startedAt || null,
-      completedAt: summary.completedAt || null,
-      stepCount: Array.isArray(summary.steps) ? summary.steps.length : 0,
-      observabilityRuns: Array.isArray(summary.observabilityRuns) ? summary.observabilityRuns : []
-    });
-  }
-  return { runs, workspaceRuns };
+  return { runs };
 }
 
 async function readRun(outputRoot, id) {
@@ -233,7 +200,6 @@ export async function createObservabilityReader({ workspaceRoot = process.cwd(),
   const outputRoot = await assertDirectoryTree(workspaceRoot, outputDirectory);
   return Object.freeze({
     listRuns: () => listRuns(outputRoot),
-    readRun: id => readRun(outputRoot, id),
-    readWorkspaceRun: id => readWorkspaceSummary(outputRoot, id)
+    readRun: id => readRun(outputRoot, id)
   });
 }

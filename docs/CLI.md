@@ -37,19 +37,19 @@ Command-specific options are:
 ```text
 cw inspect [--output-dir <path>] [--port <port>]
 cw apps list [--json]
-cw apps resolve --app <id-or-path> [--require-migrations] [--json]
+cw apps resolve --app <app-id|npm-package-name|path> [--require-migrations] [--json]
 
 cw packages list [--json]
-cw packages resolve --package <package-id> [--json]
+cw packages resolve --package <package-name|unscoped-name> [--json]
 
 cw workspaces list [--json]
 cw workspaces resolve --workspace <workspace-id> [--json]
 cw workspaces prepare
 cw clean
 
-cw validate packages [--package <package-id>] [--workspace <workspace-id>]
+cw validate packages [--package <package-name|unscoped-name>] [--workspace <workspace-id>]
   [--tag <tag[,tag...]>] [--all] [--json]
-cw validate apps [--app <app-id-or-path>] [--workspace <workspace-id>]
+cw validate apps [--app <app-id|npm-package-name|path>] [--workspace <workspace-id>]
   [--tag <tag[,tag...]>] [--all] [--json]
 cw validate workspaces [--workspace <workspace-id>]
   [--tag <tag[,tag...]>] [--all] [--json] [--raw-output]
@@ -140,16 +140,18 @@ Each registry domain supports `list` and `resolve` commands. List commands show 
 ```sh
 cw apps list
 cw apps resolve --app idea-garden
+cw apps resolve --app @creator-workspace/app-idea-garden
 
 cw packages list
 cw packages resolve --package @creator-workspace/platform-registry
+cw packages resolve --package platform-observability
 
 cw workspaces list
 cw workspaces resolve --workspace creator-workspace-kit
 cw workspaces prepare
 ```
 
-Application selectors can be IDs or paths relative to a registered workspace. Duplicate application IDs across registered workspaces are rejected. Package selectors use the npm package name. Workspace selectors accept the workspace package name, directory name or registered relative path.
+Application selectors accept the application ID, its npm package name, or a path relative to a registered workspace. Duplicate application IDs across registered workspaces are rejected. Package selectors accept the full npm package name or its unscoped final segment when that short name is unique. Use the full npm name to disambiguate collisions. Workspace selectors accept the workspace package name, directory name or registered relative path.
 
 ## Registering additional workspaces
 

@@ -9,17 +9,17 @@
 </style>
 </head>
 <body>
-<header><div><h1>Creator Workspace Inspector</h1><p>Local, read-only view of workspace and CLI runs.</p></div><div class="toolbar"><span id="updated" class="meta">Connecting…</span><button class="refresh" id="refresh">Refresh</button></div></header>
-<div class="layout"><aside><div class="section-title">Workspace runs</div><div id="workspace-runs" class="muted">Loading…</div><div class="section-title">CLI runs</div><div id="runs" class="muted">Loading…</div></aside><main id="detail"><div class="empty">Select a run to inspect its manifest, event timeline and captured logs.</div></main></div>
+<header><div><h1>Creator Workspace Inspector</h1><p>Local, read-only view of CLI runs.</p></div><div class="toolbar"><span id="updated" class="meta">Connecting…</span><button class="refresh" id="refresh">Refresh</button></div></header>
+<div class="layout"><aside><div class="section-title">CLI runs</div><div id="runs" class="muted">Loading…</div></aside><main id="detail"><div class="empty">Select a run to inspect its manifest, event timeline and captured logs.</div></main></div>
 <script>
 (() => {
- const $=selector=>document.querySelector(selector),runsEl=$("#runs"),workspaceEl=$("#workspace-runs"),detail=$("#detail"),updated=$("#updated");
+ const $=selector=>document.querySelector(selector),runsEl=$("#runs"),detail=$("#detail"),updated=$("#updated");
  let selected=null,cache=null;
  const el=(tag,cls,text)=>{const node=document.createElement(tag);if(cls)node.className=cls;if(text!==undefined)node.textContent=String(text??"");return node};
  const status=(value)=>{const node=el("span","status "+String(value||"unknown"),String(value||"unknown"));return node};
  async function api(path){const response=await fetch(path,{cache:"no-store"});if(!response.ok)throw new Error("Request failed ("+response.status+")");return response.json()}
- function runButton(parent,item,type){const button=el("button","item"+(selected?.type===type&&selected.id===item.id?" active":""),undefined);button.type="button";const title=el("strong","",type==="workspace"?item.name:item.command);button.append(title,el("div","meta",item.id));button.append(status(item.status));button.addEventListener("click",()=>selectRun(type,item.id));parent.append(button)}
- async function refresh(){try{cache=await api("/api/runs");runsEl.replaceChildren();workspaceEl.replaceChildren();if(!cache.runs.length)runsEl.append(el("div","empty","No CLI runs found."));else cache.runs.forEach(item=>runButton(runsEl,item,"run"));if(!cache.workspaceRuns.length)workspaceEl.append(el("div","empty","No workspace summaries found."));else cache.workspaceRuns.forEach(item=>runButton(workspaceEl,item,"workspace"));updated.textContent="Updated "+new Date().toLocaleTimeString();if(selected)await selectRun(selected.type,selected.id,false)}catch(error){updated.textContent=error.message}}
+ function runButton(item){const button=el("button","item"+(selected?.id===item.id?" active":""),undefined);button.type="button";button.append(el("strong","",item.command),el("div","meta",item.id),status(item.status));button.addEventListener("click",()=>selectRun(item.id));runsEl.append(button)}
+ async function refresh(){try{cache=await api("/api/runs");runsEl.replaceChildren();if(!cache.runs.length)runsEl.append(el("div","empty","No CLI runs found."));else cache.runs.forEach(runButton);updated.textContent="Updated "+new Date().toLocaleTimeString();if(selected)await selectRun(selected.id,false)}catch(error){updated.textContent=error.message}}
  function stat(label,value){const card=el("div","stat");card.append(el("label","",label),el("strong","",value??"—"));return card}
  function panel(title,body){const wrapper=el("section","panel");wrapper.append(el("h3","",title));const content=el("div","panel-body");content.append(body);wrapper.append(content);return wrapper}
  function renderRun(run){
@@ -65,7 +65,7 @@
   if(artifacts.length){const body=el("div","");artifacts.forEach(([name,content])=>{const d=el("details","");d.append(el("summary","",name),el("pre","",content));body.append(d)});detail.append(panel("Artifacts ("+artifacts.length+")",body))}
   if(manifest.schemaVersion===1){for(const [name,content] of Object.entries(run.files||{})){if(name==="command/stdout.log"||name==="command/stderr.log"||name==="command/result.json"){const d=el("details","");d.append(el("summary","",name),el("pre","",content));detail.append(panel(name,d))}}}
 }
- async function selectRun(type,id,updateSelection=true){if(updateSelection)selected={type,id};try{if(type==="run"){const run=await api("/api/runs/"+encodeURIComponent(id));renderRun(run)}else{const summary=await api("/api/workspace-runs/"+encodeURIComponent(id));detail.replaceChildren();detail.append(el("h2","",summary.name||id),el("div","meta",id));const grid=el("div","grid");grid.append(stat("Status",summary.status),stat("Started",summary.startedAt),stat("Completed",summary.completedAt),stat("Steps",(summary.steps||[]).length));detail.append(grid);(summary.steps||[]).forEach((step,index)=>{const block=el("div","");block.append(el("strong","",String(index+1)+". "+step.label+" — "+step.status),el("div","meta",step.command?.join(" ")||""));if(step.diagnostic)block.append(el("pre","",step.diagnostic));if(step.failureTail)block.append(el("pre","",step.failureTail));detail.append(panel(step.label||"Step",block))});const links=(summary.observabilityRuns||[]).map(value=>String(value).match(/runs\/([^/]+)$/)?.[1]).filter(Boolean);if(links.length){const block=el("div","");links.forEach(runId=>{const button=el("button","refresh","Open CLI run "+runId);button.addEventListener("click",()=>selectRun("run",runId));block.append(button)});detail.append(panel("Linked CLI runs",block))}}}catch(error){detail.replaceChildren(el("div","empty",error.message))}}
+ async function selectRun(id,updateSelection=true){if(updateSelection)selected={id};try{const run=await api("/api/runs/"+encodeURIComponent(id));renderRun(run)}catch(error){detail.replaceChildren(el("div","empty",error.message))}}
  $("#refresh").addEventListener("click",refresh);refresh();
 })();
 </script>

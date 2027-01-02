@@ -245,6 +245,18 @@ test("package validation automatically discovers scripts.test without opt-in met
       scope: "packages", workspaceRoot: root, packageId: "@fixture/without-test"
     });
     assert.deepEqual(emptyPlan.checks, []);
+    const shortNamePlan = await createValidationPlan({
+      scope: "packages", workspaceRoot: root, packageId: "with-test"
+    });
+    assert.deepEqual(shortNamePlan.inventory.packages.filter(item => item.selected).map(item => item.id), [
+      "@fixture/with-test"
+    ]);
+    const shortNameResult = await runValidation({
+      scope: "packages", workspaceRoot: root, packageId: "with-test",
+      environment: { PATH: "/safe/bin", HOME: "/safe/home" },
+      runner: () => ({ status: 0, stdout: "", stderr: "" })
+    });
+    assert.deepEqual(shortNameResult.selected, ["@fixture/with-test"]);
   } finally {
     await rm(root, { recursive: true, force: true });
   }
