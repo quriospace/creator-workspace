@@ -5,6 +5,7 @@ import path from "node:path";
 import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { planWorkspaceMaterialization } from "@creator-workspace/platform-registry";
 import { materializeWorkspaceGraph } from "../src/prepare.mjs";
+import { cleanApplicationArtifacts } from "../src/clean.mjs";
 
 async function workspace(root, name, workspaces = []) {
   await mkdir(root, { recursive: true });
@@ -134,4 +135,26 @@ test("rejects pre-existing remote targets unless the platform explicitly trusts 
     });
     assert.equal(plan.workspaces[0].action, "existing");
   } finally { await rm(boundary, { recursive: true, force: true }); }
+});
+
+test("cleans generated app artifacts without removing source files", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "cw-workspace-clean-"));
+  const appRoot = path.join(root, "packages", "apps", "example");
+  try {
+    await mkdir(path.join(appRoot, "src"), { recursive: true });
+    await writeFile(path.join(appRoot, "package.json"), "{}");
+    await writeFile(path.join(appRoot, "src", "index.mjs"), "source");
+    for (const directory of ["dist", ".wrangler", ".creator-workspace"]) {
+      await mkdir(path.join(appRoot, directory), { recursive: true });
+      await writeFile(path.join(appRoot, directory, "generated.txt"), "generated");
+    }
+
+    const removed = await cleanApplicationArtifacts(root);
+    assert.equal(removed.length, 3);
+    assert.deepEqual((await readdir(appRoot)).sort(), ["package.json", "src"]);
+    assert.equal(await readFile(path.join(appRoot, "src", "index.mjs"), "utf8"), "source");
+    assert.deepEqual(await cleanApplicationArtifacts(root), []);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });

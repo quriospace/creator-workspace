@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -90,3 +91,57 @@ test("shared runner delegates CW commands to the platform CLI with the complete 
   }
 });
 
+
+test("npm adapter writes a failure envelope and reports the exit code to GitHub", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "cw-command-runner-"));
+  const resultFile = path.join(root, ".output", "result.json");
+  const outputFile = path.join(root, "github-output");
+  try {
+    await writeFile(path.join(root, "package.json"), JSON.stringify({
+      scripts: { validate: "node validate.mjs" }
+    }));
+    const result = await runCommand({
+      commandType: "npm",
+      command: "validate",
+      cwd: root,
+      resultFile,
+      environment: { GITHUB_OUTPUT: outputFile },
+      execute: () => ({ status: 7, signal: null })
+    });
+    assert.equal(result.success, false);
+    assert.equal(result.exitCode, 7);
+    assert.equal(JSON.parse(await readFile(resultFile, "utf8")).status, "failure");
+    assert.match(await readFile(outputFile, "utf8"), /execute-outcome=failure/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("npm adapter preserves validation counts and deployment URLs in its result envelope", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "cw-command-runner-"));
+  const resultFile = path.join(root, ".output", "result.json");
+  try {
+    await writeFile(path.join(root, "package.json"), JSON.stringify({
+      scripts: { deploy: "node deploy.mjs" }
+    }));
+    const result = await runCommand({
+      commandType: "npm",
+      command: "deploy",
+      cwd: root,
+      resultFile,
+      execute(command, args, options) {
+        writeFileSync(options.env.CW_RESULT_FILE, JSON.stringify({
+          status: "success",
+          counts: { passed: 3, failed: 0, blocked: 1, skipped: 2 },
+          deployment: { url: "https://example.workers.dev" }
+        }));
+        return { status: 0, signal: null };
+      }
+    });
+    assert.equal(result.success, true);
+    assert.ok(result.summary.includes("Validation: 3 passed, 0 failed, 1 blocked, 2 skipped."));
+    assert.ok(result.summary.includes("Deployment URL: https://example.workers.dev/"));
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

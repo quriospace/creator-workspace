@@ -13,8 +13,7 @@
     "npm": ">=10.0.0"
   },
   "scripts": {
-    "clean": "node scripts/clean.mjs",
-    "command": "node scripts/npm-runner.mjs",
+    "clean": "npm run cw -- clean",
     "cw": "node node_modules/@creator-workspace/platform-cli/bin/cw.mjs",
     "deploy:idea-garden": "npm run cw -- workflow deploy --app idea-garden --profile preview --env-file-if-present .env.preview --output-dir .output",
     "deploy:idea-garden:dry-run": "npm run deploy:idea-garden -- --dry-run",

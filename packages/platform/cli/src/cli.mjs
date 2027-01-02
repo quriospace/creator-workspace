@@ -2,6 +2,7 @@
 const GLOBAL_VALUE_OPTIONS = new Set(["env-file", "env-file-if-present", "output-dir", "result-file"]);
 
 const COMMANDS = Object.freeze({
+  clean: { flags: [], values: [] },
   apps: {
     modes: {
       list: { flags: ["json"], values: [] },

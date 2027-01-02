@@ -12,6 +12,7 @@ import { runApplicationsCommand } from "./commands/applications.mjs";
 import { runPackagesCommand } from "./commands/packages.mjs";
 import { runDiagnosticsCommand } from "./commands/diagnostics.mjs";
 import { runWorkspacesCommand } from "./commands/workspaces.mjs";
+import { runCleanCommand } from "./commands/clean.mjs";
 import { runOperationCommand } from "./commands/operations.mjs";
 import {
   output, outputValidationSummary, relative, safeMessage, writeResult, renderPlatformEvent
@@ -255,6 +256,10 @@ export async function runCli(
     const environment = await commandEnvironment(parsed, cwd, baseEnvironment);
     resultFile = parsed.options["result-file"] || environment.CW_RESULT_FILE;
     if (resultFile && !parsed.options["result-file"]) parsed = { ...parsed, options: { ...parsed.options, "result-file": resultFile } };
+    if (parsed.command === "clean") {
+      await runCleanCommand({ workspaceRoot: cwd });
+      return;
+    }
     if (parsed.command === "diagnostics") {
       const result = await runDiagnosticsCommand({ options: parsed.options });
       await writeResult(resultFile, result, cwd);

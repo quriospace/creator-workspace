@@ -39,6 +39,10 @@ test("thin executable delegates to an importable CLI entrypoint", () => {
   assert.equal(typeof runCli, "function");
 });
 
+test("clean is a platform CLI command", () => {
+  assert.deepEqual(parseArguments(["clean"]), { command: "clean", mode: undefined, options: {} });
+});
+
 test("diagnostics verification is available as a platform CLI command", () => {
   assert.deepEqual(parseArguments(["diagnostics", "verify", "--directory", ".output", "--report", "/tmp/report.json"]), {
     command: "diagnostics", mode: "verify", options: { directory: ".output", report: "/tmp/report.json" }
@@ -598,5 +602,23 @@ test("command preparation does not load environment files", async () => {
   } finally {
     process.exitCode = previous;
     await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("cw clean delegates generated-artifact cleanup to platform workspaces", async () => {
+  const workspaceRoot = await mkdtemp(path.join(tmpdir(), "cw-cli-clean-"));
+  try {
+    const appRoot = path.join(workspaceRoot, "packages", "apps", "example");
+    await mkdir(path.join(appRoot, "dist"), { recursive: true });
+    await writeFile(path.join(appRoot, "dist", "index.html"), "generated");
+    await mkdir(path.join(workspaceRoot, ".output", "runs", "run-1"), { recursive: true });
+    await writeFile(path.join(workspaceRoot, ".output", "runs", "run-1", "manifest.json"), "{}");
+    const previous = process.exitCode;
+    await runCli(["clean"], { cwd: workspaceRoot, environment: {} });
+    assert.equal(process.exitCode, previous);
+    await assert.rejects(readFile(path.join(appRoot, "dist", "index.html")), { code: "ENOENT" });
+    await assert.rejects(readFile(path.join(workspaceRoot, ".output", "runs", "run-1", "manifest.json")), { code: "ENOENT" });
+  } finally {
+    await rm(workspaceRoot, { recursive: true, force: true });
   }
 });
