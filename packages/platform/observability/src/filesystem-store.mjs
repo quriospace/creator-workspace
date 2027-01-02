@@ -1,6 +1,6 @@
 import path from "node:path";
 import { constants } from "node:fs";
-import { lstat, mkdir, open, realpath } from "node:fs/promises";
+import { lstat, mkdir, open, readFile, realpath } from "node:fs/promises";
 
 function safeSegments(value, label) {
   if (typeof value !== "string" || !value.trim() || path.isAbsolute(value) || path.win32.isAbsolute(value)) {
@@ -51,6 +51,17 @@ export async function createFilesystemOutputStore({
 
   return Object.freeze({
     root,
+    async readFile(relativePath) {
+      const segments = safeSegments(relativePath, "Output file");
+      const filename = segments.pop();
+      const directory = await ensureDirectory(root, segments);
+      const target = path.join(directory, filename);
+      const stat = await lstat(target);
+      if (stat.isSymbolicLink() || !stat.isFile()) {
+        throw new Error("Output files must not be symbolic links or non-file entries.");
+      }
+      return readFile(target, "utf8");
+    },
     async writeFile(relativePath, content, { append = false } = {}) {
       const segments = safeSegments(relativePath, "Output file");
       const filename = segments.pop();

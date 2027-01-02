@@ -83,6 +83,11 @@ export async function runApplicationWorkflow({
   try {
     for (const name of plan) {
       const operationId = randomUUID();
+      const task = typeof events?.child === "function"
+        ? events.child({ source: "platform-orchestration" })
+        : null;
+      await task?.start({ name, workflow, stage, applicationId: application.application.id });
+      const operationEvents = task?.events || events;
       const options = {
         applicationDirectory: application.root,
         applicationId: application.application.id,
@@ -92,10 +97,10 @@ export async function runApplicationWorkflow({
         environment: operationEnvironment,
         sourceCommit,
         operationId,
-        events,
+        events: operationEvents,
         ...(name === "deploy" ? { dryRun: Boolean(dryRun) } : {}),
       };
-      await publishPlatformEvent(events, { type: "workflow.operation.started", source: "platform-orchestration", operationId, data: { workflow, stage, operation: name, applicationId: application.application.id } });
+      await publishPlatformEvent(operationEvents, { type: "workflow.operation.started", source: "platform-orchestration", operationId, data: { workflow, stage, operation: name, applicationId: application.application.id } });
       await onEvent?.({ phase: "started", application, workflow, stage, operation: name, operationId, sourceCommit });
       try {
         const execute = operationHandlers[name];
@@ -103,12 +108,14 @@ export async function runApplicationWorkflow({
         const result = await execute(options);
         if (result?.status === "failure") throw new Error(name + " validation stage failed.");
         if (name === "deploy") applyDeploymentUrl(operationEnvironment, application, result);
-        await publishPlatformEvent(events, { type: "workflow.operation.completed", source: "platform-orchestration", operationId, data: { workflow, stage, operation: name, applicationId: application.application.id, status: result.status } });
+        await publishPlatformEvent(operationEvents, { type: "workflow.operation.completed", source: "platform-orchestration", operationId, data: { workflow, stage, operation: name, applicationId: application.application.id, status: result.status } });
         await onEvent?.({ phase: "completed", application, workflow, stage, operation: name, operationId, result, sourceCommit });
+        await task?.complete({ operation: name, operationId, status: result.status || "success" });
         results.push(Object.freeze({ operation: name, operationId, result }));
       } catch (error) {
-        await publishFailureEvent(events, { type: "workflow.operation.failed", source: "platform-orchestration", operationId, data: { workflow, stage, operation: name, applicationId: application.application.id, message: error?.message || String(error) } });
+        await publishFailureEvent(operationEvents, { type: "workflow.operation.failed", source: "platform-orchestration", operationId, data: { workflow, stage, operation: name, applicationId: application.application.id, message: error?.message || String(error) } });
         try { await onEvent?.({ phase: "failed", application, workflow, stage, operation: name, operationId, error, sourceCommit }); } catch {}
+        try { await task?.fail(error, { operation: name, operationId }); } catch {}
         throw error;
       }
     }
