@@ -20,7 +20,7 @@ async function listRegularFiles(directory, prefix = "") {
  * Verify a downloaded or locally captured diagnostics directory and calculate
  * a deterministic SHA-256 inventory over every regular file.
  */
-export async function verifyDiagnostics(directory) {
+export async function verifyDiagnostics(directory, { allowActiveRunId } = {}) {
   const rootStat = await lstat(directory);
   if (rootStat.isSymbolicLink() || !rootStat.isDirectory()) {
     throw new Error("Diagnostics root must be a regular directory.");
@@ -34,6 +34,7 @@ export async function verifyDiagnostics(directory) {
 
   const entries = await readdir(runsDirectory, { withFileTypes: true });
   const runs = [];
+  let activeRunFound = !allowActiveRunId;
   for (const entry of entries) {
     if (entry.isSymbolicLink()) throw new Error("Diagnostics contain a symbolic link: runs/" + entry.name);
     if (entry.isDirectory()) runs.push(entry.name);
@@ -58,15 +59,20 @@ export async function verifyDiagnostics(directory) {
     } catch {
       throw new Error("Observability run " + name + " has an invalid manifest.");
     }
-    if (!Array.isArray(manifest.storageErrors) || manifest.storageErrors.length) {
+    const activeRun = name === allowActiveRunId;
+    if (activeRun) activeRunFound = true;
+    if (!activeRun && (!Array.isArray(manifest.storageErrors) || manifest.storageErrors.length)) {
       throw new Error("Observability run " + name + " reports storage errors or has no storageErrors inventory.");
     }
-    if (!Number.isInteger(manifest.eventCount) || manifest.eventCount < 1) {
+    if (!activeRun && (!Number.isInteger(manifest.eventCount) || manifest.eventCount < 1)) {
       throw new Error("Observability run " + name + " has no valid eventCount.");
+    }
+    if (activeRun && manifest.status !== "running") {
+      throw new Error("Allowed active observability run " + name + " is not running.");
     }
 
     const lines = (await readFile(path.join(run, "events.jsonl"), "utf8")).split("\n").filter(Boolean);
-    if (lines.length !== manifest.eventCount) {
+    if (!activeRun && lines.length !== manifest.eventCount) {
       throw new Error("Observability run " + name + " event stream is incomplete.");
     }
     const events = [];
@@ -77,19 +83,22 @@ export async function verifyDiagnostics(directory) {
         throw new Error("Observability run " + name + " has invalid event JSON on line " + (index + 1) + ".");
       }
     }
-    if (!["success", "failure", "cancelled"].includes(manifest.status)) {
-      throw new Error("Observability run " + name + " has no valid final status.");
-    }
-    const terminalEvents = events.filter(event =>
-      event.type === "command.completed" || event.type === "command.failed"
-    );
-    const expectedTerminalType = manifest.status === "success" ? "command.completed" : "command.failed";
-    if (terminalEvents.length !== 1 ||
-        terminalEvents[0].type !== expectedTerminalType ||
-        terminalEvents[0].data?.status !== manifest.status) {
-      throw new Error("Observability run " + name + " terminal event does not match its final manifest.");
+    if (!activeRun) {
+      if (!["success", "failure", "cancelled"].includes(manifest.status)) {
+        throw new Error("Observability run " + name + " has no valid final status.");
+      }
+      const terminalEvents = events.filter(event =>
+        event.type === "command.completed" || event.type === "command.failed"
+      );
+      const expectedTerminalType = manifest.status === "success" ? "command.completed" : "command.failed";
+      if (terminalEvents.length !== 1 ||
+          terminalEvents[0].type !== expectedTerminalType ||
+          terminalEvents[0].data?.status !== manifest.status) {
+        throw new Error("Observability run " + name + " terminal event does not match its final manifest.");
+      }
     }
   }
+  if (!activeRunFound) throw new Error("The requested active observability run was not found.");
 
   const files = await listRegularFiles(directory);
   if (!files.length) throw new Error("Diagnostics directory is empty.");

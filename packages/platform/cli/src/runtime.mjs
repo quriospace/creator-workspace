@@ -1,6 +1,5 @@
 import path from "node:path";
 import { writeFile } from "node:fs/promises";
-import { createPlatformRedactor } from "@creator-workspace/platform-observability";
 
 export function safeMessage(error) {
   return String(error instanceof Error ? error.message : error)
@@ -12,7 +11,7 @@ export function output(value, json = false) {
   process.stdout.write(JSON.stringify(value, null, json ? 0 : 2) + "\n");
 }
 
-export function outputValidationSummary(result, json = false, redactor = createPlatformRedactor()) {
+export function outputValidationSummary(result, json = false) {
   const summary = {
     scope: result.scope || "packages",
     phase: result.phase || "pre",
@@ -27,40 +26,31 @@ export function outputValidationSummary(result, json = false, redactor = createP
       "exitCode", "signal", "startedAt", "completedAt", "durationMs", "sourceCommit", "data"
     ].filter(key => item[key] !== undefined).map(key => [key, item[key]])))
   };
-  const safeSummary = redactor.value(summary);
-  if (json) return output(safeSummary, true);
+  if (json) return output(summary, true);
 
-  const counts = safeSummary.counts;
-  process.stdout.write(safeSummary.scope + " validation " + safeSummary.status + ": " +
+  const counts = summary.counts;
+  process.stdout.write(summary.scope + " validation " + summary.status + ": " +
     counts.passed + " passed, " + counts.failed + " failed, " +
     counts.blocked + " blocked, " + counts.skipped + " skipped.\n");
 
-  const inventory = safeSummary.inventory;
+  const inventory = summary.inventory;
   if (inventory) {
     const workspaces = inventory.workspaces || {};
     const packages = inventory.packages || {};
     const applications = inventory.applications || {};
     const checks = inventory.checks || {};
-    const inventoryCounts = [
-      (workspaces.discovered || []).length + " workspaces discovered",
-      ...(safeSummary.scope === "packages" || safeSummary.scope === "workspaces"
-        ? [(packages.discovered || []).length + " packages discovered"] : []),
-      ...(safeSummary.scope === "apps" || safeSummary.scope === "workspaces"
-        ? [(applications.discovered || []).length + " applications discovered"] : [])
-    ];
-    process.stdout.write("Inventory: " + inventoryCounts.join(", ") + ".\n");
+    process.stdout.write("Inventory: " +
+      (workspaces.discovered || []).length + " workspaces discovered, " +
+      (packages.discovered || []).length + " packages discovered, " +
+      (applications.discovered || []).length + " applications discovered.\n");
     for (const item of workspaces.selected || []) {
       process.stdout.write("  WORKSPACE " + item.id + " (" + item.path + ")\n");
     }
-    if (safeSummary.scope === "packages" || safeSummary.scope === "workspaces") {
-      for (const item of packages.selected || []) {
-        process.stdout.write("  PACKAGE " + item.id + " (" + item.path + ")\n");
-      }
+    for (const item of packages.selected || []) {
+      process.stdout.write("  PACKAGE " + item.id + " (" + item.path + ")\n");
     }
-    if (safeSummary.scope === "apps" || safeSummary.scope === "workspaces") {
-      for (const item of applications.selected || []) {
-        process.stdout.write("  APPLICATION " + item.id + " (" + item.path + ")\n");
-      }
+    for (const item of applications.selected || []) {
+      process.stdout.write("  APPLICATION " + item.id + " (" + item.path + ")\n");
     }
     for (const item of checks.planned || []) {
       const executor = item.executor || item.status || "unresolved";
@@ -75,7 +65,7 @@ export function outputValidationSummary(result, json = false, redactor = createP
       (checks.executed || []).length + " executed.\n");
   }
 
-  for (const item of safeSummary.results) {
+  for (const item of summary.results) {
     const marker = item.status === "passed" ? "PASS" :
       item.status === "failed" ? "FAIL" :
       item.status === "blocked" ? "BLOCKED" : "SKIP";
@@ -95,14 +85,18 @@ export function outputOperationSummary(result, json = false) {
     process.stdout.write((result.dryRun ? "DRY RUN " : "") +
       result.workflow + " workflow" + profile + ": " + result.status + "\n");
     const urls = new Set();
-    for (const item of result.results || []) {
-      const candidate = item?.result?.data?.deployment?.url || item?.result?.deployment?.url;
-      if (typeof candidate !== "string") continue;
-      try {
-        const url = new URL(candidate);
-        if (url.protocol === "https:" && !url.username && !url.password) urls.add(url.href);
-      } catch {}
+    function collectUrls(value, depth = 0) {
+      if (!value || typeof value !== "object" || depth > 8) return;
+      for (const [key, child] of Object.entries(value)) {
+        if (key === "url" && typeof child === "string") {
+          try {
+            const url = new URL(child);
+            if (url.protocol === "https:" && !url.username && !url.password) urls.add(url.href);
+          } catch {}
+        } else if (child && typeof child === "object") collectUrls(child, depth + 1);
+      }
     }
+    collectUrls(result);
     for (const item of result.results || []) {
       process.stdout.write("  " + (item.result?.status === "success" ? "PASS " : "FAIL ") + item.operation + "\n");
     }
@@ -131,10 +125,10 @@ export async function writeResult(file, result, cwd = process.cwd()) {
 }
 
 /** Render platform events at the CLI boundary; platform packages never own presentation. */
-export function renderPlatformEvent(event, json = false, redactor = createPlatformRedactor()) {
-  if (json) { process.stdout.write(JSON.stringify({ event: redactor.value(event) }) + "\n"); return; }
+export function renderPlatformEvent(event, json = false) {
+  if (json) { process.stdout.write(JSON.stringify({ event }) + "\n"); return; }
   if (event.type.endsWith(".output") && typeof event.data.chunk === "string") {
-    (event.data.stream === "stderr" ? process.stderr : process.stdout).write(redactor.text(event.data.chunk));
+    (event.data.stream === "stderr" ? process.stderr : process.stdout).write(event.data.chunk);
     return;
   }
   const details = event.data.packageId || event.data.applicationId || event.data.operation || event.data.workflow || "";

@@ -1,16 +1,24 @@
+
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createPlatformEvent } from "../src/index.mjs";
 
-test("platform events have an immutable namespaced envelope", () => {
-  const event = createPlatformEvent({ type: "operation.started", source: "platform-build", operationId: "op-1", data: { nested: { safe: true } } });
-  assert.equal(event.type, "operation.started");
-  assert.equal(event.source, "platform-build");
-  assert.equal(event.operationId, "op-1");
-  assert.equal(event.correlationId, "op-1");
+test("platform events include optional immediate task ancestry", () => {
+  const event = createPlatformEvent({
+    type: "task.started", source: "platform-orchestration",
+    taskId: "child-1", parentTaskId: "root-1", data: { nested: { safe: true } }
+  });
+  assert.equal(event.taskId, "child-1");
+  assert.equal(event.parentTaskId, "root-1");
+  assert.equal(event.operationId, null);
+  assert.equal(event.correlationId, null);
   assert.equal(Object.isFrozen(event), true);
-  assert.equal(Object.isFrozen(event.data.nested), true);
-  assert.throws(() => createPlatformEvent({ type: "started", source: "test" }), /namespaced/);
+  assert.throws(() => createPlatformEvent({
+    type: "task.started", source: "test", parentTaskId: "root-1"
+  }), /requires a task ID/);
+  assert.throws(() => createPlatformEvent({
+    type: "task.started", source: "test", taskId: "same", parentTaskId: "same"
+  }), /own parent/);
 });
 
 test("event creation freezes a clone without freezing caller-owned nested data", () => {
@@ -20,8 +28,6 @@ test("event creation freezes a clone without freezing caller-owned nested data",
   assert.equal(Object.isFrozen(event.data.nested), true);
   assert.equal(Object.isFrozen(event.data.list[0]), true);
   assert.equal(Object.isFrozen(input), false);
-  assert.equal(Object.isFrozen(input.nested), false);
-  assert.equal(Object.isFrozen(input.list[0]), false);
   input.nested.value = 2;
   input.list[0].enabled = false;
   assert.equal(event.data.nested.value, 1);

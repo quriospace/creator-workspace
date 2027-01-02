@@ -1,6 +1,6 @@
 # Platform observability
 
-Optional run lifecycle, event persistence, output artifact management and diagnostics integrity verification for Creator Workspace platform commands.
+Optional run lifecycle, event persistence, output artifact management, generated command-output cleanup and diagnostics integrity verification for Creator Workspace platform commands.
 
 The package consumes the existing platform event contract. Producers continue publishing events through the caller-owned event bus and do not acquire filesystem, CI or presentation dependencies.
 
@@ -37,10 +37,10 @@ const inventory = await verifyDiagnostics(".output");
 assertDiagnosticsMatch(inventory, expectedPreUploadInventory);
 ```
 
-The default filesystem store writes under `.output/runs/<run-id>/`. A custom store can be supplied with a single `writeFile(relativePath, content, { append })` method, allowing remote or in-memory storage without changing producers.
+`cleanCommandArtifacts(workspaceRoot)` removes the generated `.output/` command-output directory without touching application source or build directories. The default filesystem store writes under `.output/runs/<run-id>/`. A custom store can be supplied with a single `writeFile(relativePath, content, { append })` method, allowing remote or in-memory storage without changing producers.
 
-The command result passed to `finalize({ result })` is persisted as `command/result.json` in the same run as the event stream, logs and manifest. For validation commands this is the platform-validation result, including discovered/selected targets, planned/executed checks and per-check outcomes. Local CLI output and GitHub command reporting consume this same persisted result; GitHub does not create a second validation result.
-CLI validation commands capture observability output in `.output` by default. Other command families retain their existing opt-in output behaviour unless `--output-dir` or `CW_OUTPUT_DIR` is supplied.
+The command result passed to `finalize({ result })` is persisted as `command/result.json` in the same run as the event stream, logs and manifest. For validation commands this is the platform-validation result, including discovered/selected targets, planned/executed checks and per-check outcomes. Local CLI output and GitHub artifact consumers use this same persisted result; GitHub does not create a second validation result.
+CLI commands capture observability output in `.output` by default. Child CLI processes attach to their parent run using its run ID and path. Attached managers append events and command results but never finalize the run. The owning manager reconciles the complete event stream, reconstructs task ancestry and operation status, then writes the one terminal event and final manifest.
 
 ## Diagnostics verification
 
@@ -50,11 +50,10 @@ CLI validation commands capture observability output in `.output` by default. Ot
 
 ## Run contents
 
-- `manifest.json`: command metadata, status, duration, operations, artifacts and persistence diagnostics.
+- `manifest.json`: command metadata, status, duration, reconstructed task and operation summaries, artifacts and persistence diagnostics.
 - `events.jsonl`: complete ordered event stream.
-- `command/events.jsonl`, `command/stdout.log`, `command/stderr.log`, `command/result.json`.
-- `operations/<operation-id>/`: per-operation event stream, stdout/stderr and structured result. Package/check path segments use a short readable slug and hash to keep filenames manageable.
-- `checks/<check-id>/`: package-validation check events and output.
+- `command/stdout.log`, `command/stderr.log`, `command/result.json`.
+- One shared event stream; task and operation IDs are metadata, not directory names.
 - `artifacts/`: files explicitly written through `run.writeArtifact()`.
 
 Storage errors are isolated from event producers and collected in the run manager. They do not disappear: `finalize()` returns `false`, records a failure status and the storage-error inventory in the manifest when possible, and the CLI exits unsuccessfully when required capture is incomplete. Explicit artifact writes return `false` when persistence fails. Persisted event, result and captured output payloads are redacted for sensitive field names, common credential formats and sensitive values supplied through the execution environment. Explicit artifacts are stored verbatim and must be reviewed before sharing.
