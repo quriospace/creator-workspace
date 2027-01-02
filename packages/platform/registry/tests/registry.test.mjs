@@ -84,6 +84,7 @@ test("resolves by ID or path and does not inspect unrelated broken manifests for
     const target = await createApp(root, "packages/apps/target", "target");
     const canonicalTarget = await realpath(target);
     assert.equal((await resolveApplication({ workspaceRoot: root, selector: "target" })).root, canonicalTarget);
+    assert.equal((await resolveApplication({ workspaceRoot: root, selector: "@example/target" })).root, canonicalTarget);
     const broken = path.join(root, "packages/apps/unrelated");
     await mkdir(broken, { recursive: true });
     await writeFile(path.join(broken, "package.json"), "{invalid");

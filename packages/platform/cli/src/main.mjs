@@ -23,6 +23,7 @@ import { createPlatformEventBus, createPlatformTask } from "@creator-workspace/p
 import { createPlatformObservability, createPlatformRedactor } from "@creator-workspace/platform-observability";
 import { appendOperationEvent } from "./operation-journal.mjs";
 import { runSteps } from "@creator-workspace/platform-orchestration";
+import { startObservabilityViewer } from "@creator-workspace/tool-observability-viewer";
 
 
 function deploymentUrls(result) {
@@ -275,7 +276,10 @@ export async function runCommandLifecycle({
 }
 
 async function createCommandEvents(parsed, workspaceRoot, environment) {
-  const outputDirectory = parsed.options["output-dir"] || environment.CW_OUTPUT_DIR || ".output";
+  const explicitOutputDirectory = parsed.options["output-dir"] || environment.CW_OUTPUT_DIR;
+  const readOnlyCommand = (parsed.command === "validate" && parsed.mode === "plan") ||
+    (["apps", "packages", "workspaces"].includes(parsed.command) && ["list", "resolve"].includes(parsed.mode));
+  const outputDirectory = explicitOutputDirectory || (readOnlyCommand ? null : ".output");
   if (outputDirectory) {
     try {
       const manager = await createPlatformObservability({
@@ -300,7 +304,7 @@ async function createCommandEvents(parsed, workspaceRoot, environment) {
         source: "platform-cli"
       });
       await task.start({ command: [parsed.command, parsed.mode].filter(Boolean).join(" ") });
-      return { events: task.events, manager, task };
+      return { events: task.events, manager, task, bus: manager.events };
     } catch (error) {
       throw new Error("Required command output capture could not be initialized: " + safeMessage(error));
     }
@@ -308,7 +312,7 @@ async function createCommandEvents(parsed, workspaceRoot, environment) {
   const events = createPlatformEventBus();
   const task = createPlatformTask({ events, source: "platform-cli" });
   await task.start({ command: [parsed.command, parsed.mode].filter(Boolean).join(" ") });
-  return { events: task.events, manager: null, task };
+  return { events: task.events, manager: null, task, bus: events };
 }
 
 async function closeCommandEvents(context) {
@@ -316,7 +320,7 @@ async function closeCommandEvents(context) {
     if (context.manager) {
       await context.manager.close();
       if (context.manager.storageErrors.length) { process.stderr.write("[cw] Required command diagnostics could not be persisted: " + context.manager.storageErrors.join("; ") + "\n"); process.exitCode = 1; }
-    } else context.events.close();
+    } else if (context.bus && !context.bus.closed) context.bus.close();
   } catch (error) { process.stderr.write("[cw] Command diagnostics cleanup failed: " + safeMessage(error) + "\n"); process.exitCode = 1; }
 }
 
@@ -363,6 +367,25 @@ export async function runCli(
     const environment = await commandEnvironment(parsed, cwd, baseEnvironment);
     resultFile = parsed.options["result-file"] || environment.CW_RESULT_FILE;
     if (resultFile && !parsed.options["result-file"]) parsed = { ...parsed, options: { ...parsed.options, "result-file": resultFile } };
+    if (parsed.command === "inspect") {
+      const outputDirectory = parsed.options["output-dir"] || environment.CW_OUTPUT_DIR || ".output";
+      const port = parsed.options.port === undefined ? 4173 : Number(parsed.options.port);
+      const viewer = await startObservabilityViewer({ workspaceRoot: cwd, outputDirectory, port });
+      process.stdout.write("Observability inspector: " + viewer.url + "\nPress Ctrl+C to stop.\n");
+      await new Promise(resolve => {
+        let stopping = false;
+        const stop = async () => {
+          if (stopping) return;
+          stopping = true;
+          process.off("SIGINT", stop);
+          process.off("SIGTERM", stop);
+          try { await viewer.close(); } finally { resolve(); }
+        };
+        process.once("SIGINT", stop);
+        process.once("SIGTERM", stop);
+      });
+      return;
+    }
     if (parsed.command === "clean") {
       const result = await runCleanCommand({ workspaceRoot: cwd });
       await writeResult(resultFile, result, cwd);
@@ -393,7 +416,8 @@ export async function runCli(
     if (parsed.command === "validate") {
       const context = await createCommandEvents(parsed, cwd, environment);
       const redactor = createPlatformRedactor(environment);
-      const unsubscribe = context.events.subscribe(event => renderPlatformEvent(event, parsed.options.json, redactor));
+      const unsubscribe = context.events.subscribe(event =>
+        renderPlatformEvent(event, parsed.options.json, redactor, Boolean(parsed.options["raw-output"])));
       try {
         const result = await runValidationCommand({
           mode: parsed.mode,
@@ -410,6 +434,9 @@ export async function runCli(
         if (parsed.mode === "plan") output(safeResult, parsed.options.json);
         else {
           outputValidationSummary(result, parsed.options.json, redactor);
+          if (!parsed.options.json && context.manager) {
+            process.stdout.write("Run artifacts: " + context.manager.directory + "\n");
+          }
           if (status === "failure") process.exitCode = 1;
         }
       } catch (error) {

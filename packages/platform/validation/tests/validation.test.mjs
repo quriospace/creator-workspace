@@ -4,6 +4,7 @@ import { mkdtemp, mkdir, realpath, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { runValidation, createValidationPlan, parseValidationChecks, selectValidationChecks } from "../src/validation.mjs";
+import { createPlatformEventBus } from "@creator-workspace/platform-foundation";
 import * as publicApi from "../src/index.mjs";
 
 test("scripts.test is inferred without a validation declaration", () => {
@@ -74,6 +75,14 @@ test("application validation plans contain only executable pre and live checks",
   const workspaceRoot = new URL("../../../../", import.meta.url).pathname;
   const pre = await createValidationPlan({ scope: "apps", workspaceRoot, appId: "idea-garden", phase: "pre" });
   const noBuild = await createValidationPlan({ scope: "apps", workspaceRoot, appId: "idea-garden", phase: "pre", includeBuild: false });
+  const packageNameSelection = await createValidationPlan({
+    scope: "apps", workspaceRoot, appId: "@creator-workspace/app-idea-garden",
+    phase: "pre", includeBuild: false
+  });
+  assert.deepEqual(
+    packageNameSelection.inventory.applications.filter(item => item.selected).map(item => item.id),
+    ["idea-garden"]
+  );
   const live = await createValidationPlan({ scope: "apps", workspaceRoot, appId: "idea-garden", phase: "live" });
   assert.deepEqual(pre.checks.map(check => check.checkId), [
     "application-contract", "unit-tests", "live-preview", "live-production",
@@ -109,7 +118,9 @@ test("application validation plans contain only executable pre and live checks",
     "passed", "passed", "skipped", "skipped", "skipped", "skipped"
   ]);
   assert.deepEqual(execution.selected, ["idea-garden"]);
-  assert.deepEqual(execution.inventory.applications.selected.map(item => item.id), ["idea-garden"]);
+  assert.deepEqual(execution.inventory.applications.filter(item => item.selected).map(item => item.id), ["idea-garden"]);
+  assert.equal(execution.inventory.applications.length, 2);
+  assert.equal(execution.inventory.applications.filter(item => item.selected).length, 1);
   assert.equal(execution.inventory.checks.executed.length, 2);
   const executionOrder = [];
   const orderedExecution = await runValidation({
@@ -193,9 +204,10 @@ test("workspace validation automatically runs the workspace root scripts.test", 
     assert.deepEqual(calls.map(call => call.args), [
       ["run", "test"], ["run", "test"], ["run", "test"]
     ]);
-    assert.deepEqual(calls.map(call => call.cwd), [
-      root, path.join(root, "packages", "with-test"), other
-    ]);
+    assert.deepEqual(
+      await Promise.all(calls.map(call => realpath(call.cwd))),
+      await Promise.all([root, path.join(root, "packages", "with-test"), other].map(value => realpath(value)))
+    );
     assert.deepEqual(
       result.results.filter(check => check.checkId === "unit-tests").map(check => check.scope),
       ["workspaces", "packages", "workspaces"]
@@ -241,6 +253,18 @@ test("package validation automatically discovers scripts.test without opt-in met
       scope: "packages", workspaceRoot: root, packageId: "@fixture/without-test"
     });
     assert.deepEqual(emptyPlan.checks, []);
+    const shortNamePlan = await createValidationPlan({
+      scope: "packages", workspaceRoot: root, packageId: "with-test"
+    });
+    assert.deepEqual(shortNamePlan.inventory.packages.filter(item => item.selected).map(item => item.id), [
+      "@fixture/with-test"
+    ]);
+    const shortNameResult = await runValidation({
+      scope: "packages", workspaceRoot: root, packageId: "with-test",
+      environment: { PATH: "/safe/bin", HOME: "/safe/home" },
+      runner: () => ({ status: 0, stdout: "", stderr: "" })
+    });
+    assert.deepEqual(shortNameResult.selected, ["@fixture/with-test"]);
   } finally {
     await rm(root, { recursive: true, force: true });
   }
@@ -317,6 +341,47 @@ test("script checks use a restricted environment and isolate owner failures", as
       assert.notEqual(environment.NPM_CONFIG_GLOBALCONFIG, environment.NPM_CONFIG_USERCONFIG);
     }
   } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("validation checks are child tasks with scoped output and actionable failure summaries", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "cw-validation-task-tree-"));
+  const events = createPlatformEventBus();
+  const recorded = [];
+  const unsubscribe = events.subscribe(event => recorded.push(event));
+  try {
+    await mkdir(path.join(root, "packages", "broken"), { recursive: true });
+    await writeFile(path.join(root, "package.json"), JSON.stringify({
+      name: "fixture-workspace", version: "1.0.0",
+      creatorWorkspace: { contractVersion: 1, workspaces: [], applications: { roots: [] } }
+    }));
+    await writeFile(path.join(root, "packages", "broken", "package.json"), JSON.stringify({
+      name: "@fixture/broken", version: "1.0.0", scripts: { test: "node --test" }
+    }));
+    const result = await runValidation({
+      scope: "packages", workspaceRoot: root, events,
+      environment: { PATH: "/safe/bin", HOME: "/safe/home" },
+      runner: () => ({
+        status: 1,
+        stdout: "TAP version 13\nnot ok 1 - explains the failure\n  error: AssertionError: expected true\n",
+        stderr: ""
+      })
+    });
+    assert.equal(result.status, "failure");
+    assert.match(result.results[0].diagnostic, /explains the failure/);
+    assert.match(result.results[0].diagnostic, /AssertionError/);
+    const started = recorded.find(event => event.type === "task.started");
+    const failed = recorded.find(event => event.type === "task.failed");
+    const output = recorded.find(event => event.type === "validation.check.output");
+    assert.ok(started?.taskId);
+    assert.equal(result.results[0].taskId, started.taskId);
+    assert.equal(failed.taskId, started.taskId);
+    assert.equal(output.taskId, started.taskId);
+    assert.equal(failed.data.diagnostic, result.results[0].diagnostic);
+  } finally {
+    unsubscribe();
+    events.close();
     await rm(root, { recursive: true, force: true });
   }
 });

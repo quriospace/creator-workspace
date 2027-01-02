@@ -101,7 +101,7 @@ export async function runApplicationWorkflow({
         ...(name === "deploy" ? { dryRun: Boolean(dryRun) } : {}),
       };
       await publishPlatformEvent(operationEvents, { type: "workflow.operation.started", source: "platform-orchestration", operationId, data: { workflow, stage, operation: name, applicationId: application.application.id } });
-      await onEvent?.({ phase: "started", application, workflow, stage, operation: name, operationId, sourceCommit });
+      await onEvent?.({ phase: "started", taskId: task?.taskId, application, workflow, stage, operation: name, operationId, sourceCommit });
       try {
         const execute = operationHandlers[name];
         if (typeof execute !== "function") throw new Error("No workflow executor is registered for " + name + ".");
@@ -109,12 +109,12 @@ export async function runApplicationWorkflow({
         if (result?.status === "failure") throw new Error(name + " validation stage failed.");
         if (name === "deploy") applyDeploymentUrl(operationEnvironment, application, result);
         await publishPlatformEvent(operationEvents, { type: "workflow.operation.completed", source: "platform-orchestration", operationId, data: { workflow, stage, operation: name, applicationId: application.application.id, status: result.status } });
-        await onEvent?.({ phase: "completed", application, workflow, stage, operation: name, operationId, result, sourceCommit });
+        await onEvent?.({ phase: "completed", taskId: task?.taskId, application, workflow, stage, operation: name, operationId, result, sourceCommit });
         await task?.complete({ operation: name, operationId, status: result.status || "success" });
         results.push(Object.freeze({ operation: name, operationId, result }));
       } catch (error) {
         await publishFailureEvent(operationEvents, { type: "workflow.operation.failed", source: "platform-orchestration", operationId, data: { workflow, stage, operation: name, applicationId: application.application.id, message: error?.message || String(error) } });
-        try { await onEvent?.({ phase: "failed", application, workflow, stage, operation: name, operationId, error, sourceCommit }); } catch {}
+        try { await onEvent?.({ phase: "failed", taskId: task?.taskId, application, workflow, stage, operation: name, operationId, error, sourceCommit }); } catch {}
         try { await task?.fail(error, { operation: name, operationId }); } catch {}
         throw error;
       }

@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promis
 import os from "node:os";
 import path from "node:path";
 import { createPlatformObservability, cleanCommandArtifacts } from "../src/index.mjs";
+import { createPlatformTask } from "@creator-workspace/platform-foundation";
 import * as observabilityApi from "../src/index.mjs";
 import { verifyDiagnostics } from "../src/diagnostics.mjs";
 
@@ -11,7 +12,7 @@ test("filesystem store remains an internal implementation detail", () => {
   assert.equal("createFilesystemOutputStore" in observabilityApi, false);
 });
 
-test("persists command and operation events, output, results and a finalized manifest", async () => {
+test("persists task-scoped output, one run result and a task-first manifest", async () => {
   const workspaceRoot = await mkdtemp(path.join(os.tmpdir(), "cw-observability-"));
   const run = await createPlatformObservability({
     workspaceRoot,
@@ -40,20 +41,29 @@ test("persists command and operation events, output, results and a finalized man
       operationId: "operation-123",
       data: { operation: "build", status: "success" }
     });
-    await run.writeOperationResult("operation-123", { operation: "build", status: "success" });
-    await run.writeArtifact({ path: "bundle/report.json", content: "{\"ok\":true}", operationId: "operation-123" });
+    await run.writeTaskResult("operation-operation-123", { operation: "build", status: "success" });
+    await run.writeArtifact({ path: "bundle/report.json", content: "{\"ok\":true}", taskId: "operation-operation-123" });
     await run.finalize({ status: "success", result: { status: "success" } });
 
     const manifest = JSON.parse(await readFile(path.join(run.directory, "manifest.json"), "utf8"));
-    const commandResult = JSON.parse(await readFile(path.join(run.directory, "command/result.json"), "utf8"));
+    const commandResult = JSON.parse(await readFile(path.join(run.directory, "result.json"), "utf8"));
     assert.equal(manifest.status, "success");
     assert.deepEqual(manifest.storageErrors, []);
     assert.equal(manifest.eventCount, 5);
-    assert.equal(manifest.operations[0].status, "success");
+    assert.equal(manifest.tasks.length, 1);
+    assert.equal(manifest.tasks[0].status, "success");
+    assert.equal(manifest.tasks[0].name, "build");
+    assert.equal(manifest.tasks[0].outputs[0].path.startsWith("tasks/"), true);
+    const taskDirectory = path.dirname(manifest.tasks[0].outputs[0].path);
+    const taskFile = JSON.parse(await readFile(path.join(run.directory, taskDirectory, "task.json"), "utf8"));
+    assert.equal(taskFile.taskId, manifest.tasks[0].taskId);
     assert.equal(manifest.artifacts.length, 1);
     assert.deepEqual(commandResult, { status: "success" });
-    assert.match(await readFile(path.join(run.directory, "command/stdout.log"), "utf8"), /build complete/);
-    assert.equal(await readFile(path.join(run.directory, "command/stderr.log"), "utf8"), "");
+    assert.match(await readFile(path.join(run.directory, manifest.tasks[0].outputs[0].path), "utf8"), /build complete/);
+    assert.equal("operations" in manifest, false);
+    assert.equal((await readdir(path.join(run.directory, "tasks"))).length, 1);
+    const inventory = await verifyDiagnostics(path.join(workspaceRoot, ".output"));
+    assert.equal(inventory.runCount, 1);
     assert.equal((await readFile(path.join(run.directory, "events.jsonl"), "utf8")).trim().split("\n").length, 5);
   } finally {
     await run.close();
@@ -181,16 +191,41 @@ test("uses concise readable package identifiers in observability paths", async (
     } }
   });
   try {
-    await run.events.publish({
-      type: "validation.package.started",
-      source: "platform-orchestration",
-      data: { packageId: "@creator-workspace/app-idea-garden____test__1_2_" }
-    });
+    const task = createPlatformTask({ events: run.events, taskId: "package-validation-123", source: "test" });
+    await task.start({ name: "Validate package" });
+    await task.complete({ status: "passed" });
     await run.finalize({ status: "success" });
     const manifest = JSON.parse(files.get(run.runPath + "/manifest.json"));
-    assert.match(manifest.operations[0].key, /^packages\/app-idea-garden-test-1-2-[a-f0-9]{8}$/);
-    assert.ok([...files.keys()].every(file => !file.includes("operations/")));
+    assert.equal(manifest.tasks.length, 1);
+    assert.equal(manifest.tasks[0].taskId, "package-validation-123");
+    assert.equal("operations" in manifest, false);
+    assert.ok([...files.keys()].every(file => !file.includes("operations/") && !file.includes("command/")));
   } finally { await run.close(); }
+});
+
+
+test("task results cannot create records without a task lifecycle", async () => {
+  const files = new Map();
+  const run = await createPlatformObservability({
+    command: "workflow deploy",
+    runId: "known-task-required-123",
+    store: {
+      async writeFile(file, content, { append = false } = {}) {
+        files.set(file, (append ? files.get(file) || "" : "") + content);
+      }
+    }
+  });
+  try {
+    await assert.rejects(
+      run.writeTaskResult("operation-without-task", { status: "success" }),
+      /unknown task operation-without-task/
+    );
+    await run.finalize({ status: "success" });
+    const manifest = JSON.parse(files.get(run.runPath + "/manifest.json"));
+    assert.deepEqual(manifest.tasks, []);
+  } finally {
+    await run.close();
+  }
 });
 
 
@@ -279,7 +314,8 @@ test("attached subprocess managers append into the parent run and leave finaliza
     assert.equal(manifest.runId, "shared-run-123");
     assert.equal(manifest.eventCount, events.length);
     assert.equal(events.filter(event => event.type === "operation.completed").length, 1);
-    assert.equal(manifest.operations[0].status, "success");
+    assert.equal(manifest.tasks.find(task => task.taskId === "operation-validation-1").status, "success");
+    assert.equal("operations" in manifest, false);
     assert.equal(manifest.tasks[0].taskId, parent.runId);
   } finally {
     await parent.close();

@@ -35,23 +35,24 @@ cw --output-dir .output validate workspaces
 Command-specific options are:
 
 ```text
+cw inspect [--output-dir <path>] [--port <port>]
 cw apps list [--json]
-cw apps resolve --app <id-or-path> [--require-migrations] [--json]
+cw apps resolve --app <app-id|npm-package-name|path> [--require-migrations] [--json]
 
 cw packages list [--json]
-cw packages resolve --package <package-id> [--json]
+cw packages resolve --package <package-name|unscoped-name> [--json]
 
 cw workspaces list [--json]
 cw workspaces resolve --workspace <workspace-id> [--json]
 cw workspaces prepare
 cw clean
 
-cw validate packages [--package <package-id>] [--workspace <workspace-id>]
+cw validate packages [--package <package-name|unscoped-name>] [--workspace <workspace-id>]
   [--tag <tag[,tag...]>] [--all] [--json]
-cw validate apps [--app <app-id-or-path>] [--workspace <workspace-id>]
+cw validate apps [--app <app-id|npm-package-name|path>] [--workspace <workspace-id>]
   [--tag <tag[,tag...]>] [--all] [--json]
 cw validate workspaces [--workspace <workspace-id>]
-  [--tag <tag[,tag...]>] [--all] [--json]
+  [--tag <tag[,tag...]>] [--all] [--json] [--raw-output]
 cw validate plan [--scope <packages|apps|workspaces>] [--workspace <workspace-id>]
   [--package <package-id>] [--app <app-id-or-path>] [--tag <tag[,tag...]>] [--all] [--json]
 
@@ -130,7 +131,7 @@ Native live validation is not an optional script check and is not selected by `-
 
 `cw validate plan` uses the same registry discovery and selection rules but does not execute checks. It reports the selected workspaces, automatic contract/app checks and declared scripts.
 
-Independent checks continue after failures. The result records each check as passed, failed or skipped and provides one aggregate status and report. Packages without inferred or declared checks do not produce synthetic empty results. A prerequisite failure should be treated as a failure of that check; validation does not silently claim a complete pass.
+Independent checks continue after failures. The result records each check as passed, failed or skipped and provides one aggregate status and report. The terminal summary is concise by default and suppresses check lifecycle chatter and raw stdout/stderr; add `--raw-output` to a validation command when the full live stream is useful. Captured task logs remain available in the run directory and through `npm run inspect`, which starts the local read-only inspector on loopback. Packages without inferred or declared checks do not produce synthetic empty results. A prerequisite failure should be treated as a failure of that check; validation does not silently claim a complete pass.
 
 ## Registry discovery and resolution
 
@@ -139,16 +140,18 @@ Each registry domain supports `list` and `resolve` commands. List commands show 
 ```sh
 cw apps list
 cw apps resolve --app idea-garden
+cw apps resolve --app @creator-workspace/app-idea-garden
 
 cw packages list
 cw packages resolve --package @creator-workspace/platform-registry
+cw packages resolve --package platform-observability
 
 cw workspaces list
 cw workspaces resolve --workspace creator-workspace-kit
 cw workspaces prepare
 ```
 
-Application selectors can be IDs or paths relative to a registered workspace. Duplicate application IDs across registered workspaces are rejected. Package selectors use the npm package name. Workspace selectors accept the workspace package name, directory name or registered relative path.
+Application selectors accept the application ID, its npm package name, or a path relative to a registered workspace. Duplicate application IDs across registered workspaces are rejected. Package selectors accept the full npm package name or its unscoped final segment when that short name is unique. Use the full npm name to disambiguate collisions. Workspace selectors accept the workspace package name, directory name or registered relative path.
 
 ## Registering additional workspaces
 
@@ -202,3 +205,6 @@ npm run deploy:idea-garden:dry-run
 ```
 
 The root `npm run validate` is a direct alias for `cw validate workspaces`. Workspace validation automatically runs the workspace root's required `scripts.test` when present, alongside package and application checks. The platform CLI owns discovery, execution and reporting; no root validation wrapper is required.
+
+
+Validation output is grouped into a concise summary, inventory/check counts, and a task-results list (including passed, failed, blocked and skipped checks). Captured stdout/stderr is not printed by default. Use `--raw-output` to stream it; raw output wraps each task with explicit `TASK START` and `TASK END` markers. The local inspector refreshes only when requested, so expanded task details remain open while browsing.

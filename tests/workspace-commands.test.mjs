@@ -11,6 +11,7 @@ test("root operational npm scripts delegate directly to the platform CLI", async
   assert.equal(manifest.scripts.cw, "node node_modules/@creator-workspace/platform-cli/bin/cw.mjs");
   assert.equal(manifest.scripts.clean, "npm run cw -- clean");
   assert.equal(manifest.scripts.validate, "npm run cw -- validate workspaces --output-dir .output");
+  assert.equal(manifest.scripts.inspect, "npm run cw -- inspect");
   assert.equal(Object.hasOwn(manifest.scripts, "command"), false);
   for (const app of ["idea-garden", "identity-hub"]) {
     assert.equal(manifest.scripts["deploy:" + app],

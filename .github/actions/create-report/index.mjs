@@ -35,26 +35,29 @@ function compactReport(title, success, sourceLines) {
     while (Buffer.byteLength(value) > MAX_REPORT_LINE_BYTES - 32) value = value.slice(0, -128);
     return value + " … [line truncated]";
   });
-  let omitted = 0;
-  const create = () => ({ title, success, lines: [...lines] });
-  let result = create();
-  while (Buffer.byteLength(JSON.stringify(result)) > MAX_REPORT_BYTES && lines.length > 1) {
-    lines.pop();
+  const baseBytes = Buffer.byteLength(JSON.stringify({ title, success, lines: [] }));
+  const lineBytes = lines.map(line => Buffer.byteLength(JSON.stringify(line)));
+  let usedBytes = baseBytes;
+  let kept = 0;
+  while (kept < lines.length) {
+    const cost = lineBytes[kept] + (kept ? 1 : 0);
+    if (usedBytes + cost > MAX_REPORT_BYTES) break;
+    usedBytes += cost;
+    kept++;
+  }
+  if (kept === lines.length) return { title, success, lines };
+
+  let omitted = lines.length - kept;
+  let notice = "[" + omitted + " additional report line(s) omitted to stay within the GitHub output budget.]";
+  while (kept > 0) {
+    const noticeBytes = Buffer.byteLength(JSON.stringify(notice)) + 1;
+    if (usedBytes + noticeBytes <= MAX_REPORT_BYTES) break;
+    kept--;
+    usedBytes -= lineBytes[kept] + (kept ? 1 : 0);
     omitted++;
-    result = create();
+    notice = "[" + omitted + " additional report line(s) omitted to stay within the GitHub output budget.]";
   }
-  if (omitted) {
-    const notice = "[" + omitted + " additional report line(s) omitted to stay within the GitHub output budget.]";
-    lines.push(notice);
-    result = create();
-    while (Buffer.byteLength(JSON.stringify(result)) > MAX_REPORT_BYTES && lines.length > 1) {
-      lines.splice(lines.length - 2, 1);
-      omitted++;
-      lines[lines.length - 1] = "[" + omitted + " additional report line(s) omitted to stay within the GitHub output budget.]";
-      result = create();
-    }
-  }
-  return result;
+  return { title, success, lines: [...lines.slice(0, kept), notice] };
 }
 
 function failureDetails(value) {

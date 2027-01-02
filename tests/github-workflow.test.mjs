@@ -284,15 +284,16 @@ test("generic reports reject malformed results and fail closed when execution ou
 });
 
 test("the CLI diagnostics command verifies captured output without GitHub credentials", async () => {
-  const outputRoot = path.join(root, ".output");
-  await mkdir(outputRoot, { recursive: true });
+  const workspaceRoot = await mkdtemp(path.join(os.tmpdir(), "cw-workflow-e2e-"));
+  const outputRoot = path.join(workspaceRoot, ".output");
   const id = randomUUID();
-  const outputDirectory = await mkdtemp(path.join(outputRoot, "github-workflow-e2e-"));
+  const outputDirectory = path.join(outputRoot, "run-output-" + id);
   const resultFile = path.join(outputRoot, "github-workflow-e2e-result-" + id + ".json");
   const reportFile = path.join(outputRoot, "github-workflow-e2e-diagnostics-" + id + ".json");
+  const packageRoot = path.join(workspaceRoot, "packages", "with-test");
   const cli = path.join(root, "packages/platform/cli/bin/cw.mjs");
-  const commandText = "cw validate packages --output-dir " +
-    path.relative(root, outputDirectory).split(path.sep).join("/");
+  const commandText = "cw validate packages --package @fixture/with-test --output-dir " +
+    path.relative(workspaceRoot, outputDirectory).split(path.sep).join("/");
   const environment = {
     PATH: process.env.PATH || "",
     ...(process.env.HOME ? { HOME: process.env.HOME } : {}),
@@ -309,19 +310,37 @@ test("the CLI diagnostics command verifies captured output without GitHub creden
   };
   const invoke = (args, env = environment) => {
     const result = spawnSync(process.execPath, [cli, ...args], {
-      cwd: root, env, encoding: "utf8", timeout: 120000
+      cwd: workspaceRoot, env, encoding: "utf8", timeout: 120000
     });
     assert.equal(result.error, undefined, result.error?.message);
     assert.equal(result.status, 0, [result.stdout, result.stderr].filter(Boolean).join("\n"));
     return result;
   };
   try {
+    await mkdir(packageRoot, { recursive: true });
+    await writeFile(path.join(workspaceRoot, "package.json"), JSON.stringify({
+      name: "workflow-e2e-workspace",
+      version: "1.0.0",
+      creatorWorkspace: {
+        contractVersion: 1,
+        workspaces: [],
+        applications: { roots: [] }
+      }
+    }));
+    await writeFile(path.join(packageRoot, "package.json"), JSON.stringify({
+      name: "@fixture/with-test",
+      version: "1.0.0",
+      scripts: { test: "node -e \"process.stdout.write('fixture package passed\\\\n')\"" }
+    }));
+    await mkdir(outputRoot, { recursive: true });
     invoke(["command", "run", "--text", commandText]);
     const operationResult = JSON.parse(await readFile(resultFile, "utf8"));
     assert.equal(operationResult.schemaVersion, 1);
     assert.equal(operationResult.command, commandText);
     assert.equal(operationResult.data.scope, "packages");
-    assert.ok(operationResult.data.inventory.packages.discovered.length > 0);
+    assert.deepEqual(operationResult.data.selected, ["@fixture/with-test"]);
+    assert.deepEqual(operationResult.data.inventory.packages.map(item => item.id), ["@fixture/with-test"]);
+    assert.equal(operationResult.data.results[0].status, "passed");
     const diagnosticsEnvironment = { ...environment };
     delete diagnosticsEnvironment.CW_RESULT_FILE;
     invoke(["diagnostics", "verify", "--directory", outputDirectory, "--report", reportFile], diagnosticsEnvironment);
@@ -335,9 +354,7 @@ test("the CLI diagnostics command verifies captured output without GitHub creden
     assert.equal(report.success, true, report.lines.join("\n"));
     assert.ok(report.lines.some(line => line.includes("Validation: ")));
   } finally {
-    await rm(outputDirectory, { recursive: true, force: true });
-    await rm(resultFile, { force: true });
-    await rm(reportFile, { force: true });
+    await rm(workspaceRoot, { recursive: true, force: true });
   }
 });
 

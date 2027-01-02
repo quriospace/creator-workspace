@@ -74,6 +74,12 @@ export async function resolveApplication({
     if (typeof selector !== "string") throw new TypeError("Application selector must be a string.");
     const looksLikePath = path.isAbsolute(selector) || path.win32.isAbsolute(selector) ||
       selector.includes("/") || selector.includes("\\");
+    if (selector.startsWith("@")) {
+      const discovered = applications || await discoverApplications({ workspaceRoot: root, applicationRoots, workspace });
+      const available = workspace ? discovered.filter(app => app.workspaceRoot === workspace.root) : discovered;
+      const match = available.find(app => app.application.name === selector);
+      if (match) return match;
+    }
     if (looksLikePath) {
       const workspaces = await discoverWorkspaceRoots({ workspaceRoot: root, applicationRoots });
       for (const registeredWorkspace of workspaces) {
@@ -102,7 +108,7 @@ export async function resolveApplication({
     }
     const discovered = applications || await discoverApplications({ workspaceRoot: root, applicationRoots, workspace });
     const available = workspace ? discovered.filter(app => app.workspaceRoot === workspace.root) : discovered;
-    const match = available.find(app => app.application.id === selector);
+    const match = available.find(app => app.application.id === selector || app.application.name === selector);
     if (match) return match;
     throw new Error("No Creator Workspace application matches --app " + selector + ".");
   }

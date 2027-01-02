@@ -192,6 +192,7 @@ test("workflow operations run as child tasks of the command task", async () => {
   const workspaceRoot = path.resolve(import.meta.dirname, "../../../..");
   const bus = createPlatformEventBus();
   const received = [];
+  const callbacks = [];
   bus.subscribe(event => received.push(event));
   const root = createPlatformTask({ events: bus, taskId: "command-root", source: "test" });
   await root.start({ name: "command" });
@@ -201,6 +202,7 @@ test("workflow operations run as child tasks of the command task", async () => {
     workspaceRoot,
     selector: "idea-garden",
     events: root.events,
+    onEvent: event => callbacks.push(event),
     operationHandlers: {
       deploy: async options => {
         await options.events.publish({
@@ -215,6 +217,7 @@ test("workflow operations run as child tasks of the command task", async () => {
   const operation = received.find(event => event.type === "operation.started");
   assert.ok(operation.taskId);
   assert.equal(operation.parentTaskId, "command-root");
+  assert.equal(callbacks.find(event => event.phase === "completed").taskId, operation.taskId);
   const task = received.find(event => event.type === "task.started" && event.taskId === operation.taskId);
   assert.equal(task.parentTaskId, "command-root");
 });

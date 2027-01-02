@@ -19,7 +19,8 @@
     "@creator-workspace/platform-orchestration": "^0.2.0",
     "@creator-workspace/platform-registry": "^0.2.0",
     "@creator-workspace/platform-workspaces": "^0.2.0",
-    "@creator-workspace/platform-validation": "^0.2.0"
+    "@creator-workspace/platform-validation": "^0.2.0",
+    "@creator-workspace/tool-observability-viewer": "^0.1.0"
   },
   "scripts": {
     "test": "node --test tests/*.test.mjs"

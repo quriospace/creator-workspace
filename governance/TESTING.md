@@ -21,11 +21,11 @@ A validation plan and its execution result expose discovered and selected worksp
 
 Each check result retains its owner identity/path, check ID, executor, script or native phase, requiredness, tags, status, diagnostic and execution timing/exit information when available. Plan mode returns the same discovery and selection inventory without executing checks.
 
-The CLI summary and JSON output are projections of this result. The same structured result is persisted by platform-observability at `.output/runs/<run-id>/command/result.json` beside the event stream, logs and manifest. GitHub verifies the local output and prints redacted failure diagnostics in the workflow job log; it does not upload the full output directory or generate an alternate validation report.
+The CLI summary and JSON output are projections of this result. Platform observability stores one aggregate `result.json` at the run root and models each check as a child task with its own lifecycle, diagnostic and output artifacts. Raw stdout/stderr are task-scoped rather than concatenated into a command-wide log. GitHub verifies the local output and prints redacted failure diagnostics in the workflow job log; it does not upload the full output directory or generate an alternate validation report.
 
 ## Repository validation
 
-The root `npm run validate` is a direct alias for `cw validate workspaces`. Platform validation discovers and executes each registered workspace root's `scripts.test` during pre-validation, alongside package and application checks; it does not require a root wrapper or a separate root-test step. `npm test` remains the independent root implementation and architecture test command.
+The root `npm run validate` is a direct alias for `cw validate workspaces`. Platform validation discovers and executes each registered workspace root's `scripts.test` during pre-validation, alongside package and application checks; it does not require a root wrapper or a separate root-test step. Root integration tests that exercise validation use isolated fixture workspaces and narrow package selectors; they must not recursively validate the repository's full package inventory, because workspace validation runs those package tests separately. `npm test` remains the independent root implementation and architecture test command.
 
 ## Workflow validation
 
