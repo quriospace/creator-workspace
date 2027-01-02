@@ -3,6 +3,7 @@ import test from "node:test";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import * as orchestrationApi from "../src/index.mjs";
+import { createPlatformEventBus, createPlatformTask } from "@creator-workspace/platform-foundation";
 import { applyDeploymentUrl, planWorkflowStages, resolveWorkflowArtifactDirectory, runApplicationWorkflow } from "../src/orchestration.mjs";
 
 test("orchestration exposes workflow APIs only", () => {
@@ -186,3 +187,34 @@ test("workflow preserves explicit source provenance and resolves it only when ab
   );
 });
 
+
+test("workflow operations run as child tasks of the command task", async () => {
+  const workspaceRoot = path.resolve(import.meta.dirname, "../../../..");
+  const bus = createPlatformEventBus();
+  const received = [];
+  bus.subscribe(event => received.push(event));
+  const root = createPlatformTask({ events: bus, taskId: "command-root", source: "test" });
+  await root.start({ name: "command" });
+  await runApplicationWorkflow({
+    workflow: "deploy",
+    stage: "deploy",
+    workspaceRoot,
+    selector: "idea-garden",
+    events: root.events,
+    operationHandlers: {
+      deploy: async options => {
+        await options.events.publish({
+          type: "operation.started", source: "test-operation",
+          operationId: "deploy-operation", data: { operation: "deploy" }
+        });
+        return { status: "success" };
+      }
+    }
+  });
+  await root.complete();
+  const operation = received.find(event => event.type === "operation.started");
+  assert.ok(operation.taskId);
+  assert.equal(operation.parentTaskId, "command-root");
+  const task = received.find(event => event.type === "task.started" && event.taskId === operation.taskId);
+  assert.equal(task.parentTaskId, "command-root");
+});

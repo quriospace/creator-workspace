@@ -4,7 +4,9 @@ import { verifyDiagnostics } from "@creator-workspace/platform-observability";
 
 export async function runDiagnosticsCommand({ options }) {
   if (!options.directory) throw new Error("Diagnostics verification requires --directory.");
-  const result = await verifyDiagnostics(options.directory);
+  const result = await verifyDiagnostics(options.directory, {
+    allowActiveRunId: options["allow-active-run"]
+  });
   if (options.report) {
     await mkdir(path.dirname(path.resolve(options.report)), { recursive: true });
     await writeFile(options.report, JSON.stringify(result, null, 2) + "\n");
