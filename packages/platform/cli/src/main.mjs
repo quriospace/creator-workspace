@@ -326,11 +326,12 @@ export async function runCli(
           events: context.events
         });
         const status = result.status === "failure" ? "failure" : "success";
-        await context.manager?.finalize({ status, result });
-        await writeResult(resultFile, result, cwd);
-        if (parsed.mode === "plan") output(result, parsed.options.json);
+        const safeResult = context.redactor.value(result);
+        await context.manager?.finalize({ status, result: safeResult });
+        await writeResult(resultFile, safeResult, cwd);
+        if (parsed.mode === "plan") output(safeResult, parsed.options.json);
         else {
-          outputValidationSummary(result, parsed.options.json);
+          outputValidationSummary(safeResult, parsed.options.json, context.redactor);
           if (status === "failure") process.exitCode = 1;
         }
       } catch (error) {

@@ -12,7 +12,7 @@ export function output(value, json = false) {
   process.stdout.write(JSON.stringify(value, null, json ? 0 : 2) + "\n");
 }
 
-export function outputValidationSummary(result, json = false) {
+export function outputValidationSummary(result, json = false, redactor = createPlatformRedactor()) {
   const summary = {
     scope: result.scope || "packages",
     phase: result.phase || "pre",
@@ -27,14 +27,15 @@ export function outputValidationSummary(result, json = false) {
       "exitCode", "signal", "startedAt", "completedAt", "durationMs", "sourceCommit", "data"
     ].filter(key => item[key] !== undefined).map(key => [key, item[key]])))
   };
-  if (json) return output(summary, true);
+  const safeSummary = redactor.value(summary);
+  if (json) return output(safeSummary, true);
 
-  const counts = summary.counts;
-  process.stdout.write(summary.scope + " validation " + summary.status + ": " +
+  const counts = safeSummary.counts;
+  process.stdout.write(safeSummary.scope + " validation " + safeSummary.status + ": " +
     counts.passed + " passed, " + counts.failed + " failed, " +
     counts.blocked + " blocked, " + counts.skipped + " skipped.\n");
 
-  const inventory = summary.inventory;
+  const inventory = safeSummary.inventory;
   if (inventory) {
     const workspaces = inventory.workspaces || {};
     const packages = inventory.packages || {};
@@ -42,21 +43,21 @@ export function outputValidationSummary(result, json = false) {
     const checks = inventory.checks || {};
     const inventoryCounts = [
       (workspaces.discovered || []).length + " workspaces discovered",
-      ...(summary.scope === "packages" || summary.scope === "workspaces"
+      ...(safeSummary.scope === "packages" || safeSummary.scope === "workspaces"
         ? [(packages.discovered || []).length + " packages discovered"] : []),
-      ...(summary.scope === "apps" || summary.scope === "workspaces"
+      ...(safeSummary.scope === "apps" || safeSummary.scope === "workspaces"
         ? [(applications.discovered || []).length + " applications discovered"] : [])
     ];
     process.stdout.write("Inventory: " + inventoryCounts.join(", ") + ".\n");
     for (const item of workspaces.selected || []) {
       process.stdout.write("  WORKSPACE " + item.id + " (" + item.path + ")\n");
     }
-    if (summary.scope === "packages" || summary.scope === "workspaces") {
+    if (safeSummary.scope === "packages" || safeSummary.scope === "workspaces") {
       for (const item of packages.selected || []) {
         process.stdout.write("  PACKAGE " + item.id + " (" + item.path + ")\n");
       }
     }
-    if (summary.scope === "apps" || summary.scope === "workspaces") {
+    if (safeSummary.scope === "apps" || safeSummary.scope === "workspaces") {
       for (const item of applications.selected || []) {
         process.stdout.write("  APPLICATION " + item.id + " (" + item.path + ")\n");
       }
@@ -74,7 +75,7 @@ export function outputValidationSummary(result, json = false) {
       (checks.executed || []).length + " executed.\n");
   }
 
-  for (const item of summary.results) {
+  for (const item of safeSummary.results) {
     const marker = item.status === "passed" ? "PASS" :
       item.status === "failed" ? "FAIL" :
       item.status === "blocked" ? "BLOCKED" : "SKIP";

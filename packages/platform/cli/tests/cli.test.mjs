@@ -221,6 +221,31 @@ test("prints concise operation summaries while preserving JSON output on request
   assert.doesNotMatch(printed, /"data"|\{/);
 });
 
+test("validation summaries redact diagnostic secrets in text and JSON output", () => {
+  const original = process.stdout.write;
+  const redactor = createPlatformRedactor({ CUSTOM_SECRET: "known-validation-secret" });
+  let printed = "";
+  const result = {
+    scope: "packages", status: "failure",
+    counts: { passed: 0, failed: 1, blocked: 0, skipped: 0 },
+    results: [{
+      scope: "packages", ownerId: "@example/pkg", checkId: "unit-tests",
+      status: "failed", diagnostic: "Build failed with known-validation-secret"
+    }]
+  };
+  process.stdout.write = value => { printed += String(value); return true; };
+  try {
+    outputValidationSummary(result, false, redactor);
+    assert.match(printed, /\[redacted\]/);
+    assert.doesNotMatch(printed, /known-validation-secret/);
+    printed = "";
+    outputValidationSummary(result, true, redactor);
+    const json = JSON.parse(printed);
+    assert.equal(json.results[0].diagnostic, "Build failed with [redacted]");
+    assert.doesNotMatch(printed, /known-validation-secret/);
+  } finally { process.stdout.write = original; }
+});
+
 test("prints concise validation summaries without exposing manifests", () => {
   const original = process.stdout.write;
   let printed = "";
@@ -548,19 +573,27 @@ test("failed validation is persisted as a failed observability run", async () =>
       name: "example-workspace", version: "1.0.0",
       creatorWorkspace: { contractVersion: 1, workspaces: [], applications: { roots: [] } }
     }));
+    const knownSecret = "known-persisted-validation-secret";
     await writeFile(path.join(workspaceRoot, "packages", "example", "package.json"), JSON.stringify({
       name: "@example/failing-package", version: "1.0.0",
-      scripts: { test: "node -e 'process.exit(1)'" },
+      scripts: { test: "node -e \\"throw new Error('" + knownSecret + "')\\"" },
       creatorWorkspaceValidation: { checks: [] }
     }));
     await runCli(["validate", "packages", "--output-dir", ".output"], {
-      cwd: workspaceRoot, environment: { PATH: process.env.PATH, HOME: process.env.HOME }
+      cwd: workspaceRoot,
+      environment: {
+        PATH: process.env.PATH, HOME: process.env.HOME,
+        CUSTOM_SECRET: knownSecret
+      }
     });
     assert.equal(process.exitCode, 1);
     const runs = await readdir(path.join(workspaceRoot, ".output", "runs"));
     assert.equal(runs.length, 1);
     const manifest = JSON.parse(await readFile(path.join(workspaceRoot, ".output", "runs", runs[0], "manifest.json"), "utf8"));
     assert.equal(manifest.status, "failure");
+    const result = JSON.parse(await readFile(path.join(workspaceRoot, ".output", "runs", runs[0], "command/result.json"), "utf8"));
+    assert.doesNotMatch(JSON.stringify(result), /known-persisted-validation-secret/);
+    assert.match(result.results[0].diagnostic, /\[redacted\]/);
   } finally { process.exitCode = previous; await rm(workspaceRoot, { recursive: true, force: true }); }
 });
 
