@@ -6,4 +6,4 @@ Import the lifecycle API from `@creator-workspace/platform-workspaces`. The pack
 
 The Creator Workspace checkout used to bootstrap this package is the one unavoidable adapter bootstrap. Once the CLI is running, this package materializes every other registered remote workspace itself. Workspace discovery and graph interpretation remain owned by the registry.
 
-The package also owns cleanup of generated workspace, package and application directories. `cw clean` removes installed workspace dependencies and generated build/application metadata across the registered graph; command output and operation journals are removed by their owning platform packages.
+The package also owns cleanup of generated workspace, package and application directories. `cw clean` removes generated build output and application metadata across the registered graph while preserving every `node_modules/` directory; command output and operation journals are removed by their owning platform packages.

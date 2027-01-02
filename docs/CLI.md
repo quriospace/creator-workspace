@@ -129,6 +129,21 @@ Native live validation is not an optional script check and is not selected by `-
 
 Independent checks continue after failures. The result records each check as passed, failed or skipped and provides one aggregate status and report. Packages without inferred or declared checks do not produce synthetic empty results. A prerequisite failure should be treated as a failure of that check; validation does not silently claim a complete pass.
 
+## Cleanup
+
+`cw clean` removes generated `dist/` output at workspace, package and application roots, application `.wrangler/` and `.creator-workspace/` metadata, and command output under `.output/`. It deliberately preserves all `node_modules/` directories so cleanup does not force dependency reinstalls.
+
+## Optional distribution validation
+
+The default `npm run validate` runs required workspace, package and application tests, contract checks and application builds. The registry package's packaging and clean-consumer installation checks are useful release/distribution coverage, but are not needed on every routine validation run. They remain available as an optional tagged check:
+
+```sh
+cw validate packages --package @creator-workspace/platform-registry --tag distribution
+cw validate workspaces --tag distribution
+```
+
+Use `--all` to run every declared optional check in addition to required checks. The distribution suite verifies npm pack contents and installs packed dependency-free libraries into isolated consumer directories; it is not deleted or weakened, only moved out of the default validation path.
+
 ## Registry discovery and resolution
 
 Each registry domain supports `list` and `resolve` commands. List commands show every matching entity in the registered graph; resolve commands require an explicit selector and return exactly one entity.

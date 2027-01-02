@@ -183,8 +183,15 @@ test("cleans generated workspace, package and application artifacts without remo
     }
 
     const removed = await cleanWorkspaceArtifacts(root);
-    assert.equal(removed.length, 8);
-    assert.deepEqual((await readdir(appRoot)).sort(), ["package.json", "src"]);
+    assert.equal(removed.length, 5);
+    assert.deepEqual((await readdir(appRoot)).sort(), ["node_modules", "package.json", "src"]);
+    for (const directory of [
+      path.join(root, "node_modules"),
+      path.join(packageRoot, "node_modules"),
+      path.join(appRoot, "node_modules")
+    ]) {
+      assert.equal(await readFile(path.join(directory, "generated.txt"), "utf8"), "generated");
+    }
     assert.equal(await readFile(path.join(appRoot, "src", "index.mjs"), "utf8"), "source");
     assert.equal(await readFile(path.join(packageRoot, "package.json"), "utf8"), JSON.stringify(packageManifest));
     assert.deepEqual(await cleanWorkspaceArtifacts(root), []);

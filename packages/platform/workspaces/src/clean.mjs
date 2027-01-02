@@ -4,9 +4,9 @@ import {
   discoverApplications, discoverPackages, discoverWorkspaces
 } from "@creator-workspace/platform-registry";
 
-const WORKSPACE_ARTIFACTS = ["node_modules", "dist"];
-const PACKAGE_ARTIFACTS = ["node_modules", "dist"];
-const APP_ARTIFACTS = ["node_modules", "dist", ".wrangler", ".creator-workspace"];
+const WORKSPACE_ARTIFACTS = ["dist"];
+const PACKAGE_ARTIFACTS = ["dist"];
+const APP_ARTIFACTS = ["dist", ".wrangler", ".creator-workspace"];
 
 async function removeDirectory(target, workspaceRoot, removed) {
   let stat;
